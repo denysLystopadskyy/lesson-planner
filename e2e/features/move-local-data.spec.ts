@@ -7,7 +7,11 @@ import {
   plannerKeys,
   profileWith,
 } from "../ui/support/planner-keys";
-import { readServer } from "../ui/support/server-state";
+import {
+  putServerDocument,
+  readServer,
+  tokenOf,
+} from "../ui/support/server-state";
 import { buildGroup } from "../ui/support/test-data";
 
 /**
@@ -313,6 +317,44 @@ failing.describe(
         // Then the move completes and the clean-up runs.
         await expect(cards(page)).toHaveCount(2);
         expect(await plannerKeys(page, storagePrefix)).toEqual([]);
+      },
+    );
+
+    failing(
+      "Her account changed after the dialog opened: the move stops and nothing is overwritten",
+      async ({ page, request, sessionToken }) => {
+        // Given the dialog is open on an empty account,
+        await expect(dialog(page)).toBeVisible();
+        const before = await allStoredItems(page);
+
+        // and another device saves to her account before she clicks,
+        await putServerDocument(
+          request,
+          tokenOf(sessionToken),
+          "data",
+          [
+            {
+              name: "Saved Elsewhere",
+              price: 100,
+              currency: "UAH",
+              dates: [],
+              monthlyOverrides: {},
+            },
+          ],
+          null,
+        );
+
+        // When she moves,
+        await dialog(page)
+          .getByRole("button", { name: "Move to my account" })
+          .click();
+
+        // Then the move stops, this browser is untouched, and what the other
+        // device saved is still in her account.
+        await expectUntouched(page, before);
+        expect(
+          await serverNames(() => readServer(request, tokenOf(sessionToken))),
+        ).toEqual(["Saved Elsewhere"]);
       },
     );
 

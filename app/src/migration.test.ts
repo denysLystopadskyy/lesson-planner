@@ -381,7 +381,7 @@ const local = () =>
 describe("C4 uploadAndVerify — error guessing and fault seeding", () => {
   it("sends all three documents, reads them back, and says ok", async () => {
     const server = startServer(serverWith(null));
-    const result = await uploadAndVerify(local(), token);
+    const result = await uploadAndVerify(local(), token, serverWith(null));
     expect(result.ok).toBe(true);
     const puts = server.calls.filter((call) => call.method === "PUT");
     expect(puts.map((call) => call.key)).toEqual([
@@ -397,13 +397,17 @@ describe("C4 uploadAndVerify — error guessing and fault seeding", () => {
   it("a server that stores keys in another order is not a mismatch", async () => {
     // The raw-string compare fault: `jsonb` reorders keys, the data is the same.
     startServer(serverWith(null));
-    const result = await uploadAndVerify(local(), token);
+    const result = await uploadAndVerify(local(), token, serverWith(null));
     expect(result).toMatchObject({ ok: true });
   });
 
   it("uploads null as the template when there is none", async () => {
     const server = startServer(serverWith(null));
-    const result = await uploadAndVerify(snapshot([group()], null), token);
+    const result = await uploadAndVerify(
+      snapshot([group()], null),
+      token,
+      serverWith(null),
+    );
     expect(result.ok).toBe(true);
     expect(server.rows.template?.body).toBeNull();
   });
@@ -413,15 +417,17 @@ describe("C4 uploadAndVerify — error guessing and fault seeding", () => {
     const result = await uploadAndVerify(
       snapshot([group({ dates: ["2030-03-04", "soon"] })], null),
       token,
+      serverWith(null),
     );
     expect(result.ok).toBe(true);
     const data = server.rows.data?.body as Group[];
     expect(data[0]?.dates).toEqual(["2030-03-04"]);
   });
 
-  it("replaces what the account holds when the caller chose to, using its stamps", async () => {
-    const server = startServer(serverWith([group({ name: "Old" })], "Old"));
-    const result = await uploadAndVerify(local(), token);
+  it("replaces what the account holds when the caller chose to, using the stamps it was shown", async () => {
+    const shown = serverWith([group({ name: "Old" })], "Old");
+    const server = startServer(shown);
+    const result = await uploadAndVerify(local(), token, shown);
     expect(result.ok).toBe(true);
     expect((server.rows.data?.body as Group[]).map((g) => g.name)).toEqual([
       "Monday Beginners",
@@ -429,16 +435,45 @@ describe("C4 uploadAndVerify — error guessing and fault seeding", () => {
     ]);
   });
 
+  it("the account changed after the dialog was shown → not ok, and nothing is overwritten", async () => {
+    // Another device saved between the decision and the click. The stamps she
+    // was shown are stale, so the server answers 409 and the move stops.
+    const other = [group({ name: "Saved Elsewhere" })];
+    const server = startServer(serverWith(other, "Elsewhere"));
+    const result = await uploadAndVerify(local(), token, serverWith(null));
+    expect(result.ok).toBe(false);
+    expect((server.rows.data?.body as Group[]).map((g) => g.name)).toEqual([
+      "Saved Elsewhere",
+    ]);
+    expect(server.rows.template?.body).toBe("Elsewhere");
+  });
+
+  it("a retry after a half-finished move completes: a 409 on the body just sent is a save", async () => {
+    // The first try put the data and the settings up and failed on the
+    // template. The retry names the same stamps (the dialog was not reopened),
+    // so the data and the settings answer 409 with exactly what was sent.
+    const faults: Faults = { failPut: "template" };
+    const server = startServer(serverWith(null), faults);
+    const shown = serverWith(null);
+    expect((await uploadAndVerify(local(), token, shown)).ok).toBe(false);
+    expect(server.rows.data).not.toBeNull();
+
+    faults.failPut = undefined;
+    const retry = await uploadAndVerify(local(), token, shown);
+    expect(retry.ok).toBe(true);
+    expect(server.rows.template?.body).toBe("Hello {groupName}");
+  });
+
   it("the data PUT fails → not ok, the error says why", async () => {
     startServer(serverWith(null), { failPut: "data" });
-    const result = await uploadAndVerify(local(), token);
+    const result = await uploadAndVerify(local(), token, serverWith(null));
     expect(result).toMatchObject({ ok: false });
     expect(result.ok ? "" : result.error).toContain("database down");
   });
 
   it("the template PUT fails after the data PUT → not ok", async () => {
     const server = startServer(serverWith(null), { failPut: "template" });
-    const result = await uploadAndVerify(local(), token);
+    const result = await uploadAndVerify(local(), token, serverWith(null));
     expect(result.ok).toBe(false);
     // The data did go up. That is why the caller must not clear anything.
     expect(server.rows.data).not.toBeNull();
@@ -446,19 +481,23 @@ describe("C4 uploadAndVerify — error guessing and fault seeding", () => {
 
   it("a conflict while sending → not ok", async () => {
     startServer(serverWith(null), { conflictPut: "settings" });
-    const result = await uploadAndVerify(local(), token);
+    const result = await uploadAndVerify(local(), token, serverWith(null));
     expect(result.ok).toBe(false);
   });
 
   it("no answer at all → not ok", async () => {
     startServer(serverWith(null), { offline: true });
-    const result = await uploadAndVerify(local(), token);
+    const result = await uploadAndVerify(local(), token, serverWith(null));
     expect(result.ok).toBe(false);
   });
 
   it("not signed in → not ok", async () => {
     startServer(serverWith(null));
-    const result = await uploadAndVerify(local(), () => Promise.resolve(null));
+    const result = await uploadAndVerify(
+      local(),
+      () => Promise.resolve(null),
+      serverWith(null),
+    );
     expect(result.ok).toBe(false);
   });
 
@@ -466,7 +505,7 @@ describe("C4 uploadAndVerify — error guessing and fault seeding", () => {
     startServer(serverWith(null), {
       alterReadBack: { data: (body) => (body as unknown[]).slice(1) },
     });
-    const result = await uploadAndVerify(local(), token);
+    const result = await uploadAndVerify(local(), token, serverWith(null));
     expect(result.ok).toBe(false);
   });
 
@@ -480,7 +519,7 @@ describe("C4 uploadAndVerify — error guessing and fault seeding", () => {
           ),
       },
     });
-    const result = await uploadAndVerify(local(), token);
+    const result = await uploadAndVerify(local(), token, serverWith(null));
     expect(result.ok).toBe(false);
   });
 
@@ -489,7 +528,7 @@ describe("C4 uploadAndVerify — error guessing and fault seeding", () => {
     startServer(serverWith(null), {
       alterReadBack: { template: () => "something else" },
     });
-    const result = await uploadAndVerify(local(), token);
+    const result = await uploadAndVerify(local(), token, serverWith(null));
     expect(result.ok).toBe(false);
   });
 
@@ -497,13 +536,13 @@ describe("C4 uploadAndVerify — error guessing and fault seeding", () => {
     startServer(serverWith(null), {
       alterReadBack: { settings: () => ({ defaultCurrency: "PLN" }) },
     });
-    const result = await uploadAndVerify(local(), token);
+    const result = await uploadAndVerify(local(), token, serverWith(null));
     expect(result.ok).toBe(false);
   });
 
   it("the read-back has no row for a key → not ok", async () => {
     startServer(serverWith(null), { dropReadBack: "template" });
-    const result = await uploadAndVerify(local(), token);
+    const result = await uploadAndVerify(local(), token, serverWith(null));
     expect(result.ok).toBe(false);
   });
 });
@@ -525,7 +564,7 @@ describe("C4 moveLocalData — clear only after verify (R8)", () => {
   it("clears once, and only after the read-back", async () => {
     const server = startServer(serverWith(null));
     const clear = watchedClear(server);
-    const result = await moveLocalData(local(), token, clear);
+    const result = await moveLocalData(local(), token, serverWith(null), clear);
     expect(result).toMatchObject({ ok: true, cleared: true });
     expect(clear).toHaveBeenCalledTimes(1);
     const order = server.calls.map((call) => call.method);
@@ -553,7 +592,15 @@ describe("C4 moveLocalData — clear only after verify (R8)", () => {
   ])("%s → nothing is cleared", async (_name, faults) => {
     const server = startServer(serverWith(null), faults);
     const clear = watchedClear(server);
-    const result = await moveLocalData(local(), token, clear);
+    const result = await moveLocalData(local(), token, serverWith(null), clear);
+    expect(result.ok).toBe(false);
+    expect(clear).not.toHaveBeenCalled();
+  });
+
+  it("the account changed after the dialog was shown → nothing is cleared", async () => {
+    const server = startServer(serverWith([group({ name: "Elsewhere" })], "E"));
+    const clear = watchedClear(server);
+    const result = await moveLocalData(local(), token, serverWith(null), clear);
     expect(result.ok).toBe(false);
     expect(clear).not.toHaveBeenCalled();
   });
@@ -564,7 +611,7 @@ describe("C4 moveLocalData — clear only after verify (R8)", () => {
       ok: false,
       error: "storage is locked",
     }));
-    const result = await moveLocalData(local(), token, clear);
+    const result = await moveLocalData(local(), token, serverWith(null), clear);
     expect(result).toMatchObject({
       ok: true,
       cleared: false,

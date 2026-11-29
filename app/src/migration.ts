@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unused-vars -- review-fix Red: `_base` is ignored until the Green commit. */
 import type { BackupData } from "./backup";
 import {
   ApiError,
@@ -260,6 +261,7 @@ const describe = (error: unknown): string =>
 export const uploadAndVerify = async (
   local: LocalSnapshot,
   getToken: GetToken,
+  _base: ServerDocuments,
 ): Promise<UploadResult> => {
   const plan = prepareUpload(local);
   if ("error" in plan) return { ok: false, error: plan.error };
@@ -315,9 +317,10 @@ export type MoveResult =
 export const moveLocalData = async (
   local: LocalSnapshot,
   getToken: GetToken,
+  base: ServerDocuments,
   clear: () => WriteResult,
 ): Promise<MoveResult> => {
-  const uploaded = await uploadAndVerify(local, getToken);
+  const uploaded = await uploadAndVerify(local, getToken, base);
   if (!uploaded.ok) return uploaded;
   const cleared = clear();
   return cleared.ok

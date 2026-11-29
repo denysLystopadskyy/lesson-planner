@@ -214,6 +214,7 @@ const MoveGate = ({
         const result = await moveLocalData(
           local,
           getAccessToken,
+          server,
           clearLocalPlannerData,
         );
         if (!result.ok) return result;
