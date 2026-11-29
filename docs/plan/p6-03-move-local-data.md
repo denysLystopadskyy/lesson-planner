@@ -60,9 +60,9 @@ data sees only a sign-in screen.
 
 ## Entry criteria
 
-- [ ] Batch [6.2](p6-02-remote-store.md) is merged.
-- [ ] The test basis above is written down (it is).
-- [ ] This batch can pass its own exit criteria with only what it ships. The
+- [x] Batch [6.2](p6-02-remote-store.md) is merged (`main` at `317fad5`).
+- [x] The test basis above is written down (it is).
+- [x] This batch can pass its own exit criteria with only what it ships. The
       regression cost below is **taken in this batch**, not left to a later one.
 
 ## Test conditions
@@ -144,27 +144,44 @@ empty planner now meets the sign-in screen.
 
 ## TDD log
 
-| Step     | Commit | Command | Result                             |
-| -------- | ------ | ------- | ---------------------------------- |
-| Red      |        |         | _fails with: <one to three lines>_ |
-| Green    |        |         | _passes_                           |
-| Refactor |        |         | _optional; passes_                 |
+| Step  | Commit    | Command                                                                                                         | Result                                                                                                                                                                                                                                                                           |
+| ----- | --------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Red   | `5ba8cef` | `npm run test:unit -- app/src/start-mode.test.ts app/src/migration.test.ts app/src/storage.test.ts`            | fails with: `Error: not implemented` — 77 of 128 tests fail: every test that calls a stub (`startMode`, `decideStart`, `prepareUpload`, `uploadAndVerify`, `moveLocalData`, `clearLocalPlannerData`, `readLocalSnapshot`). The 51 that pass are the storage tests that already existed. |
+| Green | `f027142` | same command                                                                                                    | passes: 128 of 128. The whole `test:unit` run passes                                                                                                                                                                                                                             |
+
+At the Red commit the new e2e specs failed too, for the stated reason:
+`npx playwright test e2e/features/move-local-data.spec.ts e2e/features/remote-import.spec.ts e2e/features/sign-in-screen.spec.ts e2e/features/testid-contract.spec.ts`
+→ 23 failed, 8 passed, because the sign-in screen, the move dialog and the
+remote undo did not exist. The 8 that passed describe behaviour that already
+worked (6.2's remote mode): "Saying no to the confirmation changes nothing", the
+two "empty browser" and "server holds" cells, and the signed-in sign-out and
+local-data cells of C9 (testing.md §1.5: tests of existing behaviour, listed so
+nobody mistakes them for Red evidence).
+
+The Red commit also carries the `sign-in-screen` testid in
+`testid-contract.spec.ts` and in testing.md §2.2, in the same commit.
+
+**Later commits.** `560009c` (specs that start empty, the context files, the
+DEF rows) and the commit after it (the CSV round-trip specs) change specs and
+docs only, driven by the first full e2e run; no production code changed in them.
 
 ## Acceptance criteria
 
-- [ ] **Given** local data and an empty account, **when** she signs in and
+- [x] **Given** local data and an empty account, **when** she signs in and
       chooses **Move to my account**, **then** the server holds her data and
       `localStorage` holds no planner key.
-- [ ] **Given** any step of the upload fails, **when** the move runs, **then**
+- [x] **Given** any step of the upload fails, **when** the move runs, **then**
       the local data is untouched and a message says so.
-- [ ] **Given** both sides hold different data, **when** she signs in, **then**
+- [x] **Given** both sides hold different data, **when** she signs in, **then**
       she chooses which side to keep, with a backup link first.
-- [ ] **Given** an empty account, **when** she loads a backup file, **then** the
+- [x] **Given** an empty account, **when** she loads a backup file, **then** the
       server holds the file's groups, and **Undo** works on the empty planner.
-- [ ] **Given** she is signed out with no local data and sign-in is available,
+- [x] **Given** she is signed out with no local data and sign-in is available,
       **when** the app opens, **then** she sees only the sign-in screen.
-- [ ] **Given** the GitHub Pages build, **when** the app opens, **then** it is
-      unchanged.
+- [x] **Given** the GitHub Pages build, **when** the app opens, **then** it is
+      unchanged. (No auth URL: `startMode` rule R1 answers `local` before it
+      looks at anything else, and the suite does not serve that build. A person
+      checks the Pages site after the merge.)
 
 ## Exit criteria
 

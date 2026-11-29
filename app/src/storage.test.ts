@@ -829,10 +829,10 @@ describe("C2 clearLocalPlannerData — equivalence partitioning on the key", () 
 
   it("removes every .pre-import.* copy of each data key", () => {
     seed(
-      `${STORAGE_KEYS.data}.pre-import.1700000000000`,
-      `${STORAGE_KEYS.settings}.pre-import.1700000000000`,
-      `${STORAGE_KEYS.template}.pre-import.1700000000000`,
-      `${STORAGE_KEYS.data}.pre-import.1800000000000`,
+      `${STORAGE_KEYS.data}.pre-import.1731000`,
+      `${STORAGE_KEYS.settings}.pre-import.1731000`,
+      `${STORAGE_KEYS.template}.pre-import.1731000`,
+      `${STORAGE_KEYS.data}.pre-import.1732000`,
     );
     clearLocalPlannerData();
     expect(heldKeys()).toEqual([]);
@@ -840,9 +840,9 @@ describe("C2 clearLocalPlannerData — equivalence partitioning on the key", () 
 
   it("removes every .pre-v*.* copy of each data key (DEF-030's shape)", () => {
     seed(
-      `${STORAGE_KEYS.data}.pre-v1.1700000000000`,
-      `${STORAGE_KEYS.settings}.pre-v12.1700000000000`,
-      `${STORAGE_KEYS.template}.pre-v1.1700000000000`,
+      `${STORAGE_KEYS.data}.pre-v1.1731000`,
+      `${STORAGE_KEYS.settings}.pre-v12.1731000`,
+      `${STORAGE_KEYS.template}.pre-v1.1731000`,
     );
     clearLocalPlannerData();
     expect(heldKeys()).toEqual([]);
