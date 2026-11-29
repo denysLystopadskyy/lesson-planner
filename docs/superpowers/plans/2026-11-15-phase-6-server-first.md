@@ -31,6 +31,30 @@
 - **6.2 fix child** (`…nP7XsbogBLrLDAkzt`, $2.77): pushed `48e16ba`. Its e2e run is still going, and it waits for #92 to merge before it adds the p6-01 row.
 - **Ruling: merge #91 before #92.** Because of I1, #91 carries the DEF-031 registry row, so merging #91 first resolves I1 with no extra work. #91 needs DEF-031 only for the p6-01 row, and that row moves to a later docs PR. Cost if wrong: one more merge of `main` into #92.
 
+**Ledger, 17:01.**
+
+- **6.2 fix child:** pushed `48e16ba`, with Red `2b52b1e`, Green `1f17147` and a docs commit.
+- **The advisor works in a cloud child.** Its usage shows `claude-opus-5-5` at $0.80 beside `claude-sonnet-5-5` at $2.13.
+- **CI on `48e16ba`:** `checks` ✓, `tdd-evidence` ✓, mergeable `clean`.
+- The child's final report is still due. It had not yet acted on the 16:56 "do not wait" message.
+- **Step 3 (D2 review of #91) can start now,** on the pushed head `48e16ba`. If the child pushes again, the review covers the new head as well.
+
+**Ledger, 17:16.** Utilization 0.61; the window resets at 17:40.
+
+The 6.2 fix child reported **DONE_WITH_CONCERNS** at head `9fad465`. It cost about $3.3, of which the advisor (opus) was $0.80, consulted 3 times.
+
+- **CI on `9fad465`:** `checks` ✓, `tdd-evidence` ✓, mergeable `clean`.
+- **Red and Green:**
+  - cycle 1: Red `2b52b1e` → Green `1f17147`, failure "expected 'saving' to be 'saved'";
+  - cycle 3, added on the advisor's advice: Red `d43b9a2` → Green `509951f`, the same race in `schedule()`.
+- **Tests:** unit 638 / 638; the remote-mode e2e specs 25 / 25 at head; fault seeding F1–F10, each caught.
+- **Concerns:**
+  - **C1:** `a11y.spec.ts` :140 and :168 fail locally, also on the unchanged `7b68f77`, with a varying set. The failure is `color-contrast` at 4.35:1 on "Per lesson", below AA. It is green in CI. This is a DEF candidate; record it in step 7's docs PR (severity and priority; it appears only in the container's rendering).
+  - **C2:** Postgres `jsonb` reorders object keys, so the equal-body 409 shortcut may rarely match against the real server. The dialog still opens, and nothing is lost. Record it as known behaviour on p6-02, and in 6.3 compare with `fingerprintOf`, not raw strings.
+  - **C3:** one extra render per keystroke while a save is pending. Acceptable.
+- **Ruling:** the D2 review starts now even though utilization is above 0.60. It is a small, read-only review, and the window resets in 24 minutes. Cost if wrong: it runs past the reset, which is harmless.
+- The fix child stays alive for a possible fix round.
+
 **Next steps, in order:**
 
 | #   | Step                                                                                                                                                                                                                                                                                                    | Who                                                  | When                               |
