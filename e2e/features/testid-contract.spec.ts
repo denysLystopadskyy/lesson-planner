@@ -39,6 +39,14 @@ const FROZEN_DATASET_HOOKS = [
 ] as const;
 
 /**
+ * Testids added after the freeze (testing.md §2.2: "New testids may be added
+ * when a test case needs one"). Each is asserted present where it renders.
+ * `sign-in-screen` arrived in batch 6.3, the one place the page shows no
+ * planner at all.
+ */
+const ADDED_TESTIDS = ["sign-in-screen"] as const;
+
+/**
  * A month far enough from today that the app's "always show the current month"
  * row can never collide with it. The suite does not control the clock yet, so
  * the seeded month is pinned instead of computed.
@@ -210,5 +218,20 @@ contractTest(
       missing,
       `frozen hooks missing from the app: ${missing.join(", ")}`,
     ).toEqual([]);
+  },
+);
+
+/**
+ * `sign-in-screen` is the page's only content when she is signed out, sign-in
+ * is available and this browser holds no planner data (batch 6.3, owner
+ * decision of 2026-11-15). A browser with nothing stored is how that state is
+ * reached.
+ */
+const emptyBrowser = configureTest();
+
+emptyBrowser(
+  `${ADDED_TESTIDS[0]} marks the sign-in screen`,
+  async ({ page }) => {
+    await expect(page.getByTestId(ADDED_TESTIDS[0])).toBeVisible();
   },
 );

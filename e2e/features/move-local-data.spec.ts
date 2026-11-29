@@ -1,0 +1,542 @@
+import { promises as fs } from "fs";
+import type { Page } from "@playwright/test";
+import { configureTest, expect } from "../ui/fixtures/test";
+import { plannerState } from "../ui/support/planner-state";
+import {
+  allStoredItems,
+  plannerKeys,
+  profileWith,
+} from "../ui/support/planner-keys";
+import { readServer } from "../ui/support/server-state";
+import { buildGroup } from "../ui/support/test-data";
+
+/**
+ * Moving this browser's planner into the account — plan batch 6.3, test
+ * conditions C3, C4 and C5, and the repaired upload.
+ *
+ * **Risk R8 is high:** the move must never lose her data, double it, or delete
+ * the local copy before the server copy is confirmed. Every spec that fails a
+ * step ends by reading the browser's own keys and checking they are
+ * **untouched**, byte for byte, and every spec that succeeds ends by reading
+ * the **server**.
+ *
+ * Waits key on signals (testing.md §2.5): a dialog, a request, the server's
+ * copy. Never elapsed time.
+ */
+
+const TEMPLATE = "Lessons in {{month}}: {{lessons}}";
+
+const localPlanner = () =>
+  plannerState({
+    groups: [
+      buildGroup({
+        name: "Monday Beginners",
+        price: 300,
+        currency: "UAH",
+        dates: ["2030-03-04", "2030-03-11"],
+        monthlyOverrides: {
+          "2030-03": { price: 300, dates: ["2030-03-04", "2030-03-11"] },
+        },
+      }),
+      buildGroup({
+        name: "Thursday Advanced",
+        price: 400,
+        currency: "UAH",
+        dates: ["2030-03-07"],
+      }),
+    ],
+    defaultCurrency: "UAH",
+    template: TEMPLATE,
+  });
+
+const accountPlanner = () =>
+  plannerState({
+    groups: [
+      buildGroup({
+        name: "Only In The Account",
+        price: 150,
+        currency: "UAH",
+        dates: ["2030-04-01"],
+      }),
+    ],
+    defaultCurrency: "UAH",
+    template: "From the account",
+  });
+
+const dialog = (page: Page) => page.locator("#moveDataModal");
+const cards = (page: Page) => page.getByTestId("group-card-name");
+
+const isPut = (url: string, method: string) =>
+  method === "PUT" && new URL(url).pathname.startsWith("/api/documents/");
+
+/** The group names the server holds, in stored order. */
+const serverNames = async (
+  read: () => ReturnType<typeof readServer>,
+): Promise<string[]> =>
+  ((await read()).data?.body as { name: string }[] | undefined)?.map(
+    (group) => group.name,
+  ) ?? [];
+
+/* ---------------------------------------------------------------------------
+ * C3 — the happy path
+ * ------------------------------------------------------------------------- */
+
+const upload = configureTest({
+  signedIn: true,
+  plannerState: localPlanner(),
+  serverState: null,
+});
+
+upload.describe("C3 Upload happy path — scenario-based", () => {
+  upload(
+    "Move to my account: the server holds her data, this browser holds no planner key",
+    async ({ page, request, sessionToken, storagePrefix }) => {
+      if (sessionToken === null) throw new Error("signed in without a token");
+
+      // Given this browser holds a planner and her account holds nothing,
+      // When she opens the app signed in,
+      // Then she is offered the move, with the counts of what would go,
+      await expect(dialog(page)).toBeVisible();
+      await expect(dialog(page)).toContainText(
+        "2 groups, 3 lessons, a payment template",
+      );
+      // and nothing of the planner is behind it to edit.
+      await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+
+      // When she chooses to move,
+      await dialog(page)
+        .getByRole("button", { name: "Move to my account" })
+        .click();
+
+      // Then her planner appears,
+      await expect(cards(page)).toHaveText([
+        "Monday Beginners",
+        "Thursday Advanced",
+      ]);
+      await expect(dialog(page)).toHaveCount(0);
+
+      // the server holds all three documents,
+      const server = await readServer(request, sessionToken);
+      expect(
+        await serverNames(() => readServer(request, sessionToken)),
+      ).toEqual(["Monday Beginners", "Thursday Advanced"]);
+      expect(server.template?.body).toBe(TEMPLATE);
+      expect(server.settings?.body).toEqual({ defaultCurrency: "UAH" });
+
+      // and this browser holds no planner key.
+      expect(await plannerKeys(page, storagePrefix)).toEqual([]);
+    },
+  );
+
+  upload(
+    "Download a backup first: a file with her data, and nothing else changes",
+    async ({ page, storagePrefix }, testInfo) => {
+      await expect(dialog(page)).toBeVisible();
+      const before = await allStoredItems(page);
+
+      const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        dialog(page)
+          .getByRole("button", { name: "Download a backup first" })
+          .click(),
+      ]);
+      const file = testInfo.outputPath("before-the-move.json");
+      await download.saveAs(file);
+      const backup = JSON.parse(await fs.readFile(file, "utf-8")) as {
+        data: { groupLessonPlannerData: { name: string }[] };
+      };
+      expect(backup.data.groupLessonPlannerData.map((g) => g.name)).toEqual([
+        "Monday Beginners",
+        "Thursday Advanced",
+      ]);
+
+      // The dialog is still open and this browser is untouched.
+      await expect(dialog(page)).toBeVisible();
+      expect(await allStoredItems(page)).toEqual(before);
+      expect(await plannerKeys(page, storagePrefix)).toHaveLength(3);
+    },
+  );
+});
+
+/* ---------------------------------------------------------------------------
+ * C3 — clean-up scope: only planner keys go
+ * ------------------------------------------------------------------------- */
+
+const withCopies = configureTest({
+  signedIn: true,
+  serverState: null,
+  storageOverride: profileWith("http://localhost:4173", {
+    groupLessonPlannerData: JSON.stringify(localPlanner().groups),
+    groupLessonPlannerSettings: JSON.stringify({ defaultCurrency: "UAH" }),
+    paymentTemplate: TEMPLATE,
+    groupLessonPlannerLastBackup: "2026-11-01T10:00:00.000Z",
+    "groupLessonPlannerData.pre-import.1700000000000": "[]",
+    "paymentTemplate.pre-import.1700000000000": "old",
+    "groupLessonPlannerData.pre-v1.1700000000000": "[]",
+    "groupLessonPlannerSettings.corrupt.backup": "{not json",
+    "neon-auth.test-key": "keep me",
+  }),
+});
+
+withCopies.describe("C3 The clean-up removes planner keys only", () => {
+  withCopies(
+    "Every planner key and copy goes; a foreign key stays (DEF-030 confirmation)",
+    async ({ page, storagePrefix }) => {
+      await dialog(page)
+        .getByRole("button", { name: "Move to my account" })
+        .click();
+      await expect(cards(page)).toHaveCount(2);
+
+      expect(await plannerKeys(page, storagePrefix)).toEqual([]);
+      expect(await allStoredItems(page)).toEqual({
+        "neon-auth.test-key": "keep me",
+      });
+    },
+  );
+});
+
+/* ---------------------------------------------------------------------------
+ * The repaired upload
+ * ------------------------------------------------------------------------- */
+
+const needsRepair = configureTest({
+  signedIn: true,
+  serverState: null,
+  storageOverride: profileWith("http://localhost:4173", {
+    groupLessonPlannerData: JSON.stringify([
+      {
+        name: "Monday Beginners",
+        price: 300,
+        currency: "UAH",
+        // A date the server refuses, kept by the app (DEF-021's family).
+        dates: ["2030-03-04", "next Tuesday"],
+        // A month with no `dates` list: the shape behind DEF-021.
+        monthlyOverrides: { "2030-03": { price: 300 } },
+      },
+    ]),
+    groupLessonPlannerSettings: JSON.stringify({ defaultCurrency: "UAH" }),
+  }),
+});
+
+needsRepair.describe(
+  "C3 A stored value that needs a repair is uploaded repaired — equivalence partitioning",
+  () => {
+    needsRepair(
+      "The dialog names the repairs, and the server holds the repaired data",
+      async ({ page, request, sessionToken, storagePrefix }) => {
+        if (sessionToken === null) throw new Error("signed in without a token");
+
+        // Given stored data the server would refuse as it is,
+        // When the move is offered,
+        // Then the dialog names both repairs,
+        await expect(dialog(page)).toBeVisible();
+        await expect(dialog(page)).toContainText("next Tuesday");
+        await expect(dialog(page)).toContainText("no list of dates");
+
+        // When she moves,
+        await dialog(page)
+          .getByRole("button", { name: "Move to my account" })
+          .click();
+        await expect(cards(page)).toHaveText(["Monday Beginners"]);
+
+        // Then the server accepted it, repaired: one date, an empty month.
+        const body = (await readServer(request, sessionToken)).data?.body as {
+          dates: string[];
+          monthlyOverrides: Record<string, { dates: string[] }>;
+        }[];
+        expect(body[0]?.dates).toEqual(["2030-03-04"]);
+        expect(body[0]?.monthlyOverrides["2030-03"]?.dates).toEqual([]);
+        expect(await plannerKeys(page, storagePrefix)).toEqual([]);
+      },
+    );
+  },
+);
+
+/* ---------------------------------------------------------------------------
+ * C4 — nothing is cleared until the server copy is confirmed (R8)
+ * ------------------------------------------------------------------------- */
+
+const failing = configureTest({
+  signedIn: true,
+  plannerState: localPlanner(),
+  serverState: null,
+});
+
+failing.describe(
+  "C4 Clear only after verify — error guessing and fault seeding",
+  () => {
+    const expectUntouched = async (
+      page: Page,
+      before: Record<string, string>,
+    ) => {
+      expect(await allStoredItems(page)).toEqual(before);
+      await expect(page.getByRole("alert")).toContainText(
+        "Nothing was removed from this browser",
+      );
+      await expect(dialog(page)).toBeVisible();
+    };
+
+    failing(
+      "The template PUT fails after the data PUT: local untouched, message shown, a retry works",
+      async ({ page, storagePrefix }) => {
+        await expect(dialog(page)).toBeVisible();
+        const before = await allStoredItems(page);
+
+        // Given the server refuses the template, after taking the data,
+        let failTemplate = true;
+        await page.route("**/api/documents/template", async (route) => {
+          if (failTemplate && route.request().method() === "PUT") {
+            await route.fulfill({
+              status: 500,
+              contentType: "application/json",
+              body: JSON.stringify({ error: "database down" }),
+            });
+            return;
+          }
+          await route.continue();
+        });
+
+        // When she moves,
+        await dialog(page)
+          .getByRole("button", { name: "Move to my account" })
+          .click();
+
+        // Then she is told, and this browser still holds everything.
+        await expectUntouched(page, before);
+
+        // When the server is back and she tries again,
+        failTemplate = false;
+        await dialog(page)
+          .getByRole("button", { name: "Move to my account" })
+          .click();
+
+        // Then the move completes and the clean-up runs.
+        await expect(cards(page)).toHaveCount(2);
+        expect(await plannerKeys(page, storagePrefix)).toEqual([]);
+      },
+    );
+
+    failing("The first PUT fails: local untouched", async ({ page }) => {
+      await expect(dialog(page)).toBeVisible();
+      const before = await allStoredItems(page);
+      await page.route("**/api/documents/data", async (route) => {
+        if (route.request().method() === "PUT") {
+          await route.abort("failed");
+          return;
+        }
+        await route.continue();
+      });
+
+      await dialog(page)
+        .getByRole("button", { name: "Move to my account" })
+        .click();
+
+      await expectUntouched(page, before);
+    });
+
+    failing(
+      "The read-back differs in a single date: local untouched",
+      async ({ page }) => {
+        // Given the answer to every read after the first PUT has one date
+        // fewer than was sent. The count of groups is right; only a
+        // comparison of the content can see it.
+        await expect(dialog(page)).toBeVisible();
+        const before = await allStoredItems(page);
+        let sent = false;
+        page.on("request", (request) => {
+          if (isPut(request.url(), request.method())) sent = true;
+        });
+        await page.route("**/api/documents", async (route) => {
+          const response = await route.fetch();
+          if (!sent) {
+            await route.fulfill({ response });
+            return;
+          }
+          const payload = (await response.json()) as {
+            documents: {
+              data: { body: { dates: string[] }[] } | null;
+            };
+          };
+          const data = payload.documents.data;
+          if (data !== null) {
+            data.body = data.body.map((group, index) =>
+              index === 0 ? { ...group, dates: group.dates.slice(1) } : group,
+            );
+          }
+          await route.fulfill({ response, json: payload });
+        });
+
+        await dialog(page)
+          .getByRole("button", { name: "Move to my account" })
+          .click();
+
+        await expectUntouched(page, before);
+      },
+    );
+
+    failing(
+      "The read-back differs only in the template: local untouched",
+      async ({ page }) => {
+        await expect(dialog(page)).toBeVisible();
+        const before = await allStoredItems(page);
+        let sent = false;
+        page.on("request", (request) => {
+          if (isPut(request.url(), request.method())) sent = true;
+        });
+        await page.route("**/api/documents", async (route) => {
+          const response = await route.fetch();
+          if (!sent) {
+            await route.fulfill({ response });
+            return;
+          }
+          const payload = (await response.json()) as {
+            documents: { template: { body: string | null } | null };
+          };
+          if (payload.documents.template !== null) {
+            payload.documents.template.body = null;
+          }
+          await route.fulfill({ response, json: payload });
+        });
+
+        await dialog(page)
+          .getByRole("button", { name: "Move to my account" })
+          .click();
+
+        await expectUntouched(page, before);
+      },
+    );
+  },
+);
+
+/* ---------------------------------------------------------------------------
+ * C5 — both sides hold data
+ * ------------------------------------------------------------------------- */
+
+const both = configureTest({
+  signedIn: true,
+  plannerState: localPlanner(),
+  serverState: accountPlanner(),
+});
+
+both.describe("C5 Both sides have data — scenario-based", () => {
+  both(
+    "She is shown both sides, and nothing is decided for her",
+    async ({ page, storagePrefix }) => {
+      await expect(dialog(page)).toBeVisible();
+      await expect(dialog(page)).toContainText(
+        "2 groups, 3 lessons, a payment template",
+      );
+      await expect(dialog(page)).toContainText(
+        "1 group, 1 lesson, a payment template",
+      );
+      // Neither side was touched by opening the app.
+      expect(await plannerKeys(page, storagePrefix)).toHaveLength(3);
+      await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+    },
+  );
+
+  both(
+    "A backup of this browser's data is offered first, and changes nothing",
+    async ({ page }, testInfo) => {
+      await expect(dialog(page)).toBeVisible();
+      const before = await allStoredItems(page);
+      const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        dialog(page)
+          .getByRole("button", { name: /Download a backup of this browser/ })
+          .click(),
+      ]);
+      const file = testInfo.outputPath("browser-copy.json");
+      await download.saveAs(file);
+      expect(await fs.readFile(file, "utf-8")).toContain("Monday Beginners");
+      expect(await allStoredItems(page)).toEqual(before);
+      await expect(dialog(page)).toBeVisible();
+    },
+  );
+
+  both(
+    "A backup of the account's data is offered first too",
+    async ({ page }, testInfo) => {
+      const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        dialog(page)
+          .getByRole("button", { name: /Download a backup of my account/ })
+          .click(),
+      ]);
+      const file = testInfo.outputPath("account-copy.json");
+      await download.saveAs(file);
+      expect(await fs.readFile(file, "utf-8")).toContain("Only In The Account");
+    },
+  );
+
+  both(
+    "Keep my account's data: the account is shown and untouched, this browser's copy goes",
+    async ({ page, request, sessionToken, storagePrefix }) => {
+      if (sessionToken === null) throw new Error("signed in without a token");
+      const before = await readServer(request, sessionToken);
+
+      await dialog(page)
+        .getByRole("button", { name: "Keep my account's data" })
+        .click();
+
+      await expect(cards(page)).toHaveText(["Only In The Account"]);
+      expect(await readServer(request, sessionToken)).toEqual(before);
+      expect(await plannerKeys(page, storagePrefix)).toEqual([]);
+    },
+  );
+
+  both(
+    "Replace with this browser's data: the server holds it, this browser's copy goes",
+    async ({ page, request, sessionToken, storagePrefix }) => {
+      if (sessionToken === null) throw new Error("signed in without a token");
+
+      await dialog(page)
+        .getByRole("button", { name: "Replace with this browser's data" })
+        .click();
+
+      await expect(cards(page)).toHaveText([
+        "Monday Beginners",
+        "Thursday Advanced",
+      ]);
+      expect(
+        await serverNames(() => readServer(request, sessionToken)),
+      ).toEqual(["Monday Beginners", "Thursday Advanced"]);
+      expect((await readServer(request, sessionToken)).template?.body).toBe(
+        TEMPLATE,
+      );
+      expect(await plannerKeys(page, storagePrefix)).toEqual([]);
+    },
+  );
+});
+
+const sameBothSides = configureTest({
+  signedIn: true,
+  plannerState: localPlanner(),
+  serverState: localPlanner(),
+});
+
+sameBothSides.describe("C5 Both sides hold the same data", () => {
+  sameBothSides(
+    "No question is asked: the planner opens and this browser's copy goes",
+    async ({ page, storagePrefix }) => {
+      await expect(cards(page)).toHaveText([
+        "Monday Beginners",
+        "Thursday Advanced",
+      ]);
+      await expect(dialog(page)).toHaveCount(0);
+      expect(await plannerKeys(page, storagePrefix)).toEqual([]);
+    },
+  );
+});
+
+const emptyBrowser = configureTest({
+  signedIn: true,
+  serverState: accountPlanner(),
+});
+
+emptyBrowser.describe("C5 This browser holds nothing", () => {
+  emptyBrowser("The account's planner opens at once", async ({ page }) => {
+    await expect(cards(page)).toHaveText(["Only In The Account"]);
+    await expect(dialog(page)).toHaveCount(0);
+  });
+});

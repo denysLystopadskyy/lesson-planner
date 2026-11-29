@@ -466,6 +466,9 @@ How the tests are built and run. Each rule names the batch that decided it.
   `group-card-name`, `month-lesson-count`, `month-name`, `month-total`,
   `price-per-lesson`. **Frozen dataset hooks:** `groupName`, `groupIndex`,
   `monthKey`, `weekday`, `date`, `day`.
+- **Added since the freeze:** `sign-in-screen` (batch 6.3), the sign-in screen
+  shown when she is signed out, sign-in is available and this browser holds no
+  planner data. `testid-contract.spec.ts` asserts it where it renders.
 - **`e2e/features/testid-contract.spec.ts` enforces the list** (from batch 1.3).
   It fails if a name is missing, renamed or — since batch 3.7 — removed. Change
   that spec and this list in the same commit. This list is the only copy; there
@@ -480,8 +483,8 @@ How the tests are built and run. Each rule names the batch that decided it.
   that disappears without notice is exactly the failure the contract must
   catch.
 - **`groupIndex` is replaced by `groupId`: superseded on 2026-11-15.** Old batch
-  6.1 is dropped, so `groupIndex` stays. A new testid, `sign-in-screen`, arrives
-  in batch [6.3](../../docs/plan/p6-03-move-local-data.md) and is added to the
+  6.1 is dropped, so `groupIndex` stays. A new testid, `sign-in-screen`, arrived
+  in batch [6.3](../../docs/plan/p6-03-move-local-data.md) and was added to the
   contract spec and this list in the same commit.
 
 ### 2.3 Test data and state

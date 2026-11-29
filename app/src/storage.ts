@@ -1,3 +1,4 @@
+import type { LocalSnapshot } from "./migration";
 import { STORAGE_KEYS } from "./storage-keys";
 import {
   DEFAULT_CURRENCY,
@@ -521,3 +522,16 @@ export const currencyOf = (group: Group, settings: Settings): string =>
 
 /** Total planned lessons, counted the way the legacy card counts them. */
 export const lessonCountOf = (group: Group): number => group.dates.length;
+
+/**
+ * Removes every planner key on this origin — plan batch 6.3. The Red-commit
+ * stub: the body arrives in the Green commit.
+ */
+export const clearLocalPlannerData = (): WriteResult => {
+  throw new Error("not implemented");
+};
+
+/** What this browser holds, as the app would load it. Stub, see above. */
+export const readLocalSnapshot = (): LocalSnapshot => {
+  throw new Error("not implemented");
+};
