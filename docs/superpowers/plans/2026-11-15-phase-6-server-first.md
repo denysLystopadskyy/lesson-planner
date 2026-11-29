@@ -1,5 +1,40 @@
 # Phase 6, server-first: her data moves from localStorage to Neon
 
+**20:44.** Utilization 0.43. Weekly is 0.28, and the weekly flag reads `allowed_warning`.
+
+- **#92 (DEF-031) MERGED** as `7cc465b`. I unsubscribed from it and archived its child and its re-review.
+- **6.3:** the child (`…nTYw14s5mgtvLkwu1`, $8.17) opened **PR #94**, head `e642a98`.
+  - **TDD:** Red `5ba8cef` → Green `f027142`. A review fix added Red `69d0769` → Green `579cb1b`: the move now uses the stamps from the snapshot the dialog showed, so a save from another device gives a 409.
+  - **Tests:** 732 unit tests pass. e2e: 249 pass, plus only the 10 known anomalies. All 37 coverage items are covered, and all 4 required seeded faults were caught. It says no pixel baseline changes.
+  - **Owner concerns it raised:**
+    - "Keep my account's data" deletes this browser's copy without a second confirmation;
+    - unreadable local data is left alone, with no message;
+    - a person must check one real move on production.
+- I subscribed to #94. `tdd-evidence` ✓, `checks` is still running.
+- **Review of #94 started:** `session_01SiYygoj2d5Y75Z2LYDr8EE`, opus xhigh, focused on R8.
+- **Not started:** the docs PR child. The `create_session` call did not run (the worker restarted). **Next:** create it again (`claude-haiku-5-5`, low, branch `claude/records-6-1-check-istqb-route`). Its four edits:
+  - the p6-01 production-check row;
+  - agentic-setup.md: skills in cloud sessions, the local ISTQB route, and advisor once;
+  - p6-02: `9f36964` falls under the characterization exception, plus the 3 minor follow-ups;
+  - a DEF candidate row for the a11y contrast.
+- **Then:** the #94 review result → fixes (the 6.3 child is warm, 423k context, so send the findings there) → re-review → merge → 6.5.
+- **For the owner:** the "Keep my account's data" concern needs your decision once the review reports.
+
+**20:04.** #92 is at head `dbd021c`, and CI is green (`checks` and `tdd-evidence`). I read the diff myself:
+
+- testing.md §1.5 adds "Characterization tests", with the owner's 2026-11-29 decision;
+- CLAUDE.md adds the `Test:` prefix in two places;
+- the DEF-031 page now names the exception and G1–G3;
+- the `def-registry.md` row now reads "fixed in #92 (closed on merge)". The other row changes are Prettier re-wrapping the table.
+
+All correct. **Next:**
+
+1. Squash-merge #92 at `dbd021c`.
+2. Unsubscribe from #92.
+3. Archive the #92 child and its re-review.
+4. Start the docs PR child (`claude-haiku-5-5`, low).
+5. Cancel check-in `trig_01W1EAM3h1GLdkL37FSVK8qq`; this step is done.
+
 **19:22.** Utilization 0.18.
 
 - **#92 re-review** (`…mpr4tCo8HFW5e9dKG`, opus medium, $0.83): **Spec ✅, Quality: changes needed.** I1–I3 and the minors are fixed. The 13 scratch-repo tests are deterministic. The exact-string rule gives no false pass. Red `d005ad1` is real.
