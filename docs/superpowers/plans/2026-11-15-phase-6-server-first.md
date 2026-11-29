@@ -1,5 +1,25 @@
 # Phase 6, server-first: her data moves from localStorage to Neon
 
+**19:22.** Utilization 0.18.
+
+- **#92 re-review** (`…mpr4tCo8HFW5e9dKG`, opus medium, $0.83): **Spec ✅, Quality: changes needed.** I1–I3 and the minors are fixed. The 13 scratch-repo tests are deterministic. The exact-string rule gives no false pass. Red `d005ad1` is real.
+  - **Important:** the `Test:` commit `12a8e0e` has no §1.5 exception that covers it.
+  - **Minor:** the page says "two seeded faults", but there are three (G1–G3).
+  - **Minor:** `def-registry.md:56` says "closed" in the status column but "closed when it merges" in the fix column.
+- **Owner (19:22): add the §1.5 exception.** "Characterization tests" covers tests for behaviour that already exists, each proven by a seeded fault that fails it and named on the batch page. Add the `Test:` prefix to CLAUDE.md. The #92 child makes this change. The docs PR records that the merged 6.2 commit `9f36964` now falls under it.
+- **6.3 child:** blocked since 19:05 on a Bash permission prompt (its permission mode is default). **The owner approves it in that session.**
+
+**Do now:**
+
+1. `send_message` to the #92 child with the three items (the §1.5 exception plus the CLAUDE.md prefix; "three seeded faults"; the registry row consistent). Push, then a short report.
+2. After green CI, I check the diff myself. It is small and docs only, so no new review session. Then merge #92.
+3. Docs PR child (`claude-haiku-5-5`, low, branch `claude/records-6-1-check-istqb-route`), after #92 merges. It adds:
+   - the p6-01 production-check row;
+   - in agentic-setup.md: the ISTQB, superpowers and engineering skills are not in cloud children; ISTQB runs locally on the Mac;
+   - the a11y contrast DEF candidate;
+   - the 3 minor items from the #91 re-review;
+   - the note that `9f36964` falls under the characterization-test exception.
+
 **19:03.**
 
 - **#91 (6.2) MERGED** as `317fad5`. Production `/api/health`: commit `317fad5`, `db: ok` (84 ms), `auth: ready`, `fra1`.
