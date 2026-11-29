@@ -1,7 +1,7 @@
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
-import { storedPriceOf } from "../ui/support/planner-storage";
+import { serverPriceOf, tokenOf } from "../ui/support/server-state";
 
 /**
  * ISTQB technique: boundary value analysis on the default price.
@@ -34,12 +34,13 @@ const CASES: readonly PriceCase[] = [
 for (const priceCase of CASES) {
   const priceTest = configureTest({
     plannerState: plannerState({ groups: [] }),
+    signedIn: true,
   });
 
   priceTest.describe("Default price — boundary value analysis", () => {
     priceTest(
       `A price of ${priceCase.label} is stored as ${String(priceCase.stored)}`,
-      async ({ actor, page, storagePrefix }) => {
+      async ({ actor, request, sessionToken }) => {
         const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
         const name = `Price ${priceCase.label}`;
 
@@ -50,10 +51,11 @@ for (const priceCase of CASES) {
         await groupModal.groupPriceInput.fill(priceCase.typed);
         await groupModal.saveGroup();
 
-        // Then the stored value is exactly this.
-        expect(await storedPriceOf(page, name, storagePrefix)).toBe(
-          priceCase.stored,
-        );
+        // Then the value the account holds is exactly this (saved after the
+        // debounce, so the spec waits for the server and not for a clock).
+        await expect
+          .poll(() => serverPriceOf(request, tokenOf(sessionToken), name))
+          .toBe(priceCase.stored);
       },
     );
   });
@@ -72,12 +74,13 @@ for (const priceCase of CASES) {
  */
 const negativeTotal = configureTest({
   plannerState: plannerState({ groups: [] }),
+  signedIn: true,
 });
 
 negativeTotal.describe("Default price — boundary value analysis", () => {
   negativeTotal(
     "A negative price reaches the month total unchallenged",
-    async ({ actor, page, storagePrefix }) => {
+    async ({ actor, request, sessionToken }) => {
       const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
 
       await planner.openAddGroupModal();
@@ -87,7 +90,9 @@ negativeTotal.describe("Default price — boundary value analysis", () => {
 
       // No dialog, no validation message, no clamping — the group summary
       // simply shows a negative amount of money.
-      expect(await storedPriceOf(page, "Negative", storagePrefix)).toBe(-100);
+      await expect
+        .poll(() => serverPriceOf(request, tokenOf(sessionToken), "Negative"))
+        .toBe(-100);
       await expect(groupModal.priceDisplay).toHaveText("-UAH 100.00");
     },
   );

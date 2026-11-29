@@ -43,6 +43,7 @@ const addGroupTest = configureTest({
     groups: [],
     defaultCurrency: addGroupData.currency,
   }),
+  signedIn: true,
 });
 
 addGroupTest.describe("Group management — state transition testing", () => {

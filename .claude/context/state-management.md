@@ -172,6 +172,30 @@ Batch [6.2](../../docs/plan/p6-02-remote-store.md).
   off there, so `pending` keeps whatever the reducer last set. Only the local
   subscriber reads it.
 
+## Built in batch 6.3 (2026-11-29) — the start decision and the move
+
+Batch [6.3](../../docs/plan/p6-03-move-local-data.md).
+
+- **`startMode` is built** (`start-mode.ts`, pure; a decision table with 16
+  cells in `start-mode.test.ts`). `RemoteGate` asks it on every render until it
+  commits to remote. `localIsEmpty` is read **once**, on the first render: a
+  planner that is open must not turn into a sign-in screen because she deleted
+  her last group.
+- **The gate has four phases after it commits:** `loading` (the account is
+  being read), `moving` (the move dialog is open), `failed` (with Try again)
+  and `remote`. `moving` is the only new one. `decideStart` runs when the
+  account has been read, with this browser's data read **at that moment**.
+- **The sign-in state is still not in the store.** The gate shows
+  `SignInScreen` outside the store; there is no provider and no state to leave
+  behind.
+- **Remote undo is component state in `App`, not store state.** `App` keeps the
+  planner as it was before the last import (`BackupData`) and dispatches
+  `backup/restore` with it. The reducer, the actions and `pendingReducer` did
+  not change. It is not in the store because it is not planner data and must
+  not be saved: the save loop would send it to the account.
+- **Trigger 2 (middleware) still did not fire.** Nothing in this batch needs to
+  intercept an action.
+
 ## Decided on 2026-09-09 — remote persistence (plan Phase 6)
 
 **Superseded on 2026-11-15 where marked below.** The bullets are kept for the

@@ -727,6 +727,27 @@ The first rules here were decided on 2026-09-09 for Phases 4–6.
     gate, the planner appears after the session request is answered, not at
     the `load` event. Two keyboard specs pressed Tab on an empty page without
     it.
+- **Built in batch 6.3 (2026-11-29): signed out and empty is the sign-in
+  screen.** The serve build has an auth URL, so a spec that starts signed out
+  with no groups and no template meets `sign-in-screen`, not the planner.
+  - **A spec about the planner starts `signedIn: true`** (an empty account when
+    it needs nothing seeded; `serverState` otherwise) and leaves `plannerState`
+    at its default. The default seeds only empty keys, so `decideStart` says
+    "use the account" and no dialog opens.
+  - **A spec about the local contract keeps a seeded `localStorage`** and stays
+    signed out: `storage-contract`, `storage-guards`, `backup-round-trip`, the
+    CSV specs and `moved-banner`. Local data means local mode, as on GitHub
+    Pages.
+  - **A signed-in spec that seeds `plannerState` with groups meets the move
+    dialog.** That is the move's own territory (`move-local-data.spec.ts`). A
+    spec that is about something else seeds the account and an empty browser.
+  - **The shared helpers are in `e2e/ui/support/planner-keys.ts`:**
+    `plannerKeys` (the planner's keys this origin holds), `allStoredItems` and
+    `profileWith` (a browser profile of raw entries, for a copy the planner
+    made or a foreign key).
+  - **A spec for a failing move fails the request at the network**
+    (`page.route`) and then compares **every** `localStorage` item before and
+    after, not only the planner's keys.
 - **The suite against a preview URL is optional**, not an exit criterion. If it
   is added, it listens for Vercel's `repository_dispatch` event and sends the
   protection-bypass header. That secret is named in

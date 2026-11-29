@@ -4,6 +4,7 @@ import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
 import { storedGroupNames } from "../ui/support/planner-storage";
+import { serverGroupNames, tokenOf } from "../ui/support/server-state";
 
 /**
  * ISTQB technique: equivalence partitioning on the group name.
@@ -13,12 +14,15 @@ import { storedGroupNames } from "../ui/support/planner-storage";
  * the group is being created or edited, so blank is two cases, not one.
  */
 
-const nameOnAdd = configureTest({ plannerState: plannerState({ groups: [] }) });
+const nameOnAdd = configureTest({
+  plannerState: plannerState({ groups: [] }),
+  signedIn: true,
+});
 
 nameOnAdd.describe("Group name — equivalence partitioning", () => {
   nameOnAdd(
     "Ordinary text is kept as typed",
-    async ({ actor, page, storagePrefix }) => {
+    async ({ actor, request, sessionToken }) => {
       const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
 
       // Given an empty planner
@@ -28,9 +32,9 @@ nameOnAdd.describe("Group name — equivalence partitioning", () => {
       await groupModal.saveGroup();
 
       // Then that is the name stored and shown.
-      expect(await storedGroupNames(page, storagePrefix)).toEqual([
-        "Tuesday Beginners",
-      ]);
+      await expect
+        .poll(() => serverGroupNames(request, tokenOf(sessionToken)))
+        .toEqual(["Tuesday Beginners"]);
       await expect(
         planner.groupCard("Tuesday Beginners").getByTestId("group-card-name"),
       ).toHaveText("Tuesday Beginners");
@@ -39,7 +43,7 @@ nameOnAdd.describe("Group name — equivalence partitioning", () => {
 
   nameOnAdd(
     "A blank name on create falls back to 'Untitled Group'",
-    async ({ actor, page, storagePrefix }) => {
+    async ({ actor, request, sessionToken }) => {
       const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
 
       // When a group is saved with the name left blank
@@ -49,9 +53,9 @@ nameOnAdd.describe("Group name — equivalence partitioning", () => {
 
       // Then the create fallback is used. Note this differs from the edit
       // fallback below — the app uses two different defaults.
-      expect(await storedGroupNames(page, storagePrefix)).toEqual([
-        "Untitled Group",
-      ]);
+      await expect
+        .poll(() => serverGroupNames(request, tokenOf(sessionToken)))
+        .toEqual(["Untitled Group"]);
     },
   );
 });

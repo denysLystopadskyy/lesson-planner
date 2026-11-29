@@ -13,6 +13,7 @@ import { groupCardLessonCount } from "../ui/screenplay/questions/group-questions
 import { groupInfoUpdated } from "../ui/screenplay/assertions/group-assertions";
 import { emptyStateVisible } from "../ui/screenplay/assertions/planner-assertions";
 import { storedGroupNames, storedPriceOf } from "../ui/support/planner-storage";
+import { serverGroupNames, tokenOf } from "../ui/support/server-state";
 
 /**
  * Group CRUD, plus the three things the legacy page got wrong and this app does
@@ -28,6 +29,7 @@ import { storedGroupNames, storedPriceOf } from "../ui/support/planner-storage";
 
 const emptyPlanner = configureTest({
   plannerState: plannerState({ groups: [] }),
+  signedIn: true,
 });
 
 emptyPlanner.describe("Ported groups", () => {
@@ -153,12 +155,13 @@ priceKeepsName.describe("Ported groups", () => {
 
 const markupName = configureTest({
   plannerState: plannerState({ groups: [] }),
+  signedIn: true,
 });
 
 markupName.describe("Ported groups", () => {
   markupName(
     "A name that looks like markup is shown as text — DEF-014 is not inherited",
-    async ({ actor, page, storagePrefix }) => {
+    async ({ actor, page, request, sessionToken }) => {
       const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
 
       await planner.openAddGroupModal();
@@ -174,9 +177,9 @@ markupName.describe("Ported groups", () => {
       // Located by the frozen dataset hook, not by a styling class: the card's
       // classes are scoped to its component since batch 2b.7.
       const card = page.locator("[data-group-name]").first();
-      expect(await storedGroupNames(page, storagePrefix)).toEqual([
-        "<b>bold</b>",
-      ]);
+      await expect
+        .poll(() => serverGroupNames(request, tokenOf(sessionToken)))
+        .toEqual(["<b>bold</b>"]);
       await expect(card.locator("b")).toHaveCount(0);
       await expect(card.getByTestId("group-card-name")).toHaveText(
         "<b>bold</b>",

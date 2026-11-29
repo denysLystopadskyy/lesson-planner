@@ -60,6 +60,7 @@ const REACHABLE_WITH_ONE_GROUP = [
 
 const emptyPlanner = configureTest({
   plannerState: plannerState({ groups: [] }),
+  signedIn: true,
 });
 
 emptyPlanner("The planner opens on the empty state", async ({ actor }) => {

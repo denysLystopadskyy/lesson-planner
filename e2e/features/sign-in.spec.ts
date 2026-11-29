@@ -107,12 +107,12 @@ authBroken.describe(
 
 /**
  * Signed in is remote mode since batch 6.2: the planner comes from her
- * account, seeded through the API (`serverState`). The browser still holds a
- * local copy (`plannerState`), which remote mode ignores; it is what the app
- * shows again after sign-out.
+ * account, seeded through the API (`serverState`). Since batch 6.3 the browser
+ * holds nothing: a planner here would be offered for a move
+ * (`move-local-data.spec.ts`), which is not what these specs are about. After
+ * sign-out the page has nothing to show but the sign-in screen.
  */
 const signedIn = configureTest({
-  plannerState: oneGroup(),
   serverState: oneGroup(),
   signedIn: true,
 });
@@ -194,8 +194,11 @@ signedIn.describe("Signed in — state transition testing", () => {
 
       await page.getByRole("button", { name: "Sign out" }).click();
 
-      await expect(page.getByTestId("sign-in")).toBeVisible();
+      // Batch 6.3: this browser holds no planner, so signing out lands on the
+      // sign-in screen, not on a signed-out planner with a header button.
+      await expect(page.getByTestId("sign-in-screen")).toBeVisible();
       await expect(page.getByTestId("account-link")).toHaveCount(0);
+      await expect(page.locator("#addGroupBtn")).toHaveCount(0);
     },
   );
 
@@ -215,11 +218,11 @@ signedIn.describe("Signed in — state transition testing", () => {
 
 /**
  * The remote empty state (batch 6.2): signed in with an account that holds
- * nothing yet. The browser's own data is not shown — the choice between the
- * two arrives in batch 6.3 — and nothing is claimed as saved.
+ * nothing yet, and a browser that holds nothing either. Nothing is claimed as
+ * saved. (A browser that holds a planner is offered the move instead, in
+ * `move-local-data.spec.ts`.)
  */
 const emptyAccount = configureTest({
-  plannerState: oneGroup(),
   signedIn: true,
 });
 
@@ -229,11 +232,10 @@ emptyAccount.describe(
     emptyAccount(
       "The planner opens empty, and says nothing is saved yet",
       async ({ page }) => {
-        // Given an account with no planner, and a browser that holds one,
+        // Given an account with no planner, and a browser that holds none,
         // When she opens the planner signed in,
         // Then the account's empty planner is shown,
         await expect(page.getByText("No groups yet")).toBeVisible();
-        await expect(page.getByText("Monday Beginners")).toHaveCount(0);
         // and the indicator is there, claiming no save, in place of the backup
         // reminder.
         await expect(page.locator("#syncIndicator")).toHaveText("");

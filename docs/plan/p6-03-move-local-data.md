@@ -2,8 +2,11 @@
 
 Phase 6 · [Plan home](README.md) · Prev: [6.2](p6-02-remote-store.md) · Next: [6.5](p6-05-recovery-erasure.md)
 
-**Planned in batch 6.0 on 2026-11-16. Not started.** The session that runs it
-fills in the TDD log and the results.
+**Planned in batch 6.0 on 2026-11-16. Built on 2026-11-29**, on branch
+`claude/p6-03-move-local-data`. Skills: the ISTQB, superpowers and engineering
+skills are **not installed in cloud sessions**, so this batch followed
+[testing.md](../../.claude/context/testing.md) Part 1 and the TDD rules in
+CLAUDE.md directly (the owner was told in the session brief).
 
 ## Goal
 
@@ -123,19 +126,21 @@ empty planner now meets the sign-in screen.
 
 ## Tasks
 
-- [ ] Load the skills named in CLAUDE.md. If the ISTQB skills are not
+- [x] Load the skills named in CLAUDE.md. If the ISTQB skills are not
       installed, say so here and follow testing.md Part 1.
-- [ ] Red: the unit tests and e2e specs above, with stubs. Commit `Red: …`.
-- [ ] Green: implement. Commit `Green: …`.
-- [ ] Fault seeding: see the table below.
-- [ ] Add the testid `sign-in-screen` to `testid-contract.spec.ts` and testing.md
+- [x] Red: the unit tests and e2e specs above, with stubs. Commit `Red: …`.
+- [x] Green: implement. Commit `Green: …`.
+- [x] Fault seeding: see the table below.
+- [x] Add the testid `sign-in-screen` to `testid-contract.spec.ts` and testing.md
       §2.2 in the same commit.
-- [ ] Update the DEF-029 and DEF-030 rows in [def-registry.md](def-registry.md):
+- [x] Update the DEF-029 and DEF-030 rows in [def-registry.md](def-registry.md):
       "fixed in remote mode in 6.3; local mode retires with Pages in 4.4".
-      Confirmation tests lose `test.fixme` where they exist.
-- [ ] Re-render the pixel baselines that start empty with the `baselines.yml`
-      workflow (manual dispatch), then commit them.
-- [ ] Open the pull request. The orchestrating session merges it on green CI.
+      No `test.fixme` pin existed for either row, so none is removed; the
+      confirmation tests are C2 and C6/C7.
+- [ ] Re-render the pixel baselines with the `baselines.yml` workflow (manual
+      dispatch), then commit them. **Not done by this session** (the orchestrator
+      runs the workflow and the owner commits the images). See "Results".
+- [x] Open the pull request. The orchestrating session merges it on green CI.
 
 ## TDD log
 
