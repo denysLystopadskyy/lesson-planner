@@ -153,6 +153,15 @@ const startLoop = (docs: ServerDocuments = serverDocs()) => {
     render,
     /** An edit that puts the screen back exactly as it was loaded. */
     undo: (): Action => ({ type: "groups/commit", groups: loadedGroups }),
+    /** The reducer takes an action, and React has not drawn it yet. */
+    reduce: (action: Action): PlannerState => {
+      screen = plannerReducer(screen, action);
+      return screen;
+    },
+    /** What React's effect does: hand the loop one drawn state. */
+    observe: (drawn: PlannerState) => {
+      loop.observe(drawn);
+    },
     /** The teacher edits; React draws it. */
     edit: (action: Action) => {
       screen = plannerReducer(screen, action);
@@ -213,6 +222,25 @@ describe("createRemoteSync — state transition testing: an edit during a reques
       savedAt: stamp(1),
       problem: null,
     });
+  });
+
+  it("an edit drawn after the reducer has already moved to saved still shows saving", async () => {
+    const h = startLoop();
+    h.edit(setPrice(110));
+    await advance(1000);
+
+    // The next edit reaches the reducer, and React has drawn it, but its
+    // effect has not run yet.
+    const drawn = h.reduce(setPrice(120));
+    request(0).answer(200, { updatedAt: stamp(1) });
+    await settle();
+    expect(h.screen.sync.status).toBe("saved");
+
+    // Now the effect runs, with the state from before `saved`: an unsent edit
+    // and the status `saving`. The loop must not trust that status.
+    h.observe(drawn);
+
+    expect(h.screen.sync.status).toBe("saving");
   });
 
   it("an edit undone before the timer fires settles at saved, not saving", async () => {
