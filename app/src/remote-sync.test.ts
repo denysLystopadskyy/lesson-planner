@@ -4,7 +4,9 @@ import {
   changedKeys,
   documentsOf,
   loadedFromServer,
+  reconcile,
   retryDelayMs,
+  sameBody,
   savedAtOf,
   type PlannerDocuments,
 } from "./remote-sync";
@@ -183,5 +185,103 @@ describe("savedAtOf — the newest stamp the server gave", () => {
         template: null,
       }),
     ).toBe("2026-06-15T11:30:00.000Z");
+  });
+});
+
+/**
+ * `sameBody` and `reconcile` — review fix R1 of batch 6.2.
+ *
+ * The server stores a body as `jsonb` and answers a 409 with it. Postgres does
+ * not keep the order of object keys: shorter keys come first, then byte order.
+ * So a body that went out as `{name, price, currency, dates}` comes back as
+ * `{name, dates, price, currency}`: the same data in another order. Comparing
+ * the serialized text made the equal-body shortcut miss every real answer.
+ *
+ * ISTQB technique: equivalence partitioning on how two bodies can differ.
+ */
+describe("sameBody — equivalence partitioning on how two bodies differ", () => {
+  const sent = {
+    name: "Monday",
+    price: 100,
+    currency: "UAH",
+    dates: ["2026-06-01", "2026-06-08"],
+    monthlyOverrides: { "2026-06": { price: 90, dates: ["2026-06-01"] } },
+  };
+  // The order Postgres jsonb gives back, at every level.
+  const jsonbOrder = {
+    name: "Monday",
+    dates: ["2026-06-01", "2026-06-08"],
+    price: 100,
+    currency: "UAH",
+    monthlyOverrides: { "2026-06": { dates: ["2026-06-01"], price: 90 } },
+  };
+
+  it("the same data with the keys in jsonb order is the same body, at every level", () => {
+    expect(JSON.stringify(sent)).not.toBe(JSON.stringify(jsonbOrder));
+    expect(sameBody(sent, jsonbOrder)).toBe(true);
+  });
+
+  it("identical bodies are the same", () => {
+    expect(sameBody(sent, structuredClone(sent))).toBe(true);
+    expect(sameBody("a template", "a template")).toBe(true);
+    expect(sameBody(null, null)).toBe(true);
+  });
+
+  it("another order of an array is a different body", () => {
+    expect(
+      sameBody(sent, { ...jsonbOrder, dates: ["2026-06-08", "2026-06-01"] }),
+    ).toBe(false);
+  });
+
+  it("another value is a different body", () => {
+    expect(sameBody(sent, { ...jsonbOrder, price: 101 })).toBe(false);
+  });
+
+  it("an extra or a missing key is a different body", () => {
+    expect(sameBody(sent, { ...jsonbOrder, extra: true })).toBe(false);
+    const without: Record<string, unknown> = { ...jsonbOrder };
+    delete without["currency"];
+    expect(sameBody(sent, without)).toBe(false);
+  });
+
+  it("another type is a different body", () => {
+    expect(sameBody([], {})).toBe(false);
+    expect(sameBody(null, {})).toBe(false);
+    expect(sameBody("1", 1)).toBe(false);
+  });
+});
+
+describe("reconcile — decision table on the answer and the body that was sent", () => {
+  const sent = [{ name: "Monday", price: 100, dates: [], currency: "UAH" }];
+  const sameData = [{ name: "Monday", dates: [], price: 100, currency: "UAH" }];
+
+  it("a 409 whose body is the sent data in jsonb order becomes a save, with the server's stamp", () => {
+    expect(
+      reconcile(
+        {
+          kind: "conflict",
+          document: docOf(sameData, "2026-06-15T11:00:00.000Z"),
+        },
+        sent,
+      ),
+    ).toEqual({ kind: "saved", updatedAt: "2026-06-15T11:00:00.000Z" });
+  });
+
+  it("a 409 with other data stays a conflict", () => {
+    const result = {
+      kind: "conflict" as const,
+      document: docOf([{ ...sameData[0], price: 90 }]),
+    };
+    expect(reconcile(result, sent)).toBe(result);
+  });
+
+  it("a 409 for a row that is gone stays a conflict", () => {
+    const result = { kind: "conflict" as const, document: null };
+    expect(reconcile(result, sent)).toBe(result);
+  });
+
+  it("a save stays a save", () => {
+    const result = { kind: "saved" as const, updatedAt: "x" };
+    expect(reconcile(result, sent)).toBe(result);
   });
 });

@@ -243,6 +243,30 @@ describe("createRemoteSync — state transition testing: an edit during a reques
     expect(h.screen.sync.status).toBe("saving");
   });
 
+  it("a refused save whose edit is undone settles at saved, with no timer left", async () => {
+    const h = startLoop();
+    h.edit(setPrice(110));
+    await advance(1000);
+    request(0).answer(400, { error: "the body is not a list" });
+    await settle();
+    h.render();
+    // A refusal sets no retry timer, so nothing will flush again by itself.
+    expect(h.screen.sync).toMatchObject({
+      status: "retrying",
+      problem: { kind: "refused" },
+    });
+
+    h.edit(h.undo()); // back to what the server holds
+
+    expect(h.screen.sync).toMatchObject({
+      status: "saved",
+      savedAt: T0,
+      problem: null,
+    });
+    await advance(120000);
+    expect(sent).toHaveLength(1);
+  });
+
   it("an edit undone before the timer fires settles at saved, not saving", async () => {
     const h = startLoop();
     h.edit(setPrice(110));
@@ -308,6 +332,39 @@ describe("createRemoteSync — equivalence partitioning of a 409 body: equal to 
     h.edit(setPrice(120));
     await advance(1000);
     expect(request(1).base).toBe(stamp(5));
+  });
+
+  it("equal to what was sent, but with the keys in the order Postgres jsonb returns them: still saved, no dialog", async () => {
+    const h = startLoop();
+    h.edit(setPrice(110));
+    await advance(1000);
+
+    // Sent as {name, price, currency, dates, monthlyOverrides}. jsonb answers
+    // with the shorter keys first, then byte order.
+    request(0).answer(409, {
+      document: {
+        body: [
+          {
+            name: "Monday",
+            dates: [],
+            price: 110,
+            currency: "UAH",
+            monthlyOverrides: {},
+          },
+        ],
+        schemaVersion: 1,
+        updatedAt: stamp(5),
+      },
+    });
+    await settle();
+    h.render();
+
+    expect(h.screen.sync).toMatchObject({
+      status: "saved",
+      savedAt: stamp(5),
+      conflict: null,
+    });
+    expect(sent).toHaveLength(1);
   });
 
   it("equal to what was sent, with a newer edit made meanwhile: that edit is sent next, no dialog", async () => {
