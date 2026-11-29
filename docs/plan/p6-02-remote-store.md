@@ -488,6 +488,20 @@ Phase 6.
    as [DEF-031](def-registry.md). Until then, a merged page with Red rows is edited
    only in a docs-only pull request.
 
+**Note on the TDD record (2026-11-29).** Commit `9f36964`, merged with 6.2,
+adds tests for behaviour that already existed. It has no Red row. Owner
+decision, 2026-11-29: it falls under the testing.md §1.5 exception
+"Characterization tests". Seeded fault F2 proves it: the tests catch the fault
+they are meant to catch.
+
+**Open follow-ups from the last 6.2 re-review (minor, none blocks the merge):**
+
+- The wording of testing.md §1.5 needs a second look.
+- A `toJSON` comment in `app/src/remote-sync.ts` needs a better explanation.
+  It is a code comment, and a later batch will change it.
+- The count of 98 tests on this page is not verified. Check it before the
+  page is final.
+
 ## Merge order and dependencies
 
 Depends on [6.1](p6-01-documents-api.md). Deployable: yes — the GitHub Pages

@@ -123,6 +123,20 @@ The owner chose all three, so that one failing does not lose the rule:
   a session there gets no project instructions. Start from a worktree.
 - Enable GitHub auto-merge, or merge a red pull request.
 
+### Skills in cloud sessions (2026-11-29)
+
+- Cloud child sessions do not have the `aqa-instructions` ISTQB plugins, the
+  `superpowers` plugin or the `engineering` plugin. The private marketplace is
+  registered only on the owner's Mac.
+- Cloud sessions follow [testing.md](testing.md) Part 1 and the TDD rules in
+  CLAUDE.md.
+- Owner decision, 2026-11-29: when a batch needs real ISTQB test design, it
+  runs in a local Claude Code session on the Mac, and its output is committed
+  to the batch branch.
+- Children may use the Claude Code advisor (`advisorModel: "opus"` in
+  `~/.claude/settings.json`). Its input is not cached, so a child consults it
+  once, before its final push.
+
 ## TBD
 
 - The date the owner signs in to the Neon MCP server.
