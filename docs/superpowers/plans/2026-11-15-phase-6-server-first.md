@@ -39,6 +39,28 @@
 - The child's final report is still due. It had not yet acted on the 16:56 "do not wait" message.
 - **Step 3 (D2 review of #91) can start now,** on the pushed head `48e16ba`. If the child pushes again, the review covers the new head as well.
 
+**Limit rule, changed by the owner at 17:20 ("continue till 90% of hourly limit, with effective usage").**
+
+- **Below 0.80:** start new work.
+- **From 0.80 to 0.90:** finish what is running and start only small tasks (a merge, a scoped review, a haiku docs child).
+- **At 0.90:** save state and stop. A `send_later` check-in after the reset resumes the work.
+
+**Token economy:**
+
+- The orchestrator reads only children's `result` events, not their full transcripts.
+- Check-ins are spaced to when a child is likely done (about 20–30 minutes), not polled.
+- Implementers run on sonnet, with an opus advisor, at the lowest effort that fits: medium for well-specified fixes, high only for design.
+- Reviews run on opus, scoped to the fix diff.
+- Docs go to haiku.
+- An idle child is archived once its PR merges.
+
+**Ledger, 17:25.**
+
+- The #92 fix child `session_01SiYygma8XrXwof8yJ3W7oL` (sonnet medium + advisor) has started. It merges `main` in after #91 lands.
+- The old DEF-031 child is archived.
+- The #91 review `session_01SiYygoHHKwEyystXXnaSrK` is running.
+- Check-in `trig_011HpiuimUuyZngGTyKNW6Mh` is set for 17:43.
+
 **Ledger, 17:16.** Utilization 0.61; the window resets at 17:40.
 
 The 6.2 fix child reported **DONE_WITH_CONCERNS** at head `9fad465`. It cost about $3.3, of which the advisor (opus) was $0.80, consulted 3 times.
