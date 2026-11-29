@@ -39,7 +39,9 @@ test-driven development (TDD). The strategy is
    first, name an exception from
    [testing.md §1.5](.claude/context/testing.md#15-how-we-develop-tdd-and-bdd).
    Those exceptions are the owner's answer given in advance: where the TDD skill
-   says "ask your human partner", §1.5 decides.
+   says "ask your human partner", §1.5 decides. Characterization tests for
+   behaviour that already exists go in a `Test: …` commit; §1.5 says what the
+   page must record.
 4. **In the page's test conditions table**, give each test condition a test
    level, a test type, a technique and its coverage items. Write the technique
    in the `describe` title of each coverage group.
@@ -156,8 +158,8 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
 - **Database unit tests are slow on purpose.** PGlite is Postgres in
   WebAssembly. Share one database unless the test is about isolation.
 - **Commits:** a short, imperative subject ("Add lesson duplication flow"), and
-  the reason in the body. Batch branches use the `Red:`, `Green:` and
-  `Refactor:` prefixes (see above).
+  the reason in the body. Batch branches use the `Red:`, `Green:`,
+  `Refactor:` and `Test:` prefixes (see above).
 - **Pull requests:** one plan batch per pull request, linked to its page in
   `docs/plan/`, into `main` ([deployment.md](.claude/context/deployment.md)).
   Never enable auto-merge. Never merge a red pull request.
