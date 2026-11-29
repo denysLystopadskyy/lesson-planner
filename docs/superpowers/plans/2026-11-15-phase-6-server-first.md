@@ -1,5 +1,32 @@
 # Phase 6, server-first: her data moves from localStorage to Neon
 
+## Ledger, 17:44: a new window (utilization 0.00; it resets at 22:40; weekly 0.20)
+
+**#91 scoped review** (`…oHHKwEyystXXnaSrK`, opus high, $1.38): **Spec ❌, Quality: changes needed.** The reviewer reproduced both Important findings.
+
+- **R1 (Important): the equal-body 409 shortcut never fires for `data`.**
+  - **Where:** `remote-sync.ts:38` (`sameBody`, used at `:68`) compares `JSON.stringify` text.
+  - **Why it fails:** Postgres `jsonb` reorders keys (shorter keys first, then byte order). PGlite confirms it: a group goes out as `{name,price,currency,dates,monthlyOverrides}` and comes back as `{name,dates,price,currency,monthlyOverrides}`.
+  - **Fix:** compare with sorted keys (a canonical JSON form); never adopt a mismatch as saved.
+  - **Test gap:** C10 builds its 409 body from the same literal, so it cannot catch this. Add a test where the server body has its keys in `jsonb` order.
+- **R2 (Important): the status stays `retrying` for good after a refused save is undone.**
+  - **Where:** `StoreProvider.tsx:302` with `:286`.
+  - **Scenario:** a 400 → the teacher undoes the edit → `schedule()` returns early because nothing is pending → `remote/idle` is never sent.
+  - **Fix:** `schedule()` sends `remote/idle` when nothing is pending. Add the case to C9 and a fault-seeding row.
+- **R3 (Minor):** an edit made during a PUT that is refused waits for the next edit. This existed before. Note it on the page as known behaviour.
+- **Checked and correct:** the concurrency paths (an edit during a PUT, a 401 refresh during the debounce, `online` during a retry, a 409 with a newer edit pending); the C3 grid, 30 cells; F1–F10; the SHAs and real failure lines.
+
+**Finding: the superpowers and engineering plugins are not installed in child containers.** The reviewer could not load them. Children follow the skill names as written guidance plus testing.md Part 1. This is the same situation as ISTQB. Record it with the ISTQB route in agentic-setup.md (the step 7 docs PR).
+
+**Next, in order (fix loop round 2):**
+
+1. `send_message` R1, R2 and R3 to the 6.2 fix child `…nP7XsbogBLrLDAkzt` (sonnet high + advisor, its context is warm). Red then Green for each, fault-seeding rows, push, report.
+2. Re-review of only the new commits: a fresh `claude-opus-5-5` medium review.
+3. Merge #91, then check production `/api/health`, then archive the 6.2 children.
+4. The #92 child (`…ma8XrXwof8yJ3W7oL`) waits up to 30 minutes for #91. If it pushes without the DEF-031 row, send it a short follow-up after #91 merges: merge `main` in and update the row.
+5. **6.3 can start in this window** (utilization 0). The new work rule is "below 0.80". Start it right after #91 merges: `claude-sonnet-5-5` high + opus advisor, branch `claude/p6-03-move-local-data`. Its review: `claude-opus-5-5` xhigh. Tell it about R1: compare by `fingerprintOf` or canonical JSON.
+6. Docs PR (`claude-haiku-5-5` low): the p6-01 row, the ISTQB and plugin routes in agentic-setup.md, and a DEF candidate for the `a11y` contrast of 4.35:1.
+
 ## Resume here (state saved 2026-11-29 15:10 UTC) — the work plan for this 5-hour window
 
 **Limits.** My own session's `rate_limit_event` shows `unifiedWindows.five_hour.utilization` and `seven_day.utilization`. Children draw on the same account. On 11-28 the 5-hour window hit 0.99 at 22:05 and reset at 23:00; the weekly window reset at 01:00 on 11-29. Now (15:03) both windows are fresh. **Rules:** read the utilization after every milestone. Below 0.60: start new work. From 0.60 to 0.85: finish what is running, start nothing big. At 0.90: save state (this file → repo copy → push). At 0.95: save and stop; a `send_later` check-in after the reset resumes.
