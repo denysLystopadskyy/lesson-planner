@@ -240,13 +240,15 @@ export function parseTddLog(markdown) {
 // ---------------------------------------------------------------------------
 
 /**
- * Two commit names are the same commit when one is the start of the other: a
- * page may write seven characters where git gives forty.
+ * Two commit names are the same commit when they are the same string. A prefix
+ * is not enough: a made-up name must not ride on another commit's. The git
+ * layer (`placeRows`) first turns a name that git knows into its full SHA, so a
+ * page may still write seven characters where git gives forty.
  *
  * @param {string} a
  * @param {string} b
  */
-const sameCommit = (a, b) => a.startsWith(b) || b.startsWith(a);
+const sameCommit = (a, b) => a === b;
 
 /**
  * The place of one Red row. A decision table (DEF-031):
@@ -573,6 +575,18 @@ function verify(red) {
 }
 
 /**
+ * The full SHA of a commit name that this clone knows. A name that it does not
+ * know (the Red commit of a merged batch, left out by a squash merge) stays as
+ * it is: such a name can only match the same string.
+ *
+ * @param {string} sha
+ */
+function fullSha(sha) {
+  const commit = run(["git", "rev-parse", "--verify", `${sha}^{commit}`]);
+  return commit.exitCode === 0 ? commit.output.trim() : sha;
+}
+
+/**
  * Whether `sha` names a commit in this clone that is an ancestor of `target`.
  *
  * @param {string} sha
@@ -605,14 +619,20 @@ function isAncestor(sha, target) {
 function placeRows(page, log, base, head) {
   if (log.kind !== "red") return log;
   const onBase = run(["git", "show", `${base}:${page}`]);
+  const parsed = onBase.exitCode === 0 ? parseTddLog(onBase.output) : undefined;
   const baseLog =
-    onBase.exitCode === 0 ? parseTddLog(onBase.output) : undefined;
+    parsed?.kind === "red"
+      ? {
+          ...parsed,
+          reds: parsed.reds.map((red) => ({ ...red, sha: fullSha(red.sha) })),
+        }
+      : parsed;
   return {
     ...log,
     reds: log.reds.map((red) => ({
       ...red,
       placement: placeRedRow({
-        sha: red.sha,
+        sha: fullSha(red.sha),
         baseLog,
         onHead: isAncestor(red.sha, head),
         onBase: isAncestor(red.sha, base),
