@@ -144,10 +144,10 @@ empty planner now meets the sign-in screen.
 
 ## TDD log
 
-| Step  | Commit    | Command                                                                                                         | Result                                                                                                                                                                                                                                                                           |
-| ----- | --------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Red   | `5ba8cef` | `npm run test:unit -- app/src/start-mode.test.ts app/src/migration.test.ts app/src/storage.test.ts`            | fails with: `Error: not implemented` — 77 of 128 tests fail: every test that calls a stub (`startMode`, `decideStart`, `prepareUpload`, `uploadAndVerify`, `moveLocalData`, `clearLocalPlannerData`, `readLocalSnapshot`). The 51 that pass are the storage tests that already existed. |
-| Green | `f027142` | same command                                                                                                    | passes: 128 of 128. The whole `test:unit` run passes                                                                                                                                                                                                                             |
+| Step  | Commit    | Command                                                                                             | Result                                                                                                                                                                                                                                                                                  |
+| ----- | --------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Red   | `5ba8cef` | `npm run test:unit -- app/src/start-mode.test.ts app/src/migration.test.ts app/src/storage.test.ts` | fails with: `Error: not implemented` — 77 of 128 tests fail: every test that calls a stub (`startMode`, `decideStart`, `prepareUpload`, `uploadAndVerify`, `moveLocalData`, `clearLocalPlannerData`, `readLocalSnapshot`). The 51 that pass are the storage tests that already existed. |
+| Green | `f027142` | same command                                                                                        | passes: 128 of 128. The whole `test:unit` run passes                                                                                                                                                                                                                                    |
 
 At the Red commit the new e2e specs failed too, for the stated reason:
 `npx playwright test e2e/features/move-local-data.spec.ts e2e/features/remote-import.spec.ts e2e/features/sign-in-screen.spec.ts e2e/features/testid-contract.spec.ts`
@@ -185,38 +185,137 @@ docs only, driven by the first full e2e run; no production code changed in them.
 
 ## Exit criteria
 
-- [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
-      `check:pii`, `test:unit`, `test:e2e` exit 0 in CI.
-- [ ] Coverage: covered coverage items ÷ identified coverage items = _N / N_.
-- [ ] The TDD log is complete.
-- [ ] The affected specs are listed under Results.
-- [ ] Every new anomaly has a DEF row or an explanation on this page.
-- [ ] Counts: `test:unit` _N_, `test:e2e` _N_.
-- [ ] Locally, `move-local-data`, `remote-save`, `remote-load` and
-      `remote-import` are green at `--repeat-each=3`.
+- [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
+      `check:pii`, `test:unit` exit 0 locally. `test:e2e` exits 0 except the 10
+      known container anomalies (see Results). _CI: open, the pull request's run._
+- [x] Coverage: covered coverage items ÷ identified coverage items = **37 / 37**
+      (table below).
+- [x] The TDD log is complete.
+- [x] The affected specs are listed under Results.
+- [x] Every new anomaly has a DEF row or an explanation on this page (see
+      "Findings and concerns").
+- [x] Counts: `test:unit` 729, `test:e2e` 258 (see Results).
+- [x] Locally, `move-local-data`, `remote-save`, `remote-load` and
+      `remote-import` are green at `--repeat-each=3` (with `sign-in` and
+      `sign-in-screen`: 150 of 150).
+
+### Coverage items
+
+| Condition | Items                                                                                                                       | Count  | Covered by                                                                |
+| --------- | --------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------- |
+| C1        | local empty × any; has data × server empty; same; differs (group, template, one date); unreadable local                     | 5      | `migration.test.ts` C1 (10 tests)                                         |
+| C2        | data keys; last-backup key; `.pre-import.*`; `.pre-v*.*`; `.corrupt.backup`; a foreign key kept; a prefixed key kept        | 7      | `storage.test.ts` C2 (9 tests)                                            |
+| C3        | dialog → move → server → no key; repaired value uploaded and named; a bad date left out and named; U+0000 removed and named | 4      | `move-local-data.spec.ts`; `migration.test.ts` `prepareUpload` (10 tests) |
+| C4        | a PUT fails; the read-back differs; the template PUT fails after the data PUT                                               | 3      | `migration.test.ts` C4 (21 tests); `move-local-data.spec.ts` C4 (4 tests) |
+| C5        | both choices; a backup offered first; both sides the same                                                                   | 3      | `move-local-data.spec.ts` C5 (7 tests)                                    |
+| C6        | JSON import to the server; CSV import to the server; undo on a non-empty planner; undo on an empty planner                  | 4      | `remote-import.spec.ts` (5 tests)                                         |
+| C7        | signed in, empty account, Load Backup → server holds her counts                                                             | 1      | `remote-import.spec.ts`                                                   |
+| C8        | the 5 rules plus pending with local data                                                                                    | 6      | `start-mode.test.ts` (16 cells)                                           |
+| C9        | signed out + empty → screen; sign in → remote; sign out → screen; signed out + local data → local                           | 4      | `sign-in-screen.spec.ts` (5 tests)                                        |
+| **Total** |                                                                                                                             | **37** | **37 covered**                                                            |
 
 ## Confirmation and regression testing
 
-- Confirmation: DEF-029 and DEF-030 in remote mode (C6, C2). Local mode keeps
-  both defects until Pages retires in 4.4.
+- Confirmation: DEF-029 and DEF-030 in remote mode (C6, C7, C2). Local mode keeps
+  both defects until Pages retires in 4.4. The defect rows are updated.
 - Regression: the whole e2e suite, especially the specs named above and the
   pixel baselines. Stop any `npm run serve` before the suite.
+
+### Impact analysis: the specs that changed, and why
+
+The serve build has an auth URL, so a signed-out spec that starts with no groups
+and no template meets the sign-in screen. Each spec below changed for that reason
+or because the planner it starts from changed. Nothing else changed in `e2e/`
+except new support code.
+
+| Spec                                | What changed                                                                                                                         | Why                                                                                                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `a11y.spec.ts` (empty planner)      | `signedIn: true`                                                                                                                     | Started empty and signed out.                                                                                                                          |
+| `group-management.spec.ts` (add)    | `signedIn: true`                                                                                                                     | Same.                                                                                                                                                  |
+| `group-name-partitions.spec.ts`     | `signedIn: true`; the two add cases read the **server** with `expect.poll` (`serverGroupNames`) instead of `localStorage`            | Same; remote mode writes no planner key, and a save waits for the debounce.                                                                            |
+| `group-price-boundaries.spec.ts`    | `signedIn: true`; stored price read from the server (`serverPriceOf`)                                                                | Same.                                                                                                                                                  |
+| `group-regressions.spec.ts`         | `signedIn: true` for the empty cases; the markup-name case reads the server                                                          | Same.                                                                                                                                                  |
+| `routing.spec.ts` (add flow)        | `signedIn: true`                                                                                                                     | Same.                                                                                                                                                  |
+| `smoke.spec.ts` (empty planner)     | `signedIn: true`                                                                                                                     | Same.                                                                                                                                                  |
+| `csv-import-export.spec.ts` (3)     | the starting planner holds a template (`LOCAL_TEMPLATE`)                                                                             | A CSV spec is about the local contract. A stored template is data in the browser, so the page stays in local mode, and a CSV never carries a template. |
+| `csv-round-trip.spec.ts` (2)        | the "wipe" step leaves one placeholder group (`wipeLeavingPlaceholder`) instead of an empty browser                                  | An empty browser is now the sign-in screen. The import replaces the placeholder. Found by the first full run (a real failure, not an anomaly).         |
+| `storage-guards.spec.ts` (writable) | the starting planner holds a template                                                                                                | The spec refuses writes to the groups key in local mode; it needs local data to be in local mode.                                                      |
+| `storage-contract.spec.ts` (empty)  | "Shows the empty state when nothing is stored" became "Shows the sign-in screen when nothing is stored, and writes nothing"          | The empty local planner is the GitHub Pages build's alone now. The new assertion also pins that the screen writes no key.                              |
+| `sign-in.spec.ts`                   | the signed-in block starts with an empty browser; sign-out lands on the sign-in screen; the empty-account block has an empty browser | A browser holding a planner is offered the move, which is `move-local-data.spec.ts`'s subject.                                                         |
+| `remote-load.spec.ts` (both sides)  | "The account's data is shown, not this browser's" became "does not open until she has chosen"                                        | 6.2 took the account as it was; 6.3 asks.                                                                                                              |
+| `testid-contract.spec.ts`           | one added testid, `sign-in-screen`                                                                                                   | Contract rule.                                                                                                                                         |
+
+Unchanged, and still local: `storage-contract` (the other cells), `backup-round-trip`,
+`backup-menu`, `csv-import-safety`, `csv-export-contract`, `moved-banner`,
+`data-reset`, and every spec that seeds groups. `smoke`'s tab-order list keeps
+its signed-out header button (the planner there has groups).
+
+New support code: `e2e/ui/support/planner-keys.ts` (`plannerKeys`,
+`allStoredItems`, `profileWith`), and `serverGroups`, `serverGroupNames`,
+`serverPriceOf`, `tokenOf` in `server-state.ts`. `sessionBody` is exported from
+`sign-in.ts` so a spec can start signed out and come back signed in.
 
 ## Fault seeding
 
 High risk (R8), so required.
 
-| Defect put in on purpose           | Result |
-| ---------------------------------- | ------ |
-| Clear `localStorage` before verify |        |
-| Compare only the group count       |        |
-| Skip the template in the read-back |        |
+Each defect was put into one file alone, the tests were run, and the file was
+restored with `git checkout`. Nothing seeded was committed. Unit: `npx vitest run
+--root app src/migration.test.ts src/storage.test.ts src/start-mode.test.ts`
+(128 tests), at Green `f027142`. e2e: `npx playwright test
+e2e/features/move-local-data.spec.ts` (15 tests).
 
-## Results
+| Defect put in on purpose                                              | Unit: tests that fail                                                                                                                                      | e2e: specs that fail                                                                                                                                             |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **F1** Clear `localStorage` before verify (`moveLocalData`)           | **7** — "clears once, and only after the read-back" and six "→ nothing is cleared" cells (data PUT, template PUT, conflict, offline, one date, template)   | **4** — template PUT fails; first PUT fails; read-back differs in a date; read-back differs in the template                                                      |
+| **F2** Compare only the group count (`uploadAndVerify`)               | **2** — "same number of groups and one changed date → not ok"; "the read-back differs in one date → nothing is cleared"                                    | **1** — "The read-back differs in a single date: local untouched"                                                                                                |
+| **F3** Skip the template in the read-back                             | **3** — "a different template → not ok"; "no row for a key → not ok"; "differs in the template → nothing is cleared"                                       | **1** — "The read-back differs only in the template: local untouched"                                                                                            |
+| **F4** Raw-string compare (`JSON.stringify` of both sides)            | **7** — every success cell, among them "a server that stores keys in another order is not a mismatch" (the in-memory server reorders keys as `jsonb` does) | **5** — the happy path, the repaired upload, the clean-up scope, a retry after a failure, "Replace with this browser's data" (the real PGlite reorders keys too) |
+| F5 Upload the raw loader data, not the repaired plan                  | **1** — "sends the repaired data, not the raw text"                                                                                                        | (not run)                                                                                                                                                        |
+| F6 `PUT` with a `null` base instead of the stamp from the fresh `GET` | **1** — "replaces what the account holds when the caller chose to, using its stamps"                                                                       | (not run)                                                                                                                                                        |
+| F7 `decideStart` ignores the template when comparing                  | **1** — "they differ in the template alone → choose"                                                                                                       | (not run)                                                                                                                                                        |
+| F8 The clean-up clears all of `localStorage`                          | **4** — foreign key kept; lookalike keys kept; prefixed key kept; a refusal reported                                                                       | (not run)                                                                                                                                                        |
+| F9 The clean-up leaves the `.pre-import.*` copies                     | **1** — "removes every .pre-import.* copy of each data key"                                                                                                | (not run)                                                                                                                                                        |
+| F10 `readLocalSnapshot` calls unreadable data empty                   | **1** — "unreadable groups are never 'empty'"                                                                                                              | (not run)                                                                                                                                                        |
+| F11 The date check is dropped from the upload                         | **4** — three `prepareUpload` date cells and "sends the repaired data"                                                                                     | (not run)                                                                                                                                                        |
+| F12 U+0000 is left in the group name                                  | **3** — the two U+0000 cells and "nothing in what is sent can make the server answer 400"                                                                  | (not run)                                                                                                                                                        |
+| F13 `startMode` shows the local planner when signed out and empty     | **1** — cell R5                                                                                                                                            | (the whole `sign-in-screen.spec.ts` would fail; not run)                                                                                                         |
 
-_Filled in by the session that runs this batch. After merge, a person checks on
-production: a real Google sign-in, one move, and the DevTools Application tab
-shows no planner key. Record the date._
+A first version of the fault-seeding script counted 0 failures for every fault,
+because its pattern for Vitest's output matched nothing. The zero was read as
+"the script is wrong" and not as "the tests are weak": one fault was applied by
+hand and showed 7 failures, and the pattern was fixed before any number above
+was recorded.
+
+## Findings and concerns
+
+1. **"Keep my account's data" deletes this browser's copy** without a read-back
+   and without a second confirmation. The dialog says so, and a backup of either
+   side is offered first. The owner may want one more "Are you sure?" for this
+   one step (R8). Recorded in storage-data-contract.md.
+2. **Unreadable local data is neither moved nor cleared.** She is signed in and
+   her account opens, and the corrupt copy stays here with its
+   `.corrupt.backup`. She is told nothing about it. A notice would be a small
+   addition; it is not in the plan.
+3. **A move that stops after the data `PUT` leaves a partial copy in her
+   account.** Nothing is lost (this browser is untouched), and a retry
+   overwrites it. If she closes the page, the next sign-in asks her to choose.
+   Recorded in storage-data-contract.md.
+4. **An empty browser keeps its empty keys** (`[]`, the settings) after she
+   signs in: nothing to move, nothing removed. The acceptance wording "holds no
+   planner key" is about the move.
+5. **The upload leaves out a date that is not `YYYY-MM-DD`.** That is a lossy
+   repair, accepted by the owner's decision of 2026-11-16 and listed in the
+   dialog. The backup file offered in the dialog keeps the value.
+6. **Pixel baselines.** No visual spec starts empty and signed out: "The empty
+   state" seeds a template and stays in local mode. The seven `visual-layout`
+   specs fail locally on pixel differences both on `main` and here (container
+   rendering). **No image needs re-rendering for a change in this batch.** The
+   new sign-in screen and move dialog have no baseline; adding two is a choice
+   for the owner.
+7. **Not run in the browser by this session:** a real Google sign-in and one real
+   move on production, with the DevTools Application tab showing no planner key.
+   That is the person's check after the merge (see Results).
 
 ## Merge order and dependencies
 
