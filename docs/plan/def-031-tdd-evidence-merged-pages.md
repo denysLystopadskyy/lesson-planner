@@ -52,8 +52,7 @@ below is required, as for a high product risk.
 - [x] The batch can meet its exit criteria with what it ships: the job runs on
       this pull request, and the pull request edits a merged page (T.3's) on
       purpose, so the live run is the confirmation test.
-- [ ] DEF-031 is on `main`. **It is not yet.** It is in pull request #91
-      (batch 6.2). Closing the row waits for that merge (see Results).
+- [x] DEF-031 is on `main` (pull request #91, `317fad5`, merged).
 
 ## Test conditions
 
@@ -115,9 +114,9 @@ Then `decide` reads the places. R1–R6 are the rules of T.3 and stay as they ar
   automated tests of the git layer (C5, below); and `sameCommit` now compares
   full SHAs, resolved by `git rev-parse` in `placeRows`, not prefixes.
 
-This batch does **not** change `def-registry.md`. The DEF-031 row arrives on
-`main` with pull request #91 (batch 6.2). When it is there, the row is updated
-in this pull request: closed, linked to this page (see Results).
+[def-registry.md](def-registry.md): the DEF-031 row came to `main` with pull
+request #91 (`317fad5`). This pull request updates it: closed, linked to this
+page (2026-11-29).
 
 **Decided here: "already on the base" includes "the page on the base records it".**
 The owner's words are that a Red row whose commit is already on the base is
@@ -153,7 +152,7 @@ one with production code and no batch page. The pattern now also accepts
 - [x] Fault seeding: the table below, at component level and on scratch
       repositories.
 - [x] Update testing.md §1.5 and the T.3 page.
-- [ ] Update the DEF-031 row after pull request #91 is on `main`.
+- [x] Update the DEF-031 row after pull request #91 is on `main` (done 2026-11-29).
 - [x] Review fixes: git-layer tests, full-SHA comparison, page records (2026-11-29).
 - [x] Run the checks and open one pull request into `main`.
 
@@ -214,8 +213,7 @@ Green row is the commit that makes it pass.
 - [x] Coverage: covered coverage items ÷ identified coverage items = 35 / 35
       (C1 3, C2 8, C3 6, C4 6, C5 11, C6 1).
 - [x] The TDD log is complete.
-- [ ] Every new anomaly has a DEF row or an explanation on this page. (DEF-031
-      is closed after pull request #91 is on `main`.)
+- [x] Every new anomaly has a DEF row or an explanation on this page. (DEF-031 is closed in `def-registry.md` by this pull request.)
 - [x] Counts: `test:unit` 584 (571 after the first Green; 13 new tests in
       `scripts/check-tdd-evidence.git.test.mjs` on 2026-11-29). The file
       `scripts/check-tdd-evidence.test.mjs` still has 108. `test:e2e` not run.
@@ -320,8 +318,9 @@ a shorter log.
   head; exit 0.
 - **CI on `3acf924` (2026-11-29):** `checks` success, `tdd-evidence` success.
   The job skipped the two T.3 rows and ran Red `3a6ab0e` and Red `d005ad1`.
-- **DEF-031 is not on `main` yet.** The row is in pull request #91 (batch 6.2).
-  This page and the registry row are closed after that merge.
+- **DEF-031 row:** it came to `main` with pull request #91 (`317fad5`). This
+  pull request updates it to closed, linked to this page. `main` was merged
+  into the branch (2026-11-29).
 
 ### The live run
 
@@ -361,8 +360,8 @@ pull request itself is added after the first CI run.
 ## Merge order and dependencies
 
 Depends on [T.3](pt-03-tdd-evidence-check.md). It runs in parallel with Phase 6
-and needs nothing from it. DEF-031 reaches `main` with pull request #91
-(batch 6.2); the row is closed after that merge.
+and needs nothing from it. DEF-031 reached `main` with pull request #91 (batch 6.2); this pull request
+closes the row.
 
 Deployable: yes. Only a CI script, its tests and documents change. Nothing the
 teacher uses is touched, and the app on GitHub Pages and on Vercel is the same
