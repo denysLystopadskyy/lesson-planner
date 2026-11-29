@@ -1,5 +1,17 @@
 # Phase 6, server-first: her data moves from localStorage to Neon
 
+**18:11.**
+
+- **#91 round 2** (Red `9752159`, Green `7c1196f`, plus `c8fc5ac` and `9f36964`): CI green at `9f36964`; 651 unit tests pass. A scoped re-review has started (`session_01SiYygkPAwuN9WDfs3Qu5Su`, opus medium).
+- **#92 fix child** (`…ma8XrXwof8yJ3W7oL`): **DONE_WITH_CONCERNS** at `5a360a1`. CI green on `3acf924`.
+  - Red `d005ad1` → Green `f1c8424`; failure "expected 'base' to be 'neither'".
+  - Test-only commit `12a8e0e` adds 13 git-layer tests (W1–W6 and more); fault seeds G1–G3 were each caught.
+  - Still waiting: the merge of `main` and the DEF-031 row update, both after #91 merges.
+  - **Concern:** a SHA from a merged page that is not in the clone is compared as an exact string. A respelled SHA now fails as "on neither", which is the safe direction. Recorded on the page and in testing.md §1.5.
+- **Token note:** the opus advisor input is **not cached**. In the #92 child it cost $1.58 of $2.92, with 304k uncached tokens. From now on, children consult the advisor **once**, before the final push, unless they are blocked.
+
+**17:54:** the 6.2 fix child pushed round 2 to #91, and the Vercel preview is building. Waiting for CI and the child's report. The check-in `trig_01EKwtM6wUTmLeaTq6F9SuCw` at 18:11 takes the next step: a scoped re-review by `claude-opus-5-5` at medium effort.
+
 ## Ledger, 17:44: a new window (utilization 0.00; it resets at 22:40; weekly 0.20)
 
 **#91 scoped review** (`…oHHKwEyystXXnaSrK`, opus high, $1.38): **Spec ❌, Quality: changes needed.** The reviewer reproduced both Important findings.
