@@ -138,7 +138,11 @@ if (value !== "ok") {
 `;
 
 const MERGED_PAGE = "docs/plan/p9-01-merged.md";
+const SURVIVOR_PAGE = "docs/plan/p9-02-survivor.md";
+const SHORT_PAGE = "docs/plan/p9-03-short.md";
 const OWN_PAGE = "docs/plan/def-032-own.md";
+// A short SHA of a commit that never existed here, as a page may write it.
+const SHORT_RED = "1abcdef";
 const PRODUCTION = "scripts/feature.mjs";
 
 /** @type {string} */
@@ -149,6 +153,8 @@ let base; // the squash commit on main
 let root; // the first commit on main: on the base, on every branch
 /** @type {string} */
 let mergedRed; // the merged batch's Red commit: in no ancestry, pruned
+/** @type {string} */
+let survivor; // a merged batch's Red commit that is still in the repository
 
 /**
  * Starts a branch from the base. Returns nothing; commits go through `commit`.
@@ -220,8 +226,21 @@ beforeAll(() => {
   git(dir, ["checkout", "-q", "main"]);
   git(dir, ["merge", "--squash", "merged-batch"]);
   git(dir, ["commit", "-q", "-m", "Batch 9.1 (#1)"]);
-  base = git(dir, ["rev-parse", "HEAD"]);
   git(dir, ["branch", "-q", "-D", "merged-batch"]);
+  // A second merged batch. Its Red commit is still in the repository (a branch
+  // keeps it), and its page spells it with seven characters. A third merged
+  // page records a short SHA of a commit that is gone.
+  git(dir, ["checkout", "-q", "-b", "kept", root]);
+  survivor = commit(dir, { "kept.txt": "kept\n" }, "Red: kept batch");
+  git(dir, ["checkout", "-q", "main"]);
+  base = commit(
+    dir,
+    {
+      [SURVIVOR_PAGE]: page({ reds: [survivor.slice(0, 7)], green: "abcdef1" }),
+      [SHORT_PAGE]: page({ reds: [SHORT_RED], green: "abcdef1" }),
+    },
+    "Batch 9.2 (#2)",
+  );
   // Like a clone of the real main: the Red commit is not in the repository.
   git(dir, ["reflog", "expire", "--expire=now", "--all"]);
   git(dir, ["gc", "-q", "--prune=now"]);
@@ -378,6 +397,56 @@ describe("check-tdd-evidence on scratch repositories — decision table (P1–P4
     },
     SLOW,
   );
+
+  it("a short row that is only a prefix of a merged Red row is on neither (a prefix is not the same commit)", () => {
+    startBranch();
+    const prefix = mergedRed.slice(0, 7);
+    commit(
+      dir,
+      {
+        [PRODUCTION]: "export {};\n",
+        [MERGED_PAGE]: page({ reds: [mergedRed, prefix], green: "abcdef1" }),
+      },
+      "Add a Red row that is a prefix of the merged one",
+    );
+    const { exitCode, output } = check();
+    expect(output).toContain(`the Red row ${prefix} is on neither`);
+    expect(output).not.toContain(`Red ${prefix}: skipped`);
+    expect(exitCode).toBe(1);
+  });
+
+  it("a short SHA of a commit that is gone, written the same way at the base and at the head → base, skipped", () => {
+    startBranch();
+    commit(
+      dir,
+      {
+        [PRODUCTION]: "export {};\n",
+        [SHORT_PAGE]:
+          readFileSync(path.join(dir, SHORT_PAGE), "utf8") + "\nA note.\n",
+      },
+      "Edit a merged page that uses short SHAs",
+    );
+    const { exitCode, output } = check();
+    expect(output).toContain(`Red ${SHORT_RED}: skipped`);
+    expect(output).toContain("has no Red row of its own");
+    expect(exitCode).toBe(1);
+  });
+
+  it("the base page's short SHA and the branch's full SHA name the same existing commit → base, skipped", () => {
+    startBranch();
+    commit(
+      dir,
+      {
+        [PRODUCTION]: "export {};\n",
+        [SURVIVOR_PAGE]: page({ reds: [survivor], green: "abcdef1" }),
+      },
+      "Spell a merged batch's Red commit in full",
+    );
+    const { exitCode, output } = check();
+    expect(output).toContain(`Red ${survivor}: skipped`);
+    expect(output).not.toContain("is on neither");
+    expect(exitCode).toBe(1);
+  });
 
   it("a page that names the exception 'tests for existing behaviour', with production code → pass with a note to review (R6)", () => {
     startBranch();

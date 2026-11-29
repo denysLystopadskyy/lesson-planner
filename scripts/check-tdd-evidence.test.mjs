@@ -347,16 +347,19 @@ describe("placeRedRow — equivalence partitioning on the page at the base", () 
     ).toBe("base");
   });
 
-  it("the page wrote a short SHA and the row has the full one → base", () => {
+  // `placeRows` (the git layer) resolves both names to full SHAs before this
+  // function sees them, so here a name is the same only when it is the same
+  // string. A prefix is not a match: a made-up SHA must not ride on a merged one.
+  it("the page wrote a short SHA and the row has the full one: not the same string → neither", () => {
     expect(
       placeRedRow({ sha: full, baseLog: log("abc1234"), ...nowhere }),
-    ).toBe("base");
+    ).toBe("neither");
   });
 
-  it("the page wrote the full SHA and the row has a short one → base", () => {
+  it("the page wrote the full SHA and the row has a short one: not the same string → neither", () => {
     expect(
       placeRedRow({ sha: "abc1234", baseLog: log(full), ...nowhere }),
-    ).toBe("base");
+    ).toBe("neither");
   });
 });
 
