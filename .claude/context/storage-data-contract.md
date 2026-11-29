@@ -53,7 +53,10 @@ body, schema_version, updated_at)` with `key` in `data | settings | template`,
   `client_updated_at` column: the client no longer has its own clock to compare.
 - **Conflicts:** `PUT` carries `baseUpdatedAt`. If it does not match the server
   row, the answer is `409` with the server copy. A person chooses; nothing is
-  merged automatically. This replaces last-write-wins on `updated_at`.
+  merged automatically. This replaces last-write-wins on `updated_at`. One
+  exception: when the server copy is byte-equal, after serialization, to the
+  body just sent, there is nothing to choose between. The client takes the
+  server's `updatedAt` as the new base and shows no dialog.
 - **Backups.** The JSON backup (**Save Backup** and **Load Backup**) and the
   CSV download stay, as the teacher's local copies. Both sit under one
   **Backup** menu (batch 6.4). In remote mode, an import replaces the planner in

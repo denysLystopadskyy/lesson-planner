@@ -99,8 +99,9 @@ describe the older local-first design. Each is marked **Superseded on
   sign-in prompt. A `409` opens a dialog; a person chooses.
 - **The store state gains `sync`:** `status` is `off`, `saving`, `saved`,
   `retrying` or `conflict`, with `savedAt` and the open conflict. New actions:
-  `remote/saving`, `remote/saved`, `remote/failed`, `remote/conflict` and
-  `remote/resolved`. `pendingReducer` stays exhaustive.
+  `remote/saving`, `remote/saved`, `remote/failed`, `remote/conflict`,
+  `remote/resolved` and (added in the batch 6.2 review fixes) `remote/idle`.
+  `pendingReducer` stays exhaustive.
 - **Trigger 2 (middleware) is watched.** Batch 6.2 records here whether it
   fired. The expected answer is no: a debounce effect and a retry timer are
   enough. **It did not fire** (batch 6.2, 2026-11-16; the reason is in "Built
@@ -143,7 +144,26 @@ Batch [6.2](../../docs/plan/p6-02-remote-store.md).
   indicator still said the loaded "Saved" for the second the edit waited.
 - **Answers count only from `saving`.** `remote/saved`, `remote/failed` and
   `remote/conflict` in any other state are ignored, and nothing but
-  `remote/resolved` leaves `conflict`. All 25 cells are in `store.test.ts`.
+  `remote/resolved` leaves `conflict`. All 30 cells are in `store.test.ts`.
+- **Review fixes, 2026-11-29 (PR #91).** Three rules, each with a test in
+  `remote-save-loop.test.ts`:
+  - **The save loop never decides a dispatch from `state.sync`.** Its copy of
+    the state lags the reducer by one render, so `flush` always sends
+    `remote/saving` when it starts real work (the reducer ignores it when the
+    status is already `saving` or `conflict`). Only the planner data is safe to
+    read from that copy. A skipped dispatch made the reducer drop the save's
+    `remote/saved`, and the indicator stayed at "Not saved — retrying".
+  - **A new action, `remote/idle`.** A flush that finds nothing to send (an
+    edit was undone) settles `saving` or `retrying` at `saved`, clears the
+    problem and keeps the last stamp. It needs no stamp of its own, which
+    `remote/saved` does. Any other status ignores it.
+  - **A `409` whose body is the body just sent is a save.** The server already
+    holds it, so the server's `updatedAt` becomes the base and no dialog opens.
+    The comparison is the same serialized-text rule as `changedKeys`
+    (`sameBody`), and the body is the one that was sent, not what is on screen
+    now. Known limit: Postgres `jsonb` does not keep the order of object keys,
+    so the answer can be the same data in another key order. That is still a
+    conflict dialog, never a lost edit.
 - **`pending` is set and not read in remote mode.** The local subscriber is
   off there, so `pending` keeps whatever the reducer last set. Only the local
   subscriber reads it.
