@@ -568,7 +568,7 @@ describe("C4 moveLocalData — clear only after verify (R8)", () => {
     expect(result).toMatchObject({ ok: true, cleared: true });
     expect(clear).toHaveBeenCalledTimes(1);
     const order = server.calls.map((call) => call.method);
-    expect(order).toEqual(["GET", "PUT", "PUT", "PUT", "GET", "CLEAR"]);
+    expect(order).toEqual(["PUT", "PUT", "PUT", "GET", "CLEAR"]);
   });
 
   it.each<[string, Faults]>([

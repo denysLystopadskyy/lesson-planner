@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- review-fix Red: `_base` is ignored until the Green commit. */
 import type { BackupData } from "./backup";
 import {
   ApiError,
@@ -10,7 +9,7 @@ import {
   type GetToken,
   type ServerDocuments,
 } from "./documents-api";
-import { loadedFromServer, sameBody } from "./remote-sync";
+import { loadedFromServer, reconcile, sameBody } from "./remote-sync";
 import type { WriteResult } from "./storage";
 import type { LoadedData } from "./store";
 import { DEFAULT_CURRENCY, type Group, type Settings } from "./types";
@@ -249,11 +248,21 @@ const describe = (error: unknown): string =>
  * `PUT`s all three documents, `GET`s them back and compares. **It clears
  * nothing** and cannot: it has no storage in reach.
  *
- * The stamps come from a fresh `GET` made here, so the same call serves both
- * "her account is empty" and "she chose to replace what her account holds" —
- * a `PUT` names the version it replaces, and a mismatch is a conflict and not
- * an overwrite. A conflict here means her account changed while she was
- * choosing, and the move stops.
+ * **`base` is the account as she was shown it**, the snapshot `decideStart`
+ * and the dialog were made from, and its stamps are the version each `PUT`
+ * replaces (`null` for a key with no row). A `PUT` names the version it
+ * replaces, and a mismatch is a conflict and not an overwrite, so a change
+ * from another device between the dialog and her click is a `409` and the move
+ * stops: nothing of hers is overwritten, and nothing here is cleared. A fresh
+ * `GET` for stamps would have made every such change look like the version she
+ * saw (review of batch 6.3).
+ *
+ * One conflict is not a conflict: when the row already holds **the body that
+ * was just sent**, a first try that stopped halfway has put it there, and the
+ * retry (which names the same stamps, because the dialog was not reopened)
+ * meets its own copy. `reconcile` is the rule batch 6.2 made for the same
+ * case in the save loop: the server's stamp becomes the base and the key counts
+ * as saved.
  *
  * The comparison is of **every** document, the template included, against the
  * bodies that were sent. A row missing from the read-back is a mismatch.
@@ -261,22 +270,25 @@ const describe = (error: unknown): string =>
 export const uploadAndVerify = async (
   local: LocalSnapshot,
   getToken: GetToken,
-  _base: ServerDocuments,
+  base: ServerDocuments,
 ): Promise<UploadResult> => {
   const plan = prepareUpload(local);
   if ("error" in plan) return { ok: false, error: plan.error };
   const sent = bodiesOf(plan.data);
 
   try {
-    const before = await withToken(getToken, fetchDocuments);
     for (const key of DOCUMENT_KEYS) {
-      const result = await withToken(getToken, (token) =>
-        putDocument(token, key, sent[key], before[key]?.updatedAt ?? null),
+      const result = reconcile(
+        await withToken(getToken, (token) =>
+          putDocument(token, key, sent[key], base[key]?.updatedAt ?? null),
+        ),
+        sent[key],
       );
       if (result.kind === "conflict") {
         return {
           ok: false,
-          error: "your account changed while the move was running",
+          error:
+            "your account changed after this was shown. Reload the page to see what it holds now",
         };
       }
     }

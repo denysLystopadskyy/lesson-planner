@@ -152,18 +152,39 @@ empty planner now meets the sign-in screen.
 At the Red commit the new e2e specs failed too, for the stated reason:
 `npx playwright test e2e/features/move-local-data.spec.ts e2e/features/remote-import.spec.ts e2e/features/sign-in-screen.spec.ts e2e/features/testid-contract.spec.ts`
 → 23 failed, 8 passed, because the sign-in screen, the move dialog and the
-remote undo did not exist. The 8 that passed describe behaviour that already
-worked (6.2's remote mode): "Saying no to the confirmation changes nothing", the
-two "empty browser" and "server holds" cells, and the signed-in sign-out and
-local-data cells of C9 (testing.md §1.5: tests of existing behaviour, listed so
-nobody mistakes them for Red evidence).
+remote undo did not exist. The 8 that passed are tests of behaviour that
+already worked (testing.md §1.5), so they are not Red evidence: the 5 earlier
+tests of `testid-contract.spec.ts`; "Saying no to the confirmation changes
+nothing" (`remote-import.spec.ts`); "This browser holds nothing: the account's
+planner opens at once" (`move-local-data.spec.ts`); and "Local mode, as today,
+and no screen" (`sign-in-screen.spec.ts`, signed out with data in the browser).
 
 The Red commit also carries the `sign-in-screen` testid in
 `testid-contract.spec.ts` and in testing.md §2.2, in the same commit.
 
 **Later commits.** `560009c` (specs that start empty, the context files, the
-DEF rows) and the commit after it (the CSV round-trip specs) change specs and
-docs only, driven by the first full e2e run; no production code changed in them.
+DEF rows), `58beb71` (the CSV round-trip specs) and `647ac75` (shorter fake
+epochs for `check:pii`) change specs and docs only, driven by the first full e2e
+run; no production code changed in them.
+
+### Review fix: the move names the account it was shown
+
+| Step  | Commit    | Command                                          | Result                                                                                                                                                                                                                                                                                                                                                                      |
+| ----- | --------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Red   | `69d0769` | `npm run test:unit -- app/src/migration.test.ts` | fails with: `AssertionError: expected true to be false` — 2 of 47 tests fail: "the account changed after the dialog was shown → not ok, and nothing is overwritten" and its `moveLocalData` twin ("nothing is cleared"). The retry-after-a-half-finished-move test passes at Red (the fresh `GET` made it work); it is a test of existing behaviour that the fix must keep. |
+| Green | see below | same command                                     | passes: 47 of 47. The whole `test:unit` run passes: 732 of 732                                                                                                                                                                                                                                                                                                              |
+
+The advisor review before the pull request found that `uploadAndVerify` made a
+fresh `GET` for its stamps just before the `PUT`s, so a save from another
+device between the dialog and her click was **overwritten without a conflict**,
+while the code comment and the storage contract claimed a `409`. The fix passes
+the snapshot the decision was made on (`base`) into `uploadAndVerify` and
+`moveLocalData`, uses its stamps, and reconciles a 409 that carries the body
+just sent (the retry after a half-finished move). One e2e spec was added (red at
+the Red commit: the move succeeded and overwrote the other device's data):
+"Her account changed after the dialog opened: the move stops and nothing is
+overwritten". The test for the order of requests changed too: the pre-`GET` is
+gone, so the order is `PUT` ×3, `GET`, clear.
 
 ## Acceptance criteria
 
@@ -201,18 +222,18 @@ docs only, driven by the first full e2e run; no production code changed in them.
 
 ### Coverage items
 
-| Condition | Items                                                                                                                       | Count  | Covered by                                                                |
-| --------- | --------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------- |
-| C1        | local empty × any; has data × server empty; same; differs (group, template, one date); unreadable local                     | 5      | `migration.test.ts` C1 (10 tests)                                         |
-| C2        | data keys; last-backup key; `.pre-import.*`; `.pre-v*.*`; `.corrupt.backup`; a foreign key kept; a prefixed key kept        | 7      | `storage.test.ts` C2 (9 tests)                                            |
-| C3        | dialog → move → server → no key; repaired value uploaded and named; a bad date left out and named; U+0000 removed and named | 4      | `move-local-data.spec.ts`; `migration.test.ts` `prepareUpload` (10 tests) |
-| C4        | a PUT fails; the read-back differs; the template PUT fails after the data PUT                                               | 3      | `migration.test.ts` C4 (21 tests); `move-local-data.spec.ts` C4 (4 tests) |
-| C5        | both choices; a backup offered first; both sides the same                                                                   | 3      | `move-local-data.spec.ts` C5 (7 tests)                                    |
-| C6        | JSON import to the server; CSV import to the server; undo on a non-empty planner; undo on an empty planner                  | 4      | `remote-import.spec.ts` (5 tests)                                         |
-| C7        | signed in, empty account, Load Backup → server holds her counts                                                             | 1      | `remote-import.spec.ts`                                                   |
-| C8        | the 5 rules plus pending with local data                                                                                    | 6      | `start-mode.test.ts` (16 cells)                                           |
-| C9        | signed out + empty → screen; sign in → remote; sign out → screen; signed out + local data → local                           | 4      | `sign-in-screen.spec.ts` (5 tests)                                        |
-| **Total** |                                                                                                                             | **37** | **37 covered**                                                            |
+| Condition | Items                                                                                                                       | Count  | Covered by                                                     |
+| --------- | --------------------------------------------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------------- |
+| C1        | local empty × any; has data × server empty; same; differs (group, template, one date); unreadable local                     | 5      | `migration.test.ts` C1                                         |
+| C2        | data keys; last-backup key; `.pre-import.*`; `.pre-v*.*`; `.corrupt.backup`; a foreign key kept; a prefixed key kept        | 7      | `storage.test.ts` C2                                           |
+| C3        | dialog → move → server → no key; repaired value uploaded and named; a bad date left out and named; U+0000 removed and named | 4      | `move-local-data.spec.ts`; `migration.test.ts` `prepareUpload` |
+| C4        | a PUT fails; the read-back differs; the template PUT fails after the data PUT                                               | 3      | `migration.test.ts` C4; `move-local-data.spec.ts` C4           |
+| C5        | both choices; a backup offered first; both sides the same                                                                   | 3      | `move-local-data.spec.ts` C5                                   |
+| C6        | JSON import to the server; CSV import to the server; undo on a non-empty planner; undo on an empty planner                  | 4      | `remote-import.spec.ts`                                        |
+| C7        | signed in, empty account, Load Backup → server holds her counts                                                             | 1      | `remote-import.spec.ts`                                        |
+| C8        | the 5 rules plus pending with local data                                                                                    | 6      | `start-mode.test.ts`                                           |
+| C9        | signed out + empty → screen; sign in → remote; sign out → screen; signed out + local data → local                           | 4      | `sign-in-screen.spec.ts`                                       |
+| **Total** |                                                                                                                             | **37** | **37 covered**                                                 |
 
 ## Confirmation and regression testing
 
@@ -263,7 +284,7 @@ Each defect was put into one file alone, the tests were run, and the file was
 restored with `git checkout`. Nothing seeded was committed. Unit: `npx vitest run
 --root app src/migration.test.ts src/storage.test.ts src/start-mode.test.ts`
 (128 tests), at Green `f027142`. e2e: `npx playwright test
-e2e/features/move-local-data.spec.ts` (15 tests).
+e2e/features/move-local-data.spec.ts`.
 
 | Defect put in on purpose                                              | Unit: tests that fail                                                                                                                                      | e2e: specs that fail                                                                                                                                             |
 | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -272,7 +293,7 @@ e2e/features/move-local-data.spec.ts` (15 tests).
 | **F3** Skip the template in the read-back                             | **3** — "a different template → not ok"; "no row for a key → not ok"; "differs in the template → nothing is cleared"                                       | **1** — "The read-back differs only in the template: local untouched"                                                                                            |
 | **F4** Raw-string compare (`JSON.stringify` of both sides)            | **7** — every success cell, among them "a server that stores keys in another order is not a mismatch" (the in-memory server reorders keys as `jsonb` does) | **5** — the happy path, the repaired upload, the clean-up scope, a retry after a failure, "Replace with this browser's data" (the real PGlite reorders keys too) |
 | F5 Upload the raw loader data, not the repaired plan                  | **1** — "sends the repaired data, not the raw text"                                                                                                        | (not run)                                                                                                                                                        |
-| F6 `PUT` with a `null` base instead of the stamp from the fresh `GET` | **1** — "replaces what the account holds when the caller chose to, using its stamps"                                                                       | (not run)                                                                                                                                                        |
+| F6 `PUT` with a `null` base instead of the stamp the dialog was shown | **1** — "replaces what the account holds when the caller chose to, using the stamps it was shown"                                                          | (not run)                                                                                                                                                        |
 | F7 `decideStart` ignores the template when comparing                  | **1** — "they differ in the template alone → choose"                                                                                                       | (not run)                                                                                                                                                        |
 | F8 The clean-up clears all of `localStorage`                          | **4** — foreign key kept; lookalike keys kept; prefixed key kept; a refusal reported                                                                       | (not run)                                                                                                                                                        |
 | F9 The clean-up leaves the `.pre-import.*` copies                     | **1** — "removes every .pre-import.* copy of each data key"                                                                                                | (not run)                                                                                                                                                        |
@@ -298,9 +319,10 @@ was recorded.
    `.corrupt.backup`. She is told nothing about it. A notice would be a small
    addition; it is not in the plan.
 3. **A move that stops after the data `PUT` leaves a partial copy in her
-   account.** Nothing is lost (this browser is untouched), and a retry
-   overwrites it. If she closes the page, the next sign-in asks her to choose.
-   Recorded in storage-data-contract.md.
+   account.** Nothing is lost (this browser is untouched). A retry in the same
+   dialog finishes it, because a `409` on the body just sent counts as saved. If
+   she closes the page, the next sign-in asks her to choose. Recorded in
+   storage-data-contract.md.
 4. **An empty browser keeps its empty keys** (`[]`, the settings) after she
    signs in: nothing to move, nothing removed. The acceptance wording "holds no
    planner key" is about the move.
@@ -323,18 +345,19 @@ Run on 2026-11-29 in the batch session's container (Node 24.22.3), at the head
 of the branch before the pull request. `npm run serve` was stopped before the
 suite.
 
-| Check                                                                              | Result                                                                                                                                                                                                                                                             |
-| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii` | all exit 0                                                                                                                                                                                                                                                         |
-| `npm run test:unit`                                                                | exit 0: 23 files, 729 tests                                                                                                                                                                                                                                        |
-| `npm run test:e2e`                                                                 | 248 passed, 10 failed (258 tests). The 10 are exactly the known container anomalies: 7 in `visual-layout.spec.ts` (pixels) and 3 in `backup-round-trip.spec.ts` (lines 159, 185, 221). `a11y.spec.ts` :140 and :168 passed in this run; they vary from run to run. |
-| Stability                                                                          | `move-local-data`, `remote-save`, `remote-load`, `remote-import`, `sign-in-screen` and `sign-in` at `--repeat-each=3`: 150 of 150 passed.                                                                                                                          |
-| The first full run                                                                 | 246 passed, 12 failed: the 10 above and two real failures in `csv-round-trip.spec.ts`, fixed (see the impact analysis).                                                                                                                                            |
-| CI                                                                                 | _open: the pull request's run._                                                                                                                                                                                                                                    |
+| Check                                                                              | Result                                                                                                                                                                                                                                                 |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii` | all exit 0                                                                                                                                                                                                                                             |
+| `npm run test:unit`                                                                | exit 0: 23 files, 729 tests                                                                                                                                                                                                                            |
+| `npm run test:e2e`                                                                 | 248 passed, 10 failed. The 10 are exactly the known container anomalies: 7 in `visual-layout.spec.ts` (pixels) and 3 in `backup-round-trip.spec.ts` (lines 159, 185, 221). `a11y.spec.ts` :140 and :168 passed in this run; they vary from run to run. |
+| Stability                                                                          | `move-local-data`, `remote-save`, `remote-load`, `remote-import`, `sign-in-screen` and `sign-in` at `--repeat-each=3`: 150 of 150 passed.                                                                                                              |
+| The first full run                                                                 | 246 passed, 12 failed: the 10 above and two real failures in `csv-round-trip.spec.ts`, fixed (see the impact analysis).                                                                                                                                |
+| CI                                                                                 | _open: the pull request's run._                                                                                                                                                                                                                        |
 
 **Pixel baselines.** No image needs re-rendering for a change in this batch: no
-visual spec starts empty and signed out. The 7 `visual-layout` failures are
-pixel differences that `main` shows in this container too.
+visual spec starts empty and signed out. The 7 `visual-layout` failures differ by 7564, 9035, 15253, 19055,
+19125, 23324 and 24298 pixels: the range batch 6.2 recorded on `main` in this
+container (7564 to 24298), with the same end points.
 
 **Still to do, by a person, on production** after the merge: a real Google
 sign-in, one move, and the DevTools Application tab shows no planner key in

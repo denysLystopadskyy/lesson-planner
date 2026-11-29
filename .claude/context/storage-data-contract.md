@@ -160,19 +160,27 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md). Code: `app/src/migration.
   their `.corrupt.backup` copy) are the only copy of what she lost. She is not
   asked about it: her account opens, and this browser keeps the copy.
 - **The order of the move is fixed in `moveLocalData`:** prepare the upload;
-  `GET` for the stamps; `PUT` `data`, `settings` and `template`; `GET` them
-  back; compare all three bodies with `sameBody`; **only then**
-  `clearLocalPlannerData()`. A failure at any step before the last leaves
-  `localStorage` as it was and shows "The move did not finish. Nothing was
-  removed from this browser." A `PUT` names the version it replaces
-  (`baseUpdatedAt` from the fresh `GET`), so "replace" overwrites on purpose and
-  a change from another device in the meantime is a `409` that stops the move.
+  `PUT` `data`, `settings` and `template`; `GET` them back; compare all three
+  bodies with `sameBody`; **only then** `clearLocalPlannerData()`. A failure at
+  any step before the last leaves `localStorage` as it was and shows "The move
+  did not finish. Nothing was removed from this browser."
+- **A `PUT` names the version the dialog showed.** `uploadAndVerify` takes the
+  account snapshot `decideStart` was made on (`base`) and sends its
+  `updatedAt` as `baseUpdatedAt` (`null` for a key with no row). Another device
+  saving between the dialog and her click is therefore a `409`: the move stops,
+  nothing is overwritten and nothing is cleared, and she is told to reload to
+  see what her account holds now. (A first version asked the server for fresh
+  stamps just before the `PUT`s, which turned that change into a silent
+  overwrite; the review of batch 6.3 found it.) A `409` whose row already holds
+  **the body just sent** counts as saved (`reconcile`, the rule of the save
+  loop), which is what lets a retry after a half-finished move finish.
 - **A move that stops halfway can leave documents in her account.** The data
   `PUT` may have gone through when the template `PUT` fails. This browser still
-  holds everything, so nothing is lost. Trying again overwrites the partial copy
-  with the full one. If she closes the page instead, the next sign-in finds both
-  sides holding data that differs and asks her (`choose`); "Replace with this
-  browser's data" finishes the move.
+  holds everything, so nothing is lost. Trying again in the same dialog
+  completes the move: the documents already there are the ones being sent, so
+  their `409` reconciles. If she closes the page instead, the next sign-in finds
+  both sides holding data that differs and asks her (`choose`); "Replace with
+  this browser's data" finishes the move.
 - **The upload is the repaired data** (owner decision, 2026-11-16), and the
   dialog lists every repair: the loader's (`LoadResult.repairs`) and these two,
   which close the gaps found in batch 6.1:
