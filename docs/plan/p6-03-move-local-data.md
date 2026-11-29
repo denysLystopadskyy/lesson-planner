@@ -317,6 +317,29 @@ was recorded.
    move on production, with the DevTools Application tab showing no planner key.
    That is the person's check after the merge (see Results).
 
+## Results
+
+Run on 2026-11-29 in the batch session's container (Node 24.22.3), at the head
+of the branch before the pull request. `npm run serve` was stopped before the
+suite.
+
+| Check                                                                              | Result                                                                                                                                                                                                                                                             |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii` | all exit 0                                                                                                                                                                                                                                                         |
+| `npm run test:unit`                                                                | exit 0: 23 files, 729 tests                                                                                                                                                                                                                                        |
+| `npm run test:e2e`                                                                 | 248 passed, 10 failed (258 tests). The 10 are exactly the known container anomalies: 7 in `visual-layout.spec.ts` (pixels) and 3 in `backup-round-trip.spec.ts` (lines 159, 185, 221). `a11y.spec.ts` :140 and :168 passed in this run; they vary from run to run. |
+| Stability                                                                          | `move-local-data`, `remote-save`, `remote-load`, `remote-import`, `sign-in-screen` and `sign-in` at `--repeat-each=3`: 150 of 150 passed.                                                                                                                          |
+| The first full run                                                                 | 246 passed, 12 failed: the 10 above and two real failures in `csv-round-trip.spec.ts`, fixed (see the impact analysis).                                                                                                                                            |
+| CI                                                                                 | _open: the pull request's run._                                                                                                                                                                                                                                    |
+
+**Pixel baselines.** No image needs re-rendering for a change in this batch: no
+visual spec starts empty and signed out. The 7 `visual-layout` failures are
+pixel differences that `main` shows in this container too.
+
+**Still to do, by a person, on production** after the merge: a real Google
+sign-in, one move, and the DevTools Application tab shows no planner key in
+`localStorage` (Neon Auth's keys may remain). Record the date here.
+
 ## Merge order and dependencies
 
 Depends on [6.2](p6-02-remote-store.md). Deployable: yes — the Pages build has
