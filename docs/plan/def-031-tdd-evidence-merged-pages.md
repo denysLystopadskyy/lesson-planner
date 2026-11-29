@@ -57,14 +57,14 @@ below is required, as for a high product risk.
 
 ## Test conditions
 
-| ID  | Test condition                                                              | Test level / type                         | Technique                | Coverage items                                                                                                                                                                                                                                                             | File                                      |
-| --- | --------------------------------------------------------------------------- | ----------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| C1  | Which changed files are batch pages (the defect pages are new)              | component testing, functional             | equivalence partitioning | 3 partitions: `def-<number>-<name>.md` is a page; `def-registry.md` is not; `def-<letters>-<name>.md` is not                                                                                                                                                               | `scripts/check-tdd-evidence.test.mjs`     |
-| C2  | Where one Red commit stands: the branch, the base, or neither               | component testing, functional             | decision table testing   | 8 rules: every combination of "the page on the base records the row", "the commit is on the base", "the commit is on the branch"                                                                                                                                           | same                                      |
-| C3  | How a Red row is matched with the page on the base                          | component testing, functional             | equivalence partitioning | 6 partitions: no page on the base; a page with an exception; a page with other Red rows; the same row, same length; the page's short SHA and a full SHA (a different string: neither, since the review fix); the page's full SHA and a short SHA (also a different string) | same                                      |
-| C4  | What the check decides when Red rows have a place                           | component testing, functional             | decision table testing   | 6 rules: R7 run the branch rows; R8 fail on a row on neither; R9a, R9b and R9c: only base rows follow the old rules (fail, review, fail on "docs only"); R10 a mix runs the branch rows and reports the base rows                                                          | same                                      |
-| C5  | The git layer finds the place, runs only the branch rows, and reports skips | component integration testing, functional | decision table testing   | 13 tests on scratch repositories: W1–W6, a commit on no path, a prefix row, a short SHA of a gone commit, a short SHA of a kept commit, two exception pages, and the fixture check. They cover P1–P4 and R5–R10 through the real script                                    | `scripts/check-tdd-evidence.git.test.mjs` |
-| C6  | The `tdd-evidence` job passes this pull request, which edits a merged page  | system integration testing, functional    | —                        | 1: this pull request. Before the fix, the same job fails any such pull request (DEF-031). The run after the fix is the confirmation test                                                                                                                                   | `.github/workflows/ci.yml`                |
+| ID  | Test condition                                                              | Test level / type                         | Technique                | Coverage items                                                                                                                                                                                                                                                                            | File                                      |
+| --- | --------------------------------------------------------------------------- | ----------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| C1  | Which changed files are batch pages (the defect pages are new)              | component testing, functional             | equivalence partitioning | 3 partitions: `def-<number>-<name>.md` is a page; `def-registry.md` is not; `def-<letters>-<name>.md` is not                                                                                                                                                                              | `scripts/check-tdd-evidence.test.mjs`     |
+| C2  | Where one Red commit stands: the branch, the base, or neither               | component testing, functional             | decision table testing   | 8 rules: every combination of "the page on the base records the row", "the commit is on the base", "the commit is on the branch"                                                                                                                                                          | same                                      |
+| C3  | How a Red row is matched with the page on the base                          | component testing, functional             | equivalence partitioning | 6 partitions: no page on the base; a page with an exception; a page with other Red rows; the same row, same length; the page's short SHA and a full SHA (a different string: neither, since the review fix); the page's full SHA and a short SHA (also a different string)                | same                                      |
+| C4  | What the check decides when Red rows have a place                           | component testing, functional             | decision table testing   | 6 rules: R7 run the branch rows; R8 fail on a row on neither; R9a, R9b and R9c: only base rows follow the old rules (fail, review, fail on "docs only"); R10 a mix runs the branch rows and reports the base rows                                                                         | same                                      |
+| C5  | The git layer finds the place, runs only the branch rows, and reports skips | component integration testing, functional | decision table testing   | 11 coverage items, each run through the real script on scratch repositories: P1–P4, R1, R5, R6, R8, R9a, R10, and the Red run that passes (W6). R7, R9b and R9c are covered at component level only. 13 tests, among them a prefix row, a short SHA of a gone commit and of a kept commit | `scripts/check-tdd-evidence.git.test.mjs` |
+| C6  | The `tdd-evidence` job passes this pull request, which edits a merged page  | system integration testing, functional    | —                        | 1: this pull request. Before the fix, the same job fails any such pull request (DEF-031). The run after the fix is the confirmation test                                                                                                                                                  | `.github/workflows/ci.yml`                |
 
 The existing conditions C3–C6 of T.3 (`parseTddLog`, `parseCommand`, the old
 rules R1–R6, `judgeRedRun`, `judgeGreenRun`) are not changed. Their 80 tests
@@ -154,6 +154,7 @@ one with production code and no batch page. The pattern now also accepts
       repositories.
 - [x] Update testing.md §1.5 and the T.3 page.
 - [ ] Update the DEF-031 row after pull request #91 is on `main`.
+- [x] Review fixes: git-layer tests, full-SHA comparison, page records (2026-11-29).
 - [x] Run the checks and open one pull request into `main`.
 
 ## TDD log
@@ -210,8 +211,8 @@ Green row is the commit that makes it pass.
       `check:pii`, `test:unit` exit 0 locally (2026-11-16). `test:e2e` is not
       run for this batch: only `scripts/`, tests and Markdown change. CI is
       advisory; its result is in Results.
-- [x] Coverage: covered coverage items ÷ identified coverage items = 37 / 37
-      (C1 3, C2 8, C3 6, C4 6, C5 13, C6 1).
+- [x] Coverage: covered coverage items ÷ identified coverage items = 35 / 35
+      (C1 3, C2 8, C3 6, C4 6, C5 11, C6 1).
 - [x] The TDD log is complete.
 - [ ] Every new anomaly has a DEF row or an explanation on this page. (DEF-031
       is closed after pull request #91 is on `main`.)
@@ -311,6 +312,12 @@ a shorter log.
 - **Confirmation testing:** the tests that describe DEF-031 (R7 to R10,
   `placeRedRow`) failed at `3a6ab0e` and pass at `0d3a822`. Wiring seed W2
   shows the old script failing the case and the new script passing it.
+- **Review fixes, 2026-11-29.** Commits: tests `12a8e0e`, Red `d005ad1`, Green
+  `f1c8424`. Checks: `format:check`, `lint`, the three typechecks, `check:pii`
+  exit 0; `test:unit` 19 files, 584 tests passed. The check run by hand with
+  `BASE_SHA` at the tip of `origin/main` (`3b5c7ba`), as CI does: both T.3 rows
+  skipped; Red `3a6ab0e` and Red `d005ad1` each fail at their commit and pass at
+  head; exit 0.
 - **DEF-031 is not on `main` yet.** The row is in pull request #91 (batch 6.2).
   This page and the registry row are closed after that merge.
 
@@ -337,6 +344,15 @@ pull request itself is added after the first CI run.
 - It does not run a merged batch's evidence again. If a merged batch's Red
   commit was wrong, this check will not find out. That was the owner's choice:
   the merge review owns it.
+- **A name git does not know is compared as written** (review fix). The
+  reviewer asked to resolve both sides with `git rev-parse`. A merged batch's
+  Red commit is not in a clone, so `rev-parse` fails for it, and resolving
+  alone would place that row on neither and reopen DEF-031. So `placeRows`
+  resolves a name that git knows and leaves another as written; two names
+  match only as the same string. The cost: if someone respells the SHA of a
+  gone commit on a merged page (short to full, or full to short), the row now
+  fails as "on neither". Before, it was skipped. That fails closed, and the
+  fix is to restore the spelling.
 - The squash-merge reading of "on the base" is mine, not the owner's wording.
   It is under "Decided here" above, with the one line to remove.
 

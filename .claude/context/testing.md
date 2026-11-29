@@ -216,6 +216,8 @@ red-green cycle has one Red row per red commit.
     condition is needed because every pull request is squash-merged: the Red
     commits of a merged batch are never on the base, and only its page records
     them. A branch cannot change the page at the base commit.
+    Commit names are compared as full SHAs when git knows them, and as the
+    same string when it does not. A prefix is never a match.
   - _on neither_: the job fails and names the row.
 - A page whose Red rows are all on the base has **no Red row of its own**, and
   it follows the rules for a page with no Red row: a named exception below
