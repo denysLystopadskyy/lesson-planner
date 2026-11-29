@@ -148,9 +148,9 @@ Batch [6.2](../../docs/plan/p6-02-remote-store.md).
 - **Review fixes, 2026-11-29 (PR #91).** Four rules, each with a test in
   `remote-save-loop.test.ts`:
   - **The save loop never decides a dispatch from `state.sync`.** Its copy of
-    the state lags the reducer by one render, so `flush` always sends
-    `remote/saving` when it starts real work (the reducer ignores it when the
-    status is already `saving` or `conflict`). Only the planner data is safe to
+    the state lags the reducer by one render, so `flush` and `schedule`
+    always send `remote/saving` when they start real work (the reducer ignores
+    it when the status is already `saving` or `conflict`). Only the planner data is safe to
     read from that copy. A skipped dispatch made the reducer drop the save's
     `remote/saved`, and the indicator stayed at "Not saved — retrying".
   - **A new action, `remote/idle`.** A flush that finds nothing to send (an

@@ -243,6 +243,27 @@ describe("createRemoteSync — state transition testing: an edit during a reques
     expect(h.screen.sync.status).toBe("saving");
   });
 
+  it("an edit undone while its PUT is in flight, and the PUT fails: the retry settles at saved", async () => {
+    const h = startLoop();
+    h.edit(setPrice(110));
+    await advance(1000);
+    h.edit(h.undo()); // a request is out, so schedule() leaves this to flush()
+
+    request(0).fail();
+    await settle();
+    h.render();
+    expect(h.screen.sync.status).toBe("retrying");
+
+    await advance(1000); // the retry finds nothing left to send
+
+    expect(sent).toHaveLength(1);
+    expect(h.screen.sync).toMatchObject({
+      status: "saved",
+      savedAt: T0,
+      problem: null,
+    });
+  });
+
   it("a refused save whose edit is undone settles at saved, with no timer left", async () => {
     const h = startLoop();
     h.edit(setPrice(110));
