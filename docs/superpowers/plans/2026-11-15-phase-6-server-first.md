@@ -1,5 +1,44 @@
 # Phase 6, server-first: her data moves from localStorage to Neon
 
+**19:03.**
+
+- **#91 (6.2) MERGED** as `317fad5`. Production `/api/health`: commit `317fad5`, `db: ok` (84 ms), `auth: ready`, `fra1`.
+- The #92 child was told to merge `main` and update the DEF-031 row.
+- Archived: the 6.2 fix child and 3 review sessions.
+- **6.3 started:** `session_01SiYygnTYw14s5mgtvLkwu1` (sonnet high, advisor once), branch `claude/p6-03-move-local-data`.
+- **Next:**
+  - the #92 child's report → a scoped re-review (opus medium) of the #92 fixes → merge #92;
+  - then the docs PR (haiku);
+  - 6.3 review (opus xhigh) when its PR is open.
+
+**18:24.** The #91 re-review (`…kPAwuN9WDfs3Qu5Su`, opus medium, $0.75) found **no blocking findings**. It has 3 minor items:
+
+- the wording of testing.md §1.5;
+- a `toJSON` comment in `remote-sync.ts`;
+- a test count of 98 on the page that nobody has checked.
+
+The head is still `9f36964`, CI is green, and mergeable is `clean`. Utilization is 0.09; weekly is 0.22.
+
+**Do now:**
+
+1. Squash-merge #91 with `sha=9f36964`. The 3 minor items go to the step 7 docs PR.
+2. Check `/api/health` on production: the commit must be the new `main` and `db: ok`.
+3. `send_message` to the #92 child: "#91 merged; merge `origin/main` (no rebase), update the DEF-031 row, push, short report".
+4. Archive the 6.2 fix child `…nP7XsbogBLrLDAkzt` and the 3 completed review sessions of this window.
+5. **Start 6.3:** a child on `claude-sonnet-5-5`, high effort, with the opus advisor **once** before the final push. Branch `claude/p6-03-move-local-data`, from `main`. The prompt covers:
+   - follow `docs/plan/p6-03-move-local-data.md` and this plan's 6.3 section;
+   - the R8 high-risk rules: clear local data only after the upload is checked, plus the fault-seeding table;
+   - compare by `fingerprintOf` or canonical JSON (lesson R1), never raw strings;
+   - the regression impact list;
+   - pixel baselines go through `baselines.yml`, and the owner downloads them on the Mac;
+   - testing.md Part 1 in place of the skills;
+   - the 10 known local anomalies, plus the a11y contrast reading;
+   - one PR, with Red then Green commits;
+   - a report of under 300 words.
+6. A check-in about 40 minutes later. 6.3 is large, so expect 1–2 hours.
+
+**Optional, for the owner:** a local ISTQB test-design pass on the 6.3 test conditions on the Mac (owner's route, 2026-11-29). I offer a ready prompt; the work does not wait for it.
+
 **18:11.**
 
 - **#91 round 2** (Red `9752159`, Green `7c1196f`, plus `c8fc5ac` and `9f36964`): CI green at `9f36964`; 651 unit tests pass. A scoped re-review has started (`session_01SiYygkPAwuN9WDfs3Qu5Su`, opus medium).
