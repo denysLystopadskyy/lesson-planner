@@ -121,6 +121,8 @@ export type Action =
    */
   | { type: "remote/saving" }
   | { type: "remote/saved"; at: string }
+  /** A save finished with nothing left to send: settle without a new stamp. */
+  | { type: "remote/idle" }
   | { type: "remote/failed"; problem: SyncProblem }
   | {
       type: "remote/conflict";
@@ -201,6 +203,7 @@ const pendingReducer = (pending: Pending, action: Action): Pending => {
     // exhaustive (state-management.md).
     case "remote/saving":
     case "remote/saved":
+    case "remote/idle":
     case "remote/failed":
     case "remote/conflict":
     case "remote/resolved":

@@ -182,7 +182,7 @@ const noDocuments: ServerDocuments = {
  * - `beforeunload` warns while the screen holds anything the server has not
  *   taken: a debounce, a request in flight, a retry, a conflict.
  */
-const createRemoteSync = (
+export const createRemoteSync = (
   getToken: GetToken,
   dispatch: ActionDispatch<[Action]>,
   initial: ServerDocuments,

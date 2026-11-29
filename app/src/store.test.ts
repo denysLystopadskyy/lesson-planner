@@ -236,10 +236,11 @@ describe("plannerReducer — state transition testing", () => {
  * Test condition C3 of batch 6.2: the sync status machine.
  *
  * ISTQB technique: state transition testing, **all transitions** (risk R4 is
- * high). Five states and five events give 25 cells. Every cell is asserted,
- * including the 15 that must change nothing: an answer that arrives when no
+ * high). Five states and six events give 30 cells. Every cell is asserted,
+ * including the 20 that must change nothing: an answer that arrives when no
  * request is in flight is a stale answer, and acting on it would claim a save
- * that did not happen.
+ * that did not happen. `idle` (added after the batch 6.2 review) is the one
+ * answer that has no server stamp: a save that found nothing to send.
  */
 describe("C3 sync status — state transition testing, all transitions", () => {
   const document = {
@@ -253,6 +254,7 @@ describe("C3 sync status — state transition testing, all transitions", () => {
     failed: { type: "remote/failed", problem: { kind: "network" } },
     conflict: { type: "remote/conflict", key: "data", document },
     resolved: { type: "remote/resolved" },
+    idle: { type: "remote/idle" },
   };
 
   // from → event → to. "=" means the event is ignored in that state.
@@ -263,6 +265,7 @@ describe("C3 sync status — state transition testing, all transitions", () => {
       failed: "=",
       conflict: "=",
       resolved: "=",
+      idle: "=",
     },
     saving: {
       saving: "saving",
@@ -270,6 +273,7 @@ describe("C3 sync status — state transition testing, all transitions", () => {
       failed: "retrying",
       conflict: "conflict",
       resolved: "=",
+      idle: "saved",
     },
     saved: {
       saving: "saving",
@@ -277,6 +281,7 @@ describe("C3 sync status — state transition testing, all transitions", () => {
       failed: "=",
       conflict: "=",
       resolved: "=",
+      idle: "=",
     },
     retrying: {
       saving: "saving",
@@ -284,6 +289,7 @@ describe("C3 sync status — state transition testing, all transitions", () => {
       failed: "=",
       conflict: "=",
       resolved: "=",
+      idle: "saved",
     },
     conflict: {
       saving: "=",
@@ -291,6 +297,7 @@ describe("C3 sync status — state transition testing, all transitions", () => {
       failed: "=",
       conflict: "=",
       resolved: "saved",
+      idle: "=",
     },
   };
 
@@ -330,6 +337,18 @@ describe("C3 sync status — state transition testing, all transitions", () => {
     expect(state.sync).toEqual({
       status: "saved",
       savedAt: "2026-06-15T10:00:00.000Z",
+      conflict: null,
+      problem: null,
+    });
+  });
+
+  it("retrying + idle settles at saved, keeps the last stamp and clears the problem", () => {
+    const before = stateOf({ sync: syncOf("retrying") });
+    const after = plannerReducer(before, events["idle"] as Action);
+
+    expect(after.sync).toEqual({
+      status: "saved",
+      savedAt: "2026-06-15T08:00:00.000Z",
       conflict: null,
       problem: null,
     });
