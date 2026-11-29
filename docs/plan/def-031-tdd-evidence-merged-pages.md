@@ -177,10 +177,12 @@ code; it changes no other production line.
 
 **Review fixes (2026-11-29).** Commit `12a8e0e` adds
 `scripts/check-tdd-evidence.git.test.mjs` and has **no Red row**. It names the
-exception **tests for existing behaviour** (testing.md §1.5): the tests describe
-code that already exists, so none can fail first. They must be shown to detect a
-defect, so the "Git layer" fault seeding table below records two seeded faults
-and which tests catch them. The second cycle (`d005ad1`, `f1c8424`) fixes a real
+exception **characterization tests** (testing.md §1.5, owner decision of
+2026-11-29): the tests describe code that already exists, so none can fail
+first. The exception is allowed beside Red rows, and the page must name a
+seeded fault for them. The faults are G1, G2 and G3 in the "Git layer" fault
+seeding table below, with the tests that catch each. The commit prefix is
+`Test:`. The second cycle (`d005ad1`, `f1c8424`) fixes a real
 gap found in review: `sameCommit` matched by prefix, so a short row that is only
 the start of a merged row was skipped as "on the base". At `d005ad1`, 3 of 121
 tests fail: two partitions of `placeRedRow` and the git test "a short row that

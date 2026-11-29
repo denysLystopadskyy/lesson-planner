@@ -255,6 +255,14 @@ pull request for a later review.
   before a refactor. They must be shown to detect a defect: put a defect in on
   purpose and record which tests fail (fault seeding, [§1.7](#17-defect-management)).
 
+- **Characterization tests** (owner decision, 2026-11-29) — tests for behaviour
+  that already exists, which cannot fail first. Unlike the exceptions above, it
+  is allowed **beside Red rows** on the same page. Each such test must be proven
+  by a seeded fault that makes it fail, and the batch page names that fault.
+  The commit uses the prefix `Test:` and has no Red row. The `tdd-evidence`
+  job reads only the TDD log, so it needs no change: it does not read commit
+  prefixes, and a page with Red rows is judged by those rows.
+
 **TBD for the owner: a comment-only change to production code.** None of the
 four exceptions covers it. It is not "docs only", because a production file
 changes, and it is not dead code. So the `tdd-evidence` job fails it. Until the
