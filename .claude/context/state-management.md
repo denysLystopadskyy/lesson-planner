@@ -145,7 +145,7 @@ Batch [6.2](../../docs/plan/p6-02-remote-store.md).
 - **Answers count only from `saving`.** `remote/saved`, `remote/failed` and
   `remote/conflict` in any other state are ignored, and nothing but
   `remote/resolved` leaves `conflict`. All 30 cells are in `store.test.ts`.
-- **Review fixes, 2026-11-29 (PR #91).** Three rules, each with a test in
+- **Review fixes, 2026-11-29 (PR #91).** Four rules, each with a test in
   `remote-save-loop.test.ts`:
   - **The save loop never decides a dispatch from `state.sync`.** Its copy of
     the state lags the reducer by one render, so `flush` always sends
@@ -159,11 +159,15 @@ Batch [6.2](../../docs/plan/p6-02-remote-store.md).
     `remote/saved` does. Any other status ignores it.
   - **A `409` whose body is the body just sent is a save.** The server already
     holds it, so the server's `updatedAt` becomes the base and no dialog opens.
-    The comparison is the same serialized-text rule as `changedKeys`
-    (`sameBody`), and the body is the one that was sent, not what is on screen
-    now. Known limit: Postgres `jsonb` does not keep the order of object keys,
-    so the answer can be the same data in another key order. That is still a
-    conflict dialog, never a lost edit.
+    The comparison is `sameBody`, the same rule as `changedKeys`: serialized
+    text with the keys of every object sorted, array order kept. The keys are
+    sorted because the server stores `jsonb`, and Postgres does not keep the
+    order of object keys (shorter keys first, then byte order), so an answer is
+    the sent data in another order. The body is the one that was sent, not what
+    is on screen now. A mismatch is never adopted as saved.
+  - **An edit that leaves nothing to send settles the indicator.** `schedule()`
+    sends `remote/idle` and clears the timers. A refused save sets no retry
+    timer, so after an undo nothing else would run.
 - **`pending` is set and not read in remote mode.** The local subscriber is
   off there, so `pending` keeps whatever the reducer last set. Only the local
   subscriber reads it.

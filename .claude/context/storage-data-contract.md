@@ -54,8 +54,10 @@ body, schema_version, updated_at)` with `key` in `data | settings | template`,
 - **Conflicts:** `PUT` carries `baseUpdatedAt`. If it does not match the server
   row, the answer is `409` with the server copy. A person chooses; nothing is
   merged automatically. This replaces last-write-wins on `updated_at`. One
-  exception: when the server copy is byte-equal, after serialization, to the
-  body just sent, there is nothing to choose between. The client takes the
+  exception: when the server copy is the body just sent, there is nothing to
+  choose between. "The same" means equal after the keys of every object are
+  sorted, with array order kept, because `jsonb` does not keep the order of
+  keys. The client takes the
   server's `updatedAt` as the new base and shows no dialog.
 - **Backups.** The JSON backup (**Save Backup** and **Load Backup**) and the
   CSV download stay, as the teacher's local copies. Both sit under one
