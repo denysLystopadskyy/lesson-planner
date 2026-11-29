@@ -57,14 +57,14 @@ below is required, as for a high product risk.
 
 ## Test conditions
 
-| ID  | Test condition                                                              | Test level / type                         | Technique                             | Coverage items                                                                                                                                                                                                    | File                                         |
-| --- | --------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| C1  | Which changed files are batch pages (the defect pages are new)              | component testing, functional             | equivalence partitioning              | 3 partitions: `def-<number>-<name>.md` is a page; `def-registry.md` is not; `def-<letters>-<name>.md` is not                                                                                                      | `scripts/check-tdd-evidence.test.mjs`        |
-| C2  | Where one Red commit stands: the branch, the base, or neither               | component testing, functional             | decision table testing                | 8 rules: every combination of "the page on the base records the row", "the commit is on the base", "the commit is on the branch"                                                                                  | same                                         |
-| C3  | How a Red row is matched with the page on the base                          | component testing, functional             | equivalence partitioning              | 6 partitions: no page on the base; a page with an exception; a page with other Red rows; the same row, same length; the page's short SHA and a full SHA; the page's full SHA and a short SHA                      | same                                         |
-| C4  | What the check decides when Red rows have a place                           | component testing, functional             | decision table testing                | 6 rules: R7 run the branch rows; R8 fail on a row on neither; R9a, R9b and R9c: only base rows follow the old rules (fail, review, fail on "docs only"); R10 a mix runs the branch rows and reports the base rows | same                                         |
-| C5  | The git layer finds the place, runs only the branch rows, and reports skips | component integration testing, functional | fault seeding on scratch repositories | 6 seeded repositories W1–W6 (table below)                                                                                                                                                                         | `main()` in `scripts/check-tdd-evidence.mjs` |
-| C6  | The `tdd-evidence` job passes this pull request, which edits a merged page  | system integration testing, functional    | —                                     | 1: this pull request. Before the fix, the same job fails any such pull request (DEF-031). The run after the fix is the confirmation test                                                                          | `.github/workflows/ci.yml`                   |
+| ID  | Test condition                                                              | Test level / type                         | Technique                | Coverage items                                                                                                                                                                                                                                                             | File                                      |
+| --- | --------------------------------------------------------------------------- | ----------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| C1  | Which changed files are batch pages (the defect pages are new)              | component testing, functional             | equivalence partitioning | 3 partitions: `def-<number>-<name>.md` is a page; `def-registry.md` is not; `def-<letters>-<name>.md` is not                                                                                                                                                               | `scripts/check-tdd-evidence.test.mjs`     |
+| C2  | Where one Red commit stands: the branch, the base, or neither               | component testing, functional             | decision table testing   | 8 rules: every combination of "the page on the base records the row", "the commit is on the base", "the commit is on the branch"                                                                                                                                           | same                                      |
+| C3  | How a Red row is matched with the page on the base                          | component testing, functional             | equivalence partitioning | 6 partitions: no page on the base; a page with an exception; a page with other Red rows; the same row, same length; the page's short SHA and a full SHA (a different string: neither, since the review fix); the page's full SHA and a short SHA (also a different string) | same                                      |
+| C4  | What the check decides when Red rows have a place                           | component testing, functional             | decision table testing   | 6 rules: R7 run the branch rows; R8 fail on a row on neither; R9a, R9b and R9c: only base rows follow the old rules (fail, review, fail on "docs only"); R10 a mix runs the branch rows and reports the base rows                                                          | same                                      |
+| C5  | The git layer finds the place, runs only the branch rows, and reports skips | component integration testing, functional | decision table testing   | 13 tests on scratch repositories: W1–W6, a commit on no path, a prefix row, a short SHA of a gone commit, a short SHA of a kept commit, two exception pages, and the fixture check. They cover P1–P4 and R5–R10 through the real script                                    | `scripts/check-tdd-evidence.git.test.mjs` |
+| C6  | The `tdd-evidence` job passes this pull request, which edits a merged page  | system integration testing, functional    | —                        | 1: this pull request. Before the fix, the same job fails any such pull request (DEF-031). The run after the fix is the confirmation test                                                                                                                                   | `.github/workflows/ci.yml`                |
 
 The existing conditions C3–C6 of T.3 (`parseTddLog`, `parseCommand`, the old
 rules R1–R6, `judgeRedRun`, `judgeGreenRun`) are not changed. Their 80 tests
@@ -111,8 +111,13 @@ Then `decide` reads the places. R1–R6 are the rules of T.3 and stay as they ar
   the rule for the job.
 - [T.3](pt-03-tdd-evidence-check.md): a note that this batch changes the rule
   "the red commit must be on the branch and not on the base".
-- [def-registry.md](def-registry.md): DEF-031 closed (waits for pull request
-  #91, see Results).
+- Review fixes (2026-11-29): `scripts/check-tdd-evidence.git.test.mjs`, the
+  automated tests of the git layer (C5, below); and `sameCommit` now compares
+  full SHAs, resolved by `git rev-parse` in `placeRows`, not prefixes.
+
+This batch does **not** change `def-registry.md`. The DEF-031 row arrives on
+`main` with pull request #91 (batch 6.2). When it is there, the row is updated
+in this pull request: closed, linked to this page (see Results).
 
 **Decided here: "already on the base" includes "the page on the base records it".**
 The owner's words are that a Red row whose commit is already on the base is
@@ -148,15 +153,17 @@ one with production code and no batch page. The pattern now also accepts
 - [x] Fault seeding: the table below, at component level and on scratch
       repositories.
 - [x] Update testing.md §1.5 and the T.3 page.
-- [ ] Close DEF-031 after pull request #91 is on `main`.
+- [ ] Update the DEF-031 row after pull request #91 is on `main`.
 - [x] Run the checks and open one pull request into `main`.
 
 ## TDD log
 
-| Step  | Commit    | Command                                                    | Result                               |
-| ----- | --------- | ---------------------------------------------------------- | ------------------------------------ |
-| Red   | `3a6ab0e` | `npm run test:unit -- scripts/check-tdd-evidence.test.mjs` | fails with: `Error: not implemented` |
-| Green | `0d3a822` | `npm run test:unit -- scripts/check-tdd-evidence.test.mjs` | passes, 108 tests                    |
+| Step  | Commit    | Command                                                                                            | Result                                        |
+| ----- | --------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Red   | `3a6ab0e` | `npm run test:unit -- scripts/check-tdd-evidence.test.mjs`                                         | fails with: `Error: not implemented`          |
+| Green | `0d3a822` | `npm run test:unit -- scripts/check-tdd-evidence.test.mjs`                                         | passes, 108 tests                             |
+| Red   | `d005ad1` | `npm run test:unit -- scripts/check-tdd-evidence.test.mjs scripts/check-tdd-evidence.git.test.mjs` | fails with: `expected 'base' to be 'neither'` |
+| Green | `f1c8424` | `npm run test:unit -- scripts/check-tdd-evidence.test.mjs scripts/check-tdd-evidence.git.test.mjs` | passes, 121 tests                             |
 
 At the red commit, 25 of 108 tests fail and 83 pass. Seven fail on the stub's
 `Error: not implemented`; the other 18 fail on an assertion, for example
@@ -168,7 +175,20 @@ test that fails is the old R7 assertion, which now also expects the `skipped`
 list. The red commit also adds the stub `placeRedRow`, as §1.5 asks for new
 code; it changes no other production line.
 
-The Red row is on this branch and not on the base, so the job runs it. The
+**Review fixes (2026-11-29).** Commit `12a8e0e` adds
+`scripts/check-tdd-evidence.git.test.mjs` and has **no Red row**. It names the
+exception **tests for existing behaviour** (testing.md §1.5): the tests describe
+code that already exists, so none can fail first. They must be shown to detect a
+defect, so the "Git layer" fault seeding table below records two seeded faults
+and which tests catch them. The second cycle (`d005ad1`, `f1c8424`) fixes a real
+gap found in review: `sameCommit` matched by prefix, so a short row that is only
+the start of a merged row was skipped as "on the base". At `d005ad1`, 3 of 121
+tests fail: two partitions of `placeRedRow` and the git test "a short row that
+is only a prefix of a merged Red row is on neither". The first one reads
+`expected 'base' to be 'neither' // Object.is equality`. The job runs this second
+Red row as well, so it needs the git tests to run in the job's container.
+
+The first Red row (`3a6ab0e`) is on this branch and not on the base, so the job runs it. The
 Green row is the commit that makes it pass.
 
 ## Acceptance criteria
@@ -190,14 +210,14 @@ Green row is the commit that makes it pass.
       `check:pii`, `test:unit` exit 0 locally (2026-11-16). `test:e2e` is not
       run for this batch: only `scripts/`, tests and Markdown change. CI is
       advisory; its result is in Results.
-- [x] Coverage: covered coverage items ÷ identified coverage items = 30 / 30
-      (C1 3, C2 8, C3 6, C4 6, C5 6, C6 1).
+- [x] Coverage: covered coverage items ÷ identified coverage items = 37 / 37
+      (C1 3, C2 8, C3 6, C4 6, C5 13, C6 1).
 - [x] The TDD log is complete.
 - [ ] Every new anomaly has a DEF row or an explanation on this page. (DEF-031
       is closed after pull request #91 is on `main`.)
-- [x] Counts: `test:unit` 571 (543 before this batch; 28 new tests, all in
-      `scripts/check-tdd-evidence.test.mjs`, which now has 108). `test:e2e`
-      not run.
+- [x] Counts: `test:unit` 584 (571 after the first Green; 13 new tests in
+      `scripts/check-tdd-evidence.git.test.mjs` on 2026-11-29). The file
+      `scripts/check-tdd-evidence.test.mjs` still has 108. `test:e2e` not run.
 
 ## Confirmation and regression testing
 
@@ -242,7 +262,24 @@ was applied alone, and the file was restored after each.
 All 11 seeds were caught. S3, S4 and S5 are each caught by one or two tests, so
 those partitions have no spare cover.
 
-**Part 2: the git layer on scratch repositories (C5).** Each repository has a
+**Git layer, automated (review fix I3).** The tests are in
+`scripts/check-tdd-evidence.git.test.mjs`. They run the real script on
+throwaway repositories whose base is a squash merge (Red commit of the merged
+batch in no ancestry and not in the repository). Each seed was put into
+`scripts/check-tdd-evidence.mjs` alone and the file was restored after it
+(2026-11-29, 13 tests).
+
+| Seed | Defect put in on purpose                                               | Tests that failed                                                                                                                               |
+| ---- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| G1   | `head` and `base` swapped in the two `isAncestor` calls of `placeRows` | 3: W2, W4, W6 (the branch's own row is placed on the base and skipped)                                                                          |
+| G2   | The base page is read at `head` instead of at `base`                   | 6: W2, W3, W4, W6, "a Red commit that exists but is on no path", and "a short row that is only a prefix" (every row looks recorded by the page) |
+| G3   | `fullSha` returns its input (a name is not resolved to a full SHA)     | 1: "the base page's short SHA and the branch's full SHA name the same existing commit"                                                          |
+
+W1 and W5 do not catch G1 or G2: their rows are skipped or absent either way.
+W6 ends with exit 1 in both seeds, so only its output line (not the exit code)
+catches G1.
+
+**Part 2: the git layer on scratch repositories (C5), the first manual run.** Each repository has a
 merged page `p9-01-merged.md` on the base, whose Red SHA is in no commit, as
 after a squash merge. The old script is `bec9b2d:scripts/check-tdd-evidence.mjs`,
 run as a control.
