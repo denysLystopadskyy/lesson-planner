@@ -6,7 +6,8 @@ Phase 6 · [Plan home](README.md) · Prev: [6.1](p6-01-documents-api.md) · Next
 Green `2c8c0e6`, Refactor `74151b2`). The pull request is open; the
 orchestrating session merges it on green CI.
 
-**Review fixes, 2026-11-29** (Red `2b52b1e`, Green `1f17147`). The review of
+**Review fixes, 2026-11-29** (two cycles: Red `2b52b1e`, Green `1f17147`; Red
+`d43b9a2`, Green `509951f`). The review of
 pull request #91 found a stuck save, an indicator that never settled, and a
 409 that showed a dialog for no reason. Findings 3b and 5 of that review stay
 as recorded known behaviour and are not changed here. See "Review fixes" below.
@@ -59,19 +60,19 @@ no pixel baseline and no accessibility scan of its own yet.
 
 ## Test conditions
 
-| ID  | Test condition                                        | Test level          | Test type              | Technique                         | Coverage items                                                                                                                                                          | File                                  |
-| --- | ----------------------------------------------------- | ------------------- | ---------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| C1  | `retryDelayMs`                                        | component           | functional, white-box  | 3-value BVA                       | attempts 0, 1, 3, 4, 5, 100 → 1000, 2000, 5000, 10000, then 30000                                                                                                       | `app/src/remote-sync.test.ts`         |
-| C2  | `changedKeys`                                         | component           | functional, white-box  | decision table                    | none, one, all three changed; template null ↔ string                                                                                                                    | `app/src/remote-sync.test.ts`         |
-| C3  | Sync status machine                                   | component (reducer) | functional, white-box  | state transition, all transitions | off→saving→saved, saving→retrying→saving, saving→conflict→resolved, plus invalid ones ignored; review fixes add `idle`: saving→saved, retrying→saved                    | `app/src/store.test.ts`               |
-| C4  | A wiped profile restores by signing in (RP-09 AC 18)  | system              | functional, black-box  | scenario-based                    | server seeded, local empty → groups shown                                                                                                                               | `e2e/features/remote-load.spec.ts`    |
-| C5  | Remote mode never writes localStorage                 | system              | functional, black-box  | checklist                         | after an add, an edit, a template save and Clear All → no planner key                                                                                                   | `e2e/features/remote-save.spec.ts`    |
-| C6  | Offline keeps the edit (AC 19)                        | system              | functional, black-box  | state transition                  | `setOffline(true)` → "Not saved — retrying", no advance; online → "Saved"                                                                                               | `e2e/features/remote-save.spec.ts`    |
-| C7  | Review focus 1–3                                      | system              | functional, black-box  | error guessing                    | 401 then success; 409 dialog; `beforeunload` dialog fires                                                                                                               | `e2e/features/remote-save.spec.ts`    |
-| C8  | Signed out is unchanged                               | system              | functional, regression | regression                        | the full existing suite, signed out                                                                                                                                     | the existing `e2e/features/*.spec.ts` |
-| C9  | The save loop under React's render lag (review fixes) | component           | functional, white-box  | state transition                  | an edit during an in-flight PUT → second PUT; a retry before the failure is drawn → saved; an undone edit → saved (from saving); an undone edit → saved (from retrying) | `app/src/remote-save-loop.test.ts`    |
-| C10 | A 409 answer against what was sent (review fixes)     | component           | functional, white-box  | equivalence partitioning          | body equal to the sent one; equal with a newer edit made meanwhile; different; row gone (`null`); different with a newer edit                                           | `app/src/remote-save-loop.test.ts`    |
-| C11 | Partial failure and refusal (review fixes)            | component           | functional, white-box  | error guessing                    | data saved and template failed → only the template again; a 400 → no timer retry, the next edit sends again                                                             | `app/src/remote-save-loop.test.ts`    |
+| ID  | Test condition                                        | Test level          | Test type              | Technique                         | Coverage items                                                                                                                                                                                                     | File                                  |
+| --- | ----------------------------------------------------- | ------------------- | ---------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| C1  | `retryDelayMs`                                        | component           | functional, white-box  | 3-value BVA                       | attempts 0, 1, 3, 4, 5, 100 → 1000, 2000, 5000, 10000, then 30000                                                                                                                                                  | `app/src/remote-sync.test.ts`         |
+| C2  | `changedKeys`                                         | component           | functional, white-box  | decision table                    | none, one, all three changed; template null ↔ string                                                                                                                                                               | `app/src/remote-sync.test.ts`         |
+| C3  | Sync status machine                                   | component (reducer) | functional, white-box  | state transition, all transitions | off→saving→saved, saving→retrying→saving, saving→conflict→resolved, plus invalid ones ignored; review fixes add `idle`: saving→saved, retrying→saved                                                               | `app/src/store.test.ts`               |
+| C4  | A wiped profile restores by signing in (RP-09 AC 18)  | system              | functional, black-box  | scenario-based                    | server seeded, local empty → groups shown                                                                                                                                                                          | `e2e/features/remote-load.spec.ts`    |
+| C5  | Remote mode never writes localStorage                 | system              | functional, black-box  | checklist                         | after an add, an edit, a template save and Clear All → no planner key                                                                                                                                              | `e2e/features/remote-save.spec.ts`    |
+| C6  | Offline keeps the edit (AC 19)                        | system              | functional, black-box  | state transition                  | `setOffline(true)` → "Not saved — retrying", no advance; online → "Saved"                                                                                                                                          | `e2e/features/remote-save.spec.ts`    |
+| C7  | Review focus 1–3                                      | system              | functional, black-box  | error guessing                    | 401 then success; 409 dialog; `beforeunload` dialog fires                                                                                                                                                          | `e2e/features/remote-save.spec.ts`    |
+| C8  | Signed out is unchanged                               | system              | functional, regression | regression                        | the full existing suite, signed out                                                                                                                                                                                | the existing `e2e/features/*.spec.ts` |
+| C9  | The save loop under React's render lag (review fixes) | component           | functional, white-box  | state transition                  | an edit during an in-flight PUT → second PUT; a retry before the failure is drawn → saved; an undone edit → saved (from saving); an undone edit → saved (from retrying); an edit drawn from a stale state → saving | `app/src/remote-save-loop.test.ts`    |
+| C10 | A 409 answer against what was sent (review fixes)     | component           | functional, white-box  | equivalence partitioning          | body equal to the sent one; equal with a newer edit made meanwhile; different; row gone (`null`); different with a newer edit                                                                                      | `app/src/remote-save-loop.test.ts`    |
+| C11 | Partial failure and refusal (review fixes)            | component           | functional, white-box  | error guessing                    | data saved and template failed → only the template again; a 400 → no timer retry, the next edit sends again                                                                                                        | `app/src/remote-save-loop.test.ts`    |
 
 Interfaces this batch produces (from the plan; later batches rely on them):
 
@@ -183,7 +184,8 @@ seeded through the API).
       (Results).
 - [x] Fault seeding: see the table below.
 - [x] Open the pull request. The orchestrating session merges it on green CI.
-- [x] Review fixes (2026-11-29): Red `2b52b1e`, Green `1f17147`; the TDD log, the
+- [x] Review fixes (2026-11-29): Red `2b52b1e`, Green `1f17147`, then Red
+      `d43b9a2`, Green `509951f`; the TDD log, the
       test conditions C9 to C11 and the fault seeding table below have the
       evidence. **Skills again not available:** the same three are not
       installed in this session, so testing.md Part 1 was followed.
@@ -202,6 +204,18 @@ seeded through the API).
 | ----- | --------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Red   | `2b52b1e` | `npm run test:unit -- app/src/remote-save-loop.test.ts app/src/store.test.ts` | fails with: `expected 'saving' to be 'saved'` — 8 of 62 tests fail: the three `idle` cells of C3 (the stub changes nothing), and 5 of 11 in `remote-save-loop.test.ts`, for example `expected { status: 'retrying', …(3) } to match object { status: 'saved', …(2) }` (the retry before the failure is drawn). The other 6 loop tests pass: they describe behaviour that already works (below). |
 | Green | `1f17147` | same command                                                                  | passes: 62 of 62. The whole `test:unit` run passes: 637 of 637                                                                                                                                                                                                                                                                                                                                  |
+| Red   | `d43b9a2` | `npm run test:unit -- app/src/remote-save-loop.test.ts`                       | fails with: `expected 'saved' to be 'saving'` — 1 of 12 tests fails: an edit drawn from a state older than `remote/saved` leaves "Saved" on screen next to an unsent edit (`schedule()` trusted `state.sync`). Test only: no stub was needed.                                                                                                                                                   |
+| Green | `509951f` | same command                                                                  | passes: 12 of 12. The whole `test:unit` run passes: 638 of 638                                                                                                                                                                                                                                                                                                                                  |
+
+**A third cycle** (Red `d43b9a2`, Green `509951f`). The first fix left
+`schedule()` as it was, because no test could fail: the harness always handed
+the loop the newest state. A second look showed that this is a
+property of the harness, not of the code. The stale snapshot is reachable in the
+app: React can run the effect with a state from before `remote/saved`. Then
+`schedule()` skips its dispatch, and the indicator says "Saved" next to an
+unsent edit until the debounce ends, which is the R4 defect this batch fixed
+once already. The new test reduces an edit without drawing it, lets the save
+finish, and then hands the loop the older snapshot.
 
 Six of the eleven loop tests passed at Red, as expected: an edit during an
 in-flight PUT, a 409 with a different body, a 409 with the row gone, a 409
@@ -259,8 +273,8 @@ API worked at Red.
       except the 10 known container anomalies in `test:e2e` (Results); CI on
       the pull request is the judge._
 - [x] Coverage: covered coverage items ÷ identified coverage items =
-      **37 / 37** (25 / 25 before the review fixes). C1 6, C2 4, C3 5, C4 1, C5 4,
-      C6 2, C7 3, C8 1, C9 4, C10 5, C11 2. C3 covers all 30 cells of its
+      **38 / 38** (25 / 25 before the review fixes). C1 6, C2 4, C3 5, C4 1, C5 4,
+      C6 2, C7 3, C8 1, C9 5, C10 5, C11 2. C3 covers all 30 cells of its
       transition table (25 before `idle`); C1 adds attempt 2 and −1. C8 is
       covered once CI is green.
 - [x] The TDD log is complete.
@@ -273,8 +287,8 @@ API worked at Red.
 - [x] Counts: `test:unit` **620** (77 new: 22 in `remote-sync.test.ts`, 23 in
       `documents-api.test.ts`, 32 in `store.test.ts`), `test:e2e` **222** (15
       new: 4 in `remote-load.spec.ts`, 10 in `remote-save.spec.ts`, 1 in
-      `sign-in.spec.ts`). After the review fixes: `test:unit` **637** (17 new:
-      11 in `remote-save-loop.test.ts`, 6 in `store.test.ts`), `test:e2e` still
+      `sign-in.spec.ts`). After the review fixes: `test:unit` **638** (18 new:
+      12 in `remote-save-loop.test.ts`, 6 in `store.test.ts`), `test:e2e` still
       **222**.
 
 ## Confirmation and regression testing
@@ -302,10 +316,10 @@ seeded was committed.
 
 ### Review fixes: fault seeding
 
-Same method, run on 2026-11-29 at Green `1f17147`: one defect at a time in
+Same method, run on 2026-11-29 at Green `1f17147` (F10 at `509951f`): one defect at a time in
 `StoreProvider.tsx` (F9 in `store.ts`), then
 `npx vitest run --root app src/remote-save-loop.test.ts src/store.test.ts`
-(62 tests), then `git checkout` of the file. Nothing seeded was committed. The
+(63 tests), then `git checkout` of the file. Nothing seeded was committed. The
 first three undo the three fixes in turn; the rest show that the tests of
 existing behaviour detect a defect.
 
@@ -319,15 +333,12 @@ existing behaviour detect a defect.
 | F6 · a refusal is retried on a timer (the `refused` guard dropped)                             | **1** — "a 400 is not retried on a timer, and the next edit sends it again"                                                                                        |
 | F7 · the 409 body is compared with the screen, not with the body that was sent                 | **1** — "equal to what was sent, with a newer edit made meanwhile"                                                                                                 |
 | F8 · the loop carries on after a conflict (no `return`)                                        | **1** — "a 409 after a newer local edit still shows the conflict, and the newer edit stays on screen"                                                              |
+| F10 · `schedule()` asks `state.sync` before dispatching `remote/saving`                        | **1** — "an edit drawn after the reducer has already moved to saved still shows saving"                                                                            |
 | F9 · `remote/idle` leaves the problem on screen (`store.ts`)                                   | **2** — "retrying + idle settles at saved, keeps the last stamp and clears the problem"; "a failed save whose edit is undone settles at saved when the retry runs" |
 
-A tenth seeded defect, the same stale check in `schedule()`, was **caught by no
-test**, and the change was left out. In the app `observe` is called with the
-state React just drew, and a stale `saving` there only keeps the true text "Not
-saved — retrying" for at most the debounce, until `flush` sends
-`remote/saving` itself. A fix with no failing test would add a render for every
-keystroke and prove nothing, so `schedule()` keeps its check (a comment in the
-code says why).
+F10 above is the third cycle: the first version of the fix left `schedule()`
+alone, and this seeded defect was caught by no test. The harness could not
+produce a stale state, so the third cycle added a test that can.
 
 **Not covered, on purpose:** the 409-equal rule compares serialized text, as the
 plan says. Postgres `jsonb` does not keep the order of object keys, so against
@@ -355,6 +366,27 @@ specs it touches.
 | Stability               | `remote-save`, `remote-load` and `sign-in` at `--repeat-each=3`: 75 of 75 passed. `remote-save` at `--repeat-each=2` after the Refactor: 20 of 20.                                                                                                                                                                                                                                                                                                                                                                           |
 | After merging `main`    | Merge commit `55d7351` brings in batch 6.4 (`bec9b2d`, PR #89). Only the import line of `Toolbar.tsx` conflicted; the Backup menu and the sync indicator both stay. All static checks exit 0, `test:unit` 620 of 620, `test:e2e` 222 passed and 10 failed: the 3 known `backup-round-trip` ones and the 7 `visual-layout` ones. `main` at `bec9b2d` fails the same 7 in this container with the same pixel counts (7564 to 24298 pixels), so this batch changes no signed-out screenshot and no baseline needs re-rendering. |
 | CI                      | _open: the pull request's run._                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+
+### Results after the review fixes (2026-11-29)
+
+Run in the fix session's container (Node 24.22.3, npm 11.21.2).
+
+| Check                                                                                                   | Result                                                                                    |
+| ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`                      | all exit 0                                                                                |
+| `npm run test:unit`                                                                                     | exit 0: 21 files, 638 tests                                                               |
+| `npm run test:e2e` (run at Green `1f17147`, before the third cycle, which changes only the remote loop) | 220 passed, 12 failed: the 10 known container anomalies, and `a11y.spec.ts` :140 and :168 |
+| `node scripts/check-tdd-evidence.mjs` (run at the second cycle; the third adds a Red row)               | passes: Red `dcdaf5f` and `2b52b1e`, each fails at the red commit and passes at head      |
+
+**The two `a11y.spec.ts` failures are not caused by this change.** The failing
+tests change from run to run (3 or 4 of the 9 fail each time), and they fail the
+same way on `7b68f77`, the head before the review fixes, in a separate
+worktree: three runs, 3, 4 and 4 failures. The reported reading is
+`color-contrast` on `Per lesson: UAH 250.00` (`#6b7787` on `#f8fafc`, 4.35:1,
+under the 4.5:1 AA limit). So this looks like a **latent contrast defect** that
+shows only when the dialog's background is in a certain state, not a flake in
+the test. It needs a DEF row and its own batch; it is not in this one. The
+pixel anomalies and the three `backup-round-trip` ones are as before.
 
 **Trigger 2 (state-management.md): it did not fire.** The remote save loop is
 a plain object that React feeds each new state. Each of its decisions reads
