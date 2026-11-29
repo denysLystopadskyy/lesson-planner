@@ -305,10 +305,12 @@ export const createRemoteSync = (
       debounce = null;
       void flush();
     }, DEBOUNCE_MS);
-    // Unlike in `flush`, this one may read `state.sync`. A stale `saving`
-    // here only keeps the text "Not saved — retrying" for at most the debounce,
-    // which is true, and `flush` then sends `remote/saving` without asking.
-    if (state.sync.status !== "saving") dispatch({ type: "remote/saving" });
+    // Always, for the same reason as in `flush`: `state.sync` may be a render
+    // behind. React can run this effect with a state from before a
+    // `remote/saved`; trusting its `saving` would leave "Saved" on screen next
+    // to an unsent edit. The cost is one more render per edit while a save is
+    // pending.
+    dispatch({ type: "remote/saving" });
   };
 
   const onOnline = () => {
