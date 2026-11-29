@@ -1,0 +1,23 @@
+/* The page when she is signed out and this browser holds nothing (batch 6.3):
+ * the app's name, one line and one button, centred. No toolbar, no list. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin: 15vh auto 0;
+  max-width: 420px;
+  text-align: center;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.line {
+  margin: 0 0 8px;
+  color: var(--text-secondary);
+}

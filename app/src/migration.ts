@@ -1,13 +1,48 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- Red-commit stubs: the bodies arrive in the Green commit. */
-import type { WriteResult } from "./storage";
 import type { BackupData } from "./backup";
-import type { GetToken, ServerDocuments } from "./documents-api";
+import {
+  ApiError,
+  DOCUMENT_KEYS,
+  fetchDocuments,
+  putDocument,
+  withToken,
+  type DocumentKey,
+  type GetToken,
+  type ServerDocuments,
+} from "./documents-api";
+import { loadedFromServer, sameBody } from "./remote-sync";
+import type { WriteResult } from "./storage";
 import type { LoadedData } from "./store";
+import { DEFAULT_CURRENCY, type Group, type Settings } from "./types";
 
 /**
  * Moving this browser's planner into the account — plan batch 6.3.
  *
- * (Red-commit stub: the bodies arrive in the Green commit.)
+ * **Risk R8 is high: the move must never lose her data, double it, or delete
+ * the local copy before the server copy is confirmed.** The order is fixed and
+ * lives in `moveLocalData`:
+ *
+ * 1. prepare what to send — the data the app loaded, **after its repairs**
+ *    (owner decision, 2026-11-16), so the server never refuses a shape the app
+ *    only mends;
+ * 2. `PUT` all three documents;
+ * 3. `GET` them back and compare **the data**, not its serialized text;
+ * 4. only then clear the planner keys.
+ *
+ * Any failure before step 4 leaves `localStorage` exactly as it was.
+ *
+ * ## How "the same" is decided
+ *
+ * Postgres stores a body as `jsonb` and does not keep the order of an object's
+ * keys, so what the read-back returns is what was sent in another order. A
+ * comparison of serialized text called every correct move a mismatch — the
+ * defect batch 6.2 found (review fix R1). `sameBody` sorts the keys of every
+ * object first and keeps the order of every array, because for a list the
+ * order is the data.
+ *
+ * It compares the whole text and not `fingerprintOf`'s 32-bit hash. A hash
+ * would be enough to notice a truncated file, which is what it is for; here a
+ * false "equal" means a differing local copy is deleted, and a collision costs
+ * one in four billion moves, which is still not zero.
  */
 
 /** What this browser holds. Empty means no groups **and** a null template. */
@@ -21,29 +56,252 @@ export type UploadPlan = { data: BackupData; repairs: string[] };
 export type UploadResult =
   { ok: true; documents: ServerDocuments } | { ok: false; error: string };
 
+/** The three bodies as `BackupData`, for comparing and counting. */
+export const dataOf = (loaded: LoadedData): BackupData => ({
+  groupLessonPlannerData: loaded.groups.ok ? loaded.groups.value : [],
+  groupLessonPlannerSettings: loaded.settings.ok
+    ? loaded.settings.value
+    : { defaultCurrency: DEFAULT_CURRENCY },
+  paymentTemplate: loaded.template,
+});
+
+/** What the account holds, as the app would show it. */
+export const serverData = (server: ServerDocuments): BackupData =>
+  dataOf(loadedFromServer(server));
+
+const isEmptyData = (data: BackupData): boolean =>
+  data.groupLessonPlannerData.length === 0 && data.paymentTemplate === null;
+
+/** Same data, whatever the order of keys. See the file comment. */
+export const sameData = (a: BackupData, b: BackupData): boolean =>
+  sameBody(a, b);
+
+/**
+ * What to do with this browser's data when she is signed in and her account
+ * has been read — a decision table (`migration.test.ts`, C1).
+ *
+ * | Local            | Account            | Decision     |
+ * | ---------------- | ------------------ | ------------ |
+ * | unreadable       | any                | `use-server` |
+ * | empty            | any                | `use-server` |
+ * | has data         | empty              | `upload`     |
+ * | has data         | the same           | `clear-local`|
+ * | has data         | different          | `choose`     |
+ *
+ * **Unreadable local data is left where it is.** It is never uploaded (there is
+ * nothing to upload) and never cleared (the bytes are the only copy).
+ */
 export const decideStart = (
-  _local: LocalSnapshot,
-  _server: ServerDocuments,
+  local: LocalSnapshot,
+  server: ServerDocuments,
 ): StartDecision => {
-  throw new Error("not implemented");
+  if (!local.groups.ok || local.isEmpty) return "use-server";
+  const mine = dataOf(local);
+  const theirs = serverData(server);
+  if (isEmptyData(theirs)) return "upload";
+  return sameData(normalise(mine).data, theirs) ? "clear-local" : "choose";
 };
 
-export const prepareUpload = (
-  _local: LocalSnapshot,
-): UploadPlan | { error: string } => {
-  throw new Error("not implemented");
-};
+// ---------------------------------------------------------------------------
+// What is sent
+// ---------------------------------------------------------------------------
 
-export const uploadAndVerify = (
-  _local: LocalSnapshot,
-  _getToken: GetToken,
-): Promise<UploadResult> => {
-  throw new Error("not implemented");
+// The shapes the server accepts (`validateDocument` in `api/[...all].ts`; it
+// cannot import this file, so `api/validation-parity.test.ts` and the e2e
+// specs keep the two in step).
+const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const NUL = "\u0000";
+
+const withoutNul = (text: string): string => text.split(NUL).join("");
+
+/**
+ * Makes loaded data into data the server accepts, and says what changed.
+ *
+ * The loader **mends shapes, not strings**, so it keeps two kinds of value the
+ * server refuses with `400` (found in batch 6.1's review, pinned by
+ * `api/validation-parity.test.ts`): a date that is not `YYYY-MM-DD`, and a
+ * string holding U+0000. This is the one place both are handled, and every
+ * change is reported — the move dialog lists them, so nothing is changed
+ * silently and nothing is sent that fails halfway.
+ *
+ * A date left out is a date she can add again; a group with no name, once
+ * U+0000 is removed, has nothing to be shown under, and is dropped as the
+ * loader drops such a group.
+ */
+const normalise = (data: BackupData): UploadPlan => {
+  const repairs: string[] = [];
+  const cleaned = (text: string, where: string): string => {
+    if (!text.includes(NUL)) return text;
+    repairs.push(`${where}: removed a character that cannot be stored.`);
+    return withoutNul(text);
+  };
+  const goodDates = (dates: string[], where: string): string[] => {
+    const kept = dates.filter((date) => DATE.test(date));
+    for (const date of dates.filter((item) => !DATE.test(item))) {
+      repairs.push(
+        `${where}: left out “${withoutNul(date)}”, which is not a date (YYYY-MM-DD).`,
+      );
+    }
+    return kept;
+  };
+
+  const groups: Group[] = [];
+  for (const [index, group] of data.groupLessonPlannerData.entries()) {
+    const name = cleaned(group.name, `Entry ${String(index + 1)}`);
+    if (name.trim() === "") {
+      repairs.push(
+        `Dropped entry ${String(index + 1)}: it had no name once an unstorable character was removed.`,
+      );
+      continue;
+    }
+    const next: Group = {
+      name,
+      price: group.price,
+      dates: goodDates(group.dates, `“${name}”`),
+    };
+    if (group.currency !== undefined) {
+      next.currency = cleaned(group.currency, `“${name}”, currency`);
+    }
+    if (group.monthlyOverrides !== undefined) {
+      next.monthlyOverrides = {};
+      for (const [month, row] of Object.entries(group.monthlyOverrides)) {
+        if (!MONTH.test(month)) {
+          repairs.push(
+            `“${name}”: left out the month “${withoutNul(month)}”, which is not a month (YYYY-MM).`,
+          );
+          continue;
+        }
+        next.monthlyOverrides[month] = {
+          price: row.price,
+          dates: goodDates(row.dates, `“${name}”, ${month}`),
+        };
+      }
+    }
+    groups.push(next);
+  }
+
+  const settings: Settings = {
+    defaultCurrency: cleaned(
+      data.groupLessonPlannerSettings.defaultCurrency,
+      "The default currency",
+    ),
+  };
+  if (settings.defaultCurrency === "") {
+    settings.defaultCurrency = DEFAULT_CURRENCY;
+    repairs.push("The default currency was empty, so the default applies.");
+  }
+
+  return {
+    data: {
+      groupLessonPlannerData: groups,
+      groupLessonPlannerSettings: settings,
+      paymentTemplate:
+        data.paymentTemplate === null
+          ? null
+          : cleaned(data.paymentTemplate, "The payment template"),
+    },
+    repairs,
+  };
 };
 
 /**
- * Upload, verify, and only then clear. The one place the two meet, so the
- * order is testable without a browser (risk R8).
+ * What the move would send, and every repair behind it: the loader's own
+ * (`LoadResult.repairs`) followed by this file's.
+ */
+export const prepareUpload = (
+  local: LocalSnapshot,
+): UploadPlan | { error: string } => {
+  if (!local.groups.ok) {
+    return {
+      error: `This browser's planner could not be read, so it cannot be moved. (${local.groups.error})`,
+    };
+  }
+  const loaderRepairs = [
+    ...(local.groups.repairs ?? []),
+    ...(local.settings.ok ? (local.settings.repairs ?? []) : []),
+  ];
+  const { data, repairs } = normalise(dataOf(local));
+  return { data, repairs: [...loaderRepairs, ...repairs] };
+};
+
+// ---------------------------------------------------------------------------
+// Sending, reading back, comparing
+// ---------------------------------------------------------------------------
+
+const bodiesOf = (data: BackupData): Record<DocumentKey, unknown> => ({
+  data: data.groupLessonPlannerData,
+  settings: data.groupLessonPlannerSettings,
+  template: data.paymentTemplate,
+});
+
+const describe = (error: unknown): string =>
+  error instanceof ApiError
+    ? error.status === 0
+      ? `the server could not be reached (${error.message})`
+      : error.message
+    : error instanceof Error
+      ? error.message
+      : String(error);
+
+/**
+ * `PUT`s all three documents, `GET`s them back and compares. **It clears
+ * nothing** and cannot: it has no storage in reach.
+ *
+ * The stamps come from a fresh `GET` made here, so the same call serves both
+ * "her account is empty" and "she chose to replace what her account holds" —
+ * a `PUT` names the version it replaces, and a mismatch is a conflict and not
+ * an overwrite. A conflict here means her account changed while she was
+ * choosing, and the move stops.
+ *
+ * The comparison is of **every** document, the template included, against the
+ * bodies that were sent. A row missing from the read-back is a mismatch.
+ */
+export const uploadAndVerify = async (
+  local: LocalSnapshot,
+  getToken: GetToken,
+): Promise<UploadResult> => {
+  const plan = prepareUpload(local);
+  if ("error" in plan) return { ok: false, error: plan.error };
+  const sent = bodiesOf(plan.data);
+
+  try {
+    const before = await withToken(getToken, fetchDocuments);
+    for (const key of DOCUMENT_KEYS) {
+      const result = await withToken(getToken, (token) =>
+        putDocument(token, key, sent[key], before[key]?.updatedAt ?? null),
+      );
+      if (result.kind === "conflict") {
+        return {
+          ok: false,
+          error: "your account changed while the move was running",
+        };
+      }
+    }
+    const after = await withToken(getToken, fetchDocuments);
+    for (const key of DOCUMENT_KEYS) {
+      const row = after[key];
+      if (row === null || !sameBody(row.body, sent[key])) {
+        return {
+          ok: false,
+          error: `what the server holds for "${key}" is not what was sent`,
+        };
+      }
+    }
+    return { ok: true, documents: after };
+  } catch (error) {
+    return { ok: false, error: describe(error) };
+  }
+};
+
+/**
+ * Upload, verify, and only then clear — the one place the three meet, so the
+ * order is a component test and not only a browser test.
+ *
+ * A clean-up that fails after a verified upload is **reported and not
+ * hidden**, but the move is still a success: the account holds her data. The
+ * copy left here will be seen at the next sign-in as "the same data on both
+ * sides" and removed then (`decideStart`).
  */
 export type MoveResult =
   | {
@@ -54,10 +312,20 @@ export type MoveResult =
     }
   | { ok: false; error: string };
 
-export const moveLocalData = (
-  _local: LocalSnapshot,
-  _getToken: GetToken,
-  _clear: () => WriteResult,
+export const moveLocalData = async (
+  local: LocalSnapshot,
+  getToken: GetToken,
+  clear: () => WriteResult,
 ): Promise<MoveResult> => {
-  throw new Error("not implemented");
+  const uploaded = await uploadAndVerify(local, getToken);
+  if (!uploaded.ok) return uploaded;
+  const cleared = clear();
+  return cleared.ok
+    ? { ok: true, documents: uploaded.documents, cleared: true }
+    : {
+        ok: true,
+        documents: uploaded.documents,
+        cleared: false,
+        clearError: cleared.error,
+      };
 };

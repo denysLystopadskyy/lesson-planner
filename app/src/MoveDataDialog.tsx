@@ -1,0 +1,191 @@
+import { useState } from "react";
+import {
+  countsLine,
+  createBackup,
+  serializeBackup,
+  type BackupData,
+} from "./backup";
+import { Dialog } from "./Dialog";
+import { backupFilename, downloadFile } from "./download";
+
+/**
+ * Moving this browser's planner into her account — plan batch 6.3.
+ *
+ * Two cases, one dialog:
+ *
+ * - **upload:** her account is empty and this browser holds a planner. She
+ *   sees what would go, and what was mended on the way (the move sends the
+ *   data the app loaded, after its repairs — owner decision, 2026-11-16).
+ * - **choose:** both hold data and they differ. Nothing is decided for her:
+ *   she sees both sides and chooses which to keep. Each side can be saved to a
+ *   file **first**, because one of the two is about to go.
+ *
+ * Escape and the backdrop do nothing: the planner cannot open until she has
+ * chosen, and a dialog that closes into nothing would be a dead end.
+ *
+ * What a failure says is the point of risk R8: the move **stopped, and nothing
+ * was removed from this browser**. The buttons stay, so she can try again.
+ */
+
+type Props = {
+  mode: "upload" | "choose";
+  /** What would be sent: this browser's data after every repair. */
+  local: BackupData;
+  /**
+   * What this browser holds as the app loaded it, before the move's own
+   * repairs. A backup keeps this, so a value the move would leave out is still
+   * in the file.
+   */
+  localBackup: BackupData;
+  /** What her account holds. `choose` only. */
+  account: BackupData | null;
+  /** Every repair behind `local`, in plain words. */
+  repairs: string[];
+  /** Moving: send this browser's data (and clear it once it is confirmed). */
+  onMove: () => Promise<{ ok: true } | { ok: false; error: string }>;
+  /** `choose` only: take the account as it is, and clear this browser. */
+  onKeepAccount: () => void;
+};
+
+const saveBackup = (data: BackupData): void => {
+  const now = new Date();
+  downloadFile(
+    serializeBackup(createBackup(data, now, window.location.origin)),
+    backupFilename(now),
+    "application/json",
+  );
+};
+
+export const MoveDataDialog = ({
+  mode,
+  local,
+  localBackup,
+  account,
+  repairs,
+  onMove,
+  onKeepAccount,
+}: Props) => {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const move = () => {
+    setBusy(true);
+    setError(null);
+    void onMove().then((result) => {
+      // On success the gate replaces this dialog; only a failure stays.
+      if (!result.ok) {
+        setError(result.error);
+        setBusy(false);
+      }
+    });
+  };
+
+  return (
+    <Dialog
+      id="moveDataModal"
+      label="Move your planner to your account"
+      onClose={() => undefined}
+    >
+      <div className="modal">
+        <h3>
+          {mode === "upload"
+            ? "Move your planner to your account"
+            : "This browser and your account hold different planners"}
+        </h3>
+        {mode === "upload" ? (
+          <p>
+            This browser holds a planner and your account holds none. Moving it
+            saves it in your account. Only after it has been read back and
+            checked is it removed from this browser.
+          </p>
+        ) : (
+          <p>
+            Choose which one to keep. The other is removed from where it is now.
+            You can save either to a file first.
+          </p>
+        )}
+        <ul>
+          <li>This browser: {countsLine(local)}</li>
+          {mode === "choose" && account !== null && (
+            <li>Your account: {countsLine(account)}</li>
+          )}
+        </ul>
+        {repairs.length > 0 && (
+          <div className="storage-notice">
+            <p>
+              Some stored values had to be mended before they could be saved in
+              your account:
+            </p>
+            <ul>
+              {repairs.map((repair) => (
+                <li key={repair}>{repair}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {error !== null && (
+          <div role="alert" className="storage-error">
+            <p>
+              <strong>The move did not finish.</strong> Nothing was removed from
+              this browser. ({error})
+            </p>
+          </div>
+        )}
+        <div className="dialog-actions no-rule">
+          {mode === "upload" ? (
+            <>
+              <button
+                type="button"
+                className="primary"
+                disabled={busy}
+                onClick={move}
+              >
+                Move to my account
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  saveBackup(localBackup);
+                }}
+              >
+                Download a backup first
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="primary"
+                disabled={busy}
+                onClick={onKeepAccount}
+              >
+                Keep my account&apos;s data
+              </button>
+              <button type="button" disabled={busy} onClick={move}>
+                Replace with this browser&apos;s data
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  saveBackup(localBackup);
+                }}
+              >
+                Download a backup of this browser&apos;s data
+              </button>
+              {account !== null && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    saveBackup(account);
+                  }}
+                >
+                  Download a backup of my account&apos;s data
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </Dialog>
+  );
+};

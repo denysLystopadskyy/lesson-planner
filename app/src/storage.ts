@@ -524,14 +524,75 @@ export const currencyOf = (group: Group, settings: Settings): string =>
 export const lessonCountOf = (group: Group): number => group.dates.length;
 
 /**
- * Removes every planner key on this origin — plan batch 6.3. The Red-commit
- * stub: the body arrives in the Green commit.
+ * What this browser holds, as the app would load it — plan batch 6.3.
+ *
+ * Reading is the same as a boot: a corrupt value is backed up and reported, a
+ * mendable one is mended and its repairs are kept for the move dialog. **Empty
+ * means no groups and no template.** The settings alone do not count: a
+ * default currency with nothing to plan is retypeable, and it must not make an
+ * otherwise empty browser look like it holds a planner.
+ *
+ * **A value that could not be read is never empty.** The clean-up that follows
+ * a move deletes what is here, and "I could not read it" must not be taken for
+ * "there is nothing".
  */
-export const clearLocalPlannerData = (): WriteResult => {
-  throw new Error("not implemented");
+export const readLocalSnapshot = (): LocalSnapshot => {
+  const groups = loadGroups();
+  const settings = loadSettings();
+  const template = loadTemplate();
+  return {
+    groups,
+    settings,
+    template,
+    isEmpty: groups.ok && groups.value.length === 0 && template === null,
+  };
 };
 
-/** What this browser holds, as the app would load it. Stub, see above. */
-export const readLocalSnapshot = (): LocalSnapshot => {
-  throw new Error("not implemented");
+/**
+ * Whether `key` is a planner key of this build or a copy the planner made of
+ * one: the three data keys with a `.pre-import.*`, `.pre-v*.*` or
+ * `.corrupt.backup` suffix. Anything else — another owner's key, or a key that
+ * only starts the same way — is not ours to remove.
+ */
+const isPlannerKey = (key: string): boolean => {
+  if (key === STORAGE_KEYS.lastBackup) return true;
+  return [STORAGE_KEYS.data, STORAGE_KEYS.settings, STORAGE_KEYS.template].some(
+    (name) => {
+      if (key === name) return true;
+      if (!key.startsWith(name)) return false;
+      const rest = key.slice(name.length);
+      return (
+        rest === CORRUPT_BACKUP_SUFFIX ||
+        /^\.pre-import\.[^.]+$/.test(rest) ||
+        /^\.pre-v[^.]+\.[^.]+$/.test(rest)
+      );
+    },
+  );
+};
+
+/**
+ * Removes every planner key on this origin — plan batch 6.3, after a move has
+ * been read back and matched. It is the only clean-up there is:
+ *
+ * - the three data keys;
+ * - `groupLessonPlannerLastBackup`;
+ * - every `.pre-import.*`, `.pre-v*.*` and `.corrupt.backup` copy.
+ *
+ * **Other owners' keys stay** — Neon Auth keeps its session here. The keys are
+ * collected before any is removed, because removing while walking `localStorage`
+ * by index skips entries. This also settles DEF-030 for a browser that moved:
+ * the `.pre-import.*` copy of a "cleared" planner does not survive the move.
+ */
+export const clearLocalPlannerData = (): WriteResult => {
+  try {
+    const keys: string[] = [];
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (key !== null && isPlannerKey(key)) keys.push(key);
+    }
+    for (const key of keys) localStorage.removeItem(key);
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: messageOf(error) };
+  }
 };
