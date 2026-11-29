@@ -23,6 +23,7 @@ import {
   loadedFromServer,
   retryDelayMs,
   savedAtOf,
+  reconcile,
   type PlannerDocuments,
 } from "./remote-sync";
 import {
@@ -228,10 +229,23 @@ export const createRemoteSync = (
 
   const flush = async (): Promise<void> => {
     if (!running || inFlight || conflict !== null) return;
-    if (pending().length === 0) return;
     clearTimers();
+    if (pending().length === 0) {
+      // The screen and the server agree, so there is nothing to send. Say so:
+      // an edit that was undone must not leave "Saving…" or "Not saved —
+      // retrying" on screen for good. The reducer ignores this from any other
+      // status.
+      failures = 0;
+      dispatch({ type: "remote/idle" });
+      return;
+    }
     inFlight = true;
-    if (state.sync.status !== "saving") dispatch({ type: "remote/saving" });
+    // Always, never decided from `state.sync`: the loop's copy of the state
+    // lags the reducer by one render, so it may still say `saving` after the
+    // reducer moved on. A skipped dispatch then makes the reducer ignore this
+    // save's `saved`, `failed` or `conflict`. The reducer does nothing when
+    // the status is already `saving` (or `conflict`), so repeating it is free.
+    dispatch({ type: "remote/saving" });
 
     let savedAt: string | null = null;
     try {
@@ -240,8 +254,11 @@ export const createRemoteSync = (
       for (let keys = pending(); keys.length > 0; keys = pending()) {
         for (const key of keys) {
           const body = documentsOf(state)[key];
-          const result = await withToken(getToken, (token) =>
-            putDocument(token, key, body, stamps[key]),
+          const result = reconcile(
+            await withToken(getToken, (token) =>
+              putDocument(token, key, body, stamps[key]),
+            ),
+            body,
           );
           if (result.kind === "conflict") {
             conflict = { key, document: result.document };
@@ -288,6 +305,9 @@ export const createRemoteSync = (
       debounce = null;
       void flush();
     }, DEBOUNCE_MS);
+    // Unlike in `flush`, this one may read `state.sync`. A stale `saving`
+    // here only keeps the text "Not saved — retrying" for at most the debounce,
+    // which is true, and `flush` then sends `remote/saving` without asking.
     if (state.sync.status !== "saving") dispatch({ type: "remote/saving" });
   };
 

@@ -215,7 +215,9 @@ const pendingReducer = (pending: Pending, action: Action): Pending => {
  * The sync status machine (batch 6.2, test condition C3).
  *
  * An answer counts only while a request is in flight: `saved`, `failed` and
- * `conflict` move on from `saving` alone. One that arrives in any other state
+ * `conflict` move on from `saving` alone. `idle` is the one answer without a
+ * request: a save that found nothing left to send, which settles `saving` or
+ * `retrying` at `saved`. One that arrives in any other state
  * is stale, and acting on it would claim a save that did not happen — the
  * failure risk R4 names. While a conflict is open nothing but `resolved`
  * moves it: a person has to choose before anything is sent again.
@@ -229,6 +231,13 @@ const syncReducer = (sync: SyncState, action: Action): SyncState => {
     case "remote/saved":
       return sync.status === "saving"
         ? { ...sync, status: "saved", savedAt: action.at, problem: null }
+        : sync;
+    case "remote/idle":
+      // A save that found nothing to send (the edit was undone). The screen
+      // and the server agree, so "saved" is true, and the last stamp is still
+      // the last time the server took anything.
+      return sync.status === "saving" || sync.status === "retrying"
+        ? { ...sync, status: "saved", problem: null }
         : sync;
     case "remote/failed":
       return sync.status === "saving"

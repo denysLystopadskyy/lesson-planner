@@ -1,6 +1,7 @@
 import {
   DOCUMENT_KEYS,
   type DocumentKey,
+  type PutResult,
   type ServerDocuments,
 } from "./documents-api";
 import { groupsFromValue, settingsFromValue } from "./storage";
@@ -28,20 +29,45 @@ export const documentsOf = (
 });
 
 /**
+ * Whether two bodies are the same to the server: the same serialized text.
+ *
+ * One rule for "did it change?" and "does the server already hold this?", so
+ * the two cannot drift apart. Not identity: a commit that rebuilds the list
+ * without changing it is the same body.
+ */
+export const sameBody = (a: unknown, b: unknown): boolean =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+/**
  * The keys whose body differs from the last one the server took.
  *
- * Compared as serialized text, not by identity: a commit that rebuilds the
- * list without changing it must send nothing, and two bodies that serialize
- * alike are, to the server, the same body. Key order is fixed (`data`,
- * `settings`, `template`), so a save always runs in the same order.
+ * Key order is fixed (`data`, `settings`, `template`), so a save always runs
+ * in the same order.
  */
 export const changedKeys = (
   current: PlannerDocuments,
   lastSaved: PlannerDocuments,
 ): DocumentKey[] =>
-  DOCUMENT_KEYS.filter(
-    (key) => JSON.stringify(current[key]) !== JSON.stringify(lastSaved[key]),
-  );
+  DOCUMENT_KEYS.filter((key) => !sameBody(current[key], lastSaved[key]));
+
+/**
+ * What a save's answer means once the body that was sent is taken into account.
+ *
+ * A conflict whose body is the very body just sent is a save: the server
+ * already holds it (an earlier answer was lost, say), so there is nothing to
+ * choose between and no dialog to show, and the server's own stamp becomes the
+ * base. Any other conflict, or a row that is gone (`document: null`), is a
+ * real difference and stays a conflict.
+ *
+ * `sent` is the body that went out, not what is on screen now: an edit made
+ * while the request was in flight is a *newer* edit, not a match.
+ */
+export const reconcile = (result: PutResult, sent: unknown): PutResult =>
+  result.kind === "conflict" &&
+  result.document !== null &&
+  sameBody(result.document.body, sent)
+    ? { kind: "saved", updatedAt: result.document.updatedAt }
+    : result;
 
 /** 1 s, 2 s, 5 s, 10 s, then 30 s for every later attempt. */
 const RETRY_DELAYS_MS = [1000, 2000, 5000, 10000] as const;
