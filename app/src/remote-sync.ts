@@ -29,14 +29,37 @@ export const documentsOf = (
 });
 
 /**
- * Whether two bodies are the same to the server: the same serialized text.
+ * The same value with the keys of every object in sorted order. Arrays keep
+ * their order: for a list, the order is the data.
+ */
+const withSortedKeys = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(withSortedKeys);
+  if (typeof value !== "object" || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([key, inner]) => [key, withSortedKeys(inner)]),
+  );
+};
+
+/**
+ * Whether two bodies are the same data: equal as serialized text, once the
+ * keys of every object are put in order.
  *
  * One rule for "did it change?" and "does the server already hold this?", so
  * the two cannot drift apart. Not identity: a commit that rebuilds the list
  * without changing it is the same body.
+ *
+ * **The order of keys is not data.** The server stores a body as `jsonb`, and
+ * Postgres does not keep the order of object keys (shorter keys first, then
+ * byte order), so what comes back is what went out in another order. Comparing
+ * the text as it was serialized made every answer look different (review fix
+ * R1). The order of an array is data and stays. Never the other way round: two
+ * bodies that differ in a value, a key or a list order are not the same, so a
+ * mismatch is never adopted as saved.
  */
 export const sameBody = (a: unknown, b: unknown): boolean =>
-  JSON.stringify(a) === JSON.stringify(b);
+  JSON.stringify(withSortedKeys(a)) === JSON.stringify(withSortedKeys(b));
 
 /**
  * The keys whose body differs from the last one the server took.

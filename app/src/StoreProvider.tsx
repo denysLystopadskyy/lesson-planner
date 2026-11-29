@@ -299,7 +299,15 @@ export const createRemoteSync = (
    */
   const schedule = () => {
     if (!running || conflict !== null || inFlight) return;
-    if (pending().length === 0) return;
+    if (pending().length === 0) {
+      // An edit that leaves nothing to send (it was undone). A debounce or a
+      // retry waiting for it has no work, and a refused save sets no timer at
+      // all, so nothing else would ever settle the indicator (review fix R2).
+      clearTimers();
+      failures = 0;
+      dispatch({ type: "remote/idle" });
+      return;
+    }
     if (debounce !== null) clearTimeout(debounce);
     debounce = setTimeout(() => {
       debounce = null;
