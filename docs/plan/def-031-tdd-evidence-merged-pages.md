@@ -318,6 +318,8 @@ a shorter log.
   `BASE_SHA` at the tip of `origin/main` (`3b5c7ba`), as CI does: both T.3 rows
   skipped; Red `3a6ab0e` and Red `d005ad1` each fail at their commit and pass at
   head; exit 0.
+- **CI on `3acf924` (2026-11-29):** `checks` success, `tdd-evidence` success.
+  The job skipped the two T.3 rows and ran Red `3a6ab0e` and Red `d005ad1`.
 - **DEF-031 is not on `main` yet.** The row is in pull request #91 (batch 6.2).
   This page and the registry row are closed after that merge.
 
