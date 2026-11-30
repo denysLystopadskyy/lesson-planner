@@ -171,21 +171,76 @@ describe("C1 decideStart — decision table testing", () => {
     ).toBe("choose");
   });
 
-  it("settings that could not be read are left out of the comparison", () => {
+  it("settings that could not be read are left out of the comparison, but she is told: choose", () => {
+    // Equal on everything that can be read. A silent clear-local would say
+    // nothing about the settings that stay behind (round 4).
     const local = snapshot(some, "Hi");
     local.settings = { ok: false, raw: "{", error: "bad json" };
-    expect(decideStart(local, serverWith(some, "Hi"))).toBe("clear-local");
+    expect(decideStart(local, serverWith(some, "Hi"))).toBe("choose");
+  });
+});
+
+/**
+ * Round 4 (owner decision (c) of 2026-11-30): she is told whenever this browser
+ * holds planner data that cannot be read, and readable data beside it is
+ * offered, never skipped silently.
+ *
+ * | Groups     | Settings   | Template | Account holds        | Decision |
+ * | ---------- | ---------- | -------- | -------------------- | -------- |
+ * | unreadable | readable   | none     | anything             | notify   |
+ * | unreadable | readable   | "Hi"     | nothing              | upload   |
+ * | unreadable | readable   | "Hi"     | another template     | choose   |
+ * | unreadable | readable   | "Hi"     | the same template    | choose   |
+ * | empty      | unreadable | none     | anything             | notify   |
+ * | readable   | unreadable | —        | the same             | choose   |
+ */
+describe("C1 decideStart, unreadable data — decision table testing", () => {
+  const unreadableGroups = (template: string | null): LocalSnapshot => ({
+    groups: { ok: false, raw: "{", error: "bad json" },
+    settings: { ok: true, value: { defaultCurrency: "UAH" } },
+    template,
+    isEmpty: false,
+  });
+  const some = [group()];
+
+  it("U1 groups unreadable, nothing else readable → notify, whatever the account holds", () => {
+    expect(decideStart(unreadableGroups(null), serverWith(some, "Hi"))).toBe(
+      "notify",
+    );
+    expect(decideStart(unreadableGroups(null), serverWith(null))).toBe(
+      "notify",
+    );
   });
 
-  it("unreadable local data is never uploaded or cleared → use the server", () => {
-    const unreadable: LocalSnapshot = {
-      groups: { ok: false, raw: "{", error: "bad json" },
-      settings: { ok: true, value: { defaultCurrency: "UAH" } },
-      template: null,
-      isEmpty: false,
-    };
-    expect(decideStart(unreadable, serverWith(some, "Hi"))).toBe("use-server");
-    expect(decideStart(unreadable, serverWith(null))).toBe("use-server");
+  it("U2 groups unreadable, a readable template, an empty account → upload (the template is offered)", () => {
+    expect(decideStart(unreadableGroups("Hi"), serverWith(null))).toBe(
+      "upload",
+    );
+  });
+
+  it("U3 groups unreadable, a readable template, another template in the account → choose", () => {
+    expect(
+      decideStart(unreadableGroups("Mine"), serverWith(some, "Theirs")),
+    ).toBe("choose");
+  });
+
+  it("U4 groups unreadable, the same template in the account → still choose, never a silent clear", () => {
+    expect(decideStart(unreadableGroups("Hi"), serverWith(some, "Hi"))).toBe(
+      "choose",
+    );
+  });
+
+  it("U5 groups empty, settings unreadable, no template → notify (not use-server)", () => {
+    const local = snapshot([], null);
+    local.settings = { ok: false, raw: "{", error: "bad json" };
+    expect(decideStart(local, serverWith(some, "Hi"))).toBe("notify");
+    expect(decideStart(local, serverWith(null))).toBe("notify");
+  });
+
+  it("U6 nothing is unreadable and nothing is stored → use-server, as before", () => {
+    expect(decideStart(snapshot([], null), serverWith(some, "Hi"))).toBe(
+      "use-server",
+    );
   });
 });
 
@@ -320,14 +375,17 @@ describe("prepareUpload — equivalence partitioning on the stored value", () =>
     expect(result.repairs.join(" ")).not.toMatch(/stay in this browser/i);
   });
 
-  it("unreadable local data cannot be uploaded", () => {
+  it("groups that cannot be read are skipped and named, and the template still goes", () => {
     const unreadable: LocalSnapshot = {
       groups: { ok: false, raw: "{", error: "bad json" },
       settings: { ok: true, value: { defaultCurrency: "UAH" } },
-      template: null,
+      template: "Hi",
       isEmpty: false,
     };
-    expect(prepareUpload(unreadable)).toHaveProperty("error");
+    const result = plan(unreadable);
+    expect(result.skipped).toEqual(["data"]);
+    expect(result.data.paymentTemplate).toBe("Hi");
+    expect(result.data.groupLessonPlannerData).toEqual([]);
   });
 });
 
@@ -522,6 +580,21 @@ describe("C4 uploadAndVerify — error guessing and fault seeding", () => {
     const puts = server.calls.filter((call) => call.method === "PUT");
     expect(puts.map((call) => call.key)).toEqual(["data", "template"]);
     expect(server.rows.settings?.body).toEqual({ defaultCurrency: "UAH" });
+  });
+
+  it("groups that cannot be read are not sent, and the account's groups are not touched", async () => {
+    const shown = serverWith([group({ name: "Theirs" })], "Old");
+    const server = startServer(shown);
+    const mine = snapshot([], "Mine");
+    mine.groups = { ok: false, raw: "{", error: "bad json" };
+    const result = await uploadAndVerify(mine, token, shown);
+    expect(result.ok).toBe(true);
+    const puts = server.calls.filter((call) => call.method === "PUT");
+    expect(puts.map((call) => call.key)).toEqual(["settings", "template"]);
+    expect((server.rows.data?.body as Group[]).map((g) => g.name)).toEqual([
+      "Theirs",
+    ]);
+    expect(server.rows.template?.body).toBe("Mine");
   });
 
   it("the data PUT fails → not ok, the error says why", async () => {

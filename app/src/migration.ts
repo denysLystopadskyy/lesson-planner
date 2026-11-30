@@ -48,7 +48,13 @@ import { DEFAULT_CURRENCY, type Group, type Settings } from "./types";
 /** What this browser holds. Empty means no groups **and** a null template. */
 export type LocalSnapshot = LoadedData & { isEmpty: boolean };
 
-export type StartDecision = "use-server" | "upload" | "choose" | "clear-local";
+export type StartDecision =
+  | "use-server"
+  | "upload"
+  | "choose"
+  | "clear-local"
+  /** Nothing readable to move, but something could not be read: tell her. */
+  | "notify";
 
 /** What will be sent, and what had to change to make it sendable. */
 export type UploadPlan = {

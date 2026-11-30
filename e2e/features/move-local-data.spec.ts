@@ -1059,16 +1059,244 @@ const badData = configureTest({
 });
 
 badData.describe(
-  "C3 Groups that cannot be read are never cleared — equivalence partitioning on the stored value",
+  "C3 Groups that cannot be read are never cleared, and she is told — equivalence partitioning on the stored value",
   () => {
     badData(
-      "Her account opens, and this browser keeps the unreadable value and its copy",
+      "Nothing else is readable: a notice says so, and Continue opens her account with this browser untouched",
       async ({ page }) => {
+        // Given the groups key holds text that cannot be read, and nothing
+        // else here is planner data,
+        // Then she sees a line about it before she goes on,
+        await expect(dialog(page)).toBeVisible();
+        await expect(dialog(page)).toContainText(
+          "Data that could not be read: groups",
+        );
+        await expect(dialog(page)).toContainText("It is not moved");
+        await expect(dialog(page)).toContainText(
+          "stays in this browser as it is",
+        );
+        await expect(dialog(page)).toContainText(
+          "The backup file does not hold it",
+        );
+        // and nothing of the planner is behind it.
+        await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+
+        // When she continues, Then her account opens, and this browser keeps
+        // the unreadable value and its copy.
+        await dialog(page)
+          .getByRole("button", { name: "Continue to my account" })
+          .click();
         await expect(cards(page)).toHaveText(["Only In The Account"]);
-        await expect(dialog(page)).toHaveCount(0);
         const left = await allStoredItems(page);
         expect(left["groupLessonPlannerData"]).toBe("{not json");
         expect(left["groupLessonPlannerData.corrupt.backup"]).toBe("{not json");
+      },
+    );
+  },
+);
+
+const badDataWithTemplate = configureTest({
+  signedIn: true,
+  serverState: null,
+  storageOverride: profileWith("http://localhost:4173", {
+    groupLessonPlannerData: "{not json",
+    groupLessonPlannerSettings: JSON.stringify({ defaultCurrency: "UAH" }),
+    paymentTemplate: TEMPLATE,
+  }),
+});
+
+badDataWithTemplate.describe(
+  "C3 Groups that cannot be read, a template that can — equivalence partitioning on the stored value",
+  () => {
+    badDataWithTemplate(
+      "The template is offered, the line is shown, and the move leaves the groups where they are",
+      async ({ page, request, sessionToken }) => {
+        await expect(dialog(page)).toBeVisible();
+        await expect(dialog(page)).toContainText(
+          "Data that could not be read: groups",
+        );
+        await expect(dialog(page)).toContainText(
+          "0 groups, 0 lessons, a payment template",
+        );
+        await expect(dialog(page)).toContainText(
+          "removed with this browser's copy after the move",
+        );
+
+        await dialog(page)
+          .getByRole("button", { name: "Move to my account" })
+          .click();
+        await expect(page.getByText("No groups yet")).toBeVisible();
+
+        // The template reached her account; the groups key was not sent.
+        const server = await readServer(request, tokenOf(sessionToken));
+        expect(server.template?.body).toBe(TEMPLATE);
+        expect(server.data).toBeNull();
+
+        // This browser keeps the unreadable groups as they were, and nothing
+        // else of the planner (the saved copy and the template go).
+        const left = await allStoredItems(page);
+        expect(Object.keys(left)).toEqual(["groupLessonPlannerData"]);
+        expect(left["groupLessonPlannerData"]).toBe("{not json");
+      },
+    );
+  },
+);
+
+const badDataWithAccount = configureTest({
+  signedIn: true,
+  serverState: accountPlanner(),
+  storageOverride: profileWith("http://localhost:4173", {
+    groupLessonPlannerData: "{not json",
+    paymentTemplate: TEMPLATE,
+  }),
+});
+
+badDataWithAccount.describe(
+  "C5 Groups that cannot be read, her account holds data — equivalence partitioning on the stored value",
+  () => {
+    badDataWithAccount(
+      "The choice is offered for the readable template, with the line, and nothing is decided for her",
+      async ({ page, storagePrefix }) => {
+        await expect(dialog(page)).toBeVisible();
+        await expect(dialog(page)).toContainText(
+          "Data that could not be read: groups",
+        );
+        await expect(dialog(page)).toContainText("Your account: 1 group");
+        await expect(
+          dialog(page).getByRole("button", { name: "Keep my account's data" }),
+        ).toBeVisible();
+        expect(await plannerKeys(page, storagePrefix)).toHaveLength(2);
+      },
+    );
+  },
+);
+
+const badSettingsOnly = configureTest({
+  signedIn: true,
+  serverState: accountPlanner(),
+  storageOverride: profileWith("http://localhost:4173", {
+    groupLessonPlannerData: "[]",
+    groupLessonPlannerSettings: "{not json",
+  }),
+});
+
+badSettingsOnly.describe(
+  "C3 Settings that cannot be read, nothing else stored — equivalence partitioning on the stored value",
+  () => {
+    badSettingsOnly(
+      "A notice says so before her account opens",
+      async ({ page }) => {
+        await expect(dialog(page)).toContainText(
+          "Data that could not be read: settings",
+        );
+        await dialog(page)
+          .getByRole("button", { name: "Continue to my account" })
+          .click();
+        await expect(cards(page)).toHaveText(["Only In The Account"]);
+        const left = await allStoredItems(page);
+        expect(left["groupLessonPlannerSettings"]).toBe("{not json");
+      },
+    );
+  },
+);
+
+/* ---------------------------------------------------------------------------
+ * The account is read again after a failed Replace, and Keep waits for it
+ * ------------------------------------------------------------------------- */
+
+const bothChecking = configureTest({
+  signedIn: true,
+  plannerState: localPlanner(),
+  serverState: accountPlanner(),
+});
+
+bothChecking.describe(
+  "C5 Keep waits for the re-read of her account — state transition testing",
+  () => {
+    const failTemplatePut = async (page: Page) => {
+      await page.route("**/api/documents/template", async (route) => {
+        if (route.request().method() === "PUT") {
+          await route.fulfill({
+            status: 500,
+            contentType: "application/json",
+            body: JSON.stringify({ error: "database down" }),
+          });
+          return;
+        }
+        await route.continue();
+      });
+    };
+
+    bothChecking(
+      "While the account is being read again, Keep is off and the line says so",
+      async ({ page }) => {
+        await failTemplatePut(page);
+        let release: () => void = () => undefined;
+        const held = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        await page.route("**/api/documents", async (route) => {
+          await held;
+          await route.continue();
+        });
+
+        await dialog(page)
+          .getByRole("button", { name: "Replace with this browser's data" })
+          .click();
+        await expect(page.getByRole("alert")).toContainText("database down");
+
+        // Then no count from the old snapshot is on screen, and Keep cannot be
+        // pressed on a number that may be wrong.
+        await expect(dialog(page)).toContainText(
+          "Your account: checking your account",
+        );
+        await expect(dialog(page)).not.toContainText("1 group, 1 lesson");
+        await expect(
+          dialog(page).getByRole("button", { name: "Keep my account's data" }),
+        ).toBeDisabled();
+
+        // When the answer comes, Then the counts are the new ones and Keep works.
+        release();
+        await expect(dialog(page)).toContainText(
+          "Your account: 2 groups, 3 lessons, a payment template",
+        );
+        await expect(
+          dialog(page).getByRole("button", { name: "Keep my account's data" }),
+        ).toBeEnabled();
+      },
+    );
+
+    bothChecking(
+      "If her account cannot be read again, no count is shown and the line says so",
+      async ({ page }) => {
+        await failTemplatePut(page);
+        await page.route("**/api/documents", async (route) => {
+          await route.fulfill({
+            status: 503,
+            contentType: "application/json",
+            body: JSON.stringify({ error: "unavailable" }),
+          });
+        });
+
+        await dialog(page)
+          .getByRole("button", { name: "Replace with this browser's data" })
+          .click();
+        await expect(page.getByRole("alert")).toContainText("database down");
+
+        await expect(dialog(page)).toContainText(
+          "Your account could not be checked",
+        );
+        await expect(dialog(page)).not.toContainText("1 group, 1 lesson");
+
+        // The confirmation of Keep shows no count either.
+        await dialog(page)
+          .getByRole("button", { name: "Keep my account's data" })
+          .click();
+        await expect(dialog(page)).toContainText(
+          "Your account could not be checked",
+        );
+        await expect(dialog(page)).not.toContainText("1 group, 1 lesson");
+        await expect(dialog(page)).not.toContainText("2 groups, 3 lessons");
       },
     );
   },
