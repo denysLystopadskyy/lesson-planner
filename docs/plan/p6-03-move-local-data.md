@@ -137,9 +137,9 @@ empty planner now meets the sign-in screen.
       "fixed in remote mode in 6.3; local mode retires with Pages in 4.4".
       No `test.fixme` pin existed for either row, so none is removed; the
       confirmation tests are C2 and C6/C7.
-- [ ] Re-render the pixel baselines with the `baselines.yml` workflow (manual
-      dispatch), then commit them. **Not done by this session** (the orchestrator
-      runs the workflow and the owner commits the images). See "Results".
+- [x] Re-render the pixel baselines with the `baselines.yml` workflow (manual
+      dispatch), then commit them. **Not needed:** no image changes, see
+      "Findings and concerns" 6.
 - [x] Open the pull request. The orchestrating session merges it on green CI.
 
 ## TDD log
@@ -185,6 +185,62 @@ the Red commit: the move succeeded and overwrote the other device's data):
 "Her account changed after the dialog opened: the move stops and nothing is
 overwritten". The test for the order of requests changed too: the pre-`GET` is
 gone, so the order is `PUT` ×3, `GET`, clear.
+
+### Review round 2: the Opus review of pull request #94
+
+The review confirmed that no path clears local data before every key is
+`PUT`, read back and matched. It asked for four fixes and minor ones (I1 to I4,
+M5 to M11). The owner decided on 2026-11-29: "Confirm + backup first" for Keep,
+and "Not now" for a move that keeps failing.
+
+| Step  | Commit    | Command                                                                                                                                             | Result                                                                                                                                                                                                                                                                                                                                                                                              |
+| ----- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Red   | `01e6a04` | `npm run test:unit -- app/src/migration.test.ts app/src/storage.test.ts`                                                                            | fails with: `Error: not implemented` — 18 of 133 tests fail. 10 hit the stubs (`unreadableKeys`, `clearIfUnchanged`), and 8 fail on assertions such as `expected [] to deeply equal [ 'settings' ]`, `expected 'clear-local' to be 'choose'`, `expected [ 'data', 'settings', 'template' ] to deeply equal [ 'data', 'template' ]`. The signatures carry the new arguments; the bodies ignore them. |
+| Green | `b23dd21` | same command                                                                                                                                        | passes: 133 of 133. The whole `test:unit` run passes: 792 of 792                                                                                                                                                                                                                                                                                                                                    |
+| Test  | `5d46316` | `npx playwright test e2e/features/group-name-partitions.spec.ts e2e/features/group-price-boundaries.spec.ts e2e/features/group-regressions.spec.ts` | passes: tests for behaviour that already exists (testing.md §1.5): local-mode twins of the name and price boundary specs, and of the markup-name case (M10). They pass at the commit that adds them, so they are not Red evidence.                                                                                                                                                                  |
+
+At the Red commit the e2e specs failed too: `npx playwright test e2e/features/move-local-data.spec.ts e2e/features/remote-import.spec.ts`
+→ **11 failed**, 21 passed. The 11 fail because the behaviour was missing: "Not
+now" (4 cells), "Enter on the open dialog deletes nothing" (the old first button
+was Keep, so Enter deleted the copy), the three Keep-confirmation cells, a
+second tab that changed the browser, a refused clean-up that was not shown,
+settings that cannot be read, and "Use the saved version" leaving the undo. Two
+new specs passed at Red because they describe behaviour that already worked, and
+are not Red evidence: groups that cannot be read are never cleared, and the C7
+template assertion (the template is back to none after the undo).
+
+What each item changed:
+
+- **I1** — "Keep my account's data" is no longer the first or the focused
+  button. The first button, with the focus, is **Download a backup of this
+  browser's data**. Choosing Keep opens a confirmation ("This browser's copy of
+  your planner will be deleted"), whose default action is **Download a backup
+  first**; the copy goes only after **Delete this browser's copy and keep my
+  account's data**. **Back** returns.
+- **I2** — `clearLocalPlannerData(keep)` never removes a `.corrupt.backup` copy
+  or a key that could not be read. Unreadable settings are not uploaded as the
+  default currency: the key is skipped, the account's settings are untouched, and
+  the dialog says "They stay in this browser".
+- **I3** — **Not now** in both dialogs. The error stays on screen after a
+  failed move.
+- **I4** — **Use the saved version** clears the in-memory undo, so Undo cannot
+  send the planner from before the import over the newer version.
+- **M5** — `clearIfUnchanged` re-reads right before every clean-up and does not
+  clear if the browser changed since the dialog.
+- **M6** — a clean-up that did not run (refused, or the browser changed) is shown
+  in a status line above the planner.
+- **M7** — an equal pair that is equal only after a repair is `choose`, not
+  `clear-local`.
+- **M8** — the five `describe` titles now name their technique.
+- **M9** — the "differs in one date" tests change exactly one date; the C7 undo
+  test asserts the template is back to null; a `decideStart` cell for settings
+  alone.
+- **M10** — local-mode twins (see the impact analysis).
+- **M11** — see "Findings and concerns".
+
+One existing test changed in the Green commit: the `moveLocalData` test for a
+refused clean-up now expects the reason to contain the browser's words, because
+the reason is a sentence and no longer the bare message.
 
 ## Acceptance criteria
 
@@ -249,22 +305,25 @@ and no template meets the sign-in screen. Each spec below changed for that reaso
 or because the planner it starts from changed. Nothing else changed in `e2e/`
 except new support code.
 
-| Spec                                | What changed                                                                                                                         | Why                                                                                                                                                    |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `a11y.spec.ts` (empty planner)      | `signedIn: true`                                                                                                                     | Started empty and signed out.                                                                                                                          |
-| `group-management.spec.ts` (add)    | `signedIn: true`                                                                                                                     | Same.                                                                                                                                                  |
-| `group-name-partitions.spec.ts`     | `signedIn: true`; the two add cases read the **server** with `expect.poll` (`serverGroupNames`) instead of `localStorage`            | Same; remote mode writes no planner key, and a save waits for the debounce.                                                                            |
-| `group-price-boundaries.spec.ts`    | `signedIn: true`; stored price read from the server (`serverPriceOf`)                                                                | Same.                                                                                                                                                  |
-| `group-regressions.spec.ts`         | `signedIn: true` for the empty cases; the markup-name case reads the server                                                          | Same.                                                                                                                                                  |
-| `routing.spec.ts` (add flow)        | `signedIn: true`                                                                                                                     | Same.                                                                                                                                                  |
-| `smoke.spec.ts` (empty planner)     | `signedIn: true`                                                                                                                     | Same.                                                                                                                                                  |
-| `csv-import-export.spec.ts` (3)     | the starting planner holds a template (`LOCAL_TEMPLATE`)                                                                             | A CSV spec is about the local contract. A stored template is data in the browser, so the page stays in local mode, and a CSV never carries a template. |
-| `csv-round-trip.spec.ts` (2)        | the "wipe" step leaves one placeholder group (`wipeLeavingPlaceholder`) instead of an empty browser                                  | An empty browser is now the sign-in screen. The import replaces the placeholder. Found by the first full run (a real failure, not an anomaly).         |
-| `storage-guards.spec.ts` (writable) | the starting planner holds a template                                                                                                | The spec refuses writes to the groups key in local mode; it needs local data to be in local mode.                                                      |
-| `storage-contract.spec.ts` (empty)  | "Shows the empty state when nothing is stored" became "Shows the sign-in screen when nothing is stored, and writes nothing"          | The empty local planner is the GitHub Pages build's alone now. The new assertion also pins that the screen writes no key.                              |
-| `sign-in.spec.ts`                   | the signed-in block starts with an empty browser; sign-out lands on the sign-in screen; the empty-account block has an empty browser | A browser holding a planner is offered the move, which is `move-local-data.spec.ts`'s subject.                                                         |
-| `remote-load.spec.ts` (both sides)  | "The account's data is shown, not this browser's" became "does not open until she has chosen"                                        | 6.2 took the account as it was; 6.3 asks.                                                                                                              |
-| `testid-contract.spec.ts`           | one added testid, `sign-in-screen`                                                                                                   | Contract rule.                                                                                                                                         |
+| Spec                                                                                                        | What changed                                                                                                                                                                    | Why                                                                                                                                                    |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `a11y.spec.ts` (empty planner)                                                                              | `signedIn: true`                                                                                                                                                                | Started empty and signed out.                                                                                                                          |
+| `group-management.spec.ts` (add)                                                                            | `signedIn: true`                                                                                                                                                                | Same.                                                                                                                                                  |
+| `group-name-partitions.spec.ts`                                                                             | `signedIn: true`; the two add cases read the **server** with `expect.poll` (`serverGroupNames`) instead of `localStorage`                                                       | Same; remote mode writes no planner key, and a save waits for the debounce.                                                                            |
+| `group-price-boundaries.spec.ts`                                                                            | `signedIn: true`; stored price read from the server (`serverPriceOf`)                                                                                                           | Same.                                                                                                                                                  |
+| `group-regressions.spec.ts`                                                                                 | `signedIn: true` for the empty cases; the markup-name case reads the server                                                                                                     | Same.                                                                                                                                                  |
+| `routing.spec.ts` (add flow)                                                                                | `signedIn: true`                                                                                                                                                                | Same.                                                                                                                                                  |
+| `smoke.spec.ts` (empty planner)                                                                             | `signedIn: true`                                                                                                                                                                | Same.                                                                                                                                                  |
+| `csv-import-export.spec.ts` (3)                                                                             | the starting planner holds a template (`LOCAL_TEMPLATE`)                                                                                                                        | A CSV spec is about the local contract. A stored template is data in the browser, so the page stays in local mode, and a CSV never carries a template. |
+| `csv-round-trip.spec.ts` (2)                                                                                | the "wipe" step leaves one placeholder group (`wipeLeavingPlaceholder`) instead of an empty browser                                                                             | An empty browser is now the sign-in screen. The import replaces the placeholder. Found by the first full run (a real failure, not an anomaly).         |
+| `storage-guards.spec.ts` (writable)                                                                         | the starting planner holds a template                                                                                                                                           | The spec refuses writes to the groups key in local mode; it needs local data to be in local mode.                                                      |
+| `storage-contract.spec.ts` (empty)                                                                          | "Shows the empty state when nothing is stored" became "Shows the sign-in screen when nothing is stored, and writes nothing"                                                     | The empty local planner is the GitHub Pages build's alone now. The new assertion also pins that the screen writes no key.                              |
+| `sign-in.spec.ts`                                                                                           | the signed-in block starts with an empty browser; sign-out lands on the sign-in screen; the empty-account block has an empty browser                                            | A browser holding a planner is offered the move, which is `move-local-data.spec.ts`'s subject.                                                         |
+| `remote-load.spec.ts` (both sides)                                                                          | "The account's data is shown, not this browser's" became "does not open until she has chosen"                                                                                   | 6.2 took the account as it was; 6.3 asks.                                                                                                              |
+| `group-name-partitions.spec.ts`, `group-price-boundaries.spec.ts`, `group-regressions.spec.ts` (review M10) | local-mode **twins** added (`Test:` commit `5d46316`): the same name, price and markup cases with a seeded template, reading `localStorage`                                     | The signed-in versions replaced the local ones, so local mode (the GitHub Pages build until 4.4) lost this coverage.                                   |
+| `move-local-data.spec.ts` (review)                                                                          | Keep goes through a confirmation; new specs for Not now, a second tab, a refused clean-up, unreadable settings and unreadable groups; the clean-up spec keeps `.corrupt.backup` | Review items I1 to I3, M5, M6.                                                                                                                         |
+| `remote-import.spec.ts` (review)                                                                            | a spec for "Use the saved version" after an import; the C7 undo asserts the template is back to none                                                                            | I4, M9.                                                                                                                                                |
+| `testid-contract.spec.ts`                                                                                   | one added testid, `sign-in-screen`                                                                                                                                              | Contract rule.                                                                                                                                         |
 
 Unchanged, and still local: `storage-contract` (the other cells), `backup-round-trip`,
 `backup-menu`, `csv-import-safety`, `csv-export-contract`, `moved-banner`,
@@ -302,6 +361,28 @@ e2e/features/move-local-data.spec.ts`.
 | F12 U+0000 is left in the group name                                  | **3** — the two U+0000 cells and "nothing in what is sent can make the server answer 400"                                                                  | (not run)                                                                                                                                                        |
 | F13 `startMode` shows the local planner when signed out and empty     | **1** — cell R5                                                                                                                                            | (the whole `sign-in-screen.spec.ts` would fail; not run)                                                                                                         |
 
+### Fault seeding: the review fixes
+
+Same method, at Green `b23dd21`: one defect at a time, then
+`npx vitest run --root app src/migration.test.ts src/storage.test.ts src/start-mode.test.ts`
+(unit) and `npx playwright test e2e/features/move-local-data.spec.ts
+e2e/features/remote-import.spec.ts` (e2e), then `git checkout` of the file.
+Nothing seeded was committed.
+
+| Defect put in on purpose                                               | Unit: tests that fail                                                                                                                                  | e2e: specs that fail                                                                                                |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| **G1** a `.corrupt.backup` copy is cleared again (`storage.ts`)        | **1** — "keeps every .corrupt.backup copy"                                                                                                             | **1** — "Every planner key and copy goes; a foreign key and a .corrupt.backup copy stay"                            |
+| **G2** the `keep` list is ignored by the clean-up                      | **1** — "keeps a key it was told could not be read, and that key's own copies"                                                                         | **1** — "Settings that cannot be read stay where they are"                                                          |
+| **G3** unreadable settings are uploaded as defaults (`prepareUpload`)  | **2** — "unreadable settings are not uploaded as defaults"; "unreadable settings are not sent, and the account's settings are not touched"             | **1** — the same "Settings that cannot be read" spec                                                                |
+| **G4** the re-read before the clean-up is skipped (`clearIfUnchanged`) | **5** — the `moveLocalData` second-tab test, and four `clearIfUnchanged` cells (a group added, the template changed, one date changed, now unreadable) | **1** — "A second tab changed this browser's planner"                                                               |
+| **G5** `decideStart` says `clear-local` although something was mended  | **2** — the loader's repairs cell and the move's own repairs (a bad date) cell                                                                         | (not run)                                                                                                           |
+| **G6** Keep deletes on the first click (`MoveDataDialog`)              | (no unit seam: the dialog is a component)                                                                                                              | **3** — "Keep … asks first, and Back changes nothing"; "The backup offered in the confirmation"; "Keep … confirmed" |
+| **G7** "Use the saved version" leaves the undo offer (`App`)           | (no unit seam: the wrapper is in `App`)                                                                                                                | **1** — "An import, a conflict, then 'Use the saved version': the undo is gone"                                     |
+| **G8** a clean-up that did not run is not shown (`RemoteGate`)         | (no unit seam)                                                                                                                                         | **2** — "A clean-up the browser refuses is reported"; "A second tab changed this browser's planner"                 |
+
+The Enter-on-the-open-dialog spec was seen to fail before the fix, at the Red
+commit, when Keep was still the first button.
+
 A first version of the fault-seeding script counted 0 failures for every fault,
 because its pattern for Vitest's output matched nothing. The zero was read as
 "the script is wrong" and not as "the tests are weak": one fault was applied by
@@ -310,34 +391,54 @@ was recorded.
 
 ## Findings and concerns
 
-1. **"Keep my account's data" deletes this browser's copy** without a read-back
-   and without a second confirmation. The dialog says so, and a backup of either
-   side is offered first. The owner may want one more "Are you sure?" for this
-   one step (R8). Recorded in storage-data-contract.md.
-2. **Unreadable local data is neither moved nor cleared.** She is signed in and
-   her account opens, and the corrupt copy stays here with its
-   `.corrupt.backup`. She is told nothing about it. A notice would be a small
-   addition; it is not in the plan.
+1. **"Keep my account's data" is a two-step choice** (owner decision,
+   2026-11-29, "Confirm + backup first"; review item I1). It is not the first
+   button and has no focus. Choosing it opens a confirmation that says the
+   browser's copy will be deleted, with **Download a backup first** as the
+   default; the copy goes only after a second, explicit confirm. **Replace with
+   this browser's data** still acts on the first click. It removes this
+   browser's copy only after the read-back matched, and the account's earlier
+   version stays in `document_versions` (the 50 bodies the server keeps per
+   key), but the owner may want a confirmation there too.
+2. **Unreadable values are never moved and never cleared** (review item I2).
+   Unreadable groups: her account opens, and this browser keeps the value and
+   its `.corrupt.backup` copy; she is told nothing about it (a notice would be a
+   small addition and is not in the plan). Unreadable settings: the move goes
+   ahead without them, the dialog says they stay here, and the account's
+   settings are untouched. A `.corrupt.backup` copy is never removed. This
+   changes the contract's clean-up list, which is updated.
 3. **A move that stops after the data `PUT` leaves a partial copy in her
    account.** Nothing is lost (this browser is untouched). A retry in the same
    dialog finishes it, because a `409` on the body just sent counts as saved. If
-   she closes the page, the next sign-in asks her to choose. Recorded in
-   storage-data-contract.md.
+   she closes the page, the next sign-in asks her to choose. **Not now** (review
+   item I3) closes the dialog without choosing: her account opens as it is, this
+   browser keeps everything, and the next sign-in asks again.
 4. **An empty browser keeps its empty keys** (`[]`, the settings) after she
    signs in: nothing to move, nothing removed. The acceptance wording "holds no
    planner key" is about the move.
 5. **The upload leaves out a date that is not `YYYY-MM-DD`.** That is a lossy
    repair, accepted by the owner's decision of 2026-11-16 and listed in the
    dialog. The backup file offered in the dialog keeps the value.
-6. **Pixel baselines.** No visual spec starts empty and signed out: "The empty
-   state" seeds a template and stays in local mode. The seven `visual-layout`
-   specs fail locally on pixel differences both on `main` and here (container
-   rendering). **No image needs re-rendering for a change in this batch.** The
-   new sign-in screen and move dialog have no baseline; adding two is a choice
-   for the owner.
-7. **Not run in the browser by this session:** a real Google sign-in and one real
-   move on production, with the DevTools Application tab showing no planner key.
-   That is the person's check after the merge (see Results).
+6. **Pixel baselines — the task is closed.** No visual spec starts empty and
+   signed out: "The empty state" seeds a template and stays in local mode. The
+   seven `visual-layout` specs fail locally on pixel differences both on `main`
+   and here (container rendering), by 7564 to 24298 pixels. **No image changes
+   in this batch, so nothing is re-rendered.** The new sign-in screen and move
+   dialog have no baseline; adding two is a choice for the owner.
+7. **"Clear All" in remote mode is deferred.** The batch's file list names it,
+   but the interfaces do not give it a change, and batch 6.2 already made it save
+   an empty planner to the account. It has no undo, and its confirmation still
+   says "This cannot be undone", which is true of the screen and not of the
+   account (the server keeps earlier versions). Giving it the in-memory undo of
+   import is a small change; it is left for a later batch because no acceptance
+   criterion of 6.3 needs it.
+8. **A clean-up that did not run is shown, and re-checked.** The browser is read
+   again right before every clean-up (review item M5); if it changed since the
+   dialog (a second tab), nothing is cleared and the page says why.
+9. **Not run in the browser by this session:** a real Google sign-in and one real
+   move on production, with the DevTools Application tab showing no planner key
+   (a `.corrupt.backup` copy, if there is one, will remain). That is the
+   person's check after the merge (see Results).
 
 ## Results
 

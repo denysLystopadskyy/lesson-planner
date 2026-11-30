@@ -193,6 +193,11 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md).
   `backup/restore` with it. The reducer, the actions and `pendingReducer` did
   not change. It is not in the store because it is not planner data and must
   not be saved: the save loop would send it to the account.
+- **The undo offer ends when the account's version is taken** (review of batch
+  6.3, I4). In `App`, **Use the saved version** in the conflict dialog clears
+  the in-memory undo before it calls the store. Otherwise Undo would send the
+  planner from before the import over the newer version she chose to keep.
+  **Keep this screen** leaves the undo alone: the screen is what she kept.
 - **Trigger 2 (middleware) still did not fire.** Nothing in this batch needs to
   intercept an action.
 

@@ -31,7 +31,11 @@ are marked **Superseded on 2026-11-15** and kept for the history.
   it removes **every planner key on this origin**:
   - the three data keys;
   - `groupLessonPlannerLastBackup`;
-  - every `.pre-import.*`, `.pre-v*.*` and `.corrupt.backup` copy.
+  - every `.pre-import.*` and `.pre-v*.*` copy.
+
+  **Changed on 2026-11-29 (review of batch 6.3):** a
+  `.corrupt.backup` copy is **never** removed, and neither is a key whose value
+  could not be read. Both may be the only copy of what she lost.
 
   Keys that belong to other owners (Neon Auth's) stay. If any step fails, the
   local copy is left untouched and a message is shown (risk R8 in
@@ -143,12 +147,13 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md). Code: `app/src/migration.
   `migration.test.ts` C1). "Empty" means **no groups and no template**; the
   settings alone do not count.
 
-  | This browser         | Her account | Decision      | What happens                                      |
-  | -------------------- | ----------- | ------------- | ------------------------------------------------- |
-  | unreadable, or empty | any         | `use-server`  | her account opens; this browser is not touched    |
-  | holds data           | empty       | `upload`      | the move dialog                                   |
-  | holds data           | the same    | `clear-local` | this browser's copy is removed; her account opens |
-  | holds data           | different   | `choose`      | the move dialog; she chooses                      |
+  | This browser         | Her account                            | Decision      | What happens                                                                         |
+  | -------------------- | -------------------------------------- | ------------- | ------------------------------------------------------------------------------------ |
+  | unreadable, or empty | any                                    | `use-server`  | her account opens; this browser is not touched                                       |
+  | holds data           | empty                                  | `upload`      | the move dialog                                                                      |
+  | holds data           | the same, nothing mended on the way in | `clear-local` | this browser's copy is removed (if it is unchanged since); her account opens         |
+  | holds data           | the same, but something was mended     | `choose`      | the move dialog, which names the repair: the stored original is not deleted silently |
+  | holds data           | different                              | `choose`      | the move dialog; she chooses                                                         |
 
   "The same" is `sameBody` (`remote-sync.ts`): the keys of every object are
   sorted, the order of an array is kept. It is the full text, **not** the
@@ -156,9 +161,16 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md). Code: `app/src/migration.
   and a hash collision, however rare, is not zero. `fingerprintOf` stays the
   backup file's checksum.
 
-- **Unreadable local data is never uploaded and never cleared.** The bytes (and
-  their `.corrupt.backup` copy) are the only copy of what she lost. She is not
-  asked about it: her account opens, and this browser keeps the copy.
+- **Unreadable local data is never uploaded and never cleared** (review of
+  batch 6.3, I2). The bytes (and their `.corrupt.backup` copy) are the only copy
+  of what she lost.
+  - **Unreadable groups:** she is not asked. Her account opens, and this
+    browser keeps the value and its copy.
+  - **Unreadable settings, readable groups:** the move goes ahead **without the
+    settings**. They are not uploaded as the default currency in their place,
+    the account's settings are not touched, the settings key and its copies are
+    not cleared, and the dialog says so ("They stay in this browser").
+  - **`.corrupt.backup` copies** are never removed, whatever else is.
 - **The order of the move is fixed in `moveLocalData`:** prepare the upload;
   `PUT` `data`, `settings` and `template`; `GET` them back; compare all three
   bodies with `sameBody`; **only then** `clearLocalPlannerData()`. A failure at
@@ -192,20 +204,35 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md). Code: `app/src/migration.
   A backup file downloaded from the dialog is made from the data **before** the
   move's own repairs, so a value the move would leave out is still in the file.
 
-- **`clearLocalPlannerData` removes exactly:** the three data keys;
-  `groupLessonPlannerLastBackup`; and every `.pre-import.<epoch>`,
-  `.pre-v<N>.<epoch>` and `.corrupt.backup` copy of a data key. Keys of other
-  owners (Neon Auth's session) and keys that only start the same way stay. It
-  is the only clean-up, and DEF-030's leftover copies go with it.
-- **"Keep my account's data" removes this browser's copy too**, without a
-  read-back (there is nothing to verify: she chose what her account holds). The
-  dialog says so, and a backup of either side is offered first. This is the one
-  step that deletes a copy she may not have saved elsewhere; it is the owner's
-  call whether to ask for one more confirmation. (Recorded as a concern on the
-  batch page.)
-- **A clean-up that fails after a verified upload is not fatal.** Her account
-  holds her data. This browser's copy then equals her account, so the next
-  sign-in removes it (`clear-local`).
+- **`clearLocalPlannerData(keep)` removes exactly:** the three data keys;
+  `groupLessonPlannerLastBackup`; and every `.pre-import.<epoch>` and
+  `.pre-v<N>.<epoch>` copy of a data key. **Not** removed: a `.corrupt.backup`
+  copy, a document named in `keep` (a value that could not be read) with its
+  copies, the keys of other owners (Neon Auth's session), and keys that only
+  start the same way. It is the only clean-up, and DEF-030's leftover copies go
+  with it.
+- **It runs only through `clearIfUnchanged`** (review of batch 6.3, M5): the
+  browser is read again right before the clean-up, and if it no longer holds
+  what the dialog showed (a second tab added a group, say) **nothing is
+  cleared**. The page then says why. This covers the move, "Keep my account's
+  data" and `clear-local`.
+- **"Keep my account's data" is a two-step choice** (owner decision,
+  2026-11-29, "Confirm + backup first"). It is not the first button and does not
+  take the focus: the first button, and the one with the focus, is **Download a
+  backup of this browser's data**, so an Enter pressed as the dialog opens
+  deletes nothing. Choosing Keep opens a confirmation that says "This browser's
+  copy of your planner will be deleted"; its default action is **Download a
+  backup first**, and the copy is deleted only after a second, explicit
+  confirm. **Back** returns to the choice.
+- **Not now** (owner decision, 2026-11-29) is in both cases and is the way out
+  of a move that keeps failing (a `413`, a character `jsonb` refuses). Her
+  account opens as it is, this browser keeps everything, and the next sign-in
+  asks again. The error stays on screen while the move has failed.
+- **A clean-up that did not run is shown to her.** After a verified upload the
+  account holds her planner, so the move counts. The page then says why a copy
+  is still here (the browser refused to remove it, or it changed since). The
+  next sign-in sees the same data on both sides and removes it (`clear-local`),
+  or asks if it differs.
 - **An empty browser keeps its empty keys.** With nothing to move, `use-server`
   leaves `[]` and the settings key where they are. They hold no planner data,
   and the settings key may hold a default currency she chose.
