@@ -13,6 +13,10 @@ import {
   tokenOf,
 } from "../ui/support/server-state";
 import { buildGroup } from "../ui/support/test-data";
+import {
+  addGroup,
+  closeModalWithEscape,
+} from "../ui/screenplay/tasks/group-tasks";
 
 /**
  * Moving this browser's planner into the account — plan batch 6.3, test
@@ -490,6 +494,58 @@ failing.describe(
 
         await expect(page.getByText("No groups yet")).toBeVisible();
         expect(await allStoredItems(page)).toEqual(before);
+        expect(await plannerKeys(page, storagePrefix)).toHaveLength(3);
+      },
+    );
+
+    failing(
+      "Not now after a half-finished move opens her account as it really is",
+      async ({ actor, page, request, sessionToken, storagePrefix }) => {
+        await expect(dialog(page)).toBeVisible();
+
+        // Given the data and the settings reached her account, and the
+        // template did not (a character `jsonb` refuses would do this),
+        await page.route("**/api/documents/template", async (route) => {
+          if (route.request().method() === "PUT") {
+            await route.fulfill({
+              status: 500,
+              contentType: "application/json",
+              body: JSON.stringify({ error: "database down" }),
+            });
+            return;
+          }
+          await route.continue();
+        });
+        await dialog(page)
+          .getByRole("button", { name: "Move to my account" })
+          .click();
+        await expect(page.getByRole("alert")).toContainText("database down");
+        expect(
+          await serverNames(() => readServer(request, tokenOf(sessionToken))),
+        ).toEqual(["Monday Beginners", "Thursday Advanced"]);
+
+        // When she chooses Not now,
+        await dialog(page).getByRole("button", { name: "Not now" }).click();
+
+        // Then the screen shows what her account holds now, and not the empty
+        // account it held when the dialog opened,
+        await expect(cards(page)).toHaveText([
+          "Monday Beginners",
+          "Thursday Advanced",
+        ]);
+        // her next edit saves without a conflict,
+        await actor.attemptsTo(
+          addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
+          closeModalWithEscape(),
+        );
+        await expect(page.locator("#syncIndicator")).toHaveText(
+          /^Saved \d\d:\d\d$/,
+        );
+        await expect(page.locator("#conflictModal")).toHaveCount(0);
+        expect(
+          await serverNames(() => readServer(request, tokenOf(sessionToken))),
+        ).toContain("Friday Juniors");
+        // and this browser still holds everything.
         expect(await plannerKeys(page, storagePrefix)).toHaveLength(3);
       },
     );
