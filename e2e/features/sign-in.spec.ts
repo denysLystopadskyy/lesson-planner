@@ -159,6 +159,9 @@ signedIn.describe("Signed in — state transition testing", () => {
   - paragraph: Your planner is saved in your account. Signing out does not delete it.
   - button "Back to the planner"
   - button "Sign out"
+  - heading "Delete your data" [level=3]
+  - paragraph: Deleting your account removes your planner, every earlier saved version of it and your sign-in record. It cannot be undone.
+  - button "Delete my account and data"
 `,
       );
     },
