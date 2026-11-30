@@ -493,6 +493,9 @@ How the tests are built and run. Each rule names the batch that decided it.
   `group-card-name`, `month-lesson-count`, `month-name`, `month-total`,
   `price-per-lesson`. **Frozen dataset hooks:** `groupName`, `groupIndex`,
   `monthKey`, `weekday`, `date`, `day`.
+- **Added since the freeze:** `sign-in-screen` (batch 6.3), the sign-in screen
+  shown when she is signed out, sign-in is available and this browser holds no
+  planner data. `testid-contract.spec.ts` asserts it where it renders.
 - **`e2e/features/testid-contract.spec.ts` enforces the list** (from batch 1.3).
   It fails if a name is missing, renamed or — since batch 3.7 — removed. Change
   that spec and this list in the same commit. This list is the only copy; there
@@ -507,8 +510,8 @@ How the tests are built and run. Each rule names the batch that decided it.
   that disappears without notice is exactly the failure the contract must
   catch.
 - **`groupIndex` is replaced by `groupId`: superseded on 2026-11-15.** Old batch
-  6.1 is dropped, so `groupIndex` stays. A new testid, `sign-in-screen`, arrives
-  in batch [6.3](../../docs/plan/p6-03-move-local-data.md) and is added to the
+  6.1 is dropped, so `groupIndex` stays. A new testid, `sign-in-screen`, arrived
+  in batch [6.3](../../docs/plan/p6-03-move-local-data.md) and was added to the
   contract spec and this list in the same commit.
 
 ### 2.3 Test data and state
@@ -751,6 +754,27 @@ The first rules here were decided on 2026-09-09 for Phases 4–6.
     gate, the planner appears after the session request is answered, not at
     the `load` event. Two keyboard specs pressed Tab on an empty page without
     it.
+- **Built in batch 6.3 (2026-11-29): signed out and empty is the sign-in
+  screen.** The serve build has an auth URL, so a spec that starts signed out
+  with no groups and no template meets `sign-in-screen`, not the planner.
+  - **A spec about the planner starts `signedIn: true`** (an empty account when
+    it needs nothing seeded; `serverState` otherwise) and leaves `plannerState`
+    at its default. The default seeds only empty keys, so `decideStart` says
+    "use the account" and no dialog opens.
+  - **A spec about the local contract keeps a seeded `localStorage`** and stays
+    signed out: `storage-contract`, `storage-guards`, `backup-round-trip`, the
+    CSV specs and `moved-banner`. Local data means local mode, as on GitHub
+    Pages.
+  - **A signed-in spec that seeds `plannerState` with groups meets the move
+    dialog.** That is the move's own territory (`move-local-data.spec.ts`). A
+    spec that is about something else seeds the account and an empty browser.
+  - **The shared helpers are in `e2e/ui/support/planner-keys.ts`:**
+    `plannerKeys` (the planner's keys this origin holds), `allStoredItems` and
+    `profileWith` (a browser profile of raw entries, for a copy the planner
+    made or a foreign key).
+  - **A spec for a failing move fails the request at the network**
+    (`page.route`) and then compares **every** `localStorage` item before and
+    after, not only the planner's keys.
 - **The suite against a preview URL is optional**, not an exit criterion. If it
   is added, it listens for Vercel's `repository_dispatch` event and sends the
   protection-bypass header. That secret is named in

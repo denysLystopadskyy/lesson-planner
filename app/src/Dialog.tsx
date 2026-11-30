@@ -36,6 +36,8 @@ type Props = {
   id: string;
   /** Names the dialog for assistive technology. */
   label: string;
+  /** The id of text that describes the dialog, announced after its name. */
+  describedBy?: string;
   /** Escape, or a click on the backdrop. */
   onClose: () => void;
   /**
@@ -49,6 +51,7 @@ type Props = {
 export const Dialog = ({
   id,
   label,
+  describedBy,
   onClose,
   escapeCloses = true,
   children,
@@ -82,6 +85,7 @@ export const Dialog = ({
       ref={dialog}
       className={styles.overlay}
       aria-label={label}
+      aria-describedby={describedBy}
       onCancel={(event) => {
         // The platform's Escape. Prevented so the browser does not close the
         // element behind React's back, leaving the component mounted and the

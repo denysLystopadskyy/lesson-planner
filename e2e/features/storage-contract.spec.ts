@@ -114,10 +114,17 @@ const emptyPlanner = configureTest({
 
 emptyPlanner.describe("Storage contract", () => {
   emptyPlanner(
-    "Shows the empty state when nothing is stored",
-    async ({ actor }) => {
-      const { planner } = actor.abilityTo(BrowseTheWeb);
-      await expect(planner.emptyState).toBeVisible();
+    "Shows the sign-in screen when nothing is stored, and writes nothing",
+    async ({ page }) => {
+      // Batch 6.3 changed this. A browser with no planner data, signed out,
+      // with sign-in available (this build has an auth URL), is a sign-in
+      // screen and not an empty planner. The empty planner in local mode is
+      // now the GitHub Pages build's alone, which has no auth URL and which
+      // the suite does not serve.
+      await expect(page.getByTestId("sign-in-screen")).toBeVisible();
+      // Showing it must not write a key: nothing was stored, nothing is.
+      const keys = await page.evaluate(() => Object.keys(localStorage));
+      expect(keys).toEqual([]);
     },
   );
 });

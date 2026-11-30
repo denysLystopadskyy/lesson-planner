@@ -81,3 +81,38 @@ export const seedServer = async (
     await putServerDocument(request, token, "template", state.template, null);
   }
 };
+
+/** The groups the account holds, in stored order. */
+export const serverGroups = async (
+  request: APIRequestContext,
+  token: string,
+): Promise<{ name: string; price: number }[]> =>
+  ((await readServer(request, token)).data?.body ?? []) as {
+    name: string;
+    price: number;
+  }[];
+
+/** The names of the groups the account holds, in stored order. */
+export const serverGroupNames = async (
+  request: APIRequestContext,
+  token: string,
+): Promise<string[]> =>
+  (await serverGroups(request, token)).map((group) => group.name);
+
+/** One group's price in the account, located by name. */
+export const serverPriceOf = async (
+  request: APIRequestContext,
+  token: string,
+  name: string,
+): Promise<number | undefined> =>
+  (await serverGroups(request, token)).find((group) => group.name === name)
+    ?.price;
+
+/**
+ * The spec's token, or a failure that says what went wrong. For specs that
+ * start `signedIn`, where a missing token is a setup mistake and not a case.
+ */
+export const tokenOf = (token: string | null): string => {
+  if (token === null) throw new Error("signed in without a token");
+  return token;
+};

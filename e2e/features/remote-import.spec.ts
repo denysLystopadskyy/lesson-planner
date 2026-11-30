@@ -1,0 +1,329 @@
+import { promises as fs } from "fs";
+import type { Page } from "@playwright/test";
+import { configureTest, expect } from "../ui/fixtures/test";
+import { plannerState } from "../ui/support/planner-state";
+import { plannerKeys } from "../ui/support/planner-keys";
+import {
+  putServerDocument,
+  readServer,
+  tokenOf,
+} from "../ui/support/server-state";
+import { buildGroup } from "../ui/support/test-data";
+import {
+  importBackup,
+  importCsv,
+  undoImport,
+} from "../ui/screenplay/tasks/csv-tasks";
+
+/**
+ * Import and undo in remote mode — plan batch 6.3, test conditions C6 and C7,
+ * and the confirmation of DEF-029 and DEF-030 in remote mode.
+ *
+ * Signed in, **Load Backup** and **Load CSV** replace the planner in her
+ * account after a confirmation, and **Undo** puts the previous planner back
+ * from memory. Nothing is written to `localStorage`, so no `.pre-import.*` copy
+ * is left behind (DEF-030), and the undo works on an **empty** planner
+ * (DEF-029), which is the state the cutover of batch 4.3 puts her in.
+ *
+ * Every spec ends by reading the **server**, through the API.
+ */
+
+const accountPlanner = () =>
+  plannerState({
+    groups: [
+      buildGroup({ name: "Monday Beginners", price: 300, currency: "UAH" }),
+      buildGroup({ name: "Thursday Advanced", price: 400, currency: "UAH" }),
+    ],
+    defaultCurrency: "UAH",
+    template: "Account template",
+  });
+
+/** A backup file with three groups and her template, written by hand. */
+const writeBackup = async (path: string): Promise<void> => {
+  const group = (name: string) => ({
+    name,
+    price: 250,
+    currency: "UAH",
+    dates: ["2030-05-06"],
+    monthlyOverrides: { "2030-05": { price: 250, dates: ["2030-05-06"] } },
+  });
+  await fs.writeFile(
+    path,
+    JSON.stringify({
+      format: "group-lesson-planner-backup",
+      schemaVersion: 1,
+      exportedAt: "2026-11-01T10:00:00.000Z",
+      source: { origin: "https://example.test" },
+      data: {
+        groupLessonPlannerData: [group("Alpha"), group("Beta"), group("Gamma")],
+        groupLessonPlannerSettings: { defaultCurrency: "UAH" },
+        paymentTemplate: "From her file",
+      },
+    }),
+  );
+};
+
+const writeCsv = async (path: string): Promise<void> => {
+  const row = (cells: string[]) => cells.map((cell) => `"${cell}"`).join(",");
+  await fs.writeFile(
+    path,
+    [
+      row([
+        "Name",
+        "Default Price",
+        "Currency",
+        "Month",
+        "Month Price",
+        "Dates",
+      ]),
+      row([
+        "From Csv",
+        "275",
+        "UAH",
+        "2030-06",
+        "275",
+        "2030-06-03 2030-06-10",
+      ]),
+    ].join("\r\n"),
+  );
+};
+
+const namesOnServer = async (
+  read: () => ReturnType<typeof readServer>,
+): Promise<string[]> =>
+  ((await read()).data?.body as { name: string }[] | undefined)?.map(
+    (group) => group.name,
+  ) ?? [];
+
+/** Accepts every confirm and records what each one asked. */
+const answerConfirms = (page: Page) => {
+  const asked: string[] = [];
+  page.on("dialog", (dialog) => {
+    asked.push(dialog.message());
+    void dialog.accept();
+  });
+  return asked;
+};
+
+const indicator = (page: Page) => page.locator("#syncIndicator");
+const SAVED = /^Saved \d\d:\d\d$/;
+
+/* ---------------------------------------------------------------------------
+ * C6 — a non-empty account
+ * ------------------------------------------------------------------------- */
+
+/** A browser profile with nothing in it, so any planner key is remote mode's. */
+const EMPTY_PROFILE = { cookies: [], origins: [] };
+
+const nonEmpty = configureTest({
+  signedIn: true,
+  serverState: accountPlanner(),
+  storageOverride: EMPTY_PROFILE,
+});
+
+nonEmpty.describe("C6 Import in remote mode — scenario-based", () => {
+  nonEmpty(
+    "Load Backup replaces the account's planner after a confirmation, and Undo restores it",
+    async ({ actor, page, request, sessionToken, storagePrefix }, testInfo) => {
+      if (sessionToken === null) throw new Error("signed in without a token");
+      const read = () => readServer(request, sessionToken);
+      const file = testInfo.outputPath("her-backup.json");
+      await writeBackup(file);
+      await expect(indicator(page)).toHaveText(SAVED);
+      const asked = answerConfirms(page);
+
+      // When she loads the backup file and confirms,
+      await actor.attemptsTo(importBackup(file));
+
+      // Then the confirmation said what would be replaced, and where,
+      await expect.poll(() => asked.length).toBe(1);
+      expect(asked[0]).toContain("This replaces the planner in your account");
+      expect(asked[0]).toContain("2 groups");
+      expect(asked[0]).toContain("3 groups");
+
+      // and the server holds the file's groups and template,
+      await expect
+        .poll(() => namesOnServer(read))
+        .toEqual(["Alpha", "Beta", "Gamma"]);
+      expect((await read()).template?.body).toBe("From her file");
+      await expect(indicator(page)).toHaveText(SAVED);
+
+      // When she undoes the import,
+      await actor.attemptsTo(undoImport());
+
+      // Then the server holds her previous planner again,
+      await expect
+        .poll(() => namesOnServer(read))
+        .toEqual(["Monday Beginners", "Thursday Advanced"]);
+      expect((await read()).template?.body).toBe("Account template");
+      // and nothing was ever written to this browser (DEF-030).
+      expect(await plannerKeys(page, storagePrefix)).toEqual([]);
+    },
+  );
+
+  nonEmpty(
+    "Saying no to the confirmation changes nothing",
+    async ({ actor, page, request, sessionToken }, testInfo) => {
+      if (sessionToken === null) throw new Error("signed in without a token");
+      const file = testInfo.outputPath("her-backup.json");
+      await writeBackup(file);
+      page.on("dialog", (dialog) => {
+        void dialog.dismiss();
+      });
+
+      await actor.attemptsTo(importBackup(file));
+
+      await expect(page.getByTestId("group-card-name")).toHaveText([
+        "Monday Beginners",
+        "Thursday Advanced",
+      ]);
+      expect(
+        await namesOnServer(() => readServer(request, sessionToken)),
+      ).toEqual(["Monday Beginners", "Thursday Advanced"]);
+      await expect(page.locator("#undoImportBtn")).toHaveCount(0);
+    },
+  );
+
+  nonEmpty(
+    "Load CSV replaces the groups in her account, keeps her template, and Undo restores them",
+    async ({ actor, page, request, sessionToken, storagePrefix }, testInfo) => {
+      if (sessionToken === null) throw new Error("signed in without a token");
+      const read = () => readServer(request, sessionToken);
+      const file = testInfo.outputPath("groups.csv");
+      await writeCsv(file);
+      await expect(indicator(page)).toHaveText(SAVED);
+      const asked = answerConfirms(page);
+
+      await actor.attemptsTo(importCsv(file));
+
+      await expect.poll(() => asked.length).toBe(1);
+      expect(asked[0]).toContain("This replaces the planner in your account");
+      await expect.poll(() => namesOnServer(read)).toEqual(["From Csv"]);
+      // A CSV never carries the template, so hers is kept.
+      expect((await read()).template?.body).toBe("Account template");
+
+      await actor.attemptsTo(undoImport());
+
+      await expect
+        .poll(() => namesOnServer(read))
+        .toEqual(["Monday Beginners", "Thursday Advanced"]);
+      expect(await plannerKeys(page, storagePrefix)).toEqual([]);
+    },
+  );
+});
+
+nonEmpty.describe(
+  "C6 Undo cannot overwrite newer data — state transition testing",
+  () => {
+    nonEmpty(
+      "An import, a conflict, then 'Use the saved version': the undo is gone, and the newer data stays",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const read = () => readServer(request, token);
+        const file = testInfo.outputPath("her-backup.json");
+        await writeBackup(file);
+        await expect(indicator(page)).toHaveText(SAVED);
+
+        // Given another device saves a newer planner to her account,
+        const stamp = (await read()).data?.updatedAt ?? null;
+        await putServerDocument(
+          request,
+          token,
+          "data",
+          [
+            {
+              name: "From Another Device",
+              price: 100,
+              currency: "UAH",
+              dates: [],
+              monthlyOverrides: {},
+            },
+          ],
+          stamp,
+        );
+        answerConfirms(page);
+
+        // When she loads a backup, and her save meets the newer version,
+        await actor.attemptsTo(importBackup(file));
+        await expect(page.locator("#conflictModal")).toBeVisible();
+
+        // and she chooses the saved version,
+        await page
+          .getByRole("button", { name: "Use the saved version" })
+          .click();
+
+        // Then there is nothing left to undo: an undo would send the planner
+        // from before the import over the newer data she just chose to keep.
+        await expect(page.locator("#undoImportBtn")).toHaveCount(0);
+        await expect(page.getByTestId("group-card-name")).toHaveText([
+          "From Another Device",
+        ]);
+        expect(await namesOnServer(read)).toEqual(["From Another Device"]);
+      },
+    );
+  },
+);
+
+/* ---------------------------------------------------------------------------
+ * C6 + C7 — the empty account, which is the teacher's cutover (DEF-029)
+ * ------------------------------------------------------------------------- */
+
+const emptyAccount = configureTest({
+  signedIn: true,
+  serverState: null,
+  storageOverride: EMPTY_PROFILE,
+});
+
+emptyAccount.describe("C7 The teacher's cutover path — scenario-based", () => {
+  emptyAccount(
+    "Signed in, empty account, Load Backup: the server holds her counts, and Undo works on the empty planner",
+    async ({ actor, page, request, sessionToken, storagePrefix }, testInfo) => {
+      if (sessionToken === null) throw new Error("signed in without a token");
+      const read = () => readServer(request, sessionToken);
+      const file = testInfo.outputPath("her-backup.json");
+      await writeBackup(file);
+
+      // Given she is signed in and her account is empty,
+      await expect(page.getByText("No groups yet")).toBeVisible();
+      const asked = answerConfirms(page);
+
+      // When she loads her backup file,
+      await actor.attemptsTo(importBackup(file));
+
+      // Then the server holds the file's groups and template,
+      await expect
+        .poll(() => namesOnServer(read))
+        .toEqual(["Alpha", "Beta", "Gamma"]);
+      expect((await read()).template?.body).toBe("From her file");
+      // and the confirmation promised an undo, which is offered.
+      expect(asked[0]).toContain("This replaces the planner in your account");
+      await expect(page.locator("#undoImportBtn")).toBeVisible();
+
+      // When she undoes it (DEF-029: on an empty planner, in remote mode),
+      await actor.attemptsTo(undoImport());
+
+      // Then the account is empty again.
+      await expect(page.getByText("No groups yet")).toBeVisible();
+      await expect.poll(() => namesOnServer(read)).toEqual([]);
+      await expect(indicator(page)).toHaveText(SAVED);
+      expect(await plannerKeys(page, storagePrefix)).toEqual([]);
+    },
+  );
+
+  emptyAccount(
+    "Load CSV on an empty account, then Undo: the account is empty again",
+    async ({ actor, page, request, sessionToken }, testInfo) => {
+      if (sessionToken === null) throw new Error("signed in without a token");
+      const read = () => readServer(request, sessionToken);
+      const file = testInfo.outputPath("groups.csv");
+      await writeCsv(file);
+      answerConfirms(page);
+
+      await actor.attemptsTo(importCsv(file));
+      await expect.poll(() => namesOnServer(read)).toEqual(["From Csv"]);
+
+      await actor.attemptsTo(undoImport());
+      await expect.poll(() => namesOnServer(read)).toEqual([]);
+    },
+  );
+});

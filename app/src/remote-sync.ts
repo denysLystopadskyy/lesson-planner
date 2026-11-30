@@ -32,7 +32,7 @@ export const documentsOf = (
  * The same value with the keys of every object in sorted order. Arrays keep
  * their order: for a list, the order is the data.
  */
-const withSortedKeys = (value: unknown): unknown => {
+export const withSortedKeys = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(withSortedKeys);
   if (typeof value !== "object" || value === null) return value;
   return Object.fromEntries(

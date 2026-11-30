@@ -45,7 +45,7 @@ export const E2E_EMAIL = "planner-e2e@example.test";
  * client reads the JWT from `session.token` (`getSession` in
  * `@neondatabase/auth` 0.5.0-beta; see `app/src/auth-client.ts`).
  */
-const sessionBody = (token: string) => ({
+export const sessionBody = (token: string) => ({
   session: {
     id: "e2e-session",
     token,

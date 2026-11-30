@@ -1,0 +1,134 @@
+import { configureTest, expect } from "../ui/fixtures/test";
+import { plannerState } from "../ui/support/planner-state";
+import { mintToken } from "../ui/support/session-token";
+import { sessionBody } from "../ui/support/sign-in";
+import { buildGroup } from "../ui/support/test-data";
+
+/**
+ * The sign-in screen — plan batch 6.3, test condition C9, owner decision of
+ * 2026-11-15.
+ *
+ * Signed out, with sign-in available and nothing of the planner in this
+ * browser, the visitor sees one screen and one button. State transition
+ * testing, all transitions:
+ *
+ * | From                  | Event                  | To                          |
+ * | --------------------- | ---------------------- | --------------------------- |
+ * | signed out, empty     | the page opens         | the sign-in screen          |
+ * | the sign-in screen    | she signs in           | her planner (remote mode)   |
+ * | her planner (remote)  | she signs out          | the sign-in screen          |
+ * | signed out, has data  | the page opens         | the local planner, no screen |
+ */
+
+const SCREEN = "sign-in-screen";
+
+const emptyBrowser = configureTest();
+
+emptyBrowser.describe("C9 Sign-in screen — state transition testing", () => {
+  emptyBrowser(
+    "Signed out with nothing stored: the screen, and nothing of the planner",
+    async ({ page }) => {
+      // Given a signed-out visitor, and a browser with no planner data,
+      // When the app opens,
+      // Then they see the sign-in screen with its one line and one button,
+      const screen = page.getByTestId(SCREEN);
+      await expect(screen).toBeVisible();
+      await expect(screen).toContainText("Sign in to open your planner");
+      await expect(
+        screen.getByRole("button", { name: "Sign in with Google" }),
+      ).toBeVisible();
+      // and none of the planner: no toolbar, no list, no header button.
+      await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+      await expect(page.getByText("No groups yet")).toHaveCount(0);
+      await expect(page.getByTestId("account-link")).toHaveCount(0);
+    },
+  );
+
+  emptyBrowser(
+    "Sign-in starts from the button and from nothing else",
+    async ({ page }) => {
+      // The rule of security-auth.md: never on load. The page is still on
+      // its own origin until the button is pressed.
+      expect(new URL(page.url()).host).toBe("localhost:4173");
+      const started = page.waitForRequest(/sign-in\/social/);
+      await page
+        .getByTestId(SCREEN)
+        .getByRole("button", { name: "Sign in with Google" })
+        .click();
+      await started;
+    },
+  );
+
+  emptyBrowser(
+    "Sign in: the screen gives way to her planner in remote mode",
+    async ({ page, request }) => {
+      // Given the screen is showing,
+      await expect(page.getByTestId(SCREEN)).toBeVisible();
+
+      // When she comes back from Google signed in (the session now exists
+      // and the page loads again — a real sign-in is a redirect),
+      const token = await mintToken(request);
+      await page.route(/\/(get-session|session)(\?|$)/, (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(sessionBody(token)),
+        }),
+      );
+      await page.reload();
+
+      // Then the screen is gone and her planner is there, saved to her
+      // account.
+      await expect(page.getByTestId(SCREEN)).toHaveCount(0);
+      await expect(page.locator("#addGroupBtn")).toBeVisible();
+      await expect(page.locator("#syncIndicator")).toHaveText("");
+    },
+  );
+});
+
+const signedInEmpty = configureTest({ signedIn: true });
+
+signedInEmpty.describe(
+  "C9 Sign out returns to the screen — state transition testing",
+  () => {
+    signedInEmpty(
+      "Sign out: the sign-in screen, because this browser holds nothing",
+      async ({ page }) => {
+        // Given she is signed in, with her planner on screen,
+        await expect(page.locator("#addGroupBtn")).toBeVisible();
+        await expect(page.getByTestId(SCREEN)).toHaveCount(0);
+
+        // When she signs out (and confirms),
+        await page.goto("/#/account");
+        page.once("dialog", (dialog) => {
+          void dialog.accept();
+        });
+        await page.getByRole("button", { name: "Sign out" }).click();
+
+        // Then the page loads again and shows the sign-in screen.
+        await expect(page.getByTestId(SCREEN)).toBeVisible();
+        await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+      },
+    );
+  },
+);
+
+const withLocalData = configureTest({
+  plannerState: plannerState({
+    groups: [buildGroup({ name: "Monday Beginners" })],
+  }),
+});
+
+withLocalData.describe(
+  "C9 Signed out with data in this browser — state transition testing",
+  () => {
+    withLocalData("Local mode, as today, and no screen", async ({ page }) => {
+      // Given this browser holds a planner and she is signed out,
+      // When the app opens,
+      // Then it is the local planner, with the header's sign-in button.
+      await expect(page.getByTestId(SCREEN)).toHaveCount(0);
+      await expect(page.getByText("Monday Beginners")).toBeVisible();
+      await expect(page.getByTestId("sign-in")).toBeVisible();
+    });
+  },
+);

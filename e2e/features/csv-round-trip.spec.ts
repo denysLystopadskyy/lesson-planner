@@ -29,6 +29,28 @@ const roundTripState = () =>
     template: "Привіт {{month}} {{lessons}} {{total}}",
   });
 
+/**
+ * Wipes what the app stores and reloads, leaving one placeholder group.
+ *
+ * These specs are about the local planner and the CSV file. A browser holding
+ * nothing now shows the sign-in screen (batch 6.3), so "empty" here is one
+ * throw-away group that the import then replaces. It carries no template,
+ * which is what the second spec asserts about the result.
+ */
+const wipeLeavingPlaceholder = async (
+  page: import("@playwright/test").Page,
+  prefix: string,
+): Promise<void> => {
+  await page.evaluate((key) => {
+    localStorage.clear();
+    localStorage.setItem(
+      key,
+      JSON.stringify([{ name: "Placeholder", price: 1, dates: [] }]),
+    );
+  }, `${prefix}groupLessonPlannerData`);
+  await page.reload();
+};
+
 const roundTrip = configureTest({ plannerState: roundTripState() });
 
 roundTrip.describe("CSV round trip", () => {
@@ -45,12 +67,9 @@ roundTrip.describe("CSV round trip", () => {
       ]);
       await download.saveAs(file);
 
-      // Wipe everything the app stores, then reload from empty
-      await page.evaluate(() => {
-        localStorage.clear();
-      });
-      await page.reload();
-      expect(await storedGroups(page, storagePrefix)).toEqual([]);
+      // Wipe everything the app stores, then reload with one placeholder group
+      await wipeLeavingPlaceholder(page, storagePrefix);
+      expect(await storedGroups(page, storagePrefix)).toHaveLength(1);
 
       // Re-import the backup
       acceptImportConfirm(page);
@@ -93,10 +112,7 @@ templateLost.describe("CSV round trip", () => {
       ]);
       await download.saveAs(file);
 
-      await page.evaluate(() => {
-        localStorage.clear();
-      });
-      await page.reload();
+      await wipeLeavingPlaceholder(page, storagePrefix);
       acceptImportConfirm(page);
       await actor.attemptsTo(importCsv(file));
       await expect

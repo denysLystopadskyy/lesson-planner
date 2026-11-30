@@ -1,3 +1,5 @@
+import type { DocumentKey } from "./documents-api";
+import type { LocalSnapshot } from "./migration";
 import { STORAGE_KEYS } from "./storage-keys";
 import {
   DEFAULT_CURRENCY,
@@ -521,3 +523,113 @@ export const currencyOf = (group: Group, settings: Settings): string =>
 
 /** Total planned lessons, counted the way the legacy card counts them. */
 export const lessonCountOf = (group: Group): number => group.dates.length;
+
+/**
+ * What this browser holds, as the app would load it — plan batch 6.3.
+ *
+ * Reading is the same as a boot: a corrupt value is backed up and reported, a
+ * mendable one is mended and its repairs are kept for the move dialog. **Empty
+ * means no groups and no template.** The settings alone do not count: a
+ * default currency with nothing to plan is retypeable, and it must not make an
+ * otherwise empty browser look like it holds a planner.
+ *
+ * **A value that could not be read is never empty.** The clean-up that follows
+ * a move deletes what is here, and "I could not read it" must not be taken for
+ * "there is nothing".
+ */
+export const readLocalSnapshot = (): LocalSnapshot => {
+  const groups = loadGroups();
+  const settings = loadSettings();
+  const template = loadTemplate();
+  return {
+    groups,
+    settings,
+    template,
+    isEmpty: groups.ok && groups.value.length === 0 && template === null,
+  };
+};
+
+/**
+ * Which documents have a `.corrupt.backup` copy here, in the order data,
+ * settings, template. The move dialog names them (round 3, owner decision of
+ * 2026-11-30): they are removed with this browser's copy after a move.
+ */
+export const listCorruptCopies = (): DocumentKey[] => {
+  try {
+    return DOCUMENT_STORAGE_KEYS.filter(
+      ([, name]) =>
+        localStorage.getItem(`${name}${CORRUPT_BACKUP_SUFFIX}`) !== null,
+    ).map(([document]) => document);
+  } catch {
+    return [];
+  }
+};
+
+/** The three documents and the storage key each one lives under. */
+const DOCUMENT_STORAGE_KEYS: readonly [DocumentKey, string][] = [
+  ["data", STORAGE_KEYS.data],
+  ["settings", STORAGE_KEYS.settings],
+  ["template", STORAGE_KEYS.template],
+];
+
+/**
+ * Whether `key` is a planner key the clean-up may remove, given the documents
+ * to leave alone.
+ *
+ * It is the last-backup key, a data key, or a copy the planner made of one:
+ * `.pre-import.<epoch>`, `.pre-v<N>.<epoch>` and `.corrupt.backup`. **A key of a
+ * document in `keep`** — a value that could not be read — **and its earlier
+ * copies stay**: the stored value may be the only copy of what she lost
+ * (review of batch 6.3). Its `.corrupt.backup` copy does not: that is a copy of
+ * the same bytes, and the owner's list of 2026-11-15 removes it (confirmed on
+ * 2026-11-30). Anything else — another owner's key, or a key that only starts
+ * the same way — is not ours to remove.
+ */
+const isRemovablePlannerKey = (
+  key: string,
+  keep: readonly DocumentKey[],
+): boolean => {
+  if (key === STORAGE_KEYS.lastBackup) return true;
+  return DOCUMENT_STORAGE_KEYS.some(([document, name]) => {
+    if (!key.startsWith(name)) return false;
+    const rest = key.slice(name.length);
+    if (rest === CORRUPT_BACKUP_SUFFIX) return true;
+    if (keep.includes(document)) return false;
+    return (
+      rest === "" ||
+      /^\.pre-import\.[^.]+$/.test(rest) ||
+      /^\.pre-v[^.]+\.[^.]+$/.test(rest)
+    );
+  });
+};
+
+/**
+ * Removes the planner's keys on this origin — plan batch 6.3, after a move has
+ * been read back and matched. It is the only clean-up there is:
+ *
+ * - the three data keys;
+ * - `groupLessonPlannerLastBackup`;
+ * - every `.pre-import.*`, `.pre-v*.*` and `.corrupt.backup` copy.
+ *
+ * **Never** removed: a document named in `keep` (a value that could not be
+ * read) with its earlier copies, and the keys of other owners — Neon Auth keeps
+ * its session here. The keys are collected before any is
+ * removed, because removing while walking `localStorage` by index skips
+ * entries. This also settles DEF-030 for a browser that moved: the
+ * `.pre-import.*` copy of a "cleared" planner does not survive the move.
+ */
+export const clearLocalPlannerData = (
+  keep: readonly DocumentKey[] = [],
+): WriteResult => {
+  try {
+    const keys: string[] = [];
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (key !== null && isRemovablePlannerKey(key, keep)) keys.push(key);
+    }
+    for (const key of keys) localStorage.removeItem(key);
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: messageOf(error) };
+  }
+};

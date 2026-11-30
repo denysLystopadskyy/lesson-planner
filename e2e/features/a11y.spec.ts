@@ -208,7 +208,10 @@ main.describe("Accessibility", () => {
   );
 });
 
-const empty = configureTest({ plannerState: plannerState({ groups: [] }) });
+const empty = configureTest({
+  plannerState: plannerState({ groups: [] }),
+  signedIn: true,
+});
 
 empty.describe("Accessibility", () => {
   empty(

@@ -17,6 +17,14 @@ import {
   monthRowTotalText,
 } from "../ui/screenplay/questions/monthly-questions";
 
+/**
+ * These specs are about the CSV file and the local planner. A browser with no
+ * groups and no template now shows the sign-in screen (batch 6.3), so the
+ * planner they start from holds a template: data in the browser, local mode,
+ * and a template a CSV never carries and so never changes.
+ */
+const LOCAL_TEMPLATE = "Lessons in {{month}}: {{lessons}}";
+
 const escapeCsv = (value: string | number) => {
   return `"${String(value).replace(/"/g, '""')}"`;
 };
@@ -55,6 +63,7 @@ const exportEmptyTest = configureTest({
   plannerState: plannerState({
     groups: [],
     defaultCurrency: noGroupCurrency,
+    template: LOCAL_TEMPLATE,
   }),
 });
 
@@ -100,6 +109,7 @@ const importValidTest = configureTest({
   plannerState: plannerState({
     groups: [],
     defaultCurrency: importCurrency,
+    template: LOCAL_TEMPLATE,
   }),
 });
 
@@ -161,6 +171,7 @@ const importInvalidTest = configureTest({
   plannerState: plannerState({
     groups: [],
     defaultCurrency: invalidCurrency,
+    template: LOCAL_TEMPLATE,
   }),
 });
 

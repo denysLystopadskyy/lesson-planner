@@ -135,18 +135,17 @@ const bothSides = configureTest({
 });
 
 bothSides.describe(
-  "Signed in, the account is the planner — scenario-based",
+  "Signed in with a different planner in this browser — scenario-based",
   () => {
     bothSides(
-      "The account's data is shown, not this browser's (6.2 takes the server as it is)",
+      "The account's planner does not open until she has chosen (batch 6.3)",
       async ({ page }) => {
         // Given her account and this browser hold different planners,
         // When she opens the app signed in,
-        // Then the account's planner is shown. The choice between the two
-        // arrives in batch 6.3.
-        await expect(page.getByTestId("group-card-name")).toHaveText([
-          "From The Account",
-        ]);
+        // Then she is asked which to keep, and neither planner is on screen.
+        // The choices themselves are in `move-local-data.spec.ts` (C5).
+        await expect(page.locator("#moveDataModal")).toBeVisible();
+        await expect(page.getByTestId("group-card-name")).toHaveCount(0);
       },
     );
   },

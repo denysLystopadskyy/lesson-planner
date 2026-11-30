@@ -25,6 +25,7 @@ import {
   type BackupData,
 } from "./backup";
 import { deserializeCsv, serializeCsv } from "./csv";
+import { backupFilename, downloadFile } from "./download";
 import { DEFAULT_TEMPLATE, generateMonthlyPaymentMessage } from "./message";
 import { cascadeDefaultPrice, overridesOf, pad } from "./schedule";
 import {
@@ -91,6 +92,12 @@ export const App = () => {
   // The stamp of the snapshot taken before the last import, while undoing it is
   // still offered. Cleared once used, so the offer cannot outlive the data.
   const [undoStamp, setUndoStamp] = useState<string | null>(null);
+  // Remote mode's undo (batch 6.3): the planner as it was before the last
+  // import, **in memory** for this page's life. Nothing of it reaches
+  // `localStorage` — remote mode writes no planner key — and an empty planner
+  // is a planner like any other, so Undo works on one (DEF-029). Local mode
+  // keeps the snapshot keys above, unchanged.
+  const [undoMemory, setUndoMemory] = useState<BackupData | null>(null);
   // Which dialog is open is a route now, so a view has a URL and the Back
   // button closes what it opened — see `route.ts` for why the routes are in
   // the hash and what the index-based group link cannot promise.
@@ -223,17 +230,6 @@ export const App = () => {
     URL.revokeObjectURL(url);
   };
 
-  const downloadFile = (contents: string, filename: string, type: string) => {
-    const url = URL.createObjectURL(new Blob([contents], { type }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
   const currentBackupData = (): BackupData => ({
     groupLessonPlannerData: groups,
     groupLessonPlannerSettings: settings,
@@ -250,10 +246,9 @@ export const App = () => {
       now,
       window.location.origin,
     );
-    const stamp = now.toISOString().replace(/[:T]/g, "-").split(".")[0] ?? "";
     downloadFile(
       serializeBackup(backup),
-      `lesson-planner-backup-${stamp}.json`,
+      backupFilename(now),
       "application/json",
     );
     // Recorded only after the download is handed to the browser. Claiming a
@@ -276,8 +271,8 @@ export const App = () => {
       "",
       ...(isRemote
         ? [
-            "This replaces all groups, settings and the payment template in your account.",
-            "Save a backup first if you may want them back.",
+            "This replaces the planner in your account: all groups, settings and the payment template.",
+            "You can undo it straight afterwards, until you close this page. Save a backup first if you may want it back later.",
           ]
         : [
             "This replaces all groups, settings and the payment template.",
@@ -295,10 +290,10 @@ export const App = () => {
         // The dry run: nothing has been written at this point, and saying no
         // leaves the planner exactly as it was.
         if (!window.confirm(importPreview(backup.data))) return;
-        // The snapshot is three `localStorage` keys, which remote mode must
-        // not write, so remote mode has no undo yet. Batch 6.3 adds one that
-        // lives in memory.
+        // Local mode: the snapshot is three `localStorage` keys. Remote mode
+        // must not write those, so its undo is the previous state, in memory.
         const stamp = isRemote ? null : snapshotBeforeImport(new Date());
+        setUndoMemory(isRemote ? currentBackupData() : null);
         dispatch({
           type: "backup/restore",
           groups: backup.data.groupLessonPlannerData,
@@ -319,6 +314,16 @@ export const App = () => {
   };
 
   const undoImport = () => {
+    if (undoMemory !== null) {
+      dispatch({
+        type: "backup/restore",
+        groups: undoMemory.groupLessonPlannerData,
+        settings: undoMemory.groupLessonPlannerSettings,
+        template: undoMemory.paymentTemplate,
+      });
+      setUndoMemory(null);
+      return;
+    }
     if (undoStamp === null) return;
     const restored = restoreSnapshot(undoStamp);
     setUndoStamp(null);
@@ -365,7 +370,7 @@ export const App = () => {
               "",
               "A CSV never carries the payment template, so yours is kept.",
               isRemote
-                ? "This replaces the planner in your account. Save a backup first if you may want it back."
+                ? "This replaces the planner in your account. You can undo it straight afterwards, until you close this page."
                 : "You can undo this straight afterwards.",
             ].join("\n"),
           )
@@ -373,6 +378,7 @@ export const App = () => {
           return;
         }
         const stamp = isRemote ? null : snapshotBeforeImport(new Date());
+        setUndoMemory(isRemote ? currentBackupData() : null);
         dispatch({
           type: "groups/commit",
           groups: parsed.groups,
@@ -550,7 +556,9 @@ export const App = () => {
           loaded, so hiding it would be a worse answer than showing it with a
           note attached. */}
       <StorageRepairs repairs={loadRepairs} />
-      {undoStamp !== null && <ImportUndo onUndo={undoImport} />}
+      {(undoStamp !== null || undoMemory !== null) && (
+        <ImportUndo onUndo={undoImport} />
+      )}
       {writeError !== null && <WriteError message={writeError} />}
       {isRemote && <SyncNotice sync={sync} />}
 
@@ -615,7 +623,13 @@ export const App = () => {
           conflict={sync.conflict}
           screen={currentBackupData()}
           onKeep={remote.keepThisScreen}
-          onUseSaved={remote.useSavedVersion}
+          onUseSaved={() => {
+            // The undo would send the planner from before the import over the
+            // newer version she has just chosen to keep (review of batch 6.3,
+            // I4). Taking the account's version ends the offer.
+            setUndoMemory(null);
+            remote.useSavedVersion();
+          }}
         />
       )}
 

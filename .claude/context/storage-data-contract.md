@@ -26,12 +26,20 @@ are marked **Superseded on 2026-11-15** and kept for the history.
 - **Remote mode writes no planner key to `localStorage`, ever.** An e2e check
   in batch 6.2 proves it.
 - **The move is one upload, read back and compared, then a clean-up.** The
-  client uploads what it finds in `localStorage`, reads it back and compares the
-  fingerprint (`fingerprintOf` in `app/src/backup.ts`). Only after they match,
-  it removes **every planner key on this origin**:
+  client uploads the data the app loaded, **after its repairs**, reads it back
+  and compares it as data (`sameBody`: the keys of every object sorted, the
+  order of an array kept), not as the 32-bit `fingerprintOf` of
+  `app/src/backup.ts`. Only after they match, it removes **every planner key on
+  this origin**:
   - the three data keys;
   - `groupLessonPlannerLastBackup`;
   - every `.pre-import.*`, `.pre-v*.*` and `.corrupt.backup` copy.
+
+  **Confirmed by the owner on 2026-11-30:** this list stands, `.corrupt.backup`
+  copies included. (Round 2 of the review of batch 6.3 had kept them; the owner
+  reversed that.) **One exception, kept from the review:** a key whose stored
+  value could not be read is **not** removed. The stored value may be the only
+  copy of what she lost; the move dialog says so (see "Built in batch 6.3").
 
   Keys that belong to other owners (Neon Auth's) stay. If any step fails, the
   local copy is left untouched and a message is shown (risk R8 in
@@ -132,6 +140,156 @@ planner key.
 - **A `409` can carry `document: null`** when the row is gone. The conflict
   dialog says so, and **Use the saved version** then shows an empty value for
   that key.
+
+## Built in batch 6.3 (2026-11-29) — the move and the clean-up
+
+Batch [6.3](../../docs/plan/p6-03-move-local-data.md). Code: `app/src/migration.ts`,
+`app/src/storage.ts` (`readLocalSnapshot`, `clearLocalPlannerData`),
+`app/src/RemoteGate.tsx`.
+
+- **When she signs in, `decideStart` looks at both sides** (a decision table,
+  `migration.test.ts` C1). "Empty" means **no groups and no template**; the
+  settings alone do not count.
+
+  | This browser                                   | Her account                            | Decision      | What happens                                                                                        |
+  | ---------------------------------------------- | -------------------------------------- | ------------- | --------------------------------------------------------------------------------------------------- |
+  | nothing stored, nothing unreadable             | any                                    | `use-server`  | her account opens; this browser is not touched                                                      |
+  | nothing readable to move, something unreadable | any                                    | `notify`      | **a notice** with the line about unreadable data and **Continue to my account**; nothing is cleared |
+  | holds data                                     | empty                                  | `upload`      | the move dialog                                                                                     |
+  | holds data                                     | the same, nothing mended on the way in | `clear-local` | this browser's copy is removed (if it is unchanged since); her account opens                        |
+  | holds data                                     | the same, but something was mended     | `choose`      | the move dialog, which names the repair: the stored original is not deleted silently                |
+  | holds data                                     | different                              | `choose`      | the move dialog; she chooses                                                                        |
+
+  "The same" is `sameBody` (`remote-sync.ts`): the keys of every object are
+  sorted, the order of an array is kept. It is the full text, **not** the
+  32-bit `fingerprintOf`, because a false "equal" deletes a copy that differs,
+  and a hash collision, however rare, is not zero. `fingerprintOf` stays the
+  backup file's checksum.
+
+- **A stored value that could not be read is never uploaded and its live key is
+  never cleared** (review of batch 6.3, I2). The bytes in the key may be the
+  only copy of what she lost.
+  - **Unreadable groups, nothing else readable:** she sees a notice with the
+    line below and **Continue to my account**, and nothing is cleared. This
+    browser keeps the value and its copy. She is shown the notice at every
+    sign-in while the value stays (owner decision (c), round 4: "Show a line"
+    whenever this browser holds planner data that cannot be read).
+  - **Unreadable groups, a readable template (or readable settings with a
+    template):** the readable data is **offered, never skipped silently**: the
+    move dialog (`upload` or `choose`) with the line. The groups key is skipped
+    (`skipped: ["data"]`): it is not sent, the account's groups are not changed,
+    and the key stays. The counts show "0 groups" for this browser; the line
+    adds that the account's groups are not changed by the move. If the account
+    already holds the same template, it still asks (`choose`) and does not
+    clear silently.
+  - **Unreadable settings, readable groups:** the move goes ahead **without the
+    settings**. They are not uploaded as the default currency in their place,
+    the account's settings are not touched, and the settings key stays. If
+    everything else is equal to her account, it asks (`choose`) instead of
+    clearing silently. **Unreadable settings and nothing else stored:** the
+    notice.
+  - **The `.corrupt.backup` copy** the app made of an unreadable value is a copy
+    of the same bytes. It **is** removed with the rest of this browser's copy
+    after the move (owner, 2026-11-30).
+  - **The move dialog says so** (owner decision, 2026-11-30): "Data that could
+    not be read: settings. It is not moved. The stored value stays in this
+    browser as it is. The saved copy the app made of it (settings) is removed
+    with this browser's copy after the move. The backup file does not hold it."
+    The line is shown only when there is something unreadable. **The backup
+    file cannot hold it:** the backup format has three members, and the file
+    is made from data the app could read, so the line says so and the spec
+    downloads a backup and checks that the unreadable text is not in it.
+- **The order of the move is fixed in `moveLocalData`:** prepare the upload;
+  `PUT` `data`, `settings` and `template`; `GET` them back; compare all three
+  bodies with `sameBody`; **only then** `clearLocalPlannerData()`. A failure at
+  any step before the last leaves `localStorage` as it was and shows "The move
+  did not finish. Nothing was removed from this browser."
+- **A `PUT` names the version the dialog showed.** `uploadAndVerify` takes the
+  account snapshot `decideStart` was made on (`base`) and sends its
+  `updatedAt` as `baseUpdatedAt` (`null` for a key with no row). Another device
+  saving between the dialog and her click is therefore a `409`: the move stops,
+  nothing is overwritten and nothing is cleared, and she is told to reload to
+  see what her account holds now. (A first version asked the server for fresh
+  stamps just before the `PUT`s, which turned that change into a silent
+  overwrite; the review of batch 6.3 found it.) A `409` whose row already holds
+  **the body just sent** counts as saved (`reconcile`, the rule of the save
+  loop), which is what lets a retry after a half-finished move finish.
+- **A move that stops halfway can leave documents in her account.** The data
+  `PUT` may have gone through when the template `PUT` fails. This browser still
+  holds everything, so nothing is lost. Trying again in the same dialog
+  completes the move: the documents already there are the ones being sent, so
+  their `409` reconciles. If she closes the page instead, the next sign-in finds
+  both sides holding data that differs and asks her (`choose`); "Replace with
+  this browser's data" finishes the move.
+- **The upload is the repaired data** (owner decision, 2026-11-16), and the
+  dialog lists every repair: the loader's (`LoadResult.repairs`) and these two,
+  which close the gaps found in batch 6.1:
+  - a date that is not `YYYY-MM-DD` is **left out**, and named;
+  - a month key that is not `YYYY-MM` is left out, and named;
+  - U+0000 is **removed** from every string, and named; a group whose name is
+    empty after that is dropped, as the loader drops a group with no name.
+
+  A backup file downloaded from the dialog is made from the data **before** the
+  move's own repairs, so a value the move would leave out is still in the file.
+
+- **`clearLocalPlannerData(keep)` removes exactly:** the three data keys;
+  `groupLessonPlannerLastBackup`; and every `.pre-import.<epoch>` and
+  `.pre-v<N>.<epoch>` and `.corrupt.backup` copy of a data key. **Not**
+  removed: a document named in `keep` (a value that could not be read) with its
+  earlier `.pre-import.*` and `.pre-v*.*` copies, the keys of other owners
+  (Neon Auth's session), and keys that only start the same way. It is the only
+  clean-up, and DEF-030's leftover copies go with it.
+- **It runs only through `clearIfUnchanged`** (review of batch 6.3, M5): the
+  browser is read again right before the clean-up, and if it no longer holds
+  what the dialog showed (a second tab added a group, say) **nothing is
+  cleared**. The page then says why. This covers the move, "Keep my account's
+  data" and `clear-local`.
+- **"Keep my account's data" is a two-step choice** (owner decision,
+  2026-11-29, "Confirm + backup first"). It is not the first button and does not
+  take the focus: the first button, and the one with the focus, is **Download a
+  backup of this browser's data**, so an Enter pressed as the dialog opens
+  deletes nothing. Choosing Keep opens a confirmation that says "This browser's
+  copy of your planner will be deleted"; its default action is **Download a
+  backup first**, and the copy is deleted only after a second, explicit
+  confirm. **Back** returns to the choice.
+- **"Replace with this browser's data" has no confirmation** (owner decision,
+  2026-11-30). Its safety net is the server's `document_versions` history, which
+  keeps the 50 previous bodies of each key, so the account's earlier version can
+  be recovered. The copy in this browser is removed only after the read-back
+  matched, and the account's counts on screen are read again after a Replace that
+  stopped halfway.
+- **The Keep confirmation announces its warning** (review, accessibility): the
+  dialog's `aria-describedby` names the paragraph "This browser's copy of your
+  planner will be deleted", so a screen reader reads it after the dialog's name.
+- **Keep waits for the re-read of her account** (round 4). After a Replace that
+  stopped halfway, the dialog reads her account again. Until the answer comes the
+  account's line says "checking your account…" and **Keep my account's data is
+  disabled**. If the read fails, no count is shown: the line says "Your account
+  could not be checked just now", and the Keep confirmation says so and shows no
+  count for the account. The backup of the account's data is offered only while
+  the account's counts are known.
+- **Not now** (owner decision, 2026-11-29) is in both cases and is the way out
+  of a move that keeps failing (a `413`, a character `jsonb` refuses). Her
+  account opens as it is, this browser keeps everything, and the next sign-in
+  asks again. The error stays on screen while the move has failed. **Her account
+  is read again before it opens** (Not now and Keep alike): a move that stopped
+  halfway has already written rows to it, and the snapshot from the start would
+  show her an account that is not there and make her next save a `409`.
+- **A clean-up that did not run is shown to her.** After a verified upload the
+  account holds her planner, so the move counts. The page then says why a copy
+  is still here (the browser refused to remove it, or it changed since). The
+  next sign-in sees the same data on both sides and removes it (`clear-local`),
+  or asks if it differs.
+- **An empty browser keeps its empty keys.** With nothing to move, `use-server`
+  leaves `[]` and the settings key where they are. They hold no planner data,
+  and the settings key may hold a default currency she chose.
+- **The sign-in screen** is shown when she is signed out, sign-in is available
+  and this browser holds no planner data. Signed out with data: local mode, as
+  before. The GitHub Pages build has no auth URL and never reaches any of this.
+- **Remote-mode import and undo:** the confirmation says "This replaces the
+  planner in your account". The undo keeps the previous planner **in memory**
+  for the page's life, and works on an empty planner (DEF-029). No
+  `.pre-import.*` copy is written (DEF-030).
 
 ## The three keys (do not rename, do not reshape)
 

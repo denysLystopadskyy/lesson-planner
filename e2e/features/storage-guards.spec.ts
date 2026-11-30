@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { plannerState } from "../ui/support/planner-state";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { APP_STORAGE_PREFIX } from "../ui/support/environment";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
@@ -187,7 +188,17 @@ const refuseWritesTo = async (page: Page, key: string): Promise<void> => {
  * Partition 3: the value cannot be written — DEF-022.
  * ------------------------------------------------------------------------- */
 
-const writable = configureTest({});
+/**
+ * Local mode needs data in the browser: with none, a signed-out visitor sees
+ * the sign-in screen (batch 6.3). A stored template is data, and it does not
+ * touch the groups key whose writes this spec refuses.
+ */
+const writable = configureTest({
+  plannerState: plannerState({
+    groups: [],
+    template: "Lessons in {{month}}: {{lessons}}",
+  }),
+});
 
 writable.describe("Storage guards — a write the browser refuses", () => {
   writable(

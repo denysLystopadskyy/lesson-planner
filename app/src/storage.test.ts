@@ -6,12 +6,15 @@ import { formatCurrency } from "./format";
 import { STORAGE_KEYS } from "./storage-keys";
 import {
   CORRUPT_BACKUP_SUFFIX,
+  clearLocalPlannerData,
   clearStoredData,
   currencyOf,
   lessonCountOf,
   loadGroups,
   loadSettings,
+  listCorruptCopies,
   loadTemplate,
+  readLocalSnapshot,
   requestPersistentStorage,
   saveGroups,
   saveSettings,
@@ -798,5 +801,192 @@ describe("Asking the browser to keep the data", () => {
         await expect(requestPersistentStorage()).resolves.toBe(false);
       },
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Batch 6.3 — the clean-up after the move (C2) and the snapshot the gate reads
+// ---------------------------------------------------------------------------
+
+/** Every key the fake holds, in insertion order. */
+const heldKeys = (): string[] => [...store.keys()];
+
+describe("C2 clearLocalPlannerData — equivalence partitioning on the key", () => {
+  const seed = (...keys: string[]) => {
+    for (const key of keys) store.set(key, "x");
+  };
+
+  it("removes the three data keys", () => {
+    seed(STORAGE_KEYS.data, STORAGE_KEYS.settings, STORAGE_KEYS.template);
+    expect(clearLocalPlannerData()).toEqual({ ok: true });
+    expect(heldKeys()).toEqual([]);
+  });
+
+  it("removes the last-backup key", () => {
+    seed(STORAGE_KEYS.lastBackup);
+    clearLocalPlannerData();
+    expect(heldKeys()).toEqual([]);
+  });
+
+  it("removes every .pre-import.* copy of each data key", () => {
+    seed(
+      `${STORAGE_KEYS.data}.pre-import.1731000`,
+      `${STORAGE_KEYS.settings}.pre-import.1731000`,
+      `${STORAGE_KEYS.template}.pre-import.1731000`,
+      `${STORAGE_KEYS.data}.pre-import.1732000`,
+    );
+    clearLocalPlannerData();
+    expect(heldKeys()).toEqual([]);
+  });
+
+  it("removes every .pre-v*.* copy of each data key (DEF-030's shape)", () => {
+    seed(
+      `${STORAGE_KEYS.data}.pre-v1.1731000`,
+      `${STORAGE_KEYS.settings}.pre-v12.1731000`,
+      `${STORAGE_KEYS.template}.pre-v1.1731000`,
+    );
+    clearLocalPlannerData();
+    expect(heldKeys()).toEqual([]);
+  });
+
+  it("removes every .corrupt.backup copy (owner, 2026-11-30)", () => {
+    seed(
+      `${STORAGE_KEYS.data}${CORRUPT_BACKUP_SUFFIX}`,
+      `${STORAGE_KEYS.settings}${CORRUPT_BACKUP_SUFFIX}`,
+    );
+    clearLocalPlannerData();
+    expect(heldKeys()).toEqual([]);
+  });
+
+  it("keeps a key it was told could not be read, and that key's own earlier copies, but not its .corrupt.backup copy", () => {
+    seed(
+      STORAGE_KEYS.data,
+      STORAGE_KEYS.settings,
+      `${STORAGE_KEYS.settings}.pre-import.1731000`,
+      `${STORAGE_KEYS.settings}${CORRUPT_BACKUP_SUFFIX}`,
+      STORAGE_KEYS.template,
+    );
+    clearLocalPlannerData(["settings"]);
+    expect(heldKeys()).toEqual([
+      STORAGE_KEYS.settings,
+      `${STORAGE_KEYS.settings}.pre-import.1731000`,
+    ]);
+  });
+
+  it("keeps a foreign key, such as Neon Auth's", () => {
+    seed(
+      STORAGE_KEYS.data,
+      "neon-auth.session",
+      "better-auth.session_token",
+      "theme",
+    );
+    clearLocalPlannerData();
+    expect(heldKeys()).toEqual([
+      "neon-auth.session",
+      "better-auth.session_token",
+      "theme",
+    ]);
+  });
+
+  it("keeps a key that only looks like a planner key", () => {
+    // Same start or same end, but not a copy the planner made.
+    const lookalikes = [
+      `${STORAGE_KEYS.data}Extra`,
+      `${STORAGE_KEYS.data}.notes`,
+      `other.${STORAGE_KEYS.data}`,
+    ];
+    seed(...lookalikes);
+    clearLocalPlannerData();
+    expect(heldKeys()).toEqual(lookalikes);
+  });
+
+  it("handles a build with a storage prefix: its keys go, the unprefixed ones are another owner's", () => {
+    // `STORAGE_KEYS` carries the build's prefix (empty in production). A key
+    // under a different prefix is not this build's.
+    seed(STORAGE_KEYS.data, `staging:${STORAGE_KEYS.data}`);
+    clearLocalPlannerData();
+    expect(heldKeys()).toEqual([`staging:${STORAGE_KEYS.data}`]);
+  });
+
+  it("is a clean no-op on an empty origin", () => {
+    expect(clearLocalPlannerData()).toEqual({ ok: true });
+  });
+
+  it("reports a refusal as a value and does not throw", () => {
+    seed(STORAGE_KEYS.data);
+    const fake = createFakeStorage();
+    fake.removeItem = () => {
+      throw new Error("storage is locked");
+    };
+    globalThis.localStorage = fake;
+    const result = clearLocalPlannerData();
+    expect(refusalOf(result)).toContain("storage is locked");
+  });
+});
+
+describe("listCorruptCopies — equivalence partitioning on the key", () => {
+  it("none → none", () => {
+    store.set(STORAGE_KEYS.data, "[]");
+    expect(listCorruptCopies()).toEqual([]);
+  });
+
+  it("one per document that has a copy, in the order data, settings, template", () => {
+    store.set(`${STORAGE_KEYS.template}${CORRUPT_BACKUP_SUFFIX}`, "x");
+    store.set(`${STORAGE_KEYS.data}${CORRUPT_BACKUP_SUFFIX}`, "{");
+    expect(listCorruptCopies()).toEqual(["data", "template"]);
+  });
+
+  it("a foreign key that only ends the same way is not a copy", () => {
+    store.set(`other.corrupt.backup`, "x");
+    store.set(`other.${STORAGE_KEYS.data}${CORRUPT_BACKUP_SUFFIX}`, "x");
+    expect(listCorruptCopies()).toEqual([]);
+  });
+});
+
+describe("readLocalSnapshot — decision table on groups × template", () => {
+  it("nothing stored → empty", () => {
+    const snapshot = readLocalSnapshot();
+    expect(snapshot.isEmpty).toBe(true);
+  });
+
+  it("an empty list of groups and default settings → still empty", () => {
+    store.set(STORAGE_KEYS.data, "[]");
+    store.set(STORAGE_KEYS.settings, '{"defaultCurrency":"UAH"}');
+    expect(readLocalSnapshot().isEmpty).toBe(true);
+  });
+
+  it("one group → not empty", () => {
+    saveGroups([anna]);
+    const snapshot = readLocalSnapshot();
+    expect(snapshot.isEmpty).toBe(false);
+    expect(unwrap(snapshot.groups)).toEqual([anna]);
+  });
+
+  it("a template and no groups → not empty", () => {
+    saveTemplate("Hi");
+    const snapshot = readLocalSnapshot();
+    expect(snapshot.isEmpty).toBe(false);
+    expect(snapshot.template).toBe("Hi");
+  });
+
+  it("an empty-string template is a stored template → not empty", () => {
+    saveTemplate("");
+    expect(readLocalSnapshot().isEmpty).toBe(false);
+  });
+
+  it("unreadable groups are never 'empty': they must not be cleared as if nothing were there", () => {
+    store.set(STORAGE_KEYS.data, "{not json");
+    const snapshot = readLocalSnapshot();
+    expect(snapshot.isEmpty).toBe(false);
+    expect(snapshot.groups.ok).toBe(false);
+  });
+
+  it("carries the loader's repairs, so the move can list them", () => {
+    store.set(
+      STORAGE_KEYS.data,
+      JSON.stringify([{ name: "Anna", price: "x", dates: [] }]),
+    );
+    const snapshot = readLocalSnapshot();
+    expect(snapshot.groups.ok && snapshot.groups.repairs?.length).toBe(1);
   });
 });
