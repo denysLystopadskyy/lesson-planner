@@ -1,5 +1,44 @@
 # Phase 6, server-first: her data moves from localStorage to Neon
 
+**12:41 (11-30).**
+
+- **The #96 review has started:** `session_01SiYygokTTQHQ4UwvmT1WKX` (opus high, read-only).
+- **Not done yet:** the session went back into plan mode before these two calls ran:
+  1. Delete the old check-in `trig_01MNY2k2dh5uQp8kbVj9p4Ho`.
+  2. Set the new check-in (`send_later`) for about 25 minutes ahead. It reads the review result. If the review is clean, it merges #96, checks `/api/health`, archives the 6.5 sessions, and asks the owner about drills C1 and C2 and the Neon user deletion. If the review finds blocking problems, it sends them to the 6.5 child.
+
+**12:30 (11-30).**
+
+- I merged the follow-ups into the 6.5 branch myself, as merge commit `76e6200`, then pushed.
+- Local checks after a fresh `npm ci`: format, lint, the 3 typechecks, check:pii all pass; 830/830 unit tests pass; `check-tdd-evidence` passes (Red `137f9c2`, `48c3e04`, `742a51d`).
+- CI on `76e6200` is green (`checks`, `tdd-evidence`).
+- The PR body now has the "Also included: 6.3 follow-ups" section. The child was told and stays idle.
+- **Do now:**
+  1. Start the #96 review: `claude-opus-5-5`, high effort, read-only. Scope is `main..76e6200`, focused on R6 plus the follow-ups.
+  2. Delete check-in `trig_01MNY2k2dh5uQp8kbVj9p4Ho`, because its job is done.
+  3. Set a new check-in about 25 minutes ahead for the review result.
+
+**12:18 (11-30).**
+
+- #96 is at head `39c6ff7`. CI is green (`checks`, `tdd-evidence`). It is unstable only because of the stale Vercel status.
+- Commits:
+  - Red `48c3e04` → Green `b054af4`: DELETE, the erase sequence and the account-view control.
+  - Red `742a51d` → Green `5c9e118`: a restore runbook, run as a test against PGlite.
+  - `f2b3273` (records), `39c6ff7`.
+- **The 6.5 child will not merge the follow-ups on a peer's word.** It wants the owner to say so in its own session. This is correct behaviour for an agent.
+- **Ruling:** I do the merge myself instead.
+  - Why: the owner decided it directly (11:05). A plain `git merge` of a reviewed-to-be branch is mechanical. It costs less than asking the owner to type into another session.
+  - Cost if wrong: one merge commit on the 6.5 branch, which can be reverted.
+
+**Do now:**
+
+1. In a scratch worktree, check out `claude/p6-05-recovery-erasure`. Run `git merge --no-edit origin/claude/p6-03-followups`.
+2. Run `npm ci` (if needed), format:check, lint, the 3 typechecks, `test:unit` and `check-tdd-evidence` against main.
+3. Push to `claude/p6-05-recovery-erasure`.
+4. Add the "Also included: 6.3 follow-ups" section to the PR body with `gh api -X PATCH`.
+5. Tell the child that it is done, so it stops waiting.
+6. After CI is green, review all of #96: `claude-opus-5-5`, high effort, R6 and the follow-up commits.
+
 **11:37 (11-30).**
 
 - Utilization: 0.45 (5-hour window), 0.49 (weekly).
