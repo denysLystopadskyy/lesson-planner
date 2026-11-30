@@ -151,13 +151,14 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md). Code: `app/src/migration.
   `migration.test.ts` C1). "Empty" means **no groups and no template**; the
   settings alone do not count.
 
-  | This browser         | Her account                            | Decision      | What happens                                                                         |
-  | -------------------- | -------------------------------------- | ------------- | ------------------------------------------------------------------------------------ |
-  | unreadable, or empty | any                                    | `use-server`  | her account opens; this browser is not touched                                       |
-  | holds data           | empty                                  | `upload`      | the move dialog                                                                      |
-  | holds data           | the same, nothing mended on the way in | `clear-local` | this browser's copy is removed (if it is unchanged since); her account opens         |
-  | holds data           | the same, but something was mended     | `choose`      | the move dialog, which names the repair: the stored original is not deleted silently |
-  | holds data           | different                              | `choose`      | the move dialog; she chooses                                                         |
+  | This browser                                   | Her account                            | Decision      | What happens                                                                                        |
+  | ---------------------------------------------- | -------------------------------------- | ------------- | --------------------------------------------------------------------------------------------------- |
+  | nothing stored, nothing unreadable             | any                                    | `use-server`  | her account opens; this browser is not touched                                                      |
+  | nothing readable to move, something unreadable | any                                    | `notify`      | **a notice** with the line about unreadable data and **Continue to my account**; nothing is cleared |
+  | holds data                                     | empty                                  | `upload`      | the move dialog                                                                                     |
+  | holds data                                     | the same, nothing mended on the way in | `clear-local` | this browser's copy is removed (if it is unchanged since); her account opens                        |
+  | holds data                                     | the same, but something was mended     | `choose`      | the move dialog, which names the repair: the stored original is not deleted silently                |
+  | holds data                                     | different                              | `choose`      | the move dialog; she chooses                                                                        |
 
   "The same" is `sameBody` (`remote-sync.ts`): the keys of every object are
   sorted, the order of an array is kept. It is the full text, **not** the
@@ -168,11 +169,25 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md). Code: `app/src/migration.
 - **A stored value that could not be read is never uploaded and its live key is
   never cleared** (review of batch 6.3, I2). The bytes in the key may be the
   only copy of what she lost.
-  - **Unreadable groups:** she is not asked, and nothing is cleared at all. Her
-    account opens, and this browser keeps the value and its copies.
+  - **Unreadable groups, nothing else readable:** she sees a notice with the
+    line below and **Continue to my account**, and nothing is cleared. This
+    browser keeps the value and its copy. She is shown the notice at every
+    sign-in while the value stays (owner decision (c), round 4: "Show a line"
+    whenever this browser holds planner data that cannot be read).
+  - **Unreadable groups, a readable template (or readable settings with a
+    template):** the readable data is **offered, never skipped silently**: the
+    move dialog (`upload` or `choose`) with the line. The groups key is skipped
+    (`skipped: ["data"]`): it is not sent, the account's groups are not changed,
+    and the key stays. The counts show "0 groups" for this browser; the line
+    adds that the account's groups are not changed by the move. If the account
+    already holds the same template, it still asks (`choose`) and does not
+    clear silently.
   - **Unreadable settings, readable groups:** the move goes ahead **without the
     settings**. They are not uploaded as the default currency in their place,
-    the account's settings are not touched, and the settings key stays.
+    the account's settings are not touched, and the settings key stays. If
+    everything else is equal to her account, it asks (`choose`) instead of
+    clearing silently. **Unreadable settings and nothing else stored:** the
+    notice.
   - **The `.corrupt.backup` copy** the app made of an unreadable value is a copy
     of the same bytes. It **is** removed with the rest of this browser's copy
     after the move (owner, 2026-11-30).
@@ -246,6 +261,13 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md). Code: `app/src/migration.
 - **The Keep confirmation announces its warning** (review, accessibility): the
   dialog's `aria-describedby` names the paragraph "This browser's copy of your
   planner will be deleted", so a screen reader reads it after the dialog's name.
+- **Keep waits for the re-read of her account** (round 4). After a Replace that
+  stopped halfway, the dialog reads her account again. Until the answer comes the
+  account's line says "checking your account…" and **Keep my account's data is
+  disabled**. If the read fails, no count is shown: the line says "Your account
+  could not be checked just now", and the Keep confirmation says so and shows no
+  count for the account. The backup of the account's data is offered only while
+  the account's counts are known.
 - **Not now** (owner decision, 2026-11-29) is in both cases and is the way out
   of a move that keeps failing (a `413`, a character `jsonb` refuses). Her
   account opens as it is, this browser keeps everything, and the next sign-in
