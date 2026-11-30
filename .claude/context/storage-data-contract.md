@@ -26,16 +26,20 @@ are marked **Superseded on 2026-11-15** and kept for the history.
 - **Remote mode writes no planner key to `localStorage`, ever.** An e2e check
   in batch 6.2 proves it.
 - **The move is one upload, read back and compared, then a clean-up.** The
-  client uploads what it finds in `localStorage`, reads it back and compares the
-  fingerprint (`fingerprintOf` in `app/src/backup.ts`). Only after they match,
-  it removes **every planner key on this origin**:
+  client uploads the data the app loaded, **after its repairs**, reads it back
+  and compares it as data (`sameBody`: the keys of every object sorted, the
+  order of an array kept), not as the 32-bit `fingerprintOf` of
+  `app/src/backup.ts`. Only after they match, it removes **every planner key on
+  this origin**:
   - the three data keys;
   - `groupLessonPlannerLastBackup`;
-  - every `.pre-import.*` and `.pre-v*.*` copy.
+  - every `.pre-import.*`, `.pre-v*.*` and `.corrupt.backup` copy.
 
-  **Changed on 2026-11-29 (review of batch 6.3):** a
-  `.corrupt.backup` copy is **never** removed, and neither is a key whose value
-  could not be read. Both may be the only copy of what she lost.
+  **Confirmed by the owner on 2026-11-30:** this list stands, `.corrupt.backup`
+  copies included. (Round 2 of the review of batch 6.3 had kept them; the owner
+  reversed that.) **One exception, kept from the review:** a key whose stored
+  value could not be read is **not** removed. The stored value may be the only
+  copy of what she lost; the move dialog says so (see "Built in batch 6.3").
 
   Keys that belong to other owners (Neon Auth's) stay. If any step fails, the
   local copy is left untouched and a message is shown (risk R8 in
@@ -161,16 +165,25 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md). Code: `app/src/migration.
   and a hash collision, however rare, is not zero. `fingerprintOf` stays the
   backup file's checksum.
 
-- **Unreadable local data is never uploaded and never cleared** (review of
-  batch 6.3, I2). The bytes (and their `.corrupt.backup` copy) are the only copy
-  of what she lost.
-  - **Unreadable groups:** she is not asked. Her account opens, and this
-    browser keeps the value and its copy.
+- **A stored value that could not be read is never uploaded and its live key is
+  never cleared** (review of batch 6.3, I2). The bytes in the key may be the
+  only copy of what she lost.
+  - **Unreadable groups:** she is not asked, and nothing is cleared at all. Her
+    account opens, and this browser keeps the value and its copies.
   - **Unreadable settings, readable groups:** the move goes ahead **without the
     settings**. They are not uploaded as the default currency in their place,
-    the account's settings are not touched, the settings key and its copies are
-    not cleared, and the dialog says so ("They stay in this browser").
-  - **`.corrupt.backup` copies** are never removed, whatever else is.
+    the account's settings are not touched, and the settings key stays.
+  - **The `.corrupt.backup` copy** the app made of an unreadable value is a copy
+    of the same bytes. It **is** removed with the rest of this browser's copy
+    after the move (owner, 2026-11-30).
+  - **The move dialog says so** (owner decision, 2026-11-30): "Data that could
+    not be read: settings. It is not moved. The stored value stays in this
+    browser as it is. The saved copy the app made of it (settings) is removed
+    with this browser's copy after the move. The backup file does not hold it."
+    The line is shown only when there is something unreadable. **The backup
+    file cannot hold it:** the backup format has three members, and the file
+    is made from data the app could read, so the line says so and the spec
+    downloads a backup and checks that the unreadable text is not in it.
 - **The order of the move is fixed in `moveLocalData`:** prepare the upload;
   `PUT` `data`, `settings` and `template`; `GET` them back; compare all three
   bodies with `sameBody`; **only then** `clearLocalPlannerData()`. A failure at
@@ -206,11 +219,11 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md). Code: `app/src/migration.
 
 - **`clearLocalPlannerData(keep)` removes exactly:** the three data keys;
   `groupLessonPlannerLastBackup`; and every `.pre-import.<epoch>` and
-  `.pre-v<N>.<epoch>` copy of a data key. **Not** removed: a `.corrupt.backup`
-  copy, a document named in `keep` (a value that could not be read) with its
-  copies, the keys of other owners (Neon Auth's session), and keys that only
-  start the same way. It is the only clean-up, and DEF-030's leftover copies go
-  with it.
+  `.pre-v<N>.<epoch>` and `.corrupt.backup` copy of a data key. **Not**
+  removed: a document named in `keep` (a value that could not be read) with its
+  earlier `.pre-import.*` and `.pre-v*.*` copies, the keys of other owners
+  (Neon Auth's session), and keys that only start the same way. It is the only
+  clean-up, and DEF-030's leftover copies go with it.
 - **It runs only through `clearIfUnchanged`** (review of batch 6.3, M5): the
   browser is read again right before the clean-up, and if it no longer holds
   what the dialog showed (a second tab added a group, say) **nothing is
@@ -224,6 +237,15 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md). Code: `app/src/migration.
   copy of your planner will be deleted"; its default action is **Download a
   backup first**, and the copy is deleted only after a second, explicit
   confirm. **Back** returns to the choice.
+- **"Replace with this browser's data" has no confirmation** (owner decision,
+  2026-11-30). Its safety net is the server's `document_versions` history, which
+  keeps the 50 previous bodies of each key, so the account's earlier version can
+  be recovered. The copy in this browser is removed only after the read-back
+  matched, and the account's counts on screen are read again after a Replace that
+  stopped halfway.
+- **The Keep confirmation announces its warning** (review, accessibility): the
+  dialog's `aria-describedby` names the paragraph "This browser's copy of your
+  planner will be deleted", so a screen reader reads it after the dialog's name.
 - **Not now** (owner decision, 2026-11-29) is in both cases and is the way out
   of a move that keeps failing (a `413`, a character `jsonb` refuses). Her
   account opens as it is, this browser keeps everything, and the next sign-in
