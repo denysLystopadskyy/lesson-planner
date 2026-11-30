@@ -250,16 +250,9 @@ export const prepareUpload = (
   return {
     data,
     // A key that could not be read is not sent as a default in its place
-    // (review of batch 6.3, I2): it is left where it is, and named.
-    repairs: [
-      ...loaderRepairsOf(local),
-      ...repairs,
-      ...(skipped.includes("settings")
-        ? [
-            "The stored settings could not be read, so they were not moved. They stay in this browser.",
-          ]
-        : []),
-    ],
+    // (review of batch 6.3, I2). It is named once, in the dialog's own line
+    // about data that could not be read, and not in this list.
+    repairs: [...loaderRepairsOf(local), ...repairs],
     skipped,
   };
 };

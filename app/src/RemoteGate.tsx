@@ -12,6 +12,7 @@ import {
   moveLocalData,
   prepareUpload,
   serverData,
+  unreadableKeys,
   type LocalSnapshot,
   type UploadPlan,
 } from "./migration";
@@ -19,7 +20,11 @@ import { MoveDataDialog } from "./MoveDataDialog";
 import { SignInScreen } from "./SignInScreen";
 import { startMode } from "./start-mode";
 import { StoreProvider } from "./StoreProvider";
-import { clearLocalPlannerData, readLocalSnapshot } from "./storage";
+import {
+  clearLocalPlannerData,
+  listCorruptCopies,
+  readLocalSnapshot,
+} from "./storage";
 
 /**
  * Chooses the persistence mode, loads the account before the first paint, and
@@ -272,10 +277,14 @@ const MoveGate = ({
   /** Open her account as it is now: read it again first. */
   onOpen: (notice?: string) => void;
 }) => {
-  const account = serverData(server);
+  // What her account holds, as the dialog shows it. A move that stops halfway
+  // has already written rows to it, so it is read again after a failure; the
+  // mode, which is decided once, is not (round 3, review minor 1).
+  const [shown, setShown] = useState(server);
+  const account = serverData(shown);
   const accountHasData =
-    account.groupLessonPlannerData.length > 0 ||
-    account.paymentTemplate !== null;
+    serverData(server).groupLessonPlannerData.length > 0 ||
+    serverData(server).paymentTemplate !== null;
   return (
     <MoveDataDialog
       mode={accountHasData ? "choose" : "upload"}
@@ -283,6 +292,10 @@ const MoveGate = ({
       localBackup={dataOf(local)}
       account={accountHasData ? account : null}
       repairs={plan?.repairs ?? []}
+      unreadable={{
+        live: unreadableKeys(local),
+        copies: listCorruptCopies(),
+      }}
       onMove={async () => {
         // Upload, read back, compare — and only then clear (`moveLocalData`).
         const result = await moveLocalData(
@@ -292,7 +305,14 @@ const MoveGate = ({
           clearLocalPlannerData,
           readLocalSnapshot,
         );
-        if (!result.ok) return result;
+        if (!result.ok) {
+          // Show what her account holds now, not what it held when the dialog
+          // opened. A failed read changes nothing on screen.
+          withToken(getAccessToken, fetchDocuments).then(setShown, () => {
+            // Nothing to show: the numbers above stay as they were.
+          });
+          return result;
+        }
         // A move that went through but could not clean up is still a move:
         // her account holds her planner. She is told why a copy is still here.
         onDone(result.documents, result.clearError);

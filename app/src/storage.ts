@@ -549,9 +549,20 @@ export const readLocalSnapshot = (): LocalSnapshot => {
   };
 };
 
-/** Which documents have a `.corrupt.backup` copy here (round 3: a stub). */
+/**
+ * Which documents have a `.corrupt.backup` copy here, in the order data,
+ * settings, template. The move dialog names them (round 3, owner decision of
+ * 2026-11-30): they are removed with this browser's copy after a move.
+ */
 export const listCorruptCopies = (): DocumentKey[] => {
-  throw new Error("not implemented");
+  try {
+    return DOCUMENT_STORAGE_KEYS.filter(
+      ([, name]) =>
+        localStorage.getItem(`${name}${CORRUPT_BACKUP_SUFFIX}`) !== null,
+    ).map(([document]) => document);
+  } catch {
+    return [];
+  }
 };
 
 /** The three documents and the storage key each one lives under. */
@@ -566,12 +577,13 @@ const DOCUMENT_STORAGE_KEYS: readonly [DocumentKey, string][] = [
  * to leave alone.
  *
  * It is the last-backup key, a data key, or a copy the planner made of one:
- * `.pre-import.<epoch>` and `.pre-v<N>.<epoch>`. **A `.corrupt.backup` copy is
- * never removed**: it is the only copy of a value the app could not read, and
- * the contract promises that nothing unreadable is cleared (review of batch
- * 6.3). A key of a document in `keep`, and its copies, stay for the same
- * reason. Anything else — another owner's key, or a key that only starts the
- * same way — is not ours to remove.
+ * `.pre-import.<epoch>`, `.pre-v<N>.<epoch>` and `.corrupt.backup`. **A key of a
+ * document in `keep`** — a value that could not be read — **and its earlier
+ * copies stay**: the stored value may be the only copy of what she lost
+ * (review of batch 6.3). Its `.corrupt.backup` copy does not: that is a copy of
+ * the same bytes, and the owner's list of 2026-11-15 removes it (confirmed on
+ * 2026-11-30). Anything else — another owner's key, or a key that only starts
+ * the same way — is not ours to remove.
  */
 const isRemovablePlannerKey = (
   key: string,
@@ -579,12 +591,14 @@ const isRemovablePlannerKey = (
 ): boolean => {
   if (key === STORAGE_KEYS.lastBackup) return true;
   return DOCUMENT_STORAGE_KEYS.some(([document, name]) => {
-    if (keep.includes(document)) return false;
-    if (key === name) return true;
     if (!key.startsWith(name)) return false;
     const rest = key.slice(name.length);
+    if (rest === CORRUPT_BACKUP_SUFFIX) return true;
+    if (keep.includes(document)) return false;
     return (
-      /^\.pre-import\.[^.]+$/.test(rest) || /^\.pre-v[^.]+\.[^.]+$/.test(rest)
+      rest === "" ||
+      /^\.pre-import\.[^.]+$/.test(rest) ||
+      /^\.pre-v[^.]+\.[^.]+$/.test(rest)
     );
   });
 };
@@ -595,11 +609,11 @@ const isRemovablePlannerKey = (
  *
  * - the three data keys;
  * - `groupLessonPlannerLastBackup`;
- * - every `.pre-import.*` and `.pre-v*.*` copy.
+ * - every `.pre-import.*`, `.pre-v*.*` and `.corrupt.backup` copy.
  *
- * **Never** removed: a `.corrupt.backup` copy, a document named in `keep` (a
- * value that could not be read) with its copies, and the keys of other owners —
- * Neon Auth keeps its session here. The keys are collected before any is
+ * **Never** removed: a document named in `keep` (a value that could not be
+ * read) with its earlier copies, and the keys of other owners — Neon Auth keeps
+ * its session here. The keys are collected before any is
  * removed, because removing while walking `localStorage` by index skips
  * entries. This also settles DEF-030 for a browser that moved: the
  * `.pre-import.*` copy of a "cleared" planner does not survive the move.

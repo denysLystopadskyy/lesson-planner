@@ -6,6 +6,7 @@ import {
   type BackupData,
 } from "./backup";
 import { Dialog } from "./Dialog";
+import type { DocumentKey } from "./documents-api";
 import { backupFilename, downloadFile } from "./download";
 
 /**
@@ -41,6 +42,12 @@ type Props = {
   account: BackupData | null;
   /** Every repair behind `local`, in plain words. */
   repairs: string[];
+  /**
+   * What this browser holds that could not be read: the stored values
+   * (`live`), which are not moved and not cleared, and the copies the app made
+   * of them (`copies`), which are removed after the move.
+   */
+  unreadable: { live: DocumentKey[]; copies: DocumentKey[] };
   /** Moving: send this browser's data (and clear it once it is confirmed). */
   onMove: () => Promise<{ ok: true } | { ok: false; error: string }>;
   /**
@@ -51,6 +58,15 @@ type Props = {
   /** Open her account as it is, and leave this browser alone. Asked again next time. */
   onNotNow: () => void;
 };
+
+const WHAT: Record<DocumentKey, string> = {
+  data: "groups",
+  settings: "settings",
+  template: "template",
+};
+
+const names = (keys: DocumentKey[]): string =>
+  keys.map((key) => WHAT[key]).join(", ");
 
 const saveBackup = (data: BackupData): void => {
   const now = new Date();
@@ -67,6 +83,7 @@ export const MoveDataDialog = ({
   localBackup,
   account,
   repairs,
+  unreadable,
   onMove,
   onKeepAccount,
   onNotNow,
@@ -94,11 +111,12 @@ export const MoveDataDialog = ({
       <Dialog
         id="moveDataModal"
         label="Delete this browser's copy?"
+        describedBy="keepWarning"
         onClose={() => undefined}
       >
         <div className="modal">
           <h3>Delete this browser&apos;s copy?</h3>
-          <p>
+          <p id="keepWarning">
             This browser&apos;s copy of your planner will be deleted:{" "}
             {countsLine(local)}. Your account&apos;s planner stays as it is (
             {account === null ? "" : countsLine(account)}).
@@ -167,6 +185,36 @@ export const MoveDataDialog = ({
             <li>Your account: {countsLine(account)}</li>
           )}
         </ul>
+        {(unreadable.live.length > 0 || unreadable.copies.length > 0) && (
+          <div className="storage-notice" id="unreadableNote">
+            <p>
+              <strong>
+                Data that could not be read:{" "}
+                {names(
+                  unreadable.live.length > 0
+                    ? unreadable.live
+                    : unreadable.copies,
+                )}
+                .
+              </strong>
+              {unreadable.live.length > 0 && (
+                <>
+                  {" "}
+                  It is not moved. The stored value stays in this browser as it
+                  is.
+                </>
+              )}
+              {unreadable.copies.length > 0 && (
+                <>
+                  {" "}
+                  The saved copy the app made of it ({names(unreadable.copies)})
+                  is removed with this browser&apos;s copy after the move.
+                </>
+              )}{" "}
+              The backup file does not hold it.
+            </p>
+          </div>
+        )}
         {repairs.length > 0 && (
           <div className="storage-notice">
             <p>
