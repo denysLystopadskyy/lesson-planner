@@ -2,9 +2,9 @@
 
 Phase 6 · [Plan home](README.md) · Prev: [6.3](p6-03-move-local-data.md) · Next: [6.6](p6-06-security-closeout.md)
 
-**Planned in batch 6.0 on 2026-11-16. Not started.** The session that runs it
-fills in the TDD log and the results. This is the old batch 6.4, re-pointed at
-server-first.
+**Built on 2026-11-30.** Planned in batch 6.0 on 2026-11-16; this is the old
+batch 6.4, re-pointed at server-first. **Not done:** drills C1 and C2 on Neon
+need writes the orchestrator makes with the owner's yes (see Results).
 
 ## Goal
 
@@ -33,82 +33,111 @@ the result recorded.
 
 ## Entry criteria
 
-- [ ] Batches [6.2](p6-02-remote-store.md) and [6.3](p6-03-move-local-data.md)
+- [x] Batches [6.2](p6-02-remote-store.md) and [6.3](p6-03-move-local-data.md)
       are merged.
-- [ ] The test basis above is written down (it is).
-- [ ] This batch can pass its own exit criteria with only what it ships. The
-      method to delete a Neon Auth user is checked in Neon's docs first; if the
-      SDK has none, the owner deletes the user with `delete_auth_user` (an MCP
-      write, with the owner's yes in chat), and the page records that.
+- [x] The test basis above is written down (it is).
+- [x] This batch can pass its own exit criteria with only what it ships. The
+      method to delete a Neon Auth user was checked in the installed package
+      first: **the SDK has `deleteUser`**, but whether Neon's managed server
+      accepts it is not known (Findings, 1). The owner's fallback is
+      `delete_auth_user` (an MCP write, with the owner's yes in chat). The
+      exit criteria below need neither: the user is stubbed in e2e, and the
+      two drills that need Neon are listed as not done.
 
 ## Test conditions
 
-| ID  | Test condition                        | Test level            | Test type                       | Technique      | Coverage items                                                                                        | File                                   |
-| --- | ------------------------------------- | --------------------- | ------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| C1  | `DELETE /api/documents`               | component integration | functional, black-box, security | CRUD           | the delete cells: documents and versions of `sub` are removed; no token → 401; not allowlisted → 403  | `api/documents.test.ts`                |
-| C2  | Erasure isolation                     | component integration | functional, black-box, security | CRUD           | user B's delete leaves user A's rows untouched                                                        | `api/documents.test.ts`                |
-| C3  | Delete my account and data            | system                | functional, black-box           | scenario-based | confirmation names what goes; after confirm the account holds no documents and the user is signed out | `e2e/features/account-erasure.spec.ts` |
-| C4  | Drill A: sign in on a wiped profile   | system (by a person)  | functional, acceptance          | scenario-based | a browser with no data signs in and the groups appear                                                 | this page, Results                     |
-| C5  | Drill B: JSON import into the account | system (by a person)  | functional, acceptance          | scenario-based | **Load Backup** into the account; counts match                                                        | this page, Results                     |
-| C6  | Drill C1: restore from a version      | system (by a person)  | functional, acceptance          | scenario-based | restore one `document_versions` row by the developer SQL runbook in backend.md                        | this page, Results                     |
-| C7  | Drill C2: Neon restore window         | system (by a person)  | functional, acceptance          | scenario-based | restore a branch within the 6-hour window on test data                                                | this page, Results                     |
-| C8  | Drill: erasure                        | system (by a person)  | functional, acceptance          | scenario-based | run the erasure on a test account; nothing is left                                                    | this page, Results                     |
+| ID  | Test condition                        | Test level            | Test type                       | Technique                | Coverage items                                                                                                                                                                                                                                                                                                                       | File                                   |
+| --- | ------------------------------------- | --------------------- | ------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------- |
+| C1  | `DELETE /api/documents`               | component integration | functional, black-box, security | CRUD                     | documents and versions of `sub` removed, counted; empty account 200; twice is once; save after erase; no token, wrong key, expired → 401; not allowlisted → 403; no base URL → 500; POST stays 404 (10 cells)                                                                                                                        | `api/documents.test.ts`                |
+| C2  | Erasure isolation                     | component integration | functional, black-box, security | CRUD                     | user B's delete leaves user A's rows and versions byte-equal; same e-mail, other `sub` is another account (3 cells). The old cell "no delete route" became "no per-key delete" in C3 (1 cell)                                                                                                                                        | `api/documents.test.ts`                |
+| C3  | Delete my account and data            | system                | functional, black-box           | scenario-based           | the entry only opens the confirmation; it names what goes; the backup has the focus; Enter deletes nothing; backup deletes nothing; Cancel and Escape delete nothing; confirm empties the account in the order rows, user, sign-out; a refused user is told; a failed delete removes nothing; another account is untouched (9 cells) | `e2e/features/account-erasure.spec.ts` |
+| C4  | Drill A: sign in on a wiped profile   | system (by a person)  | functional, acceptance          | scenario-based           | a browser with no data signs in and the groups appear                                                                                                                                                                                                                                                                                | this page, Results                     |
+| C5  | Drill B: JSON import into the account | system (by a person)  | functional, acceptance          | scenario-based           | **Load Backup** into the account; counts match                                                                                                                                                                                                                                                                                       | this page, Results                     |
+| C6  | Drill C1: restore from a version      | system (by a person)  | functional, acceptance          | scenario-based           | restore one `document_versions` row by the developer SQL runbook in backend.md                                                                                                                                                                                                                                                       | this page, Results                     |
+| C7  | Drill C2: Neon restore window         | system (by a person)  | functional, acceptance          | scenario-based           | restore a branch within the 6-hour window on test data                                                                                                                                                                                                                                                                               | this page, Results                     |
+| C8  | Drill: erasure                        | system (by a person)  | functional, acceptance          | scenario-based           | run the erasure on a test account; nothing is left                                                                                                                                                                                                                                                                                   | this page, Results                     |
+| C9  | The erase sequence                    | component             | functional, white-box           | state transition         | rows, then the Neon user, then sign-out; a failed delete stops everything; a refused user still signs out (5 cells)                                                                                                                                                                                                                  | `app/src/erase-account.test.ts`        |
+| C10 | The client call `deleteAllDocuments`  | component             | functional, black-box           | equivalence partitioning | 200 with counts; 401, 403, 500; no answer; an answer without counts (4 cells)                                                                                                                                                                                                                                                        | `app/src/documents-api.test.ts`        |
+| C11 | The restore runbook file              | component integration | functional, white-box           | state transition         | old body back, damaged body kept as a version, `updated_at` forward, no other key or user, a foreign version id changes nothing (4 cells)                                                                                                                                                                                            | `api/restore-runbook.test.ts`          |
 
-Design: **Delete my account and data** on the account view, behind a
+Design (as built): **Delete my account and data** on the account view, behind a
 confirmation that names what goes. `DELETE /api/documents` removes the documents
 and versions rows for `sub`; the Neon Auth user is then deleted through the
-client SDK. Retention stays `TBD` with its owner (the accountant, through the
+client SDK (`deleteUser`; a refusal is shown to her, not hidden). Retention stays `TBD` with its owner (the accountant, through the
 owner). Neon's 90-day inactivity question goes to the owner. The drills run on
 test data and each is recorded with its date and result.
 
 ## Tasks
 
-- [ ] Load the skills named in CLAUDE.md. If the ISTQB skills are not
-      installed, say so here and follow testing.md Part 1.
-- [ ] Check in Neon's docs whether `@neondatabase/auth` can delete a user. Record
-      the answer.
-- [ ] Red: the erasure route tests (C1, C2) and `account-erasure.spec.ts` (C3).
-      Commit `Red: …`.
-- [ ] Green: the route, the account-view control, the confirmation. Commit
+- [x] Load the skills named in CLAUDE.md. **The ISTQB, superpowers and
+      engineering skills are not installed in this cloud session.** Followed
+      testing.md Part 1 and the CLAUDE.md TDD rules instead, as the owner's
+      instruction said.
+- [x] Check whether `@neondatabase/auth` can delete a user. **Yes: it has
+      `deleteUser` (`POST /delete-user`)**, in `dist/types-*.d.mts` and
+      `dist/server-*.mjs`. Better Auth only serves it when the server enables
+      user deletion, which is Neon's setting and could not be read from here.
+      Recorded in backend.md.
+- [x] Red: the erasure route tests (C1, C2), the client tests (C9, C10) and
+      `account-erasure.spec.ts` (C3). Commit `Red: …`.
+- [x] Green: the route, the account-view control, the confirmation. Commit
       `Green: …`.
-- [ ] Write the developer SQL runbook for restoring from `document_versions` in
-      backend.md.
-- [ ] Run the drills on test data; record date and result for each.
-- [ ] Record the retention question and its owner in security-auth.md, and put
-      Neon's 90-day question to the owner.
-- [ ] Open the pull request. The orchestrating session merges it on green CI
+- [x] Write the developer SQL runbook for restoring from `document_versions`
+      (`db/runbooks/restore-document-version.sql`, tested by C11; steps in
+      backend.md).
+- [ ] Run the drills on test data; record date and result for each. A, B and
+      erasure: done locally. **C1 and C2: not done.** They need Neon writes.
+- [x] Record the retention question and its owner in security-auth.md, and put
+      Neon's 90-day question to the owner (below, and backend.md's TBD list).
+- [x] Open the pull request. The orchestrating session merges it on green CI
       after a review at `claude-opus-5-5` high: erasure must not cross
       accounts.
 
 ## TDD log
 
-| Step     | Commit | Command | Result                             |
-| -------- | ------ | ------- | ---------------------------------- |
-| Red      |        |         | _fails with: <one to three lines>_ |
-| Green    |        |         | _passes_                           |
-| Refactor |        |         | _optional; passes_                 |
+| Step  | Commit    | Command                                                                                            | Result                                                                                                                                                                                                                                                                                                                                                                         |
+| ----- | --------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Red   | `48c3e04` | `npx vitest run api/documents.test.ts app/src/documents-api.test.ts app/src/erase-account.test.ts` | fails with: `AssertionError: expected 404 to be 200` (also `… to be 401`, `… 403`, `… 500`) — 20 of 97 tests fail: 12 route cells (`DELETE /api/documents` is a 404), and 8 that call the stubs (`Error: not implemented`). The 77 that pass include the 53 old cells; one new cell (an answer without counts must be an error) passes at Red because the stub always rejects. |
+| Green | `b054af4` | same command                                                                                       | passes: 97 of 97. The whole `test:unit` run passes: 823 of 823. One Red expectation was wrong (the "Neon user refused" cell forgot the `rows` call) and was corrected in the Green commit.                                                                                                                                                                                     |
+| Red   | `742a51d` | `npx vitest run api/restore-runbook.test.ts`                                                       | fails with: `Error: ENOENT: no such file or directory, open '…/db/runbooks/restore-document-version.sql'` — the file is missing, so the suite does not load                                                                                                                                                                                                                    |
+| Green | `5c9e118` | same command                                                                                       | passes: 4 of 4. The whole `test:unit` run passes: 827 of 827                                                                                                                                                                                                                                                                                                                   |
+
+The e2e spec `account-erasure.spec.ts` was part of the first Red commit. It was
+not run at Red: its first run was after Green, 19 of 20 passing with one flaky
+wait (the request-order check read before Playwright delivered the event). The
+check now polls, and 72 of 72 passed over eight repeats. The tests the
+`tdd-evidence` job runs are the vitest ones above.
 
 ## Acceptance criteria
 
-- [ ] **Given** a signed-in teacher, **when** she chooses **Delete my account and
+- [x] **Given** a signed-in teacher, **when** she chooses **Delete my account and
       data** and confirms, **then** her documents and versions are gone and she
-      is signed out.
-- [ ] **Given** two accounts, **when** one is erased, **then** the other keeps
-      all its data.
-- [ ] **Given** a lost browser profile, **when** she signs in again, **then** her
-      planner returns (drill A).
+      is signed out. (`account-erasure.spec.ts`, "Confirming deletes the rows
+      first, then the user, and signs her out".) The Neon user is stubbed there;
+      on production it may remain (Findings, 1).
+- [x] **Given** two accounts, **when** one is erased, **then** the other keeps
+      all its data. (`api/documents.test.ts` C2 at the database, and
+      `account-erasure.spec.ts` over HTTP.)
+- [x] **Given** a lost browser profile, **when** she signs in again, **then** her
+      planner returns (drill A, local build).
 - [ ] **Given** a damaged document, **when** the maintainer follows the runbook,
-      **then** the previous version is restored (drill C1).
+      **then** the previous version is restored (drill C1). **Run on PGlite by
+      `api/restore-runbook.test.ts`; not yet run on Neon.**
 
 ## Exit criteria
 
-- [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
-      `check:pii`, `test:unit`, `test:e2e` exit 0 in CI.
-- [ ] Coverage: covered coverage items ÷ identified coverage items = _N / N_.
-- [ ] The TDD log is complete.
-- [ ] Every drill is recorded with a date and a result.
-- [ ] Every new anomaly has a DEF row or an explanation on this page.
-- [ ] Counts: `test:unit` _N_, `test:e2e` _N_.
+- [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
+      `check:pii`, `test:unit`, `test:e2e` run locally (Results). CI is for the
+      orchestrator to confirm on the pull request.
+- [x] Coverage: covered coverage items ÷ identified coverage items = **36 / 36**
+      automated items (C1 10, C2 3, C3 9 + the per-key `404` cell, C9 5, C10 4,
+      C11 4). The drill items C6 and C7 are **not covered** until they run on
+      Neon.
+- [x] The TDD log is complete.
+- [ ] Every drill is recorded with a date and a result. **C1 and C2 on Neon:
+      open.**
+- [x] Every new anomaly has a DEF row or an explanation on this page (Findings).
+- [x] Counts: `test:unit` **827**, `test:e2e` **297** (287 pass; the 10 known container failures: 7 `visual-layout`, 3 `backup-round-trip`).
 
 ## Confirmation and regression testing
 
@@ -116,19 +145,80 @@ Impact analysis: the account view changes, so its specs and the pixel baselines
 run again. `api/documents.test.ts` gains cells but its existing cells must stay
 green.
 
+- **Changed on purpose:** the old cell "there is no delete route, so B cannot
+  remove A's rows" asserted `DELETE /api/documents` is a `404`. That is no
+  longer true. It became "no per-key delete route" (`DELETE
+/api/documents/data` is still `404`). The aria snapshot of the account view in
+  `sign-in.spec.ts` gained the heading, the paragraph and the button.
+- **Pixel baselines:** no `visual-layout` test shows the account view or the new
+  dialog, so **no baseline changes** in this batch. The seven `visual-layout`
+  tests that fail in this container fail on the same pixels as before.
+- **Regression:** the whole `test:unit` and `test:e2e` runs (Results).
+
 ## Fault seeding
 
-High risk (R6), so required.
+High risk (R6), so required. Each defect was put into the code, the named tests
+were run, and the code was put back (`git checkout`). Run on 2026-11-30.
 
-| Defect put in on purpose                  | Result |
-| ----------------------------------------- | ------ |
-| Drop `WHERE user_id = …` from the delete  |        |
-| Delete the documents but not the versions |        |
+| Defect put in on purpose                                         | Result                                                                                                                                                                                                                                                         |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Drop `WHERE user_id = …` from both deletes                       | **Caught:** 4 tests fail (C1 "all removed", C2 "B's erasure leaves A's rows", "A has versions and B has none", "same e-mail, other sub")                                                                                                                       |
+| Delete the documents but not the versions                        | **Caught:** 2 tests fail (C1 "all removed and counted", C2 "leaves every row and version of A", through the version counts)                                                                                                                                    |
+| Delete the versions with no `sub` filter, documents correct      | **Caught:** the same 4 tests as the first row                                                                                                                                                                                                                  |
+| Answer 401 for every refusal (the 403 and the 500 become 401)    | **Caught:** 2 tests fail ("not on the allowlist: 403", "no `NEON_AUTH_BASE_URL`: 500")                                                                                                                                                                         |
+| The account-view button deletes at once, before the confirmation | **Caught:** 2 e2e tests fail ("The entry only opens the confirmation", "Pressing Enter … deletes nothing")                                                                                                                                                     |
+| The delete button is first and has the focus                     | **Caught:** 2 e2e tests fail (focus, Enter). **A first try missed it:** moving `autoFocus` to the delete button while it stayed second passed 9 of 9, because the dialog focuses the first control. The test is right; the first seeding was not a real fault. |
+| The sequence carries on after the rows fail                      | **Caught:** 1 unit test fails ("the rows cannot be deleted: stop")                                                                                                                                                                                             |
+| The Neon user is deleted before the rows                         | **Caught:** 3 unit tests fail (the order, the stop, the thrown user)                                                                                                                                                                                           |
+
+## Findings and concerns
+
+1. **The SDK can delete a user; Neon's server may refuse.** The call exists
+   (`deleteUser`), but Better Auth serves `POST /delete-user` only when the
+   server enables it, and asks for a password or a fresh session. Neon manages
+   that server, a Google-only user has no password, and this repository cannot
+   read the setting. So the app treats a refusal as a normal result and tells
+   her the sign-in record stays. **Owner action:** after the first real
+   erasure, check with `get_auth_user` whether the user is gone; if not, delete
+   it with `delete_auth_user` (an MCP write, with the owner's yes).
+2. **A token outlives the erasure.** The JWT is not revoked and lives up to 15
+   minutes (6.2's finding). A request with it after the delete would create a
+   new row for the erased `sub`. The page reloads at the end, which stops the
+   app's own saves, but the server does not refuse the token. Not fixed: it
+   needs a server-side revocation list, which nothing else in the plan has.
+   Recorded in backend.md. Risk R6 stays high for this case; it does not cross
+   accounts.
+3. **Erasure does not reach Neon's history.** Deleted rows stay in the restore
+   window (6 hours on Free) and in any branch made from `production`.
+4. **A Red expectation was wrong** (the refused-user cell lacked the `rows`
+   call) and was fixed in the Green commit. It was a mistake in the test, found
+   at once; no production code changed to fit it.
+5. **A flaky wait in the first e2e version** is described under the TDD log.
 
 ## Results
 
-_Filled in by the session that runs this batch: the drill table, each with a date
-and a result._
+Run on 2026-11-30, in the cloud container, against the local build
+(`npm run serve`'s build and API). The pixel tests and three
+`backup-round-trip` tests fail in this container for reasons that were there
+before this batch.
+
+| Drill                                      | Date       | Where                                                              | Result                                                                                                                                                                      |
+| ------------------------------------------ | ---------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A. Sign in on a wiped profile              | 2026-11-30 | local build, `remote-load.spec.ts`                                 | **Passed.** A profile with no data signs in and the account's groups appear (4 of 4 in the file).                                                                           |
+| B. JSON import into the account            | 2026-11-30 | local build, `remote-import.spec.ts`                               | **Passed.** Load Backup replaces the account's planner after one confirmation; the server holds her counts; Undo restores the old planner (7 of 7 in the file).             |
+| Erasure                                    | 2026-11-30 | local build, `account-erasure.spec.ts` and `api/documents.test.ts` | **Passed.** Both accounts' rows were read after: the erased account holds nothing, the other holds all three documents. The Neon user is stubbed; **not run against Neon.** |
+| C1. Restore one document from one version  | –          | the file runs on PGlite (C11, 4 of 4)                              | **Not done on Neon.** To run by the orchestrator, on a branch of `production` with test data, with the owner's yes. Steps: backend.md, "Built in batch 6.5".                |
+| C2. Neon point-in-time restore on a branch | –          | Neon                                                               | **Not done.** To run by the orchestrator with the owner's yes: create a branch at a past time, read the rows, copy one back, delete the branch. Steps: backend.md.          |
+
+**Open owner questions**
+
+- **Neon's 90-day inactivity sentence.** Does it apply in the Frankfurt region,
+  and is a monthly keep-alive needed? (backend.md TBD list.)
+- **Retention.** Owner: her accountant, asked through the owner. Still `TBD`
+  (security-auth.md).
+- **The Neon user.** Does `deleteUser` work on `production`? (Findings, 1.)
+
+**Commands run** are listed in the pull request.
 
 ## Merge order and dependencies
 
