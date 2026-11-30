@@ -55,6 +55,12 @@ import { clearLocalPlannerData, readLocalSnapshot } from "./storage";
 type Committed =
   | { kind: "loading" }
   | { kind: "failed"; message: string }
+  /**
+   * She chose Not now, or Keep: her account is read **again** before it opens.
+   * The snapshot from the start is stale when a move stopped halfway, because
+   * the `PUT`s that went through left rows behind.
+   */
+  | { kind: "opening"; notice?: string }
   | { kind: "moving"; server: ServerDocuments; local: LocalSnapshot }
   | {
       kind: "remote";
@@ -129,6 +135,34 @@ export const RemoteGate = ({ children }: { children: ReactNode }) => {
     };
   }, [committed?.kind]);
 
+  useEffect(() => {
+    if (committed?.kind !== "opening") return;
+    const { notice } = committed;
+    let current = true;
+    withToken(getAccessToken, fetchDocuments).then(
+      (initial) => {
+        if (current) {
+          setCommitted({
+            kind: "remote",
+            initial,
+            ...(notice === undefined ? {} : { notice }),
+          });
+        }
+      },
+      (error: unknown) => {
+        if (current) {
+          setCommitted({
+            kind: "failed",
+            message: error instanceof Error ? error.message : String(error),
+          });
+        }
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [committed]);
+
   if (committed === null) {
     switch (mode) {
       case "local":
@@ -181,6 +215,12 @@ export const RemoteGate = ({ children }: { children: ReactNode }) => {
               ...(notice === undefined ? {} : { notice }),
             });
           }}
+          onOpen={(notice) => {
+            setCommitted({
+              kind: "opening",
+              ...(notice === undefined ? {} : { notice }),
+            });
+          }}
         />
       );
     }
@@ -205,6 +245,7 @@ export const RemoteGate = ({ children }: { children: ReactNode }) => {
         </main>
       );
     case "loading":
+    case "opening":
       return <Loading />;
   }
 };
@@ -221,11 +262,15 @@ const MoveGate = ({
   server,
   plan,
   onDone,
+  onOpen,
 }: {
   local: LocalSnapshot;
   server: ServerDocuments;
   plan: UploadPlan | null;
+  /** The move went through: open the documents it read back. */
   onDone: (initial: ServerDocuments, notice?: string) => void;
+  /** Open her account as it is now: read it again first. */
+  onOpen: (notice?: string) => void;
 }) => {
   const account = serverData(server);
   const accountHasData =
@@ -262,11 +307,12 @@ const MoveGate = ({
           readLocalSnapshot,
           clearLocalPlannerData,
         );
-        onDone(server, cleared.cleared ? undefined : cleared.reason);
+        onOpen(cleared.cleared ? undefined : cleared.reason);
       }}
       onNotNow={() => {
-        // Nothing is removed. The next sign-in asks again.
-        onDone(server);
+        // Nothing is removed. The next sign-in asks again. Her account is read
+        // again, because a move that stopped halfway has written rows to it.
+        onOpen();
       }}
     />
   );
