@@ -1,5 +1,60 @@
 # Phase 6, server-first: her data moves from localStorage to Neon
 
+## ▶ RESUME HERE (state frozen 2026-11-30 14:10 UTC; next launch after the weekly reset, Sun 2026-12-06 01:00 UTC)
+
+**Launch a fresh orchestrator session.** Do not resume the old one. Its context is about 600k tokens, so the first turn after the cache expires is costly. Its server-side permission mode is also stuck at `plan`, so it cannot start children in auto mode.
+
+**Settings for the new session:**
+
+- **Environment:** `lesson-planner` (`env_019899jD8Q8mMcETNdbmRqyT`).
+- **Mode:** Auto, before you send the first message.
+- **Model:** `claude-opus-5-5` at medium effort. The orchestrator only reads reports, merges and dispatches.
+
+**State:**
+
+| Item                                               | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main`                                             | `666e46e`. 6.0, 6.1, 6.2, 6.4, 6.3, DEF-031 and the records PRs #93 and #95 are merged. Production `/api/health` reports `666e46e`, `db: ok`, `auth: ready`.                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| **PR #96**, branch `claude/p6-05-recovery-erasure` | Batch 6.5 (erasure, restore runbook) plus the 6.3 follow-ups, merged in at `76e6200`. The Opus review passed on spec and R6 holds, but it asked for changes: 1 Important item (record only: `39c6ff7` behaviour change missing from the TDD log) and 7 Minor items (`signOut` ignores `{error}`, restore-runbook asserts the version count, the e2e "stays signed in" assert, `role=status` announce, a note on leftover browser data, 2 stale comments). The 6.5 child `session_01SiYygniBFoBpsxRbqDX5Fh` was doing this fix round at 14:07, writing `docs/handoff/p6-05…`. |
+| Open owner decisions                               | (1) Run drills **C1** (restore a document from `document_versions`) and **C2** (Neon point-in-time restore on a branch). Both are Neon writes and need a yes in chat. (2) How the Neon Auth user is deleted on erasure: the 6.5 page records whether a client method exists, or whether the owner uses `delete_auth_user`.                                                                                                                                                                                                                                                   |
+| Left after 6.5                                     | **6.6**, the security check and close-out (sonnet high + opus advisor; reviewer opus high). Then **4.3**, the cutover with the owner and the teacher. Then **4.4**, retiring Pages. T.4–T.9 may run in parallel.                                                                                                                                                                                                                                                                                                                                                             |
+| Known items                                        | DEF candidate: a11y contrast of 4.35:1, local only (recorded in #95). ISTQB plugins exist only on the Mac; cloud children use testing.md Part 1.                                                                                                                                                                                                                                                                                                                                                                                                                             |
+
+**First steps for the new orchestrator:**
+
+1. Read this section and CLAUDE.md.
+2. Check PR #96: its head SHA, the commits after `76e6200`, and CI. Read the 6.5 child's last result with `list_events` (kinds `result`) if the session still exists.
+3. If the fix round is pushed and CI is green, run a scoped re-review (opus medium) of the commits after `76e6200`. Merge on Spec ✅ with no Critical or Important findings. Then check `/api/health`. If the fix round is not finished, start a fresh sonnet-medium child on the same branch with the 8 items above.
+4. Ask the owner about C1 and C2 and the Neon user step (AskUserQuestion).
+5. Start 6.6.
+
+**Rules that carry over:**
+
+- **Limits:** start work below 0.80 of the 5-hour window and stop at 0.90. Read the utilization from `rate_limit_event`.
+- **Models:** sonnet with an opus advisor (consulted once) implements; opus reviews; haiku writes docs.
+- **Merging:** merge only on green CI and a clean review, using a squash with an explicit `sha`. Never use auto-merge.
+- **The ledger:** this file, copied to the repo on `claude/practical-dijkstra-jq0hmt` and pushed after each milestone.
+- **Children:** create them with `permission_mode: auto`.
+
+**Ready-to-paste launch prompt:**
+
+> Resume Phase 6 orchestration for lesson-planner. Read `docs/superpowers/plans/2026-11-15-phase-6-server-first.md` on branch `claude/practical-dijkstra-jq0hmt`, section "RESUME HERE", and follow its "First steps". Work in auto mode within the limit rules there. Use the cheapest suitable model per child, with opus as advisor or reviewer only. Ask me before any Neon or Vercel write.
+
+**Wrap-up now (14:10, before the 14:20 reset of the 5-hour window):**
+
+1. Message the 6.5 child: finish and push the current fix round, then stop. Start nothing new, and leave a short handoff in its PR body.
+2. Delete check-in `trig_019V14fmTacR3va5mZv3jZhA`, so nothing fires into this session.
+3. Unsubscribe from #96, so GitHub events do not wake this large session.
+4. Copy this file to the repo and push. Update MEMORY.md.
+
+**13:54 (11-30).**
+
+- The 6.5 child replied "I'll pull 76e6200 first and work test-first", then ended its turn and did nothing.
+- #96 is still at `76e6200`, with CI green.
+- **Do now:**
+  - `send_message`: start now, and do the whole fix round in this turn.
+  - Re-arm the check-in for 35 minutes.
+
 **13:17 (11-30).** Utilization: 5-hour 0.61; weekly 0.52 (`allowed_warning`).
 
 **#96 review** (`…okTTQHQ4UwvmT1WKX`, opus high, $1.86): **Spec ✅, Quality: changes needed.**
