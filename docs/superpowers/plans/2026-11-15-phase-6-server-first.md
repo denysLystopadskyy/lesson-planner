@@ -1,5 +1,42 @@
 # Phase 6, server-first: her data moves from localStorage to Neon
 
+**Ledger, 11-30.**
+
+- **#95 (records) MERGED** as `982f882`, docs only. I read the diff first.
+- The fix list I1–I4 and M5–M11, with the owner's decisions, has been **sent** to the 6.3 child (`…nTYw14s5mgtvLkwu1`). It merges `main` first.
+- **Still to do:**
+  1. Archive the docs child `…ocG5ajqCJr61rucEt` and the #94 reviewer `…oj2d5Y75Z2LYDr8EE`. The earlier archive calls did not run.
+  2. Save the ledger and push.
+  3. Set a check-in about 45 minutes ahead: the 6.3 child's report → a scoped re-review by `claude-opus-5-5` at high effort → merge #94 → 6.5.
+
+**21:32 (11-29).** Utilization 0.58; weekly 0.30 (`allowed_warning`).
+
+- **#94 review** (`…oj2d5Y75Z2LYDr8EE`, opus xhigh, $3.24): **Spec ✅, Quality: changes needed.**
+  - **Confirmed safe:** no path clears local data before every key is PUT, read back and matched. Partial PUT, a 409 midway, an expired token, a closed tab and `jsonb` key order were all checked. The `startMode` table covers all 16 combinations. The Red commits are real. Fault seeds F1 and F2 were re-run. "No pixel baseline changes" is true.
+  - **Important I1:** "Keep my account's data" is the first, focused button, so one Enter deletes the browser copy (`MoveDataDialog.tsx:156`, `RemoteGate.tsx:224`).
+  - **Important I2:** the move deletes the `.corrupt.backup` copies (`storage.ts:565`). This contradicts the contract ("unreadable local data is never cleared"). Unreadable settings are uploaded as the default currency and then cleared (`migration.ts:61`).
+  - **Important I3:** upload mode has no way out if the move keeps failing, for example a 413 or a lone surrogate (`MoveDataDialog.tsx:135`).
+  - **Important I4:** undo after "Use the saved version" overwrites newer server data without a conflict (`App.tsx:317`, `StoreProvider.tsx:369`).
+  - **Minor:**
+    - M5: re-read local data before the clean-up (a second tab);
+    - M6: show `clearError`;
+    - M7: `clear-local` drops repairs silently;
+    - M8: five `describe` titles lack a technique;
+    - M9: weak cells (one date changed, the template back to null, a settings-only diff);
+    - M10: local-mode coverage lost in the name and price boundary specs (seed a template to keep local mode);
+    - M11: records (run-together DEF-029/030 text, a baseline task still open, "Clear All in remote mode" not recorded).
+- **Owner decisions (2026-11-29):**
+  - **I1:** "Confirm + backup first". The button is no longer first or focused. A confirmation says the browser copy will be deleted, with "Download a backup first" as the default action.
+  - **I3:** "Not now". She can close the dialog and work in her account with the server data. The browser copy stays, and a later sign-in asks again.
+- **PR #95 (docs):** green on `4185861`. It changes only agentic-setup.md, def-registry.md, p6-01 and p6-02 (docs only). Merge it after a quick look at the diff.
+
+**Do now:**
+
+1. Squash-merge #95 at `4185861`.
+2. `send_message` to the 6.3 child (warm): fix I1–I4 test-first with the owner decisions, then M5–M11. For I2: never clear `.corrupt.backup` copies or unreadable keys; do not upload unreadable settings as defaults; record the change in storage-data-contract.md if needed. For I4: clear the undo memory when a conflict is resolved, or make undo PUT with the current server stamp so a conflict appears. Fault-seeding rows, push, report. Advisor once.
+3. Scoped re-review (opus high) → merge #94.
+4. Archive the docs child and the #94 reviewer.
+
 **20:44.** Utilization 0.43. Weekly is 0.28, and the weekly flag reads `allowed_warning`.
 
 - **#92 (DEF-031) MERGED** as `7cc465b`. I unsubscribed from it and archived its child and its re-review.
