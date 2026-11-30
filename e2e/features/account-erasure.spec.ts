@@ -193,7 +193,9 @@ signedIn.describe("C3 Delete my account and data — scenario-based", () => {
       await expect(dialog(page)).toContainText("deleted");
       await expect(dialog(page)).not.toContainText("sign-in record could not");
       expect(await readServer(request, sessionToken)).toEqual(empty);
-      expect(order).toEqual(["rows", "user", "sign-out"]);
+      // The request events can arrive a moment after the dialog, so the order
+      // is polled; it is never re-sorted, so a wrong order still fails.
+      await expect.poll(() => order).toEqual(["rows", "user", "sign-out"]);
 
       await dialog(page).getByRole("button", { name: "Close" }).click();
       await expect(page.getByTestId("sign-in-screen")).toBeVisible();

@@ -64,7 +64,7 @@ describe("eraseAccount — state transition", () => {
 
     const result = await eraseAccount(all);
 
-    expect(calls).toEqual(["signOut"]);
+    expect(calls).toEqual(["rows", "signOut"]);
     expect(result).toEqual({
       ok: true,
       authUserDeleted: false,

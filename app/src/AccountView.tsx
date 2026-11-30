@@ -16,10 +16,17 @@ import styles from "./AccountView.module.css";
 type Props = {
   email: string;
   onSignOut: () => void;
+  /** Opens the confirmation. Deleting happens only after it (batch 6.5). */
+  onDeleteAccount: () => void;
   onClose: () => void;
 };
 
-export const AccountView = ({ email, onSignOut, onClose }: Props) => (
+export const AccountView = ({
+  email,
+  onSignOut,
+  onDeleteAccount,
+  onClose,
+}: Props) => (
   <section className={cx(styles.account)} aria-labelledby="account-heading">
     <h2 id="account-heading">Account</h2>
 
@@ -50,5 +57,16 @@ export const AccountView = ({ email, onSignOut, onClose }: Props) => (
         Sign out
       </button>
     </div>
+
+    {/* Erasure (batch 6.5). This only opens the confirmation, which names
+        what goes; nothing is deleted from here. */}
+    <h3 className={cx(styles.dangerHeading)}>Delete your data</h3>
+    <p>
+      Deleting your account removes your planner, every earlier saved version of
+      it and your sign-in record. It cannot be undone.
+    </p>
+    <button type="button" className="danger" onClick={onDeleteAccount}>
+      Delete my account and data
+    </button>
   </section>
 );

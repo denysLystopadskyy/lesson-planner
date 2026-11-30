@@ -102,6 +102,41 @@ export const signOut = async (): Promise<void> => {
 };
 
 /**
+ * Ask Neon to delete the signed-in user (batch 6.5).
+ *
+ * `@neondatabase/auth` 0.5.0-beta has the call (`deleteUser`, Better Auth's
+ * `POST /delete-user`). Whether Neon's **managed** server accepts it is not
+ * something this repository can see: Better Auth refuses it unless the server
+ * enables user deletion, and a session that is not fresh may need a password,
+ * which a Google-only user does not have. So the answer is a value, never an
+ * exception: the caller has already deleted her data and tells her honestly
+ * when the user stays. The owner's fallback is the Neon MCP `delete_auth_user`.
+ */
+export const deleteAuthUser = async (): Promise<{
+  ok: boolean;
+  error?: string;
+}> => {
+  if (client === null) return { ok: false, error: "sign-in is not available" };
+  try {
+    const result = await client.deleteUser({});
+    if (result.error !== null) {
+      return {
+        ok: false,
+        error:
+          result.error.message ??
+          `the auth server answered ${String(result.error.status)}`,
+      };
+    }
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "the request failed",
+    };
+  }
+};
+
+/**
  * The current session, as a hook.
  *
  * Wrapped rather than re-exported so the rest of the app depends on this
