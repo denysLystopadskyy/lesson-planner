@@ -1,5 +1,15 @@
 # Phase 6, server-first: her data moves from localStorage to Neon
 
+**11:37 (11-30).**
+
+- Utilization: 0.45 (5-hour window), 0.49 (weekly).
+- The 6.5 child opened **PR #96** at head `39c6ff7` ($4.02 so far).
+- The 6.5 child is **blocked**. It asks to confirm the merge of `origin/claude/p6-03-followups` into its PR. It treats a peer message as unconfirmed, which is correct.
+- **Do now:**
+  1. Reply to the 6.5 child: this is the owner's own decision (AskUserQuestion, 11:05, "Fold into 6.5"); go ahead.
+  2. Subscribe to #96.
+  3. After it pushes and CI is green: review by `claude-opus-5-5`, high effort (R6: erasure must not cross accounts; plus the follow-up commits).
+
 **11:05 (11-30).**
 
 - The 6.3 follow-up child pushed `claude/p6-03-followups` and opened no PR; it says the owner told it not to.
