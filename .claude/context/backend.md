@@ -95,7 +95,9 @@ Batch [6.5](../../docs/plan/p6-05-recovery-erasure.md).
   has no password. Neon's Auth settings shown by `get_neon_auth_config` should
   be read before the first real use. The decision, owner-visible:
   - The app calls it **after** the rows are deleted, then signs out
-    (`app/src/erase-account.ts`). A refusal is a result, not an error: the dialog
+    (`app/src/erase-account.ts`). Only the answer "User deleted" counts as
+    deleted: Better Auth also answers success with "Verification email sent",
+    meaning nothing was deleted. A refusal is a result, not an error: the dialog
     says the sign-in record could not be deleted and that the owner removes it.
   - **The fallback is the owner's: the Neon MCP `delete_auth_user`**, an MCP
     write that needs the owner's yes in chat. Until the first real erasure shows
@@ -108,8 +110,9 @@ Batch [6.5](../../docs/plan/p6-05-recovery-erasure.md).
   sign-out. If the rows cannot be deleted, nothing else runs and the dialog says
   nothing was deleted. A token for the account stays valid for up to 15 minutes
   after the rows are gone (the JWT is not revoked); a `PUT` with it would create
-  a new, empty-based row. The page reloads after the erasure, which stops the
-  app's own saves, but the server does not refuse that token (open, `R6`).
+  a new, empty-based row. The page reloads only when she clicks Close, so a
+  pending save can run between the delete and the sign-out, and the server does
+  not refuse that token (open, `R6`).
 
 ### Drills
 

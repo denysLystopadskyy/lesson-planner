@@ -183,14 +183,21 @@ signedIn.describe("C3 Delete my account and data — scenario-based", () => {
         if (/\/delete-user/.test(r.url())) order.push("user");
         if (/\/sign-out/.test(r.url())) order.push("sign-out");
       });
-      await stubDeleteUser(page, { status: 200, body: { success: true } });
+      await stubDeleteUser(page, {
+        status: 200,
+        body: { success: true, message: "User deleted" },
+      });
       await openEntry(page).click();
 
       await dialog(page)
         .getByRole("button", { name: "Yes, delete my account and data" })
         .click();
 
-      await expect(dialog(page)).toContainText("deleted");
+      await expect(
+        dialog(page).getByRole("heading", {
+          name: "Your account and data are deleted",
+        }),
+      ).toBeVisible();
       await expect(dialog(page)).not.toContainText("sign-in record could not");
       expect(await readServer(request, sessionToken)).toEqual(empty);
       // The request events can arrive a moment after the dialog, so the order
@@ -226,12 +233,31 @@ signedIn.describe("C3 Delete my account and data — scenario-based", () => {
   );
 
   signedIn(
+    "When Neon only sends a verification e-mail, the user is NOT reported as deleted",
+    async ({ page, request, sessionToken }) => {
+      if (sessionToken === null) throw new Error("signed in without a token");
+      await stubDeleteUser(page, {
+        status: 200,
+        body: { success: true, message: "Verification email sent" },
+      });
+      await openEntry(page).click();
+
+      await dialog(page)
+        .getByRole("button", { name: "Yes, delete my account and data" })
+        .click();
+
+      await expect(dialog(page)).toContainText("could not be deleted");
+      expect(await readServer(request, sessionToken)).toEqual(empty);
+    },
+  );
+
+  signedIn(
     "When the server cannot delete, nothing is removed, she stays signed in, and the user is not touched",
     async ({ page, request, sessionToken }) => {
       if (sessionToken === null) throw new Error("signed in without a token");
       const userLog = await stubDeleteUser(page, {
         status: 200,
-        body: { success: true },
+        body: { success: true, message: "User deleted" },
       });
       await page.route("**/api/documents", async (route) => {
         if (route.request().method() === "DELETE") {
@@ -270,14 +296,21 @@ signedIn.describe("C3 Delete my account and data — scenario-based", () => {
       // Given a second account with its own planner on the same server,
       const otherToken = await mintToken(request);
       await seedServer(request, otherToken, planner());
-      await stubDeleteUser(page, { status: 200, body: { success: true } });
+      await stubDeleteUser(page, {
+        status: 200,
+        body: { success: true, message: "User deleted" },
+      });
       await openEntry(page).click();
 
       // When the first account is erased,
       await dialog(page)
         .getByRole("button", { name: "Yes, delete my account and data" })
         .click();
-      await expect(dialog(page)).toContainText("deleted");
+      await expect(
+        dialog(page).getByRole("heading", {
+          name: "Your account and data are deleted",
+        }),
+      ).toBeVisible();
 
       // Then the second still holds all three documents.
       const other = await readServer(request, otherToken);

@@ -127,7 +127,17 @@ export const deleteAuthUser = async (): Promise<{
           `the auth server answered ${String(result.error.status)}`,
       };
     }
-    return { ok: true };
+    // Better Auth answers success with one of two messages. "User deleted"
+    // means it is gone. "Verification email sent" means the server asked for
+    // an e-mail confirmation first and **deleted nothing**; reading that as a
+    // deletion would tell her a record is gone when it is not.
+    const message = (result.data as { message?: unknown } | null)?.message;
+    return message === "User deleted"
+      ? { ok: true }
+      : {
+          ok: false,
+          error: "the sign-in service did not delete the user",
+        };
   } catch (error) {
     return {
       ok: false,
