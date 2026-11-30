@@ -193,6 +193,9 @@ describe("C1 decideStart — decision table testing", () => {
  * | unreadable | readable   | "Hi"     | the same template    | choose   |
  * | empty      | unreadable | none     | anything             | notify   |
  * | readable   | unreadable | —        | the same             | choose   |
+ * | readable   | unreadable | —        | nothing              | upload   |
+ * | unreadable | unreadable | "Hi"     | nothing              | upload   |
+ * | unreadable | unreadable | none     | anything             | notify   |
  */
 describe("C1 decideStart, unreadable data — decision table testing", () => {
   const unreadableGroups = (template: string | null): LocalSnapshot => ({
@@ -235,6 +238,26 @@ describe("C1 decideStart, unreadable data — decision table testing", () => {
     local.settings = { ok: false, raw: "{", error: "bad json" };
     expect(decideStart(local, serverWith(some, "Hi"))).toBe("notify");
     expect(decideStart(local, serverWith(null))).toBe("notify");
+  });
+
+  it("U7 groups and settings both unreadable, a readable template → the template is offered", () => {
+    const local = unreadableGroups("Hi");
+    local.settings = { ok: false, raw: "{", error: "bad json" };
+    expect(decideStart(local, serverWith(null))).toBe("upload");
+    expect(decideStart(local, serverWith(some, "Other"))).toBe("choose");
+  });
+
+  it("U8 groups and settings both unreadable, no template → notify, whatever the account holds", () => {
+    const local = unreadableGroups(null);
+    local.settings = { ok: false, raw: "{", error: "bad json" };
+    expect(decideStart(local, serverWith(some, "Hi"))).toBe("notify");
+    expect(decideStart(local, serverWith(null))).toBe("notify");
+  });
+
+  it("U9 readable groups, settings unreadable, an empty account → upload (the groups move, the settings stay)", () => {
+    const local = snapshot(some, "Hi");
+    local.settings = { ok: false, raw: "{", error: "bad json" };
+    expect(decideStart(local, serverWith(null))).toBe("upload");
   });
 
   it("U6 nothing is unreadable and nothing is stored → use-server, as before", () => {

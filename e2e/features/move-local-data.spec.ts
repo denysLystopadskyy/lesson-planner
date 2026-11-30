@@ -1068,6 +1068,13 @@ badData.describe(
         // else here is planner data,
         // Then she sees a line about it before she goes on,
         await expect(dialog(page)).toBeVisible();
+        // and the dialog is named for what it says, and described by the line.
+        await expect(dialog(page)).toHaveAccessibleName(
+          "Some of the data in this browser could not be read",
+        );
+        await expect(dialog(page)).toHaveAccessibleDescription(
+          /Data that could not be read: groups/,
+        );
         await expect(dialog(page)).toContainText(
           "Data that could not be read: groups",
         );
@@ -1251,6 +1258,13 @@ bothChecking.describe(
         await expect(dialog(page)).toContainText(
           "Your account: checking your account",
         );
+        // The line is a live region, so the change below is announced.
+        const accountLine = dialog(page)
+          .getByRole("status")
+          .filter({ hasText: "Your account:" });
+        await expect(accountLine).toHaveText(
+          "Your account: checking your account…",
+        );
         await expect(dialog(page)).not.toContainText("1 group, 1 lesson");
         await expect(
           dialog(page).getByRole("button", { name: "Keep my account's data" }),
@@ -1259,6 +1273,9 @@ bothChecking.describe(
         // When the answer comes, Then the counts are the new ones and Keep works.
         release();
         await expect(dialog(page)).toContainText(
+          "Your account: 2 groups, 3 lessons, a payment template",
+        );
+        await expect(accountLine).toHaveText(
           "Your account: 2 groups, 3 lessons, a payment template",
         );
         await expect(
@@ -1287,6 +1304,11 @@ bothChecking.describe(
         await expect(dialog(page)).toContainText(
           "Your account could not be checked",
         );
+        await expect(
+          dialog(page)
+            .getByRole("status")
+            .filter({ hasText: "Your account could not be checked" }),
+        ).toBeVisible();
         await expect(dialog(page)).not.toContainText("1 group, 1 lesson");
 
         // The confirmation of Keep shows no count either.
