@@ -1,5 +1,39 @@
 # Phase 6, server-first: her data moves from localStorage to Neon
 
+**06:40 (11-30).** Round 3 **was sent** to the 6.3 child: owner answers (a)–(c) and minor items 1–5. These three calls did not run (plan mode came back) and are **still to do**:
+
+1. Archive the re-review session `…pcXEkGqoqYzwDjqcE`.
+2. Save the ledger to the repository copy and push.
+3. Set a `send_later` check-in for about 40 minutes: the round-3 report → a scoped re-review (`claude-opus-5-5`, medium) → merge #94.
+
+**06:35 (11-30).**
+
+- The #94 round-2 re-review (`…pcXEkGqoqYzwDjqcE`, opus high, $1.42) found **no blocking findings**. It lists 5 minor items:
+  - a stale dialog count after a half-finished move;
+  - the unconfirmed `.corrupt.backup` contract entry;
+  - two `clearIfUnchanged` cells that do not check "not called";
+  - no e2e test that the move is asked again after "Not now";
+  - an accessibility gap in the confirmation dialog.
+- **Owner answers (2026-11-30):**
+  - (a) **Delete `.corrupt.backup` after a verified move.** This keeps the 2026-11-15 clean-up list. Revert that part of I2 and the contract edit. Still never upload unreadable settings as defaults.
+  - (b) "Replace with this browser's data": **no confirmation.** The server's version history is the safety net. Record this on the page.
+  - (c) **Show a line** about unreadable data. It says the data could not be read, is not moved, and will be removed with the browser copy after the move. If the backup file cannot hold that data, the line says so honestly.
+  - (d) **Fix the minor items in this PR** (round 3).
+- **Do now:**
+  1. `send_message` round 3 to the 6.3 child.
+  2. Run a scoped re-review (`claude-opus-5-5`, medium).
+  3. Merge #94.
+  4. Check `/api/health`.
+  5. Archive the children.
+  6. Start 6.5.
+
+**06:12 (11-30).**
+
+- The 05:31 check-in arrived late. Its work is already done: the re-review started at 06:07.
+- Utilization: 5-hour window 0.37; weekly 0.36.
+- **Next step:** check-in `trig_01XXynjjKvCCTrJh6YY5qaz9` at 06:33 reads the re-review.
+- **Waiting on the owner** for questions 1–3 (asked in chat).
+
 **06:07 (11-30).**
 
 - The 6.3 child pushed round 2 to #94, head `771d767`. CI green.
