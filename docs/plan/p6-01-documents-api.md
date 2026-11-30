@@ -294,6 +294,16 @@ the numbers changed, the row gives the new ones.
 | Neon `complete_database_migration` (`production`)                                                                  | Done on 2026-11-16 at about 10:10 UTC, same migration id `b213f547-6ec7-4a33-9c7b-e23a0018fdcb`; it deleted the temporary branch. On `production`, `describe_table_schema` shows `documents` (5 columns, primary key `(user_id, key)`, `documents_key_check`) and `document_versions` (7 columns, primary key `id`, index `document_versions_user_key_saved_at_idx`), both empty. The batch session read both tables again and saw the same.                                   |
 | Preview, after merge: `GET /api/documents` with no token → 401; `/api/health` → `db: ok`                           | _open: the orchestrating session, with the date._                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
+**System-integration check on production (2026-11-16).** The check ran at
+10:43 UTC at commit `a2ee808`, on the production deployment and not on a
+preview. Vercel Deployment Protection answered `401` on the preview, so the
+preview could not be used. Results:
+
+- `GET /api/documents` with no token → `401`, content type `application/json`,
+  body `{"error":"no token"}`.
+- `GET /api/health` → `db: ok`, `auth: ready`, region `fra1`.
+- CI was green on `2274f7d` before the merge.
+
 **Do not run `npm run db:migrate` against `production`.** The migration
 reaches Neon through the MCP steps above, so Neon has no
 `__drizzle_migrations` record of it, and drizzle-kit would try to apply `0000`
