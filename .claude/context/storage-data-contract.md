@@ -227,7 +227,10 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md). Code: `app/src/migration.
 - **Not now** (owner decision, 2026-11-29) is in both cases and is the way out
   of a move that keeps failing (a `413`, a character `jsonb` refuses). Her
   account opens as it is, this browser keeps everything, and the next sign-in
-  asks again. The error stays on screen while the move has failed.
+  asks again. The error stays on screen while the move has failed. **Her account
+  is read again before it opens** (Not now and Keep alike): a move that stopped
+  halfway has already written rows to it, and the snapshot from the start would
+  show her an account that is not there and make her next save a `409`.
 - **A clean-up that did not run is shown to her.** After a verified upload the
   account holds her planner, so the move counts. The page then says why a copy
   is still here (the browser refused to remove it, or it changed since). The

@@ -201,7 +201,7 @@ and "Not now" for a move that keeps failing.
 
 At the Red commit the e2e specs failed too: `npx playwright test e2e/features/move-local-data.spec.ts e2e/features/remote-import.spec.ts`
 → **11 failed**, 21 passed. The 11 fail because the behaviour was missing: "Not
-now" (4 cells), "Enter on the open dialog deletes nothing" (the old first button
+now" (3 cells), "Enter on the open dialog deletes nothing" (the old first button
 was Keep, so Enter deleted the copy), the three Keep-confirmation cells, a
 second tab that changed the browser, a refused clean-up that was not shown,
 settings that cannot be read, and "Use the saved version" leaving the undo. Two
@@ -238,9 +238,39 @@ What each item changed:
 - **M10** — local-mode twins (see the impact analysis).
 - **M11** — see "Findings and concerns".
 
-One existing test changed in the Green commit: the `moveLocalData` test for a
-refused clean-up now expects the reason to contain the browser's words, because
-the reason is a sentence and no longer the bare message.
+Three existing tests changed in the Green commit `b23dd21`, and no other:
+
+- the `moveLocalData` unit test for a refused clean-up expects the reason to
+  contain the browser's words, because the reason is now a sentence and no
+  longer the bare message;
+- the `withCopies` e2e spec ("Every planner key and copy goes…") keeps a
+  `.corrupt.backup` copy in its expected result and has a new title, because the
+  clean-up no longer removes one (review item I2);
+- the `Back` button locator in a spec added at Red is `exact: true`, because
+  "Download a backup first" also contains "back".
+
+**Characterization tests and their seeded faults** (testing.md §1.5, owner
+decision of 2026-11-29): the `Test:` commit `5d46316` adds tests for behaviour
+that already exists, so it has no Red row. Each is proven by a seeded fault in
+`app/src/storage.ts` that makes it fail (`git checkout` afterwards):
+
+| Fault                                            | Tests that fail                                                                                                                                                                                 |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **T1** `saveGroups` writes every name with a `!` | **3** twins: "Ordinary text is kept as typed (local mode)", "A blank name on create falls back to 'Untitled Group' (local mode)", "A name that looks like markup is shown as text (local mode)" |
+| **T2** `saveGroups` writes every price as 0      | **3** of the 5 price twins: the large value, the negative value and the smallest fraction. "Zero" and "left empty" store 0 anyway, so no fault of this kind can fail them.                      |
+
+### Review round 3: the advisor's check before the final push
+
+| Step  | Commit    | Command                                                    | Result                                                                                                                                                                                                                                                                                                    |
+| ----- | --------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Red   | `3e3540f` | `npx playwright test e2e/features/move-local-data.spec.ts` | fails with: `Error: expect(locator).toHaveText(expected) failed` — 1 of 27 tests fails: "Not now after a half-finished move opens her account as it really is". The screen showed "No groups yet" while her account held her groups, because the gate opened the snapshot taken when the dialog appeared. |
+| Green | `8e45319` | same command                                               | passes: 27 of 27                                                                                                                                                                                                                                                                                          |
+
+After a move stopped halfway (the data and the settings `PUT`s went through, the
+template did not), **Not now** and **Keep** opened the load-time snapshot, so
+the screen was false and her next save was a `409`. The gate now reads her
+documents again before it opens them (`opening` in `RemoteGate`); if that read
+fails it shows "Your planner could not be loaded" with **Try again**.
 
 ## Acceptance criteria
 
@@ -369,16 +399,17 @@ Same method, at Green `b23dd21`: one defect at a time, then
 e2e/features/remote-import.spec.ts` (e2e), then `git checkout` of the file.
 Nothing seeded was committed.
 
-| Defect put in on purpose                                               | Unit: tests that fail                                                                                                                                  | e2e: specs that fail                                                                                                |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| **G1** a `.corrupt.backup` copy is cleared again (`storage.ts`)        | **1** — "keeps every .corrupt.backup copy"                                                                                                             | **1** — "Every planner key and copy goes; a foreign key and a .corrupt.backup copy stay"                            |
-| **G2** the `keep` list is ignored by the clean-up                      | **1** — "keeps a key it was told could not be read, and that key's own copies"                                                                         | **1** — "Settings that cannot be read stay where they are"                                                          |
-| **G3** unreadable settings are uploaded as defaults (`prepareUpload`)  | **2** — "unreadable settings are not uploaded as defaults"; "unreadable settings are not sent, and the account's settings are not touched"             | **1** — the same "Settings that cannot be read" spec                                                                |
-| **G4** the re-read before the clean-up is skipped (`clearIfUnchanged`) | **5** — the `moveLocalData` second-tab test, and four `clearIfUnchanged` cells (a group added, the template changed, one date changed, now unreadable) | **1** — "A second tab changed this browser's planner"                                                               |
-| **G5** `decideStart` says `clear-local` although something was mended  | **2** — the loader's repairs cell and the move's own repairs (a bad date) cell                                                                         | (not run)                                                                                                           |
-| **G6** Keep deletes on the first click (`MoveDataDialog`)              | (no unit seam: the dialog is a component)                                                                                                              | **3** — "Keep … asks first, and Back changes nothing"; "The backup offered in the confirmation"; "Keep … confirmed" |
-| **G7** "Use the saved version" leaves the undo offer (`App`)           | (no unit seam: the wrapper is in `App`)                                                                                                                | **1** — "An import, a conflict, then 'Use the saved version': the undo is gone"                                     |
-| **G8** a clean-up that did not run is not shown (`RemoteGate`)         | (no unit seam)                                                                                                                                         | **2** — "A clean-up the browser refuses is reported"; "A second tab changed this browser's planner"                 |
+| Defect put in on purpose                                                             | Unit: tests that fail                                                                                                                                  | e2e: specs that fail                                                                                                |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| **G1** a `.corrupt.backup` copy is cleared again (`storage.ts`)                      | **1** — "keeps every .corrupt.backup copy"                                                                                                             | **1** — "Every planner key and copy goes; a foreign key and a .corrupt.backup copy stay"                            |
+| **G2** the `keep` list is ignored by the clean-up                                    | **1** — "keeps a key it was told could not be read, and that key's own copies"                                                                         | **1** — "Settings that cannot be read stay where they are"                                                          |
+| **G3** unreadable settings are uploaded as defaults (`prepareUpload`)                | **2** — "unreadable settings are not uploaded as defaults"; "unreadable settings are not sent, and the account's settings are not touched"             | **1** — the same "Settings that cannot be read" spec                                                                |
+| **G4** the re-read before the clean-up is skipped (`clearIfUnchanged`)               | **5** — the `moveLocalData` second-tab test, and four `clearIfUnchanged` cells (a group added, the template changed, one date changed, now unreadable) | **1** — "A second tab changed this browser's planner"                                                               |
+| **G5** `decideStart` says `clear-local` although something was mended                | **2** — the loader's repairs cell and the move's own repairs (a bad date) cell                                                                         | (not run)                                                                                                           |
+| **G6** Keep deletes on the first click (`MoveDataDialog`)                            | (no unit seam: the dialog is a component)                                                                                                              | **3** — "Keep … asks first, and Back changes nothing"; "The backup offered in the confirmation"; "Keep … confirmed" |
+| **G7** "Use the saved version" leaves the undo offer (`App`)                         | (no unit seam: the wrapper is in `App`)                                                                                                                | **1** — "An import, a conflict, then 'Use the saved version': the undo is gone"                                     |
+| **G8** a clean-up that did not run is not shown (`RemoteGate`)                       | (no unit seam)                                                                                                                                         | **2** — "A clean-up the browser refuses is reported"; "A second tab changed this browser's planner"                 |
+| **G9** Not now and Keep open the load-time snapshot, not a fresh read (`RemoteGate`) | (no unit seam)                                                                                                                                         | **1** — "Not now after a half-finished move opens her account as it really is"                                      |
 
 The Enter-on-the-open-dialog spec was seen to fail before the fix, at the Red
 commit, when Keep was still the first button.
