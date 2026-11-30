@@ -193,3 +193,10 @@ export const withToken = async <T>(
   if (fresh === null) throw new ApiError(401, "not signed in");
   return call(fresh);
 };
+
+/** What an erasure removed, as the server counted it. */
+export type Erased = { documents: number; versions: number };
+
+/** `DELETE /api/documents`: not written yet (batch 6.5, Red). */
+export const deleteAllDocuments = (token: string): Promise<Erased> =>
+  Promise.reject(new Error(`not implemented (${String(token.length)})`));

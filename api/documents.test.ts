@@ -337,7 +337,8 @@ describe("C2 allowlist per request — equivalence partitioning", () => {
 /**
  * C3. RP-09 acceptance criterion 21. A CRUD matrix of user B against user A's
  * rows: B can read none of them, can update none of them, makes no version of
- * them, and has no route that deletes them (erasure arrives in batch 6.5).
+ * them, and has no route that deletes one of them. The whole-account erasure of
+ * batch 6.5 is tested after this block.
  */
 describe("C3 isolation — CRUD matrix", () => {
   const setUp = async () => {
@@ -424,16 +425,216 @@ describe("C3 isolation — CRUD matrix", () => {
     ).toEqual([{ user_id: bSub, body: [] }]);
   });
 
-  it("D: there is no delete route, so B cannot remove A's rows", async () => {
+  it("D: there is no per-key delete route, so B cannot remove one of A's rows", async () => {
     const { a, b } = await setUp();
 
-    expect((await request("DELETE", "/api/documents", b)).status).toBe(404);
     expect((await request("DELETE", "/api/documents/data", b)).status).toBe(
       404,
     );
     expect((await documentsOf(await getDocuments(a))).data?.body).toEqual(
       GROUPS,
     );
+  });
+});
+
+/**
+ * Erasure (plan batch 6.5, test conditions C1 and C2): `DELETE /api/documents`.
+ *
+ * Risk R6 is high: the route removes data for good, so a missing
+ * `WHERE user_id = <sub>` is a loss of every account's planner. Each cell
+ * below counts rows in the database, not only what the API says.
+ */
+
+/** Saves the three keys, then each one again, so versions exist. */
+const seedAccount = async (token: string): Promise<void> => {
+  for (const key of ["data", "settings", "template"] as const) {
+    const body =
+      key === "data"
+        ? GROUPS
+        : key === "settings"
+          ? { defaultCurrency: "UAH" }
+          : "Pay {{total}}";
+    const first = await putDocument(token, key, { body });
+    expect(first.status).toBe(200);
+    const { updatedAt } = (await first.json()) as { updatedAt: string };
+    const second = await putDocument(token, key, {
+      body,
+      baseUpdatedAt: updatedAt,
+    });
+    expect(second.status).toBe(200);
+  }
+};
+
+const rowsOfUser = async (sub: string) => ({
+  documents: await rows(
+    sql`select key, body, schema_version, updated_at from documents where user_id = ${sub} order by key`,
+  ),
+  versions: await rows(
+    sql`select key, body, updated_at from document_versions where user_id = ${sub} order by key, id`,
+  ),
+});
+
+describe("C1 erasure — CRUD delete cells", () => {
+  it("D: the caller's documents and versions are all removed, and the answer counts them", async () => {
+    const sub = randomUUID();
+    const token = await mint({ sub, email: HER });
+    await seedAccount(token);
+    expect(await countRows(sub)).toBe(6);
+
+    const response = await request("DELETE", "/api/documents", token);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      deleted: { documents: 3, versions: 3 },
+    });
+    expect(await countRows(sub)).toBe(0);
+    expect(await documentsOf(await getDocuments(token))).toEqual({
+      data: null,
+      settings: null,
+      template: null,
+    });
+  });
+
+  it("D: an account with nothing to delete answers 200 with zero counts", async () => {
+    const token = await mint({ email: HER });
+
+    const response = await request("DELETE", "/api/documents", token);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      deleted: { documents: 0, versions: 0 },
+    });
+  });
+
+  it("D: deleting twice is the same as deleting once", async () => {
+    const token = await mint({ email: HER });
+    await seedAccount(token);
+
+    expect((await request("DELETE", "/api/documents", token)).status).toBe(200);
+    const again = await request("DELETE", "/api/documents", token);
+
+    expect(again.status).toBe(200);
+    expect(await again.json()).toEqual({
+      deleted: { documents: 0, versions: 0 },
+    });
+  });
+
+  it("C after D: an erased account can save again from an empty base", async () => {
+    const token = await mint({ email: HER });
+    await seedAccount(token);
+    await request("DELETE", "/api/documents", token);
+
+    const saved = await putDocument(token, "data", { body: GROUPS });
+
+    expect(saved.status).toBe(200);
+  });
+
+  it("no token: 401, and nothing is deleted", async () => {
+    const sub = randomUUID();
+    await seedAccount(await mint({ sub, email: HER }));
+
+    expect((await request("DELETE", "/api/documents", null)).status).toBe(401);
+    expect(await countRows(sub)).toBe(6);
+  });
+
+  it("a token that proves nothing (wrong key): 401, and nothing is deleted", async () => {
+    const sub = randomUUID();
+    await seedAccount(await mint({ sub, email: HER }));
+    const forged = await mint({ sub, email: HER, key: stranger.privateKey });
+
+    expect((await request("DELETE", "/api/documents", forged)).status).toBe(
+      401,
+    );
+    expect(await countRows(sub)).toBe(6);
+  });
+
+  it("an expired token: 401, and nothing is deleted", async () => {
+    const sub = randomUUID();
+    await seedAccount(await mint({ sub, email: HER }));
+    const expired = await mint({ sub, email: HER, exp: now() - 60 });
+
+    expect((await request("DELETE", "/api/documents", expired)).status).toBe(
+      401,
+    );
+    expect(await countRows(sub)).toBe(6);
+  });
+
+  it("not on the allowlist: 403, and nothing is deleted", async () => {
+    const sub = randomUUID();
+    await seedAccount(await mint({ sub, email: HER }));
+    vi.stubEnv("ALLOWED_EMAILS", HIM);
+
+    const response = await request(
+      "DELETE",
+      "/api/documents",
+      await mint({ sub, email: HER }),
+    );
+
+    expect(response.status).toBe(403);
+    expect(await countRows(sub)).toBe(6);
+  });
+
+  it("no NEON_AUTH_BASE_URL: 500, and nothing is deleted", async () => {
+    const sub = randomUUID();
+    const token = await mint({ sub, email: HER });
+    await seedAccount(token);
+    vi.stubEnv("NEON_AUTH_BASE_URL", "");
+
+    expect((await request("DELETE", "/api/documents", token)).status).toBe(500);
+    expect(await countRows(sub)).toBe(6);
+  });
+
+  it("the other methods stay as they were: POST /api/documents is 404", async () => {
+    const token = await mint({ email: HER });
+
+    expect((await request("POST", "/api/documents", token)).status).toBe(404);
+  });
+});
+
+describe("C2 erasure isolation — CRUD matrix", () => {
+  it("D: B's erasure leaves every row and version of A exactly as they were", async () => {
+    const aSub = randomUUID();
+    const bSub = randomUUID();
+    const a = await mint({ sub: aSub, email: HER });
+    const b = await mint({ sub: bSub, email: HIM });
+    await seedAccount(a);
+    await seedAccount(b);
+    const aBefore = await rowsOfUser(aSub);
+    expect(aBefore.documents).toHaveLength(3);
+    expect(aBefore.versions).toHaveLength(3);
+
+    const response = await request("DELETE", "/api/documents", b);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      deleted: { documents: 3, versions: 3 },
+    });
+    expect(await rowsOfUser(aSub)).toEqual(aBefore);
+    expect(await rowsOfUser(bSub)).toEqual({ documents: [], versions: [] });
+  });
+
+  it("D: B's erasure while A has versions and B has none leaves A's versions", async () => {
+    const aSub = randomUUID();
+    const a = await mint({ sub: aSub, email: HER });
+    const b = await mint({ email: HIM });
+    await seedAccount(a);
+    const before = await rowsOfUser(aSub);
+
+    expect((await request("DELETE", "/api/documents", b)).status).toBe(200);
+
+    expect(await rowsOfUser(aSub)).toEqual(before);
+  });
+
+  it("D: the same e-mail with another sub is another account", async () => {
+    const aSub = randomUUID();
+    await seedAccount(await mint({ sub: aSub, email: HER }));
+    const sameEmailOtherSub = await mint({ sub: randomUUID(), email: HER });
+
+    expect(
+      (await request("DELETE", "/api/documents", sameEmailOtherSub)).status,
+    ).toBe(200);
+
+    expect(await countRows(aSub)).toBe(6);
   });
 });
 
