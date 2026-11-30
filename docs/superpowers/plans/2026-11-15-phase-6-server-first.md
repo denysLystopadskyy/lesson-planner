@@ -1,5 +1,19 @@
 # Phase 6, server-first: her data moves from localStorage to Neon
 
+**08:30 (11-30).** Round 3 on #94 is pushed, at head `58320bb`.
+
+- **TDD:** Red `93cee14` → Green `65ba6cf`. Test commit `ceafc8f` adds the "Not now asks again" specs; seeded fault T3 fails 6 of them.
+- **Tests:** 795 unit tests pass. In e2e, 273 pass, and only the 10 known anomalies fail. The move, remote, sign-in and a11y specs pass 234 of 234 at 3 repeats.
+- **Fault seeding:** G10–G14 are recorded.
+- **The child's concern:** "unreadable groups are still silent". That may go against owner decision (c).
+- CI is running on `58320bb`.
+- **The round-3 re-review has started:** `session_01SiYygnud6BqiHCTfehp1fV` (opus medium). It was asked to check whether (c) covers unreadable groups.
+- **Next:**
+  - If the review is clean and CI is green, merge #94 and check `/api/health`.
+  - Then archive the 6.3 children and start 6.5.
+  - If (c) does not cover groups, send that to the child as a small round 4.
+  - Check-in `trig_01VYQ9byVQEz49ZqiTkykmq5` was meant to fire at 08:30. Re-arm it about 20 minutes ahead for the review result.
+
 **06:40 (11-30).** Round 3 **was sent** to the 6.3 child: owner answers (a)–(c) and minor items 1–5. These three calls did not run (plan mode came back) and are **still to do**:
 
 1. Archive the re-review session `…pcXEkGqoqYzwDjqcE`.
