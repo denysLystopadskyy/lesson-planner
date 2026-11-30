@@ -1,5 +1,39 @@
 # Phase 6, server-first: her data moves from localStorage to Neon
 
+**10:20 (11-30).**
+
+- **#94 (6.3) MERGED** as `666e46e`.
+- Unsubscribed from #94. The 6.3 child is archived ($26.68 in total) and so is its reviewer.
+- Production `/api/health` still showed `982f882` right after the merge. The deploy was running; check again.
+- **Blocked:** `create_session` for 6.5 and for the 6.3 follow-ups is refused. The server says this session is in **"plan"** mode, and a child cannot be more permissive than its parent. Omitting the mode would make the children inherit "plan", and they would stall.
+- **The owner must switch this session to auto or default mode.** Then create both children, with the prompts already written (6.5: sonnet medium + advisor once; follow-ups: sonnet low).
+
+**10:16 (11-30).** The #94 round-4 re-review (`…kP9DT8tNjwHb7xeHM`, opus medium, $1.14) gave **Spec ✅, Quality: approved. No blocking findings.**
+
+- **Checked by the review:** the full decision table with `notify`; R8 still holds; the Red and Green commits are real; the contract and the page agree with the code.
+- **Minor findings, deferred to a follow-up PR (`claude-sonnet-5-5`, low effort, after 6.5 starts):**
+  1. In `notice` mode the dialog's accessible name and `describedBy` are wrong (`MoveDataDialog.tsx:169`).
+  2. "checking your account…" is not in a live region (`:207`).
+  3. A stale comment table in `migration.ts:96`.
+  4. Missing unit cells: groups and settings both unreadable, with and without a template; readable groups with unreadable settings against an empty account.
+- The head is still `450528b`, and CI is green.
+
+**Do now:**
+
+1. Squash-merge #94 at `450528b`.
+2. Check `/api/health` on production.
+3. Unsubscribe from #94.
+4. Archive the 6.3 child and the reviewer.
+5. Start 6.5: `claude-sonnet-5-5`, medium effort, advisor once, branch `claude/p6-05-recovery-erasure`, page `docs/plan/p6-05-recovery-erasure.md`.
+6. Start the 6.3 follow-up child for the 4 minor items: `claude-sonnet-5-5`, low effort, branch `claude/p6-03-followups`.
+7. Save the ledger and set a check-in.
+
+**09:35 (11-30).**
+
+- Round 4 was sent to the 6.3 child. It pushed to #94, and the Vercel preview is building. The ledger is pushed as `d0b96f8`.
+- **Next:** check-in `trig_015RBSVB3dmfHg1PGD6r4ham` at 10:01 reads the child's report and the CI result, then starts the scoped re-review (`claude-opus-5-5`, medium).
+- No action until then.
+
 **08:53 (11-30).** Utilization is 0.70 (resets about 09:20). Weekly is 0.42.
 
 **#94 round-3 re-review** (`…nud6BqiHCTfehp1fV`, opus medium, $1.07): **Spec ❌**.
