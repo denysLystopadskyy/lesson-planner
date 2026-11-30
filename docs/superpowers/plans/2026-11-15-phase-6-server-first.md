@@ -1,5 +1,30 @@
 # Phase 6, server-first: her data moves from localStorage to Neon
 
+**13:17 (11-30).** Utilization: 5-hour 0.61; weekly 0.52 (`allowed_warning`).
+
+**#96 review** (`…okTTQHQ4UwvmT1WKX`, opus high, $1.86): **Spec ✅, Quality: changes needed.**
+
+- **R6 holds:**
+  - both DELETEs are `WHERE user_id = caller`, in one transaction, versions first;
+  - every request runs `identify()`; the 401, 403 and 500 paths delete nothing;
+  - a repeat DELETE is safe; the deployed entry imports packages only;
+  - the order rows → Neon user → sign-out is safe, and a refused user deletion is reported honestly;
+  - drills C1 and C2 are honestly marked not run; retention is `TBD` with the accountant as owner.
+- **Important (record only):** `39c6ff7` changed behaviour ("User deleted" check, `auth-client.ts:135`) with no Red commit and no §1.5 exception in the TDD log. Fix: add a log row that names an exception, or a characterization test, or split the commit.
+- **Minor:**
+  1. `signOut()` ignores `{error}`, so a refused sign-out still says "signed out" (`auth-client.ts:100`). Fix test-first.
+  2. The restore-runbook test should also assert the version count is unchanged (`restore-runbook.test.ts:111`).
+  3. The e2e title says "stays signed in" but never asserts that sign-out was not called (`account-erasure.spec.ts:255`).
+  4. Erase dialog: `role=status` appears with the view, so it may not be announced; nothing announces "deleting" (`EraseAccountDialog.tsx:80,136`).
+  5. Erasure leaves this browser's unreadable keys and `.pre-import.*` snapshots. A second tab could write back for the erased account (it cannot cross accounts). Say this in the UI text or on the page.
+  6. Stale comment at `api/[...all].ts:386`.
+  7. 6.3 comment-table wording: "nothing stored" while settings may be stored.
+
+**Do now:**
+
+1. `send_message` all of the above to the 6.5 child (warm, sonnet medium): test-first, no advisor; record items 5 and 7 on the page.
+2. Then a scoped re-review (`claude-opus-5-5`, medium), merge #96, ask the owner about C1 and C2 and the Neon user.
+
 **12:41 (11-30).**
 
 - **The #96 review has started:** `session_01SiYygokTTQHQ4UwvmT1WKX` (opus high, read-only).
