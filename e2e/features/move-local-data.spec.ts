@@ -108,6 +108,8 @@ upload.describe("C3 Upload happy path — scenario-based", () => {
       await expect(dialog(page)).toContainText(
         "2 groups, 3 lessons, a payment template",
       );
+      // Nothing was unreadable, so the dialog says nothing about it.
+      await expect(dialog(page)).not.toContainText("could not be read");
       // and nothing of the planner is behind it to edit.
       await expect(page.locator("#addGroupBtn")).toHaveCount(0);
 
@@ -285,21 +287,17 @@ withCopies.describe(
   "C3 The clean-up removes planner keys only — equivalence partitioning on the key",
   () => {
     withCopies(
-      "Every planner key and copy goes; a foreign key and a .corrupt.backup copy stay (DEF-030 confirmation)",
+      "Every planner key and copy goes, a .corrupt.backup copy too; a foreign key stays (DEF-030 confirmation)",
       async ({ page, storagePrefix }) => {
         await dialog(page)
           .getByRole("button", { name: "Move to my account" })
           .click();
         await expect(cards(page)).toHaveCount(2);
 
-        // Every key and copy the planner made is gone, except the
-        // `.corrupt.backup` copy: it may be the only copy of a value that could
-        // not be read, and the move never deletes that.
-        expect(await plannerKeys(page, storagePrefix)).toEqual([
-          "groupLessonPlannerSettings.corrupt.backup",
-        ]);
+        // Every key and copy the planner made is gone, a `.corrupt.backup` copy
+        // too (owner, 2026-11-30); only the foreign key stays.
+        expect(await plannerKeys(page, storagePrefix)).toEqual([]);
         expect(await allStoredItems(page)).toEqual({
-          "groupLessonPlannerSettings.corrupt.backup": "{not json",
           "neon-auth.test-key": "keep me",
         });
       },
@@ -733,6 +731,8 @@ both.describe("C5 Both sides have data — scenario-based", () => {
       await expect(dialog(page)).toContainText(
         "This browser's copy of your planner will be deleted",
       );
+      // A screen reader hears the warning with the dialog's name.
+      await expect(dialog(page)).toHaveAccessibleDescription(/will be deleted/);
       await expect(
         dialog(page).getByRole("button", { name: "Download a backup first" }),
       ).toBeFocused();
@@ -824,6 +824,69 @@ both.describe("C5 Both sides have data — scenario-based", () => {
   );
 });
 
+const bothHalf = configureTest({
+  signedIn: true,
+  plannerState: localPlanner(),
+  serverState: accountPlanner(),
+});
+
+bothHalf.describe(
+  "C5 Replace that stops halfway, then Keep — state transition testing",
+  () => {
+    bothHalf(
+      "The account's counts are read again, so Keep never shows a stale line",
+      async ({ page }) => {
+        // Given Replace puts the data and the settings into her account and
+        // the template fails,
+        await page.route("**/api/documents/template", async (route) => {
+          if (route.request().method() === "PUT") {
+            await route.fulfill({
+              status: 500,
+              contentType: "application/json",
+              body: JSON.stringify({ error: "database down" }),
+            });
+            return;
+          }
+          await route.continue();
+        });
+        await expect(dialog(page)).toContainText(
+          "Your account: 1 group, 1 lesson, a payment template",
+        );
+        await dialog(page)
+          .getByRole("button", { name: "Replace with this browser's data" })
+          .click();
+        await expect(page.getByRole("alert")).toContainText("database down");
+
+        // Then the dialog shows what her account holds now,
+        await expect(dialog(page)).toContainText(
+          "Your account: 2 groups, 3 lessons, a payment template",
+        );
+
+        // and so does the confirmation of Keep, with nothing left over from the
+        // account as it was when the dialog opened.
+        await dialog(page)
+          .getByRole("button", { name: "Keep my account's data" })
+          .click();
+        await expect(dialog(page)).toContainText(
+          "2 groups, 3 lessons, a payment template",
+        );
+        await expect(dialog(page)).not.toContainText("1 group, 1 lesson");
+
+        // When she confirms, Then her account opens as it is now.
+        await dialog(page)
+          .getByRole("button", {
+            name: "Delete this browser's copy and keep my account's data",
+          })
+          .click();
+        await expect(cards(page)).toHaveText([
+          "Monday Beginners",
+          "Thursday Advanced",
+        ]);
+      },
+    );
+  },
+);
+
 const sameBothSides = configureTest({
   signedIn: true,
   plannerState: localPlanner(),
@@ -883,8 +946,21 @@ badSettings.describe(
       "The dialog names them; the move leaves that key, its copy and the account's settings alone",
       async ({ page, request, sessionToken }) => {
         await expect(dialog(page)).toBeVisible();
-        await expect(dialog(page)).toContainText("settings");
-        await expect(dialog(page)).toContainText("stay in this browser");
+        // The dialog says plainly what could not be read, what happens to it,
+        // and that the backup file does not hold it.
+        await expect(dialog(page)).toContainText(
+          "Data that could not be read: settings",
+        );
+        await expect(dialog(page)).toContainText("It is not moved");
+        await expect(dialog(page)).toContainText(
+          "stays in this browser as it is",
+        );
+        await expect(dialog(page)).toContainText(
+          "removed with this browser's copy after the move",
+        );
+        await expect(dialog(page)).toContainText(
+          "The backup file does not hold it",
+        );
 
         await dialog(page)
           .getByRole("button", { name: "Move to my account" })
@@ -895,12 +971,34 @@ badSettings.describe(
         expect(
           (await readServer(request, tokenOf(sessionToken))).settings,
         ).toBeNull();
+        // The stored value stays as it is; the app's copy of it is removed.
         const left = await allStoredItems(page);
-        expect(Object.keys(left).sort()).toEqual([
-          "groupLessonPlannerSettings",
-          "groupLessonPlannerSettings.corrupt.backup",
-        ]);
+        expect(Object.keys(left)).toEqual(["groupLessonPlannerSettings"]);
         expect(left["groupLessonPlannerSettings"]).toBe("{not json");
+      },
+    );
+  },
+);
+
+badSettings.describe(
+  "C3 The backup says what it holds — equivalence partitioning on the stored value",
+  () => {
+    badSettings(
+      "The backup file does not hold the unreadable value, as the dialog says",
+      async ({ page }, testInfo) => {
+        await expect(dialog(page)).toBeVisible();
+        const [download] = await Promise.all([
+          page.waitForEvent("download"),
+          dialog(page)
+            .getByRole("button", { name: "Download a backup first" })
+            .click(),
+        ]);
+        const file = testInfo.outputPath("with-unreadable-settings.json");
+        await download.saveAs(file);
+        const text = await fs.readFile(file, "utf-8");
+        // The groups and the template are in it; the unreadable text is not.
+        expect(text).toContain("Monday Beginners");
+        expect(text).not.toContain("not json");
       },
     );
   },

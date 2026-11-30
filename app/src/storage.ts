@@ -549,6 +549,11 @@ export const readLocalSnapshot = (): LocalSnapshot => {
   };
 };
 
+/** Which documents have a `.corrupt.backup` copy here (round 3: a stub). */
+export const listCorruptCopies = (): DocumentKey[] => {
+  throw new Error("not implemented");
+};
+
 /** The three documents and the storage key each one lives under. */
 const DOCUMENT_STORAGE_KEYS: readonly [DocumentKey, string][] = [
   ["data", STORAGE_KEYS.data],

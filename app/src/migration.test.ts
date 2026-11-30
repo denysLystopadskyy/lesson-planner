@@ -315,8 +315,9 @@ describe("prepareUpload — equivalence partitioning on the stored value", () =>
     local.settings = { ok: false, raw: "{nope", error: "bad json" };
     const result = plan(local);
     expect(result.skipped).toEqual(["settings"]);
-    expect(result.repairs.join(" ")).toMatch(/settings/i);
-    expect(result.repairs.join(" ")).toMatch(/stay in this browser/i);
+    // Said once, in the dialog's own line about unreadable data, and not again
+    // in the list of repairs.
+    expect(result.repairs.join(" ")).not.toMatch(/stay in this browser/i);
   });
 
   it("unreadable local data cannot be uploaded", () => {
@@ -815,6 +816,7 @@ describe("clearIfUnchanged — decision table on what the dialog showed", () => 
       clear,
     );
     expect(result.cleared).toBe(false);
+    expect(clear).not.toHaveBeenCalled();
   });
 
   it("now unreadable → not cleared", () => {
@@ -827,6 +829,7 @@ describe("clearIfUnchanged — decision table on what the dialog showed", () => 
       clear,
     );
     expect(result.cleared).toBe(false);
+    expect(clear).not.toHaveBeenCalled();
   });
 
   it("a refused clean-up is reported as not cleared, with the browser's words", () => {

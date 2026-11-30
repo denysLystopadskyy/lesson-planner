@@ -12,6 +12,7 @@ import {
   lessonCountOf,
   loadGroups,
   loadSettings,
+  listCorruptCopies,
   loadTemplate,
   readLocalSnapshot,
   requestPersistentStorage,
@@ -848,21 +849,21 @@ describe("C2 clearLocalPlannerData — equivalence partitioning on the key", () 
     expect(heldKeys()).toEqual([]);
   });
 
-  it("keeps every .corrupt.backup copy: it may be the only copy of what she lost", () => {
-    const backups = [
+  it("removes every .corrupt.backup copy (owner, 2026-11-30)", () => {
+    seed(
       `${STORAGE_KEYS.data}${CORRUPT_BACKUP_SUFFIX}`,
       `${STORAGE_KEYS.settings}${CORRUPT_BACKUP_SUFFIX}`,
-    ];
-    seed(...backups);
+    );
     clearLocalPlannerData();
-    expect(heldKeys()).toEqual(backups);
+    expect(heldKeys()).toEqual([]);
   });
 
-  it("keeps a key it was told could not be read, and that key's own copies", () => {
+  it("keeps a key it was told could not be read, and that key's own earlier copies, but not its .corrupt.backup copy", () => {
     seed(
       STORAGE_KEYS.data,
       STORAGE_KEYS.settings,
       `${STORAGE_KEYS.settings}.pre-import.1731000`,
+      `${STORAGE_KEYS.settings}${CORRUPT_BACKUP_SUFFIX}`,
       STORAGE_KEYS.template,
     );
     clearLocalPlannerData(["settings"]);
@@ -920,6 +921,25 @@ describe("C2 clearLocalPlannerData — equivalence partitioning on the key", () 
     globalThis.localStorage = fake;
     const result = clearLocalPlannerData();
     expect(refusalOf(result)).toContain("storage is locked");
+  });
+});
+
+describe("listCorruptCopies — equivalence partitioning on the key", () => {
+  it("none → none", () => {
+    store.set(STORAGE_KEYS.data, "[]");
+    expect(listCorruptCopies()).toEqual([]);
+  });
+
+  it("one per document that has a copy, in the order data, settings, template", () => {
+    store.set(`${STORAGE_KEYS.template}${CORRUPT_BACKUP_SUFFIX}`, "x");
+    store.set(`${STORAGE_KEYS.data}${CORRUPT_BACKUP_SUFFIX}`, "{");
+    expect(listCorruptCopies()).toEqual(["data", "template"]);
+  });
+
+  it("a foreign key that only ends the same way is not a copy", () => {
+    store.set(`other.corrupt.backup`, "x");
+    store.set(`other.${STORAGE_KEYS.data}${CORRUPT_BACKUP_SUFFIX}`, "x");
+    expect(listCorruptCopies()).toEqual([]);
   });
 });
 
