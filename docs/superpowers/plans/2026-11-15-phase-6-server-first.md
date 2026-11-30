@@ -1,5 +1,21 @@
 # Phase 6, server-first: her data moves from localStorage to Neon
 
+**10:50 (11-30).**
+
+- The server kept this session at `plan`, so children could not be started in auto mode. Both children were started in **default** mode instead:
+  - **6.5:** `session_01SiYygniBFoBpsxRbqDX5Fh` (sonnet medium + advisor once).
+  - **6.3 follow-ups:** `session_01SiYygkjYYadLfTcznp2EbA` (sonnet low). It was created with a placeholder prompt; the real task went by `send_message`.
+- In default mode they may stop on permission prompts. **The owner** opens each child in the Claude app and switches it to Auto, or approves the prompts.
+
+**10:30 (11-30).**
+
+- Production `/api/health` now reports commit `666e46e`, `db: ok`, `auth: ready`. 6.3 is live.
+- The owner switched the session to auto, but the server still recorded `permission_mode: plan` (seq 11). Leaving plan mode through this approval should update it.
+- **After approval, do these:**
+  1. `create_session` for 6.5: `claude-sonnet-5-5`, medium, `permission_mode` auto, prompt as drafted.
+  2. `create_session` for the 6.3 follow-ups: `claude-sonnet-5-5`, low, auto.
+  3. Save the ledger and set a `send_later` check-in about 60 minutes ahead.
+
 **10:20 (11-30).**
 
 - **#94 (6.3) MERGED** as `666e46e`.
