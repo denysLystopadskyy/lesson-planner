@@ -301,10 +301,10 @@ fails it shows "Your planner could not be loaded" with **Try again**.
 - [x] The affected specs are listed under Results.
 - [x] Every new anomaly has a DEF row or an explanation on this page (see
       "Findings and concerns").
-- [x] Counts: `test:unit` 792, `test:e2e` 278 (see Results).
+- [x] Counts: `test:unit` 792, `test:e2e` 279 (see Results).
 - [x] Locally, `move-local-data`, `remote-save`, `remote-load` and
       `remote-import` are green at `--repeat-each=3` (with `sign-in` and
-      `sign-in-screen`: 150 of 150 before the review fixes; after them, with the two boundary specs added, 237 of 237).
+      `sign-in-screen`: 150 of 150 before the review fixes; after them, with the two boundary specs added, 240 of 240).
 
 ### Coverage items
 
@@ -481,8 +481,8 @@ suite.
 | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii` | all exit 0                                                                                                                                                                                                                                                         |
 | `npm run test:unit`                                                                | exit 0: 24 files, 792 tests                                                                                                                                                                                                                                        |
-| `npm run test:e2e`                                                                 | 268 passed, 10 failed (278 tests). The 10 are exactly the known container anomalies: 7 in `visual-layout.spec.ts` (pixels) and 3 in `backup-round-trip.spec.ts` (lines 159, 185, 221). `a11y.spec.ts` :140 and :168 passed in this run; they vary from run to run. |
-| Stability                                                                          | `move-local-data`, `remote-save`, `remote-load`, `remote-import`, `sign-in-screen` and `sign-in` at `--repeat-each=3`: 150 of 150 before the review fixes; after them, with the two boundary specs added, 237 of 237 passed.                                       |
+| `npm run test:e2e`                                                                 | 269 passed, 10 failed (279 tests). The 10 are exactly the known container anomalies: 7 in `visual-layout.spec.ts` (pixels) and 3 in `backup-round-trip.spec.ts` (lines 159, 185, 221). `a11y.spec.ts` :140 and :168 passed in this run; they vary from run to run. |
+| Stability                                                                          | `move-local-data`, `remote-save`, `remote-load`, `remote-import`, `sign-in-screen` and `sign-in` at `--repeat-each=3`: 150 of 150 before the review fixes; after them, with the two boundary specs added, 240 of 240 passed.                                       |
 | The first full run                                                                 | 246 passed, 12 failed: the 10 above and two real failures in `csv-round-trip.spec.ts`, fixed (see the impact analysis).                                                                                                                                            |
 | CI                                                                                 | _open: the pull request's run._                                                                                                                                                                                                                                    |
 
