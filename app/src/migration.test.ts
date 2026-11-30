@@ -739,7 +739,7 @@ describe("C4 moveLocalData — clear only after verify (R8)", () => {
     expect(result).toMatchObject({
       ok: true,
       cleared: false,
-      clearError: "storage is locked",
+      clearError: expect.stringContaining("storage is locked") as string,
     });
   });
 });

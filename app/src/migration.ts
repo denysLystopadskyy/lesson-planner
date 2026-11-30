@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- review-fix Red: stubs ignore their new arguments until the Green commit. */
 import type { BackupData } from "./backup";
 import {
   ApiError,
@@ -102,11 +101,33 @@ export const decideStart = (
   server: ServerDocuments,
 ): StartDecision => {
   if (!local.groups.ok || local.isEmpty) return "use-server";
-  const mine = dataOf(local);
+  const { data, repairs } = normalise(dataOf(local));
   const theirs = serverData(server);
   if (isEmptyData(theirs)) return "upload";
-  return sameData(normalise(mine).data, theirs) ? "clear-local" : "choose";
+  // Settings that could not be read are not compared: they are not moved.
+  const mine = unreadableKeys(local).includes("settings")
+    ? { ...data, groupLessonPlannerSettings: theirs.groupLessonPlannerSettings }
+    : data;
+  if (!sameData(mine, theirs)) return "choose";
+  // The same, but only after something was mended on the way. Clearing would
+  // delete the stored original and say nothing about what was changed, so she
+  // is asked, and the dialog names the repairs (review of batch 6.3, M7).
+  return [...loaderRepairsOf(local), ...repairs].length === 0
+    ? "clear-local"
+    : "choose";
 };
+
+/** The keys whose stored value could not be read. Never sent, never cleared. */
+export const unreadableKeys = (local: LocalSnapshot): DocumentKey[] => [
+  ...(local.groups.ok ? [] : (["data"] as const)),
+  ...(local.settings.ok ? [] : (["settings"] as const)),
+];
+
+/** What the loader mended on the way in, in her words. */
+const loaderRepairsOf = (local: LocalSnapshot): string[] => [
+  ...(local.groups.ok ? (local.groups.repairs ?? []) : []),
+  ...(local.settings.ok ? (local.settings.repairs ?? []) : []),
+];
 
 // ---------------------------------------------------------------------------
 // What is sent
@@ -224,12 +245,23 @@ export const prepareUpload = (
       error: `This browser's planner could not be read, so it cannot be moved. (${local.groups.error})`,
     };
   }
-  const loaderRepairs = [
-    ...(local.groups.repairs ?? []),
-    ...(local.settings.ok ? (local.settings.repairs ?? []) : []),
-  ];
+  const skipped = unreadableKeys(local);
   const { data, repairs } = normalise(dataOf(local));
-  return { data, repairs: [...loaderRepairs, ...repairs], skipped: [] };
+  return {
+    data,
+    // A key that could not be read is not sent as a default in its place
+    // (review of batch 6.3, I2): it is left where it is, and named.
+    repairs: [
+      ...loaderRepairsOf(local),
+      ...repairs,
+      ...(skipped.includes("settings")
+        ? [
+            "The stored settings could not be read, so they were not moved. They stay in this browser.",
+          ]
+        : []),
+    ],
+    skipped,
+  };
 };
 
 // ---------------------------------------------------------------------------
@@ -282,9 +314,10 @@ export const uploadAndVerify = async (
   const plan = prepareUpload(local);
   if ("error" in plan) return { ok: false, error: plan.error };
   const sent = bodiesOf(plan.data);
+  const keys = DOCUMENT_KEYS.filter((key) => !plan.skipped.includes(key));
 
   try {
-    for (const key of DOCUMENT_KEYS) {
+    for (const key of keys) {
       const result = reconcile(
         await withToken(getToken, (token) =>
           putDocument(token, key, sent[key], base[key]?.updatedAt ?? null),
@@ -300,7 +333,7 @@ export const uploadAndVerify = async (
       }
     }
     const after = await withToken(getToken, fetchDocuments);
-    for (const key of DOCUMENT_KEYS) {
+    for (const key of keys) {
       const row = after[key];
       if (row === null || !sameBody(row.body, sent[key])) {
         return {
@@ -324,21 +357,48 @@ export const uploadAndVerify = async (
  * copy left here will be seen at the next sign-in as "the same data on both
  * sides" and removed then (`decideStart`).
  */
-/** The keys whose stored value could not be read (review fix, I2). */
-export const unreadableKeys = (_local: LocalSnapshot): DocumentKey[] => {
-  throw new Error("not implemented");
-};
-
 /**
- * Clears only if this browser still holds what the dialog showed (review fix,
- * M5). A second tab may have changed it since.
+ * Clears only if this browser still holds what the dialog showed — review of
+ * batch 6.3, M5. A second tab may have added a group since, and a clean-up
+ * made from the older snapshot would delete it. Whatever is not removed is
+ * reported with a reason, in words she can read.
+ *
+ * It re-reads right before it clears, so the window is as short as it can be,
+ * and it never clears a key that could not be read (`unreadableKeys`).
  */
 export const clearIfUnchanged = (
-  _shown: LocalSnapshot,
-  _readNow: () => LocalSnapshot,
-  _clear: (keep: DocumentKey[]) => WriteResult,
+  shown: LocalSnapshot,
+  readNow: () => LocalSnapshot,
+  clear: (keep: DocumentKey[]) => WriteResult,
 ): { cleared: true } | { cleared: false; reason: string } => {
-  throw new Error("not implemented");
+  if (!sameLocal(shown, readNow())) {
+    return {
+      cleared: false,
+      reason:
+        "This browser's planner changed after it was shown (in another tab, perhaps), so it was not removed from this browser.",
+    };
+  }
+  const result = clear(unreadableKeys(shown));
+  return result.ok
+    ? { cleared: true }
+    : {
+        cleared: false,
+        reason: `This browser's copy could not be removed: ${result.error}. It is still here, and it will be offered or removed the next time you sign in.`,
+      };
+};
+
+/** Two snapshots hold the same thing, unreadable values included. */
+const sameLocal = (a: LocalSnapshot, b: LocalSnapshot): boolean => {
+  const comparable = (local: LocalSnapshot) => ({
+    groups: local.groups.ok
+      ? local.groups.value
+      : { unreadable: local.groups.raw },
+    settings: local.settings.ok
+      ? local.settings.value
+      : { unreadable: local.settings.raw },
+    template: local.template,
+  });
+  return sameBody(comparable(a), comparable(b));
 };
 
 export type MoveResult =
@@ -355,17 +415,17 @@ export const moveLocalData = async (
   getToken: GetToken,
   base: ServerDocuments,
   clear: (keep: DocumentKey[]) => WriteResult,
-  _readNow: () => LocalSnapshot,
+  readNow: () => LocalSnapshot,
 ): Promise<MoveResult> => {
   const uploaded = await uploadAndVerify(local, getToken, base);
   if (!uploaded.ok) return uploaded;
-  const cleared = clear([]);
-  return cleared.ok
+  const cleared = clearIfUnchanged(local, readNow, clear);
+  return cleared.cleared
     ? { ok: true, documents: uploaded.documents, cleared: true }
     : {
         ok: true,
         documents: uploaded.documents,
         cleared: false,
-        clearError: cleared.error,
+        clearError: cleared.reason,
       };
 };

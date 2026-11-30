@@ -281,15 +281,21 @@ withCopies.describe(
   "C3 The clean-up removes planner keys only — equivalence partitioning on the key",
   () => {
     withCopies(
-      "Every planner key and copy goes; a foreign key stays (DEF-030 confirmation)",
+      "Every planner key and copy goes; a foreign key and a .corrupt.backup copy stay (DEF-030 confirmation)",
       async ({ page, storagePrefix }) => {
         await dialog(page)
           .getByRole("button", { name: "Move to my account" })
           .click();
         await expect(cards(page)).toHaveCount(2);
 
-        expect(await plannerKeys(page, storagePrefix)).toEqual([]);
+        // Every key and copy the planner made is gone, except the
+        // `.corrupt.backup` copy: it may be the only copy of a value that could
+        // not be read, and the move never deletes that.
+        expect(await plannerKeys(page, storagePrefix)).toEqual([
+          "groupLessonPlannerSettings.corrupt.backup",
+        ]);
         expect(await allStoredItems(page)).toEqual({
+          "groupLessonPlannerSettings.corrupt.backup": "{not json",
           "neon-auth.test-key": "keep me",
         });
       },
@@ -677,7 +683,9 @@ both.describe("C5 Both sides have data — scenario-based", () => {
       expect(await allStoredItems(page)).toEqual(before);
 
       // When she goes back, Then the choice is as it was.
-      await dialog(page).getByRole("button", { name: "Back" }).click();
+      await dialog(page)
+        .getByRole("button", { name: "Back", exact: true })
+        .click();
       await expect(
         dialog(page).getByRole("button", { name: "Keep my account's data" }),
       ).toBeVisible();

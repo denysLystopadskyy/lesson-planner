@@ -6,6 +6,7 @@ import {
   type ServerDocuments,
 } from "./documents-api";
 import {
+  clearIfUnchanged,
   dataOf,
   decideStart,
   moveLocalData,
@@ -55,7 +56,12 @@ type Committed =
   | { kind: "loading" }
   | { kind: "failed"; message: string }
   | { kind: "moving"; server: ServerDocuments; local: LocalSnapshot }
-  | { kind: "remote"; initial: ServerDocuments };
+  | {
+      kind: "remote";
+      initial: ServerDocuments;
+      /** Why this browser still holds a copy, when the clean-up did not run. */
+      notice?: string;
+    };
 
 export const RemoteGate = ({ children }: { children: ReactNode }) => {
   const session = useSession();
@@ -94,7 +100,19 @@ export const RemoteGate = ({ children }: { children: ReactNode }) => {
         // Equal on both sides: the account already holds it, so the copy here
         // is removed. A refusal is not fatal — the next load sees the same
         // two equal sides and tries again.
-        if (decision === "clear-local") clearLocalPlannerData();
+        if (decision === "clear-local") {
+          const cleared = clearIfUnchanged(
+            local,
+            readLocalSnapshot,
+            clearLocalPlannerData,
+          );
+          setCommitted({
+            kind: "remote",
+            initial: server,
+            ...(cleared.cleared ? {} : { notice: cleared.reason }),
+          });
+          return;
+        }
         setCommitted({ kind: "remote", initial: server });
       },
       (error: unknown) => {
@@ -130,16 +148,23 @@ export const RemoteGate = ({ children }: { children: ReactNode }) => {
   switch (committed.kind) {
     case "remote":
       return (
-        <StoreProvider
-          key="remote"
-          persistence={{
-            kind: "remote",
-            getToken: getAccessToken,
-            initial: committed.initial,
-          }}
-        >
-          {children}
-        </StoreProvider>
+        <>
+          {committed.notice !== undefined && (
+            <div role="status" className="storage-notice">
+              <p>Your planner is in your account. {committed.notice}</p>
+            </div>
+          )}
+          <StoreProvider
+            key="remote"
+            persistence={{
+              kind: "remote",
+              getToken: getAccessToken,
+              initial: committed.initial,
+            }}
+          >
+            {children}
+          </StoreProvider>
+        </>
       );
     case "moving": {
       const { local, server } = committed;
@@ -149,8 +174,12 @@ export const RemoteGate = ({ children }: { children: ReactNode }) => {
           local={local}
           server={server}
           plan={"error" in plan ? null : plan}
-          onDone={(initial) => {
-            setCommitted({ kind: "remote", initial });
+          onDone={(initial, notice) => {
+            setCommitted({
+              kind: "remote",
+              initial,
+              ...(notice === undefined ? {} : { notice }),
+            });
           }}
         />
       );
@@ -196,7 +225,7 @@ const MoveGate = ({
   local: LocalSnapshot;
   server: ServerDocuments;
   plan: UploadPlan | null;
-  onDone: (initial: ServerDocuments) => void;
+  onDone: (initial: ServerDocuments, notice?: string) => void;
 }) => {
   const account = serverData(server);
   const accountHasData =
@@ -219,14 +248,24 @@ const MoveGate = ({
           readLocalSnapshot,
         );
         if (!result.ok) return result;
-        onDone(result.documents);
+        // A move that went through but could not clean up is still a move:
+        // her account holds her planner. She is told why a copy is still here.
+        onDone(result.documents, result.clearError);
         return { ok: true };
       }}
       onKeepAccount={() => {
-        // Her choice, with a backup of this browser's data offered first. The
-        // account is what she keeps, so there is nothing to verify; the copy
-        // here is removed so the question is not asked again.
-        clearLocalPlannerData();
+        // Her choice, made in a second step that offered a backup first. The
+        // account is what she keeps, so there is nothing to verify. Removed
+        // only if this browser still holds what the dialog showed.
+        const cleared = clearIfUnchanged(
+          local,
+          readLocalSnapshot,
+          clearLocalPlannerData,
+        );
+        onDone(server, cleared.cleared ? undefined : cleared.reason);
+      }}
+      onNotNow={() => {
+        // Nothing is removed. The next sign-in asks again.
         onDone(server);
       }}
     />

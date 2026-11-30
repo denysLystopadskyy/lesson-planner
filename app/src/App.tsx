@@ -623,7 +623,13 @@ export const App = () => {
           conflict={sync.conflict}
           screen={currentBackupData()}
           onKeep={remote.keepThisScreen}
-          onUseSaved={remote.useSavedVersion}
+          onUseSaved={() => {
+            // The undo would send the planner from before the import over the
+            // newer version she has just chosen to keep (review of batch 6.3,
+            // I4). Taking the account's version ends the offer.
+            setUndoMemory(null);
+            remote.useSavedVersion();
+          }}
         />
       )}
 

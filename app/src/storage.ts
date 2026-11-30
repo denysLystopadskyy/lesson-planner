@@ -549,50 +549,64 @@ export const readLocalSnapshot = (): LocalSnapshot => {
   };
 };
 
+/** The three documents and the storage key each one lives under. */
+const DOCUMENT_STORAGE_KEYS: readonly [DocumentKey, string][] = [
+  ["data", STORAGE_KEYS.data],
+  ["settings", STORAGE_KEYS.settings],
+  ["template", STORAGE_KEYS.template],
+];
+
 /**
- * Whether `key` is a planner key of this build or a copy the planner made of
- * one: the three data keys with a `.pre-import.*`, `.pre-v*.*` or
- * `.corrupt.backup` suffix. Anything else — another owner's key, or a key that
- * only starts the same way — is not ours to remove.
+ * Whether `key` is a planner key the clean-up may remove, given the documents
+ * to leave alone.
+ *
+ * It is the last-backup key, a data key, or a copy the planner made of one:
+ * `.pre-import.<epoch>` and `.pre-v<N>.<epoch>`. **A `.corrupt.backup` copy is
+ * never removed**: it is the only copy of a value the app could not read, and
+ * the contract promises that nothing unreadable is cleared (review of batch
+ * 6.3). A key of a document in `keep`, and its copies, stay for the same
+ * reason. Anything else — another owner's key, or a key that only starts the
+ * same way — is not ours to remove.
  */
-const isPlannerKey = (key: string): boolean => {
+const isRemovablePlannerKey = (
+  key: string,
+  keep: readonly DocumentKey[],
+): boolean => {
   if (key === STORAGE_KEYS.lastBackup) return true;
-  return [STORAGE_KEYS.data, STORAGE_KEYS.settings, STORAGE_KEYS.template].some(
-    (name) => {
-      if (key === name) return true;
-      if (!key.startsWith(name)) return false;
-      const rest = key.slice(name.length);
-      return (
-        rest === CORRUPT_BACKUP_SUFFIX ||
-        /^\.pre-import\.[^.]+$/.test(rest) ||
-        /^\.pre-v[^.]+\.[^.]+$/.test(rest)
-      );
-    },
-  );
+  return DOCUMENT_STORAGE_KEYS.some(([document, name]) => {
+    if (keep.includes(document)) return false;
+    if (key === name) return true;
+    if (!key.startsWith(name)) return false;
+    const rest = key.slice(name.length);
+    return (
+      /^\.pre-import\.[^.]+$/.test(rest) || /^\.pre-v[^.]+\.[^.]+$/.test(rest)
+    );
+  });
 };
 
 /**
- * Removes every planner key on this origin — plan batch 6.3, after a move has
+ * Removes the planner's keys on this origin — plan batch 6.3, after a move has
  * been read back and matched. It is the only clean-up there is:
  *
  * - the three data keys;
  * - `groupLessonPlannerLastBackup`;
- * - every `.pre-import.*`, `.pre-v*.*` and `.corrupt.backup` copy.
+ * - every `.pre-import.*` and `.pre-v*.*` copy.
  *
- * **Other owners' keys stay** — Neon Auth keeps its session here. The keys are
- * collected before any is removed, because removing while walking `localStorage`
- * by index skips entries. This also settles DEF-030 for a browser that moved:
- * the `.pre-import.*` copy of a "cleared" planner does not survive the move.
+ * **Never** removed: a `.corrupt.backup` copy, a document named in `keep` (a
+ * value that could not be read) with its copies, and the keys of other owners —
+ * Neon Auth keeps its session here. The keys are collected before any is
+ * removed, because removing while walking `localStorage` by index skips
+ * entries. This also settles DEF-030 for a browser that moved: the
+ * `.pre-import.*` copy of a "cleared" planner does not survive the move.
  */
-/* eslint-disable @typescript-eslint/no-unused-vars -- review-fix Red: `_keep` is ignored until the Green commit. */
 export const clearLocalPlannerData = (
-  _keep: readonly DocumentKey[] = [],
+  keep: readonly DocumentKey[] = [],
 ): WriteResult => {
   try {
     const keys: string[] = [];
     for (let index = 0; index < localStorage.length; index += 1) {
       const key = localStorage.key(index);
-      if (key !== null && isPlannerKey(key)) keys.push(key);
+      if (key !== null && isRemovablePlannerKey(key, keep)) keys.push(key);
     }
     for (const key of keys) localStorage.removeItem(key);
     return { ok: true };
@@ -600,4 +614,3 @@ export const clearLocalPlannerData = (
     return { ok: false, error: messageOf(error) };
   }
 };
-/* eslint-enable @typescript-eslint/no-unused-vars */

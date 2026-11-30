@@ -43,8 +43,13 @@ type Props = {
   repairs: string[];
   /** Moving: send this browser's data (and clear it once it is confirmed). */
   onMove: () => Promise<{ ok: true } | { ok: false; error: string }>;
-  /** `choose` only: take the account as it is, and clear this browser. */
+  /**
+   * `choose` only: take the account as it is, and clear this browser. Called
+   * only after she has confirmed it in a second step.
+   */
   onKeepAccount: () => void;
+  /** Open her account as it is, and leave this browser alone. Asked again next time. */
+  onNotNow: () => void;
 };
 
 const saveBackup = (data: BackupData): void => {
@@ -64,9 +69,13 @@ export const MoveDataDialog = ({
   repairs,
   onMove,
   onKeepAccount,
+  onNotNow,
 }: Props) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The second step of "Keep my account's data", which deletes a copy that may
+  // be the only one. A first click only opens it.
+  const [confirmingKeep, setConfirmingKeep] = useState(false);
 
   const move = () => {
     setBusy(true);
@@ -79,6 +88,52 @@ export const MoveDataDialog = ({
       }
     });
   };
+
+  if (confirmingKeep) {
+    return (
+      <Dialog
+        id="moveDataModal"
+        label="Delete this browser's copy?"
+        onClose={() => undefined}
+      >
+        <div className="modal">
+          <h3>Delete this browser&apos;s copy?</h3>
+          <p>
+            This browser&apos;s copy of your planner will be deleted:{" "}
+            {countsLine(local)}. Your account&apos;s planner stays as it is (
+            {account === null ? "" : countsLine(account)}).
+          </p>
+          <p>
+            If you may want this browser&apos;s copy later, download a backup
+            first. A deleted copy cannot be brought back.
+          </p>
+          <div className="dialog-actions no-rule">
+            <button
+              type="button"
+              className="primary"
+              autoFocus
+              onClick={() => {
+                saveBackup(localBackup);
+              }}
+            >
+              Download a backup first
+            </button>
+            <button type="button" onClick={onKeepAccount}>
+              Delete this browser&apos;s copy and keep my account&apos;s data
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmingKeep(false);
+              }}
+            >
+              Back
+            </button>
+          </div>
+        </div>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog
@@ -96,12 +151,14 @@ export const MoveDataDialog = ({
           <p>
             This browser holds a planner and your account holds none. Moving it
             saves it in your account. Only after it has been read back and
-            checked is it removed from this browser.
+            checked is it removed from this browser. <strong>Not now</strong>{" "}
+            removes nothing: you are asked again the next time you sign in.
           </p>
         ) : (
           <p>
             Choose which one to keep. The other is removed from where it is now.
-            You can save either to a file first.
+            You can save either to a file first, and <strong>Not now</strong>{" "}
+            removes nothing: you are asked again the next time you sign in.
           </p>
         )}
         <ul>
@@ -137,6 +194,7 @@ export const MoveDataDialog = ({
               <button
                 type="button"
                 className="primary"
+                autoFocus
                 disabled={busy}
                 onClick={move}
               >
@@ -153,19 +211,13 @@ export const MoveDataDialog = ({
             </>
           ) : (
             <>
+              {/* The first button, and the one with the focus, is a backup:
+                  nothing here deletes anything, so an Enter pressed the moment
+                  the dialog opens is safe (review of batch 6.3, I1). */}
               <button
                 type="button"
                 className="primary"
-                disabled={busy}
-                onClick={onKeepAccount}
-              >
-                Keep my account&apos;s data
-              </button>
-              <button type="button" disabled={busy} onClick={move}>
-                Replace with this browser&apos;s data
-              </button>
-              <button
-                type="button"
+                autoFocus
                 onClick={() => {
                   saveBackup(localBackup);
                 }}
@@ -182,8 +234,25 @@ export const MoveDataDialog = ({
                   Download a backup of my account&apos;s data
                 </button>
               )}
+              <button type="button" disabled={busy} onClick={move}>
+                Replace with this browser&apos;s data
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setConfirmingKeep(true);
+                }}
+              >
+                Keep my account&apos;s data
+              </button>
             </>
           )}
+          {/* A way out of either case: her account opens as it is, this
+              browser keeps everything, and she is asked again next time (I3). */}
+          <button type="button" disabled={busy} onClick={onNotNow}>
+            Not now
+          </button>
         </div>
       </div>
     </Dialog>
