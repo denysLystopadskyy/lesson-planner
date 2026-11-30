@@ -66,7 +66,13 @@ type Committed =
    * the `PUT`s that went through left rows behind.
    */
   | { kind: "opening"; notice?: string }
-  | { kind: "moving"; server: ServerDocuments; local: LocalSnapshot }
+  | {
+      kind: "moving";
+      server: ServerDocuments;
+      local: LocalSnapshot;
+      /** Nothing readable to move: only the line about unreadable data. */
+      noticeOnly: boolean;
+    }
   | {
       kind: "remote";
       initial: ServerDocuments;
@@ -104,8 +110,17 @@ export const RemoteGate = ({ children }: { children: ReactNode }) => {
         // Read now and not at start: this is the moment the decision is made.
         const local = readLocalSnapshot();
         const decision = decideStart(local, server);
-        if (decision === "upload" || decision === "choose") {
-          setCommitted({ kind: "moving", server, local });
+        if (
+          decision === "upload" ||
+          decision === "choose" ||
+          decision === "notify"
+        ) {
+          setCommitted({
+            kind: "moving",
+            server,
+            local,
+            noticeOnly: decision === "notify",
+          });
           return;
         }
         // Equal on both sides: the account already holds it, so the copy here
@@ -206,13 +221,13 @@ export const RemoteGate = ({ children }: { children: ReactNode }) => {
         </>
       );
     case "moving": {
-      const { local, server } = committed;
-      const plan = prepareUpload(local);
+      const { local, server, noticeOnly } = committed;
       return (
         <MoveGate
           local={local}
           server={server}
-          plan={"error" in plan ? null : plan}
+          plan={prepareUpload(local)}
+          noticeOnly={noticeOnly}
           onDone={(initial, notice) => {
             setCommitted({
               kind: "remote",
@@ -266,12 +281,15 @@ const MoveGate = ({
   local,
   server,
   plan,
+  noticeOnly,
   onDone,
   onOpen,
 }: {
   local: LocalSnapshot;
   server: ServerDocuments;
-  plan: UploadPlan | null;
+  plan: UploadPlan;
+  /** Only the line about unreadable data, and a way on. */
+  noticeOnly: boolean;
   /** The move went through: open the documents it read back. */
   onDone: (initial: ServerDocuments, notice?: string) => void;
   /** Open her account as it is now: read it again first. */
@@ -281,20 +299,25 @@ const MoveGate = ({
   // has already written rows to it, so it is read again after a failure; the
   // mode, which is decided once, is not (round 3, review minor 1).
   const [shown, setShown] = useState(server);
+  const [status, setStatus] = useState<"ready" | "checking" | "unavailable">(
+    "ready",
+  );
   const account = serverData(shown);
   const accountHasData =
     serverData(server).groupLessonPlannerData.length > 0 ||
     serverData(server).paymentTemplate !== null;
   return (
     <MoveDataDialog
-      mode={accountHasData ? "choose" : "upload"}
-      local={plan?.data ?? dataOf(local)}
+      mode={noticeOnly ? "notice" : accountHasData ? "choose" : "upload"}
+      local={plan.data}
       localBackup={dataOf(local)}
       account={accountHasData ? account : null}
-      repairs={plan?.repairs ?? []}
+      accountStatus={status}
+      repairs={plan.repairs}
       unreadable={{
         live: unreadableKeys(local),
-        copies: listCorruptCopies(),
+        // Nothing is removed when there is nothing to move.
+        copies: noticeOnly ? [] : listCorruptCopies(),
       }}
       onMove={async () => {
         // Upload, read back, compare — and only then clear (`moveLocalData`).
@@ -308,9 +331,16 @@ const MoveGate = ({
         if (!result.ok) {
           // Show what her account holds now, not what it held when the dialog
           // opened. A failed read changes nothing on screen.
-          withToken(getAccessToken, fetchDocuments).then(setShown, () => {
-            // Nothing to show: the numbers above stay as they were.
-          });
+          setStatus("checking");
+          withToken(getAccessToken, fetchDocuments).then(
+            (fresh) => {
+              setShown(fresh);
+              setStatus("ready");
+            },
+            () => {
+              setStatus("unavailable");
+            },
+          );
           return result;
         }
         // A move that went through but could not clean up is still a move:

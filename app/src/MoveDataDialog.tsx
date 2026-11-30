@@ -29,7 +29,7 @@ import { backupFilename, downloadFile } from "./download";
  */
 
 type Props = {
-  mode: "upload" | "choose";
+  mode: "upload" | "choose" | "notice";
   /** What would be sent: this browser's data after every repair. */
   local: BackupData;
   /**
@@ -40,6 +40,12 @@ type Props = {
   localBackup: BackupData;
   /** What her account holds. `choose` only. */
   account: BackupData | null;
+  /**
+   * Whether `account` is what her account holds now. After a Replace that
+   * stopped halfway it is read again; until the answer comes there is no count
+   * to show, and if it does not come there is none to trust.
+   */
+  accountStatus: "ready" | "checking" | "unavailable";
   /** Every repair behind `local`, in plain words. */
   repairs: string[];
   /**
@@ -82,6 +88,7 @@ export const MoveDataDialog = ({
   local,
   localBackup,
   account,
+  accountStatus,
   repairs,
   unreadable,
   onMove,
@@ -118,8 +125,11 @@ export const MoveDataDialog = ({
           <h3>Delete this browser&apos;s copy?</h3>
           <p id="keepWarning">
             This browser&apos;s copy of your planner will be deleted:{" "}
-            {countsLine(local)}. Your account&apos;s planner stays as it is (
-            {account === null ? "" : countsLine(account)}).
+            {countsLine(local)}. Your account&apos;s planner stays as it is
+            {accountStatus === "ready" && account !== null
+              ? ` (${countsLine(account)})`
+              : ". Your account could not be checked just now, so no count is shown"}
+            .
           </p>
           <p>
             If you may want this browser&apos;s copy later, download a backup
@@ -163,9 +173,16 @@ export const MoveDataDialog = ({
         <h3>
           {mode === "upload"
             ? "Move your planner to your account"
-            : "This browser and your account hold different planners"}
+            : mode === "notice"
+              ? "Some of the data in this browser could not be read"
+              : "This browser and your account hold different planners"}
         </h3>
-        {mode === "upload" ? (
+        {mode === "notice" ? (
+          <p>
+            There is nothing here that can be moved to your account. Your
+            account opens as it is, and this browser is left alone.
+          </p>
+        ) : mode === "upload" ? (
           <p>
             This browser holds a planner and your account holds none. Moving it
             saves it in your account. Only after it has been read back and
@@ -179,12 +196,20 @@ export const MoveDataDialog = ({
             removes nothing: you are asked again the next time you sign in.
           </p>
         )}
-        <ul>
-          <li>This browser: {countsLine(local)}</li>
-          {mode === "choose" && account !== null && (
-            <li>Your account: {countsLine(account)}</li>
-          )}
-        </ul>
+        {mode !== "notice" && (
+          <ul>
+            <li>This browser: {countsLine(local)}</li>
+            {mode === "choose" && account !== null && (
+              <li>
+                {accountStatus === "ready"
+                  ? `Your account: ${countsLine(account)}`
+                  : accountStatus === "checking"
+                    ? "Your account: checking your account…"
+                    : "Your account could not be checked just now."}
+              </li>
+            )}
+          </ul>
+        )}
         {(unreadable.live.length > 0 || unreadable.copies.length > 0) && (
           <div className="storage-notice" id="unreadableNote">
             <p>
@@ -212,6 +237,9 @@ export const MoveDataDialog = ({
                 </>
               )}{" "}
               The backup file does not hold it.
+              {mode !== "notice" && unreadable.live.includes("data") && (
+                <> Your account&apos;s groups are not changed by the move.</>
+              )}
             </p>
           </div>
         )}
@@ -237,7 +265,16 @@ export const MoveDataDialog = ({
           </div>
         )}
         <div className="dialog-actions no-rule">
-          {mode === "upload" ? (
+          {mode === "notice" ? (
+            <button
+              type="button"
+              className="primary"
+              autoFocus
+              onClick={onNotNow}
+            >
+              Continue to my account
+            </button>
+          ) : mode === "upload" ? (
             <>
               <button
                 type="button"
@@ -272,7 +309,7 @@ export const MoveDataDialog = ({
               >
                 Download a backup of this browser&apos;s data
               </button>
-              {account !== null && (
+              {account !== null && accountStatus === "ready" && (
                 <button
                   type="button"
                   onClick={() => {
@@ -287,7 +324,7 @@ export const MoveDataDialog = ({
               </button>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || accountStatus === "checking"}
                 onClick={() => {
                   setConfirmingKeep(true);
                 }}
@@ -298,9 +335,11 @@ export const MoveDataDialog = ({
           )}
           {/* A way out of either case: her account opens as it is, this
               browser keeps everything, and she is asked again next time (I3). */}
-          <button type="button" disabled={busy} onClick={onNotNow}>
-            Not now
-          </button>
+          {mode !== "notice" && (
+            <button type="button" disabled={busy} onClick={onNotNow}>
+              Not now
+            </button>
+          )}
         </div>
       </div>
     </Dialog>

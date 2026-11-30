@@ -106,19 +106,34 @@ export const decideStart = (
   local: LocalSnapshot,
   server: ServerDocuments,
 ): StartDecision => {
-  if (!local.groups.ok || local.isEmpty) return "use-server";
+  const unreadable = unreadableKeys(local);
+  const hasReadableData =
+    (local.groups.ok && local.groups.value.length > 0) ||
+    local.template !== null;
+  // Nothing readable to move. If something could not be read, she is told
+  // before she goes on (owner decision (c) of 2026-11-30); if not, there is
+  // nothing to say.
+  if (!hasReadableData) return unreadable.length > 0 ? "notify" : "use-server";
   const { data, repairs } = normalise(dataOf(local));
   const theirs = serverData(server);
   if (isEmptyData(theirs)) return "upload";
-  // Settings that could not be read are not compared: they are not moved.
-  const mine = unreadableKeys(local).includes("settings")
-    ? { ...data, groupLessonPlannerSettings: theirs.groupLessonPlannerSettings }
-    : data;
+  // A key that could not be read is not compared: it is not moved.
+  const mine = {
+    ...data,
+    ...(unreadable.includes("data")
+      ? { groupLessonPlannerData: theirs.groupLessonPlannerData }
+      : {}),
+    ...(unreadable.includes("settings")
+      ? { groupLessonPlannerSettings: theirs.groupLessonPlannerSettings }
+      : {}),
+  };
   if (!sameData(mine, theirs)) return "choose";
-  // The same, but only after something was mended on the way. Clearing would
-  // delete the stored original and say nothing about what was changed, so she
-  // is asked, and the dialog names the repairs (review of batch 6.3, M7).
-  return [...loaderRepairsOf(local), ...repairs].length === 0
+  // The same on everything that can be read. Still she is asked, and not
+  // cleared silently, when something could not be read (round 4) or was
+  // mended on the way: the stored original would be deleted, or left behind,
+  // and the dialog names which (review of batch 6.3, M7).
+  return unreadable.length === 0 &&
+    [...loaderRepairsOf(local), ...repairs].length === 0
     ? "clear-local"
     : "choose";
 };
@@ -243,14 +258,7 @@ const normalise = (data: BackupData): UploadPlan => {
  * What the move would send, and every repair behind it: the loader's own
  * (`LoadResult.repairs`) followed by this file's.
  */
-export const prepareUpload = (
-  local: LocalSnapshot,
-): UploadPlan | { error: string } => {
-  if (!local.groups.ok) {
-    return {
-      error: `This browser's planner could not be read, so it cannot be moved. (${local.groups.error})`,
-    };
-  }
+export const prepareUpload = (local: LocalSnapshot): UploadPlan => {
   const skipped = unreadableKeys(local);
   const { data, repairs } = normalise(dataOf(local));
   return {
@@ -311,7 +319,6 @@ export const uploadAndVerify = async (
   base: ServerDocuments,
 ): Promise<UploadResult> => {
   const plan = prepareUpload(local);
-  if ("error" in plan) return { ok: false, error: plan.error };
   const sent = bodiesOf(plan.data);
   const keys = DOCUMENT_KEYS.filter((key) => !plan.skipped.includes(key));
 

@@ -248,11 +248,7 @@ describe("C1 decideStart, unreadable data — decision table testing", () => {
 // The repaired upload — equivalence partitioning
 // ---------------------------------------------------------------------------
 
-const plan = (local: LocalSnapshot): UploadPlan => {
-  const result = prepareUpload(local);
-  if ("error" in result) throw new Error(result.error);
-  return result;
-};
+const plan = (local: LocalSnapshot): UploadPlan => prepareUpload(local);
 
 describe("prepareUpload — equivalence partitioning on the stored value", () => {
   it("a clean value is uploaded as it is, with nothing to report", () => {

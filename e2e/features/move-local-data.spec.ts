@@ -1165,7 +1165,8 @@ badDataWithAccount.describe(
         await expect(
           dialog(page).getByRole("button", { name: "Keep my account's data" }),
         ).toBeVisible();
-        expect(await plannerKeys(page, storagePrefix)).toHaveLength(2);
+        // The unreadable value, its saved copy, and the template: all still here.
+        expect(await plannerKeys(page, storagePrefix)).toHaveLength(3);
       },
     );
   },
@@ -1296,7 +1297,8 @@ bothChecking.describe(
           "Your account could not be checked",
         );
         await expect(dialog(page)).not.toContainText("1 group, 1 lesson");
-        await expect(dialog(page)).not.toContainText("2 groups, 3 lessons");
+        // The only counts are this browser's own; none is given for the account.
+        await expect(dialog(page)).not.toContainText("stays as it is (");
       },
     );
   },
