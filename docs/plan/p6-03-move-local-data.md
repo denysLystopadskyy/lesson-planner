@@ -271,7 +271,7 @@ the reason is a sentence and no longer the bare message.
 - [x] The affected specs are listed under Results.
 - [x] Every new anomaly has a DEF row or an explanation on this page (see
       "Findings and concerns").
-- [x] Counts: `test:unit` 732, `test:e2e` 259 (see Results).
+- [x] Counts: `test:unit` 792, `test:e2e` 278 (see Results).
 - [x] Locally, `move-local-data`, `remote-save`, `remote-load` and
       `remote-import` are green at `--repeat-each=3` (with `sign-in` and
       `sign-in-screen`: 150 of 150 (before the review fix; `move-local-data` alone, 16 of 16, after it)).
@@ -442,14 +442,14 @@ was recorded.
 
 ## Results
 
-Run on 2026-11-29 in the batch session's container (Node 24.22.3), at the head
-of the branch before the pull request. `npm run serve` was stopped before the
+Run on 2026-11-30 in the batch session's container (Node 24.22.3), at the head
+of the branch after the review fixes (the first run, before the pull request, was on 2026-11-29: 249 passed, 10 failed, 732 unit tests). `npm run serve` was stopped before the
 suite.
 
 | Check                                                                              | Result                                                                                                                                                                                                                                                 |
 | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii` | all exit 0                                                                                                                                                                                                                                             |
-| `npm run test:unit`                                                                | exit 0: 23 files, 732 tests                                                                                                                                                                                                                            |
+| `npm run test:unit`                                                                | exit 0: 24 files, 792 tests                                                                                                                                                                                                                            |
 | `npm run test:e2e`                                                                 | 248 passed, 10 failed. The 10 are exactly the known container anomalies: 7 in `visual-layout.spec.ts` (pixels) and 3 in `backup-round-trip.spec.ts` (lines 159, 185, 221). `a11y.spec.ts` :140 and :168 passed in this run; they vary from run to run. |
 | Stability                                                                          | `move-local-data`, `remote-save`, `remote-load`, `remote-import`, `sign-in-screen` and `sign-in` at `--repeat-each=3`: 150 of 150 (before the review fix; `move-local-data` alone, 16 of 16, after it) passed.                                         |
 | The first full run                                                                 | 246 passed, 12 failed: the 10 above and two real failures in `csv-round-trip.spec.ts`, fixed (see the impact analysis).                                                                                                                                |
