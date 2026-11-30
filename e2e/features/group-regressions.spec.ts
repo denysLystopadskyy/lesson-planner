@@ -213,3 +213,39 @@ hookSubset.describe("Ported groups", () => {
     },
   );
 });
+
+/**
+ * The markup-name case in **local mode**, which GitHub Pages runs until batch
+ * 4.4 (batch 6.3, review M10). The case above runs signed in because an empty
+ * browser shows the sign-in screen; a stored template is data in the browser,
+ * so this one stays local and reads `localStorage`.
+ */
+const markupNameLocal = configureTest({
+  plannerState: plannerState({
+    groups: [],
+    template: "Lessons in {{month}}: {{lessons}}",
+  }),
+});
+
+markupNameLocal.describe("Ported groups, local mode", () => {
+  markupNameLocal(
+    "A name that looks like markup is shown as text (local mode)",
+    async ({ actor, page, storagePrefix }) => {
+      const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+
+      await planner.openAddGroupModal();
+      await groupModal.groupNameInput.fill("<b>bold</b>");
+      await groupModal.saveGroup();
+      await page.keyboard.press("Escape");
+
+      const card = page.locator("[data-group-name]").first();
+      expect(await storedGroupNames(page, storagePrefix)).toEqual([
+        "<b>bold</b>",
+      ]);
+      await expect(card.locator("b")).toHaveCount(0);
+      await expect(card.getByTestId("group-card-name")).toHaveText(
+        "<b>bold</b>",
+      );
+    },
+  );
+});

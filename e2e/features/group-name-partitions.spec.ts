@@ -115,3 +115,52 @@ duplicateName.describe("Group name — equivalence partitioning", () => {
     },
   );
 });
+
+/**
+ * The same two partitions in **local mode**, which is what GitHub Pages runs
+ * until it retires in batch 4.4 (batch 6.3, review M10). The cases above run
+ * signed in because a browser with no groups and no template shows the sign-in
+ * screen; these keep the partitions covered against `localStorage`. A stored
+ * template is data in the browser, so the page stays in local mode, and it
+ * does not touch the groups key the assertions read.
+ */
+const LOCAL_TEMPLATE = "Lessons in {{month}}: {{lessons}}";
+
+const nameOnAddLocal = configureTest({
+  plannerState: plannerState({ groups: [], template: LOCAL_TEMPLATE }),
+});
+
+nameOnAddLocal.describe(
+  "Group name, local mode — equivalence partitioning",
+  () => {
+    nameOnAddLocal(
+      "Ordinary text is kept as typed (local mode)",
+      async ({ actor, page, storagePrefix }) => {
+        const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+
+        await planner.openAddGroupModal();
+        await groupModal.groupNameInput.fill("Tuesday Beginners");
+        await groupModal.saveGroup();
+
+        expect(await storedGroupNames(page, storagePrefix)).toEqual([
+          "Tuesday Beginners",
+        ]);
+      },
+    );
+
+    nameOnAddLocal(
+      "A blank name on create falls back to 'Untitled Group' (local mode)",
+      async ({ actor, page, storagePrefix }) => {
+        const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+
+        await planner.openAddGroupModal();
+        await groupModal.groupNameInput.fill("");
+        await groupModal.saveGroup();
+
+        expect(await storedGroupNames(page, storagePrefix)).toEqual([
+          "Untitled Group",
+        ]);
+      },
+    );
+  },
+);
