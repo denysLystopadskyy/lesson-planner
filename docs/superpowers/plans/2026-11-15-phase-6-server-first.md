@@ -1,5 +1,21 @@
 # Phase 6, server-first: her data moves from localStorage to Neon
 
+**08:53 (11-30).** Utilization is 0.70 (resets about 09:20). Weekly is 0.42.
+
+**#94 round-3 re-review** (`…nud6BqiHCTfehp1fV`, opus medium, $1.07): **Spec ❌**.
+
+- **Passes:** (a), (b), the minor items 2–5, R8, the TDD evidence, `ceafc8f` within §1.5, and CI.
+- **Important:** decision (c) is not met for unreadable **groups**. When the groups key is corrupt, `decideStart` returns `use-server` (`migration.ts:103`). So no dialog opens, the line never shows, and the page says "she is told nothing".
+- **Minor:** the account re-read (`RemoteGate.tsx:311`) runs in the background and does not block Keep. If she presses Keep before it returns, or if it fails, the confirmation shows stale counts.
+
+**Do now:** send round 4 to the 6.3 child.
+
+- **(c) for groups:** when local groups cannot be read, she must see the line, as a dialog or a notice, before she continues into her account. Readable local data (for example the template) must not be silently skipped either. Use the dialog path, or a notice that offers the backup.
+- **The Keep counts:** wait for the re-read (or disable Keep until it returns). If the re-read fails, show no counts.
+- Red then Green; fault rows; update the contract and the page.
+
+Then a scoped re-review (opus medium) → merge #94 → 6.5. The 6.5 page is `docs/plan/p6-05-recovery-erasure.md`.
+
 **08:30 (11-30).** Round 3 on #94 is pushed, at head `58320bb`.
 
 - **TDD:** Red `93cee14` → Green `65ba6cf`. Test commit `ceafc8f` adds the "Not now asks again" specs; seeded fault T3 fails 6 of them.
