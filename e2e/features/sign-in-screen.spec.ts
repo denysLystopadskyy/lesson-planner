@@ -88,27 +88,30 @@ emptyBrowser.describe("C9 Sign-in screen — state transition testing", () => {
 
 const signedInEmpty = configureTest({ signedIn: true });
 
-signedInEmpty.describe("C9 Sign out returns to the screen", () => {
-  signedInEmpty(
-    "Sign out: the sign-in screen, because this browser holds nothing",
-    async ({ page }) => {
-      // Given she is signed in, with her planner on screen,
-      await expect(page.locator("#addGroupBtn")).toBeVisible();
-      await expect(page.getByTestId(SCREEN)).toHaveCount(0);
+signedInEmpty.describe(
+  "C9 Sign out returns to the screen — state transition testing",
+  () => {
+    signedInEmpty(
+      "Sign out: the sign-in screen, because this browser holds nothing",
+      async ({ page }) => {
+        // Given she is signed in, with her planner on screen,
+        await expect(page.locator("#addGroupBtn")).toBeVisible();
+        await expect(page.getByTestId(SCREEN)).toHaveCount(0);
 
-      // When she signs out (and confirms),
-      await page.goto("/#/account");
-      page.once("dialog", (dialog) => {
-        void dialog.accept();
-      });
-      await page.getByRole("button", { name: "Sign out" }).click();
+        // When she signs out (and confirms),
+        await page.goto("/#/account");
+        page.once("dialog", (dialog) => {
+          void dialog.accept();
+        });
+        await page.getByRole("button", { name: "Sign out" }).click();
 
-      // Then the page loads again and shows the sign-in screen.
-      await expect(page.getByTestId(SCREEN)).toBeVisible();
-      await expect(page.locator("#addGroupBtn")).toHaveCount(0);
-    },
-  );
-});
+        // Then the page loads again and shows the sign-in screen.
+        await expect(page.getByTestId(SCREEN)).toBeVisible();
+        await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+      },
+    );
+  },
+);
 
 const withLocalData = configureTest({
   plannerState: plannerState({
@@ -116,13 +119,16 @@ const withLocalData = configureTest({
   }),
 });
 
-withLocalData.describe("C9 Signed out with data in this browser", () => {
-  withLocalData("Local mode, as today, and no screen", async ({ page }) => {
-    // Given this browser holds a planner and she is signed out,
-    // When the app opens,
-    // Then it is the local planner, with the header's sign-in button.
-    await expect(page.getByTestId(SCREEN)).toHaveCount(0);
-    await expect(page.getByText("Monday Beginners")).toBeVisible();
-    await expect(page.getByTestId("sign-in")).toBeVisible();
-  });
-});
+withLocalData.describe(
+  "C9 Signed out with data in this browser — state transition testing",
+  () => {
+    withLocalData("Local mode, as today, and no screen", async ({ page }) => {
+      // Given this browser holds a planner and she is signed out,
+      // When the app opens,
+      // Then it is the local planner, with the header's sign-in button.
+      await expect(page.getByTestId(SCREEN)).toHaveCount(0);
+      await expect(page.getByText("Monday Beginners")).toBeVisible();
+      await expect(page.getByTestId("sign-in")).toBeVisible();
+    });
+  },
+);

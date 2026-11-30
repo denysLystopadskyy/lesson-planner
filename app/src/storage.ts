@@ -1,3 +1,4 @@
+import type { DocumentKey } from "./documents-api";
 import type { LocalSnapshot } from "./migration";
 import { STORAGE_KEYS } from "./storage-keys";
 import {
@@ -583,7 +584,10 @@ const isPlannerKey = (key: string): boolean => {
  * by index skips entries. This also settles DEF-030 for a browser that moved:
  * the `.pre-import.*` copy of a "cleared" planner does not survive the move.
  */
-export const clearLocalPlannerData = (): WriteResult => {
+/* eslint-disable @typescript-eslint/no-unused-vars -- review-fix Red: `_keep` is ignored until the Green commit. */
+export const clearLocalPlannerData = (
+  _keep: readonly DocumentKey[] = [],
+): WriteResult => {
   try {
     const keys: string[] = [];
     for (let index = 0; index < localStorage.length; index += 1) {
@@ -596,3 +600,4 @@ export const clearLocalPlannerData = (): WriteResult => {
     return { ok: false, error: messageOf(error) };
   }
 };
+/* eslint-enable @typescript-eslint/no-unused-vars */

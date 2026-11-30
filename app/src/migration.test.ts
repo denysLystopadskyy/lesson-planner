@@ -6,9 +6,11 @@ import type {
   ServerDocuments,
 } from "./documents-api";
 import {
+  clearIfUnchanged,
   decideStart,
   moveLocalData,
   prepareUpload,
+  unreadableKeys,
   uploadAndVerify,
   type LocalSnapshot,
   type UploadPlan,
@@ -132,11 +134,47 @@ describe("C1 decideStart — decision table testing", () => {
     );
   });
 
-  it("R5 they differ in one date alone → choose", () => {
-    const other = [group({ dates: ["2030-03-04"] })];
+  it("R5 they differ in exactly one date → choose", () => {
+    // One date replaced by another: same count of groups, of lessons and of
+    // characters, so only a comparison of the dates themselves sees it.
+    const other = [group({ dates: ["2030-03-04", "2030-03-12"] })];
     expect(decideStart(snapshot(some, "Hi"), serverWith(other, "Hi"))).toBe(
       "choose",
     );
+  });
+
+  it("R5 they differ in the settings alone → choose", () => {
+    const local = snapshot(some, "Hi");
+    local.settings = { ok: true, value: { defaultCurrency: "PLN" } };
+    expect(decideStart(local, serverWith(some, "Hi"))).toBe("choose");
+  });
+
+  it("R4 equal only after the loader's repairs → choose, so the repair is named", () => {
+    // The app mended something while loading. Clearing now would delete the
+    // stored original and say nothing about what was changed (review M7).
+    expect(
+      decideStart(
+        snapshot(some, "Hi", [
+          "“Monday Beginners”: the stored price was mended.",
+        ]),
+        serverWith(some, "Hi"),
+      ),
+    ).toBe("choose");
+  });
+
+  it("R4 equal only after the move's own repairs (a bad date) → choose", () => {
+    const withBadDate = [
+      group({ dates: ["2030-03-04", "2030-03-11", "soon"] }),
+    ];
+    expect(
+      decideStart(snapshot(withBadDate, "Hi"), serverWith(some, "Hi")),
+    ).toBe("choose");
+  });
+
+  it("settings that could not be read are left out of the comparison", () => {
+    const local = snapshot(some, "Hi");
+    local.settings = { ok: false, raw: "{", error: "bad json" };
+    expect(decideStart(local, serverWith(some, "Hi"))).toBe("clear-local");
   });
 
   it("unreadable local data is never uploaded or cleared → use the server", () => {
@@ -270,6 +308,15 @@ describe("prepareUpload — equivalence partitioning on the stored value", () =>
       ),
     );
     expect(JSON.stringify(data)).not.toContain("\\u0000");
+  });
+
+  it("unreadable settings are not uploaded as defaults: the key is skipped and named", () => {
+    const local = snapshot([group()], "Hi");
+    local.settings = { ok: false, raw: "{nope", error: "bad json" };
+    const result = plan(local);
+    expect(result.skipped).toEqual(["settings"]);
+    expect(result.repairs.join(" ")).toMatch(/settings/i);
+    expect(result.repairs.join(" ")).toMatch(/stay in this browser/i);
   });
 
   it("unreadable local data cannot be uploaded", () => {
@@ -464,6 +511,18 @@ describe("C4 uploadAndVerify — error guessing and fault seeding", () => {
     expect(server.rows.template?.body).toBe("Hello {groupName}");
   });
 
+  it("unreadable settings are not sent, and the account's settings are not touched", async () => {
+    const shown = serverWith([group({ name: "Old" })], "Old");
+    const server = startServer(shown);
+    const local = snapshot([group()], "Hi");
+    local.settings = { ok: false, raw: "{nope", error: "bad json" };
+    const result = await uploadAndVerify(local, token, shown);
+    expect(result.ok).toBe(true);
+    const puts = server.calls.filter((call) => call.method === "PUT");
+    expect(puts.map((call) => call.key)).toEqual(["data", "template"]);
+    expect(server.rows.settings?.body).toEqual({ defaultCurrency: "UAH" });
+  });
+
   it("the data PUT fails → not ok, the error says why", async () => {
     startServer(serverWith(null), { failPut: "data" });
     const result = await uploadAndVerify(local(), token, serverWith(null));
@@ -515,7 +574,9 @@ describe("C4 uploadAndVerify — error guessing and fault seeding", () => {
       alterReadBack: {
         data: (body) =>
           (body as Group[]).map((item, index) =>
-            index === 0 ? { ...item, dates: ["2030-03-04"] } : item,
+            index === 0
+              ? { ...item, dates: ["2030-03-04", "2030-03-12"] }
+              : item,
           ),
       },
     });
@@ -554,7 +615,7 @@ describe("C4 uploadAndVerify — error guessing and fault seeding", () => {
 describe("C4 moveLocalData — clear only after verify (R8)", () => {
   /** A `clear` that records when it ran, among the requests the server saw. */
   const watchedClear = (server: { calls: Call[] }) => {
-    const clear = vi.fn((): WriteResult => {
+    const clear = vi.fn<(keep: DocumentKey[]) => WriteResult>(() => {
       server.calls.push({ method: "CLEAR", key: null });
       return { ok: true };
     });
@@ -564,7 +625,13 @@ describe("C4 moveLocalData — clear only after verify (R8)", () => {
   it("clears once, and only after the read-back", async () => {
     const server = startServer(serverWith(null));
     const clear = watchedClear(server);
-    const result = await moveLocalData(local(), token, serverWith(null), clear);
+    const result = await moveLocalData(
+      local(),
+      token,
+      serverWith(null),
+      clear,
+      () => local(),
+    );
     expect(result).toMatchObject({ ok: true, cleared: true });
     expect(clear).toHaveBeenCalledTimes(1);
     const order = server.calls.map((call) => call.method);
@@ -581,7 +648,11 @@ describe("C4 moveLocalData — clear only after verify (R8)", () => {
       {
         alterReadBack: {
           data: (body) =>
-            (body as Group[]).map((item) => ({ ...item, dates: [] })),
+            (body as Group[]).map((item, index) =>
+              index === 0
+                ? { ...item, dates: ["2030-03-04", "2030-03-12"] }
+                : item,
+            ),
         },
       },
     ],
@@ -592,15 +663,62 @@ describe("C4 moveLocalData — clear only after verify (R8)", () => {
   ])("%s → nothing is cleared", async (_name, faults) => {
     const server = startServer(serverWith(null), faults);
     const clear = watchedClear(server);
-    const result = await moveLocalData(local(), token, serverWith(null), clear);
+    const result = await moveLocalData(
+      local(),
+      token,
+      serverWith(null),
+      clear,
+      () => local(),
+    );
     expect(result.ok).toBe(false);
+    expect(clear).not.toHaveBeenCalled();
+  });
+
+  it("tells the clean-up which keys it must not touch (settings that could not be read)", async () => {
+    const server = startServer(serverWith(null));
+    const clear = watchedClear(server);
+    const mine = snapshot([group()], "Hi");
+    mine.settings = { ok: false, raw: "{nope", error: "bad json" };
+    const result = await moveLocalData(
+      mine,
+      token,
+      serverWith(null),
+      clear,
+      () => mine,
+    );
+    expect(result).toMatchObject({ ok: true, cleared: true });
+    expect(clear).toHaveBeenCalledWith(["settings"]);
+  });
+
+  it("this browser changed after the dialog was shown (a second tab) → verified, not cleared, and says why", async () => {
+    const server = startServer(serverWith(null));
+    const clear = watchedClear(server);
+    const changed = snapshot(
+      [group(), group({ name: "Added In Tab Two" })],
+      "Hi",
+    );
+    const result = await moveLocalData(
+      local(),
+      token,
+      serverWith(null),
+      clear,
+      () => changed,
+    );
+    expect(result).toMatchObject({ ok: true, cleared: false });
+    expect(result.ok ? result.clearError : "").toMatch(/changed/i);
     expect(clear).not.toHaveBeenCalled();
   });
 
   it("the account changed after the dialog was shown → nothing is cleared", async () => {
     const server = startServer(serverWith([group({ name: "Elsewhere" })], "E"));
     const clear = watchedClear(server);
-    const result = await moveLocalData(local(), token, serverWith(null), clear);
+    const result = await moveLocalData(
+      local(),
+      token,
+      serverWith(null),
+      clear,
+      () => local(),
+    );
     expect(result.ok).toBe(false);
     expect(clear).not.toHaveBeenCalled();
   });
@@ -611,11 +729,119 @@ describe("C4 moveLocalData — clear only after verify (R8)", () => {
       ok: false,
       error: "storage is locked",
     }));
-    const result = await moveLocalData(local(), token, serverWith(null), clear);
+    const result = await moveLocalData(
+      local(),
+      token,
+      serverWith(null),
+      clear,
+      () => local(),
+    );
     expect(result).toMatchObject({
       ok: true,
       cleared: false,
       clearError: "storage is locked",
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Review fixes: which keys are unreadable, and clearing only what was shown
+// ---------------------------------------------------------------------------
+
+describe("unreadableKeys — equivalence partitioning on what could not be read", () => {
+  it("nothing unreadable → none", () => {
+    expect(unreadableKeys(snapshot([group()], "Hi"))).toEqual([]);
+  });
+
+  it("unreadable groups → data", () => {
+    const mine = snapshot([], null);
+    mine.groups = { ok: false, raw: "{", error: "bad json" };
+    expect(unreadableKeys(mine)).toEqual(["data"]);
+  });
+
+  it("unreadable settings → settings", () => {
+    const mine = snapshot([group()], null);
+    mine.settings = { ok: false, raw: "{", error: "bad json" };
+    expect(unreadableKeys(mine)).toEqual(["settings"]);
+  });
+
+  it("both → data and settings", () => {
+    const mine = snapshot([], null);
+    mine.groups = { ok: false, raw: "{", error: "bad json" };
+    mine.settings = { ok: false, raw: "{", error: "bad json" };
+    expect(unreadableKeys(mine)).toEqual(["data", "settings"]);
+  });
+});
+
+describe("clearIfUnchanged — decision table on what the dialog showed", () => {
+  const ok = (): WriteResult => ({ ok: true });
+
+  it("unchanged → clears, and passes the keys to keep", () => {
+    const clear = vi.fn(ok);
+    const shown = snapshot([group()], "Hi");
+    shown.settings = { ok: false, raw: "{", error: "bad json" };
+    const result = clearIfUnchanged(shown, () => shown, clear);
+    expect(result).toEqual({ cleared: true });
+    expect(clear).toHaveBeenCalledWith(["settings"]);
+  });
+
+  it("a group added since → not cleared, with a reason", () => {
+    const clear = vi.fn(ok);
+    const result = clearIfUnchanged(
+      snapshot([group()], "Hi"),
+      () => snapshot([group(), group({ name: "New" })], "Hi"),
+      clear,
+    );
+    expect(result).toMatchObject({ cleared: false });
+    expect(clear).not.toHaveBeenCalled();
+  });
+
+  it("the template changed since → not cleared", () => {
+    const clear = vi.fn(ok);
+    const result = clearIfUnchanged(
+      snapshot([group()], "Hi"),
+      () => snapshot([group()], "Hi!"),
+      clear,
+    );
+    expect(result.cleared).toBe(false);
+    expect(clear).not.toHaveBeenCalled();
+  });
+
+  it("one date changed since → not cleared", () => {
+    const clear = vi.fn(ok);
+    const result = clearIfUnchanged(
+      snapshot([group()], "Hi"),
+      () => snapshot([group({ dates: ["2030-03-04", "2030-03-12"] })], "Hi"),
+      clear,
+    );
+    expect(result.cleared).toBe(false);
+  });
+
+  it("now unreadable → not cleared", () => {
+    const clear = vi.fn(ok);
+    const now = snapshot([group()], "Hi");
+    now.groups = { ok: false, raw: "{", error: "bad json" };
+    const result = clearIfUnchanged(
+      snapshot([group()], "Hi"),
+      () => now,
+      clear,
+    );
+    expect(result.cleared).toBe(false);
+  });
+
+  it("a refused clean-up is reported as not cleared, with the browser's words", () => {
+    const shown = snapshot([group()], "Hi");
+    const result = clearIfUnchanged(
+      shown,
+      () => shown,
+      () => ({
+        ok: false,
+        error: "storage is locked",
+      }),
+    );
+    expect(result).toEqual({
+      cleared: false,
+      reason: expect.stringContaining("storage is locked") as string,
     });
   });
 });

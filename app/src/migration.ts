@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unused-vars -- review-fix Red: stubs ignore their new arguments until the Green commit. */
 import type { BackupData } from "./backup";
 import {
   ApiError,
@@ -51,7 +52,12 @@ export type LocalSnapshot = LoadedData & { isEmpty: boolean };
 export type StartDecision = "use-server" | "upload" | "choose" | "clear-local";
 
 /** What will be sent, and what had to change to make it sendable. */
-export type UploadPlan = { data: BackupData; repairs: string[] };
+export type UploadPlan = {
+  data: BackupData;
+  repairs: string[];
+  /** Keys that could not be read, so they are neither sent nor cleared. */
+  skipped: DocumentKey[];
+};
 
 export type UploadResult =
   { ok: true; documents: ServerDocuments } | { ok: false; error: string };
@@ -193,6 +199,7 @@ const normalise = (data: BackupData): UploadPlan => {
   }
 
   return {
+    skipped: [],
     data: {
       groupLessonPlannerData: groups,
       groupLessonPlannerSettings: settings,
@@ -222,7 +229,7 @@ export const prepareUpload = (
     ...(local.settings.ok ? (local.settings.repairs ?? []) : []),
   ];
   const { data, repairs } = normalise(dataOf(local));
-  return { data, repairs: [...loaderRepairs, ...repairs] };
+  return { data, repairs: [...loaderRepairs, ...repairs], skipped: [] };
 };
 
 // ---------------------------------------------------------------------------
@@ -317,6 +324,23 @@ export const uploadAndVerify = async (
  * copy left here will be seen at the next sign-in as "the same data on both
  * sides" and removed then (`decideStart`).
  */
+/** The keys whose stored value could not be read (review fix, I2). */
+export const unreadableKeys = (_local: LocalSnapshot): DocumentKey[] => {
+  throw new Error("not implemented");
+};
+
+/**
+ * Clears only if this browser still holds what the dialog showed (review fix,
+ * M5). A second tab may have changed it since.
+ */
+export const clearIfUnchanged = (
+  _shown: LocalSnapshot,
+  _readNow: () => LocalSnapshot,
+  _clear: (keep: DocumentKey[]) => WriteResult,
+): { cleared: true } | { cleared: false; reason: string } => {
+  throw new Error("not implemented");
+};
+
 export type MoveResult =
   | {
       ok: true;
@@ -330,11 +354,12 @@ export const moveLocalData = async (
   local: LocalSnapshot,
   getToken: GetToken,
   base: ServerDocuments,
-  clear: () => WriteResult,
+  clear: (keep: DocumentKey[]) => WriteResult,
+  _readNow: () => LocalSnapshot,
 ): Promise<MoveResult> => {
   const uploaded = await uploadAndVerify(local, getToken, base);
   if (!uploaded.ok) return uploaded;
-  const cleared = clear();
+  const cleared = clear([]);
   return cleared.ok
     ? { ok: true, documents: uploaded.documents, cleared: true }
     : {

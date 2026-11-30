@@ -162,6 +162,101 @@ upload.describe("C3 Upload happy path — scenario-based", () => {
   );
 });
 
+upload.describe("C3 A way out of the move — scenario-based", () => {
+  upload(
+    "Not now: her account opens empty, and this browser keeps everything",
+    async ({ page, request, sessionToken, storagePrefix }) => {
+      await expect(dialog(page)).toBeVisible();
+      const before = await allStoredItems(page);
+
+      await dialog(page).getByRole("button", { name: "Not now" }).click();
+
+      await expect(page.getByText("No groups yet")).toBeVisible();
+      await expect(dialog(page)).toHaveCount(0);
+      expect(await allStoredItems(page)).toEqual(before);
+      expect(await plannerKeys(page, storagePrefix)).toHaveLength(3);
+      expect(
+        await serverNames(() => readServer(request, tokenOf(sessionToken))),
+      ).toEqual([]);
+    },
+  );
+
+  upload(
+    "A second tab changed this browser's planner: the move is verified, nothing is cleared, and she is told",
+    async ({ page, storagePrefix }) => {
+      await expect(dialog(page)).toBeVisible();
+      // Given another tab adds a group after the dialog was shown,
+      await page.evaluate(
+        ({ key }) => {
+          const groups = JSON.parse(
+            localStorage.getItem(key) ?? "[]",
+          ) as object[];
+          groups.push({
+            name: "Added In Tab Two",
+            price: 10,
+            currency: "UAH",
+            dates: [],
+            monthlyOverrides: {},
+          });
+          localStorage.setItem(key, JSON.stringify(groups));
+        },
+        { key: `${storagePrefix}groupLessonPlannerData` },
+      );
+
+      // When she moves,
+      await dialog(page)
+        .getByRole("button", { name: "Move to my account" })
+        .click();
+
+      // Then her account opens, and she is told why this browser was not
+      // cleaned: what it holds is newer than what was moved.
+      await expect(cards(page)).toHaveCount(2);
+      await expect(page.getByRole("status")).toContainText("changed");
+      expect(
+        await page.evaluate(
+          (key) => localStorage.getItem(key),
+          `${storagePrefix}groupLessonPlannerData`,
+        ),
+      ).toContain("Added In Tab Two");
+    },
+  );
+
+  upload(
+    "A clean-up the browser refuses is reported, with its words, and the move still counts",
+    async ({ page, request, sessionToken, storagePrefix }) => {
+      // Given the browser refuses to remove planner keys,
+      await page.addInitScript(() => {
+        const original = Storage.prototype.removeItem.bind(localStorage);
+        Storage.prototype.removeItem = (key: string) => {
+          if (
+            key.startsWith("groupLessonPlanner") ||
+            key === "paymentTemplate"
+          ) {
+            throw new Error("storage is locked");
+          }
+          original(key);
+        };
+      });
+      await page.reload();
+      await expect(dialog(page)).toBeVisible();
+
+      // When she moves,
+      await dialog(page)
+        .getByRole("button", { name: "Move to my account" })
+        .click();
+
+      // Then her account holds her planner, and the page says why this
+      // browser still holds a copy.
+      await expect(cards(page)).toHaveCount(2);
+      await expect(page.getByRole("status")).toContainText("storage is locked");
+      expect(
+        await serverNames(() => readServer(request, tokenOf(sessionToken))),
+      ).toEqual(["Monday Beginners", "Thursday Advanced"]);
+      expect(await plannerKeys(page, storagePrefix)).toHaveLength(3);
+    },
+  );
+});
+
 /* ---------------------------------------------------------------------------
  * C3 — clean-up scope: only planner keys go
  * ------------------------------------------------------------------------- */
@@ -182,22 +277,25 @@ const withCopies = configureTest({
   }),
 });
 
-withCopies.describe("C3 The clean-up removes planner keys only", () => {
-  withCopies(
-    "Every planner key and copy goes; a foreign key stays (DEF-030 confirmation)",
-    async ({ page, storagePrefix }) => {
-      await dialog(page)
-        .getByRole("button", { name: "Move to my account" })
-        .click();
-      await expect(cards(page)).toHaveCount(2);
+withCopies.describe(
+  "C3 The clean-up removes planner keys only — equivalence partitioning on the key",
+  () => {
+    withCopies(
+      "Every planner key and copy goes; a foreign key stays (DEF-030 confirmation)",
+      async ({ page, storagePrefix }) => {
+        await dialog(page)
+          .getByRole("button", { name: "Move to my account" })
+          .click();
+        await expect(cards(page)).toHaveCount(2);
 
-      expect(await plannerKeys(page, storagePrefix)).toEqual([]);
-      expect(await allStoredItems(page)).toEqual({
-        "neon-auth.test-key": "keep me",
-      });
-    },
-  );
-});
+        expect(await plannerKeys(page, storagePrefix)).toEqual([]);
+        expect(await allStoredItems(page)).toEqual({
+          "neon-auth.test-key": "keep me",
+        });
+      },
+    );
+  },
+);
 
 /* ---------------------------------------------------------------------------
  * The repaired upload
@@ -358,6 +456,38 @@ failing.describe(
       },
     );
 
+    failing(
+      "After a failed move there is a way out: Not now opens her account and keeps this browser's copy",
+      async ({ page, storagePrefix }) => {
+        await expect(dialog(page)).toBeVisible();
+        const before = await allStoredItems(page);
+        await page.route("**/api/documents/data", async (route) => {
+          if (route.request().method() === "PUT") {
+            await route.fulfill({
+              status: 413,
+              contentType: "application/json",
+              body: JSON.stringify({ error: "the body is too large" }),
+            });
+            return;
+          }
+          await route.continue();
+        });
+        await dialog(page)
+          .getByRole("button", { name: "Move to my account" })
+          .click();
+        // The reason is on screen, and so is the way out.
+        await expect(page.getByRole("alert")).toContainText(
+          "the body is too large",
+        );
+
+        await dialog(page).getByRole("button", { name: "Not now" }).click();
+
+        await expect(page.getByText("No groups yet")).toBeVisible();
+        expect(await allStoredItems(page)).toEqual(before);
+        expect(await plannerKeys(page, storagePrefix)).toHaveLength(3);
+      },
+    );
+
     failing("The first PUT fails: local untouched", async ({ page }) => {
       await expect(dialog(page)).toBeVisible();
       const before = await allStoredItems(page);
@@ -512,18 +642,97 @@ both.describe("C5 Both sides have data — scenario-based", () => {
   );
 
   both(
-    "Keep my account's data: the account is shown and untouched, this browser's copy goes",
-    async ({ page, request, sessionToken, storagePrefix }) => {
-      if (sessionToken === null) throw new Error("signed in without a token");
-      const before = await readServer(request, sessionToken);
+    "Enter on the open dialog deletes nothing: the first button is a backup",
+    async ({ page, storagePrefix }) => {
+      // Given the dialog has just opened, and she presses Enter at once,
+      await expect(dialog(page)).toBeVisible();
+      // Then what runs is a backup download, and not a deletion of her copy.
+      await Promise.all([
+        page.waitForEvent("download"),
+        page.keyboard.press("Enter"),
+      ]);
+      await expect(dialog(page)).toBeVisible();
+      expect(await plannerKeys(page, storagePrefix)).toHaveLength(3);
+    },
+  );
 
+  both(
+    "Keep my account's data asks first, and Back changes nothing",
+    async ({ page, storagePrefix }) => {
+      const before = await allStoredItems(page);
+
+      // When she chooses to keep her account's data,
       await dialog(page)
         .getByRole("button", { name: "Keep my account's data" })
         .click();
 
+      // Then she is told in plain words what will be deleted, a backup is the
+      // button she is on, and nothing has been deleted yet.
+      await expect(dialog(page)).toContainText(
+        "This browser's copy of your planner will be deleted",
+      );
+      await expect(
+        dialog(page).getByRole("button", { name: "Download a backup first" }),
+      ).toBeFocused();
+      expect(await allStoredItems(page)).toEqual(before);
+
+      // When she goes back, Then the choice is as it was.
+      await dialog(page).getByRole("button", { name: "Back" }).click();
+      await expect(
+        dialog(page).getByRole("button", { name: "Keep my account's data" }),
+      ).toBeVisible();
+      expect(await plannerKeys(page, storagePrefix)).toHaveLength(3);
+    },
+  );
+
+  both(
+    "The backup offered in the confirmation holds this browser's data",
+    async ({ page }, testInfo) => {
+      await dialog(page)
+        .getByRole("button", { name: "Keep my account's data" })
+        .click();
+      const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        dialog(page)
+          .getByRole("button", { name: "Download a backup first" })
+          .click(),
+      ]);
+      const file = testInfo.outputPath("before-deleting.json");
+      await download.saveAs(file);
+      expect(await fs.readFile(file, "utf-8")).toContain("Monday Beginners");
+      await expect(dialog(page)).toBeVisible();
+    },
+  );
+
+  both(
+    "Keep my account's data, confirmed: the account is shown and untouched, this browser's copy goes",
+    async ({ page, request, sessionToken, storagePrefix }) => {
+      const before = await readServer(request, tokenOf(sessionToken));
+
+      await dialog(page)
+        .getByRole("button", { name: "Keep my account's data" })
+        .click();
+      await dialog(page)
+        .getByRole("button", {
+          name: "Delete this browser's copy and keep my account's data",
+        })
+        .click();
+
       await expect(cards(page)).toHaveText(["Only In The Account"]);
-      expect(await readServer(request, sessionToken)).toEqual(before);
+      expect(await readServer(request, tokenOf(sessionToken))).toEqual(before);
       expect(await plannerKeys(page, storagePrefix)).toEqual([]);
+    },
+  );
+
+  both(
+    "Not now: her account opens, and this browser's copy stays for the next sign-in",
+    async ({ page, storagePrefix }) => {
+      const before = await allStoredItems(page);
+      await dialog(page).getByRole("button", { name: "Not now" }).click();
+
+      await expect(cards(page)).toHaveText(["Only In The Account"]);
+      expect(await allStoredItems(page)).toEqual(before);
+      expect(await plannerKeys(page, storagePrefix)).toHaveLength(3);
     },
   );
 
@@ -557,28 +766,103 @@ const sameBothSides = configureTest({
   serverState: localPlanner(),
 });
 
-sameBothSides.describe("C5 Both sides hold the same data", () => {
-  sameBothSides(
-    "No question is asked: the planner opens and this browser's copy goes",
-    async ({ page, storagePrefix }) => {
-      await expect(cards(page)).toHaveText([
-        "Monday Beginners",
-        "Thursday Advanced",
-      ]);
-      await expect(dialog(page)).toHaveCount(0);
-      expect(await plannerKeys(page, storagePrefix)).toEqual([]);
-    },
-  );
-});
+sameBothSides.describe(
+  "C5 Both sides hold the same data — decision table testing",
+  () => {
+    sameBothSides(
+      "No question is asked: the planner opens and this browser's copy goes",
+      async ({ page, storagePrefix }) => {
+        await expect(cards(page)).toHaveText([
+          "Monday Beginners",
+          "Thursday Advanced",
+        ]);
+        await expect(dialog(page)).toHaveCount(0);
+        expect(await plannerKeys(page, storagePrefix)).toEqual([]);
+      },
+    );
+  },
+);
 
 const emptyBrowser = configureTest({
   signedIn: true,
   serverState: accountPlanner(),
 });
 
-emptyBrowser.describe("C5 This browser holds nothing", () => {
-  emptyBrowser("The account's planner opens at once", async ({ page }) => {
-    await expect(cards(page)).toHaveText(["Only In The Account"]);
-    await expect(dialog(page)).toHaveCount(0);
-  });
+emptyBrowser.describe(
+  "C5 This browser holds nothing — decision table testing",
+  () => {
+    emptyBrowser("The account's planner opens at once", async ({ page }) => {
+      await expect(cards(page)).toHaveText(["Only In The Account"]);
+      await expect(dialog(page)).toHaveCount(0);
+    });
+  },
+);
+
+/* ---------------------------------------------------------------------------
+ * Unreadable values are never uploaded as defaults and never cleared
+ * ------------------------------------------------------------------------- */
+
+const badSettings = configureTest({
+  signedIn: true,
+  serverState: null,
+  storageOverride: profileWith("http://localhost:4173", {
+    groupLessonPlannerData: JSON.stringify(localPlanner().groups),
+    groupLessonPlannerSettings: "{not json",
+    paymentTemplate: TEMPLATE,
+  }),
 });
+
+badSettings.describe(
+  "C3 Settings that cannot be read stay where they are — equivalence partitioning on the stored value",
+  () => {
+    badSettings(
+      "The dialog names them; the move leaves that key, its copy and the account's settings alone",
+      async ({ page, request, sessionToken }) => {
+        await expect(dialog(page)).toBeVisible();
+        await expect(dialog(page)).toContainText("settings");
+        await expect(dialog(page)).toContainText("stay in this browser");
+
+        await dialog(page)
+          .getByRole("button", { name: "Move to my account" })
+          .click();
+        await expect(cards(page)).toHaveCount(2);
+
+        // The groups and the template moved and went; the settings did not.
+        expect(
+          (await readServer(request, tokenOf(sessionToken))).settings,
+        ).toBeNull();
+        const left = await allStoredItems(page);
+        expect(Object.keys(left).sort()).toEqual([
+          "groupLessonPlannerSettings",
+          "groupLessonPlannerSettings.corrupt.backup",
+        ]);
+        expect(left["groupLessonPlannerSettings"]).toBe("{not json");
+      },
+    );
+  },
+);
+
+const badData = configureTest({
+  signedIn: true,
+  serverState: accountPlanner(),
+  storageOverride: profileWith("http://localhost:4173", {
+    groupLessonPlannerData: "{not json",
+    groupLessonPlannerSettings: JSON.stringify({ defaultCurrency: "UAH" }),
+  }),
+});
+
+badData.describe(
+  "C3 Groups that cannot be read are never cleared — equivalence partitioning on the stored value",
+  () => {
+    badData(
+      "Her account opens, and this browser keeps the unreadable value and its copy",
+      async ({ page }) => {
+        await expect(cards(page)).toHaveText(["Only In The Account"]);
+        await expect(dialog(page)).toHaveCount(0);
+        const left = await allStoredItems(page);
+        expect(left["groupLessonPlannerData"]).toBe("{not json");
+        expect(left["groupLessonPlannerData.corrupt.backup"]).toBe("{not json");
+      },
+    );
+  },
+);

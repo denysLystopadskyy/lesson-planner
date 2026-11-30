@@ -3,7 +3,11 @@ import type { Page } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { plannerKeys } from "../ui/support/planner-keys";
-import { readServer } from "../ui/support/server-state";
+import {
+  putServerDocument,
+  readServer,
+  tokenOf,
+} from "../ui/support/server-state";
 import { buildGroup } from "../ui/support/test-data";
 import {
   importBackup,
@@ -207,6 +211,58 @@ nonEmpty.describe("C6 Import in remote mode — scenario-based", () => {
     },
   );
 });
+
+nonEmpty.describe(
+  "C6 Undo cannot overwrite newer data — state transition testing",
+  () => {
+    nonEmpty(
+      "An import, a conflict, then 'Use the saved version': the undo is gone, and the newer data stays",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const read = () => readServer(request, token);
+        const file = testInfo.outputPath("her-backup.json");
+        await writeBackup(file);
+        await expect(indicator(page)).toHaveText(SAVED);
+
+        // Given another device saves a newer planner to her account,
+        const stamp = (await read()).data?.updatedAt ?? null;
+        await putServerDocument(
+          request,
+          token,
+          "data",
+          [
+            {
+              name: "From Another Device",
+              price: 100,
+              currency: "UAH",
+              dates: [],
+              monthlyOverrides: {},
+            },
+          ],
+          stamp,
+        );
+        answerConfirms(page);
+
+        // When she loads a backup, and her save meets the newer version,
+        await actor.attemptsTo(importBackup(file));
+        await expect(page.locator("#conflictModal")).toBeVisible();
+
+        // and she chooses the saved version,
+        await page
+          .getByRole("button", { name: "Use the saved version" })
+          .click();
+
+        // Then there is nothing left to undo: an undo would send the planner
+        // from before the import over the newer data she just chose to keep.
+        await expect(page.locator("#undoImportBtn")).toHaveCount(0);
+        await expect(page.getByTestId("group-card-name")).toHaveText([
+          "From Another Device",
+        ]);
+        expect(await namesOnServer(read)).toEqual(["From Another Device"]);
+      },
+    );
+  },
+);
 
 /* ---------------------------------------------------------------------------
  * C6 + C7 — the empty account, which is the teacher's cutover (DEF-029)

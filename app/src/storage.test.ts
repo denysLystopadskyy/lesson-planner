@@ -848,13 +848,28 @@ describe("C2 clearLocalPlannerData — equivalence partitioning on the key", () 
     expect(heldKeys()).toEqual([]);
   });
 
-  it("removes every .corrupt.backup copy", () => {
-    seed(
+  it("keeps every .corrupt.backup copy: it may be the only copy of what she lost", () => {
+    const backups = [
       `${STORAGE_KEYS.data}${CORRUPT_BACKUP_SUFFIX}`,
       `${STORAGE_KEYS.settings}${CORRUPT_BACKUP_SUFFIX}`,
-    );
+    ];
+    seed(...backups);
     clearLocalPlannerData();
-    expect(heldKeys()).toEqual([]);
+    expect(heldKeys()).toEqual(backups);
+  });
+
+  it("keeps a key it was told could not be read, and that key's own copies", () => {
+    seed(
+      STORAGE_KEYS.data,
+      STORAGE_KEYS.settings,
+      `${STORAGE_KEYS.settings}.pre-import.1731000`,
+      STORAGE_KEYS.template,
+    );
+    clearLocalPlannerData(["settings"]);
+    expect(heldKeys()).toEqual([
+      STORAGE_KEYS.settings,
+      `${STORAGE_KEYS.settings}.pre-import.1731000`,
+    ]);
   });
 
   it("keeps a foreign key, such as Neon Auth's", () => {

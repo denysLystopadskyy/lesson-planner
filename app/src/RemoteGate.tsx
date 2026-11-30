@@ -216,6 +216,7 @@ const MoveGate = ({
           getAccessToken,
           server,
           clearLocalPlannerData,
+          readLocalSnapshot,
         );
         if (!result.ok) return result;
         onDone(result.documents);
