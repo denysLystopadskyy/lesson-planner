@@ -1,5 +1,21 @@
 # Phase 6, server-first: her data moves from localStorage to Neon
 
+**06:07 (11-30).**
+
+- The 6.3 child pushed round 2 to #94, head `771d767`. CI green.
+  - Red `01e6a04` → Green `b23dd21` (I1–I4, M5–M9, M11);
+  - Red `3e3540f` → Green `8e45319` (the advisor found a stale snapshot after a half-finished move);
+  - Test `5d46316` (M10 local-mode twins, seeds T1 and T2).
+- Tests: 792 unit pass; e2e 269 pass, plus the 10 known anomalies. The move, remote, sign-in and boundary specs pass 240/240 at `--repeat-each=3`. Fault seeds G1–G9 were all caught.
+- Scoped re-review started: `session_01SiYygpcXEkGqoqYzwDjqcE` (opus high).
+- **Open owner questions** (asked in chat):
+  - (a) Confirm keeping `.corrupt.backup` after a move? This is a change to the 2026-11-15 contract.
+  - (b) Should "Replace with this browser's data" get a confirmation with a backup first?
+  - (c) Should the dialog say that unreadable groups were not moved and are kept?
+  - Do not merge #94 before (a) is answered. (b) and (c) are new behaviour, so they go into this PR as a round 3 or into a follow-up, as the owner chooses.
+
+**05:05 (11-30).** The 6.3 child pushed to #94, and the Vercel preview is building. This is probably the `main` merge or the fix commits. Waiting for its report and for CI. Check-in `trig_01B4ww21c9YjN3nXSW5bNWSG` at 05:31 then starts the scoped re-review (`claude-opus-5-5`, high).
+
 **Ledger, 11-30.**
 
 - **#95 (records) MERGED** as `982f882`, docs only. I read the diff first.
