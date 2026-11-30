@@ -188,6 +188,51 @@ upload.describe("C3 A way out of the move — scenario-based", () => {
   );
 
   upload(
+    "Not now, then she signs in again: she is asked again, with this browser untouched",
+    async ({ page, storagePrefix }) => {
+      await expect(dialog(page)).toBeVisible();
+      const before = await allStoredItems(page);
+      await dialog(page).getByRole("button", { name: "Not now" }).click();
+      await expect(page.getByText("No groups yet")).toBeVisible();
+
+      // When she signs in again (the page loads again, still signed in),
+      await page.reload();
+
+      // Then the same question is asked, and nothing was removed meanwhile.
+      await expect(dialog(page)).toBeVisible();
+      await expect(dialog(page)).toContainText("Move your planner");
+      expect(await allStoredItems(page)).toEqual(before);
+      expect(await plannerKeys(page, storagePrefix)).toHaveLength(3);
+    },
+  );
+
+  upload(
+    "Not now, an edit in her account, then she signs in again: she is asked again, now with both sides",
+    async ({ actor, page, storagePrefix }) => {
+      await expect(dialog(page)).toBeVisible();
+      const before = await allStoredItems(page);
+      await dialog(page).getByRole("button", { name: "Not now" }).click();
+      await actor.attemptsTo(
+        addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
+        closeModalWithEscape(),
+      );
+      await expect(page.locator("#syncIndicator")).toHaveText(
+        /^Saved \d\d:\d\d$/,
+      );
+
+      // When she signs in again,
+      await page.reload();
+
+      // Then both sides hold data, so she is asked which to keep, and she
+      // sees the group she added in her account.
+      await expect(dialog(page)).toBeVisible();
+      await expect(dialog(page)).toContainText("Your account: 1 group");
+      expect(await allStoredItems(page)).toEqual(before);
+      expect(await plannerKeys(page, storagePrefix)).toHaveLength(3);
+    },
+  );
+
+  upload(
     "A second tab changed this browser's planner: the move is verified, nothing is cleared, and she is told",
     async ({ page, storagePrefix }) => {
       await expect(dialog(page)).toBeVisible();
