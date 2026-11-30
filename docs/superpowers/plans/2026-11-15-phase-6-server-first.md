@@ -1,5 +1,15 @@
 # Phase 6, server-first: her data moves from localStorage to Neon
 
+**11:05 (11-30).**
+
+- The 6.3 follow-up child pushed `claude/p6-03-followups` and opened no PR; it says the owner told it not to.
+  - Commits: Red `137f9c2` (3 e2e fail: AccessibleName, status), Green `b9d398c`, Test `16a651d` (U7–U9, seeded faults), Refactor `8c6ad25` (comment), docs `fc7bab4`.
+  - Local checks pass. In the a11y spec only :140 fails, the known contrast case.
+- **Owner (11:05): fold this branch into 6.5.**
+- **Do now:**
+  1. `send_message` to the 6.5 child `…niBFoBpsxRbqDX5Fh`: merge `origin/claude/p6-03-followups` into `claude/p6-05-recovery-erasure` (merge, not rebase). List both in its PR, and record the follow-up SHAs on the p6-03 page. The 6.5 review then covers the follow-up commits too.
+  2. Archive the follow-up child `…kjYYadLfTcznp2EbA`.
+
 **10:50 (11-30).**
 
 - The server kept this session at `plan`, so children could not be started in auto mode. Both children were started in **default** mode instead:
