@@ -383,7 +383,8 @@ app.post("/hooks/neon-auth", async (c) => {
 
 /**
  * The documents API (batch 6.1): `GET /api/documents` and
- * `PUT /api/documents/:key`. Nothing in the app calls it yet; batch 6.2 does.
+ * `PUT /api/documents/:key`, and `DELETE /api/documents` (batch 6.5). The app
+ * calls all of them (batch 6.2 and batch 6.5).
  *
  * The teacher's three planner keys become three rows on the server, one per
  * user and key. The rules are in .claude/context/backend.md and
@@ -826,6 +827,48 @@ app.put("/documents/:key", async (c) => {
   return outcome.saved
     ? c.json({ updatedAt: outcome.updatedAt })
     : c.json({ document: outcome.document }, 409);
+});
+
+/**
+ * `DELETE /api/documents` — erasure (batch 6.5, risk R6).
+ *
+ * Removes **every** document and **every** version of the caller, and nothing
+ * of anyone else: both deletes carry `WHERE user_id = <sub>`, where the sub
+ * comes from the verified token and never from the request. The same
+ * `identify()` check as GET and PUT runs first, so an unknown token, or an
+ * address that is not on the allowlist, deletes nothing.
+ *
+ * One transaction, versions first. A failure leaves the account whole; there
+ * is no state with documents gone and versions left behind to be found later.
+ * An account with nothing to delete answers 200 with zero counts, so a retry
+ * after a lost answer is safe. There is no per-key delete and no body.
+ *
+ * It does not delete the Neon Auth user: that record lives in Neon's own
+ * schema and is not reachable from here. The browser asks Neon for it after
+ * this answers (`app/src/erase-account.ts`).
+ */
+app.delete("/documents", async (c) => {
+  const caller = await identify(c.req.header("authorization"));
+  if (!caller.ok) return c.json({ error: caller.error }, caller.status);
+
+  const deleted = await getDb().transaction(async (tx) => {
+    const versions = rowsOf<{ id: unknown }>(
+      await tx.execute(
+        sql`delete from document_versions
+            where user_id = ${caller.userId}
+            returning id`,
+      ),
+    );
+    const documents = rowsOf<{ key: string }>(
+      await tx.execute(
+        sql`delete from documents
+            where user_id = ${caller.userId}
+            returning key`,
+      ),
+    );
+    return { documents: documents.length, versions: versions.length };
+  });
+  return c.json({ deleted });
 });
 
 /** Whether sign-in can work on this deployment. */

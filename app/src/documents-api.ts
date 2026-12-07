@@ -156,6 +156,35 @@ export const putDocument = async (
   return { kind: "saved", updatedAt };
 };
 
+/** What an erasure removed, as the server counted it. */
+export type Erased = { documents: number; versions: number };
+
+/**
+ * `DELETE /api/documents` (batch 6.5): every document and every saved version
+ * of the account, in one step on the server.
+ *
+ * Anything but a 200 with the counts is an error, so a caller never reports an
+ * erasure that did not happen.
+ */
+export const deleteAllDocuments = async (token: string): Promise<Erased> => {
+  const response = await send("/api/documents", {
+    method: "DELETE",
+    headers: authorization(token),
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, await reasonOf(response));
+  }
+  const body = (await response.json()) as { deleted?: Partial<Erased> };
+  const { documents, versions } = body.deleted ?? {};
+  if (typeof documents !== "number" || typeof versions !== "number") {
+    throw new ApiError(
+      response.status,
+      "the server's answer did not say what was deleted",
+    );
+  }
+  return { documents, versions };
+};
+
 /** Where a caller gets its token. `fresh` asks the auth server, not a cache. */
 export type GetToken = (options?: {
   fresh?: boolean;

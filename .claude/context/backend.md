@@ -69,7 +69,104 @@ Batch [6.1](../../docs/plan/p6-01-documents-api.md). Where this section and
   caller's). **Owner decision, 2026-11-16.** A `PUT` with a `baseUpdatedAt` while no row exists is a `409` with
   `{document: null}`: the client's base names a version the server does not
   have.
-- **`DELETE` is not a route yet** (batch 6.5). It answers `404`.
+- **`DELETE /api/documents`** arrived in batch 6.5 (below). There is still no
+  per-key delete: `DELETE /api/documents/:key` answers `404`.
+
+## Built in batch 6.5 (2026-11-30) — erasure and the recovery drills
+
+Batch [6.5](../../docs/plan/p6-05-recovery-erasure.md).
+
+### Erasure
+
+- **`DELETE /api/documents`** removes every `documents` row and every
+  `document_versions` row of the token's `sub`, in one transaction, versions
+  first. Both deletes carry `WHERE user_id = <sub>`; the `sub` comes from the
+  verified token. It runs the same `identify()` as GET and PUT: no token and a
+  bad token are `401`, an address off the allowlist is `403`, a missing
+  `NEON_AUTH_BASE_URL` is `500`, and in every one of those nothing is deleted.
+  Success is `200 {deleted: {documents, versions}}`; an account with nothing to
+  delete gets `200` with zeros, so a retry after a lost answer is safe. There is
+  no body and no per-key form.
+- **The Neon Auth user.** `@neondatabase/auth` 0.5.0-beta **has a client call**:
+  `client.deleteUser()` (Better Auth's `POST /delete-user`, in the installed
+  package's types). **Whether Neon's managed auth server accepts it is not known
+  and was not tested**: Better Auth refuses it unless the server enables user
+  deletion, and it asks for a password or a fresh session. A Google-only user
+  has no password. Neon's Auth settings shown by `get_neon_auth_config` should
+  be read before the first real use. The decision, owner-visible:
+  - The app calls it **after** the rows are deleted, then signs out
+    (`app/src/erase-account.ts`). Only the answer "User deleted" counts as
+    deleted: Better Auth also answers success with "Verification email sent",
+    meaning nothing was deleted. A refusal is a result, not an error: the dialog
+    says the sign-in record could not be deleted and that the owner removes it.
+  - **The fallback is the owner's: the Neon MCP `delete_auth_user`**, an MCP
+    write that needs the owner's yes in chat. Until the first real erasure shows
+    that `deleteUser` works on production, assume it does not.
+- **What erasure does not reach:** Neon's own history. A deleted row stays in
+  Neon's point-in-time restore window (6 hours on the Free plan, 2026-09-09)
+  until the window passes, and any branch or snapshot made from `production`
+  holds a copy until it is deleted. Backups she downloaded are hers.
+- **Order and failure** (`app/src/erase-account.ts`): rows, then the user, then
+  sign-out. If the rows cannot be deleted, nothing else runs and the dialog says
+  nothing was deleted. A token for the account stays valid for up to 15 minutes
+  after the rows are gone (the JWT is not revoked); a `PUT` with it would create
+  a new, empty-based row. The page reloads only when she clicks Close, so a
+  pending save can run between the delete and the sign-out, and the server does
+  not refuse that token (open, `R6`).
+
+### Drills
+
+Each drill is practised once, on test data, and recorded on the batch page with
+its date and result. A drill that needs a Neon write is **run by the
+orchestrator with the owner's yes** and is not done until the page says so.
+
+- **Drill A, sign in on a wiped profile.** A browser that holds nothing signs
+  in; the groups, settings and template come back from the account. Runs in e2e
+  against the local build: `e2e/features/remote-load.spec.ts`
+  (C4, "A wiped profile restores by signing in"). By hand on production, the
+  teacher or the owner clears the site data, signs in, and counts the groups.
+- **Drill B, JSON import into the account.** Signed in, **Load Backup** with a
+  backup file: the account's planner is replaced after one confirmation, and
+  **Undo** returns it. The counts on the screen, in the file, and in the account
+  match. Runs in e2e: `e2e/features/remote-import.spec.ts` (C6, C7).
+- **Drill C1, restore one document from one version.** The SQL is
+  `db/runbooks/restore-document-version.sql`, and
+  `api/restore-runbook.test.ts` runs that file against PGlite on every test
+  run. A maintainer follows it like this, **on a Neon branch of `production`
+  first**, then on `production`:
+  1. Find the user's id: `select id, email from neon_auth."user";`. The `sub`
+     of her token is that `id`.
+  2. List the versions:
+     `select id, key, updated_at, saved_at from document_versions where user_id = '<sub>' and key = '<key>' order by saved_at desc, id desc limit 20;`
+  3. Look at the body you will restore:
+     `select body from document_versions where id = <id>;`
+  4. Paste the file with `{{SUB}}`, `{{KEY}}` and `{{VERSION_ID}}` replaced. It
+     runs in one transaction: the document as it is now becomes a version, the
+     chosen body goes back, and `updated_at` moves forward, so a browser that
+     still holds the old stamp meets a conflict on its next save and she
+     chooses. Read the counts: `INSERT 0 1` and `UPDATE 1` mean it worked.
+  5. Read the document back through the app (**Reload**) and check it.
+     The run on Neon needs `run_sql` writes: **to be run by the orchestrator with
+     the owner's yes.**
+- **Drill C2, Neon point-in-time restore on a branch.** For damage that is not
+  one document, or when the versions are gone too. Inside the restore window
+  (6 hours on Free): create a branch of `production` at a time before the
+  damage, read the rows
+  on that branch with `run_sql`, and copy the wanted rows back with the C1
+  statements, or with `INSERT ... SELECT` between two reads. **Prefer copying
+  rows back over `reset_from_parent` or restoring the whole branch**: a whole
+  restore also removes every save made since. Delete the branch when done. The
+  Neon MCP `create_branch` has **no timestamp field**, so create the branch
+  through the Neon API instead: `POST /projects/{project_id}/branches` with
+  `branch.parent_timestamp` set to a time before the damage (the MCP `call_api`
+  tool can send it). The response gives the parent LSN. Check the branch with a
+  read before you copy anything. This is a Neon write: **run by the
+  orchestrator with the owner's yes, on test data.** It ran on 2026-12-07
+  (batch 6.5 page, Results).
+- **Drill: erasure.** Runs in e2e against the local build:
+  `e2e/features/account-erasure.spec.ts` and the route tests in
+  `api/documents.test.ts` (C1, C2). On production it is the owner's decision and
+  needs the Neon user deleted too (above).
 
 ## Decided on 2026-11-15 — the documents API (batch 6.0)
 
@@ -114,7 +211,7 @@ updated_at)` with primary key `(user_id, key)`, and `document_versions`
   integration** (`preview/<git-branch>`, from `production`).
 
 - **Restoring from `document_versions`** is a developer SQL runbook. Batch 6.5
-  writes it here.
+  wrote it: see "Built in batch 6.5" below.
 - **The local server mints test tokens.** `scripts/serve.mjs` makes a throwaway
   Ed25519 key per process; see [testing.md §2.9](testing.md#29-the-api-and-sign-in-in-tests).
 
@@ -502,4 +599,7 @@ error`, tested with `to_regclass`, which returns null for a missing table
   integration, or a fixed `preview` branch — batch 5.1.~~ Resolved on
   2026-11-15: one branch per preview, made by the integration.
 - Neon's 90-day inactivity sentence: whether it applies outside Azure regions,
-  and whether a monthly keep-alive cron is added — owner asks Neon, batch 6.5 (was 6.4).
+  and whether a monthly keep-alive cron is added — **open owner question,
+  recorded in batch 6.5**: the owner asks Neon. Until it is answered, a
+  deployment the teacher does not open for 90 days may be paused or lose its
+  data, so do not rely on her being away.

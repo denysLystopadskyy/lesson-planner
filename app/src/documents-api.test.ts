@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ApiError,
+  deleteAllDocuments,
   fetchDocuments,
   isRetryable,
   putDocument,
@@ -226,5 +227,41 @@ describe("withToken — error guessing on the token (review focus 1)", () => {
     expect(await statusOf(withToken(getToken, call))).toBe(500);
     expect(asked).toEqual([false]);
     expect(call).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("deleteAllDocuments — equivalence partitioning on the answer (batch 6.5, C10)", () => {
+  it("sends DELETE /api/documents with the bearer token, and nothing else", async () => {
+    const { calls } = stubFetch(
+      json(200, { deleted: { documents: 3, versions: 7 } }),
+    );
+
+    const erased = await deleteAllDocuments("tok");
+
+    expect(erased).toEqual({ documents: 3, versions: 7 });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe("/api/documents");
+    expect(calls[0]?.init?.method).toBe("DELETE");
+    expect(calls[0]?.init?.headers).toEqual({ authorization: "Bearer tok" });
+    expect(calls[0]?.init?.body).toBeUndefined();
+  });
+
+  it("401, 403 and 500 are ApiErrors with the status, so nothing is reported as erased", async () => {
+    for (const status of [401, 403, 500]) {
+      stubFetch(json(status, { error: "no" }));
+      expect(await statusOf(deleteAllDocuments("tok"))).toBe(status);
+    }
+  });
+
+  it("no answer at all is ApiError(0)", async () => {
+    stubFetch(new TypeError("offline"));
+
+    expect(await statusOf(deleteAllDocuments("tok"))).toBe(0);
+  });
+
+  it("an answer that is not the counts is an error, not a success", async () => {
+    stubFetch(json(200, { ok: true }));
+
+    await expect(deleteAllDocuments("tok")).rejects.toThrow();
   });
 });

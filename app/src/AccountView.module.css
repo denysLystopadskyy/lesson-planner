@@ -36,3 +36,9 @@
   gap: 0.5rem;
   margin-top: 1.25rem;
 }
+
+/* The erasure entry sits apart from the sign-out row, under its own heading,
+ * so it is not reached by mistake as the next button after Sign out. */
+.dangerHeading {
+  margin: 2rem 0 0.5rem;
+}

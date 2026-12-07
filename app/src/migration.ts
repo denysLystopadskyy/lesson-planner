@@ -91,16 +91,20 @@ export const sameData = (a: BackupData, b: BackupData): boolean =>
  * What to do with this browser's data when she is signed in and her account
  * has been read — a decision table (`migration.test.ts`, C1).
  *
- * | Local            | Account            | Decision     |
- * | ---------------- | ------------------ | ------------ |
- * | unreadable       | any                | `use-server` |
- * | empty            | any                | `use-server` |
- * | has data         | empty              | `upload`     |
- * | has data         | the same           | `clear-local`|
- * | has data         | different          | `choose`     |
+ * | Local                                      | Account    | Decision      |
+ * | ------------------------------------------ | ---------- | ------------- |
+ * | no groups, no template, nothing unreadable | any        | `use-server`  |
+ * | nothing readable to move, some unreadable  | any        | `notify`      |
+ * | has data                                   | empty      | `upload`      |
+ * | has data, nothing unreadable or mended     | the same   | `clear-local` |
+ * | has data, something unreadable or mended   | the same   | `choose`      |
+ * | has data                                   | different  | `choose`      |
  *
- * **Unreadable local data is left where it is.** It is never uploaded (there is
- * nothing to upload) and never cleared (the bytes are the only copy).
+ * "Has data" means readable groups or a template. Settings alone do not count:
+ * a browser that holds only settings still gets `use-server`. **Unreadable local data is
+ * left where it is.** It is never uploaded (there is nothing to upload) and
+ * never cleared (the bytes may be the only copy). She is told about it: the
+ * `notify` notice, or the line in the move dialog.
  */
 export const decideStart = (
   local: LocalSnapshot,

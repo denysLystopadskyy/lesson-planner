@@ -364,14 +364,17 @@ What changed:
   `clear-local`.
 - **The table** (`migration.test.ts`, "C1 decideStart, unreadable data"):
 
-  | Groups     | Settings   | Template | Account holds     | Decision                                        |
-  | ---------- | ---------- | -------- | ----------------- | ----------------------------------------------- |
-  | unreadable | readable   | none     | anything          | notify                                          |
-  | unreadable | readable   | "Hi"     | nothing           | upload                                          |
-  | unreadable | readable   | "Hi"     | another template  | choose                                          |
-  | unreadable | readable   | "Hi"     | the same template | choose                                          |
-  | empty      | unreadable | none     | anything          | notify                                          |
-  | empty      | readable   | none     | anything          | use-server (nothing stored, nothing unreadable) |
+  | Groups     | Settings   | Template | Account holds     | Decision                                                                              |
+  | ---------- | ---------- | -------- | ----------------- | ------------------------------------------------------------------------------------- |
+  | unreadable | readable   | none     | anything          | notify                                                                                |
+  | unreadable | readable   | "Hi"     | nothing           | upload                                                                                |
+  | unreadable | readable   | "Hi"     | another template  | choose                                                                                |
+  | unreadable | readable   | "Hi"     | the same template | choose                                                                                |
+  | empty      | unreadable | none     | anything          | notify                                                                                |
+  | unreadable | unreadable | "Hi"     | nothing           | upload (U7)                                                                           |
+  | unreadable | unreadable | none     | anything          | notify (U8)                                                                           |
+  | readable   | unreadable | "Hi"     | nothing           | upload (U9)                                                                           |
+  | empty      | readable   | none     | anything          | use-server (no groups, no template, nothing unreadable; settings alone may be stored) |
 
 - **Keep waits.** After a Replace that stopped halfway the dialog reads her
   account again. Until the answer comes the line says "checking your account…"
@@ -381,6 +384,35 @@ What changed:
   holds the answer back, one fails it.
 - **Notice wording.** The notice mode shows no counts and no "removed after the
   move" sentence, because nothing is moved or removed.
+
+### Follow-ups (2026-11-30)
+
+A small follow-up to the round-4 review. Four items:
+
+1. **Dialog name and description.** In `notice` mode the dialog was still named
+   "Move your planner to your account" and had no description. It is now named
+   by its mode (the same text as its heading) and `aria-describedby` points to
+   the unreadable-data line.
+2. **Live region.** The "Your account: …" line is a `role="status"` span, so the
+   change from "checking your account…" to the counts, or to "could not be
+   checked", is announced.
+3. **Comment.** The table above `decideStart` in `migration.ts` said
+   "unreadable | any | `use-server`". It now matches the code and
+   `storage-data-contract.md`. A comment-only change: this page has Red rows, so
+   it is judged by them (testing.md §1.5, the TBD on comment-only changes).
+4. **Three more `decideStart` cells** (U7 to U9 in the table above).
+
+| Step     | Commit    | Command                                                    | Result                                                                                                                                                                                                                                                                                                            |
+| -------- | --------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Red      | `137f9c2` | `npx playwright test e2e/features/move-local-data.spec.ts` | fails with: `Error: expect(locator).toHaveAccessibleName(expected) failed` — 3 of 36 tests fail. Received `"Move your planner to your account"` in notice mode; and the two "checking" specs: `Error: expect(locator).toHaveText(expected) failed` and `Error: expect(locator).toBeVisible() failed` (no status). |
+| Green    | `b9d398c` | same command                                               | passes: 36 of 36                                                                                                                                                                                                                                                                                                  |
+| Test     | `16a651d` | `npm run test:unit -- app/src/migration.test.ts`           | passes: characterization tests (testing.md §1.5) for U7 to U9, proven by two seeded faults (below). They are not Red evidence.                                                                                                                                                                                    |
+| Refactor | `8c6ad25` | none                                                       | comment only                                                                                                                                                                                                                                                                                                      |
+
+Seeded faults for U7 to U9 (both undone): making `decideStart` return `notify`
+whenever settings are unreadable fails U7 and U9 (`expected 'notify' to be
+'upload'`); making the "nothing readable" branch return `use-server` fails U8,
+U1 and U5.
 
 ## Acceptance criteria
 

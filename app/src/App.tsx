@@ -1,7 +1,16 @@
 import { useEffect, useState } from "react";
 import { AccountView } from "./AccountView";
 import { ConflictDialog } from "./ConflictDialog";
-import { signInWithGoogle, signOut, useSession } from "./auth-client";
+import { EraseAccountDialog } from "./EraseAccountDialog";
+import { deleteAllDocuments, withToken } from "./documents-api";
+import { eraseAccount } from "./erase-account";
+import {
+  deleteAuthUser,
+  getAccessToken,
+  signInWithGoogle,
+  signOut,
+  useSession,
+} from "./auth-client";
 import { CalendarIcon } from "./icons";
 import { GroupList } from "./GroupList";
 import { GroupModal, type GroupDraft } from "./GroupModal";
@@ -91,6 +100,8 @@ export const App = () => {
   );
   // The stamp of the snapshot taken before the last import, while undoing it is
   // still offered. Cleared once used, so the offer cannot outlive the data.
+  // The "Delete my account and data" confirmation is open (batch 6.5).
+  const [erasing, setErasing] = useState(false);
   const [undoStamp, setUndoStamp] = useState<string | null>(null);
   // Remote mode's undo (batch 6.3): the planner as it was before the last
   // import, **in memory** for this page's life. Nothing of it reaches
@@ -448,15 +459,21 @@ export const App = () => {
       )
     )
       return;
-    void signOut().then(() => {
-      if (isRemote) {
-        window.location.replace(
-          window.location.pathname + window.location.search,
-        );
-        return;
-      }
-      close();
-    });
+    void signOut().then(
+      () => {
+        if (isRemote) {
+          window.location.replace(
+            window.location.pathname + window.location.search,
+          );
+          return;
+        }
+        close();
+      },
+      () => {
+        // The session did not end. Say so, and stay where she is.
+        window.alert("You could not be signed out. Please try again.");
+      },
+    );
   };
 
   const deleteOpenGroup = () => {
@@ -574,7 +591,31 @@ export const App = () => {
         <AccountView
           email={session.email ?? ""}
           onSignOut={signOutWithConfirmation}
+          onDeleteAccount={() => {
+            setErasing(true);
+          }}
           onClose={close}
+        />
+      )}
+      {erasing && (
+        <EraseAccountDialog
+          summary={countsLine(currentBackupData())}
+          onBackup={exportBackup}
+          onErase={() =>
+            eraseAccount({
+              deleteRows: () => withToken(getAccessToken, deleteAllDocuments),
+              deleteAuthUser,
+              signOut,
+            })
+          }
+          onCancel={() => {
+            setErasing(false);
+          }}
+          onFinished={() => {
+            window.location.replace(
+              window.location.pathname + window.location.search,
+            );
+          }}
         />
       )}
 

@@ -163,20 +163,22 @@ export const MoveDataDialog = ({
     );
   }
 
+  const title =
+    mode === "upload"
+      ? "Move your planner to your account"
+      : mode === "notice"
+        ? "Some of the data in this browser could not be read"
+        : "This browser and your account hold different planners";
+
   return (
     <Dialog
       id="moveDataModal"
-      label="Move your planner to your account"
+      label={title}
+      describedBy={mode === "notice" ? "unreadableNote" : undefined}
       onClose={() => undefined}
     >
       <div className="modal">
-        <h3>
-          {mode === "upload"
-            ? "Move your planner to your account"
-            : mode === "notice"
-              ? "Some of the data in this browser could not be read"
-              : "This browser and your account hold different planners"}
-        </h3>
+        <h3>{title}</h3>
         {mode === "notice" ? (
           <p>
             There is nothing here that can be moved to your account. Your
@@ -201,11 +203,15 @@ export const MoveDataDialog = ({
             <li>This browser: {countsLine(local)}</li>
             {mode === "choose" && account !== null && (
               <li>
-                {accountStatus === "ready"
-                  ? `Your account: ${countsLine(account)}`
-                  : accountStatus === "checking"
-                    ? "Your account: checking your account…"
-                    : "Your account could not be checked just now."}
+                {/* A live region: the change from "checking" to the counts, or
+                    to "could not be checked", is announced. */}
+                <span role="status">
+                  {accountStatus === "ready"
+                    ? `Your account: ${countsLine(account)}`
+                    : accountStatus === "checking"
+                      ? "Your account: checking your account…"
+                      : "Your account could not be checked just now."}
+                </span>
               </li>
             )}
           </ul>

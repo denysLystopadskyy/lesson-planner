@@ -507,7 +507,7 @@ Options: nosniff`, `Referrer-Policy`, and the Content-Security-Policy that
   any data is stored (batch 5.1) and reviews the subprocessor lists. The
   account data stored is what Google returns for the basic scopes: e-mail,
   name, picture URL. Firebase Authentication's US-only processing was one
-  reason not to keep the earlier choice. Erasure is one action in batch 6.5 (was 6.4).
+  reason not to keep the earlier choice. Erasure is one action in batch 6.5 (was 6.4), built: **Delete my account and data** on the account view deletes her documents and versions, then asks Neon to delete her sign-in user, then signs her out. See backend.md, "Built in batch 6.5", for what it does not reach (Neon's restore window) and for the owner's `delete_auth_user` fallback.
   Retention stays `TBD` (below). These remarks are an engineer's reading of
   vendor documentation, not legal advice.
 - **Vercel account hygiene:** MFA on; every variable Sensitive; the April 2026
@@ -541,9 +541,14 @@ Options: nosniff`, `Referrer-Policy`, and the Content-Security-Policy that
 - ~~Consent screen switched to In production~~ — no longer applies: the
   consent screen is Neon's (batch 5.5).
 - ~~Content-Security-Policy: set, or the reason it is not~~ — set in batch 5.4a.
-- Retention period for her data — from her accountant, through the owner
-  (RP-06 §6, RP-09 D9). Never guessed, never automated. Batch 6.5 records the
-  owner and the question.
+- Retention period for her data — **owner: her accountant, asked through the
+  owner** (RP-06 §6, RP-09 D9). **The question:** how long must the lesson
+  dates, prices and payment messages be kept, and from when? Never guessed,
+  never automated. It stays `TBD` after batch 6.5, which built erasure without
+  a retention rule: erasure is her choice, and no job deletes anything.
+- Neon's 90-day inactivity sentence — **open question to the owner** (batch
+  6.5): whether it applies in the Frankfurt region, and whether a monthly
+  keep-alive is added. Recorded in backend.md's TBD list.
 - Vercel `readable-secret` flags on three variables, against the "Sensitive"
   rule — maintainer, batch 6.6 (found 2026-11-16).
 - Resolved on 2026-09-09: "everything database-related is Phase 4

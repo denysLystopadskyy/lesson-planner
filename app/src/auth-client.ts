@@ -96,9 +96,64 @@ export const getAccessToken = async (
 /**
  * End the session. Neon ends it, but a JWT already issued is not revoked: it
  * keeps working until it expires, up to 15 minutes (batch 6.2's finding).
+ *
+ * The client reports a refused sign-out as a **returned** `{ error }`, not as
+ * an exception. This throws it, so a caller that says "You are signed out."
+ * only says it when the session really ended (batch 6.5 review, M1).
  */
 export const signOut = async (): Promise<void> => {
-  await client?.signOut();
+  const result = await client?.signOut();
+  if (result?.error) {
+    throw new Error(
+      result.error.message ??
+        `the auth server answered ${String(result.error.status)}`,
+    );
+  }
+};
+
+/**
+ * Ask Neon to delete the signed-in user (batch 6.5).
+ *
+ * `@neondatabase/auth` 0.5.0-beta has the call (`deleteUser`, Better Auth's
+ * `POST /delete-user`). Whether Neon's **managed** server accepts it is not
+ * something this repository can see: Better Auth refuses it unless the server
+ * enables user deletion, and a session that is not fresh may need a password,
+ * which a Google-only user does not have. So the answer is a value, never an
+ * exception: the caller has already deleted her data and tells her honestly
+ * when the user stays. The owner's fallback is the Neon MCP `delete_auth_user`.
+ */
+export const deleteAuthUser = async (): Promise<{
+  ok: boolean;
+  error?: string;
+}> => {
+  if (client === null) return { ok: false, error: "sign-in is not available" };
+  try {
+    const result = await client.deleteUser({});
+    if (result.error !== null) {
+      return {
+        ok: false,
+        error:
+          result.error.message ??
+          `the auth server answered ${String(result.error.status)}`,
+      };
+    }
+    // Better Auth answers success with one of two messages. "User deleted"
+    // means it is gone. "Verification email sent" means the server asked for
+    // an e-mail confirmation first and **deleted nothing**; reading that as a
+    // deletion would tell her a record is gone when it is not.
+    const message = (result.data as { message?: unknown } | null)?.message;
+    return message === "User deleted"
+      ? { ok: true }
+      : {
+          ok: false,
+          error: "the sign-in service did not delete the user",
+        };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "the request failed",
+    };
+  }
 };
 
 /**
