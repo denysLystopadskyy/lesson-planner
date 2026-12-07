@@ -153,7 +153,7 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md). Code: `app/src/migration.
 
   | This browser                                   | Her account                            | Decision      | What happens                                                                                        |
   | ---------------------------------------------- | -------------------------------------- | ------------- | --------------------------------------------------------------------------------------------------- |
-  | nothing stored, nothing unreadable             | any                                    | `use-server`  | her account opens; this browser is not touched                                                      |
+  | no groups, no template, nothing unreadable     | any                                    | `use-server`  | her account opens; this browser is not touched                                                      |
   | nothing readable to move, something unreadable | any                                    | `notify`      | **a notice** with the line about unreadable data and **Continue to my account**; nothing is cleared |
   | holds data                                     | empty                                  | `upload`      | the move dialog                                                                                     |
   | holds data                                     | the same, nothing mended on the way in | `clear-local` | this browser's copy is removed (if it is unchanged since); her account opens                        |

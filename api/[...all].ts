@@ -383,7 +383,8 @@ app.post("/hooks/neon-auth", async (c) => {
 
 /**
  * The documents API (batch 6.1): `GET /api/documents` and
- * `PUT /api/documents/:key`, and `DELETE /api/documents` (batch 6.5). Nothing in the app calls it yet; batch 6.2 does.
+ * `PUT /api/documents/:key`, and `DELETE /api/documents` (batch 6.5). The app
+ * calls all of them (batch 6.2 and batch 6.5).
  *
  * The teacher's three planner keys become three rows on the server, one per
  * user and key. The rules are in .claude/context/backend.md and

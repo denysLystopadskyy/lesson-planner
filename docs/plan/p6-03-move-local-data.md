@@ -364,17 +364,17 @@ What changed:
   `clear-local`.
 - **The table** (`migration.test.ts`, "C1 decideStart, unreadable data"):
 
-  | Groups     | Settings   | Template | Account holds     | Decision                                        |
-  | ---------- | ---------- | -------- | ----------------- | ----------------------------------------------- |
-  | unreadable | readable   | none     | anything          | notify                                          |
-  | unreadable | readable   | "Hi"     | nothing           | upload                                          |
-  | unreadable | readable   | "Hi"     | another template  | choose                                          |
-  | unreadable | readable   | "Hi"     | the same template | choose                                          |
-  | empty      | unreadable | none     | anything          | notify                                          |
-  | unreadable | unreadable | "Hi"     | nothing           | upload (U7)                                     |
-  | unreadable | unreadable | none     | anything          | notify (U8)                                     |
-  | readable   | unreadable | "Hi"     | nothing           | upload (U9)                                     |
-  | empty      | readable   | none     | anything          | use-server (nothing stored, nothing unreadable) |
+  | Groups     | Settings   | Template | Account holds     | Decision                                                                              |
+  | ---------- | ---------- | -------- | ----------------- | ------------------------------------------------------------------------------------- |
+  | unreadable | readable   | none     | anything          | notify                                                                                |
+  | unreadable | readable   | "Hi"     | nothing           | upload                                                                                |
+  | unreadable | readable   | "Hi"     | another template  | choose                                                                                |
+  | unreadable | readable   | "Hi"     | the same template | choose                                                                                |
+  | empty      | unreadable | none     | anything          | notify                                                                                |
+  | unreadable | unreadable | "Hi"     | nothing           | upload (U7)                                                                           |
+  | unreadable | unreadable | none     | anything          | notify (U8)                                                                           |
+  | readable   | unreadable | "Hi"     | nothing           | upload (U9)                                                                           |
+  | empty      | readable   | none     | anything          | use-server (no groups, no template, nothing unreadable; settings alone may be stored) |
 
 - **Keep waits.** After a Replace that stopped halfway the dialog reads her
   account again. Until the answer comes the line says "checking your account…"

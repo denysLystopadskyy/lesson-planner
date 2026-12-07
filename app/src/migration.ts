@@ -93,14 +93,15 @@ export const sameData = (a: BackupData, b: BackupData): boolean =>
  *
  * | Local                                      | Account    | Decision      |
  * | ------------------------------------------ | ---------- | ------------- |
- * | nothing stored, nothing unreadable         | any        | `use-server`  |
+ * | no groups, no template, nothing unreadable | any        | `use-server`  |
  * | nothing readable to move, some unreadable  | any        | `notify`      |
  * | has data                                   | empty      | `upload`      |
  * | has data, nothing unreadable or mended     | the same   | `clear-local` |
  * | has data, something unreadable or mended   | the same   | `choose`      |
  * | has data                                   | different  | `choose`      |
  *
- * "Has data" means readable groups or a template. **Unreadable local data is
+ * "Has data" means readable groups or a template. Settings alone do not count:
+ * a browser that holds only settings still gets `use-server`. **Unreadable local data is
  * left where it is.** It is never uploaded (there is nothing to upload) and
  * never cleared (the bytes may be the only copy). She is told about it: the
  * `notify` notice, or the line in the move dialog.
