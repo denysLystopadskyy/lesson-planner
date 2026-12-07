@@ -96,9 +96,19 @@ export const getAccessToken = async (
 /**
  * End the session. Neon ends it, but a JWT already issued is not revoked: it
  * keeps working until it expires, up to 15 minutes (batch 6.2's finding).
+ *
+ * The client reports a refused sign-out as a **returned** `{ error }`, not as
+ * an exception. This throws it, so a caller that says "You are signed out."
+ * only says it when the session really ended (batch 6.5 review, M1).
  */
 export const signOut = async (): Promise<void> => {
-  await client?.signOut();
+  const result = await client?.signOut();
+  if (result?.error) {
+    throw new Error(
+      result.error.message ??
+        `the auth server answered ${String(result.error.status)}`,
+    );
+  }
 };
 
 /**

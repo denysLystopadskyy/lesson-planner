@@ -459,15 +459,21 @@ export const App = () => {
       )
     )
       return;
-    void signOut().then(() => {
-      if (isRemote) {
-        window.location.replace(
-          window.location.pathname + window.location.search,
-        );
-        return;
-      }
-      close();
-    });
+    void signOut().then(
+      () => {
+        if (isRemote) {
+          window.location.replace(
+            window.location.pathname + window.location.search,
+          );
+          return;
+        }
+        close();
+      },
+      () => {
+        // The session did not end. Say so, and stay where she is.
+        window.alert("You could not be signed out. Please try again.");
+      },
+    );
   };
 
   const deleteOpenGroup = () => {
