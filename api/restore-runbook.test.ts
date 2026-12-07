@@ -112,6 +112,9 @@ describe("restore-document-version.sql — state transition", () => {
     const [theirVersion] = await rows(
       sql`select id from document_versions where user_id = ${OTHER}`,
     );
+    const countVersions = async (): Promise<number> =>
+      (await rows(sql`select id from document_versions`)).length;
+    const versionsBefore = await countVersions();
 
     await (
       db as unknown as { $client: { exec: (s: string) => Promise<unknown> } }
@@ -121,5 +124,8 @@ describe("restore-document-version.sql — state transition", () => {
       sql`select body from documents where user_id = ${SUB} and key = 'data'`,
     );
     expect(mine?.["body"]).toBe("good");
+    // The insert is guarded by `exists`: without the guard it would keep her
+    // document as a new version even though the update then matched nothing.
+    expect(await countVersions()).toBe(versionsBefore);
   });
 });
