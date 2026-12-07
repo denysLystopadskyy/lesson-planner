@@ -259,6 +259,10 @@ signedIn.describe("C3 Delete my account and data — scenario-based", () => {
         status: 200,
         body: { success: true, message: "User deleted" },
       });
+      const signOutCalls: string[] = [];
+      page.on("request", (r) => {
+        if (/\/sign-out/.test(r.url())) signOutCalls.push(r.url());
+      });
       await page.route("**/api/documents", async (route) => {
         if (route.request().method() === "DELETE") {
           await route.fulfill({
@@ -280,6 +284,8 @@ signedIn.describe("C3 Delete my account and data — scenario-based", () => {
         "Nothing was deleted",
       );
       expect(userLog).toEqual([]);
+      // She stays signed in: the sign-out request was never sent.
+      expect(signOutCalls).toEqual([]);
       expect((await readServer(request, sessionToken)).data).not.toBeNull();
       // The buttons stay, so she can try again.
       await expect(
