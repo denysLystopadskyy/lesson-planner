@@ -20,6 +20,17 @@
 | Left after 6.5                                     | **6.6**, the security check and close-out (sonnet high + opus advisor; reviewer opus high). Then **4.3**, the cutover with the owner and the teacher. Then **4.4**, retiring Pages. T.4–T.9 may run in parallel.                                                                                                                                                                                                                                                                                                                                                             |
 | Known items                                        | DEF candidate: a11y contrast of 4.35:1, local only (recorded in #95). ISTQB plugins exist only on the Mac; cloud children use testing.md Part 1.                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
+**2026-12-07, 21:30 UTC (new orchestrator, local desktop session).** Usage: 5-hour 0.25, weekly 0.05.
+
+- #96 was still at `6599865` (`76e6200` plus the handoff note `docs/handoff/p6-05-fix-round.md`). The fix round was never done.
+- Started a fresh child for it: local session "Batch 6.5 review fix round (PR #96)" (sonnet 5.5, medium, auto, own worktree), pushing to `claude/p6-05-recovery-erasure`. The brief: I1 and M1–M7 test-first (Red/Green for M1 and M4; §1.5 plus a seeded fault for M2 and M3), and delete the handoff file in the last commit.
+- **Owner decisions (AskUserQuestion):**
+  - run C1 and C2 now;
+  - accept the page's plan for the Neon user (`get_auth_user` after the first real erasure, else `delete_auth_user`);
+  - delete two archived preview branches (`p6-00-server-first-plan`, `neon-project-setup-dac345`), because the project was at the Free plan's 10-branch limit.
+- **Drills C1 and C2: pass**, on the drill branch `br-billowing-lab-b11e7ss9` (made from `production`, which got no writes), with a point-in-time child `br-shy-base-b1s65y9w` created through `POST /branches` with `parent_timestamp`. Both branches were deleted at 21:26. The results were sent to the child to record on the 6.5 page.
+- **Next:** when the child reports, run a scoped re-review (opus medium) of `6599865..HEAD`, which must confirm I1. Then merge #96 (squash, explicit SHA), check `/api/health`, and start 6.6.
+
 **First steps for the new orchestrator:**
 
 1. Read this section and CLAUDE.md.
