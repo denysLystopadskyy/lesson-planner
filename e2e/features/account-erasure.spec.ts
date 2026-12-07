@@ -291,6 +291,44 @@ signedIn.describe("C3 Delete my account and data — scenario-based", () => {
   );
 
   signedIn(
+    "The status region is in the page before the erasure starts, and announces deleting while it runs",
+    async ({ page }) => {
+      // A screen reader announces a change inside a live region only if the
+      // region was already in the page. One that appears together with its
+      // text is often not announced at all (batch 6.5 review, M4).
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await stubDeleteUser(page, {
+        status: 200,
+        body: { success: true, message: "User deleted" },
+      });
+      await page.route("**/api/documents", async (route) => {
+        if (route.request().method() === "DELETE") await gate;
+        await route.continue();
+      });
+      await openEntry(page).click();
+
+      const status = dialog(page).locator('[role="status"]');
+      await expect(status).toBeAttached();
+      await expect(status).toHaveText("");
+
+      await dialog(page)
+        .getByRole("button", { name: "Yes, delete my account and data" })
+        .click();
+      await expect(status).toContainText("Deleting");
+
+      release();
+      await expect(
+        dialog(page).getByRole("heading", {
+          name: "Your account and data are deleted",
+        }),
+      ).toBeVisible();
+    },
+  );
+
+  signedIn(
     "Another account keeps every document when this one is erased",
     async ({ page, request }) => {
       // Given a second account with its own planner on the same server,
