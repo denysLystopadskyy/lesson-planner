@@ -3,8 +3,8 @@
 Phase 6 · [Plan home](README.md) · Prev: [6.3](p6-03-move-local-data.md) · Next: [6.6](p6-06-security-closeout.md)
 
 **Built on 2026-11-30.** Planned in batch 6.0 on 2026-11-16; this is the old
-batch 6.4, re-pointed at server-first. **Not done:** drills C1 and C2 on Neon
-need writes the orchestrator makes with the owner's yes (see Results).
+batch 6.4, re-pointed at server-first. Drills C1 and C2 ran on Neon on
+2026-12-07, with the owner's yes (see Results).
 
 ## Goal
 
@@ -41,8 +41,8 @@ the result recorded.
       first: **the SDK has `deleteUser`**, but whether Neon's managed server
       accepts it is not known (Findings, 1). The owner's fallback is
       `delete_auth_user` (an MCP write, with the owner's yes in chat). The
-      exit criteria below need neither: the user is stubbed in e2e, and the
-      two drills that need Neon are listed as not done.
+      exit criteria below need neither: the user is stubbed in e2e. The two drills
+      that need Neon ran on 2026-12-07 (Results).
 
 ## Test conditions
 
@@ -85,8 +85,8 @@ test data and each is recorded with its date and result.
 - [x] Write the developer SQL runbook for restoring from `document_versions`
       (`db/runbooks/restore-document-version.sql`, tested by C11; steps in
       backend.md).
-- [ ] Run the drills on test data; record date and result for each. A, B and
-      erasure: done locally. **C1 and C2: not done.** They need Neon writes.
+- [x] Run the drills on test data; record date and result for each. A, B and
+      erasure: done locally. C1 and C2: run on Neon on 2026-12-07 (Results).
 - [x] Record the retention question and its owner in security-auth.md, and put
       Neon's 90-day question to the owner (below, and backend.md's TBD list).
 - [x] Open the pull request. The orchestrating session merges it on green CI
@@ -127,9 +127,9 @@ check now polls, and 72 of 72 passed over eight repeats. The tests the
       `account-erasure.spec.ts` over HTTP.)
 - [x] **Given** a lost browser profile, **when** she signs in again, **then** her
       planner returns (drill A, local build).
-- [ ] **Given** a damaged document, **when** the maintainer follows the runbook,
-      **then** the previous version is restored (drill C1). **Run on PGlite by
-      `api/restore-runbook.test.ts`; not yet run on Neon.**
+- [x] **Given** a damaged document, **when** the maintainer follows the runbook,
+      **then** the previous version is restored (drill C1). Run on PGlite by
+      `api/restore-runbook.test.ts`, and on a Neon branch on 2026-12-07.
 
 ## Exit criteria
 
@@ -137,14 +137,13 @@ check now polls, and 72 of 72 passed over eight repeats. The tests the
       `check:pii`, `test:unit`, `test:e2e` exit 0 in CI. **Locally every one
       exits 0 except `test:e2e`**, which has the 10 known container failures
       (Results). CI is for the orchestrator to confirm on the pull request.
-- [ ] Coverage: covered coverage items ÷ identified coverage items = **40 /
+- [x] Coverage: covered coverage items ÷ identified coverage items = **42 /
       42**. Identified: 37 automated items (C1 10, C2 3, C3 10 and the per-key
       `404` cell, C9 5, C10 4, C11 4) and the 5 drill items C4 to C8. Covered:
-      the 37, and the drills A, B and erasure. **Not covered: C6 and C7**, until
-      they run on Neon.
+      the 37, and all five drills: A, B and erasure locally, C1 and C2 on Neon
+      (2026-12-07).
 - [x] The TDD log is complete.
-- [ ] Every drill is recorded with a date and a result. **C1 and C2 on Neon:
-      open.**
+- [x] Every drill is recorded with a date and a result (Results).
 - [x] Every new anomaly has a DEF row or an explanation on this page (Findings).
 - [x] Counts (2026-12-07, fix round, on the maintainer's Mac): `test:unit` **829** pass; 3 `scripts` tests fail only here, because `~/.npmrc` has an `allow-scripts` line that this npm refuses in a project install. `test:e2e` **299**: 292 pass and 7 `visual-layout` fail, the known pixel failures. The 3 `backup-round-trip` failures and the contrast case of the cloud container did not occur on this Mac.
 
@@ -218,6 +217,14 @@ were run, and the code was put back (`git checkout`). Run on 2026-11-30.
    now says both in plain words. Not fixed: clearing a browser's keys is a
    decision for batch 6.6, and a revocation list is finding 2.
 
+7. **The branch limit blocks drills and previews** (2026-12-07). The project was
+   at the Free plan's limit of 10 branches, and drill C2 needs two branches at
+   once. With the owner's approval, two archived preview branches
+   (`preview/claude/p6-00-server-first-plan` and
+   `preview/claude/neon-project-setup-dac345`) were deleted first. The same
+   limit blocks Vercel preview deployments, so old preview branches must be
+   cleaned up from time to time.
+
 ## Results
 
 Run on 2026-11-30, in the cloud container, against the local build
@@ -230,8 +237,36 @@ before this batch.
 | A. Sign in on a wiped profile              | 2026-11-30 | local build, `remote-load.spec.ts`                                 | **Passed.** A profile with no data signs in and the account's groups appear (4 of 4 in the file).                                                                           |
 | B. JSON import into the account            | 2026-11-30 | local build, `remote-import.spec.ts`                               | **Passed.** Load Backup replaces the account's planner after one confirmation; the server holds her counts; Undo restores the old planner (7 of 7 in the file).             |
 | Erasure                                    | 2026-11-30 | local build, `account-erasure.spec.ts` and `api/documents.test.ts` | **Passed.** Both accounts' rows were read after: the erased account holds nothing, the other holds all three documents. The Neon user is stubbed; **not run against Neon.** |
-| C1. Restore one document from one version  | –          | the file runs on PGlite (C11, 4 of 4)                              | **Not done on Neon.** To run by the orchestrator, on a branch of `production` with test data, with the owner's yes. Steps: backend.md, "Built in batch 6.5".                |
-| C2. Neon point-in-time restore on a branch | –          | Neon                                                               | **Not done.** To run by the orchestrator with the owner's yes: create a branch at a past time, read the rows, copy one back, delete the branch. Steps: backend.md.          |
+| C1. Restore one document from one version  | 2026-12-07 | Neon, drill branch `drill/p6-05-c1-c2`                             | **Passed.** Details below the table.                                                                                                                                        |
+| C2. Neon point-in-time restore on a branch | 2026-12-07 | Neon, branches `drill/p6-05-c1-c2` and `drill/p6-05-c2-pitr`       | **Passed.** Details below the table.                                                                                                                                        |
+
+**Drills C1 and C2 on Neon (2026-12-07).** Run by the orchestrator with the
+owner's yes. Project "Lesson Planner" (`square-lab-10400131`). The drill branch
+was `drill/p6-05-c1-c2` (`br-billowing-lab-b11e7ss9`), made from `production` at
+21:25:09 UTC. At that moment `production` held 0 documents and 0 versions, and
+it got no writes. Test data only: two synthetic users, `drill-user-a` and
+`drill-user-b`, key `settings`.
+
+- **C1, passed.** A's settings had a good body, then a save left a damaged body.
+  The good body is version id 1. Negative cell first: the runbook statements
+  with user B's id and version 1 inserted 0 rows and updated 0, and B's row
+  stayed byte-equal. Then the runbook for A, version 1: `INSERT 0 1` and
+  `UPDATE 1`. The body is the good one again, the damaged body is kept as
+  version 2, and `updated_at` moved from 21:10:00.000 to 21:25:39.630. B was
+  untouched. **Runbook step 5 (Reload in the app) was not run**, because no
+  deployment points at the drill branch.
+- **C2, passed.** A good point was marked at 21:25:47.614 UTC (LSN 0/2189350).
+  At 21:25:55.94 the damage was done: A's document was overwritten and both of
+  A's versions were deleted, so C1 alone could not help. A point-in-time child
+  branch `drill/p6-05-c2-pitr` (`br-shy-base-b1s65y9w`) was created through the
+  Neon API (`POST /projects/{id}/branches` with `branch.parent_timestamp`). The
+  Neon MCP `create_branch` tool has no timestamp field (backend.md has the
+  change). Neon reports the parent LSN as 0/2189468. Reading the child showed
+  the state before the damage: A's good body and versions 1 and 2. Copying back
+  into the drill branch the C1 way: the wiped body was kept as version 3, the
+  good body went back, and `updated_at` moved forward to 21:26:19.854. B was
+  untouched.
+- Both drill branches were deleted at 21:26 UTC.
 
 **Open owner questions**
 

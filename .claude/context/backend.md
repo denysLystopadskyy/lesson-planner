@@ -151,13 +151,18 @@ orchestrator with the owner's yes** and is not done until the page says so.
 - **Drill C2, Neon point-in-time restore on a branch.** For damage that is not
   one document, or when the versions are gone too. Inside the restore window
   (6 hours on Free): create a branch of `production` at a time before the
-  damage (Neon MCP `create_branch`, with the parent timestamp), read the rows
+  damage, read the rows
   on that branch with `run_sql`, and copy the wanted rows back with the C1
   statements, or with `INSERT ... SELECT` between two reads. **Prefer copying
   rows back over `reset_from_parent` or restoring the whole branch**: a whole
   restore also removes every save made since. Delete the branch when done. The
-  exact parameters are in the tool's schema when the drill runs. This is a Neon
-  write: **to be run by the orchestrator with the owner's yes, on test data.**
+  Neon MCP `create_branch` has **no timestamp field**, so create the branch
+  through the Neon API instead: `POST /projects/{project_id}/branches` with
+  `branch.parent_timestamp` set to a time before the damage (the MCP `call_api`
+  tool can send it). The response gives the parent LSN. Check the branch with a
+  read before you copy anything. This is a Neon write: **run by the
+  orchestrator with the owner's yes, on test data.** It ran on 2026-12-07
+  (batch 6.5 page, Results).
 - **Drill: erasure.** Runs in e2e against the local build:
   `e2e/features/account-erasure.spec.ts` and the route tests in
   `api/documents.test.ts` (C1, C2). On production it is the owner's decision and
