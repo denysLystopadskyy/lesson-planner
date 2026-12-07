@@ -31,6 +31,19 @@
 - **Drills C1 and C2: pass**, on the drill branch `br-billowing-lab-b11e7ss9` (made from `production`, which got no writes), with a point-in-time child `br-shy-base-b1s65y9w` created through `POST /branches` with `parent_timestamp`. Both branches were deleted at 21:26. The results were sent to the child to record on the 6.5 page.
 - **Next:** when the child reports, run a scoped re-review (opus medium) of `6599865..HEAD`, which must confirm I1. Then merge #96 (squash, explicit SHA), check `/api/health`, and start 6.6.
 
+**2026-12-07, 21:55 UTC.** Usage: 5-hour 0.47, weekly 0.08.
+
+- The fix-round child pushed `f958910`: I1 and M1–M7, plus the C1 and C2 drill records (coverage 42/42). It also deleted the handoff note.
+  - M1: Red `888ca5a`, Green `559d605`. M4: Red `a608978`, Green `d34f995`. M2: `ee95a81`. M3: `87c2aad`.
+- **Re-review** (opus medium, `6599865..f958910`): Spec ✅, Quality clean, **I1 resolved**. Four Minor items stay open for 6.6 or later:
+  1. after a successful erasure the status region is empty, so a screen reader is not told it finished;
+  2. no test covers the new header sign-out alert in `App.tsx`;
+  3. the drill timestamps were synthetic, and the page does not say so;
+  4. C1 step 5 (Reload in the app) was not run; the page says so.
+- CI green (`checks`, `tdd-evidence`, Vercel). **#96 merged** as `cf6a30d` (squash, `--match-head-commit`). Production `/api/health`: `cf6a30d`, `db: ok`, `auth: ready`.
+- **Security (owner):** the Neon create-branch API answer showed the `neondb_owner` password in this session. Separately, the fix-round child printed a registry token from `~/.npmrc` by mistake. Rotating either is the owner's call.
+- **6.6:** proposed as a card (`task_531d3f48`, sonnet high, auto). The app does not let a session start from an automated wake-up, so the owner starts it. The child does no Neon or Vercel write; it lists each one it needs for the orchestrator to put to the owner.
+
 **First steps for the new orchestrator:**
 
 1. Read this section and CLAUDE.md.
