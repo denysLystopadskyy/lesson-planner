@@ -240,8 +240,8 @@ the sections below stay for the history.
   is created as Sensitive" and the setting disagree, so the record or the
   setting is wrong. 6.6 decides which, and the owner changes the setting if
   needed. **Updated on 2026-12-08 (batch 6.6):** the recommendation is to change
-  the record, not the setting; the owner has not answered (see the section
-  below).
+  the record, not the setting. **Answered 2026-12-08: accepted exception (D1,
+  see "Decided on 2026-12-08").**
 - **The Organization plugin in Neon Auth is on and unused, and 19 trusted
   origins exist, most of them one per deployment.** Batch 6.6 reviews the
   plugin and replaces the per-deployment origins with one wildcard.
@@ -293,7 +293,10 @@ The results, by what they change in this record:
   own auth. **Every preview Neon branch also copies production's webhook URL**,
   so a user created on a preview branch is checked against **production's**
   allowlist. The preview run needed three branch-scoped overrides and the
-  branch's webhook off. **The fix is `TBD`** (below).
+  branch's webhook off. **The fix is `TBD`** (below). "No data of hers is
+  reachable" is true only while production holds 0 documents (read on
+  2026-12-08): after the move in 4.3, every new preview branch copies her rows,
+  and its API accepts her production token. **Re-assess DEF-035 before 4.3.**
 
 ## Decided on 2026-12-08 — the findings of batch 6.6
 
@@ -646,7 +649,10 @@ only where the records already set one (batch 6.6 rule, 2026-12-08).
   checked against production's allowlist, and a preview verifies production's
   tokens. No fix is chosen. No due date recorded. Until it is, a test on a
   preview needs three branch-scoped variables and the branch's webhook off, as
-  in batch 6.6.
+  in batch 6.6. **Also open: re-assess DEF-035 before 4.3** (owner, raised
+  2026-12-08). The finding is low today only because production holds 0
+  documents; after the move in 4.3, a new preview branch copies her rows and its
+  API accepts her production token.
 - The findings D1 to D5 of batch 6.6 are decided; see "Decided on 2026-12-08"
   above. What is still owed from them is in that section.
 - Resolved on 2026-09-09: "everything database-related is Phase 4

@@ -113,7 +113,7 @@ code changed; the named exceptions are recorded here instead.
 | Step     | Commit    | Command                                      | Result                                                                                                                                  |
 | -------- | --------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Red      | none      | n/a                                          | No Red row: no file under `app/`, `api/`, `db/` or `scripts/` changed except a test.                                                    |
-| Test     | `b9d8fd0` | `npx vitest run api/documents-scope.test.ts` | _characterization test (testing.md §1.5); passes at once, so it is proven by five seeded faults, below_                                 |
+| Test     | `b9d8fd0` | `npx vitest run api/documents-scope.test.ts` | _characterization test (testing.md §1.5); passes at once, so it is proven by seven seeded faults, below_                                |
 | Green    | `a1fbc34` | `npm run test:unit`                          | _configuration only: `package.json` and the lockfile (`jose` 6.2.19, `hono` 4.13.24, `@hono/node-server` 2.1.11); 832 pass_             |
 | Green    | `4a9b828` | `npm run test:unit` and `npm run test:e2e`   | _configuration only: the lockfile (`npm audit fix`, no `package.json` change); 844 unit pass, 292 end-to-end pass, 7 known pixel fails_ |
 | Refactor | none      | n/a                                          | n/a                                                                                                                                     |
@@ -157,8 +157,8 @@ unit run.
       C8. C2, C4 and C5: 3 of 3 on a preview (2026-12-08) and locally. **Not
       met as a whole:** C3 is partly done, so this box stays open.
 - [x] The TDD log is complete, or names its exception.
-- [x] Every new anomaly has a DEF row or an explanation on this page. DEF-033
-      and DEF-034 are new.
+- [x] Every new anomaly has a DEF row or an explanation on this page. DEF-033,
+      DEF-034 and DEF-035 are new.
 - [x] Counts: see Counts.
 
 ## Confirmation and regression testing
@@ -629,7 +629,8 @@ to check that turning off the Organization plugin broke nothing (D2). (2) A
 re-read of the trusted origins on `production` and of the Dependabot count.
 (3) The owner deletes the three branch-scoped Vercel variables in the
 dashboard. (4) Row 17 of the 5.4 checklist, at the teacher's first real
-sign-in (4.3). (5) The fix for DEF-035 (security-auth.md `TBD`).
+sign-in (4.3). (5) The fix for DEF-035 (security-auth.md `TBD`), and **re-assess DEF-035
+before 4.3** (owner, raised 2026-12-08): see the DEF-035 note above.
 
 ### Phase 6 gate — what is green and what is not
 
@@ -672,7 +673,10 @@ Run on 2026-12-08, on the maintainer's Mac, on this branch (the lockfile from
   the auth variables are shared between Preview and Production, so a user made
   on a preview is checked against production's allowlist. Found while
   preparing the preview run. **Open;** the fix is `TBD` in security-auth.md
-  (owner, raised 2026-12-08).
+  (owner, raised 2026-12-08). "No data of hers is reachable" is true only while
+  production holds 0 documents: after the move in 4.3, every new preview branch
+  copies her rows, and its API accepts her production token. **Re-assess
+  DEF-035 before 4.3** (owner, raised 2026-12-08).
 - The 6.0 plan says "replace the per-deployment origins with one wildcard". It
   cannot be done on Vercel's hosts (D3). The record says so now.
 
