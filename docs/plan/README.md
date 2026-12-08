@@ -287,13 +287,13 @@ touches. Run 3.1 on its own.
 
   **Status on 2026-12-08 (batch [6.6](p6-06-security-closeout.md)): not met.**
   Met: AC 18, 19 and 21 are green specs; the no-localStorage check is green;
-  the drills are recorded (6.5); no `TBD` lacks a date and an owner. **Open:**
-  the two-user, body-limit and version-cap checks have run on a local build
-  only, and the preview run needs owner writes; rows 13, 14, 17 and 21 of the
-  5.4 checklist are partly or not run; the owner's five decisions of 2026-12-08 are carried out (Organization plugin
-  off, `allow_localhost` off, origins at 3, Dependabot on), but a real owner
-  Google sign-in on production is still owed, and the preview run needs two more
-  writes on the preview branch's auth; and the teacher confirms in 4.3.
+  the drills are recorded (6.5); no `TBD` lacks a date and an owner. The two-user,
+  body-limit and version-cap checks pass on a local build and on the preview
+  (2026-12-08). The owner's five decisions of 2026-12-08 are carried out
+  (Organization plugin off, `allow_localhost` off, origins at 3, Dependabot
+  on). **Open:** rows 13, 14, 17 and 21 of the 5.4 checklist are partly or not
+  run; a real owner Google sign-in on production is still owed; the W8
+  clean-up of the preview branch is not done; and the teacher confirms in 4.3.
 
   The old batch 6.1, which added a client-side version, was dropped. The server
   row carries `schema_version = 1`, and criterion 23 moved to the server.
