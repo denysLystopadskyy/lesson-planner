@@ -85,13 +85,15 @@ done as planned** (Results, decision D3).
       run (Results, C3).
 - [x] Re-read the no-rate-limit decision (C6).
 - [x] Run `npm audit`; check Dependabot; update `@neondatabase/auth` and `jose`
-      to their latest patch (C7). Dependabot alerts are **disabled for the
-      repository**: not run. `@neondatabase/auth` has no later patch.
+      to their latest patch (C7). Dependabot alerts were **disabled** at first;
+      the owner turned them on (2026-12-08) and the first read is in Results.
+      `@neondatabase/auth` has no later patch.
 - [ ] Decide the `readable-secret` finding; review the Organization plugin;
       replace the per-deployment origins with one wildcard (owner's yes in chat
       for any Neon or Vercel write). **The owner answered on 2026-12-08
-      (D1 and D4 accepted; D2, D3 and D5 approved), but D2, D3 and D5 are not
-      done** (Results, "Writes done and not done").
+      (D1 and D4 accepted; D2, D3 and D5 approved). D2, D3 and D5 are done on
+      2026-12-08** (Results, "Writes done and not done"). **Still open:** a real
+      owner Google sign-in on production, to check D2.
 - [ ] Close-out: no `TBD` without a date and an owner (done, C8); update the
       CLAUDE.md description and the phase line (done); tick the hub gates
       (**not ticked**: the Phase 6 gate needs the open rows above).
@@ -189,16 +191,16 @@ decrypted or printed.**
 
 ### Summary
 
-| ID  | Result                          | Notes                                                                              |
-| --- | ------------------------------- | ---------------------------------------------------------------------------------- |
-| C1  | **Pass**                        | 8 of 8 queries scoped; a guard test now keeps it true                              |
-| C2  | **Local only; preview not run** | Local HTTP run passed (6 of 6). Needs the writes below for a preview               |
-| C3  | **Partly**                      | Rows 15, 20, 22 done (15 is a **fail**, DEF-033). 13, 14, 17, 21 partly or not run |
-| C4  | **Local only; preview not run** | 262 144 bytes → 200; 262 145 bytes → 413, on a local build                         |
-| C5  | **Local only; preview not run** | 51 further saves of one key leave 50 versions, on a local build                    |
-| C6  | **Holds, with one change**      | Reasons re-read; one reason is weaker than recorded (see C6)                       |
-| C7  | **Partly**                      | Audit run and fixed where non-breaking; Dependabot **not run** (disabled)          |
-| C8  | **Pass**                        | 24 `TBD` lines, 18 open items; each has a date and an owner now                    |
+| ID  | Result                          | Notes                                                                                       |
+| --- | ------------------------------- | ------------------------------------------------------------------------------------------- |
+| C1  | **Pass**                        | 8 of 8 queries scoped; a guard test now keeps it true                                       |
+| C2  | **Local only; preview not run** | Local HTTP run passed (6 of 6). Needs the writes below for a preview                        |
+| C3  | **Partly**                      | Rows 15, 20, 22 done (15 is a **fail**, DEF-033). 13, 14, 17, 21 partly or not run          |
+| C4  | **Local only; preview not run** | 262 144 bytes → 200; 262 145 bytes → 413, on a local build                                  |
+| C5  | **Local only; preview not run** | 51 further saves of one key leave 50 versions, on a local build                             |
+| C6  | **Holds, with one change**      | Reasons re-read; one reason is weaker than recorded (see C6)                                |
+| C7  | **Partly**                      | Audit run and fixed where non-breaking; Dependabot on since 2026-12-08, first read recorded |
+| C8  | **Pass**                        | 24 `TBD` lines, 18 open items; each has a date and an owner now                             |
 
 ### C1 — every documents query is scoped (static)
 
@@ -333,10 +335,10 @@ commits changed that.
   at `cf6a30d` and at this branch's head has the same SHA-256 (`19ebf6d9…`).
   The Pages build has the same file name and size (`index-CRgCtlVF.js`)
   before and after.
-- **Dependabot: not run.** `gh api …/dependabot/alerts` answers 403,
-  _"Dependabot alerts are disabled for this repository."_ Turning them on is a
-  repository setting, so it is the owner's (security-auth.md `TBD`, raised
-  2026-09-09).
+- **Dependabot: first read after it was turned on.** At first `gh api
+…/dependabot/alerts` answered 403, _"Dependabot alerts are disabled for this
+  repository."_ The owner turned them on on 2026-12-08. The first read and what
+  this branch fixes are in "Writes done and not done" below.
 
 ### C8 — no `TBD` without a date and an owner
 
@@ -364,13 +366,13 @@ page carries (D1 to D5) were `TBD — owner`; the owner answered them on
 The orchestrator session relayed the owner's answers on 2026-12-08, quoted from
 its chat. The recommendations below are the ones the owner was asked about.
 
-| #   | Decision                                               | Owner's answer (2026-12-08)                                                 | State                                                                                                               |
-| --- | ------------------------------------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| D1  | the `readable-secret` flags                            | "Accept both (Recommended)": change the record, not the setting             | **Done:** recorded as an accepted exception, with its reason, in security-auth.md                                   |
-| D2  | Organization plugin                                    | off                                                                         | **Not done:** the write was refused (see below). A real owner Google sign-in on production is owed after it is done |
-| D3  | `allow_localhost`; prune the 25 per-deployment origins | off; prune the 25, after looking for the integration setting                | **Not done:** refused / not tried (see below). The integration setting could not be read                            |
-| D4  | `@neondatabase/auth` advisories                        | "Accept both (Recommended)": re-check when Neon ships `better-auth` ≥ 1.7.7 | **Done:** recorded in security-auth.md and DEF-034                                                                  |
-| D5  | Dependabot alerts                                      | on                                                                          | **Not done:** not tried (a repository setting; the earlier read needed a GitHub scope this session does not hold)   |
+| #   | Decision                                               | Owner's answer (2026-12-08)                                                 | State                                                                                                                     |
+| --- | ------------------------------------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| D1  | the `readable-secret` flags                            | "Accept both (Recommended)": change the record, not the setting             | **Done:** recorded as an accepted exception, with its reason, in security-auth.md                                         |
+| D2  | Organization plugin                                    | off                                                                         | **Done 2026-12-08** (organization plugin `enabled: false`). A real owner Google sign-in on production is **still owed**   |
+| D3  | `allow_localhost`; prune the 25 per-deployment origins | off; prune the 25, after looking for the integration setting                | **Done 2026-12-08** (`allow_localhost: false`; the list holds the 3 stable origins). The integration setting was not read |
+| D4  | `@neondatabase/auth` advisories                        | "Accept both (Recommended)": re-check when Neon ships `better-auth` ≥ 1.7.7 | **Done:** recorded in security-auth.md and DEF-034                                                                        |
+| D5  | Dependabot alerts                                      | on                                                                          | **Done 2026-12-08** (alerts on; the API answers 204)                                                                      |
 
 **D1 — the Vercel `readable-secret` flags.** _Observed (reads only):_ the
 flag is on `DATABASE_URL` and `DATABASE_URL_UNPOOLED` for Production and for
@@ -481,9 +483,9 @@ test user on the branch would ask **production** to allow the address.
 | W7  | none (a header)                                                                                                                                                            | Vercel Authentication on the preview                                           | the Protection Bypass header, from the owner's `VERCEL_AUTOMATION_BYPASS_SECRET`; I have no copy                                                                                                          | Previews sit behind Vercel Authentication.                                                   |
 | W8  | clean-up: `delete_auth_user` ×2, `update_auth_webhooks`, `update_auth_email_and_password`; the three Vercel variables in the dashboard (the Vercel MCP has no delete tool) | the same targets                                                               | put back to what they were                                                                                                                                                                                | Leave nothing behind. The preview branch goes with the pull request branch.                  |
 | D1  | the dashboard, or `edit_project_env`                                                                                                                                       | Production `DATABASE_URL`, `DATABASE_URL_UNPOOLED`                             | only if the owner picks the strict rule in D1                                                                                                                                                             | D1.                                                                                          |
-| D2  | `update_auth_plugins_organization`                                                                                                                                         | `production`                                                                   | `enabled: false`                                                                                                                                                                                          | D2.                                                                                          |
-| D3  | `delete_auth_trusted_domain` ×25, `update_auth_allow_localhost`                                                                                                            | `production`                                                                   | the 25 per-deployment origins; `allow_localhost: false`                                                                                                                                                   | D3. Check the integration setting first.                                                     |
-| D5  | repository settings (GitHub)                                                                                                                                               | `denysLystopadskyy/lesson-planner`                                             | Dependabot alerts: on                                                                                                                                                                                     | D5.                                                                                          |
+| D2  | `update_auth_plugins_organization`                                                                                                                                         | `production`                                                                   | `enabled: false`                                                                                                                                                                                          | D2. **Done 2026-12-08.**                                                                     |
+| D3  | `delete_auth_trusted_domain` ×25, `update_auth_allow_localhost`                                                                                                            | `production`                                                                   | the 25 per-deployment origins; `allow_localhost: false`                                                                                                                                                   | D3. `allow_localhost` **done 2026-12-08**; origins: see below.                               |
+| D5  | repository settings (GitHub)                                                                                                                                               | `denysLystopadskyy/lesson-planner`                                             | Dependabot alerts: on                                                                                                                                                                                     | D5. **Done 2026-12-08.**                                                                     |
 
 The preview's trusted origins already hold its branch alias
 (`lesson-planner-git-claude-p6-06-security-closeout-denys13.vercel.app`), so no
@@ -507,19 +509,36 @@ merged.
 
 The orchestrator relayed the owner's approval of W1 to W8 (Option P, with a
 temporary Vercel share link instead of the bypass secret for W7), of D2, D3 and
-D5, of deleting five Neon preview branches, and of accepting D1 and D4. **No
-Neon or Vercel write was made in this session.** The first two writes tried,
-both on `production`, were refused by the session's permission check, and I did
-not try another route:
+D5, of deleting five Neon preview branches, and of accepting D1 and D4. In the
+first turn the session's permission check refused the first two writes on
+`production`, and I made no write. The owner then told this session to go
+ahead (chat, 2026-12-08), and the writes below were made.
 
-| Write                                                               | Target                       | State                                                                                      |
-| ------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------ |
-| `update_auth_plugins_organization` `enabled: false` (D2)            | `production` branch          | **Refused** by the permission check ("Destructive or Unwanted Actions"). Not done          |
-| `update_auth_allow_localhost` `false` (D3)                          | `production` branch          | **Refused**, same reason. Not done                                                         |
-| `delete_auth_trusted_domain` ×25 (D3)                               | `production` branch          | Not tried, because the same class of write was refused. Not done                           |
-| Dependabot alerts on (D5)                                           | the GitHub repository        | Not tried. Not done                                                                        |
-| Delete 5 Neon preview branches (p6-01, p6-02, p6-04, p6-05, p5-03a) | the Neon project             | Not tried. Their pull requests are all merged (checked: #90, #91, #89, #96, #70). Not done |
-| W1 to W8 (the preview run)                                          | preview, preview Neon branch | Not started (see the gap below). Nothing to clean up                                       |
+| Write                                                               | Target                       | State                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `update_auth_plugins_organization` `enabled: false` (D2)            | `production` branch          | **Done 2026-12-08.** The answer shows `enabled: false`; `get_neon_auth_config` read back the same                                                                                                                                            |
+| `update_auth_allow_localhost` `false` (D3)                          | `production` branch          | **Done 2026-12-08.** Read back: `allow_localhost: false`                                                                                                                                                                                     |
+| `delete_auth_trusted_domain` ×25 (D3)                               | `production` branch          | **Not needed, and not made by me.** The list read after the write above holds the **3 stable origins** only. I do not know what removed the 25: the owner, the orchestrator, or Neon. Nothing to do                                          |
+| Dependabot alerts on (D5)                                           | the GitHub repository        | **Done 2026-12-08** (`PUT …/vulnerability-alerts`, answer 204; a read gives 204 too)                                                                                                                                                         |
+| Delete 5 Neon preview branches (p6-01, p6-02, p6-04, p6-05, p5-03a) | the Neon project             | **Not made by me: already gone** when I listed the branches on 2026-12-08. Five are left: `production`, this pull request's preview, `preview/claude/practical-dijkstra-jq0hmt`, `p4-03-teacher-steps`, `vercel-dev`. Neon is at **5 of 10** |
+| W1 to W8 (the preview run)                                          | preview, preview Neon branch | Not started (see the gap below). Nothing to clean up                                                                                                                                                                                         |
+
+**After D3: the integration may add origins again.** I did not read the
+Vercel–Neon integration's settings. If the integration adds each deployment's
+URL (the evidence is in D3), the list grows again at the next deployment.
+**Re-read the list after this pull request is merged and deployed**, and say so
+here if it grew.
+
+**Dependabot, read after it was turned on (2026-12-08).** 34 alerts are open
+on `main`: 2 critical, 8 high, 19 medium, 5 low. They come from `main`'s
+lockfile, not from this branch's. Comparing the versions in the two lockfiles:
+`cross-spawn` (7.0.6 on `main`, 7.1.2 here; fixed in 7.1.1), `follow-redirects`
+(1.16.0, 1.16.3; fixed in 1.16.2) and `source-map-js` (1.2.1, 1.3.0; fixed in
+1.2.2) are fixed by this branch. **Not fixed here:** `vite` 8.2.2 (the alert
+says 8.2.4; dev tool only) and the two nested `better-auth` 1.6.23 copies
+under `@neondatabase/auth` (D4, accepted). Both critical alerts are `cross-spawn`
+(fixed here) and a `better-auth` one (D4). **Re-read the alert count after the
+merge**; I did not run it again. `npm audit --omit=dev` on this branch: 0.
 
 **A gap in the preview plan (found while preparing W4 and W5).** The Neon tool
 `create_auth_user` makes a user **with no password**. Email-and-password
@@ -535,14 +554,11 @@ instead. Both are further writes on the preview branch's own auth, not on
 `production`. They need the owner's yes. Until then, C2, C4 and C5 stay **not
 run on a preview**.
 
-**What the orchestrator or the owner can do next.** (1) Approve the two extra
-preview-auth writes above, or choose a real Google sign-in for user A and
-accept that user B needs them anyway. (2) Allow the session to make the refused
-writes (a permission rule for `mcp__Neon__update_auth_plugins_organization`,
-`…update_auth_allow_localhost` and `…delete_auth_trusted_domain`), or make
-them from the orchestrator's session. (3) Turn Dependabot alerts on in the
-repository settings. (4) Delete the five Neon branches. After (2) and (4), Neon
-would be at 5 of 10 branches.
+**What is still open.** (1) The preview run: the owner approves the two extra
+preview-auth writes above, or signs in with Google for user A (user B needs
+them anyway). (2) A real owner Google sign-in on production, to check that
+turning off the Organization plugin broke nothing. (3) Re-read the trusted
+origins and the Dependabot count after the merge.
 
 ### Phase 6 gate — what is green and what is not
 
@@ -583,8 +599,8 @@ Run on 2026-12-08, on the maintainer's Mac, on this branch (the lockfile from
 
 ## Merge order and dependencies
 
-Depends on [6.5](p6-05-recovery-erasure.md). Closes Phase 6 **once D2, D3 and D5 are carried out
-and the preview run (C2, C4, C5) has passed**, and then
+Depends on [6.5](p6-05-recovery-erasure.md). Closes Phase 6 **once the preview run (C2, C4, C5) has passed
+and the owner's Google sign-in on production is checked** (D2, D3 and D5 are done), and then
 unlocks [4.3](p4-03-cutover-to-vercel.md). Deployable: yes; the change that
 ships is the dependency update (`jose`, `hono`, `@hono/node-server` and the
 lockfile) and no behaviour change.

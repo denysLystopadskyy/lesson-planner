@@ -592,9 +592,9 @@ only where the records already set one (batch 6.6 rule, 2026-12-08).
   (batch 5.4). Batch 5.4 found there is nothing to "accept": both apply from
   signup. No due date recorded.
 - Dependabot security alerts turned on — owner. Raised 2026-09-09 (batch 5.2).
-  **Checked in batch 6.6 on 2026-12-08: still off** (`gh api …/dependabot/alerts`
-  answers 403, "Dependabot alerts are disabled for this repository"). The owner
-  decided on 2026-12-08 to turn them on (see below); not done yet.
+  **Checked in batch 6.6 on 2026-12-08: it was off** (`gh api …/dependabot/alerts`
+  answered 403, "Dependabot alerts are disabled for this repository"). The owner
+  decided on 2026-12-08 to turn them on (see below), and they are on.
 - Retention period for her data — **owner: her accountant, asked through the
   owner** (RP-06 §6, RP-09 D9). Raised 2026-09-09. No due date recorded. **The question:** how long must the lesson
   dates, prices and payment messages be kept, and from when? Never guessed,
@@ -612,20 +612,23 @@ only where the records already set one (batch 6.6 rule, 2026-12-08).
   kept as `config`. The inventory rule "Sensitive" applies to secrets that this
   project creates by hand.
 - Neon Auth's Organization plugin is on and unused — **decided on 2026-12-08:
-  turn it off on `production`** (owner, relayed; raised 2026-11-16). **Not done
-  yet:** the write was refused in the session that tried it (see page 6.6,
-  "Writes done and not done"). After it is done, a real owner Google sign-in on
-  production is still owed, to show nothing depended on the plugin.
+  turn it off on `production`** (owner, relayed; raised 2026-11-16). **Done on
+  2026-12-08** (page 6.6, "Writes done and not done"). A real owner Google
+  sign-in on production is still owed, to show nothing depended on the plugin.
 - The trusted origins: 28 entries, 25 of them per deployment, and
   `allow_localhost` on for production — **decided on 2026-12-08: delete the 25
   and turn `allow_localhost` off on `production`** (owner, relayed; raised
-  2026-09-17 in 5.4 row 15 and 2026-11-16). **Not done yet**, same reason. No
-  wildcard is possible on Vercel's hosts. The Vercel record of the Neon
-  integration shows only its scopes and projects, so no setting that adds the
-  entries could be read. If the integration adds one per deployment, the pruned
-  list grows again.
+  2026-09-17 in 5.4 row 15 and 2026-11-16). **`allow_localhost` is off since
+  2026-12-08**, and the list read after that held the 3 stable origins only
+  (the 25 were gone; I do not know what removed them). No wildcard is possible
+  on Vercel's hosts. The Vercel record of the Neon integration shows only its
+  scopes and projects, so no setting that adds the entries could be read. If
+  the integration adds one per deployment, the list grows again: re-read it
+  after the next production deployment.
 - Dependabot alerts — **decided on 2026-12-08: turn them on** (owner, relayed;
-  raised 2026-09-09). **Not done yet.**
+  raised 2026-09-09). **Done on 2026-12-08** (the API answers 204). The first
+  read found 34 open alerts on `main`'s lockfile; page 6.6 says which this
+  branch fixes.
 - `@neondatabase/auth` 0.5.0-beta and the advisories in its chain (DEF-034) —
   **decided on 2026-12-08: accepted** (owner, relayed). Re-check when Neon ships
   `better-auth` 1.7.7 or later.
