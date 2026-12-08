@@ -113,8 +113,8 @@ code changed; the named exceptions are recorded here instead.
 this): `npm ci` from the changed lockfile; the three typechecks, `lint`,
 `test:unit` and `test:e2e`; the `resolved` host of every changed lockfile entry
 is `registry.npmjs.org`; and the built app bundle has the same file name and
-size (`index-CRgCtlVF.js`, 261.59 kB) before and after, so the shipped app is
-byte-identical. The API entry is covered by `api/deployed-entry.test.ts` in the
+size (`index-CRgCtlVF.js`, 261.59 kB) before and after, so the Pages app is
+byte-identical (the sign-in build is, too: Results, C7). The API entry is covered by `api/deployed-entry.test.ts` in the
 unit run.
 
 ## Acceptance criteria
@@ -156,7 +156,7 @@ unit run.
 Impact analysis: dependency updates can break the build or the entry, so the
 whole suite and `api/deployed-entry.test.ts` ran again after each of the two
 dependency commits. The unit suite and the end-to-end suite gave the same
-results before and after, and the app bundle is byte-identical.
+results before and after, and the app bundle is byte-identical (Pages and sign-in builds).
 
 Confirmation testing is not needed: this batch fixes no defect that has a
 `test.fixme`.
@@ -202,8 +202,7 @@ decrypted or printed.**
 Read on 2026-12-08. The file holds 9 `sql` templates. One is `select 1` (the
 health check). **8 touch `documents` or `document_versions`.** No other file
 touches the tables: `db/` holds the schema, the migration and one runbook
-(`db/runbooks/restore-document-version.sql`, which carries `where user_id = '{{SUB}}'`
-on every statement, checked in 6.5), and `scripts/test-tokens.mjs` only names
+(`db/runbooks/restore-document-version.sql`: each statement is scoped to `'{{SUB}}'` — the `update` through `d.user_id = '{{SUB}}'` and `v.user_id = d.user_id` — checked in 6.5), and `scripts/test-tokens.mjs` only names
 the tables in a comment.
 
 | #   | Where (`api/[...all].ts`)     | Statement                                    | How it is scoped                                                             |
@@ -307,18 +306,30 @@ commits changed that.
 - **`@neondatabase/auth` stays at 0.5.0-beta.** It has no later patch: the next
   releases are 0.6.0-beta and 0.7.0-beta (npm audit marks 0.7.0-beta as a
   breaking change). **Trial, not shipped:** 0.7.0-beta passed `typecheck`,
-  844 unit and 292 end-to-end tests and gave the **same bundle**, but the audit
-  still lists 26 advisories, including the critical `better-auth` one, so it
-  fixes nothing, and the suite tests a stubbed session, not a real one. The
-  trial was reverted.
+  844 unit tests and the same 292 end-to-end tests (which run the sign-in
+  build against a stubbed session), but the audit still lists 26 advisories,
+  including the critical `better-auth` one, so it fixes nothing. The sign-in
+  bundle was **not** compared. The trial was reverted.
 - **The remaining 21 are all in dev tools or in `@neondatabase/auth`'s chain.**
   The 1 critical is `better-auth` (OAuth proxy, magic link and device login).
   The 4 high are `vite` (dev server and `launch-editor`), `zod`,
-  `@neondatabase/auth` and `@neondatabase/auth-ui`. **Not
-  reachable in what ships:** the built bundle (`app/dist`) contains no
-  `zod`, no `ZodError`, no `oauthProxy`, no `magicLink` and no `organization`
-  code. Those advisories are about server plugins, and the server is Neon's.
+  `@neondatabase/auth` and `@neondatabase/auth-ui`. **What ships, read from
+  the source map of the build that Vercel makes** (with
+  `VITE_NEON_AUTH_URL` set; 589.77 kB): the browser bundle **does** hold
+  `zod` 4.3.6 (76 files, below the fixed 4.6.6) and the `better-auth` 1.6.23
+  **client** (33 files, including the `admin`, `email-otp`, `jwt`,
+  `magic-link`, `organization` and `phone-number` client plugins). It holds
+  **no** `oauth-proxy`, no `device-authorization` and no `drizzle` adapter
+  code. So the `better-auth` advisories are about server code that Neon runs,
+  and the one `zod` advisory (memory use when validating oversized arrays) is
+  in the browser, where it could only be reached by data that Neon's server
+  sends. Judged low; not proven unreachable. The Pages build, which has no
+  sign-in (the teacher's build today), holds none of this (261.59 kB).
   Recorded as DEF-034.
+- **The shipped bundle did not change.** With sign-in on, the JavaScript built
+  at `cf6a30d` and at this branch's head has the same SHA-256 (`19ebf6d9…`).
+  The Pages build has the same file name and size (`index-CRgCtlVF.js`)
+  before and after.
 - **Dependabot: not run.** `gh api …/dependabot/alerts` answers 403,
   _"Dependabot alerts are disabled for this repository."_ Turning them on is a
   repository setting, so it is the owner's (security-auth.md `TBD`, raised
@@ -342,10 +353,15 @@ change, and the ratings of R1, R2, R5 and R7). **Each has an owner and the date
 it was raised.** A `needed by` is given only where the records name a batch or
 a phase (the five Phase 4 items, the comment-only change, and D1 to D3, which
 this batch's goal ties to 4.3). No answer was decided or guessed. The three findings that this
-page raised (D1 to D3) are marked `TBD — owner`, raised 2026-12-08 (the
-`readable-secret` one was raised on 2026-11-16 and is kept with that date).
+page carries (D1 to D3) are marked `TBD — owner`, each with the date it was
+raised (see the decisions below).
 
-### Owner decisions (each is `TBD — owner`, raised 2026-12-08, needed before 4.3)
+### Owner decisions (each is `TBD — owner`; recommendations written 2026-12-08)
+
+Raised: D1 and D2 on 2026-11-16 (batch 6.0), D3 on 2026-09-17 (row 15 of the 5.4
+checklist; the plan to use a wildcard came on 2026-11-16), D4 and D5 on
+2026-12-08 (D5 was first raised on 2026-09-09). D1 to D3 are needed before 4.3,
+because this batch's goal is that the teacher can move after it.
 
 **D1 — the Vercel `readable-secret` flags.** _Observed (reads only):_ the
 flag is on `DATABASE_URL` and `DATABASE_URL_UNPOOLED` for Production and for
@@ -378,28 +394,37 @@ nothing depended on it. _Write:_ `update_auth_plugins_organization`,
 `enabled: false`, branch `production`. _Owner's call._
 
 **D3 — the trusted origins ("one wildcard").** _Observed and read in Neon's
-documentation (2026-11-20 revision):_ a wildcard must be **the whole leftmost
+documentation (revision of 2026-11-20):_ a wildcard must be **the whole leftmost
 label** of the host, so `https://lesson-planner-*-denys13.vercel.app` is
 **rejected**. The only pattern that matches Vercel's generated hosts is
 `https://*.vercel.app`, which trusts every site on Vercel, including other
-people's. **The plan's "one wildcard" cannot be done.** I did not find what adds
-the per-deployment entries; the Neon API does not say who added one. 28 entries
-now, against 10 on 2026-09-17. _Recommendation:_ **delete the 25 per-deployment
-entries** and keep the three stable ones. A preview that needs sign-in gets its
-**branch alias** (`lesson-planner-git-<branch>-denys13.vercel.app`) as one exact
-entry for the time of the test, then the entry is removed. If the owner buys a
-custom domain (deployment.md `TBD`), a wildcard under that domain _would_ work,
-and then this rule can be revisited. Separately: **`allow_localhost` is on for
-production.** Neon's production checklist says to turn it off, and 5.5 left it
-on until 5.7 decided. No decision is recorded. _Recommendation:_ turn it off on
-`production` and keep it on for preview branches. _Writes:_
-`delete_auth_trusted_domain` ×25, `update_auth_allow_localhost`. _Owner's call._
+people's. **The plan's "one wildcard" cannot be done.** _What adds the
+per-deployment entries:_ the Neon–Vercel integration, most likely. Evidence from
+2026-12-08: when this pull request's preview branch was made, its list held the
+28 entries of `production` **plus two new ones**, the branch alias and the
+first (cancelled) deployment URL of this pull request. Nobody added them by
+hand. This is consistent with the integration adding each deployment's URL to
+its branch's list; I did not read the integration's settings. If so, deleting
+the 25 entries on `production` is **undone on the next production deployment**
+unless the integration's behaviour is switched off, which is a setting in the
+Vercel–Neon integration (owner). 28 entries now, against 10 on 2026-09-17.
+_Recommendation:_ (1) the owner looks for that integration setting first;
+(2) then delete the 25 per-deployment entries and keep the three stable ones;
+(3) if there is no such setting, accept the growth and prune on a schedule,
+because every entry is under this team's project and an outsider cannot claim
+one. A custom domain (deployment.md `TBD`) would let a real wildcard work.
+Separately: **`allow_localhost` is on for production.** Neon's production
+checklist says to turn it off, and 5.5 left it on until 5.7 decided. No decision
+is recorded. _Recommendation:_ turn it off on `production`; keep it on for
+preview branches. _Writes:_ `delete_auth_trusted_domain` ×25,
+`update_auth_allow_localhost`. _Owner's call._
 
 **D4 — `@neondatabase/auth` and the advisories in its chain (DEF-034).**
-_Recommendation:_ **do nothing now** (the affected code is not in the bundle and
-0.7.0-beta fixes nothing). Re-check when Neon publishes a release that depends
-on `better-auth` 1.7.7 or later. Decide whether to move before 4.3 only if the
-owner wants the advisory count at zero. _Owner's call._
+_Recommendation:_ **do nothing now.** The `better-auth` advisories are about
+server code that Neon runs (its plugins are not in the bundle, only the client is); the one `zod` advisory
+is in the browser bundle and could only be reached by data that Neon sends.
+0.7.0-beta fixes none of them. Re-check when Neon publishes a release that
+depends on `better-auth` 1.7.7 or later. _Owner's call._
 
 **D5 — Dependabot alerts.** Turn them on (repository settings, owner).
 _Recommendation:_ turn on alerts, not automatic pull requests, so a human reads
@@ -408,40 +433,66 @@ each one.
 ### Writes that wait for the owner
 
 Everything below is a **write**. None was done. The list is the smallest set
-that makes C2, C4 and C5 run on a preview, then the decisions.
+that makes C2, C4 and C5 run on this pull request's preview, then the
+decisions.
 
-Target: this pull request's preview deployment and its Neon preview branch,
-`preview/claude/p6-06-security-closeout`, which the Neon–Vercel integration
-makes. **Branch count:** the project holds **9** branches now (`production`, two
-live `preview/claude/…` branches and six archived ones) against the Free
-plan's limit of 10. This pull request's preview branch makes **10, the limit,
-so nothing else can be created** — no test branch, no drill branch. **Whether
-Neon's integration can still make the preview branch at the limit was not
-checked.** If it cannot, the preview has no database. Archived branches
-count. Deleting branches for merged work would free room: `preview/claude/p6-05-recovery-erasure`
-(its pull request, #96, is merged), `…/p6-01-documents-api`, `…/p6-02-remote-store`,
-`…/p6-04-backup-menu`, `…/p4-03-teacher-steps`, `…/p5-03a-sign-in-ui` and
-`vercel-dev`. Each deletion is a write and the owner's call. Delete none
-before checking that its batch is merged.
+**What a preview trusts (read on 2026-12-08, and it changes the list).** The
+preview branch `preview/claude/p6-06-security-closeout`
+(`br-red-moon-b1puqd0w`) was made by the integration, and it has **its own Neon
+Auth**: the base URL ends `ep-steep-cherry-b1l7b79e…/neondb/auth`, not
+production's `ep-blue-leaf-b1tc3hq3…`. But the Vercel variables
+`NEON_AUTH_BASE_URL`, `VITE_NEON_AUTH_URL` and `ALLOWED_EMAILS` are each set
+**once, for Preview and Production together, with no branch** (and are not
+managed by the integration). So **this preview verifies tokens from
+production's auth and checks production's allowlist**, and its sign-in button
+talks to production's auth. Users made on the preview branch's own auth would
+get 401. The two choices are:
 
-| #   | Tool                                                                                                                                                                                                         | Target                                                                     | Values (no secrets)                                                                               | Why                                                                                                    |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| W1  | `update_auth_email_and_password`                                                                                                                                                                             | the preview Neon branch                                                    | `enabled: true`, sign-up **off**                                                                  | A script can then sign in a test user and get a token. Google sign-in needs a browser.                 |
-| W2  | `update_auth_webhooks`                                                                                                                                                                                       | the preview Neon branch                                                    | `webhook_url` = the preview's `/api/hooks/neon-auth`                                              | A new branch copies production's webhook URL, so creating a user would ask **production** to allow it. |
-| W3  | `create_auth_user` ×2                                                                                                                                                                                        | the preview Neon branch                                                    | two addresses on `example.test`; passwords generated and kept out of the chat                     | User A and user B.                                                                                     |
-| W4  | `create_project_env` (Vercel)                                                                                                                                                                                | project `lesson-planner`, Preview, branch `claude/p6-06-security-closeout` | `ALLOWED_EMAILS` = the two test addresses (and no real address)                                   | The API checks the allowlist on every request. Branch-scoped, so Production is untouched.              |
-| W5  | `add_auth_trusted_domain`                                                                                                                                                                                    | the preview Neon branch                                                    | the preview's branch alias, as one exact origin                                                   | Neon checks the `Origin` header on sign-in.                                                            |
-| W6  | the preview's own API (`PUT`, `DELETE`)                                                                                                                                                                      | the preview Neon branch's database                                         | test documents only, `template` and `settings` keys; one 262 145-byte body; 52 saves of one key   | This **is** C2, C4 and C5. It writes test rows to the preview branch, never to `production`.           |
-| W7  | Vercel deployment protection                                                                                                                                                                                 | the preview                                                                | send the Protection Bypass header (the owner's `VERCEL_AUTOMATION_BYPASS_SECRET`; I have no copy) | Previews sit behind Vercel Authentication. Not a write, but it needs the owner's secret.               |
-| W8  | clean-up: `delete_auth_user` ×2, `delete_auth_trusted_domain`, `update_auth_webhooks`, `update_auth_email_and_password`; the Vercel variable is removed in the dashboard (the Vercel MCP has no delete tool) | the same targets                                                           | put back to what they were                                                                        | Leave nothing behind. The preview branch goes with the pull request branch.                            |
-| D1  | the dashboard, or `edit_project_env`                                                                                                                                                                         | Production `DATABASE_URL`, `DATABASE_URL_UNPOOLED`                         | only if the owner picks the strict rule in D1                                                     | D1.                                                                                                    |
-| D2  | `update_auth_plugins_organization`                                                                                                                                                                           | `production`                                                               | `enabled: false`                                                                                  | D2.                                                                                                    |
-| D3  | `delete_auth_trusted_domain` ×25, `update_auth_allow_localhost`                                                                                                                                              | `production`                                                               | the 25 per-deployment origins; `allow_localhost: false`                                           | D3.                                                                                                    |
-| D5  | repository settings (GitHub)                                                                                                                                                                                 | `denysLystopadskyy/lesson-planner`                                         | Dependabot alerts: on                                                                             | D5.                                                                                                    |
+- **Option P (recommended): branch-scoped overrides.** Three Vercel variables
+  scoped to the git branch `claude/p6-06-security-closeout` point the preview
+  at its own branch's auth and allowlist. **Nothing here writes to
+  production's database or auth.**
+- **Option Q: use production's auth.** Create the two test users in
+  **production's** Neon Auth, and add their addresses to the shared
+  `ALLOWED_EMAILS`, which is production's allowlist too. This **touches
+  production** and is not recommended.
 
-W1 to W5 can be cut down if the owner signs in on the preview with Google (a
-real session, with Neon's shared credentials on preview branches) for user A.
-User B still needs W1 to W3.
+The preview branch also copied production's webhook URL
+(`https://lesson-planner-lac.vercel.app/api/hooks/neon-auth`), so creating a
+test user on the branch would ask **production** to allow the address.
+
+| #   | Tool                                                                                                                                                                       | Target                                                                         | Values (no secrets)                                                                                                                                                                                       | Why                                                                                          |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| W1  | `create_project_env` (Vercel) ×3                                                                                                                                           | project `lesson-planner`, Preview, git branch `claude/p6-06-security-closeout` | `NEON_AUTH_BASE_URL` and `VITE_NEON_AUTH_URL` = the preview branch's auth URL (same form as production's current values, which I did not read); `ALLOWED_EMAILS` = the two test addresses and no real one | Points the preview at its own auth and allowlist (Option P).                                 |
+| W2  | a redeploy of the preview (`create_deployment`, or a new commit)                                                                                                           | this pull request's preview                                                    | none                                                                                                                                                                                                      | Environment variables apply only to a new deployment.                                        |
+| W3  | `update_auth_webhooks`                                                                                                                                                     | preview Neon branch `br-red-moon-b1puqd0w`                                     | `webhook_url` = the new preview deployment's `/api/hooks/neon-auth`                                                                                                                                       | Otherwise a new test user is checked against production.                                     |
+| W4  | `update_auth_email_and_password`                                                                                                                                           | the same branch                                                                | `enabled: true`, sign-up off                                                                                                                                                                              | A script can then sign a test user in and get a token. Google sign-in needs a browser.       |
+| W5  | `create_auth_user` ×2                                                                                                                                                      | the same branch                                                                | two addresses on `example.test`; passwords generated and kept out of the chat                                                                                                                             | User A and user B.                                                                           |
+| W6  | the preview's own API (`PUT`, `DELETE`)                                                                                                                                    | the preview branch's database                                                  | test documents only, `template` and `settings` keys; one 262 145-byte body; 52 saves of one key                                                                                                           | This **is** C2, C4 and C5. It writes test rows to the preview branch, never to `production`. |
+| W7  | none (a header)                                                                                                                                                            | Vercel Authentication on the preview                                           | the Protection Bypass header, from the owner's `VERCEL_AUTOMATION_BYPASS_SECRET`; I have no copy                                                                                                          | Previews sit behind Vercel Authentication.                                                   |
+| W8  | clean-up: `delete_auth_user` ×2, `update_auth_webhooks`, `update_auth_email_and_password`; the three Vercel variables in the dashboard (the Vercel MCP has no delete tool) | the same targets                                                               | put back to what they were                                                                                                                                                                                | Leave nothing behind. The preview branch goes with the pull request branch.                  |
+| D1  | the dashboard, or `edit_project_env`                                                                                                                                       | Production `DATABASE_URL`, `DATABASE_URL_UNPOOLED`                             | only if the owner picks the strict rule in D1                                                                                                                                                             | D1.                                                                                          |
+| D2  | `update_auth_plugins_organization`                                                                                                                                         | `production`                                                                   | `enabled: false`                                                                                                                                                                                          | D2.                                                                                          |
+| D3  | `delete_auth_trusted_domain` ×25, `update_auth_allow_localhost`                                                                                                            | `production`                                                                   | the 25 per-deployment origins; `allow_localhost: false`                                                                                                                                                   | D3. Check the integration setting first.                                                     |
+| D5  | repository settings (GitHub)                                                                                                                                               | `denysLystopadskyy/lesson-planner`                                             | Dependabot alerts: on                                                                                                                                                                                     | D5.                                                                                          |
+
+The preview's trusted origins already hold its branch alias
+(`lesson-planner-git-claude-p6-06-security-closeout-denys13.vercel.app`), so no
+`add_auth_trusted_domain` is needed for the sign-in `Origin` check. W1 to W5 can
+be cut down if the owner signs in on the preview with Google for user A (a real
+session). User B still needs W1 to W5.
+
+**Branch count (read after the preview was made): Neon is at 10 of 10 branches,
+the Free plan's limit.** It was 9 before this pull request: `production`, two
+live `preview/claude/…` branches and six archived ones. The preview branch made
+**10, so nothing else can be created** — no test branch and no drill branch —
+until one is deleted. This blocks other sessions' previews too. Archived
+branches count. Branches for merged work could be deleted:
+`preview/claude/p6-05-recovery-erasure` (its pull request, #96, is merged),
+`…/p6-01-documents-api`, `…/p6-02-remote-store`, `…/p6-04-backup-menu`,
+`…/p4-03-teacher-steps`, `…/p5-03a-sign-in-ui` and `vercel-dev`. Each deletion
+is a write and the owner's call. Delete none before checking that its batch is
+merged.
 
 ### Phase 6 gate — what is green and what is not
 
@@ -476,7 +527,7 @@ Run on 2026-12-08, on the maintainer's Mac, on this branch (the lockfile from
 - **DEF-033** — the trusted-origin list is unauditable (28 entries) and
   `allow_localhost` is on for production.
 - **DEF-034** — 21 open `npm audit` advisories, all in dev tools or in
-  `@neondatabase/auth`'s chain, none reachable in the shipped bundle.
+  `@neondatabase/auth`'s chain. The `better-auth` ones are about server code; the sign-in bundle holds `zod` 4.3.6 and the `better-auth` client (C7).
 - The 6.0 plan says "replace the per-deployment origins with one wildcard". It
   cannot be done on Vercel's hosts (D3). The record says so now.
 

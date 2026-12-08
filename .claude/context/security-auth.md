@@ -272,14 +272,27 @@ Vercel write was made. The results, by what they change in this record:
 - **Dependencies.** `jose` 6.2.19, `hono` 4.13.24 and `@hono/node-server`
   2.1.11 (production dependencies are at 0 advisories). `@neondatabase/auth`
   stays at 0.5.0-beta: it has no later patch, and 0.7.0-beta fixes none of the
-  advisories in its chain (tried, not shipped). Those advisories (`better-auth`,
-  `zod`) are in server plugins and not in the built bundle (DEF-034).
-- **Owner decisions, each `TBD — owner`** (listed in the TBD section above): the
+  advisories in its chain (tried, not shipped). The `better-auth` advisories are
+  about server code that Neon runs. **The sign-in browser bundle does contain**
+  `zod` 4.3.6 (below the fixed 4.6.6) and the `better-auth` client, but no
+  `oauth-proxy`, `device-authorization` or `drizzle` code (read from the source
+  map of the Vercel build). Judged low; recorded as DEF-034.
+- **Owner decisions, each `TBD — owner`** (listed in the TBD section below): the
   `readable-secret` record, the Organization plugin (recommend: off), the
-  trusted origins (recommend: delete the 25 per-deployment entries; turn
-  `allow_localhost` off on production) and Dependabot alerts (recommend: on).
-- **Neon is at 9 of 10 branches** (Free plan). This pull request's preview
-  branch makes 10. Do not plan a test or drill branch before one is deleted.
+  trusted origins (recommend: look for the integration setting that adds them,
+  then delete the 25 per-deployment entries; turn `allow_localhost` off on
+  production), `@neondatabase/auth` (recommend: wait) and Dependabot alerts
+  (recommend: on).
+- **Neon is at 10 of 10 branches** (Free plan), since this pull request's
+  preview branch was made. Nothing else can be created, no test or drill branch
+  and no other preview branch, until one is deleted.
+- **A preview trusts production's auth.** `NEON_AUTH_BASE_URL`,
+  `VITE_NEON_AUTH_URL` and `ALLOWED_EMAILS` are set once for Preview and
+  Production, with no branch. So a preview verifies production's tokens and
+  checks production's allowlist, although its Neon branch has its own auth. A
+  test of the documents API on a preview with test users needs branch-scoped
+  overrides of the three variables (page 6.6, "Writes that wait for the
+  owner").
 
 ## Decided on 2026-09-09 — sign-in, secrets and processors (plan Phases 5–6)
 
@@ -601,9 +614,13 @@ only where the records already set one (batch 6.6 rule, 2026-12-08).
   2026-11-16, recommendation 2026-12-08 (D2: turn it off). Needed by: before
   4.3.
 - The trusted origins: 28 entries, 25 of them per deployment, and
-  `allow_localhost` on for production — **`TBD — owner`**, raised 2026-11-16,
-  recommendation 2026-12-08 (D3: delete the 25; no wildcard is possible on
-  Vercel's hosts). Needed by: before 4.3.
+  `allow_localhost` on for production — **`TBD — owner`**, raised 2026-09-17
+  (5.4 row 15) and 2026-11-16, recommendation 2026-12-08 (D3: find the
+  integration setting that adds them, then delete the 25; no wildcard is
+  possible on Vercel's hosts). Needed by: before 4.3.
+- `@neondatabase/auth` 0.5.0-beta and the advisories in its chain (DEF-034) —
+  **`TBD — owner`**, raised 2026-12-08, recommendation: wait for a release on
+  `better-auth` 1.7.7 or later (D4). No due date recorded.
 - Resolved on 2026-09-09: "everything database-related is Phase 4
   brainstorming first". The options document is RP-10; the implementation is
   plan Phases 4–6.
