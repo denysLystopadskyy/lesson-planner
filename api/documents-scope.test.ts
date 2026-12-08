@@ -26,6 +26,11 @@ import { describe, expect, it } from "vitest";
  *
  * The number of templates is pinned. A new query changes it, and the person who
  * adds one has to read this file and decide on purpose.
+ *
+ * Blind spots, on purpose: it sees only `sql` tagged templates (a query built
+ * any other way is not read, except `sql.raw`, which is checked by name), and
+ * it counts per template, not per table, so a template that reads both tables
+ * needs a reviewer, not only this test.
  */
 
 const SOURCE = readFileSync("api/[...all].ts", "utf8");

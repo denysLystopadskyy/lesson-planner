@@ -259,7 +259,9 @@ updated_at)` with primary key `(user_id, key)`, and `document_versions`
   billing stay with the maintainer). Functions run in `fra1`, the same AWS
   region.
 - **Environment variables** (names only; values live in Vercel as Sensitive and
-  in `.env.local`): `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `NEON_BRANCH`,
+  in `.env.local`; **exception, decided 2026-12-08 (owner):** the Neon-made
+  database pair and the public `NEON_AUTH_BASE_URL` keep the `readable-secret`
+  flag, see security-auth.md): `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `NEON_BRANCH`,
   `NEON_AUTH_BASE_URL`, `ALLOWED_EMAILS`, and the public build value
   `VITE_NEON_AUTH_URL`. `.env.example` lists them. The rules
   for secrets are in [security-auth.md](security-auth.md). **Corrected on

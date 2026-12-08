@@ -252,15 +252,17 @@ the sections below stay for the history.
 
 ## Checked on 2026-12-08 — the data layer (batch 6.6)
 
-Page: [6.6](../../docs/plan/p6-06-security-closeout.md). Reads only; no Neon or
-Vercel write was made. The results, by what they change in this record:
+Page: [6.6](../../docs/plan/p6-06-security-closeout.md). The checks were reads.
+After the owner's answers, the writes listed on the page were made (production
+settings, a preview branch's auth, and the repository's Dependabot setting).
+The results, by what they change in this record:
 
 - **Isolation holds (read and tested).** All 8 queries on `documents` and
   `document_versions` carry the caller's id, and `api/documents-scope.test.ts`
   now fails the build if one stops. The user id comes from the token's `sub`
-  only. A two-user run over HTTP on a local build passed. **The same run on a
-  preview has not been done**: it needs two test users and writes that the
-  owner approves (page 6.6, "Writes that wait for the owner").
+  only. The two-user run (B cannot read or change A's rows), the 256 KB limit
+  and the version cap of 50 passed on a local build and **on the preview** on
+  2026-12-08.
 - **The no-rate-limit decision still holds, with one reason weaker.** The
   allowlist check runs before any body is read or any database call.
   "No shared state for a counter" is about a counter in code; Vercel's
@@ -276,23 +278,58 @@ Vercel write was made. The results, by what they change in this record:
   about server code that Neon runs. **The sign-in browser bundle does contain**
   `zod` 4.3.6 (below the fixed 4.6.6) and the `better-auth` client, but no
   `oauth-proxy`, `device-authorization` or `drizzle` code (read from the source
-  map of the Vercel build). Judged low; recorded as DEF-034.
-- **Owner decisions** (answered on 2026-12-08, relayed by the orchestrator; listed in the TBD section below): the
-  `readable-secret` record, the Organization plugin (recommend: off), the
-  trusted origins (recommend: look for the integration setting that adds them,
-  then delete the 25 per-deployment entries; turn `allow_localhost` off on
-  production), `@neondatabase/auth` (recommend: wait) and Dependabot alerts
-  (recommend: on).
-- **Neon is at 10 of 10 branches** (Free plan), since this pull request's
-  preview branch was made. Nothing else can be created, no test or drill branch
-  and no other preview branch, until one is deleted.
-- **A preview trusts production's auth.** `NEON_AUTH_BASE_URL`,
-  `VITE_NEON_AUTH_URL` and `ALLOWED_EMAILS` are set once for Preview and
-  Production, with no branch. So a preview verifies production's tokens and
-  checks production's allowlist, although its Neon branch has its own auth. A
-  test of the documents API on a preview with test users needs branch-scoped
-  overrides of the three variables (page 6.6, "Writes that wait for the
-  owner").
+  map of the Vercel build). Judged low; recorded as DEF-034 and accepted (D4,
+  below).
+- **The owner's answers are in the next section.** Two things were not as the
+  owner was told: the integration setting that adds origins was not found, and
+  the owner did not look (D3).
+- **Neon was at 10 of 10 branches** (Free plan) while this pull request's
+  preview branch existed alongside nine others. Five merged batches' preview
+  branches were deleted on 2026-12-08, so it is at 5 of 10.
+- **A preview trusts production's auth** (a security finding, DEF-035).
+  `NEON_AUTH_BASE_URL`, `VITE_NEON_AUTH_URL` and `ALLOWED_EMAILS` are set once
+  for Preview and Production, with no branch. So a preview verifies production's
+  tokens and checks production's allowlist, although its Neon branch has its
+  own auth. **Every preview Neon branch also copies production's webhook URL**,
+  so a user created on a preview branch is checked against **production's**
+  allowlist. The preview run needed three branch-scoped overrides and the
+  branch's webhook off. **The fix is `TBD`** (below).
+
+## Decided on 2026-12-08 — the findings of batch 6.6
+
+The owner's answers, relayed by the orchestrator session and quoted on page
+6.6. Each is decided by the owner on **2026-12-08**.
+
+- **D1 — the Vercel `readable-secret` flags: accepted exception** (owner,
+  2026-12-08). `DATABASE_URL` and `DATABASE_URL_UNPOOLED` are made and refreshed
+  by the Neon integration, which makes a new copy for every preview branch, so
+  marking them Sensitive by hand would not last. The Vercel team has one member,
+  the owner. `NEON_AUTH_BASE_URL` is a public URL, kept as `config`. The rule
+  "every secret is Sensitive" applies to secrets this project creates by hand.
+  Written where the rule is stated: this file (secrets inventory, and Vercel
+  account hygiene), deployment.md and backend.md.
+- **D2 — Neon Auth's Organization plugin: off on `production`** (owner,
+  2026-12-08). Done 2026-12-08, about 07:57 to 08:00 UTC, by the orchestrator.
+  **Owed:** a real owner Google sign-in on production, to show nothing
+  depended on the plugin (owner).
+- **D3 — `allow_localhost` off on `production`, and the 25 per-deployment
+  trusted origins deleted** (owner, 2026-12-08). Done the same morning, by the
+  orchestrator; the list holds the 3 stable origins. No wildcard is possible on
+  Vercel's hosts. **The condition that was not met:** the owner approved "prune
+  25 origins" on a question that said "after first checking the Vercel–Neon
+  integration setting that keeps adding them". The owner did not look. This
+  session looked in Vercel's record of the Neon integration, which shows only
+  its scopes and projects, and found no such setting. The orchestrator then
+  pruned anyway, reading the approval as covering the prune. The owner was told
+  afterwards that the list may grow again. A preview branch's list gained its
+  own deployment URLs by itself during the run, so it probably does. **Re-read
+  the list after this batch is merged and deployed** (owner).
+- **D4 — `@neondatabase/auth` 0.5.0-beta and the advisories in its chain
+  (DEF-034): accepted** (owner, 2026-12-08). Re-check when Neon ships a release
+  on `better-auth` 1.7.7 or later.
+- **D5 — Dependabot alerts: on** (owner, 2026-12-08). Done the same morning.
+  The first read found 34 open alerts on `main`'s lockfile; page 6.6 says which
+  this branch fixes. Re-read the count after the merge.
 
 ## Decided on 2026-09-09 — sign-in, secrets and processors (plan Phases 5–6)
 
@@ -345,7 +382,9 @@ Vercel write was made. The results, by what they change in this record:
 - **Secrets inventory.** Secret: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`.
   Configuration, not secret but server-side: `NEON_BRANCH`,
   `NEON_AUTH_BASE_URL`, `ALLOWED_EMAILS`. Where they live: Vercel environment
-  variables, marked **Sensitive**, for Production and Preview; `.env.local`
+  variables, marked **Sensitive** (**exception, decided 2026-12-08 by the owner:**
+  the Neon-made `DATABASE_URL` pair and the public `NEON_AUTH_BASE_URL` keep
+  the `readable-secret` flag; see "Decided on 2026-12-08" above), for Production and Preview; `.env.local`
   (gitignored from plan batch 4.2) for the developer's machine; `.env.example`
   holds names only. **GitHub Actions holds no secret by default.** If a
   workflow ever needs one (for example the preview-bypass header), it is named
@@ -561,7 +600,9 @@ Options: nosniff`, `Referrer-Policy`, and the Content-Security-Policy that
   Retention stays `TBD` (below). These remarks are an engineer's reading of
   vendor documentation, not legal advice.
 - **Vercel account hygiene:** MFA on; every variable Sensitive; the April 2026
-  incident exposed non-sensitive variables of some customers.
+  incident exposed non-sensitive variables of some customers. **Exception, decided 2026-12-08 (owner):** the
+  Neon-made database pair and the public `NEON_AUTH_BASE_URL` stay as they are
+  (D1 above).
 
 ## Decided (earlier, still in force)
 
@@ -591,10 +632,6 @@ only where the records already set one (batch 6.6 rule, 2026-12-08).
 - The date the owner read Neon's and Vercel's DPAs — owner. Raised 2026-09-17
   (batch 5.4). Batch 5.4 found there is nothing to "accept": both apply from
   signup. No due date recorded.
-- Dependabot security alerts turned on — owner. Raised 2026-09-09 (batch 5.2).
-  **Checked in batch 6.6 on 2026-12-08: it was off** (`gh api …/dependabot/alerts`
-  answered 403, "Dependabot alerts are disabled for this repository"). The owner
-  decided on 2026-12-08 to turn them on (see below), and they are on.
 - Retention period for her data — **owner: her accountant, asked through the
   owner** (RP-06 §6, RP-09 D9). Raised 2026-09-09. No due date recorded. **The question:** how long must the lesson
   dates, prices and payment messages be kept, and from when? Never guessed,
@@ -603,35 +640,15 @@ only where the records already set one (batch 6.6 rule, 2026-12-08).
 - Neon's 90-day inactivity sentence — **open question to the owner** (batch
   6.5; raised 2026-11-30; no due date recorded): whether it applies in the Frankfurt region, and whether a monthly
   keep-alive is added. Recorded in backend.md's TBD list.
-- Vercel `readable-secret` flags on three variables, against the "Sensitive"
-  rule — **Decided on 2026-12-08: accepted exception** (owner, answer relayed by
-  the orchestrator session; raised 2026-11-16). Reason: the database pair is
-  created and refreshed by the Neon integration, which makes a new copy for
-  every preview branch, so marking them Sensitive by hand would not last; the
-  Vercel team has one member, the owner; `NEON_AUTH_BASE_URL` is a public URL,
-  kept as `config`. The inventory rule "Sensitive" applies to secrets that this
-  project creates by hand.
-- Neon Auth's Organization plugin is on and unused — **decided on 2026-12-08:
-  turn it off on `production`** (owner, relayed; raised 2026-11-16). **Done on
-  2026-12-08** (page 6.6, "Writes done and not done"). A real owner Google
-  sign-in on production is still owed, to show nothing depended on the plugin.
-- The trusted origins: 28 entries, 25 of them per deployment, and
-  `allow_localhost` on for production — **decided on 2026-12-08: delete the 25
-  and turn `allow_localhost` off on `production`** (owner, relayed; raised
-  2026-09-17 in 5.4 row 15 and 2026-11-16). **`allow_localhost` is off since
-  2026-12-08**, and the list read after that held the 3 stable origins only
-  (the orchestrator deleted the 25 on 2026-12-08, about 07:57 to 08:00 UTC). No wildcard is possible
-  on Vercel's hosts. The Vercel record of the Neon integration shows only its
-  scopes and projects, so no setting that adds the entries could be read. If
-  the integration adds one per deployment, the list grows again: re-read it
-  after the next production deployment.
-- Dependabot alerts — **decided on 2026-12-08: turn them on** (owner, relayed;
-  raised 2026-09-09). **Done on 2026-12-08** (the API answers 204). The first
-  read found 34 open alerts on `main`'s lockfile; page 6.6 says which this
-  branch fixes.
-- `@neondatabase/auth` 0.5.0-beta and the advisories in its chain (DEF-034) —
-  **decided on 2026-12-08: accepted** (owner, relayed). Re-check when Neon ships
-  `better-auth` 1.7.7 or later.
+- Preview branches copy production's auth webhook, and the auth variables are
+  shared between Preview and Production (DEF-035, found in batch 6.6) — **fix
+  `TBD`; owner. Raised 2026-12-08.** A user made on a preview Neon branch is
+  checked against production's allowlist, and a preview verifies production's
+  tokens. No fix is chosen. No due date recorded. Until it is, a test on a
+  preview needs three branch-scoped variables and the branch's webhook off, as
+  in batch 6.6.
+- The findings D1 to D5 of batch 6.6 are decided; see "Decided on 2026-12-08"
+  above. What is still owed from them is in that section.
 - Resolved on 2026-09-09: "everything database-related is Phase 4
   brainstorming first". The options document is RP-10; the implementation is
   plan Phases 4–6.

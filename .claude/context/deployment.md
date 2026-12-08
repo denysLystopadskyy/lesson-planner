@@ -180,7 +180,11 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
   Vercel MCP's `web_fetch_vercel_url`, which needs no secret.
 - **Every secret on Vercel is created as Sensitive, and MFA is on.** The April
   2026 Vercel incident exposed non-sensitive variables. Details in
-  [security-auth.md](security-auth.md).
+  [security-auth.md](security-auth.md). **Exception, decided 2026-12-08
+  (owner):** `DATABASE_URL` and `DATABASE_URL_UNPOOLED` (made and refreshed by
+  the Neon integration) and `NEON_AUTH_BASE_URL` (a public URL) keep the
+  `readable-secret` flag; the reason is in security-auth.md, "Decided on
+  2026-12-08".
 - **Two batches are inert for the live site and may land during Phase 3.**
   4.1 and 4.2 change `vercel.json`, `package.json`, `api/`, `scripts/` and the
   workflows only. The plan hub records this as the one exception to strict

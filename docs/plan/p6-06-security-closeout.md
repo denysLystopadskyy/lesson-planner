@@ -2,15 +2,17 @@
 
 Phase 6 · [Plan home](README.md) · Prev: [6.5](p6-05-recovery-erasure.md) · Next: [4.3](p4-03-cutover-to-vercel.md)
 
-**Run on 2026-12-08, in part.** Planned in batch 6.0 on 2026-11-16; this is the
-old batch 6.5, re-pointed at server-first. Test conditions C1, C6, C7 and C8
-are done. C2, C4 and C5 ran on a local build only. **They wait for a preview
-and two test users, which need Neon and Vercel writes that only the owner
-approves.** Four rows of the 5.4 checklist also wait (13, 14, 17, 21). The list
-of writes and the five owner decisions are in Results. **The owner answered
-them on 2026-12-08, but the session that ran this batch could not carry out the
-production writes (its permission check refused them) and found a gap in the
-preview plan.** Phase 6 is **not** closed until they are done.
+**Run on 2026-12-08. Reviewed; the pull request is open, not merged.**
+Planned in batch 6.0 on 2026-11-16; this is the old batch 6.5, re-pointed at
+server-first. Test conditions C1, C2, C4, C5, C6 and C8 pass, C7 passes with
+Dependabot read once, and C3 is partly done: rows 13, 14, 17 and 21 are partly
+or not run, because they need a real second account, a real sign-in or the
+owner's reading. C2, C4 and C5 ran on a local build and on a preview. The owner
+answered the five decisions on 2026-12-08 and they are carried out (D1 and D4
+accepted; D2, D3 and D5 done by the orchestrator session). **Open after the
+merge:** the owner's real Google sign-in on production (D2); a re-read of the
+trusted origins and of the Dependabot count; deleting three branch-scoped
+Vercel variables in the dashboard; and the teacher's confirmation in 4.3.
 
 ## Goal
 
@@ -46,10 +48,10 @@ Until it is given, row 13 is treated as for a high risk.
       on 2026-12-08.
 - [x] The test basis above is written down (it is).
 - [x] This batch can pass its own exit criteria with only what it ships. It
-      reads the live system, so it needs production and a preview. **Partly
-      met:** production is readable. A preview with two users needs owner
-      writes (Results, "Writes that wait for the owner"), so C2, C4 and C5 on a
-      preview cannot pass inside this batch. They are recorded as not run.
+      reads the live system, so it needs production and a preview. **Met after
+      the owner's approvals:** production was readable; a preview with two
+      users needed writes that the owner approved on 2026-12-08 (Results, "The
+      preview run"), and C2, C4 and C5 ran on it.
 
 ## Test conditions
 
@@ -75,10 +77,11 @@ done as planned** (Results, decision D3).
       `istqb-advanced-level-test-analyst` and `superpowers:test-driven-development`
       were all available and loaded.
 - [x] Read every documents query (C1). One new guard test keeps it true.
-- [ ] Run the two-user test on a preview with two test tokens. **Waits for
-      owner writes.** Run locally over HTTP instead (Results, C2).
-- [ ] Check the 256 KB limit and the version cap on a preview. **Waits for
-      owner writes.** Run locally over HTTP instead (Results, C4 and C5).
+- [x] Run the two-user test on a preview with two test tokens. Done on
+      2026-12-08, after the owner's writes (Results, "The preview run"), and
+      locally over HTTP before that (Results, C2).
+- [x] Check the 256 KB limit and the version cap on a preview. Done on
+      2026-12-08 (Results, C4 and C5, and "The preview run").
 - [ ] Re-check rows 13 to 17 and 20 to 22 of the 5.4 checklist on production;
       record each result. Done for 15, 16, 20 and 22, and for part of 13.
       Rows 14 and 17, the live half of 13 and the reading half of 21 are not
@@ -88,15 +91,16 @@ done as planned** (Results, decision D3).
       to their latest patch (C7). Dependabot alerts were **disabled** at first;
       the owner turned them on (2026-12-08) and the first read is in Results.
       `@neondatabase/auth` has no later patch.
-- [ ] Decide the `readable-secret` finding; review the Organization plugin;
+- [x] Decide the `readable-secret` finding; review the Organization plugin;
       replace the per-deployment origins with one wildcard (owner's yes in chat
-      for any Neon or Vercel write). **The owner answered on 2026-12-08
-      (D1 and D4 accepted; D2, D3 and D5 approved). D2, D3 and D5 are done on
-      2026-12-08** (Results, "Writes done and not done"). **Still open:** a real
-      owner Google sign-in on production, to check D2.
-- [ ] Close-out: no `TBD` without a date and an owner (done, C8); update the
-      CLAUDE.md description and the phase line (done); tick the hub gates
-      (**not ticked**: the Phase 6 gate needs the open rows above).
+      for any Neon or Vercel write). The owner answered on 2026-12-08. D1 and
+      D4 are accepted; D2, D3 and D5 are done on 2026-12-08 (Results, "Writes
+      done"). The wildcard cannot be done (D3). **Still owed:** a real owner
+      Google sign-in on production, to check D2.
+- [x] Close-out: no `TBD` without a date and an owner (C8); update the
+      CLAUDE.md description and the phase line; the hub's Phase 6 gate status.
+      The gate itself is **not ticked**: it needs the teacher's confirmation in
+      4.3 and rows 13, 14, 17 and 21 of the 5.4 checklist.
 - [x] Open the pull request. This batch is the review, so it has no separate
       review session.
 
@@ -128,7 +132,7 @@ unit run.
       closes, **then** each has a dated result and evidence. **Not met:** rows
       14 and 17 are not run, and rows 13 and 21 have a half that is not run.
       Each says so, with the reason, in Results.
-- [ ] **Given** two accounts on a preview, **when** one reads or changes the
+- [x] **Given** two accounts on a preview, **when** one reads or changes the
       other's documents, **then** the API refuses. **Met** on the preview on
       2026-12-08 (Results, "The preview run"), on a local build over HTTP, and
       by `api/documents.test.ts` (C3).
@@ -138,7 +142,7 @@ unit run.
       and 21 are green specs, the remote-mode no-localStorage check is green,
       and the drills are recorded. **The specs are green** (Results, "Phase 6
       gate"). The gate as a whole stays open: it also needs the teacher's
-      confirmation in 4.3 and the answers to the owner decisions.
+      confirmation in 4.3. The owner's decisions are answered and carried out.
 
 ## Exit criteria
 
@@ -148,9 +152,10 @@ unit run.
 - [ ] Coverage: covered coverage items ÷ identified coverage items, by
       condition. C1: 8 of 8 queries. C3: 4 of 8 rows done (15, 16, 20, 22), 4
       partly or not run (13, 14, 17, 21). C6: 2 of 2 re-read (no rate limit;
-      the 15-minute token). C7: 3 of 4 checks (audit, `jose`,
-      `@neondatabase/auth`; Dependabot not run). C8: 18 of 18 open items, see C8.
-      C2, C4 and C5: 3 of 3 on a preview (2026-12-08) and locally.
+      the 15-minute token). C7: 4 of 4 checks (audit, `jose`,
+      `@neondatabase/auth`, Dependabot read once). C8: 15 of 15 open items, see
+      C8. C2, C4 and C5: 3 of 3 on a preview (2026-12-08) and locally. **Not
+      met as a whole:** C3 is partly done, so this box stays open.
 - [x] The TDD log is complete, or names its exception.
 - [x] Every new anomaly has a DEF row or an explanation on this page. DEF-033
       and DEF-034 are new.
@@ -170,37 +175,44 @@ Confirmation testing is not needed: this batch fixes no defect that has a
 
 The batch changes no documents query. It adds a guard test, which cannot fail
 first, so it is proven by faults put in on purpose in `api/[...all].ts`. Each
-fault was put in alone, the test was run, and the file was restored.
+fault was put in alone, the test was run, and the file was restored (`git
+checkout`; `git status` was clean after each). Seven faults, all caught. The
+last two were added in the review round of 2026-12-08, one for each of the
+rules "compares `user_id` to nothing but the caller's id" and "never builds a
+query from raw text".
 
-| Defect put in on purpose                                                      | Result                                                                                             |
-| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| the `update documents` query loses `user_id = ${userId} and`                  | **caught:** `query 5 has a caller predicate…` fails                                                |
-| the `GET /documents` query loses `where user_id = ${caller.userId}`           | **caught:** `query 2 has a caller predicate…` fails                                                |
-| the version copy (`insert into document_versions … select`) loses its `where` | **caught:** `query 4 has a caller predicate…` fails                                                |
-| the user id is made from `user.email` instead of `user.sub`                   | **caught:** `is made in one place, from the token's sub` fails                                     |
-| a ninth query, `select * from documents`, is added                            | **caught:** `finds every query on the two tables` fails (the count is 9, not 8), and query 7 fails |
+| Defect put in on purpose                                                      | Result                                                                                                             |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| the `update documents` query loses `user_id = ${userId} and`                  | **caught:** `query 5 has a caller predicate…` fails                                                                |
+| the `GET /documents` query loses `where user_id = ${caller.userId}`           | **caught:** `query 2 has a caller predicate…` fails                                                                |
+| the version copy (`insert into document_versions … select`) loses its `where` | **caught:** `query 4 has a caller predicate…` fails                                                                |
+| the user id is made from `user.email` instead of `user.sub`                   | **caught:** `is made in one place, from the token's sub` fails                                                     |
+| a ninth query, `select * from documents`, is added                            | **caught:** `finds every query on the two tables` fails (the count is 9, not 8), and query 7 fails                 |
+| `selectDocument` compares `user_id = ${key}` (the key, not the caller)        | **caught:** `compares user_id to nothing but the caller's id` fails, and so does `query 1 has a caller predicate…` |
+| a `sql.raw(\`select * from documents\`)` is added                             | **caught:** `never builds a query from raw text that names the tables` fails                                       |
 
 ## Results
 
 Run on 2026-12-08 on the maintainer's Mac, from commit `cf6a30d` plus this
 branch. Production is `https://lesson-planner-lac.vercel.app`. Neon project
 "Lesson Planner", branch `production`. Every Neon and Vercel call in this batch
-was a read, and every SQL statement was a count or a column list. **No
-document body and no row of `neon_auth.user` was read. No secret value was
-decrypted or printed.**
+was a read until the owner's answers; the writes made afterwards are listed in
+"Writes done" below, with who made each. Every SQL statement was a count or a
+column list. **No document body and no row of `neon_auth.user` was read. No
+secret value was decrypted or printed.**
 
 ### Summary
 
-| ID  | Result                       | Notes                                                                                       |
-| --- | ---------------------------- | ------------------------------------------------------------------------------------------- |
-| C1  | **Pass**                     | 8 of 8 queries scoped; a guard test now keeps it true                                       |
-| C2  | **Pass (local and preview)** | Local HTTP run 6 of 6; preview run 7 of 7, 2026-12-08                                       |
-| C3  | **Partly**                   | Rows 15, 20, 22 done (15 is a **fail**, DEF-033). 13, 14, 17, 21 partly or not run          |
-| C4  | **Pass (local and preview)** | 262 144 bytes → 200; 262 145 bytes → 413, on a local build and on the preview               |
-| C5  | **Pass (local and preview)** | 51 further saves of one key leave 50 versions, on a local build and on the preview          |
-| C6  | **Holds, with one change**   | Reasons re-read; one reason is weaker than recorded (see C6)                                |
-| C7  | **Partly**                   | Audit run and fixed where non-breaking; Dependabot on since 2026-12-08, first read recorded |
-| C8  | **Pass**                     | 24 `TBD` lines, 18 open items; each has a date and an owner now                             |
+| ID  | Result                       | Notes                                                                                             |
+| --- | ---------------------------- | ------------------------------------------------------------------------------------------------- |
+| C1  | **Pass**                     | 8 of 8 queries scoped; a guard test now keeps it true                                             |
+| C2  | **Pass (local and preview)** | Local HTTP run 6 of 6 steps; preview run 7 of 7 steps, 2026-12-08                                 |
+| C3  | **Partly**                   | Rows 15, 16, 20, 22 done (15 failed, fixed 2026-12-08, DEF-033). 13, 14, 17, 21 partly or not run |
+| C4  | **Pass (local and preview)** | 2 of 2 steps: 262 144 bytes → 200; 262 145 bytes → 413, on a local build and on the preview       |
+| C5  | **Pass (local and preview)** | 2 of 2 steps: 51 further saves of one key leave 50 versions, on a local build and the preview     |
+| C6  | **Holds, with one change**   | Reasons re-read; one reason is weaker than recorded (see C6)                                      |
+| C7  | **Pass**                     | Audit run and fixed where non-breaking; Dependabot on since 2026-12-08, first read recorded       |
+| C8  | **Pass**                     | 22 `TBD` lines, 15 open items; each has a date and an owner now                                   |
 
 ### C1 — every documents query is scoped (static)
 
@@ -231,7 +243,7 @@ every build. It pins the count at 8, so a new query makes the build fail until
 someone reads the file. It checks the text of the source; it does not run the
 queries. `api/documents.test.ts` runs them (C3 isolation, 6.1 and 6.5).
 
-### C2, C4, C5 — local run, over HTTP (not the preview)
+### C2, C4, C5 — local run, over HTTP (before the preview run)
 
 Run on 2026-12-08 against `npm run serve` (the built app, the real API entry and
 an in-process PGlite database), with two tokens from the local test mint
@@ -254,23 +266,23 @@ code as production, with a different database and a local key set, so it is
 | C5: versions kept for that key, counted by the erasure answer            | **50** (and 1 document)                       |
 
 **Run on the preview as well**, on 2026-12-08 (below, "The preview run"): all
-12 steps passed, so the difference between the local setup and a deployment
+11 steps passed, so the difference between the local setup and a deployment
 (the database, the key set, the Vercel body handling) is now checked, too. The
 body limit is 262 144 bytes and Vercel's own limit is 4.5 MB, so Vercel cannot
 refuse first.
 
 ### C3 — checklist rows on production, 2026-12-08
 
-| Row | Result                  | Evidence, or why not run                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| --- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 13  | **Partly**              | Live, three `GET /api/documents` requests to production: no token → `401 no token`; a token signed by a **fresh key** with the right issuer and audience → `401 invalid token`; a malformed token → `401 invalid token`. So a forged token is refused by the live key check. **Not run live:** a valid token from an address that is not on the allowlist → 403. It needs a real second account; `api/documents.test.ts` covers it (`not listed: 403 on GET and PUT`). |
-| 14  | **Not run**             | Neon's session lifetime and refresh defaults are Neon's, and the page asks the owner to read and record them. Not read here. For scale: `neon_auth.session` holds 2 rows.                                                                                                                                                                                                                                                                                              |
-| 15  | **Fail → DEF-033**      | The trusted-origin list has **28 entries**: 3 stable ones (`lesson-planner-lac`, `lesson-planner-denys13` and `lesson-planner-git-main-denys13`, all on `vercel.app`) and 25 per-deployment URLs (`lesson-planner-<hash>-denys13.vercel.app`). On 2026-09-17 it had 10. All are under this team's project, so an outsider cannot claim one, but the list cannot be audited. `allow_localhost` is **on** for production. See D3.                                        |
-| 16  | **Holds** (see C6)      | Sign-in rate limiting is Neon's. Not configurable or observable from here.                                                                                                                                                                                                                                                                                                                                                                                             |
-| 17  | **Not run**             | Sign-out invalidation needs a real session; this batch has none. Check it during the teacher's first real sign-in (4.3). A token already issued is not revoked by sign-out and lives up to 15 minutes (recorded, accepted; see C6).                                                                                                                                                                                                                                    |
-| 20  | **Pass (a spot check)** | Hobby keeps runtime logs for one hour. The 45 minutes read held one record: the `pg` SSL deprecation warning on `/api/health`. No address, no token, no template text. **Also by code:** `api/[...all].ts` has no `console.*` call, so the entry writes no log line of its own.                                                                                                                                                                                        |
-| 21  | **Partly**              | Regions: the function reports `fra1`; the Neon project is `aws-eu-central-1` (Frankfurt). **Reading** Neon's and Vercel's terms and subprocessor lists, and recording the date, is the owner's. Not done.                                                                                                                                                                                                                                                              |
-| 22  | **Pass**                | `neon_auth.user` holds the same 11 columns as in 5.4. Phase 6 adds `public.documents` (`user_id, key, body, schema_version, updated_at`) and `public.document_versions` (`id, user_id, key, body, schema_version, updated_at, saved_at`). Counts on `production`: 1 user, 1 account, 2 sessions, **0 documents, 0 versions**, 0 organizations, 0 members, 0 invitations. Nothing else is stored.                                                                       |
+| Row | Result                                | Evidence, or why not run                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| --- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 13  | **Partly**                            | Live, three `GET /api/documents` requests to production: no token → `401 no token`; a token signed by a **fresh key** with the right issuer and audience → `401 invalid token`; a malformed token → `401 invalid token`. So a forged token is refused by the live key check. **Not run live:** a valid token from an address that is not on the allowlist → 403. It needs a real second account; `api/documents.test.ts` covers it (`not listed: 403 on GET and PUT`).                                                                                                                                                                            |
+| 14  | **Not run**                           | Neon's session lifetime and refresh defaults are Neon's, and the page asks the owner to read and record them. Not read here. For scale: `neon_auth.session` holds 2 rows.                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| 15  | **Fail → fixed 2026-12-08 (DEF-033)** | **Read on 2026-12-08, before the fix:** the trusted-origin list had **28 entries**: 3 stable ones (`lesson-planner-lac`, `lesson-planner-denys13` and `lesson-planner-git-main-denys13`, all on `vercel.app`) and 25 per-deployment URLs (`lesson-planner-<hash>-denys13.vercel.app`). On 2026-09-17 it had 10. All are under this team's project, so an outsider cannot claim one, but the list cannot be audited. `allow_localhost` was **on** for production. **Fixed the same day (D3):** 25 entries deleted, 3 left, `allow_localhost` off. **Re-read after the next production deployment**, because the integration may add origins again. |
+| 16  | **Holds** (see C6)                    | Sign-in rate limiting is Neon's. Not configurable or observable from here.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| 17  | **Not run**                           | Sign-out invalidation needs a real session; this batch has none. Check it during the teacher's first real sign-in (4.3). A token already issued is not revoked by sign-out and lives up to 15 minutes (recorded, accepted; see C6).                                                                                                                                                                                                                                                                                                                                                                                                               |
+| 20  | **Pass (a spot check)**               | Hobby keeps runtime logs for one hour. The 45 minutes read held one record: the `pg` SSL deprecation warning on `/api/health`. No address, no token, no template text. **Also by code:** `api/[...all].ts` has no `console.*` call, so the entry writes no log line of its own.                                                                                                                                                                                                                                                                                                                                                                   |
+| 21  | **Partly**                            | Regions: the function reports `fra1`; the Neon project is `aws-eu-central-1` (Frankfurt). **Reading** Neon's and Vercel's terms and subprocessor lists, and recording the date, is the owner's. Not done.                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| 22  | **Pass**                              | `neon_auth.user` holds the same 11 columns as in 5.4. Phase 6 adds `public.documents` (`user_id, key, body, schema_version, updated_at`) and `public.document_versions` (`id, user_id, key, body, schema_version, updated_at, saved_at`). Counts on `production`: 1 user, 1 account, 2 sessions, **0 documents, 0 versions**, 0 organizations, 0 members, 0 invitations. Nothing else is stored.                                                                                                                                                                                                                                                  |
 
 ### C6 — the no-rate-limit decision, re-read
 
@@ -349,31 +361,33 @@ already say so, **the batch that needs the answer**. A due date was **not
 invented**; where none is recorded, the line says so. This is the owner's rule
 to confirm.
 
-`grep -n TBD .claude/context/*.md` finds **24 lines** after this batch's edits:
-4 section headings, 14 lines that are or restate an open item, and 6 lines of
-prose about a resolved item or about a list. The lines were classified one by
-one. There are **18 open items** (the 90-day question is listed in both
-backend.md and security-auth.md): 2 in agentic-setup.md, 5 in deployment.md, 2
-in backend.md, 7 in security-auth.md and 2 in testing.md (the comment-only
-change, and the ratings of R1, R2, R5 and R7). **Each has an owner and the date
-it was raised.** A `needed by` is given only where the records name a batch or
+`grep -n TBD .claude/context/*.md` finds **22 lines** after this batch's edits
+(counted again after the review round of 2026-12-08, which moved D1 to D5 out
+of the `TBD` list and added one item). The lines were classified one by one.
+There are **15 open items** (the 90-day question is listed in both backend.md
+and security-auth.md, and counted in both): 2 in agentic-setup.md, 5 in
+deployment.md, 2 in backend.md, 4 in security-auth.md (the DPA date, retention,
+the 90-day question, and the fix for DEF-035) and 2 in testing.md (the
+comment-only change, and the ratings of R1, R2, R5 and R7). **Each has an owner
+and the date it was raised.** A `needed by` is given only where the records name a batch or
 a phase (the five Phase 4 items, the comment-only change, and D1 to D3, which
-this batch's goal ties to 4.3). No answer was decided or guessed. The three findings that this
+this batch's goal ties to 4.3). No answer was decided or guessed. The five findings that this
 page carries (D1 to D5) were `TBD — owner`; the owner answered them on
-2026-12-08 (see the decisions below), and security-auth.md records the answers.
+2026-12-08 (see the decisions below). security-auth.md records them in its
+section "Decided on 2026-12-08", and they are no longer in its `TBD` list.
 
 ### Owner decisions (answered on 2026-12-08)
 
 The orchestrator session relayed the owner's answers on 2026-12-08, quoted from
 its chat. The recommendations below are the ones the owner was asked about.
 
-| #   | Decision                                               | Owner's answer (2026-12-08)                                                 | State                                                                                                                     |
-| --- | ------------------------------------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| D1  | the `readable-secret` flags                            | "Accept both (Recommended)": change the record, not the setting             | **Done:** recorded as an accepted exception, with its reason, in security-auth.md                                         |
-| D2  | Organization plugin                                    | off                                                                         | **Done 2026-12-08** (organization plugin `enabled: false`). A real owner Google sign-in on production is **still owed**   |
-| D3  | `allow_localhost`; prune the 25 per-deployment origins | off; prune the 25, after looking for the integration setting                | **Done 2026-12-08** (`allow_localhost: false`; the list holds the 3 stable origins). The integration setting was not read |
-| D4  | `@neondatabase/auth` advisories                        | "Accept both (Recommended)": re-check when Neon ships `better-auth` ≥ 1.7.7 | **Done:** recorded in security-auth.md and DEF-034                                                                        |
-| D5  | Dependabot alerts                                      | on                                                                          | **Done 2026-12-08** (alerts on; the API answers 204)                                                                      |
+| #   | Decision                                               | Owner's answer (2026-12-08)                                                 | State                                                                                                                                 |
+| --- | ------------------------------------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | the `readable-secret` flags                            | "Accept both (Recommended)": change the record, not the setting             | **Done:** recorded as an accepted exception, with its reason and the date, in security-auth.md, deployment.md and backend.md          |
+| D2  | Organization plugin                                    | off                                                                         | **Done 2026-12-08** (organization plugin `enabled: false`). A real owner Google sign-in on production is **still owed**               |
+| D3  | `allow_localhost`; prune the 25 per-deployment origins | off; prune the 25, after looking for the integration setting                | **Done 2026-12-08** (`allow_localhost: false`; the list holds the 3 stable origins). **The owner's condition was not met:** see below |
+| D4  | `@neondatabase/auth` advisories                        | "Accept both (Recommended)": re-check when Neon ships `better-auth` ≥ 1.7.7 | **Done:** recorded in security-auth.md and DEF-034                                                                                    |
+| D5  | Dependabot alerts                                      | on                                                                          | **Done 2026-12-08** (alerts on; the API answers 204)                                                                                  |
 
 **D1 — the Vercel `readable-secret` flags.** _Observed (reads only):_ the
 flag is on `DATABASE_URL` and `DATABASE_URL_UNPOOLED` for Production and for
@@ -419,7 +433,7 @@ hand. This is consistent with the integration adding each deployment's URL to
 its branch's list; I did not read the integration's settings. If so, deleting
 the 25 entries on `production` is **undone on the next production deployment**
 unless the integration's behaviour is switched off, which is a setting in the
-Vercel–Neon integration (owner). 28 entries now, against 10 on 2026-09-17.
+Vercel–Neon integration (owner). The list had 28 entries on the morning of 2026-12-08, before the fix (10 on 2026-09-17).
 _Recommendation:_ (1) the owner looks for that integration setting first;
 (2) then delete the 25 per-deployment entries and keep the three stable ones;
 (3) if there is no such setting, accept the growth and prune on a schedule,
@@ -430,6 +444,16 @@ checklist says to turn it off, and 5.5 left it on until 5.7 decided. No decision
 is recorded. _Recommendation:_ turn it off on `production`; keep it on for
 preview branches. _Writes:_ `delete_auth_trusted_domain` ×25,
 `update_auth_allow_localhost`. _Owner's call._
+
+**D3, the owner's condition, as it happened.** The owner approved "D3: prune
+25 origins" on a question that said "after first checking the Vercel–Neon
+integration setting that keeps adding them". **The owner did not look.** This
+session looked in Vercel's record of the Neon integration, and that record shows
+only its scopes and projects: no such setting was found there (the setting may
+exist in Neon's console, which this session did not read). The orchestrator then
+pruned anyway, reading the approval as covering the prune. The owner was told
+afterwards that the list may grow again. A preview branch's list gained its own
+deployment URLs by itself during the preview run, so it probably does.
 
 **D4 — `@neondatabase/auth` and the advisories in its chain (DEF-034).**
 _Recommendation:_ **do nothing now.** The `better-auth` advisories are about
@@ -442,11 +466,15 @@ depends on `better-auth` 1.7.7 or later. _Owner's call._
 _Recommendation:_ turn on alerts, not automatic pull requests, so a human reads
 each one.
 
-### Writes that wait for the owner
+### The plan of writes, as first written
 
-Everything below is a **write**. None was done. The list is the smallest set
-that makes C2, C4 and C5 run on this pull request's preview, then the
-decisions.
+Everything in this table is a **write**. It is the plan as written in the
+morning of 2026-12-08: the smallest set that makes C2, C4 and C5 run on this
+pull request's preview, then the decisions. **What was done differs in three
+places, and "The preview run" and "Writes done" below say what was done:** W3
+was the webhook off, not repointed; W4 and W5 were the sign-up API with
+verification off, not `create_auth_user` (which makes users without a
+password); W7 was a Vercel share link, not the bypass secret.
 
 **What a preview trusts (read on 2026-12-08, and it changes the list).** The
 preview branch `preview/claude/p6-06-security-closeout`
@@ -494,19 +522,16 @@ The preview's trusted origins already hold its branch alias
 be cut down if the owner signs in on the preview with Google for user A (a real
 session). User B still needs W1 to W5.
 
-**Branch count (read after the preview was made): Neon is at 10 of 10 branches,
-the Free plan's limit.** It was 9 before this pull request: `production`, two
-live `preview/claude/…` branches and six archived ones. The preview branch made
-**10, so nothing else can be created** — no test branch and no drill branch —
-until one is deleted. This blocks other sessions' previews too. Archived
-branches count. Branches for merged work could be deleted:
-`preview/claude/p6-05-recovery-erasure` (its pull request, #96, is merged),
-`…/p6-01-documents-api`, `…/p6-02-remote-store`, `…/p6-04-backup-menu`,
-`…/p4-03-teacher-steps`, `…/p5-03a-sign-in-ui` and `vercel-dev`. Each deletion
-is a write and the owner's call. Delete none before checking that its batch is
-merged.
+**Branch count.** Neon was at 10 of 10 branches (the Free plan's limit) after
+the preview was made: 9 before this pull request (`production`, two live
+`preview/claude/…` branches and six archived ones) plus the preview branch.
+Nothing else could be created, and that blocked other sessions' previews too.
+Archived branches count. **On 2026-12-08 the orchestrator deleted the five
+branches of merged batches** (p6-01, p6-02, p6-04, p6-05, p5-03a; their pull
+requests #90, #91, #89, #96 and #70 were checked as merged first). Neon is now
+at **5 of 10**.
 
-### Writes done and not done (2026-12-08, after the owner's answers)
+### Writes done (2026-12-08, after the owner's answers)
 
 The orchestrator relayed the owner's approval of W1 to W8 (Option P, with a
 temporary Vercel share link instead of the bypass secret for W7), of D2, D3 and
@@ -526,11 +551,11 @@ nothing (the same values came back).
 | Dependabot alerts on (D5)                                           | the GitHub repository        | Orchestrator, same time. Repeated by me, ~09:10                                                                        | **Done** (`PUT …/vulnerability-alerts` answers 204; a read gives 204 too)                                                                                       |
 | Delete 5 Neon preview branches (p6-01, p6-02, p6-04, p6-05, p5-03a) | the Neon project             | Orchestrator, same time. Not made by me. The five pull requests (#90, #91, #89, #96, #70) were checked as merged first | **Done.** Five branches are left (`production`, this pull request's preview, `practical-dijkstra`, `p4-03-teacher-steps`, `vercel-dev`). Neon is at **5 of 10** |
 | Production `/api/health` after these writes                         | production                   | Orchestrator                                                                                                           | commit `cf6a30d`, database ok, auth ready                                                                                                                       |
-| W1 to W8 (the preview run)                                          | preview, preview Neon branch | see "The preview run" below                                                                                            | see below                                                                                                                                                       |
+| W1 to W8 (the preview run)                                          | preview, preview Neon branch | see "The preview run" below                                                                                            | **Done**, including the clean-up W8 (below); three Vercel variables remain                                                                                      |
 
 ### The preview run (2026-12-08, C2, C4 and C5 on the preview)
 
-**Result: C2, C4 and C5 pass on the preview.** 12 of 12 steps passed, run at
+**Result: C2, C4 and C5 pass on the preview.** 11 of 11 steps passed (7 for C2, 2 for C4, 2 for C5; the script prints a twelfth line, which only checks that the test body has the right size), run at
 about 09:30 UTC on the deployment of commit `c319c78` (its `/api/health`
 answered `commit c319c78…`, `db: ok`, `auth: ready`; the preview Neon branch
 `br-red-moon-b1puqd0w`).
@@ -542,15 +567,15 @@ first attempt at W1 by this session was refused by the permission check. The
 orchestrator then made W1, W3 and W4 (about 09:15 UTC) and asked this session
 to go on.
 
-| #   | Write                                                                                                                                                                                                                                                                                      | By whom and when                                         | State                                                                                                                                                                            |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| W1  | `create_project_env` ×3, Preview, git branch `claude/p6-06-security-closeout`, type `sensitive`: `NEON_AUTH_BASE_URL` and `VITE_NEON_AUTH_URL` = the preview branch's auth URL, `ALLOWED_EMAILS` = the two test addresses (ids `DErY3JLBQNhUCj1m`, `f8epwoTBXzXFWV0t`, `axS2SYnXZFDUTI10`) | Orchestrator, ~09:15 UTC. This session's try was refused | **Done.** None failed                                                                                                                                                            |
-| W2  | a new deployment: an empty commit, `c319c78`                                                                                                                                                                                                                                               | This session, ~09:20 UTC                                 | **Done.** Vercel status `success`                                                                                                                                                |
-| W3  | `update_auth_webhooks`, `br-red-moon-b1puqd0w`: `enabled: false`                                                                                                                                                                                                                           | Orchestrator, ~09:15 UTC                                 | **Done.** Before: `enabled: true`, URL `https://lesson-planner-lac.vercel.app/api/hooks/neon-auth` (production's), event `user.before_create`, timeout 10                        |
-| W4  | `update_auth_email_and_password`, the same branch: `enabled: true`, `disable_sign_up: false`, `require_email_verification: false`, `send_verification_email_on_sign_up: false`                                                                                                             | Orchestrator, ~09:15 UTC                                 | **Done.** Before: `enabled: false`, sign-up off, `require_email_verification: true`, `send_verification_email_on_sign_up: false`, `otp`, `auto_sign_in_after_verification: true` |
-| W5  | sign-up of `a-c2@example.test` and `b-c2@example.test` through the preview branch's auth API (`POST <auth URL>/sign-up/email`); passwords generated and kept in a mode-0600 file in the scratchpad, never printed                                                                          | This session, ~09:25 UTC                                 | **Done.** Both answered 200                                                                                                                                                      |
-| W6  | the preview's own API, C2, C4 and C5 (below). A Vercel temporary share link (`get_access_to_vercel_url`, expires 2026-12-09 08:19 UTC) was used for Vercel Authentication; the bypass secret was not used                                                                                  | This session, ~09:30 UTC                                 | **Done**, 12 of 12 passed. The two test users' rows were erased by the script; a read of the preview branch's database afterwards showed 0 documents and 0 versions              |
-| W8  | clean-up: W3 and W4 back to the "before" values above; delete the two test users; the three Vercel variables (the Vercel MCP cannot delete them: dashboard, or with the branch after the merge)                                                                                            | Orchestrator, and the owner for the variables            | **Not done yet.** This session did not do it. The share link expires by itself                                                                                                   |
+| #   | Write                                                                                                                                                                                                                                                                                                                      | By whom and when                                         | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W1  | `create_project_env` ×3, Preview, git branch `claude/p6-06-security-closeout`, type `sensitive`: `NEON_AUTH_BASE_URL` and `VITE_NEON_AUTH_URL` = the preview branch's auth URL, `ALLOWED_EMAILS` = the two test addresses (ids `DErY3JLBQNhUCj1m`, `f8epwoTBXzXFWV0t`, `axS2SYnXZFDUTI10`)                                 | Orchestrator, ~09:15 UTC. This session's try was refused | **Done.** None failed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| W2  | a new deployment: an empty commit, `c319c78`                                                                                                                                                                                                                                                                               | This session, ~09:20 UTC                                 | **Done.** Vercel status `success`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| W3  | `update_auth_webhooks`, `br-red-moon-b1puqd0w`: `enabled: false`                                                                                                                                                                                                                                                           | Orchestrator, ~09:15 UTC                                 | **Done.** Before: `enabled: true`, URL `https://lesson-planner-lac.vercel.app/api/hooks/neon-auth` (production's), event `user.before_create`, timeout 10                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| W4  | `update_auth_email_and_password`, the same branch: `enabled: true`, `disable_sign_up: false`, `require_email_verification: false`, `send_verification_email_on_sign_up: false`                                                                                                                                             | Orchestrator, ~09:15 UTC                                 | **Done.** Before: `enabled: false`, sign-up off, `require_email_verification: true`, `send_verification_email_on_sign_up: false`, `otp`, `auto_sign_in_after_verification: true`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| W5  | sign-up of `a-c2@example.test` and `b-c2@example.test` through the preview branch's auth API (`POST <auth URL>/sign-up/email`); passwords generated and kept in a mode-0600 file in the scratchpad, never printed; **the file was deleted by this session on 2026-12-08, with the debug scripts that held the share link** | This session, ~09:25 UTC                                 | **Done.** Both answered 200                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| W6  | the preview's own API, C2, C4 and C5 (below). A Vercel temporary share link (`get_access_to_vercel_url`, expires 2026-12-09 08:19 UTC) was used for Vercel Authentication; the bypass secret was not used                                                                                                                  | This session, ~09:30 UTC                                 | **Done**, 11 of 11 steps passed. The two test users' rows were erased by the script; a read of the preview branch's database afterwards showed 0 documents and 0 versions                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| W8  | clean-up on `br-red-moon-b1puqd0w`: `delete_auth_user` ×2; `update_auth_webhooks` and `update_auth_email_and_password` back to the "before" values; the three Vercel variables                                                                                                                                             | Orchestrator, ~09:40 UTC (the variables: owner, later)   | **Done, except the variables.** The two users are deleted; a read-back of `neon_auth."user"` shows 0 `example.test` users. The 2 sessions left were copied from production when the branch was made; none is orphaned and none was made after 09:00. W4 is back to `enabled: false`, `disable_sign_up: true`, `require_email_verification: true`, `send_verification_email_on_sign_up: false`; W3 is back to `enabled: true`, production's `/api/hooks/neon-auth`, event `user.before_create`, timeout 10 (each answer echoed the values). **Open:** the three branch-scoped Vercel variables (ids `DErY3JLBQNhUCj1m`, `f8epwoTBXzXFWV0t`, `axS2SYnXZFDUTI10`). The Vercel MCP has no delete tool, so the owner deletes them in the dashboard after the merge. The share link expires by itself on 2026-12-09 08:19 UTC |
 
 | Step                                                                     | Result on the preview                         |
 | ------------------------------------------------------------------------ | --------------------------------------------- |
@@ -574,11 +599,11 @@ the `set-auth-jwt` response header; `GET <auth URL>/token` also returns it.
 itself (it held 33 entries before this run, 25 or so of them per deployment),
 which supports the D3 finding that the integration adds them.
 
-**After D3: the integration may add origins again.** I did not read the
-Vercel–Neon integration's settings. If the integration adds each deployment's
-URL (the evidence is in D3), the list grows again at the next deployment.
-**Re-read the list after this pull request is merged and deployed**, and say so
-here if it grew.
+**After D3: the integration may add origins again.** The integration's setting
+was not found (D3, the owner's condition). If the integration adds each
+deployment's URL (the evidence is in D3), the list grows again at the next
+deployment. **Re-read the list after this pull request is merged and
+deployed**, and say so here if it grew.
 
 **Dependabot, read after it was turned on (2026-12-08).** 34 alerts are open
 on `main`: 2 critical, 8 high, 19 medium, 5 low. They come from `main`'s
@@ -599,11 +624,12 @@ sign-up on and e-mail verification off (the second approval), and the webhook
 off, because Vercel Authentication would block Neon's call to the preview and
 the copied URL pointed at production.
 
-**What is still open.** (1) W8: put W3 and W4 back, delete the two test users,
-and remove the three Vercel variables (orchestrator and owner). (2) A real
-owner Google sign-in on production, to check that turning off the Organization
-plugin broke nothing. (3) Re-read the trusted origins and the Dependabot count
-after the merge.
+**Open after the merge.** (1) The owner's real Google sign-in on production,
+to check that turning off the Organization plugin broke nothing (D2). (2) A
+re-read of the trusted origins on `production` and of the Dependabot count.
+(3) The owner deletes the three branch-scoped Vercel variables in the
+dashboard. (4) Row 17 of the 5.4 checklist, at the teacher's first real
+sign-in (4.3). (5) The fix for DEF-035 (security-auth.md `TBD`).
 
 ### Phase 6 gate — what is green and what is not
 
@@ -636,16 +662,25 @@ Run on 2026-12-08, on the maintainer's Mac, on this branch (the lockfile from
 ### Anomalies
 
 - **DEF-033** — the trusted-origin list is unauditable (28 entries) and
-  `allow_localhost` is on for production.
+  `allow_localhost` is on for production. **Fixed 2026-12-08** (D3); re-read
+  after the next production deployment.
 - **DEF-034** — 21 open `npm audit` advisories, all in dev tools or in
-  `@neondatabase/auth`'s chain. The `better-auth` ones are about server code; the sign-in bundle holds `zod` 4.3.6 and the `better-auth` client (C7).
+  `@neondatabase/auth`'s chain. The `better-auth` ones are about server code;
+  the sign-in bundle holds `zod` 4.3.6 and the `better-auth` client (C7).
+  **Accepted** (D4); re-check at `better-auth` ≥ 1.7.7.
+- **DEF-035** — every preview Neon branch copies production's auth webhook, and
+  the auth variables are shared between Preview and Production, so a user made
+  on a preview is checked against production's allowlist. Found while
+  preparing the preview run. **Open;** the fix is `TBD` in security-auth.md
+  (owner, raised 2026-12-08).
 - The 6.0 plan says "replace the per-deployment origins with one wildcard". It
   cannot be done on Vercel's hosts (D3). The record says so now.
 
 ## Merge order and dependencies
 
-Depends on [6.5](p6-05-recovery-erasure.md). Closes Phase 6 **once the owner's Google sign-in on production is checked and
-the W8 clean-up is done** (D2, D3, D5 and the preview run are done), and then
-unlocks [4.3](p4-03-cutover-to-vercel.md). Deployable: yes; the change that
+Depends on [6.5](p6-05-recovery-erasure.md). Closes Phase 6 **once the owner's
+Google sign-in on production is checked** (D2, D3, D5, the preview run and the
+preview clean-up are done), and then unlocks
+[4.3](p4-03-cutover-to-vercel.md). Deployable: yes; the change that
 ships is the dependency update (`jose`, `hono`, `@hono/node-server` and the
-lockfile) and no behaviour change.
+lockfilelockfile) and no behaviour change.

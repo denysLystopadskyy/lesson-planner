@@ -68,8 +68,9 @@ The phases, the merge order and every batch page are in the
   **Phase 6: batches 6.0 to 6.5 are merged. Batch 6.6 (the data-layer security
   check) is in review and is not closed:** its preview run passed on 2026-12-08, the
   owner's answers of 2026-12-08 (Organization plugin off, `allow_localhost`
-  off, origins pruned, Dependabot on) are carried out, and the preview-branch
-  clean-up and a real owner Google sign-in on production are still owed
+  off, origins pruned, Dependabot on) are carried out, and a real owner Google
+  sign-in on production and the deleting of three preview variables are still
+  owed
   ([page](docs/plan/p6-06-security-closeout.md)).
 - **Phase 6 (her data in Neon, server-first) comes first**, by the owner's
   decision of 2026-11-15, ahead of T.4–T.9. Those batches stay open and run in
