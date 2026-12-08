@@ -593,13 +593,18 @@ error`, tested with `to_regclass`, which returns null for a missing table
 
 ## TBD (all assigned to Phases 4–6)
 
+Each open item names its owner and the date it was raised (batch 6.6 rule,
+2026-12-08).
+
 - The measured cold start on production (first request after five idle
-  minutes) — batch 5.1.
+  minutes) — batch 5.1. Owner: the maintainer; it is a read-only measurement.
+  Raised 2026-09-09. No due date recorded.
 - ~~Whether a preview deployment gets its own Neon branch through the
   integration, or a fixed `preview` branch — batch 5.1.~~ Resolved on
   2026-11-15: one branch per preview, made by the integration.
 - Neon's 90-day inactivity sentence: whether it applies outside Azure regions,
   and whether a monthly keep-alive cron is added — **open owner question,
-  recorded in batch 6.5**: the owner asks Neon. Until it is answered, a
+  recorded in batch 6.5** (raised 2026-11-30; owner: owner; no due date
+  recorded): the owner asks Neon. Until it is answered, a
   deployment the teacher does not open for 90 days may be paused or lose its
   data, so do not rely on her being away.

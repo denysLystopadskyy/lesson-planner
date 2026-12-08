@@ -239,10 +239,47 @@ the sections below stay for the history.
   `readable-secret` (type `encrypted`, not `sensitive`). The rule "every secret
   is created as Sensitive" and the setting disagree, so the record or the
   setting is wrong. 6.6 decides which, and the owner changes the setting if
-  needed.
+  needed. **Updated on 2026-12-08 (batch 6.6):** the recommendation is to change
+  the record, not the setting; the owner has not answered (see the section
+  below).
 - **The Organization plugin in Neon Auth is on and unused, and 19 trusted
   origins exist, most of them one per deployment.** Batch 6.6 reviews the
   plugin and replaces the per-deployment origins with one wildcard.
+  **Corrected on 2026-12-08 (batch 6.6):** there are 28 origins now, and the
+  wildcard cannot be done. Neon accepts only a whole leftmost label, and the
+  only pattern that matches Vercel's hosts is `https://*.vercel.app`, which
+  trusts every site on Vercel. See the section below.
+
+## Checked on 2026-12-08 — the data layer (batch 6.6)
+
+Page: [6.6](../../docs/plan/p6-06-security-closeout.md). Reads only; no Neon or
+Vercel write was made. The results, by what they change in this record:
+
+- **Isolation holds (read and tested).** All 8 queries on `documents` and
+  `document_versions` carry the caller's id, and `api/documents-scope.test.ts`
+  now fails the build if one stops. The user id comes from the token's `sub`
+  only. A two-user run over HTTP on a local build passed. **The same run on a
+  preview has not been done**: it needs two test users and writes that the
+  owner approves (page 6.6, "Writes that wait for the owner").
+- **The no-rate-limit decision still holds, with one reason weaker.** The
+  allowlist check runs before any body is read or any database call.
+  "No shared state for a counter" is about a counter in code; Vercel's
+  firewall has rate-limit rules that need no code. Whether Hobby includes one
+  was not checked.
+- **The 15-minute token that sign-out does not revoke is unchanged and
+  accepted.** Row 17 of the 5.4 checklist (what Neon does on sign-out) is still
+  to be checked during the teacher's first real sign-in.
+- **Dependencies.** `jose` 6.2.19, `hono` 4.13.24 and `@hono/node-server`
+  2.1.11 (production dependencies are at 0 advisories). `@neondatabase/auth`
+  stays at 0.5.0-beta: it has no later patch, and 0.7.0-beta fixes none of the
+  advisories in its chain (tried, not shipped). Those advisories (`better-auth`,
+  `zod`) are in server plugins and not in the built bundle (DEF-034).
+- **Owner decisions, each `TBD — owner`** (listed in the TBD section above): the
+  `readable-secret` record, the Organization plugin (recommend: off), the
+  trusted origins (recommend: delete the 25 per-deployment entries; turn
+  `allow_localhost` off on production) and Dependabot alerts (recommend: on).
+- **Neon is at 9 of 10 branches** (Free plan). This pull request's preview
+  branch makes 10. Do not plan a test or drill branch before one is deleted.
 
 ## Decided on 2026-09-09 — sign-in, secrets and processors (plan Phases 5–6)
 
@@ -535,22 +572,38 @@ Options: nosniff`, `Referrer-Policy`, and the Content-Security-Policy that
 
 ## TBD (all assigned to Phases 5–6)
 
-- The date the owner read Neon's and Vercel's DPAs — owner. Batch 5.4 found
-  there is nothing to "accept": both apply from signup.
-- Dependabot security alerts turned on — owner, batch 5.2 (date here).
+Each open item names its owner and the date it was raised. A due date is given
+only where the records already set one (batch 6.6 rule, 2026-12-08).
+
+- The date the owner read Neon's and Vercel's DPAs — owner. Raised 2026-09-17
+  (batch 5.4). Batch 5.4 found there is nothing to "accept": both apply from
+  signup. No due date recorded.
+- Dependabot security alerts turned on — owner. Raised 2026-09-09 (batch 5.2).
+  **Checked in batch 6.6 on 2026-12-08: still off** (`gh api …/dependabot/alerts`
+  answers 403, "Dependabot alerts are disabled for this repository"). No due
+  date recorded.
 - ~~Consent screen switched to In production~~ — no longer applies: the
   consent screen is Neon's (batch 5.5).
 - ~~Content-Security-Policy: set, or the reason it is not~~ — set in batch 5.4a.
 - Retention period for her data — **owner: her accountant, asked through the
-  owner** (RP-06 §6, RP-09 D9). **The question:** how long must the lesson
+  owner** (RP-06 §6, RP-09 D9). Raised 2026-09-09. No due date recorded. **The question:** how long must the lesson
   dates, prices and payment messages be kept, and from when? Never guessed,
   never automated. It stays `TBD` after batch 6.5, which built erasure without
   a retention rule: erasure is her choice, and no job deletes anything.
 - Neon's 90-day inactivity sentence — **open question to the owner** (batch
-  6.5): whether it applies in the Frankfurt region, and whether a monthly
+  6.5; raised 2026-11-30; no due date recorded): whether it applies in the Frankfurt region, and whether a monthly
   keep-alive is added. Recorded in backend.md's TBD list.
 - Vercel `readable-secret` flags on three variables, against the "Sensitive"
-  rule — maintainer, batch 6.6 (found 2026-11-16).
+  rule — **`TBD — owner`**, raised 2026-11-16, recommendation written
+  2026-12-08 (batch 6.6, D1: change the record, not the setting). Needed by:
+  before 4.3.
+- Neon Auth's Organization plugin is on and unused — **`TBD — owner`**, raised
+  2026-11-16, recommendation 2026-12-08 (D2: turn it off). Needed by: before
+  4.3.
+- The trusted origins: 28 entries, 25 of them per deployment, and
+  `allow_localhost` on for production — **`TBD — owner`**, raised 2026-11-16,
+  recommendation 2026-12-08 (D3: delete the 25; no wildcard is possible on
+  Vercel's hosts). Needed by: before 4.3.
 - Resolved on 2026-09-09: "everything database-related is Phase 4
   brainstorming first". The options document is RP-10; the implementation is
   plan Phases 4–6.

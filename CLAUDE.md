@@ -13,10 +13,15 @@ built with Vite, in `app/`.
 - **A Vercel production deployment also exists**, with the same app and the API
   in `api/`. She moves to it in batch 4.3.
 - **All her data is in the browser's `localStorage`**: three data keys and a
-  fourth key for the time of the last backup. No data of hers is on any server.
-- The plan moves the site to Vercel, adds Google sign-in, and then stores the
-  data in a Neon Postgres database. Sign-in is **Neon Auth** (Neon's managed
-  Better Auth) since batch 5.5.
+  fourth key for the time of the last backup. **No data of hers is on any
+  server yet.** The production database holds 0 documents (read on 2026-12-08).
+- **The Vercel deployment is built to hold her data, and is not used for it
+  yet.** Sign-in is **Neon Auth** (Neon's managed Better Auth) with Google.
+  The documents API, the remote mode in the app, the move of local data into
+  the account, the Backup menu and erasure are merged (batches 5.5 to 6.5). At
+  batch 4.3 she signs in on the Vercel site and loads her backup once, and
+  Neon becomes the main store. The GitHub Pages build has no sign-in and stays
+  in local mode.
 
 ## How we test and build — read before any work
 
@@ -60,6 +65,9 @@ The phases, the merge order and every batch page are in the
 - **Phase 4 waits on Phase 6 and the owner:** batch 4.3 needs the teacher to
   move her own data, and since 2026-11-15 it runs after batch 6.6, so she moves
   once, into her account. Phases 1, 2, 3 and 5 are complete.
+  **Phase 6: batches 6.0 to 6.5 are merged. Batch 6.6 (the data-layer security
+  check) is in review and is not closed:** its preview run and five owner
+  decisions are open ([page](docs/plan/p6-06-security-closeout.md)).
 - **Phase 6 (her data in Neon, server-first) comes first**, by the owner's
   decision of 2026-11-15, ahead of T.4–T.9. Those batches stay open and run in
   parallel. T.10 is absorbed into batch 6.0. The plan is in
@@ -101,14 +109,17 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
   their tests, a CSS module beside each component that has one, and
   `styles.css` for the design tokens.
 - `api/` — the backend: `[...all].ts` is one Hono app **and** the Vercel entry,
-  in one file (lesson 26). It serves `GET /api/health` and
-  `POST /api/hooks/neon-auth`, the allowlist webhook. **The deployed entry may
+  in one file (lesson 26). It serves `GET /api/health`,
+  `POST /api/hooks/neon-auth` (the allowlist webhook) and the documents API:
+  `GET /api/documents`, `PUT /api/documents/:key` and `DELETE /api/documents`.
+  Every documents request checks the Neon Auth token and the allowlist, and
+  every query carries `WHERE user_id = …` (`api/documents-scope.test.ts`). **The deployed entry may
   import published npm packages only — never a project file** (lesson 31).
   `api/tsconfig.json` must stay inside `api/`, because ESLint's
   `projectService` finds a file's project by walking up from the file. Details:
   [backend.md](.claude/context/backend.md).
-- `db/` — the Drizzle schema (empty until Phase 6), migrations and the PGlite
-  helper. Only the unit tests and `scripts/serve.mjs` import it.
+- `db/` — the Drizzle schema (`documents` and `document_versions`),
+  migrations, runbooks and the PGlite helper. Only the unit tests and `scripts/serve.mjs` import it.
 - `e2e/` — the Playwright suite: `ui/` holds fixtures, page objects and the
   Screenplay layer; `features/` holds the specs.
 - `scripts/` — `serve.mjs` (the local server: the built app and the API on port
@@ -123,7 +134,8 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
 - `.github/workflows/` — CI (advisory: the `checks` and `tdd-evidence` jobs),
   the GitHub Pages deploy, and
   `baselines.yml`, a manual run that renders the Linux pixel baselines.
-- `shared/` arrives in Phase 6; its layout is decided in backend.md.
+- `shared/` is **not created**: validation is written inside the API entry
+  (backend.md, decided 2026-11-15).
 
 ## Commands
 

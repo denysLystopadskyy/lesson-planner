@@ -266,9 +266,15 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
 
 ## TBD (owner decisions, all Phase 4)
 
+Each open item names its owner and the date it was raised (batch 6.6 rule,
+2026-12-08). All five were raised on 2026-09-09. The owner of each is the owner.
+
 - Vercel Support's answer on the Hobby plan — batch 4.1. Date and answer here.
-- Custom domain: yes or no; if yes, which — batch 4.3.
+  Needed by: the close of Phase 4.
+- Custom domain: yes or no; if yes, which — batch 4.3. Needed by: before 4.3.
+  A custom domain would also let a wildcard trusted origin work
+  ([security-auth.md](security-auth.md), 6.6 finding D3).
 - The CI-gate choice: required status check, or CLI deploy from Actions — batch
-  4.3.
-- Transition window end date — batch 4.3.
-- Pages retirement: redirect page or disabled — batch 4.4.
+  4.3. Needed by: 4.3.
+- Transition window end date — batch 4.3. Needed by: 4.3.
+- Pages retirement: redirect page or disabled — batch 4.4. Needed by: 4.4.

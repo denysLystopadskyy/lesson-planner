@@ -95,7 +95,8 @@ The owner chose all three, so that one failing does not lose the rule:
   new worktree does not have them.
 - **Decided: install them at user scope**, so every session on the machine has
   them, rather than tracking them in the repository. Installing downloads code,
-  so it is the owner's action. `TBD` — the date it is done.
+  so it is the owner's action. `TBD` — the date it is done (owner: owner; raised
+  2026-10-17; no due date recorded).
 
 ### Hooks
 
@@ -139,5 +140,10 @@ The owner chose all three, so that one failing does not lose the rule:
 
 ## TBD
 
-- The date the owner signs in to the Neon MCP server.
-- The date the owner installs the Neon agent skills at user scope.
+Each open item names its owner and the date it was raised. A due date is given
+only where the records already set one (batch 6.6 rule, 2026-12-08).
+
+- The date the owner signs in to the Neon MCP server. Owner: owner. Raised
+  2026-10-17. No due date recorded.
+- The date the owner installs the Neon agent skills at user scope. Owner:
+  owner. Raised 2026-10-17. No due date recorded.
