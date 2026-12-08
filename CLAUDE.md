@@ -66,8 +66,9 @@ The phases, the merge order and every batch page are in the
   move her own data, and since 2026-11-15 it runs after batch 6.6, so she moves
   once, into her account. Phases 1, 2, 3 and 5 are complete.
   **Phase 6: batches 6.0 to 6.5 are merged. Batch 6.6 (the data-layer security
-  check) is in review and is not closed:** its preview run and five owner
-  decisions are open ([page](docs/plan/p6-06-security-closeout.md)).
+  check) is in review and is not closed:** its preview run is open, and the owner's
+  answers of 2026-12-08 (Organization plugin off, origins pruned, Dependabot on)
+  are not carried out yet ([page](docs/plan/p6-06-security-closeout.md)).
 - **Phase 6 (her data in Neon, server-first) comes first**, by the owner's
   decision of 2026-11-15, ahead of T.4–T.9. Those batches stay open and run in
   parallel. T.10 is absorbed into batch 6.0. The plan is in

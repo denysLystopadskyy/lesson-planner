@@ -277,7 +277,7 @@ Vercel write was made. The results, by what they change in this record:
   `zod` 4.3.6 (below the fixed 4.6.6) and the `better-auth` client, but no
   `oauth-proxy`, `device-authorization` or `drizzle` code (read from the source
   map of the Vercel build). Judged low; recorded as DEF-034.
-- **Owner decisions, each `TBD — owner`** (listed in the TBD section below): the
+- **Owner decisions** (answered on 2026-12-08, relayed by the orchestrator; listed in the TBD section below): the
   `readable-secret` record, the Organization plugin (recommend: off), the
   trusted origins (recommend: look for the integration setting that adds them,
   then delete the 25 per-deployment entries; turn `allow_localhost` off on
@@ -593,11 +593,8 @@ only where the records already set one (batch 6.6 rule, 2026-12-08).
   signup. No due date recorded.
 - Dependabot security alerts turned on — owner. Raised 2026-09-09 (batch 5.2).
   **Checked in batch 6.6 on 2026-12-08: still off** (`gh api …/dependabot/alerts`
-  answers 403, "Dependabot alerts are disabled for this repository"). No due
-  date recorded.
-- ~~Consent screen switched to In production~~ — no longer applies: the
-  consent screen is Neon's (batch 5.5).
-- ~~Content-Security-Policy: set, or the reason it is not~~ — set in batch 5.4a.
+  answers 403, "Dependabot alerts are disabled for this repository"). The owner
+  decided on 2026-12-08 to turn them on (see below); not done yet.
 - Retention period for her data — **owner: her accountant, asked through the
   owner** (RP-06 §6, RP-09 D9). Raised 2026-09-09. No due date recorded. **The question:** how long must the lesson
   dates, prices and payment messages be kept, and from when? Never guessed,
@@ -607,20 +604,31 @@ only where the records already set one (batch 6.6 rule, 2026-12-08).
   6.5; raised 2026-11-30; no due date recorded): whether it applies in the Frankfurt region, and whether a monthly
   keep-alive is added. Recorded in backend.md's TBD list.
 - Vercel `readable-secret` flags on three variables, against the "Sensitive"
-  rule — **`TBD — owner`**, raised 2026-11-16, recommendation written
-  2026-12-08 (batch 6.6, D1: change the record, not the setting). Needed by:
-  before 4.3.
-- Neon Auth's Organization plugin is on and unused — **`TBD — owner`**, raised
-  2026-11-16, recommendation 2026-12-08 (D2: turn it off). Needed by: before
-  4.3.
+  rule — **Decided on 2026-12-08: accepted exception** (owner, answer relayed by
+  the orchestrator session; raised 2026-11-16). Reason: the database pair is
+  created and refreshed by the Neon integration, which makes a new copy for
+  every preview branch, so marking them Sensitive by hand would not last; the
+  Vercel team has one member, the owner; `NEON_AUTH_BASE_URL` is a public URL,
+  kept as `config`. The inventory rule "Sensitive" applies to secrets that this
+  project creates by hand.
+- Neon Auth's Organization plugin is on and unused — **decided on 2026-12-08:
+  turn it off on `production`** (owner, relayed; raised 2026-11-16). **Not done
+  yet:** the write was refused in the session that tried it (see page 6.6,
+  "Writes done and not done"). After it is done, a real owner Google sign-in on
+  production is still owed, to show nothing depended on the plugin.
 - The trusted origins: 28 entries, 25 of them per deployment, and
-  `allow_localhost` on for production — **`TBD — owner`**, raised 2026-09-17
-  (5.4 row 15) and 2026-11-16, recommendation 2026-12-08 (D3: find the
-  integration setting that adds them, then delete the 25; no wildcard is
-  possible on Vercel's hosts). Needed by: before 4.3.
+  `allow_localhost` on for production — **decided on 2026-12-08: delete the 25
+  and turn `allow_localhost` off on `production`** (owner, relayed; raised
+  2026-09-17 in 5.4 row 15 and 2026-11-16). **Not done yet**, same reason. No
+  wildcard is possible on Vercel's hosts. The Vercel record of the Neon
+  integration shows only its scopes and projects, so no setting that adds the
+  entries could be read. If the integration adds one per deployment, the pruned
+  list grows again.
+- Dependabot alerts — **decided on 2026-12-08: turn them on** (owner, relayed;
+  raised 2026-09-09). **Not done yet.**
 - `@neondatabase/auth` 0.5.0-beta and the advisories in its chain (DEF-034) —
-  **`TBD — owner`**, raised 2026-12-08, recommendation: wait for a release on
-  `better-auth` 1.7.7 or later (D4). No due date recorded.
+  **decided on 2026-12-08: accepted** (owner, relayed). Re-check when Neon ships
+  `better-auth` 1.7.7 or later.
 - Resolved on 2026-09-09: "everything database-related is Phase 4
   brainstorming first". The options document is RP-10; the implementation is
   plan Phases 4–6.

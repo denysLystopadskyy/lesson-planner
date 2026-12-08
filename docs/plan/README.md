@@ -290,9 +290,9 @@ touches. Run 3.1 on its own.
   the drills are recorded (6.5); no `TBD` lacks a date and an owner. **Open:**
   the two-user, body-limit and version-cap checks have run on a local build
   only, and the preview run needs owner writes; rows 13, 14, 17 and 21 of the
-  5.4 checklist are partly or not run; five owner decisions are unanswered
-  (`readable-secret`, the Organization plugin, the trusted origins,
-  `@neondatabase/auth`, Dependabot); and the teacher confirms in 4.3.
+  5.4 checklist are partly or not run; the owner has answered the five decisions (2026-12-08), but three production
+  writes and the Dependabot setting are not done yet, and the preview run needs
+  two more writes on the preview branch's auth; and the teacher confirms in 4.3.
 
   The old batch 6.1, which added a client-side version, was dropped. The server
   row carries `schema_version = 1`, and criterion 23 moved to the server.

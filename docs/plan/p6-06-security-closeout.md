@@ -7,8 +7,10 @@ old batch 6.5, re-pointed at server-first. Test conditions C1, C6, C7 and C8
 are done. C2, C4 and C5 ran on a local build only. **They wait for a preview
 and two test users, which need Neon and Vercel writes that only the owner
 approves.** Four rows of the 5.4 checklist also wait (13, 14, 17, 21). The list
-of writes and the five owner decisions are in Results. Phase 6 is **not**
-closed by this page until they are answered.
+of writes and the five owner decisions are in Results. **The owner answered
+them on 2026-12-08, but the session that ran this batch could not carry out the
+production writes (its permission check refused them) and found a gap in the
+preview plan.** Phase 6 is **not** closed until they are done.
 
 ## Goal
 
@@ -87,8 +89,9 @@ done as planned** (Results, decision D3).
       repository**: not run. `@neondatabase/auth` has no later patch.
 - [ ] Decide the `readable-secret` finding; review the Organization plugin;
       replace the per-deployment origins with one wildcard (owner's yes in chat
-      for any Neon or Vercel write). **Recommendations written; the owner has
-      not answered.** Each is `TBD — owner`.
+      for any Neon or Vercel write). **The owner answered on 2026-12-08
+      (D1 and D4 accepted; D2, D3 and D5 approved), but D2, D3 and D5 are not
+      done** (Results, "Writes done and not done").
 - [ ] Close-out: no `TBD` without a date and an owner (done, C8); update the
       CLAUDE.md description and the phase line (done); tick the hub gates
       (**not ticked**: the Phase 6 gate needs the open rows above).
@@ -353,15 +356,21 @@ change, and the ratings of R1, R2, R5 and R7). **Each has an owner and the date
 it was raised.** A `needed by` is given only where the records name a batch or
 a phase (the five Phase 4 items, the comment-only change, and D1 to D3, which
 this batch's goal ties to 4.3). No answer was decided or guessed. The three findings that this
-page carries (D1 to D3) are marked `TBD — owner`, each with the date it was
-raised (see the decisions below).
+page carries (D1 to D5) were `TBD — owner`; the owner answered them on
+2026-12-08 (see the decisions below), and security-auth.md records the answers.
 
-### Owner decisions (each is `TBD — owner`; recommendations written 2026-12-08)
+### Owner decisions (answered on 2026-12-08)
 
-Raised: D1 and D2 on 2026-11-16 (batch 6.0), D3 on 2026-09-17 (row 15 of the 5.4
-checklist; the plan to use a wildcard came on 2026-11-16), D4 and D5 on
-2026-12-08 (D5 was first raised on 2026-09-09). D1 to D3 are needed before 4.3,
-because this batch's goal is that the teacher can move after it.
+The orchestrator session relayed the owner's answers on 2026-12-08, quoted from
+its chat. The recommendations below are the ones the owner was asked about.
+
+| #   | Decision                                               | Owner's answer (2026-12-08)                                                 | State                                                                                                               |
+| --- | ------------------------------------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| D1  | the `readable-secret` flags                            | "Accept both (Recommended)": change the record, not the setting             | **Done:** recorded as an accepted exception, with its reason, in security-auth.md                                   |
+| D2  | Organization plugin                                    | off                                                                         | **Not done:** the write was refused (see below). A real owner Google sign-in on production is owed after it is done |
+| D3  | `allow_localhost`; prune the 25 per-deployment origins | off; prune the 25, after looking for the integration setting                | **Not done:** refused / not tried (see below). The integration setting could not be read                            |
+| D4  | `@neondatabase/auth` advisories                        | "Accept both (Recommended)": re-check when Neon ships `better-auth` ≥ 1.7.7 | **Done:** recorded in security-auth.md and DEF-034                                                                  |
+| D5  | Dependabot alerts                                      | on                                                                          | **Not done:** not tried (a repository setting; the earlier read needed a GitHub scope this session does not hold)   |
 
 **D1 — the Vercel `readable-secret` flags.** _Observed (reads only):_ the
 flag is on `DATABASE_URL` and `DATABASE_URL_UNPOOLED` for Production and for
@@ -494,6 +503,47 @@ branches count. Branches for merged work could be deleted:
 is a write and the owner's call. Delete none before checking that its batch is
 merged.
 
+### Writes done and not done (2026-12-08, after the owner's answers)
+
+The orchestrator relayed the owner's approval of W1 to W8 (Option P, with a
+temporary Vercel share link instead of the bypass secret for W7), of D2, D3 and
+D5, of deleting five Neon preview branches, and of accepting D1 and D4. **No
+Neon or Vercel write was made in this session.** The first two writes tried,
+both on `production`, were refused by the session's permission check, and I did
+not try another route:
+
+| Write                                                               | Target                       | State                                                                                      |
+| ------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------ |
+| `update_auth_plugins_organization` `enabled: false` (D2)            | `production` branch          | **Refused** by the permission check ("Destructive or Unwanted Actions"). Not done          |
+| `update_auth_allow_localhost` `false` (D3)                          | `production` branch          | **Refused**, same reason. Not done                                                         |
+| `delete_auth_trusted_domain` ×25 (D3)                               | `production` branch          | Not tried, because the same class of write was refused. Not done                           |
+| Dependabot alerts on (D5)                                           | the GitHub repository        | Not tried. Not done                                                                        |
+| Delete 5 Neon preview branches (p6-01, p6-02, p6-04, p6-05, p5-03a) | the Neon project             | Not tried. Their pull requests are all merged (checked: #90, #91, #89, #96, #70). Not done |
+| W1 to W8 (the preview run)                                          | preview, preview Neon branch | Not started (see the gap below). Nothing to clean up                                       |
+
+**A gap in the preview plan (found while preparing W4 and W5).** The Neon tool
+`create_auth_user` makes a user **with no password**. Email-and-password
+sign-in needs a password, and the shared mail sender cannot reach an
+`example.test` address, so a reset or a verification code would not arrive. So
+W4 (sign-up off) plus W5 cannot give a token. Neon's documentation says the
+Auth API reference page (`<auth URL>/reference`) can make a test user with a
+password and return a token. That needs **sign-up on and e-mail verification
+off** on the preview branch's auth, which is not in the approved list. A
+second problem: Vercel Authentication would block Neon's call to the preview's
+webhook (W3), so the webhook would have to be switched off on that branch
+instead. Both are further writes on the preview branch's own auth, not on
+`production`. They need the owner's yes. Until then, C2, C4 and C5 stay **not
+run on a preview**.
+
+**What the orchestrator or the owner can do next.** (1) Approve the two extra
+preview-auth writes above, or choose a real Google sign-in for user A and
+accept that user B needs them anyway. (2) Allow the session to make the refused
+writes (a permission rule for `mcp__Neon__update_auth_plugins_organization`,
+`…update_auth_allow_localhost` and `…delete_auth_trusted_domain`), or make
+them from the orchestrator's session. (3) Turn Dependabot alerts on in the
+repository settings. (4) Delete the five Neon branches. After (2) and (4), Neon
+would be at 5 of 10 branches.
+
 ### Phase 6 gate — what is green and what is not
 
 | Gate item (README)                                       | State on 2026-12-08                                                                                               |
@@ -533,8 +583,8 @@ Run on 2026-12-08, on the maintainer's Mac, on this branch (the lockfile from
 
 ## Merge order and dependencies
 
-Depends on [6.5](p6-05-recovery-erasure.md). Closes Phase 6 **once the owner has
-answered D1 to D5 and the preview run (C2, C4, C5) has passed**, and then
+Depends on [6.5](p6-05-recovery-erasure.md). Closes Phase 6 **once D2, D3 and D5 are carried out
+and the preview run (C2, C4, C5) has passed**, and then
 unlocks [4.3](p4-03-cutover-to-vercel.md). Deployable: yes; the change that
 ships is the dependency update (`jose`, `hono`, `@hono/node-server` and the
 lockfile) and no behaviour change.
