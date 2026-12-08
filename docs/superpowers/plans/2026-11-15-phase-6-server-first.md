@@ -50,6 +50,35 @@
 - At the start: the 5-hour window was at 0%, and the weekly window at 9%.
 - Next: when 6.6 reports, put each Neon or Vercel write it lists and each owner decision to the owner. Then run an opus high review, merge on green CI with an explicit SHA, check `/api/health` and update this ledger.
 
+**2026-12-08 ~10:30 UTC — 6.6 merged; Phase 6 code is complete.**
+
+- **Owner answers (AskUserQuestion, 2026-12-08):**
+  - W1–W8: approved, then 3 extra preview-auth writes approved.
+  - D1 and D4: accepted, no change.
+  - D2: Organization plugin off.
+  - D3: `allow_localhost` off and the 25 per-deployment origins pruned.
+  - D5: Dependabot alerts on.
+  - Neon: delete the 5 merged-batch preview branches.
+- **Writes made by the orchestrator.** The child's auto-mode permission check refused every Neon and Vercel write.
+  - **Production, about 07:57–08:00:** D2, `allow_localhost` and the origin prune (28 → 3). Dependabot alerts on. Deleted the preview branches of p6-01, p6-02, p6-04, p6-05 and p5-03a (PRs #90, #91, #89, #96, #70, all merged first). Neon is at 5 of 10.
+  - **Preview, about 09:15:** W1 (3 branch-scoped Sensitive Vercel variables), W3 (preview webhook off) and W4 (preview sign-up on, verification off).
+  - **Clean-up, about 09:40:** W8. Both test users deleted; W3 and W4 restored and read back.
+- **D3 caveat (my error, recorded on the page).** The approval said to prune after checking the integration setting. The owner did not look, the child found no such setting, and I pruned anyway.
+- **Preview run.** The child made W2 (an empty commit), W5 (sign-ups) and W6 (the run). C2, C4 and C5 passed, 11 of 11 steps.
+- **Reviews.** Opus high: Spec ✅, verdict "merge after doc fixes". Two fix rounds followed (`546d5b5` and `a9efec6`), then a scoped re-review, also Spec ✅.
+- **Merge.** CI green on `a9efec6`. **#97 merged** as `39106ad` (squash, `--match-head-commit`). Production `/api/health`: `39106ad`, `db: ok`, `auth: ready`.
+- **Re-read after the merge.**
+  - The production trusted origins are now **4**: the integration added `lesson-planner-ef98buntq-…` on this deploy. So DEF-033 recurs with every production deploy until the integration setting is found.
+  - Dependabot: **15 open alerts**.
+- **Still open, for the owner:**
+  1. A Google sign-in on production, to check nothing broke after D2.
+  2. Delete the 3 branch-scoped Vercel variables (ids `DErY3JLBQNhUCj1m`, `f8epwoTBXzXFWV0t`, `axS2SYnXZFDUTI10`) in the dashboard.
+  3. Find the Vercel–Neon integration setting that adds origins.
+  4. Triage the 15 Dependabot alerts.
+  5. **Re-assess DEF-035 before 4.3.** Preview branches copy production's webhook URL and share the auth variables. After the move, a new preview branch would hold her rows and accept her production token.
+- **Security (owner), carried over:** rotate the `neondb_owner` password and the npm registry token.
+- **Next:** 4.3, the cutover with the owner and the teacher, after the DEF-035 re-assessment. Then 4.4.
+
 **First steps for the new orchestrator:**
 
 1. Read this section and CLAUDE.md.
