@@ -44,6 +44,12 @@
 - **Security (owner):** the Neon create-branch API answer showed the `neondb_owner` password in this session. Separately, the fix-round child printed a registry token from `~/.npmrc` by mistake. Rotating either is the owner's call.
 - **6.6:** proposed as a card (`task_531d3f48`, sonnet high, auto). The app does not let a session start from an automated wake-up, so the owner starts it. The child does no Neon or Vercel write; it lists each one it needs for the orchestrator to put to the owner.
 
+**2026-12-08 07:20 UTC — 6.6 started.**
+
+- The owner started the 6.6 card. The session is "Batch 6.6 — security check and close-out" (`local_e60c8af1-c70f-4a55-aa0a-7ab6cb3c382e`, name `batch-6-6-security-check`, auto mode). It works in the worktree `protection-bypass-automation-115a04` on branch `claude/heuristic-varahamihira-8c4336`.
+- At the start: the 5-hour window was at 0%, and the weekly window at 9%.
+- Next: when 6.6 reports, put each Neon or Vercel write it lists and each owner decision to the owner. Then run an opus high review, merge on green CI with an explicit SHA, check `/api/health` and update this ledger.
+
 **First steps for the new orchestrator:**
 
 1. Read this section and CLAUDE.md.
