@@ -620,7 +620,7 @@ only where the records already set one (batch 6.6 rule, 2026-12-08).
   and turn `allow_localhost` off on `production`** (owner, relayed; raised
   2026-09-17 in 5.4 row 15 and 2026-11-16). **`allow_localhost` is off since
   2026-12-08**, and the list read after that held the 3 stable origins only
-  (the 25 were gone; I do not know what removed them). No wildcard is possible
+  (the orchestrator deleted the 25 on 2026-12-08, about 07:57 to 08:00 UTC). No wildcard is possible
   on Vercel's hosts. The Vercel record of the Neon integration shows only its
   scopes and projects, so no setting that adds the entries could be read. If
   the integration adds one per deployment, the list grows again: re-read it
