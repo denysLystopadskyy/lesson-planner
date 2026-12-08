@@ -263,7 +263,9 @@ pull request for a later review.
   job reads only the TDD log, so it needs no change: it does not read commit
   prefixes, and a page with Red rows is judged by those rows.
 
-**TBD for the owner: a comment-only change to production code.** None of the
+**TBD for the owner: a comment-only change to production code** (owner: owner;
+raised 2026-10-17; needed by: the next batch that has only a comment change).
+None of the
 four exceptions covers it. It is not "docs only", because a production file
 changes, and it is not dead code. So the `tdd-evidence` job fails it. Until the
 owner decides, make such a change in a batch that changes the same file with a
@@ -386,7 +388,8 @@ EP is equivalence partitioning; BVA is boundary value analysis.
 3, impact 3, so the level is 6 to 9). The owner gave the level, not a split of
 likelihood between 2 and 3. For high risks, use the strong coverage below:
 3-value BVA, all transitions, a fault seeding table, and a person checks on
-production. **R1, R2, R5 and R7 are still TBD:** until the owner rates them,
+production. **R1, R2, R5 and R7 are still TBD** (owner: owner; raised
+2026-10-17; no due date recorded): until the owner rates them,
 treat them as medium. R5's measures were already applied as for a high risk, in
 batch 5.6.
 
@@ -729,6 +732,13 @@ The first rules here were decided on 2026-09-09 for Phases 4–6.
     `api/documents.test.ts` proves the deployed application answers neither
     the mint nor the JWKS path. `e2e/features/api-documents.spec.ts` is the
     over-HTTP pair of `api/documents.test.ts`.
+  - **`api/documents-scope.test.ts` is a static checklist** (batch 6.6, risk
+    R6). It reads `api/[...all].ts` as text, finds every `sql` template that
+    names `documents` or `document_versions`, and requires a caller predicate
+    on each. The count is pinned at 8, so a new query fails it on purpose. It
+    does not run a query; `api/documents.test.ts` does. It is a
+    characterization test (§1.5), and five seeded faults are recorded on the 6.6
+    page.
   - **The API unit tests sign their own tokens** with `jose`'s `SignJWT` and
     an Ed25519 key made in the test, and stub `fetch` for the JWKS. They never
     reuse the entry's code to sign, so a verifier mistake cannot hide behind
