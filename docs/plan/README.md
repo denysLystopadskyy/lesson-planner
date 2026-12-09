@@ -95,6 +95,11 @@ Vercel); DEF-032 (contrast check in CI's image); the two questions of
 screen-reader checks of [3.6](p3-06-a11y-verification.md); "Clear All" in remote
 mode has no undo, and two screens from 6.3 have no pixel baseline.
 
+**Checks never recorded:** the bypass-secret runbook of
+[4.3b](p4-03b-deployment-probe.md) (owner); the after-merge check of
+[4.2c](p4-02c-one-function.md) that production shows one function; new macOS
+pixel baselines, reviewed by a person ([5.10](p5-10-dead-test-door.md)).
+
 **Records:** the rewrite of [lessons learned](lessons-learned.md) (from T.10,
 keep every lesson number), and lessons from Phase 6 and the move.
 
