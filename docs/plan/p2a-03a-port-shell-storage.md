@@ -2,84 +2,43 @@
 
 Phase 2a · [Plan home](README.md) · Prev: [2a.2](p2a-02-deploy-workflow-runbook.md) · Next: [2a.3b](p2a-03b-port-groups.md)
 
+**Merged** on 2026-09-06 in #19 (`30020d4`). Shortened on 2026-12-09; the
+full page is `39106ad:docs/plan/p2a-03a-port-shell-storage.md`.
+
 ## Goal
 
-The one-big-App port starts: the React shell reads and writes the three keys
-through a storage adapter, proven by the batch-1.13 fixtures.
-
-## Tasks
-
-- [x] Storage adapter module: read/parse and serialize/write the three keys,
-      with the `VITE_STORAGE_PREFIX` prefix applied when set.
-- [x] `<App>` renders the main screen (title, toolbar, group list) from
-      stored data. No editing yet.
-- [x] Parameterize the e2e suite — as **per-project options**, not environment
-      variables. See the amendment below.
-- [x] Smoke `@ported` specs: seed prefixed fixtures, open `/next/`, the group
-      cards render with correct counts.
+The React shell read and wrote the three keys through a storage adapter,
+proven by the batch-1.13 fixtures.
 
 ## What landed
 
-`app/src/storage.ts` reads and writes the three keys; `app/src/types.ts` holds
-the stored shapes, with `currency` and `monthlyOverrides` marked optional
-because older data lacks them.
+- `app/src/storage.ts` reads and writes the three keys, with the
+  `VITE_STORAGE_PREFIX` prefix. `app/src/types.ts` holds the stored shapes;
+  `currency` and `monthlyOverrides` are optional because older data lacks them.
+- `<App>` renders the title, the toolbar and the group list. The toolbar
+  buttons are `disabled` until their handlers arrive in 2a.3b–2a.3d.
+- Two Playwright projects, `legacy` and `ported`, split by the tag `@ported`.
+- `npx playwright test --project=ported`: 5 passed. Full suite: 83 legacy plus
+  5 ported, 88 passed and 14 skipped, with no environment variables.
+- `serve:next` builds with `VITE_STORAGE_PREFIX`, so the local preview matches
+  what the deploy workflow publishes.
 
-`<App>` renders the title, the toolbar and the group list. The toolbar buttons
-are `disabled` rather than present-but-inert — handlers arrive in 2a.3b–2a.3d,
-and a control that looks live and does nothing is precisely the failure DEF-001
-produces in the legacy app.
+## Decisions
 
-## The port does not inherit two of the legacy defects
+- Amendment: the base path and storage prefix are Playwright **project
+  options**, not the `BASE_PATH` and `STORAGE_PREFIX` environment variables
+  the ticket asked for. Environment variables are global to a run, and they
+  pointed the legacy project at `/next/`.
+- The suite is split by tag, not by directory.
 
-This is the part worth reviewing, because it is a deliberate behavioural
-difference rather than a faithful copy:
+## Defects and lessons
 
-- **DEF-001.** The legacy `storage.load()` calls `JSON.parse` unguarded, so one
-  corrupt key leaves a page that looks normal and does nothing. The adapter
-  returns a `LoadResult` instead of throwing: unreadable data renders an alert
-  saying so, and the shell still works. A `@ported` spec asserts it.
-- **DEF-003.** A group written without a currency cannot be opened in the legacy
-  app — `createMonthRow` formats with `undefined` and throws. `currencyOf`
-  falls back to the default, and a `@ported` spec seeds the `legacy.json`
-  fixture and asserts the card renders with `data-currency="UAH"` and no page
-  errors.
+- The port does not have **DEF-001** (the adapter returns a `LoadResult` and
+  shows an alert for unreadable data) or **DEF-003** (`currencyOf` falls back
+  to the default). `@ported` specs assert both. The pins against the legacy
+  app stayed until the cutover in [2a.4](p2a-04-cutover.md).
+- No lesson cites this batch.
 
-Both are pinned as defects against the legacy app and stay pinned; the fixes
-land there in batches 3.1 and 3.2. The port simply must not reproduce them.
+## TDD log
 
-## Amendment: per-project options, not environment variables
-
-The ticket asked for `BASE_PATH` and `STORAGE_PREFIX` environment variables.
-Built that way, they are **global to a run**, and the two projects need
-different values. Setting them for the ported project pointed the legacy
-project at `/next/` as well: every legacy spec navigated to a 404 and the run
-took nine minutes to fail.
-
-They are Playwright **project options** instead, declared in the fixture and set
-per project in `playwright.config.ts`. `npx playwright test` now runs both
-projects correctly with no environment set, which is also what CI does.
-
-The suite is split by **tag**, not directory: `legacy` runs everything except
-`@ported`, and `ported` runs only `@ported`. A spec graduates to covering both
-apps by gaining a tag, which is how 2a.3b–2a.3d grow port coverage without
-duplicating files.
-
-## Acceptance criteria
-
-- [x] `npx playwright test --project=ported` exit 0 against the `/next/`
-      preview — 5 passed.
-- [x] Seeding the legacy-shaped fixture renders the same group and count as the
-      legacy app does from the same file.
-- [x] The full legacy suite still passes unchanged — 83 legacy plus 5 ported,
-      88 passed and 14 skipped, no environment variables required.
-
-One trap worth recording: the preview must be **built with the prefix**. The
-first version of `serve:next` built without `VITE_STORAGE_PREFIX`, so the app
-read unprefixed keys while the suite seeded prefixed ones and three specs failed
-on empty data. The script now sets it, which also makes the local preview match
-what the deploy workflow publishes.
-
-## Merge order and dependencies
-
-Depends on 2a.2 and on 1.13 (fixtures). Deployable: yes (only `/next/`
-changes; real keys untouched thanks to the prefix).
+**Not recorded** (the batch is older than the TDD rule of batch T.3).

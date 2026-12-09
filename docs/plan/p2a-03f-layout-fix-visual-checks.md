@@ -2,96 +2,45 @@
 
 Phase 2a · [Plan home](README.md) · Prev: [2a.3e](p2a-03e-port-styles.md) · Next: [2a.4](p2a-04-cutover.md)
 
-## Why this batch exists
-
-[2a.3e](p2a-03e-port-styles.md) brought the stylesheet across and left one
-difference "on purpose": the toolbar rendered on its own row under the title,
-because the copied rules position those buttons through markup the port
-deliberately does not have. The batch page argued that was acceptable.
-
-The owner looked at the staging build and said the layout was broken. They were
-right — it is the first thing anyone sees, and "documented" is not the same as
-"fine". The same page also asked for checks that would catch this class of
-problem without a person looking.
+**Merged** on 2026-09-06 in #26 (`940622e`). Shortened on 2026-12-09; the
+full page is `39106ad:docs/plan/p2a-03f-layout-fix-visual-checks.md`.
 
 ## Goal
 
-The React app's layout matches the page it replaces, and the suite can tell when
-it does not.
+The React app's layout matched the page it replaced, and the suite could tell
+when it did not.
 
-## Tasks
+## What landed
 
-- [x] Put the toolbar back on the title's row without putting buttons back
-      inside the heading.
-- [x] Hide the edit-details pencil while either editor is open, as
-      `renderGroupInfo` does.
-- [x] Add accessibility-snapshot, geometry and screenshot checks across the
-      app's screens.
+- Four rules appended to `app/src/styles.css`, below a marker that ends the
+  verbatim copy. They put the flex layout on `<header>`, so the toolbar is on
+  the title's row and the buttons stay outside the heading.
+- The edit-details pencil is hidden while either editor is open.
+- `e2e/features/visual-layout.spec.ts`, one test per screen, with three kinds
+  of check: accessibility snapshots, geometry (same row, right-aligned,
+  centred, backdrop covers the window) and pixels (`toHaveScreenshot`). The
+  pixel check ran on macOS only, gated on `process.platform === "darwin"`;
+  [2b.8](p2b-08-visual-regression.md) added the Linux set and removed the gate.
+- Fourteen baselines, seven screens per app.
+- Geometry of ten elements on three screens differs between the apps only on
+  the `<h1>` box. Every other box matches within 20 px horizontally and 6 px
+  vertically.
+- Full suite with `--repeat-each=3`: 564 passed, 69 skipped.
 
-## The fix
+## Decisions
 
-Four rules, appended to `app/src/styles.css` below a marker that says everything
-above it is the verbatim copy and this is not:
+- The owner looked at the staging build and called the layout broken, and
+  asked for checks that catch this without a person looking. The three kinds
+  of check are recorded in [testing.md](../../.claude/context/testing.md).
 
-```css
-header { display: flex; justify-content: space-between; align-items: center; … }
-header h1 { margin: 0; }
-.toolbar { display: flex; align-items: center; gap: 6px; }
-.toolbar #addGroupBtn { margin-right: 14px; }
-```
+## Defects and lessons
 
-They move the flex container up one level, from the `<h1>` the legacy page uses
-to the `<header>` the port has. The stylesheet is therefore no longer a pure
-copy, and the file says so; [2b.7](p2b-07-styles-extraction.md) folds the block
-into the per-component styles.
+- **DEF-019** (new): the legacy page puts the five toolbar buttons inside the
+  `<h1>`, so the heading's accessible name includes every button label, and
+  there is no banner landmark. The port has a `banner` with a heading named
+  only by the title, and `visual-layout.spec.ts` asserts it.
+- Lesson 19 in [lessons learned](lessons-learned.md).
 
-A geometry comparison of the two apps — same data, same viewport, ten elements
-across three screens — now differs on one thing only, and it is the intended
-one: the `<h1>` box is the title in the port and the whole header row in the
-legacy page. Every other box matches within 20 px horizontally and 6 px
-vertically.
+## TDD log
 
-## The checks, in three levels
-
-New spec: `e2e/features/visual-layout.spec.ts`, one test per screen.
-
-| Level                  | What it asserts                                                                                     | Where it runs                                                                                                                          |
-| ---------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Accessibility snapshot | roles and names, in order                                                                           | everywhere                                                                                                                             |
-| Geometry               | relationships between boxes — same row, right-aligned, stacked, centred, backdrop covers the window | everywhere, CI included                                                                                                                |
-| Pixels                 | `toHaveScreenshot` against committed baselines                                                      | macOS only when this batch shipped; [2b.8](p2b-08-visual-regression.md) added the Linux set in a pinned container and removed the gate |
-
-The geometry level is the one that would have failed on the toolbar bug, and it
-is resolution- and platform-independent, so it protects CI as well.
-
-**The pixel level is honest about its limits.** The baselines are rendered on
-macOS, and the icons are emoji, so they are font- and platform-dependent; a
-Linux CI runner would need its own set and this machine cannot produce one
-(no container runtime here). They are gated on `process.platform === "darwin"`
-and skip elsewhere. [2b.8](p2b-08-visual-regression.md) is where they move into
-the Playwright container and stop being a local-only check; [2b.6](p2b-06-svg-icons.md)
-removes the emoji dependency first.
-
-## A new defect, found by writing the snapshot
-
-The main screen's accessibility snapshot could not be written to describe both
-apps. The legacy page puts the five toolbar buttons **inside** the `<h1>`, so
-the heading's accessible name is
-
-> 📅 Group Lesson Planner + Add Group 🧾 Edit Template Load CSV Save CSV Clear All Data
-
-and there is no banner landmark. A screen-reader user hears the whole toolbar
-as the page heading. That is **DEF-019**, and the cutover closes it: the port
-has a `banner` containing a heading named just the title, which
-`visual-layout.spec.ts` now asserts against the port alone.
-
-## Acceptance criteria
-
-- [x] Full suite exit 0 with `--repeat-each=3`: 564 passed, 69 skipped.
-- [x] Fourteen screenshot baselines committed, seven screens per app.
-- [x] The geometry comparison between the two apps differs only on the `<h1>`
-      box, which is the intended structural difference.
-
-## Merge order and dependencies
-
-Depends on 2a.3e. Blocks 2a.4. Deployable: yes.
+**Not recorded** (the batch is older than the TDD rule of batch T.3).

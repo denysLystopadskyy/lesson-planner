@@ -88,7 +88,12 @@ rule and a keep-alive; the date the processors' agreements were read; the
 measured cold start; the TDD exception for a comment-only change; the ratings of
 risks R1, R2, R5 and R7; the Neon MCP and skills setup items.
 
-**Defects and product questions:** DEF-027 (`lang` on Ukrainian data, a
+**Defects and product questions:** DEF-015's identifiers are still in git
+history; cleaning it needs a rewrite and a force push (owner's separate
+decision); whether an empty bulk-price field means "free" or "leave the price"
+([1.10](p1-10-coverage-overrides-pricing.md)); whether the app checks the
+template for unknown placeholders ([1.11](p1-11-coverage-message-template.md));
+DEF-027 (`lang` on Ukrainian data, a
 decision); DEF-029 and DEF-030 (open in local mode, which still runs on
 Vercel); DEF-032 (contrast check in CI's image); the two questions of
 [1.8](p1-08-coverage-groups.md) (blank-name fallback, negative prices); the
@@ -98,7 +103,9 @@ mode has no undo, and two screens from 6.3 have no pixel baseline.
 **Checks never recorded:** the bypass-secret runbook of
 [4.3b](p4-03b-deployment-probe.md) (owner); the after-merge check of
 [4.2c](p4-02c-one-function.md) that production shows one function; new macOS
-pixel baselines, reviewed by a person ([5.10](p5-10-dead-test-door.md)).
+pixel baselines, reviewed by a person ([5.10](p5-10-dead-test-door.md)); whether erasure's `deleteUser` works on production, after the
+first real erasure ([6.5](p6-05-recovery-erasure.md)); the three re-review
+follow-ups of [6.2](p6-02-remote-store.md).
 
 **Records:** the rewrite of [lessons learned](lessons-learned.md) (from T.10,
 keep every lesson number), and lessons from Phase 6 and the move.

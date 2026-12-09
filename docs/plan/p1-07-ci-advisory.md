@@ -2,76 +2,47 @@
 
 Phase 1 · [Plan home](README.md) · Prev: [1.6](p1-06-eslint.md) · Next: [1.8](p1-08-coverage-groups.md)
 
+**Merged** on 2026-09-05 in #10 (`7f02d8b`). Shortened on 2026-12-09; the
+full page is `39106ad:docs/plan/p1-07-ci-advisory.md`.
+
 ## Goal
 
-Run format check, lint, typecheck, and the e2e suite on every pull request.
+Continuous integration (CI) ran the format check, lint, typecheck and the e2e
+suite on every pull request and on pushes to `main`. It was advisory.
 
-## Tasks
+## What landed
 
-- [x] GitHub Actions workflow: install, `format:check`, `lint`, `typecheck`,
-      `playwright test` with the Playwright browser cache.
-- [x] Keep failure artifacts: traces and the JUnit report.
-- [x] Pin the Node version; record it in
-      [deployment.md](../../.claude/context/deployment.md). Node 24.
-- [x] Record the suite runtime in
-      [testing.md](../../.claude/context/testing.md).
-- [x] Note in the workflow file: CI is advisory until the owner makes it a
-      required check in Settings.
+- A GitHub Actions workflow with the job `checks`: install, `format:check`,
+  `lint`, `typecheck` and `playwright test`. Each check runs under
+  `if: !cancelled()`, so one push reports every problem.
+- Browsers are cached on the resolved Playwright version.
+- Traces, video and screenshots are uploaded on failure; the JUnit report
+  always.
+- Measured: the whole job with a cold cache took 58 s; the suite alone, locally,
+  about 8 s; `--repeat-each=3`, locally, about 19 s.
+- A deliberately failing spec uploaded `playwright-artifacts` (1.07 MB) and
+  `junit`. The spec was then removed.
 
-## What the workflow does
+## Decisions
 
-Four checks on every pull request and on pushes to `main`. Each runs under
-`if: !cancelled()`, so one push reports every problem instead of stopping at the
-first — a red format check should not hide a failing test.
+- Node is pinned to 24, and the deploy workflow must use the same major
+  ([deployment.md](../../.claude/context/deployment.md)).
+- The budget: investigate if a CI job passes five minutes
+  ([testing.md](../../.claude/context/testing.md)).
+- Artifacts are safe to keep only because every template-rendering spec seeds
+  its own template ([security-auth.md](../../.claude/context/security-auth.md)).
 
-Browsers are cached on the **resolved** Playwright version, read from the
-installed package rather than the lockfile text, so a version bump misses the
-cache instead of restoring browsers that no longer match the runner.
+## Defects and lessons
 
-The workflow does not deploy. Publishing is still branch-based from `main`; the
-deploy workflow arrives separately in batch
-[2a.2](p2a-02-deploy-workflow-runbook.md) and must use the same Node major.
+None.
 
-## Measured
+## TDD log
 
-|                            |            |
-| -------------------------- | ---------- |
-| Whole job, cold cache      | 58 s       |
-| Suite alone, locally       | about 8 s  |
-| `--repeat-each=3`, locally | about 19 s |
+**Not recorded** (the batch is older than the TDD rule of batch T.3).
 
-Budget recorded in [testing.md](../../.claude/context/testing.md): investigate if
-a CI job passes five minutes.
+## Open after the merge
 
-## Artifacts are safe to keep, and that is not an accident
-
-Traces, video and screenshots are uploaded on failure, and the JUnit report
-always. That would have been a personal-data leak two batches ago: an unseeded
-spec renders the app's default payment template, which carries the owner's real
-identifiers. Batches [1.4](p1-04-feature-specs-1.md) and
-[1.5](p1-05-feature-specs-2.md) made every template-rendering spec seed its own,
-and the rule is recorded in
-[security-auth.md](../../.claude/context/security-auth.md). A future spec that
-ignores that rule puts real data into a downloadable artifact.
-
-## Acceptance criteria
-
-- [x] The workflow runs green on this PR. First run: `checks` passed in 58 s.
-- [x] A forced failing spec produces a trace artifact, verified once and
-      reverted. A deliberately failing spec was pushed; the run uploaded
-      `playwright-artifacts` at 1.07 MB alongside `junit`, and both the spec and
-      its lint alias were then removed.
-
-## Owner action still outstanding
-
-CI is **advisory**. A red run does not block a merge until the owner adds a
-branch protection rule: Settings → Branches → rule for `main` → Require status
-checks to pass → select `checks`. Only the repository owner can do this. It is
-the same class of action as the Pages publishing-source switch in batch
-[2a.2](p2a-02-deploy-workflow-runbook.md), and the runbook there should mention
-both together.
-
-## Merge order and dependencies
-
-Depends on 1.6. Merges before the coverage batches. Deployable: yes (CI does
-not touch the served page).
+- **Owner:** make `checks` a required status check for `main` (Settings →
+  Branches → rule for `main` → Require status checks to pass). Until then CI is
+  advisory and a red run does not block a merge. The hub lists this as the CI
+  gate, `TBD` in [deployment.md](../../.claude/context/deployment.md).
