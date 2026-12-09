@@ -187,15 +187,15 @@ in the full hub at `39106ad`.
 | [6.3](p6-03-move-local-data.md)                                   | Move local data into the account, then clean localStorage       | Merged 2026-11-30, #94          |
 | [6.5](p6-05-recovery-erasure.md)                                  | Recovery drills and erasure                                     | Merged 2026-12-07, #96          |
 | [6.6](p6-06-security-closeout.md)                                 | Data-layer security check and close-out                         | Merged 2026-12-08, #97          |
-| [DEF-035a](def-035-skip-docs-previews.md)                         | No preview build for a change that cannot change the deployment | Open, #98                       |
+| [DEF-035a](def-035-skip-docs-previews.md)                         | No preview build for a change that cannot change the deployment | Merged 2026-12-09, #98          |
 
 ## Phase gates
 
-- **Phase 1 — met 2026-09-06.** Format, lint and typecheck exit 0; the suite
+- **Phase 1 — closed by 1.13 (#16, 2026-09-06, "close Phase 1").** Gate: format, lint and typecheck exit 0; the suite
   passes three times in a row with only `fixme` skips.
-- **Phase 2a — met 2026-09-06.** The full suite is green against the deployed
+- **Phase 2a — closed by the cutover 2a.4 (#25, 2026-09-06).** Gate: the full suite is green against the deployed
   app; the cutover pull request held only the expected changes.
-- **Phase 2b — met 2026-09-07.** Suite and unit tests green; visual baselines
+- **Phase 2b — closed by 2b.10 (#40, 2026-09-07).** Gate: suite and unit tests green; visual baselines
   committed; the persistence contract (the same three keys) green.
 - **Phase 3 — met 2026-09-12.** The DEF registry went from 17 open rows to one,
   DEF-027, deferred with a recorded decision. A corrupt seed shows recovery,
