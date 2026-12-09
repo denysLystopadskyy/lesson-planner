@@ -287,15 +287,17 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
 
 ## TBD (owner decisions, all Phase 4)
 
+**Closed on 2026-12-09:** the custom domain is **no** (owner, 2026-09-15, see
+above), and there is **no transition window**: the teacher moved on 2026-12-09
+and the owner chose to retire GitHub Pages at once (in chat, 2026-12-09).
+
 Each open item names its owner and the date it was raised (batch 6.6 rule,
-2026-12-08). All five were raised on 2026-09-09. The owner of each is the owner.
+2026-12-08). The three left were raised on 2026-09-09. The owner of each is the
+owner.
 
 - Vercel Support's answer on the Hobby plan — batch 4.1. Date and answer here.
   Needed by: the close of Phase 4.
-- Custom domain: yes or no; if yes, which — batch 4.3. Needed by: before 4.3.
-  A custom domain would also let a wildcard trusted origin work
-  ([security-auth.md](security-auth.md), 6.6 finding D3).
 - The CI-gate choice: required status check, or CLI deploy from Actions — batch
-  4.3. Needed by: 4.3.
-- Transition window end date — batch 4.3. Needed by: 4.3.
+  4.3. Needed by: 4.3; **still open after 4.3 closed on 2026-12-09.** Once 4.4
+  deletes `deploy.yml`, nothing stops a red suite from deploying to her.
 - Pages retirement: redirect page or disabled — batch 4.4. Needed by: 4.4.

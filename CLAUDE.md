@@ -8,20 +8,20 @@ built with Vite, in `app/`.
 
 - **The teacher** is the app's one user. **The owner** is the maintainer who
   runs these sessions and decides for the project.
-- **She uses GitHub Pages:** `https://denyslystopadskyy.github.io/lesson-planner/`.
-  Pages serves static files only, so nothing she uses talks to a server.
-- **A Vercel production deployment also exists**, with the same app and the API
-  in `api/`. She moves to it in batch 4.3.
-- **All her data is in the browser's `localStorage`**: three data keys and a
-  fourth key for the time of the last backup. **No data of hers is on any
-  server yet.** The production database holds 0 documents (read on 2026-12-08).
-- **The Vercel deployment is built to hold her data, and is not used for it
-  yet.** Sign-in is **Neon Auth** (Neon's managed Better Auth) with Google.
-  The documents API, the remote mode in the app, the move of local data into
-  the account, the Backup menu and erasure are merged (batches 5.5 to 6.5). At
-  batch 4.3 she signs in on the Vercel site and loads her backup once, and
-  Neon becomes the main store. The GitHub Pages build has no sign-in and stays
-  in local mode.
+- **She uses the Vercel site:** `https://lesson-planner-lac.vercel.app`. It
+  serves the app and the API in `api/`. Sign-in is **Neon Auth** (Neon's
+  managed Better Auth) with Google.
+- **Her data is in Neon.** She moved on 2026-12-09: she signed in, loaded her
+  backup into her account and confirmed her data (batch 4.3). Production then
+  held 3 documents from 2 users (read on 2026-12-09). Neon is
+  the main store; the app keeps no planner key in `localStorage` while she is
+  signed in.
+- **GitHub Pages is being retired** (batch 4.4, owner's decision of
+  2026-12-09). The old site had no sign-in and kept data only in
+  `localStorage`.
+- **Every preview copies her data.** A Vercel preview gets a Neon branch, and a
+  Neon branch copies production (DEF-035, high). A pull request that cannot
+  change the deployment builds no preview (batch DEF-035a).
 
 ## How we test and build — read before any work
 
@@ -36,8 +36,9 @@ test-driven development (TDD). The strategy is
    `superpowers:test-driven-development`. If a skill is not available, tell the
    owner and follow testing.md Part 1. Details:
    [agentic-setup.md](.claude/context/agentic-setup.md).
-2. **Start each batch page from [batch-template.md](docs/plan/batch-template.md)**
-   and fill every section.
+2. **Start each new batch page from [batch-template.md](docs/plan/batch-template.md)**
+   and fill every section. When the batch closes, shorten its page
+   ([testing.md](.claude/context/testing.md) says how).
 3. **Red commit first.** Commit the failing tests as `Red: …`, then the code as
    `Green: …`. Record both SHAs and the failure message in the page's TDD log.
    The `tdd-evidence` CI job runs the red commit again. When no test can fail
@@ -62,20 +63,12 @@ The phases, the merge order and every batch page are in the
 
 - **Every merge to `main` deploys** to the teacher, and `main` has **no branch
   protection**, so a red suite can merge. Merge only on green CI.
-- **Phase 4 waits on Phase 6 and the owner:** batch 4.3 needs the teacher to
-  move her own data, and since 2026-11-15 it runs after batch 6.6, so she moves
-  once, into her account. Phases 1, 2, 3 and 5 are complete.
-  **Phase 6: batches 6.0 to 6.5 are merged. Batch 6.6 (the data-layer security
-  check) is in review and is not closed:** its preview run passed on 2026-12-08, the
-  owner's answers of 2026-12-08 (Organization plugin off, `allow_localhost`
-  off, origins pruned, Dependabot on) are carried out, and a real owner Google
-  sign-in on production and the deleting of three preview variables are still
-  owed
-  ([page](docs/plan/p6-06-security-closeout.md)).
-- **Phase 6 (her data in Neon, server-first) comes first**, by the owner's
-  decision of 2026-11-15, ahead of T.4–T.9. Those batches stay open and run in
-  parallel. T.10 is absorbed into batch 6.0. The plan is in
-  [docs/superpowers/plans/](docs/superpowers/plans/2026-11-15-phase-6-server-first.md).
+- **Phases 1, 2, 3, 5 and 6 are complete. Phase 4 closes with batch 4.4**,
+  which retires GitHub Pages. The teacher moved on 2026-12-09 (batch 4.3).
+  What is still owed is one list: the hub's **Open items**.
+- **Closed batch pages are short** (owner, 2026-12-09). Each names the commit
+  that holds its full text. T.4 to T.9, the rewrites to the template, are
+  superseded.
 - The app was one file, `index.html`, until batch 2a.4. Git history has it, and
   the older research reports cite its line numbers.
 

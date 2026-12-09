@@ -295,6 +295,15 @@ development (BDD).
 
 The batch page template is [batch-template.md](../../docs/plan/batch-template.md).
 
+**Decided on 2026-12-09 (owner, in chat) — a closed page is short.** The
+template is for a new or open batch. When a batch closes, its page becomes a
+short page of about 15–40 lines: a status line with the merge date, the pull
+request and the commit that holds the full text; the goal; what landed; links to
+the decisions; the DEF ids and lesson numbers; the TDD log rows, kept as they
+are; and anything still open, which also goes to the hub's Open items. Never
+drop a fact that another record cites. The old plan to rewrite every closed
+page to the template (batches T.4 to T.9) is **superseded** by this rule.
+
 **Entry criteria for a batch:**
 
 - every batch it depends on is merged;
