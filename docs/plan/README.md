@@ -65,9 +65,10 @@ holds the detail.
 
 - **DEF-035 — a preview copies her data.** The fix is `TBD`
   ([security-auth.md](../../.claude/context/security-auth.md)); owner. Partly
-  mitigated by [DEF-035a](def-035-skip-docs-previews.md). The preview Neon
-  branch of DEF-035a's own pull request holds a copy of production: the owner
-  decides whether to delete it.
+  mitigated by [DEF-035a](def-035-skip-docs-previews.md): a docs-only pull
+  request builds no preview, **but Neon still creates its branch** (observed on
+  #99). The preview Neon branches of #98 and #99 hold a copy of production: the
+  owner decides whether to delete them.
 - **The CI gate** — `main` has no required check, and after 4.4 no workflow
   stops a red suite from deploying. `TBD` in
   [deployment.md](../../.claude/context/deployment.md); owner.

@@ -117,7 +117,9 @@ Owner decision, in chat, 2026-12-09.
 - **Why:** every preview gets a Neon branch, a Neon branch copies production,
   and production holds the teacher's data since 2026-12-09 (DEF-035, in
   [security-auth.md](security-auth.md)). This is a partial mitigation. A pull
-  request that changes the app still gets a preview with a copy of her data.
+  request that changes the app still gets a preview with a copy of her data,
+  and the Neon integration makes the branch even for a skipped build (observed
+  on #99, 2026-12-09).
 
 ## Decided on 2026-11-15 — merging and the move, rewritten for server-first (batch 6.0)
 

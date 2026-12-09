@@ -21,7 +21,8 @@ built with Vite, in `app/`.
   `localStorage`.
 - **Every preview copies her data.** A Vercel preview gets a Neon branch, and a
   Neon branch copies production (DEF-035, high). A pull request that cannot
-  change the deployment builds no preview (batch DEF-035a).
+  change the deployment builds no preview (batch DEF-035a), but Neon still
+  makes its branch.
 
 ## How we test and build — read before any work
 
