@@ -296,7 +296,13 @@ The results, by what they change in this record:
   branch's webhook off. **The fix is `TBD`** (below). "No data of hers is
   reachable" is true only while production holds 0 documents (read on
   2026-12-08): after the move in 4.3, every new preview branch copies her rows,
-  and its API accepts her production token. **Re-assess DEF-035 before 4.3.**
+  and its API accepts her production token. **Re-assessed on 2026-12-09
+  (owner): high.** She moved on 2026-12-09 and production holds her data.
+  **Partial mitigation, decided 2026-12-09:** a pull request that cannot change
+  the deployment builds no preview, so it makes no Neon branch
+  ([DEF-035a](../../docs/plan/def-035-skip-docs-previews.md); the rule is in
+  deployment.md). A pull request that changes the app still gets a preview
+  with a copy of her data; only the fix closes that.
 
 ## Decided on 2026-12-08 — the findings of batch 6.6
 
@@ -649,10 +655,10 @@ only where the records already set one (batch 6.6 rule, 2026-12-08).
   checked against production's allowlist, and a preview verifies production's
   tokens. No fix is chosen. No due date recorded. Until it is, a test on a
   preview needs three branch-scoped variables and the branch's webhook off, as
-  in batch 6.6. **Also open: re-assess DEF-035 before 4.3** (owner, raised
-  2026-12-08). The finding is low today only because production holds 0
-  documents; after the move in 4.3, a new preview branch copies her rows and its
-  API accepts her production token.
+  in batch 6.6. **Re-assessed on 2026-12-09 (owner): high**, because
+  production now holds her data. Partly mitigated by DEF-035a (no preview for a
+  pull request that cannot change the deployment). The fix itself is still
+  `TBD`.
 - The findings D1 to D5 of batch 6.6 are decided; see "Decided on 2026-12-08"
   above. What is still owed from them is in that section.
 - Resolved on 2026-09-09: "everything database-related is Phase 4

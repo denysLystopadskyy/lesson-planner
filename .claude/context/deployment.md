@@ -102,6 +102,23 @@ for the move to Vercel.
   does not exist on the site she knows, and the Google consent screen behind it
   names **Neon**, not the planner (5.4 row 10).
 
+## Decided on 2026-12-09 — which pull requests build a preview (DEF-035a)
+
+Owner decision, in chat, 2026-12-09.
+
+- **A preview builds only when the pull request can change the deployment.**
+  Vercel's Ignored Build Step runs `node scripts/should-build-preview.mjs`
+  (`ignoreCommand` in `vercel.json`). It compares the commit's tree with the
+  tip of `main`. It lets the build run when a changed path is under `app/`,
+  `api/` or `db/`, or is `package.json`, `package-lock.json`, `vercel.json`,
+  `.vercelignore`, `.npmrc` or `neon.ts`. Otherwise it cancels the build.
+- **Production always builds.** So does a preview whose change set cannot be
+  read (fail safe).
+- **Why:** every preview gets a Neon branch, a Neon branch copies production,
+  and production holds the teacher's data since 2026-12-09 (DEF-035, in
+  [security-auth.md](security-auth.md)). This is a partial mitigation. A pull
+  request that changes the app still gets a preview with a copy of her data.
+
 ## Decided on 2026-11-15 — merging and the move, rewritten for server-first (batch 6.0)
 
 Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
