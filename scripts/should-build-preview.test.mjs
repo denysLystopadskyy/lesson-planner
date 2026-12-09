@@ -9,11 +9,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import {
-  decide,
-  isBuildRelevant,
-  repoUrl,
-} from "./should-build-preview.mjs";
+import { decide, isBuildRelevant, repoUrl } from "./should-build-preview.mjs";
 
 describe("isBuildRelevant — equivalence partitioning", () => {
   it.each([
