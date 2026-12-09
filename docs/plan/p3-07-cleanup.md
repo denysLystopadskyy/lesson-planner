@@ -2,118 +2,56 @@
 
 Phase 3 · [Plan home](README.md) · Prev: [3.6](p3-06-a11y-verification.md) · Next: [4.1](p4-01-vercel-project-previews.md)
 
+**Merged** on 2026-09-12 in #51 (`0732ddc`). Shortened on 2026-12-09; the
+full page is `39106ad:docs/plan/p3-07-cleanup.md`.
+
 ## Goal
 
-Remove what is dead, complete what is half-done, and document the app. Last
-batch of Phase 3.
+Phase 3 closed: dead code removed, the Playwright lint preset in effect, an app
+`README.md` written, and every `TBD` in `.claude/context/` closed or assigned.
 
-## The ESLint preset, decided
+## What landed
 
-The page recorded three options and asked for a choice. **Option three: enable
-the preset, switch off the one rule that cannot see through the test factory.**
+- The ESLint Playwright preset is in effect: 35 rules on, and
+  `playwright/no-standalone-expect` off. Before, a `rules:` key replaced the
+  preset, so one rule was active where the preset defines thirty-six.
+- The rules found two real problems, both fixed: `prefer-web-first-assertions`
+  in `payment-message-golden.spec.ts` (now `toHaveValue`), and
+  `no-conditional-in-test` in `testid-contract.spec.ts`.
+- DEF-017: the hidden inline month price input was deleted, with `isEditing`,
+  `onPriceChange` and `.priceEdit`. `month-price-input` left the frozen testid
+  contract; the spec asserts it is absent, and
+  [testing.md](../../.claude/context/testing.md) changed in the same pull
+  request.
+- No unused CSS (Cascading Style Sheets) classes or exports were left. The
+  LICENSE copyright holder line was filled in, and an app `README.md` written.
+- Four `TBD`s in `.claude/context/` resolved; five remained, each assigned to
+  Phases 4–6 at its heading.
+- **180 e2e (end-to-end) passed, 0 skipped; 331 unit passed.** Phase 3 gate
+  met: the registry went from 17 open rows to one (DEF-027,
+  deferred with a recorded decision), the corrupt-seed test shows recovery, and
+  the suite has no `fixme` pins (it had nine).
 
-`eslint.config.mjs` spread `playwright.configs["flat/recommended"]` and then
-wrote `rules:`, which replaces the preset's rules wholesale — **one rule was
-active where the preset defines thirty-six**. Spreading them back in reports 203
-problems, 201 of them `playwright/no-standalone-expect` firing on the per-spec
-`configureTest()` aliases, which the rule cannot recognise as test functions.
+## Decisions
 
-The other option on the table was naming every alias in `globalAliases`, and
-**Phase 3 is the argument against it**. That list exists and is already stale:
-this phase added about twelve new aliases across five new specs and registered
-none of them, and nothing noticed — because the rule was switched off by the
-very mistake this batch is fixing. A list that silently falls behind is worse
-than an honest exemption.
+- Enable the preset and switch off the one rule that cannot recognise the
+  per-spec `configureTest()` aliases as tests. Listing every alias in
+  `globalAliases` was rejected: that list was already out of date.
+- DEF-017: owner decision, 2026-09-11 — delete the branch.
+- No custom ESLint rule is needed. Recorded in
+  [linting-formatting.md](../../.claude/context/linting-formatting.md).
 
-What is lost: an `expect` at module scope, outside any test, would never run and
-would not be reported. What is kept: the other thirty-five rules, **which found
-two real problems the moment they were switched on**.
+## Defects and lessons
 
-| Finding                                  | What it was                                                                                                                                    | Fix                                                                                                                                                              |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `playwright/prefer-web-first-assertions` | `payment-message-golden.spec.ts` read `inputValue()` into a variable and compared it — no retry, so a message arriving a frame late is a flake | `toHaveValue`, which compares the same string exactly and waits                                                                                                  |
-| `playwright/no-conditional-in-test`      | `testid-contract.spec.ts` had an `if` inside its collection loop                                                                               | Counted with `Promise.all` and filtered. Restructuring says "this builds an inventory" more clearly than a suppression would, and the counts now run in parallel |
+- DEF-017 closed in the [registry](def-registry.md).
+- Lesson 23 of [lessons-learned.md](lessons-learned.md) cites this batch.
 
-## DEF-017, settled by deletion
+## TDD log
 
-Owner decision, 2026-09-11: **delete the branch.**
+**Not recorded** (the batch is older than the TDD rule of batch T.3).
 
-The inline month price input was rendered into `#monthlySection` by the same
-handler that sets that section to `display: none`, so it existed and no user
-could reach it. The alternative was to show the section during calendar editing,
-as the code comment intended. Deleting won because the calendar's bulk price
-input already sets a month's price, and it is the control the user is looking at
-while choosing that month's dates — reviving a second way to do the same thing,
-in a panel that has to be un-hidden first, adds a path to test and maintain for
-no capability.
+## Open after the merge
 
-`isEditing` and `onPriceChange` went with it: they existed only to feed that
-branch, and so did `.priceEdit` in the CSS module.
-
-**`month-price-input` left the frozen testid contract**, and that is the part
-worth being careful about. A frozen hook that quietly disappears is exactly the
-failure the contract exists to catch, so its removal is as loud as a rename
-would be: the spec now asserts the hook is **absent**, and
-[testing.md](../../.claude/context/testing.md) changed in the same PR, which
-that document requires.
-
-## Dead code: none left to delete
-
-The task said to remove what the port had not already dropped. Checked and
-found nothing:
-
-- **No unused CSS classes** in any `*.module.css` — batch 2b.7 removed those
-  when it split the stylesheet, and `.priceEdit` above was the last one, deleted
-  with the branch that used it.
-- **No unused exports** in the pure modules. Everything exported and not
-  imported by another module is imported by that module's own unit test, which
-  is what exporting it is for.
-
-Recorded rather than left blank: "nothing to do" is a result, and a reader who
-finds an unticked box assumes it was forgotten.
-
-## The remaining tasks
-
-- [x] **LICENSE copyright holder** — `Copyright 2026 Denys Lystopadskyy`, the
-      sole author of every commit and the owner of the repository. **Worth the
-      owner confirming**, since it is the one line here with legal weight and it
-      was filled from inference rather than instruction.
-- [x] **An app `README.md`** — what the app does, where the data lives and what
-      that means for losing it, how to run it, how to test it, and links to the
-      plan, the research and CLAUDE.md.
-- [x] **Every TBD in `.claude/context/` closed or assigned.** Four were
-      resolvable and are resolved; five remain and every one names its batch.
-
-| File                                              | Was                                             | Now                                                                                                                                                                                                |
-| ------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `linting-formatting.md`                           | "whether any custom ESLint rule is ever needed" | **Resolved: no.** This batch needed a rule switched _off_, not one written, so the official-presets-only policy holds unchanged                                                                    |
-| `react-migration.md`                              | "React and Vite versions"                       | **Resolved.** Pinned exactly by `package.json` and the lockfile since 2a.1; repeating them here would be a second copy to forget                                                                   |
-| `testing.md`                                      | suite runtime, and a list of testids            | **Neither was an open question.** The runtime is a budget and it is being met — about 2 min in CI at the end of Phase 3, against a 5 min threshold. The testid list _is_ the frozen contract above |
-| `storage-data-contract.md`                        | a heading saying TBD over a resolved note       | Retitled; the one open item names batch 6.3                                                                                                                                                        |
-| `backend.md`, `security-auth.md`, `deployment.md` | bare `## TBD` headings                          | Assigned already; the headings now say which phase, so the gate is visible without reading the list                                                                                                |
-
-## Acceptance criteria
-
-- [x] Full suite exit 0 — **180 e2e passed, 0 skipped; 331 unit passed.**
-- [x] No TBD in `.claude/context/` that is not explicitly assigned to Phases
-      4–6. Five remain, all assigned, all named at the heading.
-- [x] The playwright preset is in effect: 35 rules active, one exempted with a
-      recorded reason, both findings fixed.
-- [x] DEF-017 closed in the [registry](def-registry.md).
-
-## Phase 3 is done
-
-The [hub's gate](README.md) is _"DEF registry has zero open rows (or a recorded
-decision); corrupt-seed test shows recovery, not a dead page."_
-
-- **The registry went from 17 open rows to one.** That one is DEF-027, found by
-  this phase's own accessibility checklist and deferred with a recorded decision
-  — the gate's parenthesis is exactly this case.
-- **The corrupt-seed test shows recovery.**
-  `storage-guards.spec.ts` seeds unreadable text, and the app loads, says so,
-  leaves the value untouched and keeps a copy under `.corrupt.backup`.
-- **The suite carries no `fixme` pins at all.** It had nine.
-
-## Merge order and dependencies
-
-Last Phase 3 batch. Deployable: yes.
+- **The LICENSE copyright holder.** It was filled in from inference, not from
+  an instruction, and the page asked the owner to confirm it. No confirmation
+  is recorded. Owed by the owner.

@@ -2,81 +2,43 @@
 
 Phase 2b · [Plan home](README.md) · Prev: [2b.8](p2b-08-visual-regression.md) · Next: [2b.10](p2b-10-state-store.md)
 
+**Merged** on 2026-09-07 in #39 (`67efb42`). Shortened on 2026-12-09; the
+full page is `39106ad:docs/plan/p2b-09-hash-routing.md`.
+
 ## Goal
 
-Views get URLs: the main screen and an open group become addressable, with
-hash routes that work on GitHub Pages without a 404 fallback.
+The main screen, the group dialog and the template dialog have URLs. The
+routes are in the hash, so they work on GitHub Pages without a 404 fallback.
 
-## Tasks
+## What landed
 
-- [x] Hash-based routes: `#/` (main), `#/group/<index>` (group modal open),
-      `#/template` (template modal). Back button closes modals.
-- [x] Document the limitation: the group id is an array index today.
-- [x] Specs: deep-link opens the right view; back/forward behave.
+- Four routes: `#/`, `#/group/<index>`, `#/group/new` and `#/template`.
+- Opening a dialog pushes a history entry, so Back closes it. Closing goes back
+  only for an entry the app pushed, marked in `history.state`. A dialog opened
+  from a shared link is replaced with `#/` instead, so Escape does not leave the
+  app.
+- Saving a new group replaces the history entry, so Back returns to the list.
+- Nine e2e (end-to-end) tests and nine unit tests over `parseRoute` and
+  `formatRoute`. No baseline changed and no existing spec needed an edit.
 
-## Four routes, and one that was deliberately left out
+## Decisions
 
-`#/`, `#/group/<index>`, `#/group/new`, `#/template`.
+- The hash, not the History API, because GitHub Pages cannot rewrite paths.
+  Details in [react-migration.md](../../.claude/context/react-migration.md).
+- The review dialog is not a route. Its text is generated, so a link could not
+  restore what the sender saw.
+- **A group is addressed by its array position**, because the stored data has
+  no id field. Deleting a group shifts the links after it, a CSV
+  (comma-separated values) import can put another group at the same index, and
+  `#/group/9999` opens a dialog for a group that is not there. The old batch
+  6.1 planned a stable id; it was dropped on 2026-11-15
+  ([6.0](p6-00-record-server-first.md)), so routes keep the index. See
+  [storage-data-contract.md](../../.claude/context/storage-data-contract.md).
 
-The add flow got its own route rather than `#/group/-1`, which is what the
-component's state used before. A URL saying "minus one" is a puzzle in a shared
-link.
+## Defects and lessons
 
-**The review dialog is not a route.** Its content is generated from the template
-and the month, so a link to it would not restore what the sender saw — it would
-regenerate a message from whatever the template says now. It stays component
-state, which is what it is.
+- None.
 
-## Why the hash, and not the History API
+## TDD log
 
-This is a project GitHub Pages site with no server to rewrite paths.
-`/lesson-planner/group/0` would be a 404 on refresh and a shared link would be
-dead. Everything after the `#` never reaches the server.
-
-## Closing is the interesting part
-
-Opening a dialog **pushes** a history entry, so the Back button — and a phone's
-back gesture — closes it. Closing then goes **back**, rather than pushing `#/`:
-pushing would mean Back reopens the dialog, which is what makes a routed modal
-annoying to use.
-
-But going back is wrong when the dialog _was_ the entry point. Someone who opens
-a shared `#/group/1` link and presses Escape would be sent out of the app
-entirely. So a pushed entry is marked in `history.state`, and only a marked
-entry is closed by going back; an unmarked one is replaced with `#/`. Both paths
-have a spec.
-
-Saving a new group **replaces** rather than pushes, so Back from the saved group
-returns to the list instead of to an empty form for a group that now exists.
-
-## The limitation, stated plainly
-
-**A group is addressed by its array position, and a link is therefore reliable
-within a session and a guess between them.** A group's identity today _is_ its
-index — the stored data has no id field, see
-[storage-data-contract.md](../../.claude/context/storage-data-contract.md). So:
-
-- deleting a group shifts every link after it;
-- a CSV import replaces the whole array and can put a different group at the
-  same index;
-- `#/group/9999` opens a dialog for a group that is not there.
-
-`parseRoute` does not reject a large index, because it cannot know how many
-groups exist — that is the component's business. A stable id needs a schema
-change. The old plan batch 6.1 designed it; on 2026-11-15 that batch was
-dropped (server-first, see [6.0](p6-00-record-server-first.md)), so routes keep
-the index.
-
-## Acceptance criteria
-
-- [x] Full e2e suite exit 0, including the new routing specs: **nine e2e tests**
-      (opening, two deep links, an unknown route, back and forward, Escape,
-      closing a deep link, the add-route replacement, a reload) and **nine unit
-      tests** over `parseRoute`/`formatRoute`, where the round trip is the
-      property that matters.
-- [x] No screenshot baseline changed, and no existing spec needed editing —
-      routing is transparent to the behaviour that was already covered.
-
-## Merge order and dependencies
-
-Depends on 2b.8. Deployable: yes.
+**Not recorded** (the batch is older than the TDD rule of batch T.3).

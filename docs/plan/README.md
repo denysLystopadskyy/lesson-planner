@@ -107,6 +107,9 @@ pixel baselines, reviewed by a person ([5.10](p5-10-dead-test-door.md)); whether
 first real erasure ([6.5](p6-05-recovery-erasure.md)); the three re-review
 follow-ups of [6.2](p6-02-remote-store.md).
 
+**Owner confirmations:** the copyright holder in `LICENSE`, which
+[3.7](p3-07-cleanup.md) filled in and asked the owner to confirm.
+
 **Records:** the rewrite of [lessons learned](lessons-learned.md) (from T.10,
 keep every lesson number), and lessons from Phase 6 and the move.
 
@@ -148,7 +151,7 @@ in the full hub at `39106ad`.
 | [2b.5](p2b-05-template-review-modals.md)                          | Template + review modals                                        | Merged 2026-09-07, #35          |
 | [2b.6](p2b-06-svg-icons.md)                                       | SVG icons replace emoji                                         | Merged 2026-09-07, #36          |
 | [2b.7](p2b-07-styles-extraction.md)                               | Styles extraction + tokens                                      | Merged 2026-09-07, #37 and #38  |
-| [2b.8](p2b-08-visual-regression.md)                               | Visual regression suite                                         | Merged 2026-09-06, #28 to #30   |
+| [2b.8](p2b-08-visual-regression.md)                               | Visual regression suite                                         | Merged 2026-09-06, #28 and #29  |
 | [2b.9](p2b-09-hash-routing.md)                                    | Hash routing                                                    | Merged 2026-09-07, #39          |
 | [2b.10](p2b-10-state-store.md)                                    | State store (built-in)                                          | Merged 2026-09-07, #40          |
 | [3.1](p3-01-storage-guards.md)                                    | Storage guards (DEF-021, DEF-022)                               | Merged 2026-09-11, #44          |
@@ -156,9 +159,9 @@ in the full hub at `39106ad`.
 | [3.3](p3-03-json-backup.md)                                       | Versioned JSON backup                                           | Merged 2026-09-11, #46          |
 | [3.4a](p3-04a-interaction-defects.md)                             | Interaction defects                                             | Merged 2026-09-12, #47          |
 | [3.4b](p3-04b-csv-clipboard-defects.md)                           | CSV / data-reset defects                                        | Merged 2026-09-12, #48          |
-| [3.5](p3-05-pii-template-cleanup.md)                              | Personal-data cleanup                                           | Merged 2026-09-12, #49          |
+| [3.5](p3-05-pii-template-cleanup.md)                              | Personal-data cleanup                                           | Merged 2026-09-12, #49 and #52  |
 | [3.6](p3-06-a11y-verification.md)                                 | Accessibility verification                                      | Merged 2026-09-12, #50          |
-| [3.7](p3-07-cleanup.md)                                           | Cleanup                                                         | Merged 2026-09-12, #51 and #52  |
+| [3.7](p3-07-cleanup.md)                                           | Cleanup                                                         | Merged 2026-09-12, #51          |
 | [4.1](p4-01-vercel-project-previews.md)                           | Vercel project + previews                                       | Merged 2026-09-15, #53          |
 | [4.2](p4-02-api-skeleton-local-server.md)                         | API skeleton + local server                                     | Merged 2026-09-15, #55          |
 | [4.2a](p4-02a-fix-vercel-entry.md)                                | Fix the entry the deployment could not start                    | Merged 2026-09-15, #57          |
