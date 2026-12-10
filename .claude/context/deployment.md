@@ -6,6 +6,29 @@ for the GitHub Pages era; the
 [RP-10 hosting page](../../docs/research/rp10-service-evaluation/hosting.md)
 for the move to Vercel.
 
+## Decided on 2026-12-10 — Phase 4 closes
+
+Owner decisions, in chat, 2026-12-10.
+
+- **The app stays on the Vercel Hobby plan, with the risk accepted.** Hobby's
+  terms allow "personal or non-commercial use". The app is a personal tool for
+  one person. No answer from Vercel Support was ever recorded, and the teacher
+  moved on Hobby anyway on 2026-12-09, against the rule "batch 4.3 does not
+  start on Hobby without an answer" (below). The owner accepts this risk. If
+  Vercel objects, the fallback is Pro ($20/month on 2026-09-09). Asking Support
+  stays optional.
+- **The production gate is a smoke check, not the full suite.** The suite can
+  no longer pass against production: since Phase 5 the signed-in specs use a
+  stubbed session and test tokens signed by the local server
+  (`scripts/test-tokens.mjs`), and production refuses both, as it should. Run
+  as a full suite, it would also risk Vercel's DDoS mitigation (lesson 29). The
+  check instead: `npm run probe:deployment -- https://lesson-planner-lac.vercel.app`
+  (`/api/health` and `/` both pass, and the commit equals `origin/main`), plus
+  `GET /api/documents` without a token answers 401. **Run on 2026-12-10:**
+  commit `14d8198` (= `origin/main`), region `fra1`, `db: ok`, `auth: ready`,
+  `/` 200, documents 401. The teacher's own confirmation (2026-12-09) is the
+  acceptance check.
+
 ## Decided on 2026-12-10 — GitHub Pages is retired (batch 4.4)
 
 - **The app is served only by Vercel**, at
@@ -84,8 +107,9 @@ banner are history.
   two, one after the other, and names this page when it gets it. A fetch
   through the Vercel MCP runs on Vercel's side rather than from this machine's
   IP, which is one way to confirm from outside the blocked IP.
-- **Still outstanding before batch 4.3:** Vercel Support's answer on the Hobby
-  non-commercial clause.
+- **Before batch 4.3, still outstanding:** Vercel Support's answer on the Hobby
+  non-commercial clause. **Closed on 2026-12-10:** the owner accepted the risk
+  (see the top of this file).
 
 ## Re-checked on 2026-10-17 — the state just before the cutover
 
@@ -188,7 +212,8 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
   [4.1](../../docs/plan/p4-01-vercel-project-previews.md); the answer is
   recorded here with its date. If the answer is no: Vercel Pro ($20/month on
   2026-09-09) or Cloudflare Workers (RP-10's runner-up). Batch 4.3 does not
-  start on Hobby without an answer.
+  start on Hobby without an answer. **Superseded on 2026-12-10:** 4.3 ran on
+  Hobby without an answer, and the owner accepted the risk.
 - **The origin changes once, in batch
   [4.3](../../docs/plan/p4-03-cutover-to-vercel.md), and only through a
   rehearsed export/import** (RP-07 §6 Procedure B, with the batch 3.3 export).
@@ -316,17 +341,16 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
 
 ## TBD (owner decisions, all Phase 4)
 
-**Closed on 2026-12-09 and 2026-12-10:** Pages retirement is **disabled** (no
+**Closed on 2026-12-09 and 2026-12-10:** the Hobby plan is accepted (owner,
+2026-12-10). Pages retirement is **disabled** (no
 redirect page; done 2026-12-10). The custom domain is **no** (owner, 2026-09-15, see
 above), and there is **no transition window**: the teacher moved on 2026-12-09
 and the owner chose to retire GitHub Pages at once (in chat, 2026-12-09).
 
 Each open item names its owner and the date it was raised (batch 6.6 rule,
-2026-12-08). The two left were raised on 2026-09-09. The owner of each is the
-owner.
+2026-12-08). The one left was raised on 2026-09-09. Its owner is the owner. It
+is tracked as GitHub issue #101.
 
-- Vercel Support's answer on the Hobby plan — batch 4.1. Date and answer here.
-  Needed by: the close of Phase 4.
 - The CI-gate choice: required status check, or CLI deploy from Actions — batch
   4.3. Needed by: 4.3; **still open after 4.3 closed on 2026-12-09.** Once 4.4
   deletes `deploy.yml`, nothing stops a red suite from deploying to her.

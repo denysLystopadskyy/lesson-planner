@@ -29,7 +29,7 @@ batch is closed. Everything still owed is in **Open items** below.
 | 2a — React, one big App  | The same app inside one `<App>`, deployed the new way                                     | 2a.1 – 2a.4  | Closed 2026-09-06                      |
 | 2b — Componentization    | Components, styles, icons, visual tests, routing, a state store                           | 2b.1 – 2b.10 | Closed 2026-09-07                      |
 | 3 — Stabilization        | Fix the pinned defects, clean up, verify accessibility                                    | 3.1 – 3.7    | Closed 2026-09-12                      |
-| 4 — Hosting migration    | A Vercel project, one API function, the move, GitHub Pages retired                        | 4.1 – 4.4    | Closed 2026-12-10; 2 gate items open   |
+| 4 — Hosting migration    | A Vercel project, one API function, the move, GitHub Pages retired                        | 4.1 – 4.4    | Closed 2026-12-10                      |
 | 5 — Sign-in              | Neon database plumbing, Google sign-in through Neon Auth, the allowlist webhook, a review | 5.0 – 5.10   | Closed 2026-10-17                      |
 | T — Test process (ISTQB) | The test strategy, the batch template, the session setup, a CI check for TDD evidence     | T.1 – T.10   | Closed 2026-12-09 (T.4–T.9 superseded) |
 | 6 — Data in the database | Server-first: the documents API, remote mode, the move of local data, Backup, erasure     | 6.0 – 6.6    | Closed 2026-12-09                      |
@@ -61,7 +61,18 @@ batch is closed. Everything still owed is in **Open items** below.
 ## Open items
 
 The one list of what is still owed. Each item links to the page or record that
-holds the detail.
+holds the detail. The items to fix next are GitHub issues:
+[#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101) (the CI
+gate), [#102](https://github.com/denysLystopadskyy/lesson-planner/issues/102)
+(the DEF-035 fix),
+[#103](https://github.com/denysLystopadskyy/lesson-planner/issues/103)
+(backups: 6-hour restore window),
+[#104](https://github.com/denysLystopadskyy/lesson-planner/issues/104) (local
+mode on Vercel),
+[#105](https://github.com/denysLystopadskyy/lesson-planner/issues/105) (the
+smaller leftovers) and
+[#106](https://github.com/denysLystopadskyy/lesson-planner/issues/106) (the
+preview guard does not stop the Neon copy).
 
 **Security and data (rated high or touching her data):**
 
@@ -82,11 +93,9 @@ holds the detail.
   branch-scoped Vercel variables; re-read the trusted origins (DEF-033) and the
   Dependabot count; re-check DEF-034 when `better-auth` reaches 1.7.7.
 - **The production checks of R4 and R8**, if [6.2](p6-02-remote-store.md) and
-  [6.3](p6-03-move-local-data.md) still list them; and the full suite against
-  production once, with `--workers=1` ([4.3](p4-03-cutover-to-vercel.md)).
+  [6.3](p6-03-move-local-data.md) still list them.
 
-**Owner decisions (`TBD` in the context files):** Vercel Support's answer on
-the Hobby plan; the retention period for her data; Neon's 90-day inactivity
+**Owner decisions (`TBD` in the context files):** the retention period for her data; Neon's 90-day inactivity
 rule and a keep-alive; the date the processors' agreements were read; the
 measured cold start; the TDD exception for a comment-only change; the ratings of
 risks R1, R2, R5 and R7; the Neon MCP and skills setup items.
@@ -218,11 +227,13 @@ in the full hub at `39106ad`.
 - **Phase 3 — met 2026-09-12.** The DEF registry went from 17 open rows to one,
   DEF-027, deferred with a recorded decision. A corrupt seed shows recovery,
   not a dead page. The suite carries no `fixme` pins.
-- **Phase 4 — batches closed 2026-12-10; two gate items open.** Met: the live
-  app is the Vercel origin, the teacher confirmed her data there (2026-12-09),
-  and GitHub Pages is retired (disabled 2026-12-10, 4.4). Open: the full suite
-  against production (not run) and Vercel Support's answer. Both are in Open
-  items.
+- **Phase 4 — closed 2026-12-10.** The live app is the Vercel origin; the
+  teacher confirmed her data there (2026-12-09); GitHub Pages is retired
+  (disabled 2026-12-10, 4.4). Two gate items were changed by the owner on
+  2026-12-10, with reasons in
+  [deployment.md](../../.claude/context/deployment.md): the full suite against
+  production is replaced by a production smoke check (passed 2026-12-10), and
+  the Hobby plan is accepted without Vercel Support's answer.
 - **Phase 5 — met 2026-09-17.** Sign-in works on production through Neon Auth;
   an address not on the allowlist is refused by the webhook, observed end to
   end; the 5.4 checklist has a result per row.
