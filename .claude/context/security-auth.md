@@ -305,7 +305,10 @@ The results, by what they change in this record:
   with a copy of her data; only the fix closes that. **Observed on 2026-12-09
   (#99):** the Neon integration creates the preview branch, with a copy of her
   rows, before the Ignored Build Step runs. So every pull request, docs only
-  included, still makes a Neon branch with her data in it.
+  included, still makes a Neon branch with her data in it. **Decided on
+  2026-12-10 (owner, in chat): accept this, and delete each preview Neon branch
+  after its pull request merges.** Previews stay as they are; the copy of her
+  data lives only while the pull request is open. The fix itself stays `TBD`.
 
 ## Decided on 2026-12-08 — the findings of batch 6.6
 

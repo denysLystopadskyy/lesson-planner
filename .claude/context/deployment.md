@@ -120,6 +120,11 @@ Owner decision, in chat, 2026-12-09.
   request that changes the app still gets a preview with a copy of her data,
   and the Neon integration makes the branch even for a skipped build (observed
   on #99, 2026-12-09).
+- **After every merge, delete the pull request's preview Neon branch**
+  (`preview/<git branch>`), because it holds a copy of her data (owner,
+  2026-12-10). Use the Neon MCP server (`delete_branch`; the owner's yes in
+  the chat covers this rule) or the Neon console. Check that the branch list
+  holds only `production` and branches of open pull requests.
 
 ## Decided on 2026-11-15 — merging and the move, rewritten for server-first (batch 6.0)
 

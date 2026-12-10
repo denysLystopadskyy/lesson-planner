@@ -67,8 +67,8 @@ holds the detail.
   ([security-auth.md](../../.claude/context/security-auth.md)); owner. Partly
   mitigated by [DEF-035a](def-035-skip-docs-previews.md): a docs-only pull
   request builds no preview, **but Neon still creates its branch** (observed on
-  #99). The preview Neon branches of #98 and #99 hold a copy of production: the
-  owner decides whether to delete them.
+  #99). Accepted by the owner on 2026-12-10: each preview Neon branch is deleted
+  after its pull request merges ([deployment.md](../../.claude/context/deployment.md)).
 - **The CI gate** — `main` has no required check, and after 4.4 no workflow
   stops a red suite from deploying. `TBD` in
   [deployment.md](../../.claude/context/deployment.md); owner.
