@@ -2,15 +2,12 @@ import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
 /**
- * The React build. It produces `app/dist/`; the served page is still the legacy
- * `index.html` at the repository root until the cutover in plan batch 2a.4.
+ * The React build. It produces `app/dist/`, which Vercel serves from `/`.
  *
  * Two things are deliberately absent from this file:
  *
- * - **`base`.** A project Pages site is served from a sub-path, and a wrong
- *   `base` makes every asset URL 404. It is passed per build with `--base`, so
- *   changing where the app is served is a one-line change in a workflow rather
- *   than an edit here.
+ * - **`base`.** The app is served from `/`, Vite's default. (The GitHub Pages
+ *   build passed `--base=/lesson-planner/`; Pages was retired in batch 4.4.)
  * - **The storage-key prefix.** Read from `VITE_STORAGE_PREFIX` at build time,
  *   so the staging build cannot touch the real keys.
  *

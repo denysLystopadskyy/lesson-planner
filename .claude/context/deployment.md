@@ -6,6 +6,29 @@ for the GitHub Pages era; the
 [RP-10 hosting page](../../docs/research/rp10-service-evaluation/hosting.md)
 for the move to Vercel.
 
+## Decided on 2026-12-10 — GitHub Pages is retired (batch 4.4)
+
+- **The app is served only by Vercel**, at
+  `https://lesson-planner-lac.vercel.app`. The teacher moved her data into her
+  account on 2026-12-09 (batch 4.3).
+- **GitHub Pages is disabled** (owner's choice in chat, 2026-12-09: disable,
+  no redirect page). Done on 2026-12-10 through the GitHub API, at the owner's
+  request; the old URL answers 404. The repository variable `PAGES_ACTIONS` is
+  deleted; `MOVED_TO` was never created. The `github-pages` environment may
+  still be listed in the repository settings; it deploys nothing.
+- **`.github/workflows/deploy.yml` is deleted**, with the "moved" banner, its
+  spec and the `/moved/` build
+  ([4.4](../../docs/plan/p4-04-retire-github-pages.md)). Every check its
+  `verify` job ran is also in `ci.yml`.
+- **No "Remove my data from this old site" button** (dropped, owner,
+  2026-12-09). It could only run on the old site, which is off. Her old copy
+  stays in her own browser under the `github.io` origin.
+- **Rollback is now Vercel's only:** Instant Rollback to the previous
+  deployment, plus `git revert`.
+
+Sections below that describe GitHub Pages, the transition window or the moved
+banner are history.
+
 ## The Vercel project, as it exists (2026-09-15)
 
 - **Account `denys13`, project `lesson-planner`, production at
@@ -177,7 +200,8 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
   app with a "moved" banner (build variable `VITE_MOVED_TO`) until the date
   recorded below. Then batch
   [4.4](../../docs/plan/p4-04-retire-github-pages.md) retires Pages: a redirect
-  page, or Pages disabled — the owner's choice.
+  page, or Pages disabled — the owner's choice. **History:** no window was
+  used; Pages was disabled on 2026-12-10.
 - **"A red suite cannot publish" must survive the move.** Vercel's Git
   integration deploys `main` whatever CI says. Two ways to keep the property:
   make the CI `checks` job a **required status check** for `main` (owner
@@ -186,7 +210,7 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
   choice here.
 - **Rollback on Vercel:** Instant Rollback to the immediately previous
   deployment (the Hobby limit), plus `git revert` of the offending PR. The
-  Pages-era rollback (`PAGES_ACTIONS=false`) ends with batch 4.4.
+  Pages-era rollback (`PAGES_ACTIONS=false`) ended on 2026-12-10 (4.4).
 - **Build settings** (also in the 4.1 runbook): root = repository root; build
   `npm run build:app`; output `app/dist`; install `npm ci`; Node 24.
   `vercel.json` holds the region, the `/api/:path*` rewrite (batch 5.2b) and
@@ -217,7 +241,7 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
   set up before the teacher migrates in 4.3, so the origin she moves to is the
   one that stays for any later host change.
 
-## Decided — the GitHub Pages era (how the site is served until batch 4.3)
+## History — the GitHub Pages era (until 2026-12-10)
 
 - **Hosting:** GitHub Pages, project site at
   `https://denyslystopadskyy.github.io/lesson-planner/`.
@@ -287,19 +311,18 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
   [4.2](../../docs/plan/p4-02-api-skeleton-local-server.md). `typecheck:app`
   and `check:pii` moved into `ci.yml` on 2026-09-12 (PR #52) — earlier than the
   plan expected — and `typecheck:api` was added there when `api/` arrived. The
-  point of the move stands: `deploy.yml` is retired in batch 4.4, and no check
-  should leave with it. The remaining gap runs the other way — `deploy.yml`'s
-  `verify` job does not run `check:pii`. That is harmless while `ci.yml` does,
-  and it disappears with the workflow.
+  point of the move stands: `deploy.yml` was deleted in batch 4.4
+  (2026-12-10), and no check left with it.
 
 ## TBD (owner decisions, all Phase 4)
 
-**Closed on 2026-12-09:** the custom domain is **no** (owner, 2026-09-15, see
+**Closed on 2026-12-09 and 2026-12-10:** Pages retirement is **disabled** (no
+redirect page; done 2026-12-10). The custom domain is **no** (owner, 2026-09-15, see
 above), and there is **no transition window**: the teacher moved on 2026-12-09
 and the owner chose to retire GitHub Pages at once (in chat, 2026-12-09).
 
 Each open item names its owner and the date it was raised (batch 6.6 rule,
-2026-12-08). The three left were raised on 2026-09-09. The owner of each is the
+2026-12-08). The two left were raised on 2026-09-09. The owner of each is the
 owner.
 
 - Vercel Support's answer on the Hobby plan — batch 4.1. Date and answer here.
@@ -307,4 +330,3 @@ owner.
 - The CI-gate choice: required status check, or CLI deploy from Actions — batch
   4.3. Needed by: 4.3; **still open after 4.3 closed on 2026-12-09.** Once 4.4
   deletes `deploy.yml`, nothing stops a red suite from deploying to her.
-- Pages retirement: redirect page or disabled — batch 4.4. Needed by: 4.4.

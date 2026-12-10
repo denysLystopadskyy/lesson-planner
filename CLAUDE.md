@@ -16,9 +16,8 @@ built with Vite, in `app/`.
   held 3 documents from 2 users (read on 2026-12-09). Neon is
   the main store; the app keeps no planner key in `localStorage` while she is
   signed in.
-- **GitHub Pages is being retired** (batch 4.4, owner's decision of
-  2026-12-09). The old site had no sign-in and kept data only in
-  `localStorage`.
+- **GitHub Pages is retired** (batch 4.4): disabled on 2026-12-10. The old site
+  had no sign-in and kept data only in `localStorage`.
 - **Every preview copies her data.** A Vercel preview gets a Neon branch, and a
   Neon branch copies production (DEF-035, high). A pull request that cannot
   change the deployment builds no preview (batch DEF-035a), but Neon still
@@ -64,8 +63,9 @@ The phases, the merge order and every batch page are in the
 
 - **Every merge to `main` deploys** to the teacher, and `main` has **no branch
   protection**, so a red suite can merge. Merge only on green CI.
-- **Phases 1, 2, 3, 5 and 6 are complete. Phase 4 closes with batch 4.4**,
-  which retires GitHub Pages. The teacher moved on 2026-12-09 (batch 4.3).
+- **Every planned batch is closed.** The teacher moved on 2026-12-09 (batch
+  4.3), and GitHub Pages was retired on 2026-12-10 (batch 4.4). Two Phase 4
+  gate items are still open (the hub says which).
   What is still owed is one list: the hub's **Open items**.
 - **Closed batch pages are short** (owner, 2026-12-09). Each names the commit
   that holds its full text. T.4 to T.9, the rewrites to the template, are
@@ -94,8 +94,8 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
   reducer and context, when to move to Redux Toolkit, drafts.
 - [storage-data-contract.md](.claude/context/storage-data-contract.md) — the
   `localStorage` keys, their shapes, the origin rule, the staging prefix.
-- [deployment.md](.claude/context/deployment.md) — GitHub Pages, the move to
-  Vercel, the merge-target rule, cutover, rollback.
+- [deployment.md](.claude/context/deployment.md) — Vercel, previews, the
+  merge-target rule, rollback, and the GitHub Pages era as history.
 - [security-auth.md](.claude/context/security-auth.md) — the personal data rule,
   secrets, Google sign-in through Neon Auth, the allowlist webhook, processors.
 - [backend.md](.claude/context/backend.md) — the one API function (Hono),
@@ -129,9 +129,8 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
   `neon.ts` — the Neon policy, empty on purpose.
 - `docs/plan/` — the plan: the hub, one page per batch, the DEF registry, the
   lessons. `docs/research/` — eleven research reports.
-- `.github/workflows/` — CI (advisory: the `checks` and `tdd-evidence` jobs),
-  the GitHub Pages deploy, and
-  `baselines.yml`, a manual run that renders the Linux pixel baselines.
+- `.github/workflows/` — CI (advisory: the `checks` and `tdd-evidence` jobs)
+  and `baselines.yml`, a manual run that renders the Linux pixel baselines.
 - `shared/` is **not created**: validation is written inside the API entry
   (backend.md, decided 2026-11-15).
 

@@ -4,8 +4,8 @@ A small web app for one teacher. She plans lesson dates for her teaching
 groups, sets prices per group and per month, and copies a payment message to
 send to each group's parents.
 
-It runs at
-**<https://denyslystopadskyy.github.io/lesson-planner/>**.
+It runs at **<https://lesson-planner-lac.vercel.app>**, and her data is in her
+account (Neon Postgres, signed in with Google).
 
 ## What it does
 
@@ -65,7 +65,7 @@ stop it before running the suite after editing `app/`.
 
 ## How it is built
 
-React 19 and TypeScript, built by Vite, deployed to GitHub Pages. `app/src/`
+React 19 and TypeScript, built by Vite, deployed to Vercel with one API function. `app/src/`
 holds the components, a CSS Module beside each one that needs styling, and the
 pure modules that hold all the logic worth reading on its own — `store.ts`,
 `schedule.ts`, `csv.ts`, `backup.ts`, `message.ts`, `storage.ts`, `route.ts`,

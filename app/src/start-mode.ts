@@ -20,7 +20,7 @@
 export type StartMode = "local" | "sign-in" | "loading" | "remote";
 
 export type StartInput = {
-  /** A sign-in server is configured and answered. False on GitHub Pages. */
+  /** A sign-in server is configured and answered. False with no auth URL. */
   authAvailable: boolean;
   signedIn: boolean;
   /** The session request is still on its way. */

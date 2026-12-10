@@ -9,7 +9,8 @@ Decisions about the move from one HTML file to React. Referenced from
 
 The browser ran `index.html` directly until the cutover in plan batch 2a.4.
 React and TypeScript need a build step: something must turn TSX files into plain JavaScript and bundle them into
-static files that GitHub Pages can serve. **Vite is that build tool.** It gives
+static files that a static host can serve (GitHub Pages until 2026-12-10,
+Vercel since). **Vite is that build tool.** It gives
 a fast dev server for local work and a `vite build` command that outputs a
 static `dist/` folder. We chose Vite because Create React App is deprecated,
 because Vite's `base` option solves the sub-path problem of a project Pages
@@ -124,10 +125,10 @@ because it pairs with Vitest for unit tests.
   [5.3](../../docs/plan/p5-03-sign-in-ui-account-route.md). Both decided
   2026-09-09, see
   [RP-10](../../docs/research/rp10-service-evaluation/rp10-service-evaluation.md).
-- **The Vite `base` differs per host** (decided 2026-09-09): `/lesson-planner/`
-  on GitHub Pages, `/` on Vercel from plan Phase 4. Both are passed by the
-  build flag, never set in `vite.config.ts`. Hash routing needs no rewrite rule
-  on either host.
+- **The Vite `base` is `/`** on Vercel, Vite's default. Until GitHub Pages
+  retired on 2026-12-10 (batch 4.4), the Pages build passed
+  `--base=/lesson-planner/` (decided 2026-09-09). Hash routing needs no
+  rewrite rule.
 
 ## Resolved
 

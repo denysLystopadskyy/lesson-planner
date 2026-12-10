@@ -376,8 +376,7 @@ config plan` before every `neon deploy`.** It changes nothing, and it is the
   the other.
 - **The Neon CLI is local tooling only.** It is installed globally on the
   maintainer's machine, never as a project dependency. No file in
-  `.github/workflows/` calls it, `deploy.yml` does not, and the Vercel build
-  does not. A machine without the CLI can still run every `npm run` script here.
+  `.github/workflows/` calls it, and the Vercel build does not. A machine without the CLI can still run every `npm run` script here.
 - **`neon deploy` writes `.env.local`, and it merges rather than replaces.** It
   pulls `DATABASE_URL`, `DATABASE_URL_UNPOOLED` and `NEON_BRANCH` from the
   linked branch; `neon env pull` writes the same three. Both rewrite those three
@@ -435,7 +434,7 @@ config plan` before every `neon deploy`.** It changes nothing, and it is the
   specifier the source did. `api/deployed-entry.test.ts` covers it **in both
   directions** — swapped for `../db/index.ts` it fails, restored it passes.
 - **That platform question is now answered: tracing does not ship it.** It was
-  deliberately asked while the teacher is still on GitHub Pages, so a broken
+  deliberately asked while the teacher was still on GitHub Pages, so a broken
   `/api/health` cost nothing; after the 4.3 cutover it would have been an
   outage. The recorded fallback — move the pool and `pingDb` into
   `api/[...all].ts` — is what shipped, in batch 5.1b.

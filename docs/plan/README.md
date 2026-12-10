@@ -14,12 +14,12 @@ is `39106ad:docs/plan/README.md`.
   [Lessons learned](lessons-learned.md). New pages start from the
   [batch template](batch-template.md).
 
-## Where the project stands (2026-12-09)
+## Where the project stands (2026-12-10)
 
 **The teacher uses the Vercel site, and her data is in Neon.** She moved on
-2026-12-09 (batch [4.3](p4-03-cutover-to-vercel.md)). Phases 1, 2a, 2b, 3, 5,
-T and 6 are closed. Phase 4 closes with [4.4](p4-04-retire-github-pages.md),
-which retires GitHub Pages. Everything still owed is in **Open items** below.
+2026-12-09 (batch [4.3](p4-03-cutover-to-vercel.md)), and GitHub Pages was
+disabled on 2026-12-10 ([4.4](p4-04-retire-github-pages.md)). Every planned
+batch is closed. Everything still owed is in **Open items** below.
 
 ## Phases
 
@@ -29,7 +29,7 @@ which retires GitHub Pages. Everything still owed is in **Open items** below.
 | 2a — React, one big App  | The same app inside one `<App>`, deployed the new way                                     | 2a.1 – 2a.4  | Closed 2026-09-06                      |
 | 2b — Componentization    | Components, styles, icons, visual tests, routing, a state store                           | 2b.1 – 2b.10 | Closed 2026-09-07                      |
 | 3 — Stabilization        | Fix the pinned defects, clean up, verify accessibility                                    | 3.1 – 3.7    | Closed 2026-09-12                      |
-| 4 — Hosting migration    | A Vercel project, one API function, the move, GitHub Pages retired                        | 4.1 – 4.4    | 4.4 open                               |
+| 4 — Hosting migration    | A Vercel project, one API function, the move, GitHub Pages retired                        | 4.1 – 4.4    | Closed 2026-12-10; 2 gate items open   |
 | 5 — Sign-in              | Neon database plumbing, Google sign-in through Neon Auth, the allowlist webhook, a review | 5.0 – 5.10   | Closed 2026-10-17                      |
 | T — Test process (ISTQB) | The test strategy, the batch template, the session setup, a CI check for TDD evidence     | T.1 – T.10   | Closed 2026-12-09 (T.4–T.9 superseded) |
 | 6 — Data in the database | Server-first: the documents API, remote mode, the move of local data, Backup, erasure     | 6.0 – 6.6    | Closed 2026-12-09                      |
@@ -55,6 +55,8 @@ which retires GitHub Pages. Everything still owed is in **Open items** below.
 - **2026-12-09** — the teacher moves and confirms her data (4.3). DEF-035 is
   re-rated high and partly mitigated (DEF-035a). GitHub Pages retires at once
   (4.4). Closed pages are shortened, and T.4–T.9 are superseded (owner).
+- **2026-12-10** — GitHub Pages is disabled and its workflow, the moved banner
+  and the `/moved/` build are deleted (4.4).
 
 ## Open items
 
@@ -171,7 +173,7 @@ in the full hub at `39106ad`.
 | [4.3a](p4-03a-moved-banner.md)                                    | The "moved" banner, built but switched off                      | Merged 2026-09-15, #61          |
 | [4.3b](p4-03b-deployment-probe.md)                                | A probe that names the wall it hits                             | Merged 2026-10-17, #80          |
 | [4.3](p4-03-cutover-to-vercel.md)                                 | Cutover to the new origin                                       | Done 2026-12-09 (her move)      |
-| [4.4](p4-04-retire-github-pages.md)                               | Retire GitHub Pages                                             | Open                            |
+| [4.4](p4-04-retire-github-pages.md)                               | Retire GitHub Pages                                             | Closed 2026-12-10               |
 | [5.0](p5-00-neon-project-link.md)                                 | The Neon project, linked                                        | Merged 2026-09-17, #63          |
 | [5.1](p5-01-neon-database-plumbing.md)                            | Neon project + database plumbing                                | Replaced by 5.1a, 5.1b          |
 | [5.1a](p5-01a-database-plumbing.md)                               | Database plumbing, proven without an account                    | Merged 2026-09-17, #64          |
@@ -216,10 +218,11 @@ in the full hub at `39106ad`.
 - **Phase 3 — met 2026-09-12.** The DEF registry went from 17 open rows to one,
   DEF-027, deferred with a recorded decision. A corrupt seed shows recovery,
   not a dead page. The suite carries no `fixme` pins.
-- **Phase 4 — closes with 4.4.** Met: the live app is the Vercel origin and the
-  teacher confirmed her data there (2026-12-09). Open: the full suite against
-  production (not run), Vercel Support's answer, and GitHub Pages retired
-  (4.4).
+- **Phase 4 — batches closed 2026-12-10; two gate items open.** Met: the live
+  app is the Vercel origin, the teacher confirmed her data there (2026-12-09),
+  and GitHub Pages is retired (disabled 2026-12-10, 4.4). Open: the full suite
+  against production (not run) and Vercel Support's answer. Both are in Open
+  items.
 - **Phase 5 — met 2026-09-17.** Sign-in works on production through Neon Auth;
   an address not on the allowlist is refused by the webhook, observed end to
   end; the 5.4 checklist has a result per row.

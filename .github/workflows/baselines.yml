@@ -5,7 +5,7 @@
 # and one font inventory, so a baseline can only be made in the environment that
 # reads it back. The development machine is macOS and has no container runtime,
 # so this workflow is that environment: the same pinned Playwright image the
-# suite is verified in by `checks` in ci.yml and `verify` in deploy.yml.
+# suite is verified in by `checks` in ci.yml.
 #
 # HOW TO USE IT. Push the branch that changes the UI, then run the loop in
 # .claude/context/testing.md — dispatch this workflow against the branch,
@@ -79,7 +79,7 @@ jobs:
           if [ "$want" != "$PW_IMAGE_TAG" ]; then
             echo "::error::package.json wants $want, this job runs $PW_IMAGE_TAG."
             echo "Re-pin the container digest in .github/workflows/baselines.yml,"
-            echo "ci.yml and deploy.yml — see .claude/context/testing.md."
+            echo "and ci.yml — see .claude/context/testing.md."
             exit 1
           fi
           echo "$PW_IMAGE_TAG matches package.json"
