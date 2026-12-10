@@ -74,8 +74,10 @@ files `package.json`, `package-lock.json`, `vercel.json`, `.vercelignore`,
 - [x] Seed faults and record them.
 - [x] Records: DEF-035 in def-registry.md and security-auth.md; the rule in
       deployment.md.
-- [ ] After the merge, on the next docs-only pull request: Vercel shows the
-      preview build as ignored, and the Neon branch list does not grow.
+- [x] After the merge, on the next docs-only pull request (#99): Vercel shows
+      the preview build as ignored. **The Neon branch list still grew** (see
+      Results).
+- [x] Merged in #98 (`3959e61`) on 2026-12-09; CI green (5 of 5 checks).
 - [ ] After the merge: the owner decides whether to delete this pull
       request's preview Neon branch, which holds a copy of production.
 
@@ -103,10 +105,10 @@ stub with the three exported signatures and no behaviour.
 
 ## Exit criteria
 
-- [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
-      `check:pii`, `test:unit`, `test:e2e` exit 0 in CI.
-- [x] Coverage: C1 23 / 23, C2 7 / 7, C3 5 / 5. C4 is open until the next
-      docs-only pull request.
+- [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
+      `check:pii`, `test:unit`, `test:e2e` exit 0 in CI (#98, 2026-12-09).
+- [x] Coverage: C1 23 / 23, C2 7 / 7, C3 5 / 5. C4 fails in part
+      (Results).
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
 - [ ] Counts: `test:unit` and `test:e2e` from the CI run.
@@ -138,9 +140,14 @@ type-checked by `typecheck:api`.
 - **Limit.** A pull request that changes the app still gets a preview, and that
   preview's Neon branch still copies production. Only the full DEF-035 fix
   closes that. It is open and rated high.
-- **Not yet observed:** whether the Neon integration creates the branch before
-  the Ignored Build Step runs. If a docs-only pull request still adds a Neon
-  branch, this mitigation does not work and the owner decides the next step.
+- **C4, observed on 2026-12-09 on #99 (docs only): half works.** Vercel
+  cancelled the build ("Canceled by Ignored Build Step"), so no preview
+  deployment serves her data. But the Neon integration created the branch
+  `preview/claude/post-migration-records` from production at 22:56:28 UTC,
+  **before** the Ignored Build Step ran. So a docs-only pull request still
+  makes a copy of her data in Neon; it is reachable only with the project's
+  own credentials, not through a public preview URL. The owner decides the
+  next step (raised 2026-12-09).
 
 ## Merge order and dependencies
 

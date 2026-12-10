@@ -299,10 +299,16 @@ The results, by what they change in this record:
   and its API accepts her production token. **Re-assessed on 2026-12-09
   (owner): high.** She moved on 2026-12-09 and production holds her data.
   **Partial mitigation, decided 2026-12-09:** a pull request that cannot change
-  the deployment builds no preview, so it makes no Neon branch
+  the deployment builds no preview, so no preview deployment serves her data
   ([DEF-035a](../../docs/plan/def-035-skip-docs-previews.md); the rule is in
   deployment.md). A pull request that changes the app still gets a preview
-  with a copy of her data; only the fix closes that.
+  with a copy of her data; only the fix closes that. **Observed on 2026-12-09
+  (#99):** the Neon integration creates the preview branch, with a copy of her
+  rows, before the Ignored Build Step runs. So every pull request, docs only
+  included, still makes a Neon branch with her data in it. **Decided on
+  2026-12-10 (owner, in chat): accept this, and delete each preview Neon branch
+  after its pull request merges.** Previews stay as they are; the copy of her
+  data lives only while the pull request is open. The fix itself stays `TBD`.
 
 ## Decided on 2026-12-08 — the findings of batch 6.6
 

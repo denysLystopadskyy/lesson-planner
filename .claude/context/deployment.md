@@ -117,7 +117,14 @@ Owner decision, in chat, 2026-12-09.
 - **Why:** every preview gets a Neon branch, a Neon branch copies production,
   and production holds the teacher's data since 2026-12-09 (DEF-035, in
   [security-auth.md](security-auth.md)). This is a partial mitigation. A pull
-  request that changes the app still gets a preview with a copy of her data.
+  request that changes the app still gets a preview with a copy of her data,
+  and the Neon integration makes the branch even for a skipped build (observed
+  on #99, 2026-12-09).
+- **After every merge, delete the pull request's preview Neon branch**
+  (`preview/<git branch>`), because it holds a copy of her data (owner,
+  2026-12-10). Use the Neon MCP server (`delete_branch`, with the owner's yes in the chat,
+  as for every MCP write) or the Neon console. Check that the branch list
+  holds only `production` and branches of open pull requests.
 
 ## Decided on 2026-11-15 — merging and the move, rewritten for server-first (batch 6.0)
 
@@ -287,15 +294,17 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
 
 ## TBD (owner decisions, all Phase 4)
 
+**Closed on 2026-12-09:** the custom domain is **no** (owner, 2026-09-15, see
+above), and there is **no transition window**: the teacher moved on 2026-12-09
+and the owner chose to retire GitHub Pages at once (in chat, 2026-12-09).
+
 Each open item names its owner and the date it was raised (batch 6.6 rule,
-2026-12-08). All five were raised on 2026-09-09. The owner of each is the owner.
+2026-12-08). The three left were raised on 2026-09-09. The owner of each is the
+owner.
 
 - Vercel Support's answer on the Hobby plan — batch 4.1. Date and answer here.
   Needed by: the close of Phase 4.
-- Custom domain: yes or no; if yes, which — batch 4.3. Needed by: before 4.3.
-  A custom domain would also let a wildcard trusted origin work
-  ([security-auth.md](security-auth.md), 6.6 finding D3).
 - The CI-gate choice: required status check, or CLI deploy from Actions — batch
-  4.3. Needed by: 4.3.
-- Transition window end date — batch 4.3. Needed by: 4.3.
+  4.3. Needed by: 4.3; **still open after 4.3 closed on 2026-12-09.** Once 4.4
+  deletes `deploy.yml`, nothing stops a red suite from deploying to her.
 - Pages retirement: redirect page or disabled — batch 4.4. Needed by: 4.4.

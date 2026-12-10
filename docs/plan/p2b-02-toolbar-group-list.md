@@ -2,83 +2,48 @@
 
 Phase 2b · [Plan home](README.md) · Prev: [2b.1](p2b-01-logic-modules-adrs.md) · Next: [2b.3](p2b-03-group-modal.md)
 
+**Merged** on 2026-09-07 in #32 (`cfa6922`). Shortened on 2026-12-09; the
+full page is `39106ad:docs/plan/p2b-02-toolbar-group-list.md`.
+
 ## Goal
 
-Split the toolbar and the group grid out of the one big App component.
+The toolbar and the group grid are their own components, and a group card can
+be reached and opened with the keyboard.
 
-## Inherited constraint
+## What landed
 
-The header is a `<header>` holding an `<h1>` and a `.toolbar`, laid out by four
-rules at the foot of `app/src/styles.css` (batch
-[2a.3f](p2a-03f-layout-fix-visual-checks.md)). Keep that shape: the legacy page
-put the buttons inside the heading, which made the heading's accessible name the
-title plus every button label (DEF-019). `visual-layout.spec.ts` asserts the
-banner landmark, so a regression fails.
+- `Toolbar`, `GroupList` and `GroupCard` components. The header keeps the shape
+  from [2a.3f](p2a-03f-layout-fix-visual-checks.md): a `<header>` with an
+  `<h1>` and a `.toolbar`, so the heading's name does not include the button
+  labels (DEF-019).
+- The card is still a `<div>` with its three dataset hooks. The group name
+  inside its `<h2>` is now a real `<button>`, so the browser gives Tab, Enter
+  and Space.
+- `all: unset` on that button, so the global `button` rule does not draw a box
+  around each group name.
+- `group-card-keyboard.spec.ts`: tab order, Enter, Space without scrolling, the
+  focus ring on the focused card only, a click in the card's corner, and the
+  `#groupList` accessibility snapshot.
+- No screenshot baseline changed. All seven still match.
 
-## Tasks
+## Decisions
 
-- [x] `Toolbar` and `GroupList`/`GroupCard` components; semantic buttons;
-      cards become focusable, keyboard-activatable elements.
-- [x] Keep the frozen testids; aria snapshot for the group list.
+- The card shape is a `<button>` inside the existing `<h2>`, not
+  `role="button"` and not a card-wide button. Reasons in
+  [react-migration.md](../../.claude/context/react-migration.md).
+- No list semantics. `role="list"` on `#groupList` would change the frozen body
+  snapshot, and the grid is a set of headed regions. Left for 2b.4 or later.
+- No CSS (Cascading Style Sheets) Modules yet: ADR (architecture decision
+  record) [1](p2b-01-logic-modules-adrs.md) gives that to
+  [2b.7](p2b-07-styles-extraction.md).
 
-## What the card became, and what it did not
+## Defects and lessons
 
-A card was a `<div>` with an `onClick`: fine with a pointer, unreachable without
-one. Three shapes were considered.
+- DEF-023 found here: an open dialog neither takes focus nor keeps it. Pinned
+  with a `fixme` in `group-card-keyboard.spec.ts`, fixed in
+  [2b.3](p2b-03-group-modal.md).
+- No lesson cites this batch.
 
-| Shape                                       | Rejected because                                                                                                                                                  |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `role="button" tabindex="0"` on the card    | the heading is re-parented under a button node, and a `<div>` with a keydown handler has to re-implement Enter and Space, including stopping Space from scrolling |
-| A `<button>` wrapping the whole card        | a `<button>` may contain phrasing content only, and an `<h2>` is not phrasing — it is invalid HTML, whatever the browsers tolerate                                |
-| **A `<button>` inside the existing `<h2>`** | chosen                                                                                                                                                            |
+## TDD log
 
-So the card is still a `<div>` carrying all three dataset hooks on one node —
-`planner.groupCard()` locates `[data-group-name]` and the storage contract
-asserts `data-currency` on the same element — and the group name inside the
-`<h2>` is now a real button. The platform supplies Tab, Enter and Space; the
-heading keeps its own node in the accessibility tree, so a teacher skimming the
-page still hears a list of level-2 headings.
-
-Four CSS rules make that work, and each one earns its place — the reasons are at
-the site in `app/src/styles.css`. The one worth repeating here: `all: unset` on
-the nested button, because the sheet's element-level `button` rule would
-otherwise draw a bordered box around every group name.
-
-**No screenshot baseline moved.** All seven still match, which is the strongest
-evidence the reset is complete. That was the goal: a keyboard fix nobody can see.
-
-## Two things this batch deliberately did not do
-
-- **No list semantics.** `role="list"` on `#groupList` is the obvious next step
-  and it changes the frozen body snapshot in `visual-layout.spec.ts`. It is also
-  arguable on the merits — the grid is a set of headed regions, not a list of
-  short items. Left for [2b.4](p2b-04-calendar-editor.md) or later, deliberately.
-- **No CSS Modules.** [ADR 1](p2b-01-logic-modules-adrs.md) assigns that to
-  [2b.7](p2b-07-styles-extraction.md), and starting here would hash
-  `.group-card`, which `group-regressions.spec.ts` uses as a locator.
-
-## A defect found by the keyboard spec
-
-**DEF-023** — an open dialog neither takes focus nor keeps it. Opening a group
-from the keyboard leaves focus on the card behind the overlay; three tabs walk
-the dialog's controls and the fourth leaves for the toolbar, while
-`aria-modal="true"` tells a screen reader everything behind is unavailable.
-Pinned here, fixed in [2b.3](p2b-03-group-modal.md), which owns the dialog.
-
-Worth recording what was **not** found: focus does return to the card when the
-dialog closes. Not because anything returns it — because nothing ever took it
-away.
-
-## Acceptance criteria
-
-- [x] Full e2e suite exit 0; testid-contract spec exit 0.
-- [x] Group cards reachable and activatable with the keyboard, in
-      `group-card-keyboard.spec.ts`: tab order, Enter, Space without scrolling,
-      the focus ring on the focused card and not its neighbour, a click in the
-      card's corner still opening the group, and the `#groupList` accessibility
-      snapshot.
-- [x] No screenshot baseline changed.
-
-## Merge order and dependencies
-
-Depends on 2b.1. Deployable: yes.
+**Not recorded** (the batch is older than the TDD rule of batch T.3).

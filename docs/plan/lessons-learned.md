@@ -11,7 +11,8 @@ is a guess.
 
 Sources: the amendment sections of
 [1.1](p1-01-toolchain-bootstrap.md), [1.2](p1-02-land-test-hooks.md) and
-[1.3](p1-03-scaffold-core.md), plus the
+[1.3](p1-03-scaffold-core.md) (in the full pages at `39106ad`; the short pages
+keep them as bullets), plus the
 [DEF registry](def-registry.md) and the context files those batches changed.
 
 ## Promoted to a rule

@@ -2,57 +2,42 @@
 
 Phase 4 · [Plan home](README.md) · Prev: [4.2b](p4-02b-vercel-export-shape.md) · Next: [4.3](p4-03-cutover-to-vercel.md)
 
+**Merged** on 2026-09-15 in #60 (`d8643af`). Shortened on 2026-12-09; the full
+page is `39106ad:docs/plan/p4-02c-one-function.md`.
+
 ## Goal
 
-The deployment carries the function it is supposed to carry, and nothing else.
+The deployment carries the one function it is supposed to carry, and nothing
+else.
 
-## What happened
+## What landed
 
-Batch [4.2](p4-02-api-skeleton-local-server.md) records a function budget of
-**1 of 12**. The deployment reported **4**:
+- The deployment reported 4 functions against a budget of 1 of 12:
+  `/api/health.test`, `/api/deployed-entry.test` and `/api/vitest.config` were
+  deployed too (each answered 500; `/api/nope` answered 404). Found by reading
+  `lambdaRuntimeStats` (`{"nodejs":4}`), not the dashboard.
+- `.vercelignore` keeps `api/*.test.ts` and `api/vitest.config.ts` off the
+  deployment.
+- `api/one-function.test.ts` fails if a file under `api/` is neither the entry
+  nor ignored. Its matcher throws on a pattern it does not understand, so it
+  cannot fail open.
+- 339 unit tests and 183 end-to-end tests green.
 
-| path                       | result | meaning                          |
-| -------------------------- | ------ | -------------------------------- |
-| `/api/health`              | 200    | the intended function            |
-| `/api/health.test`         | 500    | a deployed function              |
-| `/api/deployed-entry.test` | 500    | a deployed function              |
-| `/api/vitest.config`       | 500    | a deployed function              |
-| `/api/nope`                | 404    | what a _non_-function looks like |
+## Decisions
 
-`api/` is Vercel's routing table, not a source folder: every `.ts` file in it
-becomes a function at its own public path. Co-locating tests beside the code is
-this repository's habit everywhere else, and it is exactly wrong here.
+- `api/` is Vercel's routing table, not a source folder:
+  [backend.md](../../.claude/context/backend.md).
 
-Nothing leaked. The three extra functions crashed on import, because `vitest` is
-not a production dependency. That is luck rather than design —
-`deployed-entry.test.ts` spawns a compiler, and no test file should be one
-request away from the internet.
+## Defects and lessons
 
-It was found by reading `lambdaRuntimeStats` on the deployment
-(`{"nodejs":4}`), not by anything failing. The dashboard had been checked and
-the count reported as one.
+- [Lesson 28](lessons-learned.md): test files went to production with `api/`.
 
-## Tasks
+## TDD log
 
-- [x] `.vercelignore` keeps `api/*.test.ts` and `api/vitest.config.ts` off the
-      deployment.
-- [x] `api/one-function.test.ts` fails if a file under `api/` is neither the
-      entry nor ignored, so the next one has to be classified on purpose. Its
-      pattern matcher throws on a pattern shape it does not understand rather
-      than treating it as "no match" — a matcher that fails open would report
-      success for a file it never examined.
-- [x] Record the rule in [backend.md](../../.claude/context/backend.md) and as
-      [lesson 28](lessons-learned.md).
+**Not recorded** (the batch is older than the TDD rule of batch T.3).
 
-## Acceptance criteria
+## Open after the merge
 
-- [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api` and
-      `check:pii` clean; `test:unit` **339**, `test:e2e` **183**.
-- [x] The guard fails when a test file is not ignored, verified.
-- [ ] The deployment reports **1** function, and `/api/health.test` returns 404.
-      Checked after merge, from the deployment itself rather than the dashboard.
-
-## Merge order and dependencies
-
-Depends on 4.2b. Deployable: yes — GitHub Pages does not read `api/`, and this
-removes routes rather than adding any.
+- **The check after the merge is not recorded:** the deployment reports 1
+  function, and `/api/health.test` returns 404, read from the deployment
+  itself. The box was never ticked. Maintainer.

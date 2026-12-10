@@ -2,70 +2,45 @@
 
 Phase 2b · [Plan home](README.md) · Prev: [2b.5](p2b-05-template-review-modals.md) · Next: [2b.7](p2b-07-styles-extraction.md)
 
-## Note from 2b.8, which ran early
-
-This batch was recorded as blocking [2b.8](p2b-08-visual-regression.md), because
-pixel baselines want deterministic icons. 2b.8 ran first: pinning the container
-image by digest fixes the emoji rendering well enough to compare against, so the
-block did not hold. What remains true is that **this batch invalidates the seven
-baselines** — replacing the emoji changes every screen. Regenerate them here,
-through the loop in [testing.md](../../.claude/context/testing.md), and review
-the diff as part of the icon change rather than after it.
+**Merged** on 2026-09-07 in #36 (`63dba10`). Shortened on 2026-12-09; the
+full page is `39106ad:docs/plan/p2b-06-svg-icons.md`.
 
 ## Goal
 
-Remove OS-rendered emoji so every machine draws the same pixels — this
-unblocks visual regression testing (user decision, 2026-08-20).
+The emoji are gone, so every machine draws the same icons. The month arrows
+got accessible names.
 
-## Tasks
+## What landed
 
-- [x] Inline SVG icon components (per ADR 2 in
-      [2b.1](p2b-01-logic-modules-adrs.md)) replace: calendar, receipt,
-      pencil, clipboard, and the arrow glyphs.
-- [x] Every icon-only button gets an accessible name.
-- [x] No external requests; SVGs inline in the bundle.
+- `app/src/icons.tsx`: SVG (Scalable Vector Graphics) icons drawn in this
+  repository for the calendar, receipt, pencil, clipboard and arrow glyphs. No
+  licence to record. They were redrawn with fewer, heavier shapes after the
+  rendered screenshot showed them unreadable at 16 px. The title icon is 1.1em
+  with an 8px gap.
+- `#prevMonthBtn` and `#nextMonthBtn` carry `aria-label="Previous month"` and
+  `"Next month"`. Before, a screen reader read the glyph's name.
+- The emoji were part of five accessible names, so five specs changed:
+  `smoke.spec.ts`, `group-card-keyboard.spec.ts`, `visual-layout.spec.ts`,
+  `group-management.spec.ts` and `schedule-editing.spec.ts`.
+- All fourteen baselines regenerated — seven macOS locally, seven Linux through
+  `baselines.yml` — and reviewed before the commit. Only the text font still
+  differs between the two platforms.
+- A `grep` for the emoji code points over `app/src` returns nothing.
 
-## Drawn for 16 pixels, not for a design tool
+## Decisions
 
-The paths are drawn in `app/src/icons.tsx` rather than lifted from a set, so
-there is no licence to record and nothing to attribute.
+- The icon shape is ADR (architecture decision record) 2 in
+  [2b.1](p2b-01-logic-modules-adrs.md). Removing the emoji was a user decision
+  of 2026-08-20, recorded in
+  [react-migration.md](../../.claude/context/react-migration.md).
+- [2b.8](p2b-08-visual-regression.md) ran first. A pinned container image made
+  the emoji stable, so this batch no longer blocked it.
 
-The first drawings were wrong and a test could not have said so. At 1em — 16px
-in a button — the calendar's ruled inner grid turned to mush and the receipt's
-three text lines merged. The **rendered screenshot** showed it, which is the
-argument for the review step in the baseline loop: `baselines.yml` uploads
-rather than commits precisely so a person looks at the picture. Redrawn with
-fewer, heavier shapes.
+## Defects and lessons
 
-The title mark also needed a size of its own. Beside 22px bold type a flat 1em
-icon reads as a small grey box, so it is 1.1em with an 8px gap.
+- None found.
+- Named in lesson 6 of [lessons-learned.md](lessons-learned.md).
 
-## The month arrows had no name at all
+## TDD log
 
-`#prevMonthBtn` and `#nextMonthBtn` were labelled by their glyphs, so a screen
-reader announced "button, black left-pointing triangle". They carry
-`aria-label="Previous month"` and `"Next month"` now. That is a real fix this
-batch happened to reach rather than a cosmetic swap.
-
-## What it cost elsewhere
-
-The emoji were part of five accessible names, so five specs changed: the
-toolbar's exhaustive button list in `smoke.spec.ts`, the tab-order list in
-`group-card-keyboard.spec.ts`, the header snapshot and two others in
-`visual-layout.spec.ts`, the pencil in `group-management.spec.ts`, and the
-arrows in `schedule-editing.spec.ts`.
-
-**All fourteen baselines regenerated** — seven macOS locally, seven Linux
-through `baselines.yml` — and reviewed before committing. The two platforms now
-draw the _same icons_; only the text font still differs between them, which is
-what this batch set out to achieve.
-
-## Acceptance criteria
-
-- `grep` for the emoji code points over `app/src` returns nothing.
-- Full e2e suite exit 0; aria snapshots updated where names changed.
-
-## Merge order and dependencies
-
-Depends on 2b.5. Blocks 2b.8 (visual baselines need stable icons).
-Deployable: yes.
+**Not recorded** (the batch is older than the TDD rule of batch T.3).

@@ -1,5 +1,10 @@
 # Phase 6, server-first: her data moves from localStorage to Neon
 
+> **Done.** This plan was carried out as batches 6.0 to 6.6 (#88 to #97,
+> merged 2026-11-16 to 2026-12-08), and the teacher moved on 2026-12-09. The
+> boxes below were never ticked; the batch pages are the record. Kept as
+> history on 2026-12-09.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans (native, chosen below). Steps use `- [ ]`. Every code task: superpowers:test-driven-development, `Red:` commit then `Green:` commit, SHAs + failure message in the batch page's TDD log (CLAUDE.md; testing.md §1.5).
 
 **Goal:** When the teacher is signed in with Google, Neon Postgres is the only store of her planner. Data found in the browser's localStorage is uploaded once, read back, compared, and only then removed. A CSV download and the JSON backup file are her local copies, both under one **Backup** menu.
