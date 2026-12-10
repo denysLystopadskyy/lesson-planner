@@ -64,9 +64,9 @@ The phases, the merge order and every batch page are in the
 - **Every merge to `main` deploys** to the teacher, and `main` has **no branch
   protection**, so a red suite can merge. Merge only on green CI.
 - **Every planned batch is closed.** The teacher moved on 2026-12-09 (batch
-  4.3), and GitHub Pages was retired on 2026-12-10 (batch 4.4). Two Phase 4
-  gate items are still open (the hub says which).
-  What is still owed is one list: the hub's **Open items**.
+  4.3), and GitHub Pages was retired on 2026-12-10 (batch 4.4). Phases 1 to 6
+  are closed. What is still owed is one list: the hub's **Open items**, also
+  tracked as GitHub issues #101 to #106.
 - **Closed batch pages are short** (owner, 2026-12-09). Each names the commit
   that holds its full text. T.4 to T.9, the rewrites to the template, are
   superseded.

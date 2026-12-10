@@ -46,8 +46,7 @@ stayed the live site, and the teacher noticed nothing.
 
 ## Open after the merge
 
-- **Vercel Support's answer** on the Hobby plan. The "question sent" row has no
-  date, and the answer is blank. Owner.
-- **The full suite against production, once**, with `--workers=1` on an idle
-  machine (lesson 29). Listed under [4.3](p4-03-cutover-to-vercel.md). Owner or
-  maintainer.
+- **Closed on 2026-12-10 (owner):** the Hobby plan is accepted without Vercel
+  Support's answer, and the full suite against production is replaced by a
+  smoke check. Both are recorded in
+  [deployment.md](../../.claude/context/deployment.md).

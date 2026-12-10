@@ -47,7 +47,7 @@ All Data` left the `.pre-import.*` copies).
 | CI gate choice                      | —          | **Still `TBD`** (deployment.md). Listed in the hub's Open items.                                      |
 | Her first real sign-in (5.4 row 17) | 2026-12-09 | Pass: sign-out invalidates the session (owner, in chat).                                              |
 | Teacher migrated; data confirmed    | 2026-12-09 | Pass: she confirmed her data in her account (owner, in chat).                                         |
-| Suite green against production      | —          | **Not run.**                                                                                          |
+| Suite green against production      | 2026-12-10 | **Replaced** by a production smoke check (owner): pass, commit `14d8198`, see deployment.md.          |
 | Window end date                     | 2026-12-09 | **No window.** The owner chose to retire Pages at once (in chat, 2026-12-09).                         |
 
 ## The teacher's steps — as sent
@@ -87,9 +87,8 @@ teacher's action.
 ## Open after the merge
 
 - The CI gate: make the `checks` job a required status check for `main`, or
-  deploy from Actions (owner; `TBD` in deployment.md). After 4.4 deletes
-  `deploy.yml`, nothing stops a red suite from deploying.
-- The full suite against production, once, with `--workers=1` (maintainer).
+  deploy from Actions (owner; `TBD` in deployment.md; issue #101). After 4.4
+  deletes `deploy.yml`, nothing stops a red suite from deploying.
 - The R4 and R8 production checks named on [6.2](p6-02-remote-store.md) and
   [6.3](p6-03-move-local-data.md), unless those pages record them as done.
 
