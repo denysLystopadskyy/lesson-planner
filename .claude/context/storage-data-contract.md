@@ -17,8 +17,9 @@ are marked **Superseded on 2026-11-15** and kept for the history.
 - **Server-first replaces local-first when the teacher is signed in.** Neon
   Postgres is then the only store of her planner. The app has three start
   modes:
-  - **No auth URL** (the GitHub Pages build has no `VITE_NEON_AUTH_URL`): local
-    mode, exactly as before. Nothing about the three keys changes.
+  - **No auth URL** (a build without `VITE_NEON_AUTH_URL`; the GitHub Pages
+    build was one until it retired on 2026-12-10): local mode, exactly as
+    before. Nothing about the three keys changes.
   - **Sign-in is available and she is signed out, and this browser holds
     planner data:** local mode, as today, until she signs in and the move runs.
   - **Sign-in is available and she is signed out, and this browser holds no
@@ -72,9 +73,10 @@ body, schema_version, updated_at)` with `key` in `data | settings | template`,
   **Backup** menu (batch 6.4). In remote mode, an import replaces the planner in
   the account after a confirmation, and Undo keeps the previous state in memory
   for the session only.
-- **The old origin keeps its copy as the rollback until batch 4.4.** At the end
-  of the window, 4.4 adds "Remove my data from this old site" to the moved
-  banner.
+- **The old origin kept its copy as the rollback until batch 4.4.** GitHub
+  Pages was disabled on 2026-12-10. The planned "Remove my data from this old
+  site" button was dropped (owner, 2026-12-09): it could only run on the old
+  site. Her old copy stays in her own browser under the `github.io` origin.
 
 ## Built in batch 6.1 (2026-11-16) — what the server accepts as a body
 
@@ -285,7 +287,7 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md). Code: `app/src/migration.
   and the settings key may hold a default currency she chose.
 - **The sign-in screen** is shown when she is signed out, sign-in is available
   and this browser holds no planner data. Signed out with data: local mode, as
-  before. The GitHub Pages build has no auth URL and never reaches any of this.
+  before. A build with no auth URL never reaches any of this.
 - **Remote-mode import and undo:** the confirmation says "This replaces the
   planner in your account". The undo keeps the previous planner **in memory**
   for the page's life, and works on an empty planner (DEF-029). No
@@ -334,12 +336,14 @@ for a value that failed to parse.
 
 ## Rules
 
-- **Origin rule (rewritten 2026-09-09).** `localStorage` belongs to one origin,
-  today `https://denyslystopadskyy.github.io`. The origin may change **only**
+- **Origin rule (rewritten 2026-09-09; origin updated 2026-12-10).**
+  `localStorage` belongs to one origin, today
+  `https://lesson-planner-lac.vercel.app` (until 2026-12-09 it was
+  `https://denyslystopadskyy.github.io`). The origin may change **only**
   through a rehearsed export/import migration — RP-07 §6 Procedure B with the
   batch 3.3 export — and never as part of a rollback. Plan batch
-  [4.3](../../docs/plan/p4-03-cutover-to-vercel.md) is the one planned change;
-  after it the origin is the Vercel production URL or the custom domain. The
+  [4.3](../../docs/plan/p4-03-cutover-to-vercel.md) was that change, done on
+  2026-12-09 into her account. The
   three key names never change with the origin.
 - **Byte compatibility.** The React app must read data written by the legacy
   app, and write data the legacy app could read, until the legacy file is

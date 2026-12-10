@@ -4,12 +4,11 @@
 # ADVISORY UNTIL MADE REQUIRED. A red run here does not block a merge yet.
 # Making it a required status check is a repository Settings change that only
 # the owner can do: Settings -> Branches -> add a rule for `main` -> Require
-# status checks to pass -> select "checks". Same class of owner-only action as
-# the Pages publishing-source switch in plan batch 2a.2.
+# status checks to pass -> select "checks".
 #
-# This workflow does not deploy. Publishing is still branch-based from `main`
-# (see .claude/context/deployment.md); batch 2a.2 introduces the deploy
-# workflow separately.
+# This workflow does not deploy. Vercel deploys every push to `main`, and
+# nothing waits for this workflow (see .claude/context/deployment.md). The
+# GitHub Pages deploy workflow was deleted in plan batch 4.4.
 name: CI
 
 on:
@@ -57,7 +56,7 @@ jobs:
           want="v$(node -p "require('@playwright/test/package.json').version")-noble"
           if [ "$want" != "$PW_IMAGE_TAG" ]; then
             echo "::error::package.json wants $want, this job runs $PW_IMAGE_TAG."
-            echo "Re-pin the container digest in ci.yml, deploy.yml and baselines.yml."
+            echo "Re-pin the container digest in ci.yml and baselines.yml."
             exit 1
           fi
 
@@ -75,8 +74,8 @@ jobs:
       # The root tsconfig includes only `e2e/**` and `playwright.config.ts`, so
       # the step above never looks at `app/src` — where nearly every change
       # lands. Until this was added, a type error in the app could not turn a PR
-      # red, and `deploy.yml` was the only thing that would have caught it,
-      # after merge. Written in plan batch 3.5 and pushed here once the token
+      # red, and only the Pages deploy workflow (deleted in batch 4.4) would
+      # have caught it, after merge. Written in plan batch 3.5 and pushed here once the token
       # had `workflow` scope.
       - run: npm run typecheck:app
         if: "!cancelled()"

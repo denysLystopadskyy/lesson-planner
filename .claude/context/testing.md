@@ -782,8 +782,9 @@ The first rules here were decided on 2026-09-09 for Phases 4–6.
     "use the account" and no dialog opens.
   - **A spec about the local contract keeps a seeded `localStorage`** and stays
     signed out: `storage-contract`, `storage-guards`, `backup-round-trip`, the
-    CSV specs and `moved-banner`. Local data means local mode, as on GitHub
-    Pages.
+    CSV specs (`moved-banner` was deleted in 4.4). Local data means local
+    mode, which still runs on Vercel for a signed-out browser that holds data
+    (start rule R4).
   - **A signed-in spec that seeds `plannerState` with groups meets the move
     dialog.** That is the move's own territory (`move-local-data.spec.ts`). A
     spec that is about something else seeds the account and an empty browser.

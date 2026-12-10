@@ -100,8 +100,8 @@ negativeTotal.describe("Default price — boundary value analysis", () => {
 });
 
 /**
- * The same boundaries in **local mode**, which is what GitHub Pages runs until
- * it retires in batch 4.4 (batch 6.3, review M10). The cases above run signed
+ * The same boundaries in **local mode**, which still runs on Vercel for a
+ * signed-out browser that holds data (start rule R4; batch 6.3, review M10). The cases above run signed
  * in, because a browser with no groups and no template shows the sign-in
  * screen. A stored template is data in the browser, so these stay in local
  * mode and read `localStorage`.

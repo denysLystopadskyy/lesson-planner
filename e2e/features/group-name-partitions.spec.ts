@@ -117,8 +117,8 @@ duplicateName.describe("Group name — equivalence partitioning", () => {
 });
 
 /**
- * The same two partitions in **local mode**, which is what GitHub Pages runs
- * until it retires in batch 4.4 (batch 6.3, review M10). The cases above run
+ * The same two partitions in **local mode**, which still runs on Vercel for a
+ * signed-out browser that holds data (start rule R4; batch 6.3, review M10). The cases above run
  * signed in because a browser with no groups and no template shows the sign-in
  * screen; these keep the partitions covered against `localStorage`. A stored
  * template is data in the browser, so the page stays in local mode, and it

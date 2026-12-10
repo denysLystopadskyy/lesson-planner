@@ -33,7 +33,7 @@ import {
  *
  * **Before she is signed in** (`startMode`, a decision table):
  *
- * - **No auth URL** (the GitHub Pages build), or an auth server that cannot
+ * - **No auth URL** (a local development build), or an auth server that cannot
  *   answer: local mode at once, exactly as before.
  * - **The session is still being read:** "Loading your planner…". Painting
  *   the local planner first would show a signed-in teacher a planner that is

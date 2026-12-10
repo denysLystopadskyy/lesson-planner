@@ -9,7 +9,7 @@
     "db"
   ],
   "scripts": {
-    "serve": "VITE_NEON_AUTH_URL=http://localhost:4173/__neon-auth npm run build:app && npm run build:app:moved && node scripts/serve.mjs",
+    "serve": "VITE_NEON_AUTH_URL=http://localhost:4173/__neon-auth npm run build:app && node scripts/serve.mjs",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -23,7 +23,6 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "build:app": "vite build --config app/vite.config.ts",
-    "build:app:moved": "VITE_MOVED_TO=https://moved.example.test/planner vite build --config app/vite.config.ts --base=/moved/ --outDir dist/moved --emptyOutDir false",
     "dev:app": "vite --config app/vite.config.ts",
     "preview:app": "vite preview --config app/vite.config.ts",
     "typecheck:app": "tsc --noEmit -p app/tsconfig.json",

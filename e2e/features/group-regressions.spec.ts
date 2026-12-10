@@ -215,8 +215,8 @@ hookSubset.describe("Ported groups", () => {
 });
 
 /**
- * The markup-name case in **local mode**, which GitHub Pages runs until batch
- * 4.4 (batch 6.3, review M10). The case above runs signed in because an empty
+ * The markup-name case in **local mode**, which still runs on Vercel for a
+ * signed-out browser that holds data (start rule R4; batch 6.3, review M10). The case above runs signed in because an empty
  * browser shows the sign-in screen; a stored template is data in the browser,
  * so this one stays local and reads `localStorage`.
  */

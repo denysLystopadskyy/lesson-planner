@@ -15,9 +15,9 @@ import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
  * the transitions are a click, the Back button, the Forward button and a
  * reload.
  *
- * The routes are in the **hash** because this is a project GitHub Pages site
- * with no server to rewrite paths — `/lesson-planner/group/0` would be a 404 on
- * refresh, and a shared link would be dead.
+ * The routes are in the **hash**: chosen for the GitHub Pages site, which had
+ * no server to rewrite paths, and kept after Pages retired (batch 4.4) so her
+ * bookmarks keep working.
  */
 
 const twoGroups = () =>

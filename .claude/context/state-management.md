@@ -108,8 +108,8 @@ describe the older local-first design. Each is marked **Superseded on
   in batch 6.2" below).
 - **The sign-in state is still not in the store.** The store learns only
   whether to run in remote mode.
-- **The signed-out app with local data, and the GitHub Pages build, are
-  unchanged.**
+- **The signed-out app with local data is unchanged.** (So was the GitHub
+  Pages build, until it retired on 2026-12-10.)
 
 ## Built in batch 6.2 (2026-11-16) — the remote store as it runs
 

@@ -1,10 +1,10 @@
 /**
  * The hash routes, as pure functions.
  *
- * Hash routing and not the History API, for one reason: this is a project
- * GitHub Pages site with no server to rewrite paths, so `/lesson-planner/group/0`
- * would be a 404 on a refresh and a shared link would be dead. Everything after
- * the `#` never reaches the server.
+ * Hash routing and not the History API. It was chosen for the GitHub Pages
+ * site, which had no server to rewrite paths (retired in batch 4.4). It stays,
+ * because her bookmarks and shared links use it, and everything after the `#`
+ * never reaches the server.
  *
  * **The group is addressed by its array position, and that is a known
  * weakness.** A group's identity today *is* its index — the stored data has no

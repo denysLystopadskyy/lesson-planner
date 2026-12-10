@@ -27,7 +27,7 @@ type Cell = [
 ];
 
 const cells: Cell[] = [
-  // R1: no auth URL (GitHub Pages). Nothing else matters.
+  // R1: no auth URL (a local development build). Nothing else matters.
   ["R1", false, false, false, false, "local"],
   ["R1", false, false, false, true, "local"],
   ["R1", false, false, true, false, "local"],
