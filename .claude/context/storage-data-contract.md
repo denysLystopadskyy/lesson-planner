@@ -7,6 +7,12 @@ The most important invariant in the project. Referenced from
 and for the database decision of 2026-09-09 the
 [RP-10 database page](../../docs/research/rp10-service-evaluation/database.md).
 
+> **A change is decided, not built (owner, 2026-12-17):** groups and lessons will
+> move from the `data` document into tables, and groups will get ids. See
+> [data-modeling.md](data-modeling.md). The signed-out planner in `localStorage`
+> will be removed (issue #104, option B;
+> [state-management.md](state-management.md)). Everything below is what runs today.
+
 ## Decided on 2026-11-15 — server-first (batch 6.0) — read this first
 
 Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. The full plan is

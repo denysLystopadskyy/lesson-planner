@@ -1,0 +1,294 @@
+# Lesson Tracking Implementation Plan — Phases 7 and 8
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement a batch task by task (the owner named it on 2026-12-17). In a cloud session without that plugin, follow the batch page and `.claude/context/testing.md` Part 1. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** The main page shows the week and what the teacher earned, she confirms each lesson, and her data moves safely from one document into tables.
+
+**Architecture:** The week appears first, read only, on today's data. Then the ground work makes releases safer and the server code easier to grow. Then groups and lessons get tables, the app switches to them without a visible change, and the new features follow on top. Every batch is one pull request and can go to production alone.
+
+**Tech Stack:** React 19, Vite 8, TypeScript 6 strict, Hono 4, drizzle-orm 0.45 with `pg`, Neon Postgres 18, PGlite 0.5.8 in tests, Vitest 5, Playwright 1.63 with the Screenplay layer.
+
+**Spec:** [Lessons and week view](../specs/2026-12-17-lessons-and-week-view-design.md) and [the whole direction](../specs/2026-12-17-lesson-tracking-overview.md). The data rules DM-1 to DM-30 are in [data-modeling.md](../../../.claude/context/data-modeling.md). Read them with this plan.
+
+## How to use this plan
+
+- **This page is the map.** It fixes the order, the files, the names and the test focus of every batch.
+- **Each batch has its own page in `docs/plan/`**, made from [batch-template.md](../../plan/batch-template.md). The page has the test conditions and the small steps. [Batch 8.1](../../plan/p8-01-week-schedule.md) is written and ready.
+- **The next pages are written when their turn comes**, in a local session with the ISTQB skills, and committed before the code. The reason: batch 7.4 decides where shared code lives, and a page written before that would name the wrong files.
+- **A batch gets the label `cloud-ready`** when its page has complete test conditions and the table below says "cloud".
+
+## Global Constraints
+
+- Red commit first, then green, with both SHAs and the failure message in the TDD log (`testing.md` §1.5).
+- The name of the test technique stands in the `describe` title of every coverage group.
+- TypeScript strict, no `any`. Class names are joined with `cx()`. File names are kebab-case, components PascalCase.
+- The deployed server entry imports published npm packages only, until 7.4 changes that.
+- A database migration only adds. It reaches Neon production before the batch that needs it merges, and only with the owner's yes.
+- Weeks start on Monday. Prices are 0 to 1,000,000 with at most two decimals. Participants are 1 to 500. Lesson length is 5 to 1440 minutes, 60 at first.
+- A late cancellation is less than 24 hours before the start. Exactly 24 hours is not late.
+- Limits: 256 KB and 500 items for one `changes` request, 2 MB for a replacement.
+- The repository is public: no names, prices, earnings or lesson counts of a real planner in any file, issue or screenshot.
+- Documents are in plain English, B2 level.
+
+## Review Focus
+
+Cases the spec implies and a person will meet. Each has a test in the batch named.
+
+1. **The page stays open over midnight.** When she looks at it again on Monday, it shows the new week. → 8.1
+2. **Two groups have the same name, or a name is very long.** Both lessons are shown, and the row does not break the page. → 8.1
+3. **She clicks "Completed" twice on a slow connection.** The lesson is completed once and counted once. → 8.8
+4. **She travels, and her laptop has another time zone.** "Today" and "to confirm" follow the time zone of her account. → 8.7
+5. **She changes the currency of a group after lessons were completed.** The old lessons stay in the old currency, and the week shows both totals. → 8.9
+
+## The batches
+
+| Batch | What it delivers                                            | Issue            | Needs                       | Where |
+| ----- | ----------------------------------------------------------- | ---------------- | --------------------------- | ----- |
+| 8.1   | The week schedule, read only. **Goes first**                | #119             | —                           | local |
+| 7.1   | The TDD evidence tests pass on every machine                | #115             | —                           | cloud |
+| 7.2   | Correct README, agent setup record, issues as the task list | #108, #109, #110 | —                           | cloud |
+| 7.3   | Vite and the Neon sign-in package are up to date            | #114             | —                           | local |
+| 7.4   | Server code in several files, shared code in one place      | #111             | —                           | local |
+| 7.5   | The signed-out planner goes; a local test sign-in           | #104             | 7.3                         | local |
+| 7.6   | Browser tests start signed in and can choose a time zone    | #112, #113       | 7.5                         | cloud |
+| 7.7   | Backups that reach back at least one day                    | #103             | owner's decision            | local |
+| —     | CI is a required check (a GitHub setting)                   | #101             | owner                       | owner |
+| 8.2   | Limits for prices, currencies and repeated dates            | #120             | 7.5                         | cloud |
+| 8.3   | Tables, history, the conversion, and `open`                 | #121             | 7.4, 8.2                    | cloud |
+| 8.4   | Saving routes: `changes`, replace, delete, conflicts        | #122             | 8.3                         | cloud |
+| 8.5   | The browser side of saving, not yet switched on             | #123             | 8.4                         | cloud |
+| 8.6   | **The switch:** her data moves                              | #124             | 8.5, 7.6, 7.7, #101         | local |
+| 8.7   | Participants, usual times, lesson times, time zone          | #125             | 8.6                         | local |
+| 8.8   | Confirm, cancel, postpone, move and undo                    | #126             | 8.7, a mock-up she has seen | local |
+| 8.9   | The amounts of the week; earlier lessons                    | #127             | 8.8                         | local |
+| 8.10  | Neutral words for other activities                          | #128             | 8.9                         | cloud |
+
+- **How the steps of the design map to batches:** step 1 is 8.1; step 2 is Phase 7; step 3 is 8.2 to 8.4; step 4 is 8.5 and 8.6; step 5 is 8.7; step 6 is 8.8 and 8.9; step 7 is 8.10.
+- **This plan, the design and the data rules go to `main` first**, in one pull request with documents only. A cloud session can read only what is on GitHub.
+- **What can run at the same time:** 8.1, 7.1, 7.2, and then 7.3 followed by 7.4. 7.3 and 7.4 both change `package.json`, so one waits for the other. Every batch also changes its row on the plan hub: take `main` in again before the merge.
+- **At most three pull requests are open at once.** Each makes a Neon branch, and 5 of the 10 branches of the Free plan are in use (2026-12-17). Delete the old Neon branches of #116 first.
+- **"Local"** means: the batch needs new macOS pixel baselines, a preview or production check, or the owner.
+- Every pull request makes a Neon copy of her data (#102, #106). Delete that branch after each merge, with the owner's yes.
+
+## Names that several batches share
+
+The exact names are fixed here, so that batches written at different times fit together. Where the files live is decided in 7.4. The plan assumes `shared/planner/`, used by the app and the server. If 7.4 fails, the app keeps its copy in `app/src/planner/`, the server has its own in the entry, and a parity test compares them.
+
+```ts
+// shared/planner/types.ts — batch 8.3
+type Id = string; // a UUID in lower case, made in the browser (DM-7)
+type TimeKey = string; // "17:00"
+type LessonStatus =
+  "planned" | "completed" | "cancelled" | "postponed" | "moved";
+
+type GroupItem = {
+  id: Id;
+  name: string;
+  priceMinor: number;
+  currency: string;
+  participants: number | null;
+  usualTimes: Partial<Record<"1" | "2" | "3" | "4" | "5" | "6" | "7", TimeKey>>; // "1" is Monday
+  usualMinutes: number;
+  position: number;
+  months: Record<MonthKey, number>; // price in minor units
+};
+
+type LessonItem = {
+  id: Id;
+  groupId: Id;
+  localDate: DateKey;
+  startTime: TimeKey | null;
+  minutes: number;
+  timeZone: string;
+  status: LessonStatus;
+  movedTo: Id | null;
+  chargedMonth: MonthKey;
+  stillPaid: boolean;
+  closedAt: string | null;
+  earned: { priceMinor: number; participants: number; currency: string } | null;
+};
+
+type Versioned<T> = { value: T; updatedAt: string };
+
+type Planner = {
+  revision: number;
+  timeZone: Versioned<string>;
+  confirmFrom: DateKey | null;
+  groups: Versioned<GroupItem>[];
+  lessons: Versioned<LessonItem>[];
+  settings: Versioned<Settings> | null;
+  template: Versioned<string | null> | null;
+};
+
+// the body of POST /api/planner/open — batch 8.3; confirmFrom is sent from 8.9 on
+// and saved only when the server has none
+type OpenRequest = { timeZone: string; confirmFrom?: DateKey };
+
+// shared/planner/convert.ts — batch 8.3
+const fromDocument: (
+  data: Group[],
+  timeZone: string,
+  newId: () => Id,
+) => { groups: GroupItem[]; lessons: LessonItem[] };
+const toDocument: (groups: GroupItem[], lessons: LessonItem[]) => Group[];
+
+// shared/planner/changes.ts — batch 8.4
+type ItemKind = "group" | "lesson" | "settings" | "template" | "timeZone";
+type Change = { kind: ItemKind; id: string; base: string | null } & (
+  { value: unknown } | { deleted: true }
+); // a template of null is a value, not a deletion
+// the body of PUT /api/planner; the server gives every item a new version
+type ReplaceRequest = {
+  revision: number;
+  timeZone: string;
+  groups: GroupItem[];
+  lessons: LessonItem[];
+  settings: Settings;
+  template: string | null;
+};
+type ChangesAnswer = {
+  revision: number;
+  saved: { kind: ItemKind; id: string; updatedAt: string | null }[];
+};
+type Conflict = {
+  kind: ItemKind;
+  id: string;
+  reason: "newer" | "deleted" | "day-taken" | "group-deleted";
+  current: Versioned<unknown> | null;
+};
+
+// shared/planner/lesson-life.ts — batch 8.8
+type LessonAction =
+  | { type: "changeTime"; startTime: TimeKey | null; minutes: number }
+  | { type: "complete" }
+  | { type: "cancel"; stillPaid: boolean }
+  | { type: "postpone" }
+  | { type: "move"; to: DateKey; startTime: TimeKey | null; newId: Id } // from planned or postponed
+  | { type: "undo" };
+const applyAction: (
+  planner: { groups: GroupItem[]; lessons: LessonItem[] },
+  lessonId: Id,
+  action: LessonAction,
+  now: Date,
+) => { ok: true; lessons: LessonItem[] } | { ok: false; reason: string };
+
+// shared/planner/amounts.ts — batch 8.9
+type Amounts = {
+  earned: number;
+  earnedNotHeld: number;
+  toConfirm: number;
+  planned: number;
+};
+const weekAmounts: (
+  planner: { groups: GroupItem[]; lessons: LessonItem[] },
+  monday: DateKey,
+  now: Date,
+) => { byCurrency: Record<string, Amounts>; groupsWithoutNumber: Id[] };
+```
+
+## Phase 7 — Ground work
+
+Each issue has the problem and the "done when". This section adds only what the plan decides.
+
+### 7.1 — The TDD evidence tests pass on every machine (#115)
+
+- **Files:** `scripts/check-tdd-evidence.mjs`, `scripts/check-tdd-evidence.git.test.mjs`.
+- **Test focus:** equivalence partitioning on the setting: absent, empty, a list of packages.
+
+### 7.2 — The records are right, and issues are the task list (#108, #109, #110)
+
+- **Files:** `README.md`, `docs/functionality.md`, `.claude/context/agentic-setup.md`, `docs/plan/batch-template.md`, `docs/plan/README.md`, `CLAUDE.md`, new `.github/ISSUE_TEMPLATE/batch.yml`.
+- **Exception in the TDD log:** docs only.
+
+### 7.3 — Vite and the Neon sign-in package (#114)
+
+- **Files:** `package.json`, `package-lock.json`, `app/src/auth-client.ts`.
+- **Test focus:** the existing suites as regression testing; a person signs in with Google on production.
+
+### 7.4 — Server code in several files (#111)
+
+- **Files:** a new `server/` folder for the source, `shared/` for code that the app also uses, `api/[...all].ts` as the built entry, `scripts/serve.mjs`, `vercel.json` or the build command, `api/deployed-entry.test.ts`.
+- **Proof:** a preview deployment answers `/api/health` and `/api/documents`. Nothing local can show that.
+- **Records:** `backend.md` ("`shared/` is not created" of 2026-11-15 ends here, or is confirmed).
+
+### 7.5 — The signed-out planner goes (#104)
+
+- **Files:** `app/src/start-mode.ts`, `RemoteGate.tsx`, `StoreProvider.tsx`, `App.tsx`, `storage.ts`; deleted: `migration.ts`, `MoveDataDialog.tsx` and their specs; `scripts/` gets the local test sign-in for `npm run serve` and `npm run dev:app`.
+- **Test focus:** the decision table of `startMode` again, now with three results: planner, sign-in screen, "cannot reach sign-in". An editable planner never appears without a session.
+- **Closes:** DEF-029 and DEF-030 as "cannot occur".
+
+### 7.6 — Tests start signed in and can choose a time zone (#112, #113)
+
+- **Files:** `e2e/ui/fixtures/test.ts`, the specs, `testing.md` §2.3 and §2.9.
+- **Proof that nothing is lost:** the list of test titles before and after, with a reason for every difference.
+
+### 7.7 — Backups (#103)
+
+- The owner chooses the mechanism. One restore drill from at least one day back is recorded in `backend.md`.
+
+## Phase 8 — Lessons and week view
+
+### 8.1 — The week schedule, read only
+
+The full page: [p8-01](../../plan/p8-01-week-schedule.md).
+
+### 8.2 — Limits for stored values
+
+- **Files:** `app/src/GroupModal.tsx`, `CalendarEditor.tsx`, `csv.ts`, `backup.ts`, a new `app/src/limits.ts`, and `isGroup` on the server.
+- **Produces:** `checkPrice(text: string): { ok: true; price: number } | { ok: false; reason: string }`; the server's `400` names the group and the value.
+- **Test focus:** 3-value boundary values: -0.01, 0, 0.01; 999,999.99, 1,000,000, 1,000,000.01; 19.99 is accepted, 19.999 is refused. They replace the pinned -5 and 999999999 cases. A refused value never blocks the save of another group.
+- **On release day:** count on production, read only, that no stored value breaks a limit.
+
+### 8.3 — Tables, history, the conversion, and `open`
+
+- **Files:** `db/schema.ts`, a new migration, `shared/planner/types.ts`, `shared/planner/convert.ts`, the server route `POST /api/planner/open`, `api/documents-scope.test.ts` with the new tables.
+- **Her data must not move early.** The server app is made by `createApp({ planner: boolean })`. The deployed entry uses `false` until 8.6, so every `/api/planner` route answers `404` in production. Tests use `true`. If `open` ran before 8.6, the app would keep saving to the old document, and 8.6 would then show old data.
+- **A test asks the deployed entry** for `/api/planner/open` and expects `404`. Batch 8.6 changes that line and that test.
+- **Test focus:** the round trip `toDocument(fromDocument(x))` equals `x`, on every stored fixture and on random planners (metamorphic testing); two `open` calls at the same time move once; a failed comparison leaves no row. Fault seeding: a lost date, a price off by one, a month without its price.
+- **Types from the driver:** one test sends every column through the real `pg` conversion (DM-17).
+- **With the owner's yes:** the migration is tested on a Neon branch, then applied to production before the merge.
+
+### 8.4 — Saving routes
+
+- **Files:** the server routes `POST /api/planner/changes`, `PUT /api/planner`, `DELETE /api/planner`, `shared/planner/changes.ts`, and the runbook `db/runbooks/restore-planner.sql` (one row, or everything at a given time).
+- **History:** every change writes the old row to `row_history` in the same transaction. Versions older than 90 days are removed on a save.
+- **Test focus:** a decision table of the four two-device cases × keep mine or use saved; all or nothing; the same change sent twice is saved once; a broken database rule is a `409` and never a `500`; a version of 89, 90 and 91 days; the runbook runs on PGlite; user B can never read or change user A's rows.
+
+### 8.5 — The browser side of saving
+
+- **Files:** new `app/src/planner-api.ts`, `planner-sync.ts`, `planner-backup.ts` (version 2, and version 1 through `fromDocument`).
+- **Test focus:** which items changed; a save of more than 500 items is split, groups first and both halves of a move together; the revision rule (state transitions: current, behind, behind with unsaved edits).
+- **Not switched on:** only the tests use these modules. `state-management.md` gets the new trigger 4 and the answer for trigger 2.
+
+### 8.6 — The switch
+
+- **Files:** the server entry with `planner: true`, `StoreProvider.tsx`, `RemoteGate.tsx`, `store.ts`, `App.tsx`, `ConflictDialog.tsx`, `route.ts` (`#/group/<id>`), `schedule.ts`, `message.ts`, `csv.ts`, `erase-account.ts`; `410` on the old routes; the runbook `db/runbooks/return-to-documents.sql`.
+- **Before the merge:** #101 and 7.7 are done; the move ran on a Neon branch of production on the same day; a Neon snapshot exists; the teacher has a backup file.
+- **Test focus:** every payment message of every group and month is the same before and after, byte for byte; move, change, go back, compare, move again; an old tab gets `410`; the browser test with two tabs.
+- **After the merge, on production:** a person compares the number of groups and lessons and two payment messages. Batch 8.7 merges only after that, because then there is no way back.
+
+### 8.7 — Participants, usual times, lesson times, time zone
+
+- **Files:** `GroupModal.tsx`, `AccountView.tsx`, `WeekView.tsx`, a new `GroupSetupForm.tsx` (all groups in one form), `app/src/lesson-times.ts`.
+- **Test focus:** which planned lessons get a new usual time (decision table: no time, old usual time, changed by hand × past, today, later); "today" in the time zone of the account; both clock changes in `Europe/Warsaw`.
+
+### 8.8 — Confirm, cancel, postpone, move, undo
+
+- **First:** a clickable mock-up of the list, the dialog and the cancel question. The teacher sees it before the code.
+- **Files:** `shared/planner/lesson-life.ts`, `LessonsToConfirm.tsx`, `LessonsToReschedule.tsx`, `LessonDialog.tsx`, `CancelLessonDialog.tsx`, `WeekView.tsx`, `CalendarEditor.tsx` (locked days), `message.ts` (charged month).
+- **Test focus:** every row of the life table, and every refused combination (all transitions); who × late × status for the payment; 23:59, 24:00 and 24:01 hours before; a move into another month leaves the sum of all months unchanged; the question before a group is deleted names its completed lessons; every control is at least 24 × 24 pixels on a phone.
+- **Golden example for the payment:** 8 lessons at 500, one postponed to the next month. The first month stays 4,000, and the next month does not charge that lesson.
+
+### 8.9 — The amounts of the week
+
+- **Files:** `shared/planner/amounts.ts`, `WeekAmounts.tsx`, `EarlierLessons.tsx`; `confirm_from` is set at the first start.
+- **Test focus:** decision table: status × end passed × number known × currency; totals with two currencies; a lesson that ends exactly now; the amount above 2.1 billion minor units.
+
+### 8.10 — Neutral words
+
+- **Files:** `app/index.html`, `App.tsx`, `SignInScreen.tsx`, `message.ts` (the default template only), labels that say "student".
+- **Test focus:** a template that a user has written stays as it is; the golden message changes on purpose in one place.
+
+## After Phase 8
+
+Google Calendar, payments, and Classroom with Miro each get their own design and plan ([the whole direction](../specs/2026-12-17-lesson-tracking-overview.md)). Before the Calendar design, the owner looks up in the Google Cloud Console how the calendar permission is classified.
