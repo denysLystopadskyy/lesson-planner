@@ -30,18 +30,23 @@ import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
  *
  * The browser clock is fixed at Monday 15 June 2026, in UTC. Group "Alpha" has
  * lessons on 15, 17 and 22 June. Group "Beta" has 14, 17 and 21 June.
+ *
+ * Beta is stored first, and its dates are stored backwards, on purpose. In this
+ * order a list that is not sorted shows Beta's rows first, so the order test
+ * fails. Stored as Alpha, then Beta, the planner was already in order, and the
+ * seeded fault "lessons are not sorted" passed here (batch 8.1, fault seeding).
  */
 
 const twoGroups = () =>
   plannerState({
     groups: [
       buildGroup({
-        name: "Alpha",
-        dates: ["2026-06-15", "2026-06-17", "2026-06-22"],
+        name: "Beta",
+        dates: ["2026-06-21", "2026-06-17", "2026-06-14"],
       }),
       buildGroup({
-        name: "Beta",
-        dates: ["2026-06-14", "2026-06-17", "2026-06-21"],
+        name: "Alpha",
+        dates: ["2026-06-15", "2026-06-17", "2026-06-22"],
       }),
     ],
   });
