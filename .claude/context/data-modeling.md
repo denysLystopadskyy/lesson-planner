@@ -1,0 +1,145 @@
+# Data modelling rules
+
+How this project organises stored data. Referenced from
+[CLAUDE.md](../../CLAUDE.md). Background and sources:
+[RP-12](../../docs/research/rp12-data-modeling/rp12-data-modeling.md)
+(2026-12-17). Related: [storage-data-contract.md](storage-data-contract.md)
+(what is stored today) and [backend.md](backend.md) (database access and
+migrations).
+
+**Status.** The owner asked for these rules on 2026-12-17. They apply to every
+**new** table and document from that date. What is stored today changes only when
+a batch builds the decision below.
+
+**Two kinds of rules.** Most rules are true for any database. These are written
+for Postgres tables: DM-8, DM-9, DM-11, DM-12, DM-16, DM-17, DM-24, DM-25 and DM-30, the
+`integer` column in DM-13 and the row-level security in DM-23.
+
+Each rule ends with its source in RP-12, such as [P1], or with **(ours)** when
+no source states it and the reason is our own.
+
+## Decided on 2026-12-17 — Postgres, with tables for groups and lessons
+
+Owner decision, in chat, 2026-12-17, after reading RP-12.
+
+- **The data stays on Neon Postgres.** No NoSQL database is added.
+- **Groups and lessons move from the `data` document into tables.** The settings
+  and the message template stay documents.
+- **Not built yet.** Until the batch that builds it merges,
+  [storage-data-contract.md](storage-data-contract.md) describes what runs. That
+  batch replaces two decisions of 2026-11-15 there: "no group ids" and "one row
+  per key, not a normalised schema".
+
+## Choosing the shape
+
+- **DM-1. Start from the questions the app asks.** Write down the screens and
+  totals that read the data before you design a table or a document. [D1, M1]
+- **DM-2. Use a document only for data that is small, has a natural size limit,
+  and is read and saved as one whole.** The settings and the message template
+  are examples. [P1, M2]
+- **DM-3. Use one row per item when any of these is true:** the list grows
+  without a limit; one item changes on its own; a screen reads items across
+  several parents; or another record points to the item. Lessons meet all four.
+  [M2, M3, F1, P1]
+- **DM-4. Store each fact once.** Calculate totals when they are read. Do not
+  store a weekly total. Today every lesson date is stored twice
+  (`dates` and `monthlyOverrides[].dates`); do not copy that pattern. [M2]
+- **DM-5. A value that must not change later is copied at the moment it becomes
+  final.** When a lesson is confirmed, its price and number of students are
+  saved on the lesson. A later price change must not change past earnings. This
+  is not a break of DM-4: the price now and the price then are two facts.
+  The app already protects past months in the same way (`cascadeDefaultPrice`).
+  **(ours)**
+
+## Keys and links
+
+- **DM-6. Every item has a permanent id that never changes and is never
+  reused.** A position in a list or a name is not an id. **(ours)**
+- **DM-7. The browser makes the id, as a UUID, before the first save.** A save
+  that is sent twice then finds the same id and cannot create a second item. A
+  UUID without its dashes is also a valid Google Calendar event id (checked on
+  2026-12-17). Postgres has a type for it [P5]. **(ours)**
+- **DM-8. The database checks every link.** Use a foreign key, and put `user_id`
+  in it: `(user_id, group_id)` points to `(user_id, id)`. The database then also
+  refuses a link to another user's group. Checked on PGlite, 2026-12-17. [P2]
+- **DM-9. Every foreign key gets an index.** Postgres does not make one. [P2]
+- **DM-10. Say what happens to the children when a parent is deleted.** Choose
+  `restrict` or `cascade` on purpose, and write the reason on the batch page.
+  Never use `cascade` for a record of money. **(ours)**
+
+## Columns
+
+- **DM-11. A column is `not null` unless "unknown" is a real state.** Write what
+  the empty value means. [P2]
+- **DM-12. Use a `check` constraint for limits and for fixed lists** such as a
+  status. Use `text` with a `check`, not an enum type, because an enum value
+  cannot be removed later. [P2, P6]
+- **DM-13. Store money as a whole number of the smallest unit**, in an `integer`
+  column, with the currency code in the next column. UAH 500.00 is `50000` and
+  `UAH`. Never use a float or the `money` type. Postgres also recommends
+  `numeric`; we choose `integer`, because the `pg` driver returns `numeric` and
+  `bigint` as text and Stripe also uses the smallest unit. [P3, S1]
+- **DM-14. Never add amounts in different currencies.** Every total is per
+  currency. [W2]
+- **DM-15. Store a planned lesson as a local date, a local start time, a length
+  in minutes and a time zone name** such as `Europe/Warsaw`. Do not store only
+  the UTC time. A 17:00 lesson stays at 17:00 when summer time starts, but its
+  UTC time changes. The sources say a future event needs its time zone; storing
+  the local time is our choice. **(ours**, supported by [W1, R1]**)**
+- **DM-16. Store the moment something happened as `timestamptz`**, for example
+  when a lesson was confirmed. [P4]
+- **DM-17. Read dates, times and sums from the database as text, and convert
+  them in one place.** The tests use PGlite and production uses `pg`, and the
+  two return different things (checked on 2026-12-17). A `sum` of an `integer`
+  column is a `bigint`: PGlite returns a number, `pg` returns text. So a test can
+  pass while production joins two texts. `pg` also turned 17 December into 16
+  December 23:00 UTC on a machine in Central European Time. **(ours)**
+- **DM-30. Multiply money as `bigint`.** `integer * integer` stays an `integer`
+  and fails above about 2.1 billion. **(ours**; checked on 2026-12-17**)**
+
+## Changes and history
+
+- **DM-18. Do not delete a lesson that was cancelled or moved.** Change its
+  status and keep the row. Calendar standards also have a cancelled status
+  [R2]. Google tells apps to remove their copy of a cancelled event [G1], but
+  this is our own record and the teacher needs to see it. No source covers a
+  moved lesson. **(ours)**
+- **DM-19. A save names the version it changes**, and the server refuses an old
+  version with `409`, as `baseUpdatedAt` does today. With one row per item, the
+  conflict is about that item only. [G2]
+- **DM-20. A change to more than one row runs in one transaction**, so it
+  happens completely or not at all. **(ours)**
+- **DM-21. A table that replaces a document keeps a history.**
+  `document_versions` is the teacher's safety net today. No batch may remove it
+  without an equal replacement. **(ours)**
+- **DM-22. A migration only adds.** Copy the old data, compare it, and leave the
+  original until the teacher has confirmed the new data. The steps on Neon are
+  in [backend.md](backend.md). Batch 6.3 worked the same way. **(ours)**
+
+## Access and speed
+
+- **DM-23. Every query carries `WHERE user_id = …`.** Add each new table to
+  `api/documents-scope.test.ts`, or the test does not protect it. Row-level
+  security is a useful second check, but the owner of a table bypasses it, so it
+  does not replace this rule. [P7]
+- **DM-24. Do not use a session `SET` on the pooled connection.** The next
+  request may get the same connection and the same setting. Use a setting that
+  ends with the transaction. [N1]
+- **DM-25. Add an index for a query that exists.** Start with the primary key,
+  the foreign keys and `(user_id, local_date)`. Add another only after a slow
+  query was measured. **(ours)**
+
+## Data from other systems
+
+These rules wait for the calendar and payment batches.
+
+- **DM-26. Keep our own record and store the other system's id beside it.** For
+  Google Calendar, store the calendar id, the event id, the last `etag` and the
+  sync token. [G1, G2]
+- **DM-27. A payment record is never edited or deleted.** Correct a mistake with
+  a new record that points to the wrong one. [W3]
+- **DM-28. Store the id of every received payment event under a unique
+  constraint.** Stripe can send an event twice, and in any order. [S2]
+- **DM-29. Access tokens for other services are secrets.** Store them encrypted,
+  in their own table. They never go into a document, a backup file or a log.
+  **(ours)**

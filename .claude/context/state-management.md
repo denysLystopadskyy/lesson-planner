@@ -72,6 +72,13 @@ happens.
   right trade for one screen and a handful of groups. Narrowing it is trigger
   1's business, not a pre-emptive optimisation.
 
+## Decided on 2026-12-17 — the signed-out planner goes (issue #104)
+
+Owner decision, in chat, 2026-12-17: option B of issue #104. The app will only
+show a planner to a signed-in user. When sign-in cannot be reached, it shows a
+message and **Try again**, never an empty planner. **Not built yet:** until that
+batch merges, the local mode described below still runs.
+
 ## Decided on 2026-11-15 — server-first remote mode (batch 6.0) — read this first
 
 Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:

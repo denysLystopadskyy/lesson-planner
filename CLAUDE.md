@@ -59,11 +59,13 @@ test-driven development (TDD). The strategy is
 
 The phases, the merge order and every batch page are in the
 [plan hub](docs/plan/README.md). The research is in
-[docs/research/](docs/research/README.md). Four facts every session needs:
+[docs/research/](docs/research/README.md). Five facts every session needs:
 
 - **Every merge to `main` deploys** to the teacher, and `main` has **no branch
   protection**, so a red suite can merge. Merge only on green CI.
-- **Every planned batch is closed.** The teacher moved on 2026-12-09 (batch
+- **The next work is Phases 7 and 8** (lesson tracking, approved 2026-12-17): the
+  [plan](docs/superpowers/plans/2026-12-17-lesson-tracking.md) has every batch.
+- **Every batch of Phases 1 to 6 is closed.** The teacher moved on 2026-12-09 (batch
   4.3), and GitHub Pages was retired on 2026-12-10 (batch 4.4). Phases 1 to 6
   are closed. What is still owed is one list: the hub's **Open items**, also
   tracked as GitHub issues #101 to #106.
@@ -98,6 +100,8 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
   merge-target rule, rollback, and the GitHub Pages era as history.
 - [security-auth.md](.claude/context/security-auth.md) — the personal data rule,
   secrets, Google sign-in through Neon Auth, the allowlist webhook, processors.
+- [data-modeling.md](.claude/context/data-modeling.md) — rules for tables and
+  documents: ids, links, money, dates, history. Read it before you change `db/`.
 - [backend.md](.claude/context/backend.md) — the one API function (Hono),
   database access, Drizzle migrations, PGlite, local serving.
 
@@ -128,7 +132,7 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
 - `vercel.json` — the region, the `/api` rewrite and the response headers.
   `neon.ts` — the Neon policy, empty on purpose.
 - `docs/plan/` — the plan: the hub, one page per batch, the DEF registry, the
-  lessons. `docs/research/` — eleven research reports.
+  lessons. `docs/research/` — twelve research reports.
 - `.github/workflows/` — CI (advisory: the `checks` and `tdd-evidence` jobs)
   and `baselines.yml`, a manual run that renders the Linux pixel baselines.
 - `shared/` is **not created**: validation is written inside the API entry
