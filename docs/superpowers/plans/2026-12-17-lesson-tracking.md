@@ -44,7 +44,7 @@ Cases the spec implies and a person will meet. Each has a test in the batch name
 
 | Batch | What it delivers                                            | Issue            | Needs                       | Where |
 | ----- | ----------------------------------------------------------- | ---------------- | --------------------------- | ----- |
-| 8.1   | The week schedule, read only. **Goes first**                | to create        | —                           | local |
+| 8.1   | The week schedule, read only. **Goes first**                | #119             | —                           | local |
 | 7.1   | The TDD evidence tests pass on every machine                | #115             | —                           | cloud |
 | 7.2   | Correct README, agent setup record, issues as the task list | #108, #109, #110 | —                           | cloud |
 | 7.3   | Vite and the Neon sign-in package are up to date            | #114             | —                           | local |
@@ -53,15 +53,15 @@ Cases the spec implies and a person will meet. Each has a test in the batch name
 | 7.6   | Browser tests start signed in and can choose a time zone    | #112, #113       | 7.5                         | cloud |
 | 7.7   | Backups that reach back at least one day                    | #103             | owner's decision            | local |
 | —     | CI is a required check (a GitHub setting)                   | #101             | owner                       | owner |
-| 8.2   | Limits for prices, currencies and repeated dates            | to create        | 7.5                         | cloud |
-| 8.3   | Tables, history, the conversion, and `open`                 | to create        | 7.4, 8.2                    | cloud |
-| 8.4   | Saving routes: `changes`, replace, delete, conflicts        | to create        | 8.3                         | cloud |
-| 8.5   | The browser side of saving, not yet switched on             | to create        | 8.4                         | cloud |
-| 8.6   | **The switch:** her data moves                              | to create        | 8.5, 7.6, 7.7, #101         | local |
-| 8.7   | Participants, usual times, lesson times, time zone          | to create        | 8.6                         | local |
-| 8.8   | Confirm, cancel, postpone, move and undo                    | to create        | 8.7, a mock-up she has seen | local |
-| 8.9   | The amounts of the week; earlier lessons                    | to create        | 8.8                         | local |
-| 8.10  | Neutral words for other activities                          | to create        | 8.9                         | cloud |
+| 8.2   | Limits for prices, currencies and repeated dates            | #120             | 7.5                         | cloud |
+| 8.3   | Tables, history, the conversion, and `open`                 | #121             | 7.4, 8.2                    | cloud |
+| 8.4   | Saving routes: `changes`, replace, delete, conflicts        | #122             | 8.3                         | cloud |
+| 8.5   | The browser side of saving, not yet switched on             | #123             | 8.4                         | cloud |
+| 8.6   | **The switch:** her data moves                              | #124             | 8.5, 7.6, 7.7, #101         | local |
+| 8.7   | Participants, usual times, lesson times, time zone          | #125             | 8.6                         | local |
+| 8.8   | Confirm, cancel, postpone, move and undo                    | #126             | 8.7, a mock-up she has seen | local |
+| 8.9   | The amounts of the week; earlier lessons                    | #127             | 8.8                         | local |
+| 8.10  | Neutral words for other activities                          | #128             | 8.9                         | cloud |
 
 - **How the steps of the design map to batches:** step 1 is 8.1; step 2 is Phase 7; step 3 is 8.2 to 8.4; step 4 is 8.5 and 8.6; step 5 is 8.7; step 6 is 8.8 and 8.9; step 7 is 8.10.
 - **This plan, the design and the data rules go to `main` first**, in one pull request with documents only. A cloud session can read only what is on GitHub.
