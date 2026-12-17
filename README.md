@@ -27,15 +27,43 @@ account (Neon Postgres, signed in with Google).
 
 ## Where the data lives
 
-In your browser, in `localStorage`, on the device you are using. There is no
-server and no account, so:
+**When you are signed in, your planner is stored in a database.** It is a Neon
+Postgres database in the EU (Frankfurt). You sign in with Google. The app keeps
+no copy of the planner in your browser while you are signed in.
 
-- Nobody else can read it, including the developer.
-- **Clearing your browser data deletes it.** Save a backup file.
-- It does not follow you to another device or another browser.
+- **Who can read it.** The owner of the database (the maintainer of this app)
+  can read it. It is not encrypted against the owner. Neon, which runs the
+  database, and Vercel, which runs the app, process it for the maintainer. The sign-in record holds the e-mail address, the name and the
+  picture link that Google gives for the basic sign-in.
+- **Who can sign in.** Only e-mail addresses on the maintainer's list. The
+  server checks the list on every request, and every query is limited to your
+  own rows.
+- **Save a backup.** Open **Backup** on the toolbar and choose **Save Backup**.
+  You get one JSON file with everything in it. **Load Backup** shows what would
+  change, asks, and can be undone.
+- **Delete your account.** Open the account view (`#/account`, after you sign
+  in) and choose **Delete my account and data**. The app first offers to
+  download a backup. It then deletes your planner and every earlier saved
+  version of it, asks Neon to delete your sign-in record, and signs you out. It
+  cannot be undone.
+  - Neon keeps a short history of its database for recovery. A deleted row stays
+    in that history for up to 6 hours on Neon's Free plan, which this project
+    uses.
+  - Each pull request to this repository makes a copy of the database for its
+    preview. The maintainer deletes the copy after the merge
+    ([DEF-035](docs/plan/def-registry.md)). Deleting your account does not reach
+    a copy that still exists.
+  - Neon may refuse to delete the sign-in record. The app tells you, and the
+    maintainer removes it by hand.
+  - Backup files you saved are yours. Delete them yourself.
 
-Moving the data to a database, behind a Google sign-in, is planned as Phases
-4–6 of the [execution plan](docs/plan/README.md).
+**Signed out, the planner still runs in your browser** until the signed-out
+mode is removed (issue [#104](https://github.com/denysLystopadskyy/lesson-planner/issues/104)).
+If this browser holds planner data and you are not signed in, the data is in
+`localStorage`, on this device only, and nothing is sent to a server.
+**Clearing your browser data deletes it.** Save a backup file. When you sign in,
+the app offers to move that data into your account. If this browser holds no
+planner data and you are signed out, you see only a sign-in screen.
 
 ## Running it
 
@@ -77,7 +105,7 @@ they are unit-tested without either.
 - **[docs/plan/](docs/plan/README.md)** — the phased execution plan, one page
   per pull request, plus the [defect registry](docs/plan/def-registry.md) and
   [what executing it taught us](docs/plan/lessons-learned.md).
-- **[docs/research/](docs/research/README.md)** — ten research reports the plan
+- **[docs/research/](docs/research/README.md)** — twelve research reports the plan
   was built from.
 - **[CLAUDE.md](CLAUDE.md)** — how to work in this repository, and where each
   kind of decision is recorded.

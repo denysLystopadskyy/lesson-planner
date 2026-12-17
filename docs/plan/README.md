@@ -69,7 +69,11 @@ still owed from before is in **Open items** below.
 ## Open items
 
 The one list of what is still owed. Each item links to the page or record that
-holds the detail. The items to fix next are GitHub issues:
+holds the detail. **Batches have GitHub issues** (see
+[CLAUDE.md](../../CLAUDE.md)). This list stays here until the owner has seen
+which of its items would be new issues and has said yes
+([#109](https://github.com/denysLystopadskyy/lesson-planner/issues/109)). The
+items to fix next are GitHub issues:
 [#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101) (the CI
 gate), [#102](https://github.com/denysLystopadskyy/lesson-planner/issues/102)
 (the DEF-035 fix),
@@ -139,93 +143,95 @@ Status is the merge date and pull request. "Replaced" pages are the plan as it
 was; the batches named replaced them. The merge order and its exceptions are
 in the full hub at `39106ad`.
 
-| Batch                                                             | Title                                                                                     | Status                          |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------- |
-| [1.0](p1-00-docs-and-memory-bootstrap.md)                         | Docs and memory bootstrap                                                                 | Merged 2026-09-02, #1           |
-| [1.1](p1-01-toolchain-bootstrap.md)                               | Toolchain bootstrap                                                                       | Merged 2026-09-05, #2           |
-| [1.2](p1-02-land-test-hooks.md)                                   | Land the test-hook index.html                                                             | Merged 2026-09-05, #3 and #4    |
-| [1.3](p1-03-scaffold-core.md)                                     | Scaffold core + smoke + testid contract                                                   | Merged 2026-09-05, #5           |
-| [1.4](p1-04-feature-specs-1.md)                                   | Feature specs I                                                                           | Merged 2026-09-05, #7           |
-| [1.5](p1-05-feature-specs-2.md)                                   | Feature specs II                                                                          | Merged 2026-09-05, #8           |
-| [1.6](p1-06-eslint.md)                                            | ESLint                                                                                    | Merged 2026-09-05, #9           |
-| [1.7](p1-07-ci-advisory.md)                                       | CI (advisory)                                                                             | Merged 2026-09-05, #10          |
-| [1.8](p1-08-coverage-groups.md)                                   | Coverage: groups                                                                          | Merged 2026-09-05, #11          |
-| [1.9](p1-09-coverage-schedule-calendar.md)                        | Coverage: schedule/calendar                                                               | Merged 2026-09-06, #12          |
-| [1.10](p1-10-coverage-overrides-pricing.md)                       | Coverage: overrides/pricing                                                               | Merged 2026-09-06, #13          |
-| [1.11](p1-11-coverage-message-template.md)                        | Coverage: message/template                                                                | Merged 2026-09-06, #14          |
-| [1.12](p1-12-coverage-csv.md)                                     | Coverage: CSV                                                                             | Merged 2026-09-06, #15          |
-| [1.13](p1-13-storage-contract.md)                                 | Storage contract specs                                                                    | Merged 2026-09-06, #16          |
-| [2a.1](p2a-01-vite-scaffold.md)                                   | Vite scaffold in app/                                                                     | Merged 2026-09-06, #17          |
-| [2a.2](p2a-02-deploy-workflow-runbook.md)                         | Deploy workflow + owner runbook                                                           | Merged 2026-09-06, #18 and #20  |
-| [2a.3a](p2a-03a-port-shell-storage.md)                            | Port: shell + storage adapter                                                             | Merged 2026-09-06, #19          |
-| [2a.3b](p2a-03b-port-groups.md)                                   | Port: groups                                                                              | Merged 2026-09-06, #21          |
-| [2a.3c](p2a-03c-port-calendar-overrides.md)                       | Port: calendar + overrides                                                                | Merged 2026-09-06, #22          |
-| [2a.3d](p2a-03d-port-template-message-csv.md)                     | Port: template/message/CSV, full suite                                                    | Merged 2026-09-06, #23          |
-| [2a.3e](p2a-03e-port-styles.md)                                   | Port: the stylesheet, verbatim                                                            | Merged 2026-09-06, #24          |
-| [2a.3f](p2a-03f-layout-fix-visual-checks.md)                      | Layout fix + visual checks                                                                | Merged 2026-09-06, #26          |
-| [2a.4](p2a-04-cutover.md)                                         | Cutover                                                                                   | Merged 2026-09-06, #25          |
-| [2b.1](p2b-01-logic-modules-adrs.md)                              | Logic modules + ADRs (Vitest, CSS)                                                        | Merged 2026-09-06, #31          |
-| [2b.2](p2b-02-toolbar-group-list.md)                              | Toolbar + group list                                                                      | Merged 2026-09-07, #32          |
-| [2b.3](p2b-03-group-modal.md)                                     | Group modal (dialog)                                                                      | Merged 2026-09-07, #33          |
-| [2b.4](p2b-04-calendar-editor.md)                                 | Calendar editor (keyboard)                                                                | Merged 2026-09-07, #34          |
-| [2b.5](p2b-05-template-review-modals.md)                          | Template + review modals                                                                  | Merged 2026-09-07, #35          |
-| [2b.6](p2b-06-svg-icons.md)                                       | SVG icons replace emoji                                                                   | Merged 2026-09-07, #36          |
-| [2b.7](p2b-07-styles-extraction.md)                               | Styles extraction + tokens                                                                | Merged 2026-09-07, #37 and #38  |
-| [2b.8](p2b-08-visual-regression.md)                               | Visual regression suite                                                                   | Merged 2026-09-06, #28 and #29  |
-| [2b.9](p2b-09-hash-routing.md)                                    | Hash routing                                                                              | Merged 2026-09-07, #39          |
-| [2b.10](p2b-10-state-store.md)                                    | State store (built-in)                                                                    | Merged 2026-09-07, #40          |
-| [3.1](p3-01-storage-guards.md)                                    | Storage guards (DEF-021, DEF-022)                                                         | Merged 2026-09-11, #44          |
-| [3.2](p3-02-input-import-sanitation.md)                           | Input/import sanitation (DEF-002, DEF-020)                                                | Merged 2026-09-11, #45          |
-| [3.3](p3-03-json-backup.md)                                       | Versioned JSON backup                                                                     | Merged 2026-09-11, #46          |
-| [3.4a](p3-04a-interaction-defects.md)                             | Interaction defects                                                                       | Merged 2026-09-12, #47          |
-| [3.4b](p3-04b-csv-clipboard-defects.md)                           | CSV / data-reset defects                                                                  | Merged 2026-09-12, #48          |
-| [3.5](p3-05-pii-template-cleanup.md)                              | Personal-data cleanup                                                                     | Merged 2026-09-12, #49 and #52  |
-| [3.6](p3-06-a11y-verification.md)                                 | Accessibility verification                                                                | Merged 2026-09-12, #50          |
-| [3.7](p3-07-cleanup.md)                                           | Cleanup                                                                                   | Merged 2026-09-12, #51          |
-| [4.1](p4-01-vercel-project-previews.md)                           | Vercel project + previews                                                                 | Merged 2026-09-15, #53          |
-| [4.2](p4-02-api-skeleton-local-server.md)                         | API skeleton + local server                                                               | Merged 2026-09-15, #55          |
-| [4.2a](p4-02a-fix-vercel-entry.md)                                | Fix the entry the deployment could not start                                              | Merged 2026-09-15, #57          |
-| [4.2b](p4-02b-vercel-export-shape.md)                             | Export the shape Vercel actually reads                                                    | Merged 2026-09-15, #58          |
-| [4.2c](p4-02c-one-function.md)                                    | One function, not four                                                                    | Merged 2026-09-15, #60          |
-| [4.3a](p4-03a-moved-banner.md)                                    | The "moved" banner, built but switched off                                                | Merged 2026-09-15, #61          |
-| [4.3b](p4-03b-deployment-probe.md)                                | A probe that names the wall it hits                                                       | Merged 2026-10-17, #80          |
-| [4.3](p4-03-cutover-to-vercel.md)                                 | Cutover to the new origin                                                                 | Done 2026-12-09 (her move)      |
-| [4.4](p4-04-retire-github-pages.md)                               | Retire GitHub Pages                                                                       | Closed 2026-12-10               |
-| [5.0](p5-00-neon-project-link.md)                                 | The Neon project, linked                                                                  | Merged 2026-09-17, #63          |
-| [5.1](p5-01-neon-database-plumbing.md)                            | Neon project + database plumbing                                                          | Replaced by 5.1a, 5.1b          |
-| [5.1a](p5-01a-database-plumbing.md)                               | Database plumbing, proven without an account                                              | Merged 2026-09-17, #64          |
-| [5.1b](p5-01b-inline-the-seam.md)                                 | The seam moves into the entry                                                             | Merged 2026-09-17, #65          |
-| [5.2](p5-02-better-auth-google-allowlist.md)                      | Better Auth server                                                                        | Replaced by 5.2a, 5.2b, 5.5–5.7 |
-| [5.2a](p5-02a-better-auth.md)                                     | Better Auth, the allowlist, the test-only door                                            | Merged 2026-09-17, #67          |
-| [5.2b](p5-02b-api-routing-and-rate-limit.md)                      | The catch-all matched one segment                                                         | Merged 2026-09-17, #68          |
-| [5.3](p5-03-sign-in-ui-account-route.md)                          | Sign-in UI + account route                                                                | Replaced by 5.3a, 5.3b          |
-| [5.3a](p5-03a-sign-in-ui.md)                                      | Sign-in UI, account route, a session for tests                                            | Merged 2026-09-17, #70          |
-| [5.3b](p5-03b-hide-unavailable-sign-in.md)                        | A button that could only fail                                                             | Merged 2026-09-17, #71          |
-| [5.4a](p5-04a-response-headers.md)                                | Response headers and a policy somebody ran                                                | Merged 2026-09-17, #72          |
-| [5.5](p5-05-switch-to-neon-auth.md)                               | Switch to Neon Auth, park the self-run server                                             | Merged 2026-09-17, #74          |
-| [5.6](p5-06-allowlist-webhook.md)                                 | The allowlist, as a webhook                                                               | Merged 2026-09-17, #75 and #76  |
-| [5.8](p5-08-a-session-for-specs.md)                               | How a spec holds a session                                                                | Merged 2026-09-17, #77          |
-| [5.7](p5-07-neon-auth-client.md)                                  | The client moves to Neon; the server goes                                                 | Merged 2026-09-17, #78          |
-| [5.4](p5-04-security-review.md)                                   | Security review I                                                                         | Merged 2026-10-17, #79          |
-| [5.9](p5-09-review-and-records.md)                                | The review, and the records catch up                                                      | Merged 2026-10-17, #81          |
-| [5.10](p5-10-dead-test-door.md)                                   | Remove the dead test door (DEF-028)                                                       | Merged 2026-10-17, #83          |
-| [T.1](pt-01-test-strategy.md)                                     | The test strategy in ISTQB terms                                                          | Merged 2026-10-17, #84          |
-| [T.2](pt-02-project-settings-hook.md)                             | Project settings and the SessionStart hook                                                | Merged 2026-10-17, #85          |
-| [T.3](pt-03-tdd-evidence-check.md)                                | A CI check for TDD evidence                                                               | Merged 2026-10-17, #86          |
-| [T.4](pt-04-rewrite-phase-1.md) – [T.9](pt-09-rewrite-phase-5.md) | Rewrite the closed pages to the template                                                  | Superseded 2026-12-09           |
-| [T.10](pt-10-phase-6-pages-and-lessons.md)                        | Absorbed into 6.0; the lessons rewrite is an open item                                    | Absorbed 2026-11-16             |
-| [DEF-031](def-031-tdd-evidence-merged-pages.md)                   | The TDD check skips merged batch pages                                                    | Merged 2026-11-29, #92          |
-| [6.0](p6-00-record-server-first.md)                               | Record server-first and rewrite the Phase 6 pages                                         | Merged 2026-11-16, #88          |
-| [6.1](p6-01-documents-api.md)                                     | Documents API                                                                             | Merged 2026-11-16, #90          |
-| [6.4](p6-04-backup-menu.md)                                       | The Backup menu                                                                           | Merged 2026-11-16, #89          |
-| [6.2](p6-02-remote-store.md)                                      | Remote mode in the store                                                                  | Merged 2026-11-29, #91          |
-| [6.3](p6-03-move-local-data.md)                                   | Move local data into the account, then clean localStorage                                 | Merged 2026-11-30, #94          |
-| [6.5](p6-05-recovery-erasure.md)                                  | Recovery drills and erasure                                                               | Merged 2026-12-07, #96          |
-| [6.6](p6-06-security-closeout.md)                                 | Data-layer security check and close-out                                                   | Merged 2026-12-08, #97          |
-| [DEF-035a](def-035-skip-docs-previews.md)                         | No preview build for a change that cannot change the deployment                           | Merged 2026-12-09, #98          |
-| 7.1 – 7.7                                                         | Ground work: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md)           | Planned                         |
-| [8.1](p8-01-week-schedule.md)                                     | The week schedule, read only                                                              | Planned, goes first             |
-| 8.2 – 8.10                                                        | Lessons and week view: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned                         |
+| Batch                                                             | Title                                                                                                            | Status                          |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| [1.0](p1-00-docs-and-memory-bootstrap.md)                         | Docs and memory bootstrap                                                                                        | Merged 2026-09-02, #1           |
+| [1.1](p1-01-toolchain-bootstrap.md)                               | Toolchain bootstrap                                                                                              | Merged 2026-09-05, #2           |
+| [1.2](p1-02-land-test-hooks.md)                                   | Land the test-hook index.html                                                                                    | Merged 2026-09-05, #3 and #4    |
+| [1.3](p1-03-scaffold-core.md)                                     | Scaffold core + smoke + testid contract                                                                          | Merged 2026-09-05, #5           |
+| [1.4](p1-04-feature-specs-1.md)                                   | Feature specs I                                                                                                  | Merged 2026-09-05, #7           |
+| [1.5](p1-05-feature-specs-2.md)                                   | Feature specs II                                                                                                 | Merged 2026-09-05, #8           |
+| [1.6](p1-06-eslint.md)                                            | ESLint                                                                                                           | Merged 2026-09-05, #9           |
+| [1.7](p1-07-ci-advisory.md)                                       | CI (advisory)                                                                                                    | Merged 2026-09-05, #10          |
+| [1.8](p1-08-coverage-groups.md)                                   | Coverage: groups                                                                                                 | Merged 2026-09-05, #11          |
+| [1.9](p1-09-coverage-schedule-calendar.md)                        | Coverage: schedule/calendar                                                                                      | Merged 2026-09-06, #12          |
+| [1.10](p1-10-coverage-overrides-pricing.md)                       | Coverage: overrides/pricing                                                                                      | Merged 2026-09-06, #13          |
+| [1.11](p1-11-coverage-message-template.md)                        | Coverage: message/template                                                                                       | Merged 2026-09-06, #14          |
+| [1.12](p1-12-coverage-csv.md)                                     | Coverage: CSV                                                                                                    | Merged 2026-09-06, #15          |
+| [1.13](p1-13-storage-contract.md)                                 | Storage contract specs                                                                                           | Merged 2026-09-06, #16          |
+| [2a.1](p2a-01-vite-scaffold.md)                                   | Vite scaffold in app/                                                                                            | Merged 2026-09-06, #17          |
+| [2a.2](p2a-02-deploy-workflow-runbook.md)                         | Deploy workflow + owner runbook                                                                                  | Merged 2026-09-06, #18 and #20  |
+| [2a.3a](p2a-03a-port-shell-storage.md)                            | Port: shell + storage adapter                                                                                    | Merged 2026-09-06, #19          |
+| [2a.3b](p2a-03b-port-groups.md)                                   | Port: groups                                                                                                     | Merged 2026-09-06, #21          |
+| [2a.3c](p2a-03c-port-calendar-overrides.md)                       | Port: calendar + overrides                                                                                       | Merged 2026-09-06, #22          |
+| [2a.3d](p2a-03d-port-template-message-csv.md)                     | Port: template/message/CSV, full suite                                                                           | Merged 2026-09-06, #23          |
+| [2a.3e](p2a-03e-port-styles.md)                                   | Port: the stylesheet, verbatim                                                                                   | Merged 2026-09-06, #24          |
+| [2a.3f](p2a-03f-layout-fix-visual-checks.md)                      | Layout fix + visual checks                                                                                       | Merged 2026-09-06, #26          |
+| [2a.4](p2a-04-cutover.md)                                         | Cutover                                                                                                          | Merged 2026-09-06, #25          |
+| [2b.1](p2b-01-logic-modules-adrs.md)                              | Logic modules + ADRs (Vitest, CSS)                                                                               | Merged 2026-09-06, #31          |
+| [2b.2](p2b-02-toolbar-group-list.md)                              | Toolbar + group list                                                                                             | Merged 2026-09-07, #32          |
+| [2b.3](p2b-03-group-modal.md)                                     | Group modal (dialog)                                                                                             | Merged 2026-09-07, #33          |
+| [2b.4](p2b-04-calendar-editor.md)                                 | Calendar editor (keyboard)                                                                                       | Merged 2026-09-07, #34          |
+| [2b.5](p2b-05-template-review-modals.md)                          | Template + review modals                                                                                         | Merged 2026-09-07, #35          |
+| [2b.6](p2b-06-svg-icons.md)                                       | SVG icons replace emoji                                                                                          | Merged 2026-09-07, #36          |
+| [2b.7](p2b-07-styles-extraction.md)                               | Styles extraction + tokens                                                                                       | Merged 2026-09-07, #37 and #38  |
+| [2b.8](p2b-08-visual-regression.md)                               | Visual regression suite                                                                                          | Merged 2026-09-06, #28 and #29  |
+| [2b.9](p2b-09-hash-routing.md)                                    | Hash routing                                                                                                     | Merged 2026-09-07, #39          |
+| [2b.10](p2b-10-state-store.md)                                    | State store (built-in)                                                                                           | Merged 2026-09-07, #40          |
+| [3.1](p3-01-storage-guards.md)                                    | Storage guards (DEF-021, DEF-022)                                                                                | Merged 2026-09-11, #44          |
+| [3.2](p3-02-input-import-sanitation.md)                           | Input/import sanitation (DEF-002, DEF-020)                                                                       | Merged 2026-09-11, #45          |
+| [3.3](p3-03-json-backup.md)                                       | Versioned JSON backup                                                                                            | Merged 2026-09-11, #46          |
+| [3.4a](p3-04a-interaction-defects.md)                             | Interaction defects                                                                                              | Merged 2026-09-12, #47          |
+| [3.4b](p3-04b-csv-clipboard-defects.md)                           | CSV / data-reset defects                                                                                         | Merged 2026-09-12, #48          |
+| [3.5](p3-05-pii-template-cleanup.md)                              | Personal-data cleanup                                                                                            | Merged 2026-09-12, #49 and #52  |
+| [3.6](p3-06-a11y-verification.md)                                 | Accessibility verification                                                                                       | Merged 2026-09-12, #50          |
+| [3.7](p3-07-cleanup.md)                                           | Cleanup                                                                                                          | Merged 2026-09-12, #51          |
+| [4.1](p4-01-vercel-project-previews.md)                           | Vercel project + previews                                                                                        | Merged 2026-09-15, #53          |
+| [4.2](p4-02-api-skeleton-local-server.md)                         | API skeleton + local server                                                                                      | Merged 2026-09-15, #55          |
+| [4.2a](p4-02a-fix-vercel-entry.md)                                | Fix the entry the deployment could not start                                                                     | Merged 2026-09-15, #57          |
+| [4.2b](p4-02b-vercel-export-shape.md)                             | Export the shape Vercel actually reads                                                                           | Merged 2026-09-15, #58          |
+| [4.2c](p4-02c-one-function.md)                                    | One function, not four                                                                                           | Merged 2026-09-15, #60          |
+| [4.3a](p4-03a-moved-banner.md)                                    | The "moved" banner, built but switched off                                                                       | Merged 2026-09-15, #61          |
+| [4.3b](p4-03b-deployment-probe.md)                                | A probe that names the wall it hits                                                                              | Merged 2026-10-17, #80          |
+| [4.3](p4-03-cutover-to-vercel.md)                                 | Cutover to the new origin                                                                                        | Done 2026-12-09 (her move)      |
+| [4.4](p4-04-retire-github-pages.md)                               | Retire GitHub Pages                                                                                              | Closed 2026-12-10               |
+| [5.0](p5-00-neon-project-link.md)                                 | The Neon project, linked                                                                                         | Merged 2026-09-17, #63          |
+| [5.1](p5-01-neon-database-plumbing.md)                            | Neon project + database plumbing                                                                                 | Replaced by 5.1a, 5.1b          |
+| [5.1a](p5-01a-database-plumbing.md)                               | Database plumbing, proven without an account                                                                     | Merged 2026-09-17, #64          |
+| [5.1b](p5-01b-inline-the-seam.md)                                 | The seam moves into the entry                                                                                    | Merged 2026-09-17, #65          |
+| [5.2](p5-02-better-auth-google-allowlist.md)                      | Better Auth server                                                                                               | Replaced by 5.2a, 5.2b, 5.5–5.7 |
+| [5.2a](p5-02a-better-auth.md)                                     | Better Auth, the allowlist, the test-only door                                                                   | Merged 2026-09-17, #67          |
+| [5.2b](p5-02b-api-routing-and-rate-limit.md)                      | The catch-all matched one segment                                                                                | Merged 2026-09-17, #68          |
+| [5.3](p5-03-sign-in-ui-account-route.md)                          | Sign-in UI + account route                                                                                       | Replaced by 5.3a, 5.3b          |
+| [5.3a](p5-03a-sign-in-ui.md)                                      | Sign-in UI, account route, a session for tests                                                                   | Merged 2026-09-17, #70          |
+| [5.3b](p5-03b-hide-unavailable-sign-in.md)                        | A button that could only fail                                                                                    | Merged 2026-09-17, #71          |
+| [5.4a](p5-04a-response-headers.md)                                | Response headers and a policy somebody ran                                                                       | Merged 2026-09-17, #72          |
+| [5.5](p5-05-switch-to-neon-auth.md)                               | Switch to Neon Auth, park the self-run server                                                                    | Merged 2026-09-17, #74          |
+| [5.6](p5-06-allowlist-webhook.md)                                 | The allowlist, as a webhook                                                                                      | Merged 2026-09-17, #75 and #76  |
+| [5.8](p5-08-a-session-for-specs.md)                               | How a spec holds a session                                                                                       | Merged 2026-09-17, #77          |
+| [5.7](p5-07-neon-auth-client.md)                                  | The client moves to Neon; the server goes                                                                        | Merged 2026-09-17, #78          |
+| [5.4](p5-04-security-review.md)                                   | Security review I                                                                                                | Merged 2026-10-17, #79          |
+| [5.9](p5-09-review-and-records.md)                                | The review, and the records catch up                                                                             | Merged 2026-10-17, #81          |
+| [5.10](p5-10-dead-test-door.md)                                   | Remove the dead test door (DEF-028)                                                                              | Merged 2026-10-17, #83          |
+| [T.1](pt-01-test-strategy.md)                                     | The test strategy in ISTQB terms                                                                                 | Merged 2026-10-17, #84          |
+| [T.2](pt-02-project-settings-hook.md)                             | Project settings and the SessionStart hook                                                                       | Merged 2026-10-17, #85          |
+| [T.3](pt-03-tdd-evidence-check.md)                                | A CI check for TDD evidence                                                                                      | Merged 2026-10-17, #86          |
+| [T.4](pt-04-rewrite-phase-1.md) – [T.9](pt-09-rewrite-phase-5.md) | Rewrite the closed pages to the template                                                                         | Superseded 2026-12-09           |
+| [T.10](pt-10-phase-6-pages-and-lessons.md)                        | Absorbed into 6.0; the lessons rewrite is an open item                                                           | Absorbed 2026-11-16             |
+| [DEF-031](def-031-tdd-evidence-merged-pages.md)                   | The TDD check skips merged batch pages                                                                           | Merged 2026-11-29, #92          |
+| [6.0](p6-00-record-server-first.md)                               | Record server-first and rewrite the Phase 6 pages                                                                | Merged 2026-11-16, #88          |
+| [6.1](p6-01-documents-api.md)                                     | Documents API                                                                                                    | Merged 2026-11-16, #90          |
+| [6.4](p6-04-backup-menu.md)                                       | The Backup menu                                                                                                  | Merged 2026-11-16, #89          |
+| [6.2](p6-02-remote-store.md)                                      | Remote mode in the store                                                                                         | Merged 2026-11-29, #91          |
+| [6.3](p6-03-move-local-data.md)                                   | Move local data into the account, then clean localStorage                                                        | Merged 2026-11-30, #94          |
+| [6.5](p6-05-recovery-erasure.md)                                  | Recovery drills and erasure                                                                                      | Merged 2026-12-07, #96          |
+| [6.6](p6-06-security-closeout.md)                                 | Data-layer security check and close-out                                                                          | Merged 2026-12-08, #97          |
+| [DEF-035a](def-035-skip-docs-previews.md)                         | No preview build for a change that cannot change the deployment                                                  | Merged 2026-12-09, #98          |
+| 7.1                                                               | The TDD evidence tests pass on every machine: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned                         |
+| [7.2](p7-02-records-and-issues.md)                                | The records are right, and issues are the task list                                                              | In review                       |
+| 7.3 – 7.7                                                         | Ground work: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md)                                  | Planned                         |
+| [8.1](p8-01-week-schedule.md)                                     | The week schedule, read only                                                                                     | Planned, goes first             |
+| 8.2 – 8.10                                                        | Lessons and week view: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md)                        | Planned                         |
 
 ## Phase gates
 
