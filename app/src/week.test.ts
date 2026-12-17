@@ -45,6 +45,27 @@ describe("mondayOf — boundary value analysis", () => {
   });
 });
 
+describe("mondayOf and addDays across a clock change — boundary value analysis", () => {
+  // Each zone changes its clocks on its own Sundays in 2027. In the autumn a
+  // local day is 25 hours long, which is what breaks local-time arithmetic.
+  it.each([
+    ["Europe/Warsaw", "2027-03-28", "2027-03-22", "2027-03-29"],
+    ["America/Los_Angeles", "2027-03-14", "2027-03-08", "2027-03-15"],
+    ["Europe/Warsaw", "2027-10-31", "2027-10-25", "2027-11-01"],
+    ["America/Los_Angeles", "2027-11-07", "2027-11-01", "2027-11-08"],
+  ])(
+    "in %s the change Sunday %s belongs to the week of %s, and the next day is %s",
+    (zone, sunday, monday, nextDay) => {
+      inTimeZone(zone, () => {
+        expect(mondayOf(sunday)).toBe(monday);
+        expect(addDays(sunday, 1)).toBe(nextDay);
+        expect(addDays(monday, 6)).toBe(sunday);
+        expect(addDays(sunday, -6)).toBe(monday);
+      });
+    },
+  );
+});
+
 describe("weekTitle — equivalence partitioning", () => {
   it.each([
     ["2026-06-15", "15–21 Jun 2026"],
