@@ -181,14 +181,15 @@ function ownRedAndGreen({ redFails }) {
 /**
  * Runs the script at the head of the branch, against the base.
  *
+ * @param {Record<string, string>} [extraEnv] set in the script's environment
  * @returns {{ exitCode: number, output: string }}
  */
-function check() {
+function check(extraEnv = {}) {
   const head = git(dir, ["rev-parse", "HEAD"]);
   const result = spawnSync("node", [SCRIPT], {
     cwd: dir,
     encoding: "utf8",
-    env: { ...cleanEnv(), BASE_SHA: base, HEAD_SHA: head },
+    env: { ...cleanEnv(), BASE_SHA: base, HEAD_SHA: head, ...extraEnv },
   });
   return {
     exitCode: result.status ?? -1,
@@ -481,4 +482,52 @@ describe("check-tdd-evidence on scratch repositories — decision table (P1–P4
       'names the exception "docs only", which does not allow production code to change',
     );
   });
+});
+
+// A machine's own npm configuration can set `allow-scripts`. `npx` and
+// `npm run` pass it on as `npm_config_allow_scripts`, and `npm ci` in the
+// scratch worktree then stops with EALLOWSCRIPTS (issue #115).
+// Equivalence partitioning on the setting: absent (every test above), empty,
+// a list of packages.
+describe("check-tdd-evidence with an npm allow-scripts setting in the environment — equivalence partitioning (E1–E3)", () => {
+  /** @param {Record<string, string>} extraEnv */
+  function ownBatchWith(extraEnv) {
+    startBranch();
+    const red = ownRedAndGreen({ redFails: true });
+    commit(
+      dir,
+      { [OWN_PAGE]: page({ reds: [red], green: "abcdef1" }) },
+      "Record the batch",
+    );
+    return { red, ...check(extraEnv) };
+  }
+
+  it(
+    "E2: the setting is empty → pass",
+    () => {
+      const { red, exitCode, output } = ownBatchWith({
+        npm_config_allow_scripts: "",
+      });
+      expect(output).toContain(
+        `Red ${red}: The same command passes at the head commit.`,
+      );
+      expect(exitCode).toBe(0);
+    },
+    SLOW,
+  );
+
+  it(
+    "E3: the setting is a list of packages → pass, npm ci does not stop with EALLOWSCRIPTS",
+    () => {
+      const { red, exitCode, output } = ownBatchWith({
+        npm_config_allow_scripts: "esbuild,fsevents",
+      });
+      expect(output).not.toContain("EALLOWSCRIPTS");
+      expect(output).toContain(
+        `Red ${red}: The command fails at the red commit with the stated message.`,
+      );
+      expect(exitCode).toBe(0);
+    },
+    SLOW,
+  );
 });
