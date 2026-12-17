@@ -68,70 +68,24 @@ still owed from before is in **Open items** below.
 
 ## Open items
 
-The one list of what is still owed. Each item links to the page or record that
-holds the detail. The items to fix next are GitHub issues:
-[#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101) (the CI
-gate), [#102](https://github.com/denysLystopadskyy/lesson-planner/issues/102)
-(the DEF-035 fix),
-[#103](https://github.com/denysLystopadskyy/lesson-planner/issues/103)
-(backups: 6-hour restore window),
-[#104](https://github.com/denysLystopadskyy/lesson-planner/issues/104) (local
-mode on Vercel),
-[#105](https://github.com/denysLystopadskyy/lesson-planner/issues/105) (the
-smaller leftovers) and
-[#106](https://github.com/denysLystopadskyy/lesson-planner/issues/106) (the
-preview guard does not stop the Neon copy).
+What is still owed is a list of GitHub issues, and each batch has its own issue
+(owner, 2026-12-17; [CLAUDE.md](../../CLAUDE.md)). The list that stood here
+before is in `065f727:docs/plan/README.md`. Each issue links to the page or
+record that holds the detail.
 
-**Security and data (rated high or touching her data):**
-
-- **DEF-035 — a preview copies her data.** The fix is `TBD`
-  ([security-auth.md](../../.claude/context/security-auth.md)); owner. Partly
-  mitigated by [DEF-035a](def-035-skip-docs-previews.md): a docs-only pull
-  request builds no preview, **but Neon still creates its branch** (observed on
-  #99). Accepted by the owner on 2026-12-10: each preview Neon branch is deleted
-  after its pull request merges ([deployment.md](../../.claude/context/deployment.md)).
-- **The CI gate** — `main` has no required check, and after 4.4 no workflow
-  stops a red suite from deploying. `TBD` in
-  [deployment.md](../../.claude/context/deployment.md); owner.
-- **5.4 checklist rows still open** ([5.4](p5-04-security-review.md),
-  [6.6](p6-06-security-closeout.md)): row 13 (a valid token from an address
-  not on the allowlist gets 403, live), row 14 (session lifetime), row 21 (the
-  processors' terms); rows 1, 3, 9 and 23 as 5.4 records them.
-- **6.6 carry-overs** ([6.6](p6-06-security-closeout.md)): delete the three
-  branch-scoped Vercel variables; re-read the trusted origins (DEF-033) and the
-  Dependabot count; re-check DEF-034 when `better-auth` reaches 1.7.7.
-- **The production checks of R4 and R8**, if [6.2](p6-02-remote-store.md) and
-  [6.3](p6-03-move-local-data.md) still list them.
-
-**Owner decisions (`TBD` in the context files):** the retention period for her data; Neon's 90-day inactivity
-rule and a keep-alive; the date the processors' agreements were read; the
-measured cold start; the TDD exception for a comment-only change; the ratings of
-risks R1, R2, R5 and R7; the Neon MCP and skills setup items.
-
-**Defects and product questions:** DEF-015's identifiers are still in git
-history; cleaning it needs a rewrite and a force push (owner's separate
-decision); whether an empty bulk-price field means "free" or "leave the price"
-([1.10](p1-10-coverage-overrides-pricing.md)); whether the app checks the
-template for unknown placeholders ([1.11](p1-11-coverage-message-template.md));
-DEF-027 (`lang` on Ukrainian data, a
-decision); DEF-029 and DEF-030 (open in local mode, which still runs on
-Vercel); DEF-032 (contrast check in CI's image); the two questions of
-[1.8](p1-08-coverage-groups.md) (blank-name fallback, negative prices); the
-screen-reader checks of [3.6](p3-06-a11y-verification.md); "Clear All" in remote
-mode has no undo, and two screens from 6.3 have no pixel baseline.
-
-**Checks never recorded:** the bypass-secret runbook of
-[4.3b](p4-03b-deployment-probe.md) (owner); the after-merge check of
-[4.2c](p4-02c-one-function.md) that production shows one function; new macOS
-pixel baselines, reviewed by a person ([5.10](p5-10-dead-test-door.md)); whether erasure's `deleteUser` works on production, after the
-first real erasure ([6.5](p6-05-recovery-erasure.md)); the three re-review
-follow-ups of [6.2](p6-02-remote-store.md).
-
-**Owner confirmations:** the copyright holder in `LICENSE`, which
-[3.7](p3-07-cleanup.md) filled in and asked the owner to confirm.
-
-**Records:** the rewrite of [lessons learned](lessons-learned.md) (from T.10,
-keep every lesson number), and lessons from Phase 6 and the move.
+- **Security and data:** [#102](https://github.com/denysLystopadskyy/lesson-planner/issues/102) (DEF-035, a preview copies her data),
+  [#106](https://github.com/denysLystopadskyy/lesson-planner/issues/106) (the preview guard does not stop the Neon copy),
+  [#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101) (CI is not a required check), [#103](https://github.com/denysLystopadskyy/lesson-planner/issues/103) (backups reach
+  back 6 hours; the retention period and Neon's 90-day rule).
+- **Local mode:** [#104](https://github.com/denysLystopadskyy/lesson-planner/issues/104) (and DEF-029 and DEF-030 with it).
+- **Leftovers:** [#105](https://github.com/denysLystopadskyy/lesson-planner/issues/105) (the 5.4 checklist rows, the 6.6 carry-overs, the
+  checks never recorded, the records and the owner confirmations).
+- **Owner decisions:** [#131](https://github.com/denysLystopadskyy/lesson-planner/issues/131) (the `TBD`s in the test strategy),
+  [#132](https://github.com/denysLystopadskyy/lesson-planner/issues/132) (DEF-015, the identifiers in git history),
+  [#110](https://github.com/denysLystopadskyy/lesson-planner/issues/110) (the Neon MCP and skills setup items).
+- **Small defects:** [#133](https://github.com/denysLystopadskyy/lesson-planner/issues/133) (DEF-027, DEF-032, Clear All without undo).
+- **Housekeeping and friends:** [#116](https://github.com/denysLystopadskyy/lesson-planner/issues/116) (old branches and preview
+  databases), [#117](https://github.com/denysLystopadskyy/lesson-planner/issues/117) (the checklist before the first friend joins).
 
 ## Batches
 
@@ -224,7 +178,8 @@ in the full hub at `39106ad`.
 | [6.6](p6-06-security-closeout.md)                                 | Data-layer security check and close-out                                                   | Merged 2026-12-08, #97          |
 | [DEF-035a](def-035-skip-docs-previews.md)                         | No preview build for a change that cannot change the deployment                           | Merged 2026-12-09, #98          |
 | [7.1](p7-01-tdd-evidence-npm-settings.md)                         | The TDD evidence tests pass on every machine                                              | In review                       |
-| 7.1 – 7.7                                                         | Ground work: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md)           | Planned                         |
+| [7.2](p7-02-records-and-issues.md)                                | The records are right, and issues are the task list                                       | In review                       |
+| 7.3 – 7.7                                                         | Ground work: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md)           | Planned                         |
 | [8.1](p8-01-week-schedule.md)                                     | The week schedule, read only                                                              | Planned, goes first             |
 | 8.2 – 8.10                                                        | Lessons and week view: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned                         |
 

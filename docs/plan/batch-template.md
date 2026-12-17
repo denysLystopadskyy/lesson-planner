@@ -22,6 +22,14 @@ _Rewritten to the template on YYYY-MM-DD. The facts are unchanged. Original:
 # Batch N.N — <what the batch does, in plain words>
 
 Phase N · [Plan home](README.md) · Prev: _link to N.N_ · Next: _link to N.N_
+· Issue: [#N](https://github.com/denysLystopadskyy/lesson-planner/issues/N)
+
+_The issue holds the status; this page holds the design, the test conditions
+and the TDD log. Open the issue with the
+[batch form](../../.github/ISSUE_TEMPLATE/batch.yml). The issue stays public:
+no names, prices, earnings or lesson counts of a real planner. Only the owner
+adds the label `cloud-ready`, and a cloud session builds only from an issue that has it — see
+[agentic-setup.md](../../.claude/context/agentic-setup.md)._
 
 ## Goal
 
@@ -118,3 +126,6 @@ here with the date._
 ## Merge order and dependencies
 
 Depends on _N.N_. Deployable: _yes — why the live site still serves correctly_.
+
+The pull request description ends with `Closes #N`, so that the merge closes the
+batch issue. Write `Refs #N` instead when the batch closes only part of it.
