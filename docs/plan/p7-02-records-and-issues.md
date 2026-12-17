@@ -58,7 +58,7 @@ links.
 
 | ID  | Test condition                                                 | Test level     | Test type                       | Technique                                     | Coverage items                                                                                                                          | File                               |
 | --- | -------------------------------------------------------------- | -------------- | ------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| C1  | Each claim in the README privacy text is true                  | Static testing | Functional, review              | Checklist-based review                        | 16 claims, each with a source (see "Results")                                                                                           | `README.md`                        |
+| C1  | Each claim in the README privacy text is true                  | Static testing | Functional, review              | Checklist-based review                        | 18 claims, each with a source (see "Results")                                                                                           | `README.md`                        |
 | C2  | The README has no claim that the records do not support        | Static testing | Functional, review              | Review by a fresh reviewer                    | 1: the reviewer's list of unsupported statements is empty or answered                                                                   | `README.md`                        |
 | C3  | The same rule is written the same way in every place           | Static testing | Functional, review              | Checklist-based review                        | 4 places for "only the owner adds `cloud-ready`": `agentic-setup.md`, `CLAUDE.md`, `batch.yml`, `batch-template.md`                     | the four files                     |
 | C4  | Each fact of #108, #109 and #110 is in a file                  | Static testing | Functional, review              | Checklist-based review                        | 8 tasks of #110 and #109 that this batch does, and the 2 "done when" lines of #108 (see "Results")                                      | the changed files                  |
@@ -66,7 +66,7 @@ links.
 | C6  | The files keep the project's format and the personal data rule | Static testing | Non-functional: maintainability | Tool check                                    | 3 commands: `format:check`, `lint`, `check:pii`                                                                                         | whole repository                   |
 | C7  | The issue form is valid, and its labels exist                  | Static testing | Functional                      | Tool check, and a person once it is on `main` | 2 checks: Prettier parses the YAML; `gh label list` shows the 3 labels. A person opens "New issue" after the merge (system integration) | `.github/ISSUE_TEMPLATE/batch.yml` |
 
-Coverage items: 16 + 1 + 4 + 10 + 1 + 3 + 2 = 37.
+Coverage items: 18 + 1 + 4 + 10 + 1 + 3 + 2 = 39.
 
 ## Tasks
 
@@ -77,9 +77,12 @@ Coverage items: 16 + 1 + 4 + 10 + 1 + 3 + 2 = 37.
       the issue rules, two new `TBD` rows).
 - [x] #109: `batch.yml`; the labels; `batch-template.md`; `CLAUDE.md`.
 - [x] Compare the hub's Open items with the open issues, and write the list of
-      new issues. Do not create any issue.
+      new issues (in "Results"). Do not create any issue.
 - [x] A fresh reviewer (sonnet) checks the text against the context files.
-- [ ] The owner says yes or no to the list of new issues, then #109 can close.
+- [ ] The owner says yes or no to the list of new issues. Then the issues are
+      created, the hub's Open items become a list of links, and #109 closes.
+- [ ] The owner confirms the dates of the two Neon `TBD`s in `agentic-setup.md`.
+      This is the last task of #110. It is not done: the two rows stay open.
 
 ## TDD log
 
@@ -100,11 +103,13 @@ changed. The issue form is a configuration file for GitHub outside those folders
 ## Exit criteria
 
 - [ ] `format:check`, `lint` and `check:pii` exit 0. CI is green.
-- [ ] Coverage: 37 / 37 coverage items checked (see "Results").
+- [ ] Coverage: 39 / 39 coverage items checked (see "Results").
 - [ ] The TDD log names an exception.
 - [ ] No new anomaly. A statement that could not be checked is named in
       "Results".
-- [ ] The pull request closes #108 and #110. It does not close #109.
+- [ ] The pull request closes #108 and #110, as the owner's session asked. The last
+      task of #110 (the two Neon `TBD`s) is left open and named in the pull
+      request. It does not close #109.
 
 ## Confirmation and regression testing
 
@@ -118,8 +123,90 @@ changed. The issue form is a configuration file for GitHub outside those folders
 
 ## Results
 
-See the filled sections in the pull request. Static checks are recorded here
-when they have run. A statement that I could not check is marked "not checked".
+**C1: the claims of the README, and where each is recorded.** Checked by me
+on 2026-12-17, then by a fresh reviewer (below).
+
+| #   | Claim                                                                            | Source                                                        |
+| --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| 1   | Neon Postgres, Frankfurt                                                         | backend.md, "Region and account"                              |
+| 2   | Google sign-in through Neon; the consent screen names Neon                       | security-auth.md, processor posture (5.4)                     |
+| 3   | While signed in, the app does not save the planner in the browser                | storage-data-contract.md and state-management.md, remote mode |
+| 4   | Data from before sign-in stays until the app moves it                            | batch 6.3                                                     |
+| 5   | The owner of the database can read it                                            | CLAUDE.md: production held 3 documents, read 2026-12-09       |
+| 6   | Neon and Vercel are processors                                                   | security-auth.md, "Processors and regions"                    |
+| 7   | The check of their terms is still open                                           | security-auth.md, TBD list                                    |
+| 8   | The sign-in record: e-mail, name, picture link                                   | security-auth.md, "What is stored about a person"             |
+| 9   | Only addresses on the maintainer's list can sign in                              | security-auth.md, the allowlist webhook                       |
+| 10  | The list is checked on every request; every query is limited to your rows        | CLAUDE.md, `api/`; backend.md                                 |
+| 11  | No retention rule; nothing deletes data unless you do                            | security-auth.md, TBD list                                    |
+| 12  | Save Backup and Load Backup, under Backup                                        | batch 6.4                                                     |
+| 13  | The steps of "Delete my account and data"                                        | batch 6.5; `AccountView.tsx`; `EraseAccountDialog.tsx`        |
+| 14  | Not known whether Neon accepts the sign-in record delete on production           | backend.md, "Built in batch 6.5"                              |
+| 15  | 6 hours of history on the Free plan; copies of the database; DEF-035             | backend.md; def-registry.md                                   |
+| 16  | Erasure does not clear the browser; a second tab; a token lives up to 15 minutes | batch 6.5; backend.md                                         |
+| 17  | Signed out, data in `localStorage`, no planner data sent                         | state-management.md; storage-data-contract.md                 |
+| 18  | Sign-in screen normally; an empty local planner when sign-in cannot be reached   | state-management.md; issue #104                               |
+
+**C2: the fresh review** (a sonnet subagent that did not write the text, given
+the context files and the code). It reported 17 findings. Ten were about the
+README. I changed the text for each of them that was right:
+
+- The README claimed a sign-in screen in every signed-out case without data.
+  Wrong when sign-in cannot be reached (#104). Qualified.
+- "Keeps no copy in your browser" was too strong. Changed to "does not save",
+  and the data from before sign-in is named.
+- Erasure: added the browser, the second tab, the 15-minute token, and copies
+  made earlier. Changed "Neon may refuse" to "not yet known", as backend.md says.
+- "Can be undone" for Load Backup, and the "last backup" sentence, were wrong
+  in remote mode. Removed.
+- Added the Google consent screen, the open terms check and the missing
+  retention rule.
+- `agentic-setup.md`: the skills table was fixed and moved; the Vercel bullet
+  was out of place. The `cloud-ready` rule now says "a cloud session" in all
+  four places, because the plan marks some batches "local".
+- This page: the rows that pointed to an empty "Results" were fixed by this
+  section.
+
+Not changed: the reviewer's note that "built-in GitHub tools and `gh api` work"
+goes beyond the three refused commands. It is part of the facts the owner's
+session gave me from the documentation, and the record says so. Not checked by
+me.
+
+**C3 and C4:** the four places of the rule are `agentic-setup.md`,
+`CLAUDE.md`, `batch.yml` and `batch-template.md`. #108 is done (the README says
+where the data is, who can read it and how to delete it; `functionality.md` is
+marked history). #110 is done except its last task. #109 is done except moving
+the Open items.
+
+**C5 and C6:** every relative link and anchor in the 7 changed Markdown files
+resolves (a script, 0 broken). `format:check`, `lint` and `check:pii` exit 0
+(2026-12-17, local).
+
+**C7:** Prettier parses `batch.yml`. `gh label list` shows `batch`,
+`cloud-ready` and `owner-decision`, which I created (the owner approved this in
+#109). **Not checked:** how GitHub shows the form. GitHub reads issue forms from
+the default branch, so a person opens "New issue" after the merge.
+
+**The list of new issues** (not created; the owner must say yes). Compared with
+the open issues #101 to #106 and #108 to #128:
+
+- Already covered: DEF-035 (#102, #106), the CI gate (#101), the 5.4 rows, the
+  6.6 carry-overs, the R4 and R8 checks, erasure on production, pixel baselines,
+  screen-reader checks, the lessons rewrite, the LICENSE holder and the product
+  questions (#105), backups and Neon's 90-day rule (#103), local mode, DEF-029
+  and DEF-030 (#104), the Neon MCP and skills items (#110).
+- **New 1, label `owner-decision`:** the owner decisions still `TBD` in
+  testing.md: the measured cold start, the TDD exception for a comment-only
+  change, and the ratings of R1, R2, R5 and R7.
+- **New 2, label `owner-decision`:** DEF-015, the payment identifiers in git
+  history (a rewrite and force push). The issue must not copy any value.
+- **New 3:** small open defects: DEF-027 (`lang` on Ukrainian data), DEF-032
+  (the contrast check differs between a container and CI), and "Clear All" in
+  remote mode has no undo.
+- **Added to #105 as a comment, not a new issue:** the bypass-secret runbook of
+  4.3b (owner), the check of 4.2c that production shows one function, the three
+  follow-ups of the 6.2 re-review, and the two screens of 6.3 with no pixel
+  baseline.
 
 ## Merge order and dependencies
 

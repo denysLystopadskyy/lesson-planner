@@ -68,8 +68,8 @@ The phases, the merge order and every batch page are in the
   **Each batch has a GitHub issue, and the issue holds its status.** The batch
   page holds the design and the test evidence. The repository is public, so an
   issue holds no name, price, earning or lesson count of a real planner. **Only
-  the owner adds the label `cloud-ready`**, and a session never starts from an
-  issue without it (rules:
+  the owner adds the label `cloud-ready`**, and a cloud session never starts
+  from an issue without it (rules:
   [agentic-setup.md](.claude/context/agentic-setup.md)).
 - **Every batch of Phases 1 to 6 is closed.** The teacher moved on 2026-12-09 (batch
   4.3), and GitHub Pages was retired on 2026-12-10 (batch 4.4). Phases 1 to 6

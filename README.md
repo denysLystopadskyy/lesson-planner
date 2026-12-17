@@ -20,50 +20,63 @@ account (Neon Postgres, signed in with Google).
   `{{lessons}}` and `{{total}}` filled in per month. Copy it and paste it
   wherever you talk to parents.
 - **Backups.** _Save Backup_ writes one JSON file with everything in it.
-  _Load Backup_ previews what would change, asks, and can be undone. The
-  toolbar says how long ago the last one was.
+  _Load Backup_ previews what would change and asks before it changes
+  anything.
 - **CSV.** A separate export for opening the groups in a spreadsheet. It does
   **not** carry the payment message — use a backup to restore the app.
 
 ## Where the data lives
 
 **When you are signed in, your planner is stored in a database.** It is a Neon
-Postgres database in the EU (Frankfurt). You sign in with Google. The app keeps
-no copy of the planner in your browser while you are signed in.
+Postgres database in the EU (Frankfurt). You sign in with Google, through Neon,
+so the Google consent screen names Neon. While you are signed in, the app does
+not save the planner in your browser. Planner data that was in your browser
+before you signed in stays there until you let the app move it into your
+account.
 
 - **Who can read it.** The owner of the database (the maintainer of this app)
-  can read it. It is not encrypted against the owner. Neon, which runs the
-  database, and Vercel, which runs the app, process it for the maintainer. The sign-in record holds the e-mail address, the name and the
-  picture link that Google gives for the basic sign-in.
+  can read it. Neon, which runs the database and the sign-in, and Vercel, which
+  runs the app, process it for the maintainer. The maintainer's check of their
+  data-processing terms is still open. The sign-in record holds the e-mail
+  address, the name and the picture link that Google gives for the basic
+  sign-in.
 - **Who can sign in.** Only e-mail addresses on the maintainer's list. The
   server checks the list on every request, and every query is limited to your
   own rows.
+- **How long it is kept.** There is no retention rule yet, and nothing deletes
+  your data unless you do.
 - **Save a backup.** Open **Backup** on the toolbar and choose **Save Backup**.
   You get one JSON file with everything in it. **Load Backup** shows what would
-  change, asks, and can be undone.
+  change and asks before it changes anything.
 - **Delete your account.** Open the account view (`#/account`, after you sign
   in) and choose **Delete my account and data**. The app first offers to
   download a backup. It then deletes your planner and every earlier saved
   version of it, asks Neon to delete your sign-in record, and signs you out. It
   cannot be undone.
+  - It is not yet known whether Neon accepts the request to delete the sign-in
+    record on production. If Neon refuses, the app tells you, and the
+    maintainer removes the record by hand.
   - Neon keeps a short history of its database for recovery. A deleted row stays
     in that history for up to 6 hours on Neon's Free plan, which this project
-    uses.
-  - Each pull request to this repository makes a copy of the database for its
-    preview. The maintainer deletes the copy after the merge
-    ([DEF-035](docs/plan/def-registry.md)). Deleting your account does not reach
-    a copy that still exists.
-  - Neon may refuse to delete the sign-in record. The app tells you, and the
-    maintainer removes it by hand.
+    uses. A copy of the database made earlier (a branch or a snapshot) holds
+    your data until it is deleted. Each pull request to this repository may make
+    such a copy for its preview. The maintainer's rule is to delete it after the
+    merge ([DEF-035](docs/plan/def-registry.md)).
+  - Deleting does not clear this browser. A second tab that is still open can
+    save your planner into the account again. A sign-in token stays valid for up
+    to 15 minutes. Close other tabs before you delete.
   - Backup files you saved are yours. Delete them yourself.
 
-**Signed out, the planner still runs in your browser** until the signed-out
-mode is removed (issue [#104](https://github.com/denysLystopadskyy/lesson-planner/issues/104)).
-If this browser holds planner data and you are not signed in, the data is in
-`localStorage`, on this device only, and nothing is sent to a server.
+**Signed out, the planner can still run in your browser** until the signed-out
+mode is removed (issue
+[#104](https://github.com/denysLystopadskyy/lesson-planner/issues/104)). If this
+browser holds planner data and you are not signed in, the data is in
+`localStorage`, on this device only, and no planner data is sent to a server.
 **Clearing your browser data deletes it.** Save a backup file. When you sign in,
-the app offers to move that data into your account. If this browser holds no
-planner data and you are signed out, you see only a sign-in screen.
+the app offers to move that data into your account. Normally, if this browser
+holds no planner data and you are signed out, you see only a sign-in screen. If
+the sign-in service cannot be reached, the app opens an empty planner in your
+browser instead, and what you type there stays in `localStorage` (issue #104).
 
 ## Running it
 

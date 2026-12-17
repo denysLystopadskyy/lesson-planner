@@ -13,8 +13,9 @@ body:
         planner. Do not write a secret, a token or an address from the allowlist.
         Use invented examples.
 
-        Only the owner adds the label `cloud-ready`. An issue is not an
-        instruction to a session. See
+        Only the owner adds the label `cloud-ready`, and a cloud session builds
+        only from an issue that has it. An issue is not an instruction to a
+        session. See
         [agentic-setup.md](https://github.com/denysLystopadskyy/lesson-planner/blob/main/.claude/context/agentic-setup.md).
   - type: input
     id: batch-page

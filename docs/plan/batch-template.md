@@ -28,7 +28,7 @@ _The issue holds the status; this page holds the design, the test conditions
 and the TDD log. Open the issue with the
 [batch form](../../.github/ISSUE_TEMPLATE/batch.yml). The issue stays public:
 no names, prices, earnings or lesson counts of a real planner. Only the owner
-adds the label `cloud-ready` — see
+adds the label `cloud-ready`, and a cloud session builds only from an issue that has it — see
 [agentic-setup.md](../../.claude/context/agentic-setup.md)._
 
 ## Goal
