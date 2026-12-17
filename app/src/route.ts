@@ -1,6 +1,9 @@
 /**
  * The hash routes, as pure functions.
  *
+ * A week is `#/week/<date>`: any day of a week opens that week, and a date
+ * that cannot be shows the main screen.
+ *
  * Hash routing and not the History API. It was chosen for the GitHub Pages
  * site, which had no server to rewrite paths (retired in batch 4.4). It stays,
  * because her bookmarks and shared links use it, and everything after the `#`
@@ -16,12 +19,16 @@
  * stays reliable within a session and a guess between them.
  */
 
+import { isRealDate, mondayOf } from "./week";
+import type { DateKey } from "./types";
+
 export type Route =
   | { view: "main" }
   | { view: "group"; index: number }
   | { view: "newGroup" }
   | { view: "template" }
-  | { view: "account" };
+  | { view: "account" }
+  | { view: "week"; monday: DateKey };
 
 export const MAIN: Route = { view: "main" };
 
@@ -37,6 +44,12 @@ export const parseRoute = (hash: string): Route => {
   if (path === "/template") return { view: "template" };
   if (path === "/account") return { view: "account" };
   if (path === "/group/new") return { view: "newGroup" };
+
+  const week = /^\/week\/(.+)$/.exec(path);
+  const date = week?.[1];
+  if (date !== undefined && isRealDate(date)) {
+    return { view: "week", monday: mondayOf(date) };
+  }
 
   const group = /^\/group\/(\d+)$/.exec(path);
   if (group !== null) {
@@ -61,6 +74,8 @@ export const formatRoute = (route: Route): string => {
       return "#/template";
     case "account":
       return "#/account";
+    case "week":
+      return `#/week/${route.monday}`;
     case "main":
       return "#/";
   }
