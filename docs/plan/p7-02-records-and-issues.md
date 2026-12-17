@@ -26,9 +26,7 @@ ready for a cloud session. Documents only.
   [6.5](p6-05-recovery-erasure.md), and DEF-035 in the
   [registry](def-registry.md).
 
-**Not in this batch:** moving the hub's **Open items** into issues. The owner
-must see the list of new issues and say yes first. The list is in "Results".
-Because of this, #109 stays open.
+**Added after the owner's yes (2026-12-17):** the hub's **Open items** moved into issues. The owner first saw the list of new issues, which is in "Results".
 
 ## Product risks
 
@@ -79,8 +77,9 @@ Coverage items: 18 + 1 + 4 + 10 + 1 + 3 + 2 = 39.
 - [x] Compare the hub's Open items with the open issues, and write the list of
       new issues (in "Results"). Do not create any issue.
 - [x] A fresh reviewer (sonnet) checks the text against the context files.
-- [ ] The owner says yes or no to the list of new issues. Then the issues are
-      created, the hub's Open items become a list of links, and #109 closes.
+- [x] The owner said yes to the list of new issues (2026-12-17, in chat). The
+      issues are #131, #132 and #133, and a comment on #105. The hub's Open items
+      are now a list of links.
 - [ ] The owner confirms the dates of the two Neon `TBD`s in `agentic-setup.md`.
       This is the last task of #110. It is not done: the two rows stay open.
 
@@ -107,9 +106,8 @@ changed. The issue form is a configuration file for GitHub outside those folders
 - [ ] The TDD log names an exception.
 - [ ] No new anomaly. A statement that could not be checked is named in
       "Results".
-- [ ] The pull request closes #108 and #110, as the owner's session asked. The last
-      task of #110 (the two Neon `TBD`s) is left open and named in the pull
-      request. It does not close #109.
+- [ ] The pull request closes #108, #109 and #110. The last task of #110 (the two
+      Neon `TBD`s) needs the owner's dates and is named in the pull request.
 
 ## Confirmation and regression testing
 
@@ -175,8 +173,7 @@ me.
 **C3 and C4:** the four places of the rule are `agentic-setup.md`,
 `CLAUDE.md`, `batch.yml` and `batch-template.md`. #108 is done (the README says
 where the data is, who can read it and how to delete it; `functionality.md` is
-marked history). #110 is done except its last task. #109 is done except moving
-the Open items.
+marked history). #110 is done except its last task. #109 is done: the Open items are now issues.
 
 **C5 and C6:** every relative link and anchor in the 7 changed Markdown files
 resolves (a script, 0 broken). `format:check`, `lint` and `check:pii` exit 0
@@ -187,7 +184,8 @@ resolves (a script, 0 broken). `format:check`, `lint` and `check:pii` exit 0
 #109). **Not checked:** how GitHub shows the form. GitHub reads issue forms from
 the default branch, so a person opens "New issue" after the merge.
 
-**The list of new issues** (not created; the owner must say yes). Compared with
+**The list of new issues** (the owner said yes on 2026-12-17; created as #131,
+#132 and #133, and a comment on #105). Compared with
 the open issues #101 to #106 and #108 to #128:
 
 - Already covered: DEF-035 (#102, #106), the CI gate (#101), the 5.4 rows, the
