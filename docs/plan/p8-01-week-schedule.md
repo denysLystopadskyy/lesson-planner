@@ -319,8 +319,9 @@ seeded fault:
 
 - [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 in CI. Locally on 2026-12-17 all
-      exit 0, except `test:unit`: the three known W2, W4 and W6 in
-      `scripts/check-tdd-evidence.git.test.mjs` fail on this Mac only (#115).
+      exit 0. Before batch 7.1 was merged in, W2, W4 and W6 in
+      `scripts/check-tdd-evidence.git.test.mjs` failed on this Mac only (#115);
+      after the merge `test:unit` passes 920 of 920 here too.
 - [x] Coverage: covered coverage items ÷ identified coverage items = 42 / 42
       (100%). C1 8, C2 3, C3 7, C4 3, C5 6, C6 5, C7 3, C8 3, C9 3, C10 1.
 - [x] The TDD log is complete: three Red rows, three Green rows, and the `Test:`
@@ -328,7 +329,7 @@ seeded fault:
 - [x] Every new anomaly has a DEF row or an explanation on this page (Anomalies,
       below).
 - [x] Counts: `test:unit` 918 (879 before: +37 in `week.test.ts`, +2 in
-      `route.test.ts`), `test:e2e` 305 (294 before: +10 in `week-schedule.spec.ts`,
+      `route.test.ts`; 920 after `main` was merged in, because batch 7.1 adds 2), `test:e2e` 305 (294 before: +10 in `week-schedule.spec.ts`,
       +1 in `testid-contract.spec.ts`).
 
 **Tests beyond the 42 coverage items.** Task 1 added tests the conditions table
