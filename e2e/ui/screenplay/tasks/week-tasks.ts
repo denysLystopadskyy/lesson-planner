@@ -1,0 +1,55 @@
+import { BrowseTheWeb } from "../abilities/browse-the-web";
+import type { Task } from "../actor";
+import { step } from "../../support/steps";
+
+export const showNextWeek = (): Task => async (actor) => {
+  await step("Show next week", async () => {
+    const { weekView } = actor.abilityTo(BrowseTheWeb);
+    await weekView.nextButton.click();
+  });
+};
+
+export const showPreviousWeek = (): Task => async (actor) => {
+  await step("Show previous week", async () => {
+    const { weekView } = actor.abilityTo(BrowseTheWeb);
+    await weekView.previousButton.click();
+  });
+};
+
+export const showThisWeek = (): Task => async (actor) => {
+  await step("Show this week", async () => {
+    const { weekView } = actor.abilityTo(BrowseTheWeb);
+    await weekView.thisWeekButton.click();
+  });
+};
+
+export const goBackInHistory = (): Task => async (actor) => {
+  await step("Go back in the browser history", async () => {
+    const { page } = actor.abilityTo(BrowseTheWeb);
+    await page.goBack();
+  });
+};
+
+/** Opens a week link as a fresh page load, the way a bookmark does. */
+export const openWeekLink =
+  (hash: string, baseUrl: string): Task =>
+  async (actor) => {
+    await step(`Open the link ${hash}`, async () => {
+      const { page } = actor.abilityTo(BrowseTheWeb);
+      await page.goto(`${baseUrl}${hash}`);
+      await page.reload();
+    });
+  };
+
+/** Moves the browser clock, then tells the page it is visible again. */
+export const returnToThePageAt =
+  (instant: Date): Task =>
+  async (actor) => {
+    await step(`Return to the page at ${instant.toISOString()}`, async () => {
+      const { page } = actor.abilityTo(BrowseTheWeb);
+      await page.clock.setFixedTime(instant);
+      await page.evaluate(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+    });
+  };

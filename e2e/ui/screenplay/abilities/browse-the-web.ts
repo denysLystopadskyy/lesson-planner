@@ -5,6 +5,7 @@ import { CalendarEditor } from "../../pages/calendar-editor";
 import { MonthlyOverrides } from "../../pages/monthly-overrides";
 import { TemplateModal } from "../../pages/template-modal";
 import { ReviewModal } from "../../pages/review-modal";
+import { WeekView } from "../../pages/week-view";
 
 export class BrowseTheWeb {
   readonly page: Page;
@@ -14,6 +15,7 @@ export class BrowseTheWeb {
   readonly monthlyOverrides: MonthlyOverrides;
   readonly templateModal: TemplateModal;
   readonly reviewModal: ReviewModal;
+  readonly weekView: WeekView;
 
   constructor(page: Page) {
     this.page = page;
@@ -23,6 +25,7 @@ export class BrowseTheWeb {
     this.monthlyOverrides = new MonthlyOverrides(page);
     this.templateModal = new TemplateModal(page);
     this.reviewModal = new ReviewModal(page);
+    this.weekView = new WeekView(page);
   }
 
   static using(page: Page) {
