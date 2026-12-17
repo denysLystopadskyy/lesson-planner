@@ -490,6 +490,24 @@ export function judgeGreenRun({ exitCode }) {
 // ---------------------------------------------------------------------------
 
 /**
+ * The environment of every child process: this process's own, without the
+ * npm `allow-scripts` setting. `npx` and `npm run` pass a machine's setting on
+ * as `npm_config_allow_scripts`; the `npm ci` in a scratch worktree then reads
+ * it as a command-line option and stops with EALLOWSCRIPTS. Nothing else is
+ * removed.
+ *
+ * @returns {NodeJS.ProcessEnv}
+ */
+function childEnv() {
+  /** @type {NodeJS.ProcessEnv} */
+  const env = { ...process.env, CI: "true", FORCE_COLOR: "0" };
+  for (const key of Object.keys(env)) {
+    if (/^npm_config_allow[-_]scripts$/i.test(key)) delete env[key];
+  }
+  return env;
+}
+
+/**
  * @param {string[]} args
  * @param {string} [cwd]
  */
@@ -499,7 +517,7 @@ function run(args, cwd) {
     cwd,
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
-    env: { ...process.env, CI: "true", FORCE_COLOR: "0" },
+    env: childEnv(),
   });
   return {
     exitCode: result.status ?? 1,
