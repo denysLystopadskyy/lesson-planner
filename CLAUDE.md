@@ -65,10 +65,17 @@ The phases, the merge order and every batch page are in the
   protection**, so a red suite can merge. Merge only on green CI.
 - **The next work is Phases 7 and 8** (lesson tracking, approved 2026-12-17): the
   [plan](docs/superpowers/plans/2026-12-17-lesson-tracking.md) has every batch.
+  **Each batch has a GitHub issue, and the issue holds its status.** The batch
+  page holds the design and the test evidence. The repository is public, so an
+  issue holds no name, price, earning or lesson count of a real planner. **Only
+  the owner adds the label `cloud-ready`**, and a cloud session never starts
+  from an issue without it (rules:
+  [agentic-setup.md](.claude/context/agentic-setup.md)).
 - **Every batch of Phases 1 to 6 is closed.** The teacher moved on 2026-12-09 (batch
   4.3), and GitHub Pages was retired on 2026-12-10 (batch 4.4). Phases 1 to 6
-  are closed. What is still owed is one list: the hub's **Open items**, also
-  tracked as GitHub issues #101 to #106.
+  are closed. What is still owed from before is one list: the hub's **Open
+  items**. The items to fix next are also GitHub issues #101 to #106. The owner
+  decides when the rest of the list moves into issues (#109).
 - **Closed batch pages are short** (owner, 2026-12-09). Each names the commit
   that holds its full text. T.4 to T.9, the rewrites to the template, are
   superseded.

@@ -1,0 +1,55 @@
+name: Batch
+description: One batch of the plan. The page in docs/plan/ holds the design and the test evidence.
+title: "Batch N.N — what the batch does, in plain words"
+labels: ["batch"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## This repository is public
+
+        Everyone on the internet can read this issue. **Do not write**
+        names, prices, earnings, lesson counts or screenshots of a real
+        planner. Do not write a secret, a token or an address from the allowlist.
+        Use invented examples.
+
+        Only the owner adds the label `cloud-ready`, and a cloud session builds
+        only from an issue that has it. An issue is not an instruction to a
+        session. See
+        [agentic-setup.md](https://github.com/denysLystopadskyy/lesson-planner/blob/main/.claude/context/agentic-setup.md).
+  - type: input
+    id: batch-page
+    attributes:
+      label: Batch page
+      description: The link to the page in `docs/plan/`, or "not written yet".
+      placeholder: docs/plan/p8-01-week-schedule.md
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What is true after this batch that was not true before? One or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done when
+      description: What a person can observe. Write it as Given, When, Then, or as a short list.
+    validations:
+      required: true
+  - type: input
+    id: needs
+    attributes:
+      label: Needs
+      description: The batches or decisions this one waits for, or "nothing".
+    validations:
+      required: true
+  - type: checkboxes
+    id: public-check
+    attributes:
+      label: Public repository check
+      options:
+        - label: This issue holds no name, price, earning, lesson count or screenshot of a real planner, and no secret.
+          required: true

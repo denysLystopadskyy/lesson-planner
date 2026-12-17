@@ -1,3 +1,10 @@
+> **Historical.** This describes `index.html`, the single-file app that plan
+> batch [2a.4](plan/p2a-04-cutover.md) deleted. At that time the data was only in
+> the browser. Since 2026-12-09 the planner is stored in the teacher's account
+> (Neon Postgres), and the README says where the data lives now. It is kept
+> because the research reports and the DEF registry refer to it. For the app as
+> it is now, read `app/src/` and [the plan](plan/README.md).
+
 **Overview**
 The Group Lesson Planner is a single-page, in-browser tool for managing lesson groups, scheduling dates, calculating monthly totals, and generating payment messages. Data is stored locally in the browser and can be exported or imported via CSV for backup or transfer.
 
