@@ -67,6 +67,25 @@ describe("parseRoute — equivalence partitioning", () => {
   });
 });
 
+describe("The week route — equivalence partitioning", () => {
+  it("reads any day of a week as its Monday", () => {
+    const week = { view: "week", monday: "2026-06-15" };
+    expect(parseRoute("#/week/2026-06-15")).toEqual(week);
+    expect(parseRoute("#/week/2026-06-21")).toEqual(week);
+  });
+
+  it("shows the main screen for a date that cannot be", () => {
+    for (const hash of [
+      "#/week/2026-02-30",
+      "#/week/1999-12-31",
+      "#/week/today",
+      "#/week/",
+    ]) {
+      expect(parseRoute(hash), hash).toEqual(MAIN);
+    }
+  });
+});
+
 describe("formatRoute — equivalence partitioning", () => {
   it("Writes each route as the hash that parses back to it", () => {
     const routes: Route[] = [
@@ -76,6 +95,7 @@ describe("formatRoute — equivalence partitioning", () => {
       { view: "account" },
       { view: "group", index: 0 },
       { view: "group", index: 7 },
+      { view: "week", monday: "2026-06-15" },
     ];
     for (const route of routes) {
       // The round trip is the property worth asserting: a route written into
