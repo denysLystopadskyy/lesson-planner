@@ -61,6 +61,10 @@ tabOrder.describe(
           "Backup ▾",
           "Clear All Data",
           "Sign in with Google",
+          // The week section (batch 8.1) sits above the cards.
+          "Previous week",
+          "This week",
+          "Next week",
           "Monday Beginners",
           "Wednesday Advanced",
         ]);

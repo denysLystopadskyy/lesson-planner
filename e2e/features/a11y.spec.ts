@@ -47,7 +47,12 @@ const populated = () =>
         price: 250,
         currency: "UAH",
         monthlyOverrides: {
-          [MONTH]: { price: 250, dates: ["2026-06-01", "2026-06-08"] },
+          [MONTH]: {
+            price: 250,
+            // 2026-06-16 is in the fixed week (15 to 21 June), so the scan
+            // sees a lesson row as well as the week buttons (batch 8.1).
+            dates: ["2026-06-01", "2026-06-08", "2026-06-16"],
+          },
         },
       }),
       buildGroup({ name: "Wednesday Advanced", price: 300, currency: "UAH" }),
@@ -249,9 +254,10 @@ keyboard.describe("Accessibility", () => {
       await page.keyboard.press("Tab");
       await expect(planner.addGroupButton).toBeFocused();
 
-      // Then on through the toolbar and the banner's sign-in button to the
-      // first card. Eight presses since batch 5.3a, seven before it.
-      for (let press = 0; press < 8; press += 1) {
+      // Then on through the toolbar, the banner's sign-in button and the three
+      // week buttons to the first card. Eleven presses since batch 8.1, eight
+      // before it, seven before batch 5.3a.
+      for (let press = 0; press < 11; press += 1) {
         await page.keyboard.press("Tab");
       }
       await page.keyboard.press("Enter");

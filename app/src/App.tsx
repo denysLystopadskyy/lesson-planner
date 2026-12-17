@@ -56,7 +56,10 @@ import {
   useTemplate,
 } from "./StoreProvider";
 import { useHashRoute } from "./useHashRoute";
-import type { MonthKey } from "./types";
+import { WeekView } from "./WeekView";
+import { dateKeyOf, mondayOf } from "./week";
+import { MAIN } from "./route";
+import type { DateKey, MonthKey } from "./types";
 
 /**
  * The application shell: the state, the handlers, and the three dialogs.
@@ -109,6 +112,34 @@ export const App = () => {
   // button closes what it opened — see `route.ts` for why the routes are in
   // the hash and what the index-based group link cannot promise.
   const { route, go, replace, close } = useHashRoute();
+  // Today's date, read again whenever the page becomes visible: a tab left open
+  // overnight must show the new day, not the day it was opened.
+  const [today, setToday] = useState<DateKey>(() => dateKeyOf(new Date()));
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") {
+        setToday(dateKeyOf(new Date()));
+      }
+    };
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
+  // The Monday of the last week route she was on. While a dialog is open the
+  // route is the dialog's, and the page behind it must stay on that week. It is
+  // set during render, from the route, as React advises for state that follows
+  // props; the main route clears it, so the main page shows this week.
+  const [rememberedMonday, setRememberedMonday] = useState<DateKey | null>(
+    null,
+  );
+  const routeMonday = route.view === "week" ? route.monday : null;
+  if (route.view === "main" && rememberedMonday !== null) {
+    setRememberedMonday(null);
+  } else if (routeMonday !== null && routeMonday !== rememberedMonday) {
+    setRememberedMonday(routeMonday);
+  }
+  const shownMonday = routeMonday ?? rememberedMonday ?? mondayOf(today);
   // Sign-in is not in the store. The session is a cookie read through the auth
   // client's own hook, and the store only learns whether to run in remote
   // mode, from `RemoteGate`. The rule is in
@@ -605,6 +636,20 @@ export const App = () => {
             window.location.replace(
               window.location.pathname + window.location.search,
             );
+          }}
+        />
+      )}
+
+      {loadError === null && !showAccount && groups.length > 0 && (
+        <WeekView
+          groups={groups}
+          monday={shownMonday}
+          today={today}
+          onShowWeek={(monday) => {
+            go({ view: "week", monday });
+          }}
+          onShowThisWeek={() => {
+            go(MAIN);
           }}
         />
       )}

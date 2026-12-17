@@ -150,6 +150,13 @@ headerStructure.describe("Visual layout — state transition testing", () => {
   - button "Backup"
   - button "Clear All Data"
   - button "Sign in with Google"
+- region "Week 15–21 Jun 2026":
+  - heading "Week 15–21 Jun 2026" [level=2]
+  - button "Previous week"
+  - button "This week"
+  - button "Next week"
+  - list:
+    - listitem: Mon 15 Jun Monday Beginners today
 - heading "Monday Beginners" [level=2]
 - text: 3 planned lessons
 - heading "Wednesday Advanced" [level=2]
