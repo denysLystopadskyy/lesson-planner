@@ -26,6 +26,17 @@ export const priceRefusal: (
   stored: number | undefined,
 ) => string | null = todo;
 
+/**
+ * What the group form says about its currency, or null. A currency the group
+ * already holds is not checked. One it would newly hold is, so a bad default
+ * currency is not copied into a group.
+ */
+export const currencyRefusal: (
+  name: string,
+  currency: string,
+  stored: string | undefined,
+) => string | null = todo;
+
 /** What the calendar says about the group that Done would save, or null. */
 export const scheduleRefusal: (before: Group, after: Group) => string | null =
   todo;

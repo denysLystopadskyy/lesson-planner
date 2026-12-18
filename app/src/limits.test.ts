@@ -10,6 +10,7 @@ import {
 } from "../../shared/limits";
 import {
   checkPrice,
+  currencyRefusal,
   importRefusal,
   priceRefusal,
   scheduleRefusal,
@@ -248,6 +249,18 @@ describe("C4 a break counts only when it is new — decision table", () => {
     it("refuses text that the number field could not read", () => {
       expect(priceRefusal("Kunze", "", true, 100)).toMatch(
         /^“Kunze”: that price is not a number\./,
+      );
+    });
+  });
+
+  describe("the group form's currency", () => {
+    it("says nothing about the currency the group already holds, even a bad one", () => {
+      expect(currencyRefusal("Kunze", "zł", "zł")).toBeNull();
+    });
+
+    it("refuses a bad default currency that the group would newly hold", () => {
+      expect(currencyRefusal("Kunze", "zł", undefined)).toBe(
+        '“Kunze”: the currency "zł" is not allowed. A currency is three capital letters, for example UAH.',
       );
     });
   });
