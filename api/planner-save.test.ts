@@ -918,6 +918,25 @@ describe("C14 versions and the revision move forward — state transition testin
     expect((await saved(token, [])).revision).toBe(revision);
   });
 
+  it("a version from a clock ahead of this one still moves forward", async () => {
+    // A transaction that waited for the lock, or another server's clock, may
+    // have written a later stamp than the clock reads now.
+    const start = await withGroup();
+    await db.execute(
+      sql`update groups set updated_at = updated_at + interval '1 hour'
+          where user_id = ${start.sub} and id = ${start.group.id}`,
+    );
+    const ahead = groupIn(
+      await readOpen(start.token),
+      start.group.id,
+    )?.updatedAt;
+    if (ahead === undefined) throw new Error("the group is gone");
+    const answer = await saved(start.token, [
+      put("group", { ...start.group, name: "After" }, ahead),
+    ]);
+    expect(versionOf(answer, start.group.id) > ahead).toBe(true);
+  });
+
   it("raising the revision does not change the version of the time zone", async () => {
     const { token } = await newUser();
     const before = await readOpen(token);

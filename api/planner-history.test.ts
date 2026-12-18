@@ -437,6 +437,7 @@ describe("C24 the runbook restores everything at a moment — state transition t
     const at = await moment();
 
     const later = group({ name: "Added later", position: 2 });
+    const laterLesson = lesson(later.id);
     await saved(token, [
       put(
         "group",
@@ -455,8 +456,25 @@ describe("C24 the runbook restores everything at a moment — state transition t
         versionOf(first, edited.id),
       ),
       put("group", later),
-      put("lesson", lesson(later.id)),
+      put("lesson", laterLesson),
       put("timeZone", "Asia/Tokyo", then.timeZone.updatedAt),
+    ]);
+    // A group and a lesson made after the moment and then changed: each history row holds
+    // a body made after the moment too, and must not come back.
+    const answer = await readOpen(token);
+    const laterVersion = answer.groups.find(
+      (entry) => entry.value.id === later.id,
+    )?.updatedAt;
+    const laterLessonVersion = answer.lessons.find(
+      (entry) => entry.value.id === laterLesson.id,
+    )?.updatedAt;
+    await saved(token, [
+      put("group", { ...later, name: "Renamed later" }, laterVersion ?? null),
+      put(
+        "lesson",
+        { ...laterLesson, startTime: "19:00" },
+        laterLessonVersion ?? null,
+      ),
     ]);
     const revision = await revisionOf(db, sub);
 
