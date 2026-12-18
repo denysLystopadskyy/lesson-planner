@@ -13,6 +13,7 @@ import {
   tokenOf,
 } from "../ui/support/server-state";
 import { buildGroup } from "../ui/support/test-data";
+import { nextSaveAnswer } from "../ui/support/save-signal";
 import {
   addGroup,
   closeModalWithEscape,
@@ -577,10 +578,18 @@ failing.describe(
           "Thursday Advanced",
         ]);
         // her next edit saves without a conflict,
+        //
+        // The wait is the answer to this save, asked for before the edit.
+        // The indicator alone is not a wait here (DEF-040): it already reads
+        // "Saved" from the move, and the app turns it to "Saving…" one render
+        // after the edit is on screen, so a check of the text could pass on
+        // the old "Saved" a second before the save leaves.
+        const answer = nextSaveAnswer(page);
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
           closeModalWithEscape(),
         );
+        expect((await answer).status()).toBe(200);
         await expect(page.locator("#syncIndicator")).toHaveText(
           /^Saved \d\d:\d\d$/,
         );

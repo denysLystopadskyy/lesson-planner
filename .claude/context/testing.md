@@ -576,6 +576,12 @@ by accident.
   opened, so one field's text landed in another.
 - **Waits key on a signal the app emits** — a value appears, focus arrives —
   never on elapsed time.
+- **After an edit, wait for the answer to that save, not for the indicator's
+  text** (batch [DEF-040](../../docs/plan/def-040-wait-for-the-save.md),
+  2026-12-18). "Saved hh:mm" can be on screen from before the edit, and it stays
+  for one render after it (DEF-043). Use `nextSaveAnswer` from
+  `e2e/ui/support/save-signal.ts`, asked for before the edit, or `expect.poll`
+  on the server's copy. Then check the indicator.
 - **`failOnFlakyTests` is on.** CI retries a failed test. Without this setting,
   a test that fails and then passes would be reported as flaky and the run
   would stay green.

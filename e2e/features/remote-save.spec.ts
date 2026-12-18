@@ -2,6 +2,7 @@ import type { Dialog, Page, Request } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { putServerDocument, readServer } from "../ui/support/server-state";
+import { nextSaveAnswer } from "../ui/support/save-signal";
 import { buildGroup } from "../ui/support/test-data";
 import {
   addGroup,
@@ -55,6 +56,40 @@ const indicator = (page: Page) => page.locator("#syncIndicator");
 
 const SAVED = /^Saved \d\d:\d\d$/;
 const RETRYING = "Not saved — retrying";
+
+type RenderedState = { cards: number; indicator: string };
+
+/**
+ * Records every state the page renders from now on: how many group cards are
+ * on screen, and what the indicator says. A `MutationObserver` runs after each
+ * change of the page, so a state that lasts for one render is recorded too. A
+ * check from the spec would see only the states its own timing happens to hit.
+ */
+const recordRenderedStates = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    const states: RenderedState[] = [];
+    (window as unknown as { renderedStates: RenderedState[] }).renderedStates =
+      states;
+    const record = () => {
+      states.push({
+        cards: document.querySelectorAll('[data-testid="group-card-name"]')
+          .length,
+        indicator: document.getElementById("syncIndicator")?.textContent ?? "",
+      });
+    };
+    new MutationObserver(record).observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+    record();
+  });
+
+const renderedStates = (page: Page): Promise<RenderedState[]> =>
+  page.evaluate(
+    () =>
+      (window as unknown as { renderedStates: RenderedState[] }).renderedStates,
+  );
 
 const oneGroupOnServer = () =>
   plannerState({
@@ -175,6 +210,38 @@ signedIn.describe(
         await expect(indicator(page)).toHaveText(SAVED);
       },
     );
+
+    signedIn(
+      "From the moment her edit is on screen, the indicator does not say Saved",
+      async ({ actor, page }) => {
+        signedIn.fixme(
+          true,
+          "DEF-043: the indicator still reads Saved for one render after an edit is on screen",
+        );
+        await expect(indicator(page)).toHaveText(SAVED);
+        // Given the next save never gets an answer, so "Saved" cannot be true
+        // once her edit is on screen,
+        await page.route("**/api/documents/*", () => undefined);
+        // and every state the page renders from now on is recorded,
+        await recordRenderedStates(page);
+
+        // When she adds a group,
+        await actor.attemptsTo(
+          addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
+          closeModalWithEscape(),
+        );
+        await expect(indicator(page)).toHaveText("Saving…");
+
+        // Then no state of the page showed the new group beside "Saved".
+        const states = await renderedStates(page);
+        expect(states.some((state) => state.cards === 2)).toBe(true);
+        expect(
+          states.filter(
+            (state) => state.cards === 2 && SAVED.test(state.indicator),
+          ),
+        ).toEqual([]);
+      },
+    );
   },
 );
 
@@ -267,6 +334,11 @@ signedIn.describe(
 
         // Then the app asks the auth server for a fresh token, retries once,
         // and the save goes through without asking her anything.
+        //
+        // The retry itself is the wait. The indicator alone is not (DEF-040):
+        // it read "Saved" before the edit, and it still does for one render
+        // after it.
+        await expect.poll(() => sent).toEqual(["PUT", "get-session", "PUT"]);
         await expect(indicator(page)).toHaveText(SAVED);
         expect(sent).toEqual(["PUT", "get-session", "PUT"]);
         await expect(page.getByText("Sign in to save")).toHaveCount(0);
@@ -479,10 +551,15 @@ signedIn.describe(
     signedIn(
       "Once everything is saved, closing the tab does not warn",
       async ({ actor, page }) => {
+        // The answer to this save, asked for before the edit: the indicator
+        // read "Saved" before the edit too, so its text alone is not a wait
+        // (DEF-040).
+        const answer = nextSaveAnswer(page);
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
           closeModalWithEscape(),
         );
+        expect((await answer).status()).toBe(200);
         await expect(indicator(page)).toHaveText(SAVED);
         // The click above gave the page a user activation, so a warning would
         // be shown if the guard were on.
