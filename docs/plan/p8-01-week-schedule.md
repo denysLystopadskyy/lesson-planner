@@ -175,8 +175,8 @@ because the browser runs in UTC); lessons not sorted (caught only after
 branch in Neon, with the owner's yes". The branch was
 `preview/claude/p8-01-week-schedule-a5a76b` (`br-old-violet-b1cu7d49`). The
 planning session deleted it on 2026-12-18 at 08:56 UTC, with the owner's yes in
-the chat ("Delete the four"). I did not see the branch: this is the planning
-session's word. Old branches are in
+the chat ("Delete the four"). This is the planning session's word; it was not
+read from Neon. Old branches are in
 [#116](https://github.com/denysLystopadskyy/lesson-planner/issues/116).
 
 Depends on nothing. Deployable: yes; it only reads data that the app already has.
