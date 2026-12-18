@@ -115,9 +115,10 @@ for update`). It orders two saves of one user. **Proven on Postgres 18.7** in
   and writes nothing. The revision rises by one per save that writes; it does
   not change `planners.updated_at`, the version of the time zone.
 - **The order of the writes** follows the immediate checks: a unique index
-  for each row, a foreign key after each statement. Days are freed before they
-  are taken, a move's new lesson is written before the move, and a deleted
-  lesson that another lesson points to is deleted last.
+  for each row, a foreign key after each statement. Every stored lesson that
+  the request changes or deletes first becomes a neutral row (cancelled, no
+  link, nothing closed); then the deleted lessons go in one statement, and
+  every sent lesson is written in one statement.
 - **History:** the old row of every update and deletion goes to `row_history`
   in the same transaction; a group's row holds its month prices. Versions
   older than 90 days (by the server's clock) are removed on a save that
@@ -126,7 +127,11 @@ for update`). It orders two saves of one user. **Proven on Postgres 18.7** in
   planner's transaction.
 - **The runbook `db/runbooks/restore-planner.sql`** restores one row (part A)
   or every group, lesson and the time zone as they were at a moment (part B).
-  It is tested on PGlite (C23, C24); run it on a Neon branch first.
+  Each part first takes the planner row lock. A row it inserts gets a new
+  `created_at`, so part B can undo a restore. It is tested on PGlite (C23,
+  C24); run it on a Neon branch first.
+- **`DELETE` makes a planner row when there is none**, so that it always holds
+  the lock; a first `open` at the same moment then waits and finds nothing.
 
 ## Built in batch 8.3 (2026-12-18) — the planner tables and `open`, switched off
 

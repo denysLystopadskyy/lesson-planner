@@ -127,12 +127,15 @@ one is also proven by a fault in the app.
 
 - [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0, locally and in CI on
-      `e5ac2a0`. CI on the later commits (records and comments) is read before
-      the merge.
+      `e5ac2a0`. CI on the final head `a97ff11` also passed (see
+      [After the merge](#after-the-merge)).
 - [x] Coverage: 15 / 15 coverage items.
 - [x] Every difference in the test titles has a reason.
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
+
+Counts on `a97ff11` (CI run `50387438744`): browser suite 296 tests, 291
+passed, 5 skipped. Unit tests 1069 in 39 files, all passed.
 
 ## Confirmation and regression testing
 
@@ -212,6 +215,32 @@ medium defect. It found three low ones, all statements that were no longer
 true: comments left by removed constants, the sentence about which instants
 differ from UTC, and two old rules in testing.md §2.9. All three are fixed
 (`85cdbff`).
+
+### After the merge
+
+Merged on 2026-12-18 at 21:11 UTC as squash commit `227958c`, pull request
+#152. The final head was `a97ff11`. Issues #112 and #113 closed with the merge.
+
+- CI on `a97ff11` (run `50387438744`): `checks` and `tdd-evidence` passed.
+- The browser suite on that run: 296 tests, 291 passed, 5 skipped.
+- The unit tests on that run: 1069 tests in 39 files, all passed.
+- No test was lost. CI on `main` at `7849a7b` ran 287 tests, and CI on
+  `a97ff11` ran 296. All 287 ran again, 9 are new, and the 5 skipped tests are
+  the same.
+- CI on `main` for `227958c` passed.
+- The `checks` job took 5 min 4 s, over the 5-minute limit in testing.md
+  §2.11. It is tracked as issue #153. The TBD in testing.md stays.
+- Production, asked just before and just after the merge, gave the same
+  answers:
+  - documents: `401` with no token and with a made-up token;
+  - `404` for an unknown API path, the test sign-in path, the test-only route,
+    and `POST /api/planner/open`, with and without a token header;
+  - the page: `200`, with the same script name.
+- Health reported `227958c`. One reading during the switch still showed
+  `7849a7b`.
+- The Neon preview branch of #152 (`br-lingering-voice-b1thy4kk`) was deleted
+  on 2026-12-18, with the owner's yes. Neon then held `production` only.
+- Not verified: a signed-in load on production after this merge.
 
 ## Merge order and dependencies
 
