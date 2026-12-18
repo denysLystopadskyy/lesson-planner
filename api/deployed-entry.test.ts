@@ -109,6 +109,35 @@ describe("the entry, loaded alone, answers — equivalence partitioning: shallow
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual({ error: "no token" });
   });
+
+  /**
+   * Batch 8.3, test condition C16: her data must not move before batch 8.6.
+   * The deployed entry is built with `createApp({ planner: false })`, so no
+   * planner route exists in production. Asked with and without a token, the
+   * route must be absent, not only refused: a `401` would mean the route is
+   * there and a signed-in request could move her data. Batch 8.6 changes the
+   * entry and this test together.
+   */
+  it.each([
+    ["with no token", {}],
+    ["with a token header", { authorization: "Bearer any.token.here" }],
+  ])(
+    "answers POST /api/planner/open %s with 404",
+    async (_title, headers) => {
+      vi.stubEnv("NEON_AUTH_BASE_URL", "https://auth.example.test/neondb/auth");
+      const entry = (await loadEntry()) as Entry;
+
+      const response = await entry.fetch(
+        new Request("https://example.test/api/planner/open", {
+          method: "POST",
+          headers: { "content-type": "application/json", ...headers },
+          body: JSON.stringify({ timeZone: "Europe/Warsaw" }),
+        }),
+      );
+
+      expect(response.status).toBe(404);
+    },
+  );
 });
 
 /** Every `import … from "…"` and `export … from "…"` in a module's text. */
