@@ -120,3 +120,11 @@ export const importedDefaultCurrency = (
   derived: string,
   current: string,
 ): string => (isCurrencyCode(derived) ? derived : current);
+
+/** Why no payment message is written for a group, or null. Stub. */
+export const messageRefusal: (
+  name: string,
+  currency: string,
+) => string | null = () => {
+  throw new Error("not implemented");
+};

@@ -13,6 +13,7 @@ import {
   currencyRefusal,
   importedDefaultCurrency,
   importRefusal,
+  messageRefusal,
   priceRefusal,
   scheduleRefusal,
 } from "./limits";
@@ -276,6 +277,22 @@ describe("C4 a break counts only when it is new — decision table", () => {
 
     it("stays as it is, when the file's is not a code", () => {
       expect(importedDefaultCurrency("zł", "UAH")).toBe("UAH");
+    });
+  });
+
+  /**
+   * A stored lower-case code breaks a limit, but `Intl` formats it, so it got a
+   * correct message before the limits and still does.
+   */
+  describe("the payment message", () => {
+    it.each(["UAH", "pln"])("is written for %j", (currency) => {
+      expect(messageRefusal("Kunze", currency)).toBeNull();
+    });
+
+    it("is refused, with the reason, for a code that cannot be formatted", () => {
+      expect(messageRefusal("Kunze", "zł")).toBe(
+        '“Kunze”: the currency "zł" is not allowed. A currency is three capital letters, for example UAH.',
+      );
     });
   });
 
