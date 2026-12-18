@@ -22,10 +22,7 @@ import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 
-import { createPgliteDb } from "@lesson-planner/db/testing";
-
-import { app as api, setDb } from "../api/[...all].ts";
-import { createTestTokenRoutes } from "./test-tokens.mjs";
+import { createLocalApi } from "./local-api.mjs";
 
 const PORT = 4173;
 const ROOT = "app/dist";
@@ -41,16 +38,16 @@ const ROOT = "app/dist";
 // When `DATABASE_URL` *is* set, nothing is injected and the API opens its own
 // pool against that database, exactly as the deployed function does.
 //
-// This runs before the server listens, so the first request already has a
-// database. It is also why a stale server is worse than it looks: one started
-// before this file gained the injection serves an API with no database at all,
-// and reports `db: "unconfigured"` rather than failing outright.
-if (!process.env.DATABASE_URL) {
-  setDb(await createPgliteDb());
-  console.log(
-    "No DATABASE_URL: the API is using an in-process PGlite database.",
-  );
-}
+// `createLocalApi` (batch 7.5) does this before the server listens, so the
+// first request already has a database. It also mounts the test-token routes
+// (batch 6.1) and the local test sign-in (batch 7.5), and fills the two
+// sign-in settings a person running this by hand did not set. The rules,
+// including "nothing with a real database", are in `local-api.mjs`,
+// `test-tokens.mjs` and `local-sign-in.mjs`.
+//
+// A stale server is worse than it looks: one started before a change here
+// serves the old routes, and Playwright reuses it outside CI.
+const localApi = await createLocalApi(PORT);
 
 // The same response headers the deployment sets, read from the same file.
 //
@@ -75,15 +72,10 @@ server.use("/*", async (c, next) => {
   for (const { key, value } of responseHeaders) c.header(key, value);
 });
 
-// Test tokens for remote mode (plan batch 6.1, testing.md §2.9): a
-// throwaway key, its JWKS and a local-only mint. The rules, including "no mint
-// with a real database", are in `scripts/test-tokens.mjs`.
-server.route("/", createTestTokenRoutes());
-
-// The API first. `api` already carries its own `/api` base path, so mounting it
-// at the root keeps one spelling of every route across this file, the Vercel
-// entry and the specs.
-server.route("/", api);
+// The API, the test tokens and the local sign-in first. The API already
+// carries its own `/api` base path, so mounting at the root keeps one spelling
+// of every route across this file, the Vercel entry and the specs.
+server.route("/", localApi);
 
 // Then the build. Anything that is not an API route is a static file.
 server.use("/*", serveStatic({ root: ROOT }));
