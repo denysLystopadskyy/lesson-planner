@@ -125,9 +125,10 @@ one is also proven by a fault in the app.
 
 ## Exit criteria
 
-- [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
-      `check:pii`, `test:unit`, `test:e2e` exit 0 (locally; CI on the pull
-      request).
+- [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
+      `check:pii`, `test:unit`, `test:e2e` exit 0, locally and in CI on
+      `e5ac2a0`. CI on the later commits (records and comments) is read before
+      the merge.
 - [x] Coverage: 15 / 15 coverage items.
 - [x] Every difference in the test titles has a reason.
 - [x] The TDD log is complete.
@@ -183,7 +184,34 @@ hours.
 
 ### Suite time
 
-_Filled from CI before the pull request is marked ready._
+CI run 50386043447 on `e5ac2a0` passed, both jobs. Browser suite: 296 tests,
+291 passed, 5 skipped, 2 workers. Locally it takes about 58 s.
+
+| Measured in CI         | `main` at `7849a7b` | This batch at `e5ac2a0` |
+| ---------------------- | ------------------- | ----------------------- |
+| The browser suite step | 2 min 32 s          | 2 min 31 s              |
+| The whole `checks` job | 5 min 2 s           | **5 min 4 s**           |
+
+**The job is over the limit of 5 minutes** (testing.md §2.11) by 4 seconds. It
+was already over it on `main` before this batch. The five runs on `main` before
+that one, the same day, took 3 min 31 s to 4 min 38 s. The job at `e5ac2a0`:
+container 23 s, `npm ci` 60 s, format and lint 22 s, typechecks 11 s, unit
+tests 31 s, browser suite 151 s.
+
+**Proposal, not done here.** In a change of its own, run Playwright in CI with
+more than 2 workers and measure three runs. If that is not enough, or a test
+becomes intermittent, split the job into two parallel jobs. The split changes
+the names of the checks, so it must happen before
+[#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101) makes
+them required, or update that setting with it.
+
+### Review
+
+A review of the branch on Claude Opus (2026-12-18, read only) found no high or
+medium defect. It found three low ones, all statements that were no longer
+true: comments left by removed constants, the sentence about which instants
+differ from UTC, and two old rules in testing.md §2.9. All three are fixed
+(`85cdbff`).
 
 ## Merge order and dependencies
 

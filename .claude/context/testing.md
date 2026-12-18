@@ -918,6 +918,11 @@ Closed in batch 3.7; neither was an open question.
   Phase 3, which added about 35 tests, an axe dependency and seven
   accessibility scans. Locally the suite takes about 25 s. Investigate if a CI
   job takes more than **5 minutes**.
+- **Measured on 2026-12-18 (batch 7.6):** the `checks` job took 5 min 2 s on
+  `7849a7b` and 5 min 4 s on batch 7.6; the browser step took about 2 min 30 s
+  in both. The job is a few seconds over the limit. **What to do is TBD** (owner:
+  owner; a proposal is on the
+  [7.6 page](../../docs/plan/p7-06-tests-start-signed-in.md)). The limit stands.
 - **The list of testids is the frozen contract in §2.2**, not a second list.
 
 ## History — rules that no longer apply
