@@ -80,9 +80,25 @@ research and the options that were rejected are on the batch page.
   is mounted in `server/app.ts`. Validation that only the server does goes
   beside its routes (as `server/documents/validate.ts`). A rule both sides
   apply — a price limit (batch 8.2), the planner types and the conversion
-  (batch 8.3) — goes in `shared/`. Shared code gets its tests in `api/`
+  (batch 8.3) — goes in `shared/`. Shared code gets its tests in `api/`, or
+  beside an app module that uses it (batch 8.2, `app/src/limits.test.ts`),
   until a Vitest project for `shared/` exists (none collects
   `shared/**/*.test.ts` yet).
+
+## Built in batch 8.2 (2026-12-18) — `PUT` refuses a new value out of limits
+
+- `server/documents/store.ts` checks the limits under the row lock, after the
+  `baseUpdatedAt` check. So a stale base is still a `409`, never a `400`.
+- A body may add no break to the stored document, **or** none to the newest
+  kept version before it. The second case is Undo after an import, which sends
+  the planner from before the import. Only then is `document_versions` read.
+- A break is matched by kind, month and value, not by group name, so renaming
+  or reordering a group blocks nothing. The server is therefore wider than the
+  app: a request made by hand could move a stored bad value to another group.
+- A refusal is `400` with the group and the value, and nothing is written. The
+  app shows the message under "the server refused it".
+- Batch 8.6 retires these routes. The planner routes of 8.3 and 8.4 need the
+  same rule, from `shared/limits.ts`.
 
 ## The API as it runs now (batch 5.7) — read this first
 

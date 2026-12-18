@@ -97,6 +97,15 @@ Owner decision, in chat, 2026-12-17, after reading RP-12.
 - **DM-30. Multiply money as `bigint`.** `integer * integer` stays an `integer`
   and fails above about 2.1 billion. **(ours**; checked on 2026-12-17**)**
 
+- **DM-31. A limit refuses only what a save adds** (batch 8.2, 2026-12-18). A
+  value that was stored before the limit existed stays, and never blocks a
+  save. The refusal comes when she edits that field, and names the group and
+  the value. The limits are one definition in `shared/limits.ts`, used by the
+  app and the server: a price is 0 to 1,000,000 with at most two decimals, a
+  currency is three capital letters `A` to `Z`, and a group holds a date once.
+  A new limit goes into that file, so that both sides change together.
+  **(ours**, from the design of 2026-12-17**)**
+
 ## Changes and history
 
 - **DM-18. Do not delete a lesson that was cancelled or moved.** Change its

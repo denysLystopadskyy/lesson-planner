@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "./icons";
 import { cx } from "./cx";
 import styles from "./CalendarEditor.module.css";
-import { formatCurrency } from "./format";
+import { showCurrency } from "./format";
 import {
   applyBulkPrice,
   DAY_NAMES,
@@ -39,7 +39,10 @@ type Props = {
   onOverridesChange: (next: Record<MonthKey, MonthOverride>) => void;
   groupPrice: number;
   currency: string;
-  onDone: () => void;
+  /** Why the last Done was refused, or null. */
+  refusal: string | null;
+  /** `priceUnreadable`: the price field holds text that is not a number. */
+  onDone: (priceUnreadable: boolean) => void;
   onCancel: () => void;
 };
 
@@ -53,6 +56,7 @@ export const CalendarEditor = ({
   onOverridesChange,
   groupPrice,
   currency,
+  refusal,
   onDone,
   onCancel,
 }: Props) => {
@@ -115,6 +119,7 @@ export const CalendarEditor = ({
   // every render, including the mount that follows a mouse click.
   const movedByKey = useRef(false);
   const grid = useRef<HTMLDivElement>(null);
+  const priceInput = useRef<HTMLInputElement>(null);
 
   // Focus the entry cell when the editor opens. Without this focus falls to
   // <body>: the pencil that had it unmounts and `#monthlySection` is hidden, so
@@ -545,7 +550,7 @@ export const CalendarEditor = ({
 
       <div id="calendar-summary">
         {selectedInMonth > 0
-          ? `${String(selectedInMonth)} days selected in ${MONTH_NAMES[monthIndex] ?? ""} — Total: ${formatCurrency(total, currency)}`
+          ? `${String(selectedInMonth)} days selected in ${MONTH_NAMES[monthIndex] ?? ""} — Total: ${showCurrency(total, currency)}`
           : ""}
       </div>
 
@@ -555,6 +560,7 @@ export const CalendarEditor = ({
         </label>
         <input
           id="selectedDatesPriceInput"
+          ref={priceInput}
           type="number"
           disabled={selected.size === 0}
           value={bulkPrice}
@@ -582,6 +588,12 @@ export const CalendarEditor = ({
         )}
       </div>
 
+      {refusal !== null && (
+        <p id="scheduleError" role="alert" className={styles.refusal}>
+          {refusal}
+        </p>
+      )}
+
       <div className="dialog-actions">
         <button id="cancelDateChangesBtn" type="button" onClick={onCancel}>
           Cancel
@@ -590,7 +602,9 @@ export const CalendarEditor = ({
           id="saveDateChangesBtn"
           type="button"
           className="primary"
-          onClick={onDone}
+          onClick={() => {
+            onDone(priceInput.current?.validity.badInput ?? false);
+          }}
         >
           Done
         </button>

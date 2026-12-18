@@ -5,7 +5,8 @@ import { CalendarEditor } from "./CalendarEditor";
 import { cx } from "./cx";
 import styles from "./GroupModal.module.css";
 import { MonthlyOverrides } from "./MonthlyOverrides";
-import { formatCurrency, SUPPORTED_CURRENCIES } from "./format";
+import { showCurrency, SUPPORTED_CURRENCIES } from "./format";
+import { currencyRefusal, priceRefusal, scheduleRefusal } from "./limits";
 import { commitSelection, isoDate, overridesOf } from "./schedule";
 import { currencyOf } from "./storage";
 import {
@@ -33,6 +34,10 @@ import {
  *   stored data.
  * - **DEF-003** — a group with no currency still opens, because `currencyOf`
  *   falls back to the default instead of handing `undefined` to `Intl`.
+ *
+ * Since batch 8.2 the form and the calendar refuse a value that breaks a limit,
+ * but only one that this edit would add: a stored one blocks nothing
+ * (`limits.ts`).
  *
  * The dialog also focuses the name field synchronously on open. The legacy app
  * does it in a 100 ms `setTimeout`, which steals focus back mid-typing — the
@@ -96,6 +101,11 @@ export const GroupModal = ({
     group === null ? emptyDraft(settings) : draftFromGroup(group, settings),
   );
   const nameInput = useRef<HTMLInputElement>(null);
+  const priceInput = useRef<HTMLInputElement>(null);
+  /** Why the form refused the last Save, or null. */
+  const [formRefusal, setFormRefusal] = useState<string | null>(null);
+  /** Why the calendar refused the last Done, or null. */
+  const [calendarRefusal, setCalendarRefusal] = useState<string | null>(null);
 
   // Schedule editing state. Nothing here touches the group until Done.
   const now = new Date();
@@ -119,6 +129,7 @@ export const GroupModal = ({
       setCalYear(now.getFullYear());
       setCalMonth(now.getMonth());
     }
+    setCalendarRefusal(null);
     setIsEditingDates(true);
   };
 
@@ -164,6 +175,41 @@ export const GroupModal = ({
     onClose();
   };
 
+  // A stored currency that is not one of the two stays in the list, so that the
+  // select shows what she holds and lets her change it.
+  const currencyOptions: readonly string[] = (
+    SUPPORTED_CURRENCIES as readonly string[]
+  ).includes(draft.currency)
+    ? SUPPORTED_CURRENCIES
+    : [draft.currency, ...SUPPORTED_CURRENCIES];
+
+  const saveForm = () => {
+    const name = draft.name.trim() || group?.name || "Untitled Group";
+    const refused =
+      priceRefusal(
+        name,
+        draft.price,
+        priceInput.current?.validity.badInput ?? false,
+        group?.price,
+      ) ?? currencyRefusal(name, draft.currency, group?.currency);
+    setFormRefusal(refused);
+    if (refused !== null) return;
+    onSave(draft);
+    setIsEditing(false);
+  };
+
+  const saveSchedule = (priceUnreadable: boolean) => {
+    if (group === null) return;
+    const next = commitSelection(group, pendingDates, pendingOverrides);
+    const refused = priceUnreadable
+      ? priceRefusal(group.name, "", true, undefined)
+      : scheduleRefusal(group, next);
+    setCalendarRefusal(refused);
+    if (refused !== null) return;
+    onScheduleSave(next);
+    setIsEditingDates(false);
+  };
+
   return (
     <Dialog
       id="groupModal"
@@ -182,10 +228,12 @@ export const GroupModal = ({
               <form
                 id="groupInfoForm"
                 className={styles.infoForm}
+                // The browser's own check cannot name the group, and it
+                // refused 19.99 on Enter (DEF-044). `saveForm` checks instead.
+                noValidate
                 onSubmit={(event) => {
                   event.preventDefault();
-                  onSave(draft);
-                  setIsEditing(false);
+                  saveForm();
                 }}
               >
                 <div className={cx("field", styles.nameField)}>
@@ -205,9 +253,15 @@ export const GroupModal = ({
                     <label htmlFor="groupPriceInput">Default Price</label>
                     <input
                       id="groupPriceInput"
+                      ref={priceInput}
                       type="number"
                       value={draft.price}
+                      aria-invalid={formRefusal !== null}
+                      aria-describedby={
+                        formRefusal === null ? undefined : "groupPriceError"
+                      }
                       onChange={(event) => {
+                        setFormRefusal(null);
                         setDraft({ ...draft, price: event.target.value });
                       }}
                     />
@@ -221,7 +275,7 @@ export const GroupModal = ({
                         setDraft({ ...draft, currency: event.target.value });
                       }}
                     >
-                      {SUPPORTED_CURRENCIES.map((code) => (
+                      {currencyOptions.map((code) => (
                         <option key={code} value={code}>
                           {code}
                         </option>
@@ -229,6 +283,16 @@ export const GroupModal = ({
                     </select>
                   </div>
                 </div>
+
+                {formRefusal !== null && (
+                  <p
+                    id="groupPriceError"
+                    role="alert"
+                    className={styles.refusal}
+                  >
+                    {formRefusal}
+                  </p>
+                )}
 
                 <div className={styles.formActions}>
                   <button
@@ -242,6 +306,7 @@ export const GroupModal = ({
                           ? emptyDraft(settings)
                           : draftFromGroup(group, settings),
                       );
+                      setFormRefusal(null);
                       if (group === null) onClose();
                       else setIsEditing(false);
                     }}
@@ -268,7 +333,7 @@ export const GroupModal = ({
                 <div className="field">
                   <label>Default Price</label>{" "}
                   <div className="field-value" id="groupPriceDisplay">
-                    {formatCurrency(displayPrice, displayCurrency)}
+                    {showCurrency(displayPrice, displayCurrency)}
                   </div>
                 </div>{" "}
                 <div className="field">
@@ -346,17 +411,19 @@ export const GroupModal = ({
                   setCalMonth(monthIndex);
                 }}
                 selected={pendingDates}
-                onSelectedChange={setPendingDates}
+                onSelectedChange={(next) => {
+                  setCalendarRefusal(null);
+                  setPendingDates(next);
+                }}
                 overrides={pendingOverrides}
-                onOverridesChange={setPendingOverrides}
+                onOverridesChange={(next) => {
+                  setCalendarRefusal(null);
+                  setPendingOverrides(next);
+                }}
                 groupPrice={group.price}
                 currency={currencyOf(group, settings)}
-                onDone={() => {
-                  onScheduleSave(
-                    commitSelection(group, pendingDates, pendingOverrides),
-                  );
-                  setIsEditingDates(false);
-                }}
+                refusal={calendarRefusal}
+                onDone={saveSchedule}
                 onCancel={() => {
                   setIsEditingDates(false);
                 }}

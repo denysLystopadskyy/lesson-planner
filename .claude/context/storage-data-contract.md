@@ -145,6 +145,17 @@ through the app's loaders.
   Batch 6.3's upload must normalise such values or report them in the move
   dialog. It must never send them and fail halfway (review focus item 4).
 
+## Built in batch 8.2 (2026-12-18) — limits on the values of a body
+
+The shapes do not change. A body now also may not **add** a value that breaks
+a limit ([data-modeling.md](data-modeling.md), DM-31): a group price or month
+price outside 0 to 1,000,000 or with more than two decimals, a currency (of a
+group or the default) that is not three capital letters, or a date twice in one
+list of dates. A value already stored is kept as sent. A price that is not a
+number is a shape error, refused as before. The release-day count of stored
+breaks is
+[`db/runbooks/count-limit-breaks.sql`](../../db/runbooks/count-limit-breaks.sql).
+
 ## Built in batch 6.2 (2026-11-16) — what remote mode does not write
 
 Batch [6.2](../../docs/plan/p6-02-remote-store.md).

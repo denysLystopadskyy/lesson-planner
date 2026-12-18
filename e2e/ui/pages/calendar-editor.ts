@@ -16,6 +16,8 @@ export class CalendarEditor {
   readonly saveButton: Locator;
   readonly cancelButton: Locator;
   readonly summary: Locator;
+  /** Why Done refused to save the month prices (batch 8.2). */
+  readonly refusal: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -32,6 +34,7 @@ export class CalendarEditor {
     this.saveButton = page.locator("#saveDateChangesBtn");
     this.cancelButton = page.locator("#cancelDateChangesBtn");
     this.summary = page.locator("#calendar-summary");
+    this.refusal = page.locator("#scheduleError");
   }
 
   dayCell(year: number, monthIndex: number, day: number) {

@@ -143,3 +143,29 @@ export const tokenOf = (token: string | null): string => {
   if (token === null) throw new Error("signed in without a token");
   return token;
 };
+
+/**
+ * Writes a document straight into the local server's database (batch 8.2), as
+ * it was stored before the limits existed. The API refuses such a value, so
+ * `seedServer` cannot write it. The route is in `scripts/test-seed.mjs`; no
+ * deployment has it.
+ */
+export const seedStored = async (
+  request: APIRequestContext,
+  token: string,
+  key: DocumentKey,
+  body: unknown,
+): Promise<void> => {
+  const payload = token.split(".")[1] ?? "";
+  const { sub } = JSON.parse(
+    Buffer.from(payload, "base64url").toString("utf8"),
+  ) as { sub: string };
+  const response = await request.post("/__test/documents", {
+    data: { userId: sub, key, body },
+  });
+  if (!response.ok()) {
+    throw new Error(
+      `POST /__test/documents answered ${String(response.status())}`,
+    );
+  }
+};

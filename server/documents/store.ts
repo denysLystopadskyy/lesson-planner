@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 
 import { SCHEMA_VERSION, type DocumentKey } from "../../shared/documents.ts";
 import type { Db, DbExecutor } from "../db.ts";
+import { limitRefusal } from "./validate.ts";
 
 /** How many previous bodies each user and key keeps. */
 const VERSION_CAP = 50;
@@ -62,7 +63,37 @@ const selectDocument = async (
 /** What a save did, decided inside the transaction and answered outside it. */
 type SaveOutcome =
   | { saved: true; updatedAt: string }
-  | { saved: false; document: StoredDocument | null };
+  | { saved: false; document: StoredDocument | null }
+  /** The body adds a value that breaks a limit (batch 8.2). */
+  | { saved: false; refused: string };
+
+/**
+ * The limits for a body that replaces `current`. It may add no break to the
+ * stored document, **or** none to the version before it: Undo after an import
+ * sends the planner from before the import, and that must save.
+ */
+const refusalFor = async (
+  tx: DbExecutor,
+  userId: string,
+  key: DocumentKey,
+  body: unknown,
+  current: StoredDocument | null,
+): Promise<string | null> => {
+  const refused = limitRefusal(key, body, current?.body ?? null);
+  if (refused === null || current === null) return refused;
+  const [before] = rowsOf<{ body: string | null }>(
+    await tx.execute(
+      sql`select body::text as body
+          from document_versions
+          where user_id = ${userId} and key = ${key}
+          order by saved_at desc, id desc
+          limit 1`,
+    ),
+  );
+  const older =
+    before?.body == null ? null : (JSON.parse(before.body) as unknown);
+  return limitRefusal(key, body, older) === null ? null : refused;
+};
 
 /**
  * The save itself, in one transaction.
@@ -90,6 +121,8 @@ export const saveDocument = (
 
     if (current === null) {
       if (base !== null) return { saved: false, document: null };
+      const refused = await refusalFor(tx, userId, key, body, null);
+      if (refused !== null) return { saved: false, refused };
       const [created] = rowsOf<{ updated_at: string }>(
         await tx.execute(
           sql`insert into documents (user_id, key, body, schema_version, updated_at)
@@ -109,6 +142,9 @@ export const saveDocument = (
     if (base === null || base !== current.updatedAt) {
       return { saved: false, document: current };
     }
+
+    const refused = await refusalFor(tx, userId, key, body, current);
+    if (refused !== null) return { saved: false, refused };
 
     await tx.execute(
       sql`insert into document_versions (user_id, key, body, schema_version, updated_at)

@@ -1,4 +1,11 @@
 import type { DocumentKey } from "../../shared/documents.ts";
+import {
+  describeLimitBreak,
+  groupLimitBreaks,
+  newLimitBreaks,
+  settingsLimitBreaks,
+  type LimitBreak,
+} from "../../shared/limits.ts";
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -80,4 +87,26 @@ export const validateDocument = (key: DocumentKey, body: unknown): boolean => {
       // `null` means "use the default template", as an absent key does.
       return body === null || typeof body === "string";
   }
+};
+
+const limitBreaksOf = (key: DocumentKey, body: unknown): LimitBreak[] => {
+  if (key === "data") return groupLimitBreaks(body);
+  return key === "settings" ? settingsLimitBreaks(body) : [];
+};
+
+/**
+ * Why `body` may not replace `stored`, or null (batch 8.2). Only a break that
+ * `body` adds is refused, so a value stored before the limits existed never
+ * blocks a save. It is kept as sent. `stored` is `null` for a new document.
+ */
+export const limitRefusal = (
+  key: DocumentKey,
+  body: unknown,
+  stored: unknown,
+): string | null => {
+  const [first] = newLimitBreaks(
+    limitBreaksOf(key, stored),
+    limitBreaksOf(key, body),
+  );
+  return first === undefined ? null : describeLimitBreak(first);
 };

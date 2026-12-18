@@ -26,6 +26,8 @@ export class GroupModal {
   readonly nameDisplay: Locator;
   readonly priceDisplay: Locator;
   readonly currencyDisplay: Locator;
+  /** Why the form refused the price (batch 8.2). */
+  readonly priceError: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -43,6 +45,7 @@ export class GroupModal {
     this.nameDisplay = page.locator("#groupNameDisplay");
     this.priceDisplay = page.locator("#groupPriceDisplay");
     this.currencyDisplay = page.locator("#groupCurrencyDisplay");
+    this.priceError = page.locator("#groupPriceError");
   }
 
   /**

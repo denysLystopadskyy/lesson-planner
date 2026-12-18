@@ -92,6 +92,11 @@ record that holds the detail.
   [#123](https://github.com/denysLystopadskyy/lesson-planner/issues/123) (batch 8.5) holds the unused `store.ts` state and DEF-043.
   [#147](https://github.com/denysLystopadskyy/lesson-planner/issues/147) has a first answer: signed in, the planner opens on the live site
   (owner, 2026-12-18); the two-browser test is not reported yet.
+- **From batch 7.4:** two items with no issue yet, both on the
+  [7.4 page](p7-04-server-in-several-files.md) under "Still open": signed in
+  on the live site, loading and saving are not confirmed after the server
+  split; and the preview guard does not count `scripts/`, although Vercel's
+  build runs one script.
 - **Lesson tracking, from batch 8.1:** [#139](https://github.com/denysLystopadskyy/lesson-planner/issues/139) (fix DEF-036 to DEF-039),
   [#140](https://github.com/denysLystopadskyy/lesson-planner/issues/140) (DEF-040, the intermittent test),
   [#141](https://github.com/denysLystopadskyy/lesson-planner/issues/141) (the owner shows the week page to the teacher).
@@ -194,11 +199,12 @@ in the full hub at `39106ad`.
 | [7.2](p7-02-records-and-issues.md)                                | The records are right, and issues are the task list                                       | Merged 2026-12-17, #130         |
 | [7.3](p7-03-vite-and-neon-auth.md)                                | Vite and the Neon sign-in package are up to date                                          | Merged 2026-12-18, #143         |
 | [DEF-040](def-040-wait-for-the-save.md)                           | Specs wait for the save they made                                                         | Merged 2026-12-18, #146         |
-| [7.4](p7-04-server-in-several-files.md)                           | The server code lives in several files, and one built file deploys                        | In progress, #111               |
+| [7.4](p7-04-server-in-several-files.md)                           | The server code lives in several files, and one built file deploys                        | Merged 2026-12-18, #149         |
 | [7.5](p7-05-signed-out-planner-goes.md)                           | The signed-out planner goes, and local runs get a test sign-in                            | Merged 2026-12-18, #148         |
 | 7.6 – 7.7                                                         | Ground work: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md)           | Planned                         |
 | [8.1](p8-01-week-schedule.md)                                     | The week schedule, read only                                                              | Merged 2026-12-18, #134         |
-| 8.2 – 8.10                                                        | Lessons and week view: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned                         |
+| [8.2](p8-02-limits-for-stored-values.md)                          | Limits for prices, currencies and repeated dates                                          | In progress, #120               |
+| 8.3 – 8.10                                                        | Lessons and week view: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned                         |
 
 ## Phase gates
 

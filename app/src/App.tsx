@@ -31,6 +31,11 @@ import {
   type BackupData,
 } from "./backup";
 import { deserializeCsv, serializeCsv } from "./csv";
+import {
+  importedDefaultCurrency,
+  importRefusal,
+  messageRefusal,
+} from "./limits";
 import { backupFilename, downloadFile } from "./download";
 import { DEFAULT_TEMPLATE, generateMonthlyPaymentMessage } from "./message";
 import { cascadeDefaultPrice, overridesOf, pad } from "./schedule";
@@ -278,6 +283,14 @@ export const App = () => {
       try {
         const text = typeof reader.result === "string" ? reader.result : "";
         const backup = parseBackup(text);
+        const refused = importRefusal(
+          { groups, settings },
+          {
+            groups: backup.data.groupLessonPlannerData,
+            settings: backup.data.groupLessonPlannerSettings,
+          },
+        );
+        if (refused !== null) throw new Error(refused);
         // The dry run: nothing has been written at this point, and saying no
         // leaves the planner exactly as it was.
         if (!window.confirm(importPreview(backup.data))) return;
@@ -316,6 +329,15 @@ export const App = () => {
       try {
         const text = typeof reader.result === "string" ? reader.result : "";
         const parsed = deserializeCsv(text);
+        const defaultCurrency = importedDefaultCurrency(
+          parsed.defaultCurrency,
+          settings.defaultCurrency,
+        );
+        const refused = importRefusal(
+          { groups, settings },
+          { groups: parsed.groups, settings: { defaultCurrency } },
+        );
+        if (refused !== null) throw new Error(refused);
         // DEF-004. The file picker used to be the only step between a mis-click
         // and losing every group. The same three steps the backup import uses —
         // preview both sides, ask, snapshot — apply here, because the
@@ -331,9 +353,7 @@ export const App = () => {
               `Now:  ${countsLine(currentBackupData())}`,
               `File: ${countsLine({
                 groupLessonPlannerData: parsed.groups,
-                groupLessonPlannerSettings: {
-                  defaultCurrency: parsed.defaultCurrency,
-                },
+                groupLessonPlannerSettings: { defaultCurrency },
                 paymentTemplate: null,
               })}`,
               "",
@@ -348,7 +368,7 @@ export const App = () => {
         dispatch({
           type: "groups/commit",
           groups: parsed.groups,
-          settings: { defaultCurrency: parsed.defaultCurrency },
+          settings: { defaultCurrency },
         });
         close();
       } catch (error) {
@@ -380,6 +400,16 @@ export const App = () => {
 
   const copyMessageFor = (monthKey: MonthKey) => {
     if (openGroup === null) return;
+    // A currency the amount cannot be formatted with gets no message, and she
+    // is told why instead of nothing happening (DEF-045).
+    const refused = messageRefusal(
+      openGroup.name,
+      currencyOf(openGroup, settings),
+    );
+    if (refused !== null) {
+      window.alert(refused);
+      return;
+    }
     setReviewMessage(
       generateMonthlyPaymentMessage(
         template ?? DEFAULT_TEMPLATE,

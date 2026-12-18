@@ -133,73 +133,102 @@ var identify = async (header) => {
 		userId: user.sub
 	};
 };
-// server/documents/store.ts
-var VERSION_CAP = 50;
-var UPDATED_AT_ISO = sql.raw(`to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`);
-var rowsOf = (result) => result.rows;
-var toDocument = (row) => ({
-	body: row.body === null ? null : JSON.parse(row.body),
-	schemaVersion: row.schema_version,
-	updatedAt: row.updated_at
-});
-var selectDocument = async (db, userId, key, lock) => {
-	const [row] = rowsOf(await db.execute(sql`select key, body::text as body, schema_version, ${UPDATED_AT_ISO} as updated_at
-          from documents
-          where user_id = ${userId} and key = ${key}
-          ${lock ? sql`for update` : sql``}`));
-	return row ? toDocument(row) : null;
-};
-var saveDocument = (db, userId, key, body, base) => db.transaction(async (tx) => {
-	const json = JSON.stringify(body);
-	const current = await selectDocument(tx, userId, key, true);
-	if (current === null) {
-		if (base !== null) return {
-			saved: false,
-			document: null
-		};
-		const [created] = rowsOf(await tx.execute(sql`insert into documents (user_id, key, body, schema_version, updated_at)
-              values (${userId}, ${key}, ${json}::jsonb, ${1},
-                      date_trunc('milliseconds', clock_timestamp()))
-              on conflict (user_id, key) do nothing
-              returning ${UPDATED_AT_ISO} as updated_at`));
-		if (created) return {
-			saved: true,
-			updatedAt: created.updated_at
-		};
-		return {
-			saved: false,
-			document: await selectDocument(tx, userId, key, false)
-		};
+// shared/limits.ts
+var PRICE_MAX = 1e6;
+var PRICE_RULE = "Prices are from 0 to 1,000,000 with at most two decimals.";
+var CURRENCY_RULE = "A currency is three capital letters, for example UAH.";
+var isPrice = (value) => typeof value === "number" && value >= 0 && value <= PRICE_MAX && Number(value.toFixed(2)) === value;
+var isCurrencyCode = (value) => typeof value === "string" && /^[A-Z]{3}$/.test(value);
+var isRecord$1 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var repeatedDates = (dates) => {
+	if (!Array.isArray(dates)) return [];
+	const seen = new Set();
+	const again = [];
+	for (const date of dates) {
+		if (typeof date !== "string") continue;
+		if (seen.has(date)) again.push(date);
+		else seen.add(date);
 	}
-	if (base === null || base !== current.updatedAt) return {
-		saved: false,
-		document: current
+	return again;
+};
+var monthBreaks = (group, month, row) => {
+	if (!isRecord$1(row)) return [];
+	const price = row["price"];
+	return [...isPrice(price) ? [] : [{
+		kind: "month price",
+		group,
+		month,
+		value: price
+	}], ...repeatedDates(row["dates"]).map((value) => ({
+		kind: "date",
+		group,
+		month,
+		value
+	}))];
+};
+var oneGroupBreaks = (entry) => {
+	if (!isRecord$1(entry)) return [];
+	const { name, price, currency, dates, monthlyOverrides } = entry;
+	const group = typeof name === "string" ? name : "";
+	const found = [];
+	if (!isPrice(price)) found.push({
+		kind: "price",
+		group,
+		value: price
+	});
+	if (currency !== void 0 && !isCurrencyCode(currency)) found.push({
+		kind: "currency",
+		group,
+		value: currency
+	});
+	for (const value of repeatedDates(dates)) found.push({
+		kind: "date",
+		group,
+		value
+	});
+	if (isRecord$1(monthlyOverrides)) for (const [month, row] of Object.entries(monthlyOverrides)) found.push(...monthBreaks(group, month, row));
+	return found;
+};
+var groupLimitBreaks = (groups) => Array.isArray(groups) ? groups.flatMap(oneGroupBreaks) : [];
+var settingsLimitBreaks = (settings) => {
+	if (!isRecord$1(settings)) return [];
+	const value = settings["defaultCurrency"];
+	return isCurrencyCode(value) ? [] : [{
+		kind: "default currency",
+		value
+	}];
+};
+var sameValue = (a, b) => a.kind === b.kind && a.month === b.month && JSON.stringify(a.value) === JSON.stringify(b.value);
+var newLimitBreaks = (stored, next) => {
+	const left = [...stored];
+	const covered = (matches) => {
+		const index = left.findIndex(matches);
+		if (index === -1) return false;
+		left.splice(index, 1);
+		return true;
 	};
-	await tx.execute(sql`insert into document_versions (user_id, key, body, schema_version, updated_at)
-          select user_id, key, body, schema_version, updated_at
-          from documents
-          where user_id = ${userId} and key = ${key}`);
-	const [updated] = rowsOf(await tx.execute(sql`update documents
-            set body = ${json}::jsonb,
-                schema_version = ${1},
-                updated_at = greatest(
-                  date_trunc('milliseconds', clock_timestamp()),
-                  updated_at + interval '1 millisecond')
-            where user_id = ${userId} and key = ${key}
-            returning ${UPDATED_AT_ISO} as updated_at`));
-	await tx.execute(sql`delete from document_versions
-          where user_id = ${userId} and key = ${key}
-            and id not in (
-              select id from document_versions
-              where user_id = ${userId} and key = ${key}
-              order by saved_at desc, id desc
-              limit ${VERSION_CAP})`);
-	if (!updated) throw new Error("the locked row disappeared");
-	return {
-		saved: true,
-		updatedAt: updated.updated_at
-	};
-});
+	return next.filter((found) => !covered((old) => old.group === found.group && sameValue(old, found))).filter((found) => !covered((old) => sameValue(old, found)));
+};
+var monthName = (month) => {
+	const [year, number] = month.split("-");
+	const date = new Date(Date.UTC(Number(year), Number(number) - 1, 1));
+	return Number.isNaN(date.getTime()) ? month : new Intl.DateTimeFormat("en-US", {
+		month: "long",
+		year: "numeric",
+		timeZone: "UTC"
+	}).format(date);
+};
+var shown = (value) => typeof value === "string" || typeof value === "number" ? String(value) : value === void 0 ? "nothing" : JSON.stringify(value);
+var describeLimitBreak = ({ kind, value, group, month }) => {
+	const where = `“${group ?? ""}”` + (month === void 0 ? "" : `, ${monthName(month)}`);
+	switch (kind) {
+		case "price":
+		case "month price": return `${where}: the price ${shown(value)} is not allowed. ${PRICE_RULE}`;
+		case "currency": return `${where}: the currency "${shown(value)}" is not allowed. ${CURRENCY_RULE}`;
+		case "default currency": return `The default currency "${shown(value)}" is not allowed. ${CURRENCY_RULE}`;
+		case "date": return `${where}: the date ${shown(value)} is listed twice. A date can be in a group once.`;
+	}
+};
 // server/documents/validate.ts
 var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var isFiniteNumber = (value) => typeof value === "number" && Number.isFinite(value);
@@ -230,6 +259,101 @@ var validateDocument = (key, body) => {
 		case "template": return body === null || typeof body === "string";
 	}
 };
+var limitBreaksOf = (key, body) => {
+	if (key === "data") return groupLimitBreaks(body);
+	return key === "settings" ? settingsLimitBreaks(body) : [];
+};
+var limitRefusal = (key, body, stored) => {
+	const [first] = newLimitBreaks(limitBreaksOf(key, stored), limitBreaksOf(key, body));
+	return first === void 0 ? null : describeLimitBreak(first);
+};
+// server/documents/store.ts
+var VERSION_CAP = 50;
+var UPDATED_AT_ISO = sql.raw(`to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`);
+var rowsOf = (result) => result.rows;
+var toDocument = (row) => ({
+	body: row.body === null ? null : JSON.parse(row.body),
+	schemaVersion: row.schema_version,
+	updatedAt: row.updated_at
+});
+var selectDocument = async (db, userId, key, lock) => {
+	const [row] = rowsOf(await db.execute(sql`select key, body::text as body, schema_version, ${UPDATED_AT_ISO} as updated_at
+          from documents
+          where user_id = ${userId} and key = ${key}
+          ${lock ? sql`for update` : sql``}`));
+	return row ? toDocument(row) : null;
+};
+var refusalFor = async (tx, userId, key, body, current) => {
+	const refused = limitRefusal(key, body, current?.body ?? null);
+	if (refused === null || current === null) return refused;
+	const [before] = rowsOf(await tx.execute(sql`select body::text as body
+          from document_versions
+          where user_id = ${userId} and key = ${key}
+          order by saved_at desc, id desc
+          limit 1`));
+	return limitRefusal(key, body, before?.body == null ? null : JSON.parse(before.body)) === null ? null : refused;
+};
+var saveDocument = (db, userId, key, body, base) => db.transaction(async (tx) => {
+	const json = JSON.stringify(body);
+	const current = await selectDocument(tx, userId, key, true);
+	if (current === null) {
+		if (base !== null) return {
+			saved: false,
+			document: null
+		};
+		const refused = await refusalFor(tx, userId, key, body, null);
+		if (refused !== null) return {
+			saved: false,
+			refused
+		};
+		const [created] = rowsOf(await tx.execute(sql`insert into documents (user_id, key, body, schema_version, updated_at)
+              values (${userId}, ${key}, ${json}::jsonb, ${1},
+                      date_trunc('milliseconds', clock_timestamp()))
+              on conflict (user_id, key) do nothing
+              returning ${UPDATED_AT_ISO} as updated_at`));
+		if (created) return {
+			saved: true,
+			updatedAt: created.updated_at
+		};
+		return {
+			saved: false,
+			document: await selectDocument(tx, userId, key, false)
+		};
+	}
+	if (base === null || base !== current.updatedAt) return {
+		saved: false,
+		document: current
+	};
+	const refused = await refusalFor(tx, userId, key, body, current);
+	if (refused !== null) return {
+		saved: false,
+		refused
+	};
+	await tx.execute(sql`insert into document_versions (user_id, key, body, schema_version, updated_at)
+          select user_id, key, body, schema_version, updated_at
+          from documents
+          where user_id = ${userId} and key = ${key}`);
+	const [updated] = rowsOf(await tx.execute(sql`update documents
+            set body = ${json}::jsonb,
+                schema_version = ${1},
+                updated_at = greatest(
+                  date_trunc('milliseconds', clock_timestamp()),
+                  updated_at + interval '1 millisecond')
+            where user_id = ${userId} and key = ${key}
+            returning ${UPDATED_AT_ISO} as updated_at`));
+	await tx.execute(sql`delete from document_versions
+          where user_id = ${userId} and key = ${key}
+            and id not in (
+              select id from document_versions
+              where user_id = ${userId} and key = ${key}
+              order by saved_at desc, id desc
+              limit ${VERSION_CAP})`);
+	if (!updated) throw new Error("the locked row disappeared");
+	return {
+		saved: true,
+		updatedAt: updated.updated_at
+	};
+});
 // server/documents/routes.ts
 var isDocumentKey = (key) => DOCUMENT_KEYS.includes(key);
 var BODY_LIMIT_BYTES = 262144;
@@ -282,7 +406,9 @@ documentRoutes.put("/documents/:key", async (c) => {
 	const save = parseSave(key, raw.text);
 	if ("error" in save) return c.json({ error: save.error }, 400);
 	const outcome = await saveDocument(getDb(), caller.userId, key, save.body, save.base);
-	return outcome.saved ? c.json({ updatedAt: outcome.updatedAt }) : c.json({ document: outcome.document }, 409);
+	if (outcome.saved) return c.json({ updatedAt: outcome.updatedAt });
+	if ("refused" in outcome) return c.json({ error: outcome.refused }, 400);
+	return c.json({ document: outcome.document }, 409);
 });
 documentRoutes.delete("/documents", async (c) => {
 	const caller = await identify(c.req.header("authorization"));

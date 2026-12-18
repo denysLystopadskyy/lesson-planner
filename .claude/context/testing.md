@@ -394,6 +394,11 @@ impact, each rated 1 (low) to 3 (high).
 
 EP is equivalence partitioning; BVA is boundary value analysis.
 
+**R15 was added on 2026-12-18** (batch 8.2): a stored value that breaks a new
+limit blocks every save. The lesson tracking design proposes it as high. Its
+likelihood and impact are not rated by the owner (TBD). Testing: decision table
+on stored and new values, one full path in the browser, and fault seeding.
+
 **Owner rating, 2026-11-15:** R3, R4, R6 and R8 are **high** (likelihood 2 or
 3, impact 3, so the level is 6 to 9). The owner gave the level, not a split of
 likelihood between 2 and 3. For high risks, use the strong coverage below:
@@ -697,6 +702,12 @@ The first rules here were decided on 2026-09-09 for Phases 4–6.
   serves `app/dist` and mounts the same Hono app under `/api` on port 4173. The
   `webServer` in `playwright.config.ts` is unchanged, so every spec runs against
   the real API code. Details in [backend.md](backend.md).
+- **One value is seeded behind the API** (batch 8.2). The API refuses to store
+  a value that breaks a limit, so a spec of "a stored value never blocks her"
+  uses `seedStored`, which calls `POST /__test/documents`
+  (`scripts/test-seed.mjs`). The route is mounted only with PGlite, answers
+  `403` when `DATABASE_URL` is set, and is not deployed. Use it only for a
+  value the API refuses; everything else is seeded through the API.
 - **API tests run on PGlite**, an in-process Postgres, with the real migrations
   applied. No Docker and no secret in CI. `api/vitest.config.ts` collects them.
   `api/db-seam.test.ts` and `api/health.test.ts` use PGlite.
