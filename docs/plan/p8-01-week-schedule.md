@@ -170,10 +170,13 @@ because the browser runs in UTC); lessons not sorted (caught only after
   find the cause of DEF-040 before batch 7.5.
 - **The teacher has not seen it yet.** The owner shows the page to the teacher and
   writes down what she says: [#141](https://github.com/denysLystopadskyy/lesson-planner/issues/141).
-- **The preview branch in Neon:** the full text says "delete the preview branch
-  in Neon, with the owner's yes". A read of Neon on 2026-12-18 (`list_branches`)
-  showed 5 branches, none created after 2026-12-08, so no branch of #134
-  existed then. Old branches are in
-  [#116](https://github.com/denysLystopadskyy/lesson-planner/issues/116).
+
+**Done: the preview branch in Neon.** The full text says "delete the preview
+branch in Neon, with the owner's yes". The branch was
+`preview/claude/p8-01-week-schedule-a5a76b` (`br-old-violet-b1cu7d49`). The
+planning session deleted it on 2026-12-18 at 08:56 UTC, with the owner's yes in
+the chat ("Delete the four"). I did not see the branch: this is the planning
+session's word. Old branches are in
+[#116](https://github.com/denysLystopadskyy/lesson-planner/issues/116).
 
 Depends on nothing. Deployable: yes; it only reads data that the app already has.

@@ -90,14 +90,18 @@ changed. The issue form is a configuration file for GitHub outside those folders
 - **The two Neon `TBD` dates** in `.claude/context/agentic-setup.md` ("TBD"
   section: the date the owner signs in to the Neon MCP server, and the date the
   owner installs the Neon agent skills at user scope) are the last task of
-  #110. Only the owner knows them. #110 is closed, and no open issue holds
-  these two rows. The hub's Open items still link #110 for them.
+  #110. Only the owner knows them. #110 was closed with this task not done,
+  and it was **reopened on 2026-12-18** for these two rows (label
+  `owner-decision`). The hub's Open items link #110 for them.
 - **The issue form on GitHub** (see above): not checked.
-- **The preview branch in Neon:** the full text says "delete it after the merge,
-  with the owner's yes". A read of Neon on 2026-12-18 (`list_branches`) showed 5
-  branches: `production`, `vercel-dev`, and three `preview/…` branches, none
-  created after 2026-12-08. So no branch of #130 existed then. Old branches are
-  in [#116](https://github.com/denysLystopadskyy/lesson-planner/issues/116).
 
-Depends on nothing. No file of the app or the API changed, and the pull request
-built no preview (DEF-035a).
+**Done: the preview branch in Neon.** The full text says "delete it after the
+merge, with the owner's yes". Neon made the branch
+`preview/claude/p7-02-records-19b696` (`br-lucky-thunder-b1ov3ckw`) for #130,
+although the pull request built no preview (DEF-035a). The planning session
+deleted it on 2026-12-18 at 08:56 UTC, with the owner's yes in the chat
+("Delete the four"). This is the planning session's word; it was not read from
+Neon. Old branches are in
+[#116](https://github.com/denysLystopadskyy/lesson-planner/issues/116).
+
+Depends on nothing. No file of the app or the API changed.
