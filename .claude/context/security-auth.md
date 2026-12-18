@@ -289,8 +289,18 @@ of the 6.2 section above and keeps the rest.
   owner's word. The plan already has the fix: batch 7.5 (#104) gives
   `startMode` a third result, "cannot reach sign-in", and says that an
   editable planner never appears without a session. Until then the desired
-  behaviour is pinned in `e2e/features/sign-in-screen.spec.ts`. The page of
-  batch 7.3 has the details.
+  behaviour is pinned in `e2e/features/sign-in-screen.spec.ts`.
+- **A sign-in session lasts 7 days, and use extends it** (read on 2026-12-18
+  in production's `neon_auth.session` table, timestamps only). Sessions that
+  were not used ended 7 days after they began; one that was used had a later
+  end. A sign-out is expected to delete the row, as Better Auth does; that was
+  **not read** here. This is row 14 of the checklist in issue #105.
+- **The sign-in check of batch 7.3 is passed** (owner, 2026-12-18). The owner
+  saw a new Google sign-in work on production; the planning session saw the
+  signed-out screen there. Why one older browser was signed out is not proven
+  (the 7.3 page, "Open").
+- **Alerts after #143** (read on 2026-12-18): 5 open, all medium, all
+  development tools: 2 `minimatch`, 2 `@vitest/mocker`, 1 `esbuild`.
 
 ## Decided on 2026-11-15 — the documents API and our own Google client (batch 6.0)
 
