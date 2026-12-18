@@ -92,23 +92,34 @@ fails each test.
 
 ## Tasks
 
-- [ ] Red: the two new spec files.
-- [ ] Green: the fixture's default start, the time zone option, and the specs
+- [x] Red: the two new spec files.
+- [x] Green: the fixture's default start, the time zone option, and the specs
       that need another start say so.
-- [ ] Refactor: remove the `signedIn: true` and empty-browser lines.
-- [ ] Fault seeding for C3 to C5.
-- [ ] Compare the test titles; measure the suite; update the records.
+- [x] Refactor: remove the `signedIn: true` and empty-browser options.
+- [x] Fault seeding for C2 to C5.
+- [x] Compare the test titles; measure the suite; update the records.
 
 ## TDD log
 
-| Step | Commit | Command | Result |
-| ---- | ------ | ------- | ------ |
+No file of production code changes, so the `tdd-evidence` job passes without
+running these rows. The results below were seen locally.
+
+| Step     | Commit                                     | Command                                                         | Result                                                                                                                                                                             |
+| -------- | ------------------------------------------ | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Red      | `2fdd1c953eab322dbe6efeb0573f77b8b9b93fbb` | `npm run test:e2e -- week-time-zone.spec.ts test-start.spec.ts` | 8 of 9 fail. C1, C3, C4, C5: `element(s) not found`, because the page starts signed out. C2: `Expected: "Europe/Warsaw"`, `Received: "UTC"`. "runs in UTC" passes at Red by nature |
+| Green    | `c12deb3bfe3c7cc7ff95e08893207e2fdd61bd48` | `npm run test:e2e`                                              | passes: 291, 5 skipped                                                                                                                                                             |
+| Refactor | `7afdddf77eedf2847b61d20faec56428c6c5c593` | `npm run test:e2e`                                              | passes: 291, 5 skipped                                                                                                                                                             |
+
+**What Red could not show.** C3 to C5 fail at Red at the signed-out start,
+before they reach the time zone. That they depend on the zone is shown by the
+first seeded fault below. They test week rules that the app already had, so each
+one is also proven by a fault in the app.
 
 ## Acceptance criteria
 
-- [ ] **Given** a new spec that sets no option, **When** it opens the page,
+- [x] **Given** a new spec that sets no option, **When** it opens the page,
       **Then** the planner of a signed-in user with an empty account shows.
-- [ ] **Given** a spec that chose `Europe/Warsaw`, **When** it is Monday 00:00
+- [x] **Given** a spec that chose `Europe/Warsaw`, **When** it is Monday 00:00
       there and still Sunday in UTC, **Then** the page shows the week of that
       Monday.
 
@@ -117,10 +128,10 @@ fails each test.
 - [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 (locally; CI on the pull
       request).
-- [ ] Coverage: 15 / 15 coverage items.
-- [ ] Every difference in the test titles has a reason.
-- [ ] The TDD log is complete.
-- [ ] Every new anomaly has a DEF row or an explanation on this page.
+- [x] Coverage: 15 / 15 coverage items.
+- [x] Every difference in the test titles has a reason.
+- [x] The TDD log is complete.
+- [x] Every new anomaly has a DEF row or an explanation on this page.
 
 ## Confirmation and regression testing
 
@@ -131,7 +142,48 @@ or `scripts/` changes, so the app that deploys is the same.
 
 ## Results
 
-Filled when the batch is done.
+### Test titles, before and after
+
+Compared with `npx playwright test --list`, with line numbers removed. Before:
+`7849a7b`, **287 tests in 47 files**. After: **296 tests in 49 files**.
+
+- **Removed: none. Renamed: none.** So no test is lost.
+- **Added: 9.** All are new tests of this batch: 3 in `test-start.spec.ts`
+  (C1, C2) and 6 in `week-time-zone.spec.ts` (C3 to C5).
+
+The same titles can still hide a changed start. What changed in the start of the
+old tests:
+
+- A spec with `signedIn: true` now says nothing: the same start.
+- The signed-out specs now say `signedIn: false`: `sign-in-screen`, `sign-in`,
+  `testid-contract`, `visual-layout` and `storage-contract`. The same start.
+- `api-documents`, `api-health`, `auth-webhook` and part of `response-headers`
+  only send requests, so they open no page. `local-sign-in` opens its own page
+  with no stub.
+- **One real change:** a browser is now clean unless a spec says otherwise.
+  Before, it held an empty planner in two `localStorage` keys. The app reads
+  neither, and the whole suite passes.
+
+No pixel baseline changed.
+
+### Fault seeding
+
+Each fault was put in by a script, the two new spec files ran, and the file was
+restored with git.
+
+| Fault put in on purpose                                        | Result                                           |
+| -------------------------------------------------------------- | ------------------------------------------------ |
+| The fixture ignores the chosen zone (the context stays in UTC) | 7 of 9 fail: C2, C3 (three weeks), C4, C5 (both) |
+| `dateKeyOf` reads the date in UTC (`app/src/week.ts`)          | 6 fail: C3 (three weeks), C4, C5 (both)          |
+| `addDays` counts days of 24 hours from local midnight          | 2 fail: C5 over spring and over autumn           |
+| `weekTitle` leaves out the first year                          | 1 fails: C4                                      |
+
+The third fault is the one a UTC suite cannot find: in UTC no day has 23 or 25
+hours.
+
+### Suite time
+
+_Filled from CI before the pull request is marked ready._
 
 ## Merge order and dependencies
 

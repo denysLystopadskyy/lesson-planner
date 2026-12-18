@@ -544,8 +544,18 @@ How the tests are built and run. Each rule names the batch that decided it.
 
 ### 2.3 Test data and state
 
-- **Use `@faker-js/faker`.** Seed and reset `localStorage` between tests through
-  fixtures. Tests are atomic: no state is shared between specs.
+- **Use `@faker-js/faker`.** Tests are atomic: no state is shared between
+  specs. Each test gets a new browser context and a new account.
+- **The default start** (batch 7.6, 2026-12-18): signed in, an empty account, a
+  clean browser, `FIXED_NOW`, UTC. A spec that needs another start says so in
+  `configureTest`:
+  - `serverState` fills the account, through the API;
+  - `signedIn: false` for the signed-out screen;
+  - `oldBrowser` (or `storageOverride`, for raw entries) leaves what an older
+    version of the app kept in `localStorage`. The app reads none of it.
+
+  `e2e/features/test-start.spec.ts` guards the default.
+
 - **Seed test data from the test title only**, not from the worker index.
   Otherwise the same test makes different data on different workers, so a
   failure cannot be reproduced locally, and a retry on another worker is not the
@@ -579,8 +589,26 @@ by accident.
   Measured: seed 7707 gives `2027-02` with one reference date and `2027-04` with
   another.
 - A spec that needs a different date passes `now` to `configureTest`.
-- **`timezoneId: 'UTC'` is required.** `utils.formatDate` adds
-  `getTimezoneOffset()` back, which changes nothing only at offset zero.
+
+**The time zone** (decided in batch 7.6, 2026-12-18, issue #113):
+
+- **The default is UTC**, set in `playwright.config.ts`. It is the zone of CI, so
+  a run gives the same result on every machine. An earlier rule said UTC was
+  required, because the legacy page's `formatDate` added the offset back. That
+  code went with the page.
+- **A spec chooses another zone** with `configureTest({ timezoneId })`, as it
+  chooses the time.
+- **A test of a date, a week or "today" runs in `Europe/Warsaw`.** Choose an
+  instant where the date there differs from the date in UTC, so a browser that
+  ignores the zone fails the test. Cover midnight from Sunday to Monday, the
+  change of year, and both clock changes (in 2026: 29 March and 25 October, both
+  at 01:00 UTC).
+- **Write instants and expected values as literals.** The Node process of
+  Playwright has its own zone, so a value computed with local `Date` methods can
+  differ between a developer's machine and CI.
+- **On the server, the database driver is the risk** (DM-17 in
+  [data-modeling.md](data-modeling.md)). `api/planner-open.test.ts` (C14 of
+  batch 8.3) runs the type parsers of `pg` on every column.
 
 ### 2.5 Waiting and intermittent failures
 
@@ -828,10 +856,10 @@ The first rules here were decided on 2026-09-09 for Phases 4–6.
   sign-in.** This supersedes the 6.3 rules above about a local contract and
   the move dialog.
   - **Signed out is always the sign-in screen.** A spec about the planner
-    starts `signedIn: true` with `serverState` (opted in per file; batch 7.6
-    makes it the fixture's default). `plannerState` still seeds
-    `localStorage`, and the app no longer reads it: a spec seeds it only to
-    prove that (`sign-in-screen.spec.ts` C4 and C5).
+    starts signed in, with `serverState` when it needs data (the default start
+    since batch 7.6, §2.3). The option `plannerState` is now `oldBrowser`: the
+    app reads no planner key, and a spec seeds one only to prove that
+    (`sign-in-screen.spec.ts` C4 and C5).
   - **An oracle reads the server**, never `localStorage`: `serverGroups`,
     `serverTemplate` and the helpers beside them in
     `e2e/ui/support/server-state.ts`, after the save
