@@ -14,3 +14,4 @@
 api/*.test.ts
 api/vitest.config.ts
 api/planner-arbitraries.ts
+api/planner-harness.ts

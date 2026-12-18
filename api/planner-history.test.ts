@@ -1,0 +1,517 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { sql } from "drizzle-orm";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+
+import { createPgliteDb } from "@lesson-planner/db/testing";
+
+import { setDb } from "../server/index.ts";
+import { saveChanges } from "../server/planner/save.ts";
+import type { Change, ChangesAnswer } from "../shared/planner/changes.ts";
+import type { Planner } from "../shared/planner/types.ts";
+
+import {
+  completed,
+  countsOf,
+  drop,
+  group,
+  lesson,
+  newUser,
+  put,
+  readOpen,
+  revisionOf,
+  rowsIn,
+  send,
+  stubSignIn,
+} from "./planner-harness.ts";
+
+/**
+ * The history of planner rows and its runbook (batch 8.4, test conditions
+ * C13, C15, C23 and C24).
+ *
+ * Component integration tests on PGlite with the real migrations. The runbook
+ * test runs **the file** `db/runbooks/restore-planner.sql`, as
+ * `restore-runbook.test.ts` does for the documents, so the text a maintainer
+ * pastes into Neon has been run by a database first.
+ */
+
+const RUNBOOK = readFileSync(
+  path.join(import.meta.dirname, "..", "db", "runbooks", "restore-planner.sql"),
+  "utf8",
+);
+
+/** One part of the runbook: from its marker to the next one. */
+const part = (name: "A" | "B"): string => {
+  const start = RUNBOOK.indexOf(`-- PART ${name}`);
+  if (start < 0) throw new Error(`the runbook has no part ${name}`);
+  const next = RUNBOOK.indexOf("-- PART ", start + 1);
+  return RUNBOOK.slice(start, next < 0 ? undefined : next);
+};
+
+let db: Awaited<ReturnType<typeof createPgliteDb>>;
+const rows = (query: ReturnType<typeof sql>) => rowsIn(db, query);
+const exec = (text: string): Promise<unknown> =>
+  (
+    db as unknown as { $client: { exec: (s: string) => Promise<unknown> } }
+  ).$client.exec(text);
+
+beforeAll(async () => {
+  db = await createPgliteDb();
+});
+
+beforeEach(() => {
+  setDb(db);
+  stubSignIn();
+});
+
+afterEach(() => {
+  setDb(null);
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+const saved = async (token: string, changes: Change[]) => {
+  const response = await send(token, changes);
+  const body: unknown = await response.json();
+  expect(response.status, JSON.stringify(body)).toBe(200);
+  return body as ChangesAnswer;
+};
+
+const versionOf = (answer: ChangesAnswer, id: string): string => {
+  const item = answer.saved.find((entry) => entry.id === id);
+  if (!item?.updatedAt) throw new Error(`no version for ${id}`);
+  return item.updatedAt;
+};
+
+const historyOf = (sub: string) =>
+  rows(
+    sql`select table_name, row_id, change, body
+        from row_history where user_id = ${sub} order by id`,
+  );
+
+/** What a planner holds, without the versions. */
+const valuesOf = (planner: Planner) => ({
+  timeZone: planner.timeZone.value,
+  groups: planner.groups.map((item) => item.value),
+  lessons: planner.lessons.map((item) => item.value),
+});
+
+describe("C13 every update and deletion keeps the old row — equivalence partitioning", () => {
+  it("a new group and a new lesson write no history", async () => {
+    const { token, sub } = await newUser();
+    const item = group();
+    await saved(token, [put("group", item), put("lesson", lesson(item.id))]);
+    expect(await historyOf(sub)).toEqual([]);
+  });
+
+  it("a group update keeps the old group with its month prices", async () => {
+    const { token, sub } = await newUser();
+    const item = group({ name: "Old", months: { "2027-01": 30000 } });
+    const first = await saved(token, [put("group", item)]);
+    await saved(token, [
+      put(
+        "group",
+        { ...item, name: "New", months: {} },
+        versionOf(first, item.id),
+      ),
+    ]);
+    const [entry] = await historyOf(sub);
+    expect(entry).toEqual({
+      table_name: "groups",
+      row_id: item.id,
+      change: "update",
+      body: expect.objectContaining({
+        id: item.id,
+        name: "Old",
+        price_minor: item.priceMinor,
+        months: { "2027-01": 30000 },
+      }) as unknown,
+    });
+  });
+
+  it("a lesson update and a lesson deletion keep the old lesson each time", async () => {
+    const { token, sub } = await newUser();
+    const item = group();
+    const l = lesson(item.id);
+    const first = await saved(token, [put("group", item), put("lesson", l)]);
+    const done = completed(item.id, { id: l.id });
+    const second = await saved(token, [
+      put("lesson", done, versionOf(first, l.id)),
+    ]);
+    await saved(token, [drop("lesson", l.id, versionOf(second, l.id))]);
+    const entries = await historyOf(sub);
+    expect(
+      entries.map((entry) => [entry["table_name"], entry["change"]]),
+    ).toEqual([
+      ["lessons", "update"],
+      ["lessons", "delete"],
+    ]);
+    expect(entries[0]?.["body"]).toEqual(
+      expect.objectContaining({ id: l.id, status: "planned" }),
+    );
+    expect(entries[1]?.["body"]).toEqual(
+      expect.objectContaining({ id: l.id, status: "completed" }),
+    );
+  });
+
+  it("a group deletion keeps the group, its months and each of its lessons", async () => {
+    const { token, sub } = await newUser();
+    const item = group({ months: { "2027-02": 1 } });
+    const lessons = [
+      lesson(item.id, { localDate: "2027-02-02", chargedMonth: "2027-02" }),
+      lesson(item.id, { localDate: "2027-02-09", chargedMonth: "2027-02" }),
+    ];
+    const first = await saved(token, [
+      put("group", item),
+      ...lessons.map((l) => put("lesson", l)),
+    ]);
+    await saved(token, [drop("group", item.id, versionOf(first, item.id))]);
+    const entries = await historyOf(sub);
+    expect(
+      entries.map((entry) => [
+        entry["table_name"],
+        entry["row_id"],
+        entry["change"],
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        ["groups", item.id, "delete"],
+        ["lessons", lessons[0]?.id, "delete"],
+        ["lessons", lessons[1]?.id, "delete"],
+      ]),
+    );
+    expect(entries).toHaveLength(3);
+    expect(
+      entries.find((entry) => entry["table_name"] === "groups")?.["body"],
+    ).toEqual(expect.objectContaining({ months: { "2027-02": 1 } }));
+  });
+
+  it("a time zone change keeps the planner row; a save without one keeps none", async () => {
+    const { token, sub } = await newUser();
+    const opened = await readOpen(token);
+    await saved(token, [put("group", group())]);
+    expect(await historyOf(sub)).toEqual([]);
+    await saved(token, [
+      put("timeZone", "Asia/Tokyo", opened.timeZone.updatedAt),
+    ]);
+    const [entry] = await historyOf(sub);
+    expect(entry).toEqual({
+      table_name: "planners",
+      row_id: sub,
+      change: "update",
+      body: expect.objectContaining({ time_zone: "Europe/Warsaw" }) as unknown,
+    });
+  });
+
+  it("a settings change keeps the old settings in document_versions", async () => {
+    const { token, sub } = await newUser();
+    await saved(token, [put("settings", { defaultCurrency: "UAH" }, null)]);
+    const opened = await readOpen(token);
+    await saved(token, [
+      put(
+        "settings",
+        { defaultCurrency: "PLN" },
+        opened.settings?.updatedAt ?? null,
+      ),
+    ]);
+    const versions = await rows(
+      sql`select body from document_versions where user_id = ${sub} and key = 'settings'`,
+    );
+    expect(versions).toEqual([{ body: { defaultCurrency: "UAH" } }]);
+  });
+});
+
+describe("C15 history older than 90 days is removed on a save — 3-value BVA", () => {
+  const DAY = 86_400_000;
+
+  it("keeps 89 days and exactly 90 days; removes 90 days and 1 ms, and 91 days; keeps another user's", async () => {
+    const { sub } = await newUser();
+    const other = await newUser();
+    const now = new Date();
+    const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
+    const seeded = [
+      ["89 days", ago(89 * DAY)],
+      ["90 days", ago(90 * DAY)],
+      ["90 days and 1 ms", ago(90 * DAY + 1)],
+      ["91 days", ago(91 * DAY)],
+    ] as const;
+    for (const [label, at] of seeded) {
+      await db.execute(
+        sql`insert into row_history (user_id, table_name, row_id, body, change, changed_at)
+            values (${sub}, 'lessons', ${label}, '{}'::jsonb, 'update', ${at}::timestamptz)`,
+      );
+    }
+    await db.execute(
+      sql`insert into row_history (user_id, table_name, row_id, body, change, changed_at)
+          values (${other.sub}, 'lessons', 'theirs', '{}'::jsonb, 'update', ${ago(120 * DAY)}::timestamptz)`,
+    );
+
+    const outcome = await saveChanges(
+      db,
+      sub,
+      { changes: [put("group", group())] },
+      now,
+    );
+    expect(outcome.status).toBe(200);
+
+    const left = await rows(
+      sql`select row_id from row_history where user_id = ${sub} order by changed_at`,
+    );
+    expect(left.map((row) => row["row_id"])).toEqual(["90 days", "89 days"]);
+    expect((await countsOf(db, other.sub))?.["history"]).toBe(1);
+  });
+
+  it("a save that writes nothing removes nothing", async () => {
+    const { sub } = await newUser();
+    const now = new Date();
+    await db.execute(
+      sql`insert into row_history (user_id, table_name, row_id, body, change, changed_at)
+          values (${sub}, 'lessons', 'old', '{}'::jsonb, 'update',
+                  ${new Date(now.getTime() - 100 * DAY).toISOString()}::timestamptz)`,
+    );
+    expect((await saveChanges(db, sub, { changes: [] }, now)).status).toBe(200);
+    expect((await countsOf(db, sub))?.["history"]).toBe(1);
+  });
+});
+
+describe("restore-planner.sql — the file", () => {
+  it("has two parts, each one transaction, and only the named placeholders", () => {
+    for (const name of ["A", "B"] as const) {
+      const text = part(name);
+      expect(text.match(/^begin;$/gm)).toHaveLength(1);
+      expect(text.match(/^commit;$/gm)).toHaveLength(1);
+    }
+    expect(part("A")).toContain("{{HISTORY_ID}}");
+    expect(part("B")).toContain("{{AT}}");
+    const names = new Set(RUNBOOK.match(/\{\{[A-Z_]+\}\}/g));
+    expect([...names].sort()).toEqual(["{{AT}}", "{{HISTORY_ID}}", "{{SUB}}"]);
+  });
+});
+
+describe("C23 the runbook restores one row — state transition testing", () => {
+  const restoreRow = (sub: string, historyId: number) =>
+    exec(
+      part("A")
+        .replaceAll("{{SUB}}", sub)
+        .replaceAll("{{HISTORY_ID}}", String(historyId)),
+    );
+
+  const historyId = async (sub: string, rowId: string): Promise<number> => {
+    const [row] = await rows(
+      sql`select id from row_history where user_id = ${sub} and row_id = ${rowId}
+          order by id limit 1`,
+    );
+    return Number(row?.["id"]);
+  };
+
+  it("an updated lesson goes back, its newer version is kept, its version moves forward and the revision rises", async () => {
+    const { token, sub } = await newUser();
+    const item = group();
+    const l = lesson(item.id, { startTime: "17:00" });
+    const first = await saved(token, [put("group", item), put("lesson", l)]);
+    const second = await saved(token, [
+      put("lesson", { ...l, startTime: "18:30" }, versionOf(first, l.id)),
+    ]);
+    const revision = await revisionOf(db, sub);
+
+    await restoreRow(sub, await historyId(sub, l.id));
+
+    const after = await readOpen(token);
+    const restored = after.lessons.find((entry) => entry.value.id === l.id);
+    expect(restored?.value).toEqual(l);
+    expect(restored && restored.updatedAt > versionOf(second, l.id)).toBe(true);
+    expect(after.revision).toBe(revision + 1);
+    const entries = await historyOf(sub);
+    expect(entries.at(-1)).toEqual(
+      expect.objectContaining({
+        row_id: l.id,
+        body: expect.objectContaining({ start_time: "18:30" }) as unknown,
+      }),
+    );
+  });
+
+  it("a deleted lesson comes back", async () => {
+    const { token, sub } = await newUser();
+    const item = group();
+    const l = lesson(item.id);
+    const first = await saved(token, [put("group", item), put("lesson", l)]);
+    await saved(token, [drop("lesson", l.id, versionOf(first, l.id))]);
+
+    await restoreRow(sub, await historyId(sub, l.id));
+
+    const after = await readOpen(token);
+    expect(after.lessons.map((entry) => entry.value)).toEqual([l]);
+  });
+
+  it("a group comes back with its month prices", async () => {
+    const { token, sub } = await newUser();
+    const item = group({
+      name: "Before",
+      months: { "2027-03": 5000, "2027-04": 6000 },
+    });
+    const first = await saved(token, [put("group", item)]);
+    await saved(token, [
+      put(
+        "group",
+        { ...item, name: "After", months: { "2027-05": 1 } },
+        versionOf(first, item.id),
+      ),
+    ]);
+
+    await restoreRow(sub, await historyId(sub, item.id));
+
+    const after = await readOpen(token);
+    expect(after.groups.map((entry) => entry.value)).toEqual([item]);
+  });
+
+  it("a history id of another user restores nothing and changes nothing", async () => {
+    const a = await newUser();
+    const b = await newUser();
+    const item = group({ name: "Theirs" });
+    const first = await saved(a.token, [put("group", item)]);
+    await saved(a.token, [
+      put(
+        "group",
+        { ...item, name: "Theirs, later" },
+        versionOf(first, item.id),
+      ),
+    ]);
+    const before = await readOpen(b.token);
+    const aBefore = await readOpen(a.token);
+    const history = await countsOf(db, b.sub);
+
+    await restoreRow(b.sub, await historyId(a.sub, item.id));
+
+    expect(await readOpen(b.token)).toEqual(before);
+    expect(await readOpen(a.token)).toEqual(aBefore);
+    expect(await countsOf(db, b.sub)).toEqual(history);
+  });
+});
+
+describe("C24 the runbook restores everything at a moment — state transition testing", () => {
+  const restoreAt = (sub: string, at: string) =>
+    exec(part("B").replaceAll("{{SUB}}", sub).replaceAll("{{AT}}", at));
+
+  /** The database clock, then a pause, so that the moment falls between two saves. */
+  const moment = async (): Promise<string> => {
+    const [row] = await rows(
+      sql`select to_char(clock_timestamp() at time zone 'UTC',
+                 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at`,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    return String(row?.["at"]);
+  };
+
+  it("updated, deleted and created rows and the time zone are as they were; another user is untouched", async () => {
+    const { token, sub } = await newUser();
+    const other = await newUser();
+    const otherGroup = group({ name: "Other's" });
+    await saved(other.token, [put("group", otherGroup)]);
+    const otherBefore = await readOpen(other.token);
+
+    const kept = group({ name: "Kept", months: { "2027-06": 7000 } });
+    const changed = group({ name: "Changed", position: 1 });
+    const gone = lesson(kept.id, {
+      localDate: "2027-06-01",
+      chargedMonth: "2027-06",
+    });
+    const edited = lesson(changed.id, {
+      localDate: "2027-06-02",
+      chargedMonth: "2027-06",
+    });
+    const first = await saved(token, [
+      put("group", kept),
+      put("group", changed),
+      put("lesson", gone),
+      put("lesson", edited),
+    ]);
+    const then = await readOpen(token);
+    const at = await moment();
+
+    const later = group({ name: "Added later", position: 2 });
+    await saved(token, [
+      put(
+        "group",
+        { ...changed, name: "Changed later", months: { "2027-07": 1 } },
+        versionOf(first, changed.id),
+      ),
+      put("group", { ...kept, months: {} }, versionOf(first, kept.id)),
+      drop("lesson", gone.id, versionOf(first, gone.id)),
+      put(
+        "lesson",
+        completed(changed.id, {
+          id: edited.id,
+          localDate: "2027-06-02",
+          chargedMonth: "2027-06",
+        }),
+        versionOf(first, edited.id),
+      ),
+      put("group", later),
+      put("lesson", lesson(later.id)),
+      put("timeZone", "Asia/Tokyo", then.timeZone.updatedAt),
+    ]);
+    const revision = await revisionOf(db, sub);
+
+    await restoreAt(sub, at);
+
+    const after = await readOpen(token);
+    expect(valuesOf(after)).toEqual(valuesOf(then));
+    expect(after.revision).toBe(revision + 1);
+    expect(await readOpen(other.token)).toEqual(otherBefore);
+    // Every row as it was before the restore is kept in the history.
+    const entries = await historyOf(sub);
+    expect(
+      entries.filter(
+        (entry) => entry["row_id"] === later.id && entry["change"] === "delete",
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("a moment before the first save gives an empty planner", async () => {
+    const { token, sub } = await newUser();
+    const at = await moment();
+    const item = group();
+    await saved(token, [put("group", item), put("lesson", lesson(item.id))]);
+
+    await restoreAt(sub, at);
+
+    const after = await readOpen(token);
+    expect(after.groups).toEqual([]);
+    expect(after.lessons).toEqual([]);
+  });
+
+  it("moved lessons come back with their links", async () => {
+    const { token, sub } = await newUser();
+    const item = group();
+    const target = lesson(item.id, {
+      localDate: "2027-08-05",
+      chargedMonth: "2027-08",
+    });
+    const moved = lesson(item.id, {
+      localDate: "2027-08-03",
+      chargedMonth: "2027-08",
+      status: "moved",
+      movedTo: target.id,
+    });
+    const first = await saved(token, [
+      put("group", item),
+      put("lesson", target),
+      put("lesson", moved),
+    ]);
+    const then = await readOpen(token);
+    const at = await moment();
+    await saved(token, [drop("group", item.id, versionOf(first, item.id))]);
+
+    await restoreAt(sub, at);
+
+    expect(valuesOf(await readOpen(token))).toEqual(valuesOf(then));
+  });
+});
