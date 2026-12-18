@@ -28,6 +28,12 @@ type Cell = [
 
 const cells: Cell[] = [
   // R1: no auth URL (a local development build). Nothing else matters.
+  // DEF-042: `authAvailable` is also false when the sign-in server could not
+  // answer (`useSession` in `auth-client.ts`). So the rows with `localIsEmpty`
+  // open an empty planner for a teacher whose planner is in her account. These
+  // rows assert what `startMode` does today. Batch 7.5 gives it a third result
+  // and changes them. The desired behaviour is pinned in
+  // `e2e/features/sign-in-screen.spec.ts`.
   ["R1", false, false, false, false, "local"],
   ["R1", false, false, false, true, "local"],
   ["R1", false, false, true, false, "local"],
