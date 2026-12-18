@@ -135,6 +135,43 @@ describe("the entry, loaded alone, answers — equivalence partitioning: shallow
 
     expect(response.status).toBe(404);
   });
+
+  /**
+   * Batch 8.4, test condition C16: the saving routes are off too. Each route
+   * is asked with and without a token header; each must be absent (`404`),
+   * not refused (`401`).
+   */
+  const SAVING_ROUTES = [
+    ["POST", "/api/planner/changes", { changes: [] }],
+    ["PUT", "/api/planner", { revision: 0 }],
+    ["DELETE", "/api/planner", null],
+  ] as const;
+  it.each(
+    SAVING_ROUTES.flatMap(([method, path, body]) =>
+      [
+        ["with no token", {}],
+        ["with a token header", { authorization: "Bearer any.token.here" }],
+      ].map(
+        ([title, headers]) => [method, path, title, headers, body] as const,
+      ),
+    ),
+  )(
+    "answers %s %s %s with 404",
+    async (method, path, _title, headers, body) => {
+      vi.stubEnv("NEON_AUTH_BASE_URL", "https://auth.example.test/neondb/auth");
+      const entry = (await loadEntry()) as Entry;
+
+      const response = await entry.fetch(
+        new Request(`https://example.test${path}`, {
+          method,
+          headers: { "content-type": "application/json", ...headers },
+          body: body === null ? null : JSON.stringify(body),
+        }),
+      );
+
+      expect(response.status).toBe(404);
+    },
+  );
 });
 
 /** Every `import … from "…"` and `export … from "…"` in a module's text. */
