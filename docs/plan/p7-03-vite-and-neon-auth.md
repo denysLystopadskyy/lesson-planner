@@ -100,10 +100,23 @@ of its own.
 `auth-client.ts`, as the example in Neon's guide has it. The library's default
 is the same value, and the new test fails when that changes.
 
-**Not checked:** which `better-auth` version Neon's server runs for this
-project. The changelog says that 0.8.0 and later need a server on 1.7.x for
-the account calls (`getUserIdentities`, `unlinkIdentity`). The app does not
-use them. C7 shows whether sign-in works.
+**Not measured:** which `better-auth` version Neon's server runs for this
+project. Two texts of Neon give a number for the service, and the numbers
+differ:
+
+- [About Neon Auth](https://neon.com/docs/auth/about) (last updated
+  2026-12-02, read on 2026-12-18) says that the managed server runs Better
+  Auth 1.7.12, that Neon upgrades it, and that an app should use `@neon/auth`
+  0.8.1 or later.
+- The changelog of `@neon/auth` 0.9.0 (2026-12-15) says that its floor,
+  1.7.16, matches the Neon Auth server.
+
+Both say 1.7.x, and 0.9.0 is inside "0.8.1 or later". Neither is a read of
+this project's server: the auth settings that the Neon MCP (Model Context
+Protocol) server returns for the production branch have no version field. So
+the item stays "not verified". The changelog also says that 0.8.0 and later
+need a server on 1.7.x for the account calls (`getUserIdentities`,
+`unlinkIdentity`). The app does not use them. C7 shows whether sign-in works.
 
 **Also noticed:** Vite prints a warning that the config files use ESM
 syntax in a CommonJS package, which `configLoader: 'native'` will not accept
@@ -321,9 +334,22 @@ half of the second (C8).
   under `.superpowers/sdd/p8-01-week-schedule/`, left by an earlier session.
   Git ignores them and CI never sees them; every tracked file passes. They
   were not touched. A follow-up could add the folder to `.prettierignore`.
-- **Production's list of trusted origins has grown again**, from 3 to 12
-  (read on 2026-12-18). DEF-033 said it might. It is a line for issue #105,
-  not a change in this batch.
+- **Production's list of trusted origins grows by one with each production
+  deployment.** It holds 13 origins (read on 2026-12-18, after 09:51 UTC): the
+  3 stable ones and 10 deployment URLs. The 10 are exactly the 10 production
+  deployments made since the clean-up of 2026-12-08 (decision D3 of batch
+  6.6), from `ef98buntq` (#97, 2026-12-08 09:38 UTC) to `odgsb3zej` (#142,
+  commit `d8c19e2`, 2026-12-18 09:51 UTC). The deployment before them,
+  `a540uf7n1` (#96, 2026-12-07), is not in the list. An earlier read on the
+  same day gave 12: it was made before #142 merged. The merge of this pull
+  request will make it 14. No URL of this pull request is in production's
+  list. DEF-033 said the list might grow. It is a line for issue #105, not a
+  change in this batch.
+- **With an empty browser, a session request that fails opens an empty
+  planner.** Found while answering a question of the planning session. It is
+  rule R1 of `startMode`, not a change of this batch, and it is a follow-up
+  for the owner. See "What the teacher sees if the new client cannot read her
+  session".
 
 ## Confirmation and regression testing
 
@@ -494,18 +520,50 @@ Measured on macOS on 2026-12-18. The CI results are below the table.
 
 **No, not without a change in Neon or Vercel.** Read on 2026-12-18:
 
-- The preview is built with the same `VITE_NEON_AUTH_URL` as production, so
-  its sign-in goes to production's Neon Auth. This is the record of DEF-035
-  (2026-12-08).
-- Production's Neon Auth trusts 12 origins: the 3 stable ones and 9 URLs of
-  earlier deployments. No preview URL of this pull request is among them.
+- **The preview's script is built with production's sign-in address**, so its
+  sign-in goes to production's Neon Auth. DEF-035 recorded this on
+  2026-12-08. Now it is read:
+  - The Neon MCP gives two addresses. Production's Neon Auth is on the host
+    `ep-blue-leaf-…`. The Neon Auth of this pull request's branch is on
+    another host, `ep-weathered-star-…`.
+  - Vercel's build log of the newest preview (deployment `7zo1i0mc5`, commit
+    `5066e60`) names the script `index-WewI0bHP.js`, 417.68 kB. The end of
+    the name is a hash of the file's content.
+  - A local build of `5066e60` with production's address gives the same
+    name, `index-WewI0bHP.js` (417,683 bytes). A local build with the
+    branch's address gives another name, `index-C4xRaKn_.js` (417,688
+    bytes).
+  - **The limit of this proof:** the deployed script itself was not read,
+    because that needs a new share link. The proof is the equal file name.
+- Production's Neon Auth trusts 13 origins: the 3 stable ones and the URLs of
+  10 production deployments (see "Anomalies"). No URL of this pull request is
+  among them.
 - The Neon–Vercel integration adds a preview's URLs to the trusted origins of
   the preview's **own** Neon branch. The branch of this pull request shows
-  it: it has the same 12 and two URLs of its own (read after the preview was
-  built). Production's list did not change. The preview app does not use
-  that branch's auth.
-- `allow_localhost` is off on production (record of 2026-12-08, not read
-  again), so a local build cannot sign in either.
+  it. At commit `5066e60` it held 17: the 12 that production had when the
+  branch was made, the branch alias, and 4 deployment URLs of this pull
+  request. Production's list did not get them. The preview app does not use
+  that branch's auth. The rule is not "one for each deployment": the pull
+  request had 5 deployments then, the URL of one (`56cw7iadu`) is not in the
+  branch's list, and the URL of a cancelled one (`pr72uro73`) is.
+- `allow_localhost` is off on production and on the branch (read on
+  2026-12-18), so a local build cannot sign in either.
+- **Not read:** which `NEON_AUTH_BASE_URL` and `ALLOWED_EMAILS` the preview's
+  API uses. That needs the list of Vercel's variables, and this session does
+  not list them. `/api/health` says only `auth: ready`.
+
+**DEF-035 and issue #102 against these reads.** Two statements of DEF-035 are
+confirmed by a read today: the shared `VITE_NEON_AUTH_URL` (above), and the
+copied webhook. The Neon Auth of this pull request's branch has production's
+webhook URL, and the webhook is on. The statements about `NEON_AUTH_BASE_URL`
+and `ALLOWED_EMAILS` were not read. Nothing in DEF-035 or in issue #102 was
+found false. One note for the fix: Neon's page for the
+[Vercel-managed integration](https://neon.com/docs/guides/vercel-managed-integration)
+(updated 2026-12-17) says that it gives each preview its own
+`NEON_AUTH_BASE_URL` and `VITE_NEON_AUTH_URL`. This project uses the
+[Neon-managed integration](https://neon.com/docs/guides/neon-managed-vercel-integration)
+([backend.md](../../.claude/context/backend.md)), and today's build shows
+that its preview got production's `VITE_NEON_AUTH_URL`.
 
 **What the preview does show** (read through the Vercel MCP, 2026-12-18): the
 preview of commit `3137c55` answers `/api/health` with `ok: true`, region
@@ -515,6 +573,44 @@ unchanged. The preview of `422e585` answers the same.
 A check on the preview would need a write that only the owner can allow: the
 preview's origin added to production's trusted origins, and removed again
 afterwards. This batch makes no such write.
+
+### What the teacher sees if the new client cannot read her session
+
+The planning session asked this on 2026-12-18. Her browser holds no planner
+data, because her planner is in her account. `startMode`
+(`app/src/start-mode.ts`) then decides by the answer to the session request:
+
+| The session request               | Rule | What she sees                                                                                          |
+| --------------------------------- | ---- | ------------------------------------------------------------------------------------------------------ |
+| answers 200 and `null` ("nobody") | R5   | The sign-in screen.                                                                                    |
+| fails: a 500, a 401, or no answer | R1   | An empty planner: "No groups yet" and "+ Add Group". No account button, no sign-in button, no message. |
+
+- **Evidence:** a probe on the local build of `5066e60` (`@neon/auth` 0.9.0),
+  with an empty browser and the session request stubbed in these four ways.
+  The probe ran once and is not committed. The old package was not probed.
+- **Her account is not touched** in either case. In the second case, what she
+  adds is saved in this browser only. At her next sign-in the move dialog
+  asks her what to do with it.
+- **This is rule R1, not a change of this batch.** `start-mode.test.ts` pins
+  R1 for every state of the browser. `sign-in.spec.ts` shows it in a browser
+  that holds a group. No spec shows it in an empty browser. Since 2026-12-09
+  her browser is empty, so R1 now shows her an empty planner. Whether that is
+  still the right answer is a question for the owner. It is a follow-up: this
+  batch adds no DEF row and no test for it.
+- **For the check after the merge:** an empty planner with no account button
+  on production is a reason to roll back, like a sign-in that fails.
+
+**If `getAccessToken` throws while she is signed in** (read in the code, not
+run):
+
+- **While her planner loads:** "Your planner could not be loaded. Nothing has
+  been changed.", with the error text and a **Try again** button
+  (`RemoteGate.tsx`). `remote-load.spec.ts` pins the same message for a 503
+  from the documents API.
+- **While she edits:** the edit stays on screen, the indicator says "Not
+  saved — retrying", and the save is tried again. `problemOf` in
+  `StoreProvider.tsx` counts every failure that is not an answer of the
+  documents API as a network problem.
 
 **Owed after the merge:**
 
@@ -531,7 +627,8 @@ Depends on nothing. Batch 7.4 waits for it, because both change
 `package.json`. Batch 7.5 needs it.
 
 Deployable: yes. The app is built with the new Vite and has the new sign-in
-client. If sign-in fails on production, the rollback is Vercel's Instant
+client. If sign-in fails on production, or the planner opens empty with no
+account button, the rollback is Vercel's Instant
 Rollback to the deployment before this merge, and then `git revert` of the
 merge commit. Instant Rollback on the Hobby plan reaches only the deployment
 just before the current one. So the owner checks sign-in before the next pull

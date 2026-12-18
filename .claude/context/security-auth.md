@@ -258,12 +258,31 @@ of the 6.2 section above and keeps the rest.
   1.6.23 and 4.3.6), and the client part of `@better-auth/oauth-provider`. It
   is 417,678 bytes, down from 592,374 (local builds with a source map, to
   read what they contain; the normal build is 43 bytes smaller).
-- **A preview cannot check Google sign-in** (read on 2026-12-18). Production's
-  Neon Auth trusts 12 origins, and no preview URL is among them. The
-  Neon–Vercel integration adds a preview's URLs to the trusted origins of the
-  preview's own Neon branch, but a preview is built with production's
-  `VITE_NEON_AUTH_URL` (DEF-035). So a person checks sign-in on production,
-  after the merge. The step back is in [deployment.md](deployment.md).
+- **A preview cannot check Google sign-in** (read on 2026-12-18). A preview is
+  built with production's `VITE_NEON_AUTH_URL`: the script of the preview of
+  `5066e60` has the same content-hash name as a local build with production's
+  address, and another name than a local build with the branch's address. So
+  this statement of DEF-035 is now read, not only recorded. Production's Neon
+  Auth trusts no preview URL. The Neon–Vercel integration adds a preview's
+  URLs to the trusted origins of the preview's own Neon branch. So a person
+  checks sign-in on production, after the merge. The step back is in
+  [deployment.md](deployment.md).
+- **Production's trusted origins grow by one with each production
+  deployment** (read on 2026-12-18): 13 now, the 3 stable ones and the URLs of
+  the 10 production deployments since the clean-up of 2026-12-08 (D3 below).
+  None of the 10 has left the list. It is a line for issue #105 (DEF-033).
+- **A preview branch's Neon Auth has production's webhook URL, and the webhook
+  is on** (read on 2026-12-18, on the branch of #143). This is the second
+  statement of DEF-035 that a read confirms. `allow_localhost` is off on
+  production and on that branch. The server-side variables
+  (`NEON_AUTH_BASE_URL`, `ALLOWED_EMAILS`) were not read.
+- **With an empty browser, a session request that fails opens an empty
+  planner, not the sign-in screen** (rule R1 of `startMode`; probed once on
+  the local build on 2026-12-18 with a 500, a 401 and no answer). Only an
+  answer of 200 and `null` opens the sign-in screen. Her account is not
+  touched. Her browser has been empty since she moved on 2026-12-09, so
+  whether R1 is still right is `TBD` (owner; raised 2026-12-18 in batch 7.3;
+  no DEF row yet). The batch page has the details.
 
 ## Decided on 2026-11-15 — the documents API and our own Google client (batch 6.0)
 
