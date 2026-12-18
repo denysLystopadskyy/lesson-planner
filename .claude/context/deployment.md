@@ -157,7 +157,7 @@ Owner decision, in chat, 2026-12-09.
   Vercel's Ignored Build Step runs `node scripts/should-build-preview.mjs`
   (`ignoreCommand` in `vercel.json`). It compares the commit's tree with the
   tip of `main`. It lets the build run when a changed path is under `app/`,
-  `api/` or `db/`, or is `package.json`, `package-lock.json`, `vercel.json`,
+  `api/`, `db/`, `server/` or `shared/` (the last two since batch 7.4), or is `package.json`, `package-lock.json`, `vercel.json`,
   `.vercelignore`, `.npmrc` or `neon.ts`. Otherwise it cancels the build.
 - **Production always builds.** So does a preview whose change set cannot be
   read (fail safe).
@@ -238,6 +238,11 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
   Pages-era rollback (`PAGES_ACTIONS=false`) ended on 2026-12-10 (4.4).
 - **Build settings** (also in the 4.1 runbook): root = repository root; build
   `npm run build:app`; output `app/dist`; install `npm ci`; Node 24.
+  **Since batch 7.4 (2026-12-18), `build:app` first runs
+  `node scripts/build-api.mjs --check`:** the build fails when the committed
+  function `api/[...all].js` is not what `server/` and `shared/` build to. So
+  a stale function cannot deploy, even when CI is red or not run. The function
+  itself is not built on Vercel ([backend.md](backend.md)).
   `vercel.json` holds the region, the `/api/:path*` rewrite (batch 5.2b) and
   the response headers with the Content-Security-Policy (batch 5.4a). The Vite `base` is `/` on Vercel and
   `/lesson-planner/` on Pages — passed by the build flag, never set in

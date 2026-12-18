@@ -14,9 +14,17 @@ import { describe, expect, it } from "vitest";
  * under `api/` has to be classified on purpose: either it is the entry, or
  * `.vercelignore` keeps it off the deployment. Adding one and doing neither
  * fails here rather than on a deployment nobody re-counts.
+ *
+ * Since batch 7.4 the entry is JavaScript, built from `server/`. Vercel makes a
+ * function from every source file it supports, not only from `.ts`, so every
+ * one of those extensions is counted.
  */
-describe("api/ deploys one function", () => {
-  const ENTRY = "[...all].ts";
+describe("api/ deploys one function — equivalence partitioning on file extensions", () => {
+  const ENTRY = "[...all].js";
+
+  /** The source files Vercel's Node.js runtime turns into functions. */
+  const isFunctionSource = (name: string): boolean =>
+    /\.(ts|mts|cts|js|mjs|cjs)$/.test(name);
 
   /**
    * Only the two pattern shapes `.vercelignore` actually uses are understood —
@@ -41,7 +49,7 @@ describe("api/ deploys one function", () => {
 
   it("has one deployable file, and it is the entry", () => {
     const deployable = readdirSync("api")
-      .filter((name) => name.endsWith(".ts"))
+      .filter(isFunctionSource)
       .filter((name) => !ignoredByVercel(name));
 
     expect(deployable).toEqual([ENTRY]);

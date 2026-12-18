@@ -51,7 +51,7 @@ const PATTERNS = [
  */
 const ALLOWED = [];
 
-const SCANNED = ["app/src", "api", "e2e", "scripts"];
+const SCANNED = ["app/src", "api", "e2e", "scripts", "server", "shared"];
 
 /**
  * Proves the patterns still match what they are for — `--self-test`.

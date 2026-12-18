@@ -8,7 +8,7 @@ import {
   parseAllowlist,
   resetJwksCache,
   verifyNeonWebhook,
-} from "./[...all].ts";
+} from "../server/index.ts";
 
 /**
  * The allowlist webhook: the gate Neon calls before it creates a user.

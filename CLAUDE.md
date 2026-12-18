@@ -32,7 +32,7 @@ test-driven development (TDD). The strategy is
 1. **Load the skills.** At the start of any batch, and before you plan, write
    or review a test, load `istqb-foundation:istqb-foundation-level` and
    `istqb-test-design:istqb-advanced-level-test-analyst`. Before you change a
-   file in `app/`, `api/`, `db/`, `scripts/` or `e2e/`, load
+   file in `app/`, `api/`, `server/`, `shared/`, `db/`, `scripts/` or `e2e/`, load
    `superpowers:test-driven-development`. If a skill is not available, tell the
    owner and follow testing.md Part 1. Details:
    [agentic-setup.md](.claude/context/agentic-setup.md).
@@ -117,16 +117,21 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
 - `app/` — the React app. `app/src/` holds the components, the pure modules and
   their tests, a CSS module beside each component that has one, and
   `styles.css` for the design tokens.
-- `api/` — the backend: `[...all].ts` is one Hono app **and** the Vercel entry,
-  in one file (lesson 26). It serves `GET /api/health`,
-  `POST /api/hooks/neon-auth` (the allowlist webhook) and the documents API:
-  `GET /api/documents`, `PUT /api/documents/:key` and `DELETE /api/documents`.
-  Every documents request checks the Neon Auth token and the allowlist, and
-  every query carries `WHERE user_id = …` (`api/documents-scope.test.ts`). **The deployed entry may
-  import published npm packages only — never a project file** (lesson 31).
-  `api/tsconfig.json` must stay inside `api/`, because ESLint's
-  `projectService` finds a file's project by walking up from the file. Details:
-  [backend.md](.claude/context/backend.md).
+- `server/` — the backend source, one Hono app split by subject (batch 7.4).
+  It serves `GET /api/health`, `POST /api/hooks/neon-auth` (the allowlist
+  webhook) and the documents API: `GET /api/documents`,
+  `PUT /api/documents/:key` and `DELETE /api/documents`. Every documents
+  request checks the Neon Auth token and the allowlist, and every query
+  carries `WHERE user_id = …` (`api/documents-scope.test.ts`).
+- `shared/` — code the app and the server both use (batch 7.4).
+- `api/` — the Vercel function `[...all].js`, **generated** by
+  `npm run build:api` from `server/` and `shared/` and committed. Never edit
+  it; rebuild it and commit it with the source change. **The deployed entry
+  imports published npm packages only** (lessons 26, 31): the bundle inlines
+  project code. `build:app` and `api/deployed-entry.test.ts` fail when it is
+  stale. `api/` also holds the API tests. `api/tsconfig.json` must stay
+  inside `api/`, because ESLint's `projectService` finds a file's project by
+  walking up from the file. Details: [backend.md](.claude/context/backend.md).
 - `db/` — the Drizzle schema (`documents` and `document_versions`),
   migrations, runbooks and the PGlite helper. Only the unit tests and `scripts/local-api.mjs` import it.
 - `e2e/` — the Playwright suite: `ui/` holds fixtures, page objects and the
@@ -144,8 +149,6 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
   lessons. `docs/research/` — twelve research reports.
 - `.github/workflows/` — CI (advisory: the `checks` and `tdd-evidence` jobs)
   and `baselines.yml`, a manual run that renders the Linux pixel baselines.
-- `shared/` is **not created**: validation is written inside the API entry
-  (backend.md, decided 2026-11-15).
 
 ## Commands
 
@@ -156,11 +159,12 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
 | `npm run lint`                            | ESLint over everything.                                                               |
 | `npm run typecheck`                       | `tsc` on the root project (`e2e/`, `db/`, the config files).                          |
 | `npm run typecheck:app`                   | `tsc` on `app/src`.                                                                   |
-| `npm run typecheck:api`                   | `tsc` on `api/` and `scripts/`.                                                       |
+| `npm run typecheck:api`                   | `tsc` on `api/`, `server/` and `scripts/`.                                            |
 | `npm run test:unit`                       | Vitest: `app/src/**/*.test.ts`, `api/**/*.test.ts` and `scripts/**/*.test.mjs`.       |
 | `npm run test:e2e`                        | Playwright against the built app and the local API.                                   |
 | `npm run check:pii`                       | Fails on a bank or tax identifier shape in tracked source.                            |
-| `npm run serve`                           | Build the app, then serve it and the API on `http://localhost:4173`.                  |
+| `npm run build:api`                       | Build `api/[...all].js` from `server/` and `shared/`. Commit the result.              |
+| `npm run serve`                           | Build the API and the app, then serve both on `http://localhost:4173`.                |
 | `npm run dev:app`                         | Vite with hot reload, the API and the local test sign-in on `http://localhost:5173`.  |
 | `npm run probe:deployment -- <url>`       | Two requests to one deployment; says which page answered. By hand only.               |
 | `npm run db:generate` / `db:migrate`      | drizzle-kit: make SQL from `db/schema.ts` / apply it (needs `DATABASE_URL_UNPOOLED`). |
@@ -175,6 +179,8 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
   Join class names with `cx()` from `app/src/cx.ts`, never a template string.
 - **There are three TypeScript projects.** Run all three typechecks locally:
   `typecheck`, `typecheck:app`, `typecheck:api`. CI runs all three.
+  `server/tsconfig.json` only extends `api/tsconfig.json`, so that ESLint
+  finds a project for `server/`; `typecheck:api` checks `server/`.
 - **Stop any server you started with `npm run serve` before you run the suite.**
   Playwright reuses a running server locally, and it may serve an old build.
 - **Database unit tests are slow on purpose.** PGlite is Postgres in

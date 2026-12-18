@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { validateDocument, type DocumentKey } from "./[...all].ts";
+import { validateDocument, type DocumentKey } from "../server/index.ts";
 
 /**
  * C8. The entry's validator and the app's validator agree (plan batch 6.1).

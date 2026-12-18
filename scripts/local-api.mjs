@@ -4,12 +4,17 @@
 // `scripts/serve.mjs` (the built app, port 4173) and `scripts/dev.mjs` (Vite
 // with hot reload, port 5173) both mount it, so the two local commands answer
 // the same routes the same way. Nothing deployed imports this file.
+//
+// The API is the built entry, `api/[...all].js`, not the source in `server/`
+// (batch 7.4): the local servers run the bytes that deploy. Both npm scripts
+// build it first. Its `setDb` and its `app` come from that one file, so they
+// share one database seam.
 
 import { Hono } from "hono";
 
 import { createPgliteDb } from "@lesson-planner/db/testing";
 
-import { app as api, setDb } from "../api/[...all].ts";
+import { app as api, setDb } from "../api/[...all].js";
 import {
   LOCAL_USER,
   createLocalSignInRoutes,

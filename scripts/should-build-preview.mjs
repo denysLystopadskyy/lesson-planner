@@ -16,7 +16,9 @@ import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
 /** Folders whose files are built or served by Vercel. */
-const BUILD_FOLDERS = ["app/", "api/", "db/"];
+// `server/` and `shared/` since batch 7.4: the deployed entry is built from
+// them, and the app's build reads `shared/`.
+const BUILD_FOLDERS = ["app/", "api/", "db/", "server/", "shared/"];
 
 /** Root files that change how Vercel installs, builds or serves. */
 const BUILD_FILES = new Set([

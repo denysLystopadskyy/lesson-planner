@@ -200,7 +200,8 @@ red-green cycle has one Red row per red commit.
 `scripts/check-tdd-evidence.mjs` on every pull request:
 
 - It passes when no production code changed. Production code is every file
-  under `app/`, `api/`, `db/` and `scripts/`, except tests, `*.config.*` files,
+  under `app/`, `api/`, `db/`, `scripts/`, `server/` and `shared/` (the last two
+  since batch 7.4), except tests, `*.config.*` files,
   JSON, Markdown and the generated `db/migrations/`.
 - Otherwise it reads the TDD log of each batch page that the pull request
   changed. A batch page is `docs/plan/p<phase>-<n>-<name>.md`, or
@@ -750,7 +751,8 @@ The first rules here were decided on 2026-09-09 for Phases 4–6.
     the mint nor the JWKS path. `e2e/features/api-documents.spec.ts` is the
     over-HTTP pair of `api/documents.test.ts`.
   - **`api/documents-scope.test.ts` is a static checklist** (batch 6.6, risk
-    R6). It reads `api/[...all].ts` as text, finds every `sql` template that
+    R6). It reads every file under `server/` as text (one file until batch
+    7.4), finds every `sql` template that
     names `documents` or `document_versions`, and requires a caller predicate
     on each. The count is pinned at 8, so a new query fails it on purpose. It
     does not run a query; `api/documents.test.ts` does. It is a

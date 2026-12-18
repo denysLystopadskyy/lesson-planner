@@ -77,7 +77,6 @@ record that holds the detail.
   [#106](https://github.com/denysLystopadskyy/lesson-planner/issues/106) (the preview guard does not stop the Neon copy),
   [#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101) (CI is not a required check), [#103](https://github.com/denysLystopadskyy/lesson-planner/issues/103) (backups reach
   back 6 hours; the retention period and Neon's 90-day rule).
-- **Local mode:** [#104](https://github.com/denysLystopadskyy/lesson-planner/issues/104) (and DEF-029, DEF-030 and DEF-042 with it).
 - **Leftovers:** [#105](https://github.com/denysLystopadskyy/lesson-planner/issues/105) (the 5.4 checklist rows, the 6.6 carry-overs, the
   checks never recorded, the records and the owner confirmations).
 - **Owner decisions:** [#131](https://github.com/denysLystopadskyy/lesson-planner/issues/131) (the `TBD`s in the test strategy),
@@ -88,6 +87,11 @@ record that holds the detail.
 - **From batch 7.3:** [#147](https://github.com/denysLystopadskyy/lesson-planner/issues/147) (does a browser stay signed in after 7.3; the
   owner tests it). Why an older browser of the owner was signed out is not
   proven; see "Open" on the [7.3 page](p7-03-vite-and-neon-auth.md).
+- **From batch 7.5:** [#133](https://github.com/denysLystopadskyy/lesson-planner/issues/133) also holds two leads (`scripts/serve.mjs`
+  listens on every interface; a possible cause of DEF-032), and
+  [#123](https://github.com/denysLystopadskyy/lesson-planner/issues/123) (batch 8.5) holds the unused `store.ts` state and DEF-043.
+  [#147](https://github.com/denysLystopadskyy/lesson-planner/issues/147) has a first answer: signed in, the planner opens on the live site
+  (owner, 2026-12-18); the two-browser test is not reported yet.
 - **Lesson tracking, from batch 8.1:** [#139](https://github.com/denysLystopadskyy/lesson-planner/issues/139) (fix DEF-036 to DEF-039),
   [#140](https://github.com/denysLystopadskyy/lesson-planner/issues/140) (DEF-040, the intermittent test),
   [#141](https://github.com/denysLystopadskyy/lesson-planner/issues/141) (the owner shows the week page to the teacher).
@@ -190,8 +194,8 @@ in the full hub at `39106ad`.
 | [7.2](p7-02-records-and-issues.md)                                | The records are right, and issues are the task list                                       | Merged 2026-12-17, #130         |
 | [7.3](p7-03-vite-and-neon-auth.md)                                | Vite and the Neon sign-in package are up to date                                          | Merged 2026-12-18, #143         |
 | [DEF-040](def-040-wait-for-the-save.md)                           | Specs wait for the save they made                                                         | Merged 2026-12-18, #146         |
-| 7.4                                                               | Server code in several files: see the plan                                                | Planned                         |
-| [7.5](p7-05-signed-out-planner-goes.md)                           | The signed-out planner goes, and local runs get a test sign-in                            | In progress, #104               |
+| [7.4](p7-04-server-in-several-files.md)                           | The server code lives in several files, and one built file deploys                        | In progress, #111               |
+| [7.5](p7-05-signed-out-planner-goes.md)                           | The signed-out planner goes, and local runs get a test sign-in                            | Merged 2026-12-18, #148         |
 | 7.6 – 7.7                                                         | Ground work: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md)           | Planned                         |
 | [8.1](p8-01-week-schedule.md)                                     | The week schedule, read only                                                              | Merged 2026-12-18, #134         |
 | 8.2 – 8.10                                                        | Lessons and week view: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned                         |

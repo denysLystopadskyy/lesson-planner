@@ -33,5 +33,12 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": [".", "../scripts/**/*.mjs"]
+  // `../server` since batch 7.4: the server source moved out of `api/`, and
+  // this is the project that checks it (Node, no DOM). `server/tsconfig.json`
+  // only extends this file, so that ESLint's `projectService`, which walks up
+  // from a file, finds a project for it. `shared/` is in the root project, and
+  // this one checks it again through the server's imports.
+  "include": [".", "../scripts/**/*.mjs", "../server"],
+  // The built entry is generated JavaScript. Its source is checked instead.
+  "exclude": ["[...all].js"]
 }

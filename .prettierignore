@@ -6,6 +6,9 @@ test-results/
 app/dist/
 # drizzle-kit writes these and rewrites them on every `npm run db:generate`.
 db/migrations/meta/
+# `npm run build:api` writes this from server/ (batch 7.4). Reformatting it
+# would make it differ from a fresh build.
+api/\[...all\].js
 
 
 

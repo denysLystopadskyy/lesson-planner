@@ -9,7 +9,7 @@
     "db"
   ],
   "scripts": {
-    "serve": "VITE_NEON_AUTH_URL=http://localhost:4173/__neon-auth npm run build:app && node scripts/serve.mjs",
+    "serve": "npm run build:api && VITE_NEON_AUTH_URL=http://localhost:4173/__neon-auth npm run build:app && node scripts/serve.mjs",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -22,8 +22,9 @@
     "probe:deployment": "node --env-file-if-exists=.env.local scripts/probe-deployment.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "build:app": "vite build --config app/vite.config.ts",
-    "dev:app": "node scripts/dev.mjs",
+    "build:app": "node scripts/build-api.mjs --check && vite build --config app/vite.config.ts",
+    "build:api": "node scripts/build-api.mjs",
+    "dev:app": "npm run build:api && node scripts/dev.mjs",
     "preview:app": "vite preview --config app/vite.config.ts",
     "typecheck:app": "tsc --noEmit -p app/tsconfig.json",
     "typecheck:api": "tsc --noEmit -p api/tsconfig.json",

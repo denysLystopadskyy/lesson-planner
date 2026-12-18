@@ -28,6 +28,9 @@ export default tseslint.config(
       // it runs on every invocation, in CI included — which checks the thing
       // that actually matters, that its patterns still match.
       "scripts/",
+      // The deployed entry, generated from `server/` by `npm run build:api`
+      // (batch 7.4). Its source is linted.
+      "api/[[]...all[]].js",
     ],
   },
   ...tseslint.configs.strictTypeChecked,

@@ -7,14 +7,16 @@
 // the same-origin arrangement the deployment has, rather than a local-only
 // split that would hide a path or CORS mistake until after a deploy.
 //
-// The Hono application is imported from `api/[...all].ts` — the same file the
-// Vercel function is compiled from, so this server and production cannot drift.
+// The Hono application comes from `api/[...all].js` (through `local-api.mjs`):
+// the built file that Vercel deploys, so this server and the end-to-end suite
+// run the same bytes as production (batch 7.4). `npm run serve` builds it from
+// `server/` first.
 //
-// Note what this is *not*: a guarantee that the two run identical code. Vercel
-// compiles that file and Node 24 strips its types, and those two disagree about
-// relative imports — which is how a working local server once coexisted with a
-// production function that could not start. `api/deployed-entry.test.ts` is the
-// check that keeps them honest.
+// Note what this is *not*: a guarantee that the platform runs it the same way.
+// Vercel packs the file with what it traces in `node_modules`, and a working
+// local server has coexisted with a production function that could not start
+// (lessons 26 and 31). `api/deployed-entry.test.ts` loads the file alone, and
+// a preview deployment is the last check.
 
 import { readFileSync } from "node:fs";
 

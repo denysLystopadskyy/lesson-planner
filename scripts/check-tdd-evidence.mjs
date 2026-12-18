@@ -47,10 +47,19 @@ import { pathToFileURL } from "node:url";
 // Which files count
 // ---------------------------------------------------------------------------
 
-const PRODUCTION_ROOTS = ["app/", "api/", "db/", "scripts/"];
+// `server/` and `shared/` since batch 7.4: the server source and the code the
+// app shares with it.
+const PRODUCTION_ROOTS = [
+  "app/",
+  "api/",
+  "db/",
+  "scripts/",
+  "server/",
+  "shared/",
+];
 
 /**
- * Production code is every file under the four production folders, except
+ * Production code is every file under the six production folders, except
  * tests, configuration, JSON, Markdown, and the migrations that drizzle-kit
  * generates from the schema. The schema itself is production code.
  *

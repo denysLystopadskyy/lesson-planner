@@ -16,7 +16,7 @@ import { BetterAuthReactAdapter } from "@neon/auth/react/adapters";
  *
  * Nothing secret is here and nothing can be. The client sends the browser to
  * Neon and reads what comes back; the allowlist is enforced server-side by the
- * webhook in `api/[...all].ts`, which is the only place it could be enforced
+ * webhook in `server/webhook.ts`, which is the only place it could be enforced
  * safely.
  */
 

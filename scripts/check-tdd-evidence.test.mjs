@@ -30,6 +30,10 @@ describe("isProductionPath — equivalence partitioning", () => {
     "api/[...all].ts",
     "db/schema.ts",
     "db/testing.ts",
+    // Batch 7.4: the server source and the shared code.
+    "server/app.ts",
+    "server/documents/routes.ts",
+    "shared/documents.ts",
     "scripts/serve.mjs",
     "scripts/check-tdd-evidence.mjs",
   ])("%s is production code", (path) => {
@@ -39,6 +43,8 @@ describe("isProductionPath — equivalence partitioning", () => {
   it.each([
     "app/src/storage.test.ts",
     "api/health.test.ts",
+    "shared/documents.test.ts",
+    "server/tsconfig.json",
     "scripts/check-tdd-evidence.test.mjs",
     "api/vitest.config.ts",
     "app/vite.config.ts",

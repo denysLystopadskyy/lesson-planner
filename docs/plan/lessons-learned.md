@@ -708,5 +708,29 @@ been blocked.`
 - **Cost:** none realised. Found while wiring the client, one batch before
   anybody could have clicked the button.
 
+### 36. The rule was about the shipped file, and it had been applied to the source
+
+- **What:** after lessons 26 and 31 the rule was "the deployed entry imports
+  published npm packages only". It was applied to the source, so the whole
+  server stayed in one 945-line file. Batch [7.4](p7-04-server-in-several-files.md)
+  bundles `server/` and `shared/` into the one deployed file and commits it.
+  The rule still holds for that file, and the source is free to use relative
+  imports.
+- **Why it matters:** both failures had one cause. Vercel compiles each traced
+  TypeScript file on its own, rewrites no import path, and ships no TypeScript
+  from `node_modules`. The rule protected the shipped file. Applied to the
+  source as well, it kept the whole server in one file from batch 5.1b
+  (2026-09-17) to batch 7.4. Vercel's own
+  Node.js page even says to keep modules outside `api/` and import them, which
+  is less strict than the rule was.
+- **How to apply:** when a rule comes from a failure, write down which
+  artefact failed (here, the file Vercel ships) and enforce the rule on that
+  artefact, with a test on it. `api/deployed-entry.test.ts` now checks the
+  built file's imports, loads it alone, and compares it with a fresh build.
+  A second small finding: a folder of TypeScript under `nodenext` needs its
+  own `package.json` with `"type": "module"`, or TypeScript reads it as
+  CommonJS and a package with two builds resolves to the wrong types.
+- **Cost:** none realised. The preview answered on the first try.
+
 When a batch teaches something that changes how later batches are run, add an
 entry here in the same PR, and promote it to a context file if it is a rule.

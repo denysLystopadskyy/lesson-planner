@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -33,7 +33,20 @@ import { describe, expect, it } from "vitest";
  * needs a reviewer, not only this test.
  */
 
-const SOURCE = readFileSync("api/[...all].ts", "utf8");
+/**
+ * Every source file of the server (batch 7.4), as one text.
+ *
+ * Until batch 7.4 the whole server was `api/[...all].ts`, and this read that
+ * one file. The server is now split by subject under `server/`, so a query in
+ * any of those files is read, and so is one in a file added later. Test files
+ * are left out: they hold queries that set up data, not routes.
+ */
+const SERVER_FILES = globSync("server/**/*.ts").filter(
+  (file) => !file.endsWith(".test.ts"),
+);
+const SOURCE = SERVER_FILES.map((file) => readFileSync(file, "utf8")).join(
+  "\n",
+);
 
 /** One `sql` template: its text, with each `${…}` kept as written. */
 type Template = { text: string; flat: string };
@@ -114,7 +127,12 @@ const onDocuments = templates(SOURCE).filter(({ flat }) =>
   ANY_TABLE.test(flat),
 );
 
-describe("documents queries are scoped to the caller", () => {
+describe("documents queries are scoped to the caller — checklist-based testing", () => {
+  it("reads the server's source files", () => {
+    // A checklist over no files would pass silently.
+    expect(SERVER_FILES.length).toBeGreaterThan(0);
+  });
+
   it("finds every query on the two tables (8 of them: the checklist's coverage items)", () => {
     expect(onDocuments).toHaveLength(8);
   });
