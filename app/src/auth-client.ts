@@ -59,10 +59,10 @@ export const signInWithGoogle = async (): Promise<void> => {
  * `session.token`. The library's own `getJWTToken` reads the same field
  * (batch 6.2). The library also has `token()` (Better Auth's JWT plugin,
  * `GET /token`). It is not used: one request already gives the session and
- * the token. Until `@neondatabase/auth` 0.5.0-beta, `token()` could also be
- * answered from the cached session; `@neon/auth` 0.9.0 gives `/token` its own
- * handler (read in batch 7.3). `auth-client.http.test.ts` holds this
- * behaviour with the real library.
+ * the token. Before `@neon/auth` 0.9.0, `token()` could also be answered
+ * from the cached session; 0.9.0 gives `/token` its own handler (read in
+ * batch 7.3). `auth-client.http.test.ts` checks this behaviour with the real
+ * library.
  *
  * The client caches the session until shortly before the JWT expires. A token
  * can still be refused earlier — sign-out elsewhere, a clock out of step — so
@@ -98,9 +98,13 @@ export const getAccessToken = async (
  * End the session. Neon ends it, but a JWT already issued is not revoked: it
  * keeps working until it expires, up to 15 minutes (batch 6.2's finding).
  *
- * The client reports a refused sign-out as a **returned** `{ error }`, not as
- * an exception. This throws it, so a caller that says "You are signed out."
- * only says it when the session really ended (batch 6.5 review, M1).
+ * A refused sign-out must reject, so a caller that says "You are signed out."
+ * only says it when the session really ended (batch 6.5 review, M1). The
+ * library throws when the auth server answers anything but 2xx (measured in
+ * batch 7.3, with `@neondatabase/auth` 0.5.0-beta and `@neon/auth` 0.9.0), and
+ * that rejection passes through here. The check for a **returned**
+ * `{ error }` below is a guard for a client that reports the refusal as a
+ * value instead; `auth-client.test.ts` tests it with a mocked client.
  */
 export const signOut = async (): Promise<void> => {
   const result = await client?.signOut();

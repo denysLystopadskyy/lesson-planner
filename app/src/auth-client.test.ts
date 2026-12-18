@@ -5,10 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * fix M1.
  *
  * Technique: equivalence partitioning on the client's answer to `signOut()`:
- * one partition for "no error" and one for "an error value". The library
- * reports a refused sign-out as a **returned** `{ error }`, not as an
- * exception, so a `signOut` that does not read it tells the teacher "You are
- * signed out." while the session is still alive.
+ * one partition for "no error" and one for "an error value". A `signOut` that
+ * does not read a returned `{ error }` tells the teacher "You are signed out."
+ * while the session is still alive.
+ *
+ * **The client here is a mock.** The real library does not return
+ * `{ error }` for a refused sign-out: it throws on every answer that is not
+ * 2xx (measured in batch 7.3). So these two tests check the guard in
+ * `signOut` only. What the real library does is in
+ * `auth-client.http.test.ts`.
  */
 
 const signOutAnswer = vi.fn();
