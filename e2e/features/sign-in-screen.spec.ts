@@ -185,3 +185,52 @@ emptyBrowser.describe("The return from Google — scenario-based testing", () =>
     },
   );
 });
+
+/**
+ * DEF-042 — a sign-in server that cannot answer, in a browser with no planner
+ * data. Found in batch 7.3. The fix is planned in batch 7.5, whose rule is:
+ * an editable planner never appears without a session.
+ *
+ * Her planner is in her account, so an empty planner here is not her planner.
+ * Today rule R1 of `startMode` opens it, because "the server could not answer"
+ * counts like "no auth URL". What she sees instead ("cannot reach sign-in") is
+ * built in batch 7.5. So this test does not assert that screen or its words:
+ * it asserts only that no planner is offered.
+ *
+ * The session request fails with a 500, as in `sign-in.spec.ts` ("When sign-in
+ * cannot work"). The answer is held until the loading line is on screen, so
+ * the checks below cannot pass before the app has decided.
+ */
+emptyBrowser.describe(
+  "DEF-042 A sign-in server that cannot answer, in an empty browser — error guessing",
+  () => {
+    emptyBrowser(
+      "No planner is offered when the session request fails",
+      async ({ page }) => {
+        emptyBrowser.fixme(
+          true,
+          "DEF-042: in an empty browser, a session request that fails opens an empty planner she can edit",
+        );
+        // Given a sign-in server that is slow, and then fails,
+        let release: () => void = () => undefined;
+        const held = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        await page.route(/\/(get-session|session)(\?|$)/, async (route) => {
+          await held;
+          await route.fulfill({ status: 500, body: "Internal Server Error" });
+        });
+
+        // When the app opens, and the answer arrives,
+        await page.reload();
+        await expect(page.getByText("Loading your planner…")).toBeVisible();
+        release();
+        await expect(page.getByText("Loading your planner…")).toHaveCount(0);
+
+        // Then no planner is offered: no toolbar and no empty list.
+        await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+        await expect(page.getByText("No groups yet")).toHaveCount(0);
+      },
+    );
+  },
+);
