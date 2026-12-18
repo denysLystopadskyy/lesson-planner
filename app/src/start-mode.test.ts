@@ -2,76 +2,65 @@ import { describe, expect, it } from "vitest";
 import { startMode, type StartInput, type StartMode } from "./start-mode";
 
 /**
- * C8. The start decision — plan batch 6.3.
+ * C1 of batch 7.5. The start decision, with three results and a wait.
  *
- * The decision table has five rules. Each rule is given as a name, and every
- * cell is written out by hand below (all 16 combinations of the four inputs),
+ * Batch 6.3 had five rules, and two of them (R1 and R4) opened an editable
+ * planner with no session: when sign-in could not be reached (DEF-042), and
+ * when a signed-out browser held planner data. Batch 7.5 removes both. The
+ * browser's own contents are no longer an input.
+ *
+ * Every cell is written out by hand (all 8 combinations of the three inputs),
  * so the table is checked cell by cell and not by a second copy of the rule.
  *
- * | Rule | Auth available | Pending | Signed in | Local empty | Mode     |
- * | ---- | -------------- | ------- | --------- | ----------- | -------- |
- * | R1   | no             | any     | any       | any         | local    |
- * | R2   | yes            | yes     | any       | any         | loading  |
- * | R3   | yes            | no      | yes       | any         | remote   |
- * | R4   | yes            | no      | no        | no          | local    |
- * | R5   | yes            | no      | no        | yes         | sign-in  |
+ * | Rule | Pending | Signed in | Unavailable | Mode                 |
+ * | ---- | ------- | --------- | ----------- | -------------------- |
+ * | A1   | yes     | –         | –           | loading              |
+ * | A2   | no      | yes       | –           | planner              |
+ * | A3   | no      | no        | yes         | cannot reach sign-in |
+ * | A4   | no      | no        | no          | sign-in screen       |
+ *
+ * "Unavailable" is no sign-in URL, or a session request that failed with
+ * anything but a 401 (`useSession` in `auth-client.ts`).
  */
 
 type Cell = [
   rule: string,
-  authAvailable: boolean,
   isPending: boolean,
   signedIn: boolean,
-  localIsEmpty: boolean,
+  unavailable: boolean,
   expected: StartMode,
 ];
 
 const cells: Cell[] = [
-  // R1: no auth URL (a local development build). Nothing else matters.
-  // DEF-042: `authAvailable` is also false when the sign-in server could not
-  // answer (`useSession` in `auth-client.ts`). So the rows with `localIsEmpty`
-  // open an empty planner for a teacher whose planner is in her account. These
-  // rows assert what `startMode` does today. Batch 7.5 gives it a third result
-  // and changes them. The desired behaviour is pinned in
-  // `e2e/features/sign-in-screen.spec.ts`.
-  ["R1", false, false, false, false, "local"],
-  ["R1", false, false, false, true, "local"],
-  ["R1", false, false, true, false, "local"],
-  ["R1", false, false, true, true, "local"],
-  ["R1", false, true, false, false, "local"],
-  ["R1", false, true, false, true, "local"],
-  ["R1", false, true, true, false, "local"],
-  ["R1", false, true, true, true, "local"],
-  // R2: the session is still being read — including with local data.
-  ["R2", true, true, false, false, "loading"],
-  ["R2", true, true, false, true, "loading"],
-  ["R2", true, true, true, false, "loading"],
-  ["R2", true, true, true, true, "loading"],
-  // R3: signed in. The gate then decides what to load.
-  ["R3", true, false, true, false, "remote"],
-  ["R3", true, false, true, true, "remote"],
-  // R4: signed out, and this browser holds planner data.
-  ["R4", true, false, false, false, "local"],
-  // R5: signed out, and nothing here.
-  ["R5", true, false, false, true, "sign-in"],
+  // A1: the session request is on its way. The library sets `isPending` only
+  // when it holds no session, and clears the error when a request starts, so
+  // three of these four cells cannot happen. They still get a defined result.
+  ["A1", true, false, false, "loading"],
+  ["A1", true, false, true, "loading"],
+  ["A1", true, true, false, "loading"],
+  ["A1", true, true, true, "loading"],
+  // A2: a session is held. A failed later check does not take it away
+  // (ruling 3 on the batch page); the gate then reads her account.
+  ["A2", false, true, false, "planner"],
+  ["A2", false, true, true, "planner"],
+  // A3: no session, and sign-in cannot be reached. DEF-042: this was an
+  // empty planner she could edit.
+  ["A3", false, false, true, "cannot-reach-sign-in"],
+  // A4: no session, and sign-in can be reached.
+  ["A4", false, false, false, "sign-in"],
 ];
 
 describe("startMode — decision table testing", () => {
   it.each(cells)(
-    "%s: auth %s, pending %s, signed in %s, local empty %s → %s",
-    (_rule, authAvailable, isPending, signedIn, localIsEmpty, expected) => {
-      const input: StartInput = {
-        authAvailable,
-        isPending,
-        signedIn,
-        localIsEmpty,
-      };
+    "%s: pending %s, signed in %s, unavailable %s → %s",
+    (_rule, isPending, signedIn, unavailable, expected) => {
+      const input: StartInput = { isPending, signedIn, unavailable };
       expect(startMode(input)).toBe(expected);
     },
   );
 
-  it("writes out all 16 combinations of the four inputs, once each", () => {
-    const keys = new Set(cells.map((cell) => cell.slice(1, 5).join()));
-    expect(keys.size).toBe(16);
+  it("writes out all 8 combinations of the three inputs, once each", () => {
+    const keys = new Set(cells.map((cell) => cell.slice(1, 4).join()));
+    expect(keys.size).toBe(8);
   });
 });

@@ -26,48 +26,38 @@ const oneGroup = () =>
 
 const signedOut = configureTest({ plannerState: oneGroup() });
 
-signedOut.describe("Signed out — the planner is what it always was", () => {
-  signedOut(
-    "The header offers Google, and does not start sign-in by itself",
-    async ({ page }) => {
-      // Given a signed-out visitor, When the planner loads,
-      // Then the button is there and nothing has navigated anywhere.
-      await expect(page.getByTestId("sign-in")).toBeVisible();
-      await expect(page.getByTestId("account-link")).toHaveCount(0);
-
-      // The rule this pins: a visible button starts sign-in, and nothing starts
-      // it on load. If the app ever redirected to Google by itself, the page
-      // would not still be on the planner's own origin.
-      expect(new URL(page.url()).host).toBe("localhost:4173");
-      await expect(
-        page.getByRole("heading", { name: "Group Lesson Planner" }),
-      ).toBeVisible();
-    },
-  );
-
+/**
+ * Batch 7.5: the signed-out planner is gone. Signed out, every address shows
+ * the sign-in screen, even in a browser that still holds an old planner. The
+ * header's own "Sign in with Google" button went with that planner; the rule
+ * "sign-in starts from a click, never on load" is now tested on the sign-in
+ * screen (`sign-in-screen.spec.ts`).
+ */
+signedOut.describe("Signed out — the sign-in screen, whatever the link", () => {
   signedOut(
     "The account view is not reachable signed out",
     async ({ page }) => {
       // Given a signed-out visitor, When they follow a link to #/account,
-      // Then the planner is shown instead of an account view.
+      // Then the sign-in screen is shown, not an account view and not the
+      // old planner of this browser.
       await page.goto("/#/account");
 
+      await expect(page.getByTestId("sign-in-screen")).toBeVisible();
       await expect(page.getByTestId("account-email")).toHaveCount(0);
-      await expect(page.getByText("Monday Beginners")).toBeVisible();
+      await expect(page.getByText("Monday Beginners")).toHaveCount(0);
     },
   );
 });
 
 /**
  * The state a deployment is in when the auth service cannot answer: the app is
- * served, the planner works, and every request for the current session fails.
+ * served, and every request for the current session fails.
  *
  * This is not hypothetical. It is what production did after batch 5.3a — which
  * offered a "Sign in with Google" button on top of it, a control that could
- * only fail, and failed into the console where nobody would look. The cause
- * then was a database with no auth tables; since batch 5.5 it would be Neon
- * being unreachable. The app's answer is the same either way, which is the
- * point of asserting it here rather than asserting a cause.
+ * only fail. Since batch 5.5 it would be Neon being unreachable. Until batch
+ * 7.5 the app then opened the planner of this browser (DEF-042); now it says
+ * it cannot reach sign-in.
  */
 const authBroken = configureTest({ plannerState: oneGroup() });
 
@@ -75,31 +65,28 @@ authBroken.describe(
   "When sign-in cannot work — the app does not offer it",
   () => {
     authBroken(
-      "No sign-in button, and the planner is untouched",
+      "No sign-in button and no planner: the app says it cannot reach sign-in",
       async ({ page }) => {
         // Given an auth service that is failing. Registered after the
         // fixture's own stub, and Playwright tries the most recent route
-        // first, so this one wins.
-        //
-        // Matched on the session path rather than on a host, for the same
-        // reason the stub is: auth moved from our origin to Neon's in batch
-        // 5.5, and a spec naming a host has to be edited every time that
-        // happens.
+        // first, so this one wins. Matched on the session path rather than
+        // on a host, for the same reason the stub is.
         await page.route(/\/(get-session|session)(\?|$)/, (route) =>
           route.fulfill({ status: 500, body: "Internal Server Error" }),
         );
-        // When the planner loads,
+        // When the app loads,
         await page.reload();
 
-        // Then nothing invites a click that cannot succeed...
+        // Then nothing invites a click that cannot succeed,
         await expect(page.getByTestId("sign-in")).toHaveCount(0);
+        await expect(page.getByTestId("sign-in-screen")).toHaveCount(0);
         await expect(page.getByTestId("account-link")).toHaveCount(0);
-
-        // ...and the planner is exactly the planner. Signed out *is* the app.
-        await expect(page.getByText("Monday Beginners")).toBeVisible();
-        await expect(
-          page.getByRole("button", { name: "+ Add Group" }),
-        ).toBeVisible();
+        // no planner is offered, and she is told why.
+        await expect(page.getByText("Monday Beginners")).toHaveCount(0);
+        await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+        await expect(page.getByRole("alert")).toContainText(
+          "We can't reach sign-in right now.",
+        );
       },
     );
   },
