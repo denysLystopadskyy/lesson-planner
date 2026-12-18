@@ -353,13 +353,17 @@ C16 is a characterization test (testing.md §1.5): it passes before the code,
 so it is in the `Test:` commits `9a4fe2d` and `11d629a` and has no Red row. Its
 seeded fault is row 18 of the fault seeding table.
 
-| Step  | Commit    | Command                                      | Result                                               |
-| ----- | --------- | -------------------------------------------- | ---------------------------------------------------- |
-| Red   | `e49475c` | `npx vitest run api/planner-changes.test.ts` | fails with: `Error: not implemented`                 |
-| Red   | `e49475c` | `npx vitest run api/planner-save.test.ts`    | fails with: `AssertionError: expected 404 to be 200` |
-| Red   | `e49475c` | `npx vitest run api/planner-history.test.ts` | fails with: `Error: not implemented`                 |
-| Red   | `e49475c` | `npx vitest run api/documents-scope.test.ts` | fails with: `to have a length of 46 but got 22`      |
-| Green | `bd684e0` | `npm run test:unit`                          | passes: 42 files, 1357 tests                         |
+| Step  | Commit    | Command                                      | Result                                                     |
+| ----- | --------- | -------------------------------------------- | ---------------------------------------------------------- |
+| Red   | `e49475c` | `npx vitest run api/planner-changes.test.ts` | fails with: `Error: not implemented`                       |
+| Red   | `e49475c` | `npx vitest run api/planner-save.test.ts`    | fails with: `AssertionError: expected 404 to be 200`       |
+| Red   | `e49475c` | `npx vitest run api/planner-history.test.ts` | fails with: `Error: not implemented`                       |
+| Red   | `e49475c` | `npx vitest run api/documents-scope.test.ts` | fails with: `to have a length of 46 but got 22`            |
+| Green | `bd684e0` | `npm run test:unit`                          | passes: 42 files, 1357 tests                               |
+| Red   | `2e4b975` | `npx vitest run api/planner-changes.test.ts` | fails with: `RangeError: Maximum call stack size exceeded` |
+| Red   | `2e4b975` | `npx vitest run api/planner-save.test.ts`    | fails with: `expected 409 to be 200`                       |
+| Red   | `2e4b975` | `npx vitest run api/planner-history.test.ts` | fails with: `instead of rejecting`                         |
+| Green | `2d5ca57` | `npm run test:unit`                          | passes: 42 files and 1 skipped, 1370 tests and 1 skipped   |
 
 - At the Red commit the route tests answer `404`, because the routes are not
   mounted; the pure checks and the store throw `not implemented`; the runbook
