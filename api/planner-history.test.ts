@@ -291,6 +291,17 @@ describe("restore-planner.sql — the file", () => {
     }
     expect(part("A")).toContain("{{HISTORY_ID}}");
     expect(part("B")).toContain("{{AT}}");
+    // Each part first locks the planner row, as every saving route does, so
+    // that no save commits between keeping a row and replacing it.
+    for (const name of ["A", "B"] as const) {
+      const statements = part(name)
+        .split("\n")
+        .filter((line) => line.trim() !== "" && !line.startsWith("--"));
+      expect(statements[0]).toBe("begin;");
+      expect(statements[1]).toBe(
+        "select 1 from planners where user_id = '{{SUB}}' for update;",
+      );
+    }
     const names = new Set(RUNBOOK.match(/\{\{[A-Z_]+\}\}/g));
     expect([...names].sort()).toEqual(["{{AT}}", "{{HISTORY_ID}}", "{{SUB}}"]);
   });
@@ -491,6 +502,45 @@ describe("C24 the runbook restores everything at a moment — state transition t
         (entry) => entry["row_id"] === later.id && entry["change"] === "delete",
       ),
     ).toHaveLength(1);
+  });
+
+  it("a restore can be undone: a group restored after its deletion is gone again at a moment between the two", async () => {
+    const { token, sub } = await newUser();
+    const item = group();
+    const first = await saved(token, [put("group", item)]);
+    await saved(token, [drop("group", item.id, versionOf(first, item.id))]);
+    const between = await moment();
+    const [deletion] = await rows(
+      sql`select id from row_history
+          where user_id = ${sub} and row_id = ${item.id} and change = 'delete'`,
+    );
+    await exec(
+      part("A")
+        .replaceAll("{{SUB}}", sub)
+        .replaceAll("{{HISTORY_ID}}", String(deletion?.["id"])),
+    );
+    expect((await readOpen(token)).groups).toHaveLength(1);
+
+    await restoreAt(sub, between);
+
+    expect((await readOpen(token)).groups).toEqual([]);
+  });
+
+  it.each([
+    ["without an offset", (at: string) => at.replace("Z", "")],
+    [
+      "older than 90 days",
+      () => new Date(Date.now() - 91 * 86_400_000).toISOString(),
+    ],
+  ])("a moment %s is refused, and nothing changes", async (_title, shape) => {
+    const { token, sub } = await newUser();
+    await saved(token, [put("group", group())]);
+    const before = await readOpen(token);
+
+    await expect(restoreAt(sub, shape(await moment()))).rejects.toThrow();
+    await exec("rollback;").catch(() => undefined);
+
+    expect(await readOpen(token)).toEqual(before);
   });
 
   it("a moment before the first save gives an empty planner", async () => {

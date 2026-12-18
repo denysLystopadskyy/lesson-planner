@@ -64,6 +64,23 @@ import {
  * about versions, not about who sent them.
  */
 
+/**
+ * C10 puts one fault into the checks: with `fault.skipMoves`, the DEF-046
+ * check passes everything, so a request can reach a rule of the database.
+ * Every other test runs the real module.
+ */
+const fault = vi.hoisted(() => ({ skipMoves: false }));
+
+vi.mock("../shared/planner/changes.ts", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("../shared/planner/changes.ts")>();
+  return {
+    ...real,
+    movesProblem: (...args: Parameters<typeof real.movesProblem>) =>
+      fault.skipMoves ? null : real.movesProblem(...args),
+  };
+});
+
 let db: Awaited<ReturnType<typeof createPgliteDb>>;
 
 beforeAll(async () => {
@@ -71,6 +88,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  fault.skipMoves = false;
   setDb(db);
   stubSignIn();
 });
@@ -216,6 +234,14 @@ describe("C4 bodies the server cannot hold are a 400 — error guessing", () => 
     expect(await response.json()).toEqual({
       error: expect.stringContaining("change 1") as unknown,
     });
+  });
+
+  it("a value nested 5,000 levels deep → 400, not a stack overflow", async () => {
+    const { token } = await newUser();
+    const deep = `${"[".repeat(5000)}${"]".repeat(5000)}`;
+    const raw = `{"changes":[${JSON.stringify(put("group", group())).replace('"Tuesday Group"', deep)}]}`;
+    const response = await call("POST", "/api/planner/changes", token, raw);
+    expect(response.status).toBe(400);
   });
 
   it("a position of 2,147,483,648 → 400, not an integer overflow", async () => {
@@ -701,50 +727,35 @@ describe("C9 the same change sent twice is saved once — equivalence partitioni
   });
 });
 
-describe("C10 a rule of the database that refuses is a 409, never a 500 — error guessing", () => {
-  it("two moves in one request, into a day the other leaves: 409 names the rule, nothing is saved", async () => {
+describe("C10 a rule of the database that refuses is a 409, never a 500 — fault injection", () => {
+  it("a deleted lesson that a saved lesson still moves to: 409 names the link, nothing is saved", async () => {
     const start = await withGroup();
-    const x = lesson(start.group.id, {
+    const target = lesson(start.group.id, {
       localDate: "2027-03-02",
-      chargedMonth: "2027-03",
-    });
-    const a = lesson(start.group.id, {
-      localDate: "2027-03-01",
       chargedMonth: "2027-03",
     });
     const first = await saved(start.token, [
-      put("lesson", x),
-      put("lesson", a),
+      put("lesson", target),
+      put(
+        "lesson",
+        lesson(start.group.id, {
+          localDate: "2027-03-01",
+          chargedMonth: "2027-03",
+          status: "moved",
+          movedTo: target.id,
+        }),
+      ),
     ]);
     const before = await countsOf(db, start.sub);
     const revision = await revisionOf(db, start.sub);
-    // X moves from the 2nd to the 3rd; A moves from the 1st into the 2nd.
-    const xTarget = lesson(start.group.id, {
-      localDate: "2027-03-03",
-      chargedMonth: "2027-03",
-    });
-    const aTarget = lesson(start.group.id, {
-      localDate: "2027-03-02",
-      chargedMonth: "2027-03",
-    });
+    fault.skipMoves = true;
 
     const answer = await refused(start.token, [
-      put(
-        "lesson",
-        { ...x, status: "moved", movedTo: xTarget.id },
-        versionOf(first, x.id),
-      ),
-      put("lesson", xTarget),
-      put(
-        "lesson",
-        { ...a, status: "moved", movedTo: aTarget.id },
-        versionOf(first, a.id),
-      ),
-      put("lesson", aTarget),
+      drop("lesson", target.id, versionOf(first, target.id)),
     ]);
 
     expect(answer.conflicts).toEqual([]);
-    expect(answer.error).toContain("lessons_one_active_per_day");
+    expect(answer.error).toContain("lessons_moved_to_fk");
     expect(answer.revision).toBe(revision);
     expect(await countsOf(db, start.sub)).toEqual(before);
   });
@@ -858,6 +869,108 @@ describe("C11 the writes go in an order the database accepts — scenario-based 
     const after = await readOpen(start.token);
     expect(lessonIn(after, c.id)).toBeDefined();
     expect(lessonIn(after, a.id)?.value.status).toBe("moved");
+  });
+
+  it("two moves in one request, each into the day the other leaves", async () => {
+    const start = await withGroup();
+    const x = lesson(start.group.id, day("2027-03-02"));
+    const a = lesson(start.group.id, day("2027-03-01"));
+    const first = await saved(start.token, [
+      put("lesson", x),
+      put("lesson", a),
+    ]);
+    // X moves from the 2nd to the 3rd; A moves from the 1st into the 2nd.
+    const xTarget = lesson(start.group.id, day("2027-03-03"));
+    const aTarget = lesson(start.group.id, day("2027-03-02"));
+    await saved(start.token, [
+      put(
+        "lesson",
+        { ...x, status: "moved", movedTo: xTarget.id },
+        versionOf(first, x.id),
+      ),
+      put("lesson", xTarget),
+      put(
+        "lesson",
+        { ...a, status: "moved", movedTo: aTarget.id },
+        versionOf(first, a.id),
+      ),
+      put("lesson", aTarget),
+    ]);
+    const after = await readOpen(start.token);
+    expect(lessonIn(after, aTarget.id)?.value.localDate).toBe("2027-03-02");
+  });
+
+  it("the undo of a move and a new move into the same day", async () => {
+    const start = await withGroup();
+    const y = lesson(start.group.id, day("2027-04-09"));
+    const x = lesson(start.group.id, {
+      ...day("2027-04-06"),
+      status: "moved",
+      movedTo: y.id,
+    });
+    const first = await saved(start.token, [
+      put("lesson", y),
+      put("lesson", x),
+    ]);
+    const z = lesson(start.group.id, {
+      ...day("2027-04-09"),
+      startTime: "18:00",
+    });
+    await saved(start.token, [
+      drop("lesson", y.id, versionOf(first, y.id)),
+      put("lesson", z),
+      put("lesson", { ...x, movedTo: z.id }, versionOf(first, x.id)),
+    ]);
+    const after = await readOpen(start.token);
+    expect(lessonIn(after, x.id)?.value.movedTo).toBe(z.id);
+    expect(lessonIn(after, y.id)).toBeUndefined();
+  });
+
+  it("the undo of a move and the undo of a cancel on the new lesson's day", async () => {
+    const start = await withGroup();
+    const y = lesson(start.group.id, day("2027-04-09"));
+    const x = lesson(start.group.id, {
+      ...day("2027-04-06"),
+      status: "moved",
+      movedTo: y.id,
+    });
+    const c = lesson(start.group.id, {
+      ...day("2027-04-09"),
+      status: "cancelled",
+    });
+    const first = await saved(start.token, [
+      put("lesson", y),
+      put("lesson", x),
+      put("lesson", c),
+    ]);
+    await saved(start.token, [
+      put(
+        "lesson",
+        { ...x, status: "planned", movedTo: null },
+        versionOf(first, x.id),
+      ),
+      drop("lesson", y.id, versionOf(first, y.id)),
+      put("lesson", { ...c, status: "planned" }, versionOf(first, c.id)),
+    ]);
+    const after = await readOpen(start.token);
+    expect(lessonIn(after, c.id)?.value.status).toBe("planned");
+    expect(lessonIn(after, y.id)).toBeUndefined();
+  });
+
+  it("two active lessons that trade days", async () => {
+    const start = await withGroup();
+    const a = lesson(start.group.id, day("2027-04-13"));
+    const b = lesson(start.group.id, day("2027-04-14"));
+    const first = await saved(start.token, [
+      put("lesson", a),
+      put("lesson", b),
+    ]);
+    await saved(start.token, [
+      put("lesson", { ...a, ...day("2027-04-14") }, versionOf(first, a.id)),
+      put("lesson", { ...b, ...day("2027-04-13") }, versionOf(first, b.id)),
+    ]);
+    const after = await readOpen(start.token);
+    expect(lessonIn(after, a.id)?.value.localDate).toBe("2027-04-14");
   });
 });
 
@@ -1241,6 +1354,8 @@ describe("C22 every route takes the planner row lock first — checklist-based t
   });
 
   const FIRST = /^select .* from planners where user_id = \$1 for update$/;
+  const MAKES_ROW =
+    /^insert into planners .* on conflict \(user_id\) do nothing/;
 
   it.each([
     ["changes", (token: string) => send(token, [put("group", group())])],
@@ -1266,9 +1381,25 @@ describe("C22 every route takes the planner row lock first — checklist-based t
       setDb(recording(log));
       const response = await request(token, revision);
       expect(response.status).toBe(200);
-      expect(log[0]).toMatch(FIRST);
+      // DELETE may first make the row, so that it has one to lock.
+      const first = log.find((text) => !MAKES_ROW.test(text));
+      expect(first).toMatch(FIRST);
+      expect(log.indexOf(first ?? "")).toBeLessThanOrEqual(1);
     },
   );
+
+  it("DELETE for an account that never opened: makes the row, locks it, and deletes it", async () => {
+    const token = await mint(randomUUID());
+    const log: string[] = [];
+    setDb(recording(log));
+    const response = await remove(token);
+    expect(response.status).toBe(200);
+    expect(log[0]).toMatch(MAKES_ROW);
+    expect(log[1]).toMatch(FIRST);
+    expect(await response.json()).toEqual({
+      deleted: expect.objectContaining({ planners: 0 }) as unknown,
+    });
+  });
 });
 
 describe("C25 a move points to one lesson of the same group (DEF-046) — equivalence partitioning", () => {

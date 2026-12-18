@@ -26,6 +26,13 @@ import { completed, group, lesson } from "./planner-harness.ts";
  */
 
 const G = group();
+
+/** Each row of a table with "accepted" or "refused" for its title. */
+const labelled = <T>(rows: [string, T, boolean][]) =>
+  rows.map(
+    ([title, value, accepted]) =>
+      [title, accepted ? "accepted" : "refused", value, accepted] as const,
+  );
 const GID = G.id;
 
 describe("C1 the form of a changes body — equivalence partitioning", () => {
@@ -319,7 +326,7 @@ describe("C2 the limits of a group — 3-value BVA and equivalence partitioning"
     ["id not a UUID", { id: "g1" }, false],
   ];
 
-  it.each(cases)("%s → accepted: %s", (_title, overrides, accepted) => {
+  it.each(labelled(cases))("%s → %s", (_title, _label, overrides, accepted) => {
     const problem = groupProblem({ ...G, ...overrides });
     if (accepted) expect(problem).toBeNull();
     else expect(problem).toEqual(expect.any(String));
@@ -390,7 +397,7 @@ describe("C3 the rules of a lesson — decision table testing", () => {
     ],
   ];
 
-  it.each(table)("%s → accepted: %s", (_title, overrides, accepted) => {
+  it.each(labelled(table))("%s → %s", (_title, _label, overrides, accepted) => {
     const problem = lessonProblem({ ...L, ...overrides });
     if (accepted) expect(problem).toBeNull();
     else expect(problem).toEqual(expect.any(String));
@@ -423,7 +430,7 @@ describe("C3 the limits of a lesson — 3-value BVA and equivalence partitioning
     ["still paid not a boolean", { stillPaid: "no" }, false],
   ];
 
-  it.each(cases)("%s → accepted: %s", (_title, overrides, accepted) => {
+  it.each(labelled(cases))("%s → %s", (_title, _label, overrides, accepted) => {
     const problem = lessonProblem({ ...L, ...overrides });
     if (accepted) expect(problem).toBeNull();
     else expect(problem).toEqual(expect.any(String));
@@ -467,7 +474,7 @@ describe("C3 the limits of a lesson — 3-value BVA and equivalence partitioning
     ],
   ];
 
-  it.each(earned)("%s → accepted: %s", (_title, value, accepted) => {
+  it.each(labelled(earned))("%s → %s", (_title, _label, value, accepted) => {
     const problem = lessonProblem(completed(GID, { earned: value as never }));
     if (accepted) expect(problem).toBeNull();
     else expect(problem).toEqual(expect.any(String));
@@ -513,6 +520,15 @@ describe("C4 what the database cannot hold is refused — error guessing", () =>
 
   it.each(lessons)("refuses a lesson with %s", (_title, value) => {
     expect(lessonProblem(value)).toEqual(expect.any(String));
+  });
+
+  it("refuses a value nested 5,000 levels deep, and does not throw", () => {
+    let deep: unknown = "x";
+    for (let level = 0; level < 5000; level += 1) deep = [deep];
+    expect(groupProblem({ ...G, name: deep })).toEqual(expect.any(String));
+    expect(lessonProblem({ ...lesson(GID), earned: deep })).toEqual(
+      expect.any(String),
+    );
   });
 
   it("keeps a name with an emoji (a pair of surrogates)", () => {
