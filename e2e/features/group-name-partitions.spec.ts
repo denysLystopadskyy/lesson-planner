@@ -3,7 +3,6 @@ import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
-import { storedGroupNames } from "../ui/support/planner-storage";
 import { serverGroupNames, tokenOf } from "../ui/support/server-state";
 
 /**
@@ -61,13 +60,14 @@ nameOnAdd.describe("Group name — equivalence partitioning", () => {
 });
 
 const nameOnEdit = configureTest({
-  plannerState: plannerState({ groups: [buildGroup({ name: "Original" })] }),
+  signedIn: true,
+  serverState: plannerState({ groups: [buildGroup({ name: "Original" })] }),
 });
 
 nameOnEdit.describe("Group name — equivalence partitioning", () => {
   nameOnEdit(
     "A blank name on edit falls back to 'Untitled', not 'Untitled Group'",
-    async ({ actor, page, storagePrefix }) => {
+    async ({ actor, request, sessionToken }) => {
       const { groupModal } = actor.abilityTo(BrowseTheWeb);
 
       // Given an existing group
@@ -82,19 +82,22 @@ nameOnEdit.describe("Group name — equivalence partitioning", () => {
       // app's real behaviour and the test pins it, but the inconsistency is
       // unlikely to be deliberate — recorded on the batch page as a question
       // for the owner rather than invented as a defect.
-      expect(await storedGroupNames(page, storagePrefix)).toEqual(["Untitled"]);
+      await expect
+        .poll(() => serverGroupNames(request, tokenOf(sessionToken)))
+        .toEqual(["Untitled"]);
     },
   );
 });
 
 const duplicateName = configureTest({
-  plannerState: plannerState({ groups: [buildGroup({ name: "Same Name" })] }),
+  signedIn: true,
+  serverState: plannerState({ groups: [buildGroup({ name: "Same Name" })] }),
 });
 
 duplicateName.describe("Group name — equivalence partitioning", () => {
   duplicateName(
     "A duplicate name is accepted and produces two indistinguishable cards",
-    async ({ actor, page, storagePrefix }) => {
+    async ({ actor, page, request, sessionToken }) => {
       const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
 
       // Given a group called "Same Name"
@@ -107,60 +110,10 @@ duplicateName.describe("Group name — equivalence partitioning", () => {
       // Then both exist, and nothing on the card distinguishes them. The tests
       // locate cards by `data-group-name`, so this is also the case that would
       // make such a locator ambiguous.
-      expect(await storedGroupNames(page, storagePrefix)).toEqual([
-        "Same Name",
-        "Same Name",
-      ]);
+      await expect
+        .poll(() => serverGroupNames(request, tokenOf(sessionToken)))
+        .toEqual(["Same Name", "Same Name"]);
       await expect(planner.groupCard("Same Name")).toHaveCount(2);
     },
   );
 });
-
-/**
- * The same two partitions in **local mode**, which still runs on Vercel for a
- * signed-out browser that holds data (start rule R4; batch 6.3, review M10). The cases above run
- * signed in because a browser with no groups and no template shows the sign-in
- * screen; these keep the partitions covered against `localStorage`. A stored
- * template is data in the browser, so the page stays in local mode, and it
- * does not touch the groups key the assertions read.
- */
-const LOCAL_TEMPLATE = "Lessons in {{month}}: {{lessons}}";
-
-const nameOnAddLocal = configureTest({
-  plannerState: plannerState({ groups: [], template: LOCAL_TEMPLATE }),
-});
-
-nameOnAddLocal.describe(
-  "Group name, local mode — equivalence partitioning",
-  () => {
-    nameOnAddLocal(
-      "Ordinary text is kept as typed (local mode)",
-      async ({ actor, page, storagePrefix }) => {
-        const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
-
-        await planner.openAddGroupModal();
-        await groupModal.groupNameInput.fill("Tuesday Beginners");
-        await groupModal.saveGroup();
-
-        expect(await storedGroupNames(page, storagePrefix)).toEqual([
-          "Tuesday Beginners",
-        ]);
-      },
-    );
-
-    nameOnAddLocal(
-      "A blank name on create falls back to 'Untitled Group' (local mode)",
-      async ({ actor, page, storagePrefix }) => {
-        const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
-
-        await planner.openAddGroupModal();
-        await groupModal.groupNameInput.fill("");
-        await groupModal.saveGroup();
-
-        expect(await storedGroupNames(page, storagePrefix)).toEqual([
-          "Untitled Group",
-        ]);
-      },
-    );
-  },
-);

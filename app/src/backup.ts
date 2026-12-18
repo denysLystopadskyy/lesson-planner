@@ -235,38 +235,6 @@ export const parseBackup = (text: string): Backup => {
 };
 
 /**
- * How long ago the last backup was, as the toolbar says it.
- *
- * `stale` drives a visible warning rather than a nag. The threshold is two
- * weeks because that is roughly a month's planning cycle: long enough that a
- * loss would cost real work, short enough that the warning still means
- * something when it appears. RP-07 §5 calls this the mitigation for the one
- * step that cannot be automated — the file still costs one click.
- */
-export const BACKUP_STALE_AFTER_DAYS = 14;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-export const backupAge = (
-  lastBackupAt: Date | null,
-  now: Date,
-): { text: string; stale: boolean; days: number | null } => {
-  if (lastBackupAt === null) {
-    return { text: "No backup saved yet", stale: true, days: null };
-  }
-  // Whole days between the two calendar instants, floored, and never negative:
-  // a clock that moved backwards should read "today", not "-2 days ago".
-  const days = Math.max(
-    0,
-    Math.floor((now.getTime() - lastBackupAt.getTime()) / DAY_MS),
-  );
-  const stale = days >= BACKUP_STALE_AFTER_DAYS;
-  if (days === 0) return { text: "Last backup: today", stale, days };
-  if (days === 1) return { text: "Last backup: yesterday", stale, days };
-  return { text: `Last backup: ${String(days)} days ago`, stale, days };
-};
-
-/**
  * One line describing what a planner holds, for the import preview.
  *
  * Both sides of the preview use it, so the two lines are always comparable —

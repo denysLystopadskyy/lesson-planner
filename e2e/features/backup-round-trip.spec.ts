@@ -133,35 +133,6 @@ contents.describe("Backup file — content contract", () => {
   );
 });
 
-/**
- * **Still signed out, on purpose.** The "last backup" stamp is a key in the
- * browser (`groupLessonPlannerLastBackup`), and the reminder it feeds exists
- * only in local mode: in remote mode the app writes no planner key and hides
- * the indicator, so there is nothing to convert. `remote-save.spec.ts` (C5)
- * covers the other half: remote mode leaves no planner key behind.
- */
-const contentsLocal = configureTest({ plannerState: planner() });
-
-contentsLocal.describe("Backup file — content contract", () => {
-  contentsLocal(
-    "Records when it was made, and updates the indicator",
-    async ({ actor, page }, testInfo) => {
-      const { planner: plannerPage } = actor.abilityTo(BrowseTheWeb);
-
-      // Before: this profile has never saved one.
-      await expect(plannerPage.backupIndicator).toHaveText(
-        "No backup saved yet",
-      );
-
-      await exportedText(actor, page, testInfo.outputPath("backup.json"));
-
-      await expect(plannerPage.backupIndicator).toHaveText(
-        "Last backup: today",
-      );
-    },
-  );
-});
-
 /* ---------------------------------------------------------------------------
  * The round trip: export, clear, restore.
  * ------------------------------------------------------------------------- */

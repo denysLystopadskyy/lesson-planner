@@ -138,14 +138,18 @@ bothSides.describe(
   "Signed in with a different planner in this browser — scenario-based",
   () => {
     bothSides(
-      "The account's planner does not open until she has chosen (batch 6.3)",
+      "The account's planner opens, and this browser's copy is not read (batch 7.5)",
       async ({ page }) => {
         // Given her account and this browser hold different planners,
         // When she opens the app signed in,
-        // Then she is asked which to keep, and neither planner is on screen.
-        // The choices themselves are in `move-local-data.spec.ts` (C5).
-        await expect(page.locator("#moveDataModal")).toBeVisible();
-        await expect(page.getByTestId("group-card-name")).toHaveCount(0);
+        // Then her account's planner opens at once, and nothing of the copy
+        // in this browser is shown or offered. Batch 6.3 asked her to choose
+        // here (the move dialog); batch 7.5 removed the move.
+        await expect(page.getByTestId("group-card-name")).toHaveText([
+          "From The Account",
+        ]);
+        await expect(page.getByText("Only In This Browser")).toHaveCount(0);
+        await expect(page.locator("#moveDataModal")).toHaveCount(0);
       },
     );
   },

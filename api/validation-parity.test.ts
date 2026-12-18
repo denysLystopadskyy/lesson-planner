@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { validateDocument, type DocumentKey } from "./[...all].ts";
 
@@ -22,22 +22,28 @@ import { validateDocument, type DocumentKey } from "./[...all].ts";
  */
 
 /**
- * The app's own loaders, imported at run time.
+ * The app's own shape checks, imported at run time.
+ *
+ * Batch 7.5: until then this test loaded each fixture through the app's
+ * `localStorage` readers. Those went with the planner that worked signed out.
+ * The app now meets these values only as documents of her account, through
+ * `groupsFromValue` and `settingsFromValue` (`app/src/remote-sync.ts`), and the
+ * template as it is, with no check. So the parity is checked on those.
  *
  * A static import would make `typecheck:api` check `app/src/storage.ts` under
- * the API's Node settings, where its `import.meta.env` and DOM types do not
- * exist (it is checked by `typecheck:app` instead). A path that TypeScript
- * does not follow keeps each file in its own project; Vitest still runs the
- * real module. The type below is the slice of its exports this test calls.
+ * the API's Node settings, where its DOM types do not exist (it is checked by
+ * `typecheck:app` instead). A path that TypeScript does not follow keeps each
+ * file in its own project; Vitest still runs the real module. The type below
+ * is the slice of its exports this test calls.
  */
+type Checked = { ok: boolean; value?: unknown; repairs?: string[] };
 type AppStorage = {
-  loadGroups: () => { ok: boolean; value?: unknown; repairs?: string[] };
-  loadSettings: () => { ok: boolean; value?: unknown; repairs?: string[] };
-  loadTemplate: () => string | null;
+  groupsFromValue: (value: unknown) => Checked;
+  settingsFromValue: (value: unknown) => Checked;
 };
 const APP_STORAGE = path.resolve(import.meta.dirname, "../app/src/storage.ts");
 const loaded: unknown = await import(APP_STORAGE);
-const { loadGroups, loadSettings, loadTemplate } = loaded as AppStorage;
+const { groupsFromValue, settingsFromValue } = loaded as AppStorage;
 
 const FIXTURES = "e2e/fixtures/storage";
 
@@ -56,30 +62,6 @@ const fixtures = readdirSync(FIXTURES)
     ) as Record<string, unknown>,
   }));
 
-/** A `localStorage` holding the fixture as the browser would hold it. */
-const installStorage = (values: Record<string, unknown>): void => {
-  const store = new Map<string, string>();
-  for (const [storageKey, value] of Object.entries(values)) {
-    if (value === null) continue;
-    store.set(
-      storageKey,
-      // The template is stored raw; the other two are JSON.
-      storageKey === "paymentTemplate" && typeof value === "string"
-        ? value
-        : JSON.stringify(value),
-    );
-  }
-  vi.stubGlobal("localStorage", {
-    getItem: (key: string) => store.get(key) ?? null,
-    setItem: (key: string, value: string) => store.set(key, value),
-    removeItem: (key: string) => store.delete(key),
-  });
-};
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
-
 describe("C8 validation parity — checklist", () => {
   it("finds the fixtures it is meant to check", () => {
     expect(fixtures.map((fixture) => fixture.name).sort()).toEqual([
@@ -95,23 +77,22 @@ describe("C8 validation parity — checklist", () => {
     });
 
     it("is loaded by the app unchanged, with no repair", () => {
-      installStorage(values);
-
-      const groups = loadGroups();
-      const settings = loadSettings();
-
-      // An absent key loads as the app's own default.
-      expect(groups).toStrictEqual({
-        ok: true,
-        value: values["groupLessonPlannerData"] ?? [],
-      });
-      expect(settings).toStrictEqual({
-        ok: true,
-        value: values["groupLessonPlannerSettings"] ?? {
-          defaultCurrency: "UAH",
-        },
-      });
-      expect(loadTemplate()).toBe(values["paymentTemplate"] ?? null);
+      // An absent document never reaches the checks: the app shows its own
+      // default for it (`loadedFromServer` in `app/src/remote-sync.ts`).
+      const groups = values["groupLessonPlannerData"];
+      const settings = values["groupLessonPlannerSettings"];
+      if (groups !== null && groups !== undefined) {
+        expect(groupsFromValue(groups)).toStrictEqual({
+          ok: true,
+          value: groups,
+        });
+      }
+      if (settings !== null && settings !== undefined) {
+        expect(settingsFromValue(settings)).toStrictEqual({
+          ok: true,
+          value: settings,
+        });
+      }
     });
 
     it("is accepted by the entry, key by key", () => {
@@ -210,27 +191,23 @@ describe("C8 validation parity — checklist", () => {
   describe("gaps the 6.3 upload must handle (the app keeps, the entry refuses)", () => {
     it("U+0000 in a group name and in the template", () => {
       const groups = [{ name: "A\u0000", price: 250, dates: [] }];
-      installStorage({
-        groupLessonPlannerData: groups,
-        groupLessonPlannerSettings: null,
-        paymentTemplate: "a\u0000b",
-      });
 
-      expect(loadGroups()).toStrictEqual({ ok: true, value: groups });
-      expect(loadTemplate()).toBe("a\u0000b");
+      // The app checks no template: any string is kept as it is.
+      expect(groupsFromValue(groups)).toStrictEqual({
+        ok: true,
+        value: groups,
+      });
       expect(validateDocument("data", groups)).toBe(false);
       expect(validateDocument("template", "a\u0000b")).toBe(false);
     });
 
     it("a date that is not YYYY-MM-DD", () => {
       const groups = [{ name: "A", price: 250, dates: ["6 July 2026"] }];
-      installStorage({
-        groupLessonPlannerData: groups,
-        groupLessonPlannerSettings: null,
-        paymentTemplate: null,
-      });
 
-      expect(loadGroups()).toStrictEqual({ ok: true, value: groups });
+      expect(groupsFromValue(groups)).toStrictEqual({
+        ok: true,
+        value: groups,
+      });
       expect(validateDocument("data", groups)).toBe(false);
     });
   });

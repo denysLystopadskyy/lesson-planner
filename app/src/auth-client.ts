@@ -172,12 +172,23 @@ export const deleteAuthUser = async (): Promise<{
  * "Nobody is signed in" is a **successful** answer of `null`; "the server could
  * not answer" is an error. Collapsing them shipped a working-looking sign-in
  * button on a deployment where every auth request failed (batch 5.3b).
+ *
+ * **A `401` is "nobody is signed in", not "unavailable"** (batch 7.5, ruling
+ * 1). The server answered, and the sign-in button can work; the library
+ * itself drops the session on a `401`. Since batch 7.5 "unavailable" decides
+ * between the sign-in screen and "cannot reach sign-in", so this matters.
+ * Production answers `200` and `null` for "nobody" (DEF-041).
+ *
+ * `retry` asks the server again, for **Try again** on "cannot reach sign-in"
+ * (batch 7.5): the library's own `refetch`. With no sign-in URL there is
+ * nothing to ask, so it loads the page again.
  */
 export const useSession = (): {
   email: string | null;
   isPending: boolean;
   isSignedIn: boolean;
   isUnavailable: boolean;
+  retry: () => void;
 } => {
   // Hooks cannot be called conditionally, so the no-client case is handled by
   // the constant below rather than by skipping the call. `client` is fixed at
@@ -190,6 +201,9 @@ export const useSession = (): {
       isPending: false,
       isSignedIn: false,
       isUnavailable: true,
+      retry: () => {
+        window.location.reload();
+      },
     };
   }
 
@@ -199,6 +213,9 @@ export const useSession = (): {
     email,
     isPending: session.isPending,
     isSignedIn: email !== null,
-    isUnavailable: session.error !== null,
+    isUnavailable: session.error !== null && session.error.status !== 401,
+    retry: () => {
+      void session.refetch();
+    },
   };
 };

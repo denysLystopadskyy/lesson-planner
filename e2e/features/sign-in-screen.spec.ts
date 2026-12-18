@@ -1,8 +1,15 @@
 import type { APIRequestContext, Page } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
-import { allStoredItems, profileWith } from "../ui/support/planner-keys";
+import {
+  allStoredItems,
+  plannerKeys,
+  profileWith,
+} from "../ui/support/planner-keys";
 import { nextSaveAnswer } from "../ui/support/save-signal";
-import { addGroup } from "../ui/screenplay/tasks/group-tasks";
+import {
+  addGroup,
+  closeModalWithEscape,
+} from "../ui/screenplay/tasks/group-tasks";
 import { clearAllData } from "../ui/screenplay/tasks/data-reset-tasks";
 import { plannerState } from "../ui/support/planner-state";
 import { mintToken } from "../ui/support/session-token";
@@ -505,7 +512,7 @@ const OLD_COPY: Record<string, string> = {
   groupLessonPlannerSettings: JSON.stringify({ defaultCurrency: "EUR" }),
   paymentTemplate: "Old template {{month}} {{lessons}} {{total}}",
   groupLessonPlannerLastBackup: "2026-01-02T03:04:05.000Z",
-  "groupLessonPlannerData.pre-import.1767225600000": "[]",
+  "groupLessonPlannerData.pre-import.1": "[]",
   "groupLessonPlannerSettings.corrupt.backup": "{not json",
 };
 
@@ -528,9 +535,10 @@ oldBrowserSignedIn.describe(
         // When she adds a group and it is saved,
         let saved = nextSaveAnswer(page);
         await actor.attemptsTo(
-          addGroup({ name: "New Group", price: 10, currency: "EUR" }),
+          addGroup({ name: "New Group", price: 10, currency: "PLN" }),
         );
         expect((await saved).status()).toBe(200);
+        await actor.attemptsTo(closeModalWithEscape());
 
         // clears all data, and it is saved,
         saved = nextSaveAnswer(page);
@@ -548,8 +556,14 @@ oldBrowserSignedIn.describe(
         await page.getByRole("button", { name: "Sign out" }).click();
         await expect(page.getByTestId(SCREEN)).toBeVisible();
 
-        // Then the browser holds exactly the old keys, unchanged.
-        expect(await allStoredItems(page)).toEqual(OLD_COPY);
+        // Then the browser holds exactly the old planner keys, no more and no
+        // fewer, each unchanged byte for byte. (The sign-in library keeps a
+        // key of its own here, which is not the planner's.)
+        expect(await plannerKeys(page)).toEqual(Object.keys(OLD_COPY).sort());
+        const stored = await allStoredItems(page);
+        for (const [key, value] of Object.entries(OLD_COPY)) {
+          expect({ key, value: stored[key] }).toEqual({ key, value });
+        }
       },
     );
   },

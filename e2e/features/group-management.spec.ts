@@ -71,7 +71,8 @@ const editGroupSeed = 2202;
 faker.seed(editGroupSeed);
 const editGroupExisting = buildGroup();
 const editGroupTest = configureTest({
-  plannerState: plannerState({
+  signedIn: true,
+  serverState: plannerState({
     groups: [editGroupExisting],
   }),
 });
@@ -140,7 +141,8 @@ const deleteGroupSeed = 3303;
 faker.seed(deleteGroupSeed);
 const deleteGroupExisting = buildGroup();
 const deleteGroupTest = configureTest({
-  plannerState: plannerState({
+  signedIn: true,
+  serverState: plannerState({
     groups: [deleteGroupExisting],
   }),
 });

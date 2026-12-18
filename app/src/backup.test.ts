@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   BACKUP_FORMAT,
-  BACKUP_STALE_AFTER_DAYS,
-  backupAge,
   BACKUP_SCHEMA_VERSION,
   countsOf,
   createBackup,
@@ -289,56 +287,5 @@ describe("Reading a backup file — equivalence partitioning", () => {
       parseBackup(serializeBackup(createBackup(empty, EXPORTED_AT, ORIGIN)))
         .data,
     ).toEqual(empty);
-  });
-});
-
-/**
- * The toolbar indicator. Technique: boundary value analysis on the age, since
- * the interesting values are all at the edges — never, today, and either side
- * of the staleness threshold.
- */
-describe("How long ago the last backup was — boundary value analysis", () => {
-  const now = new Date("2026-06-15T12:00:00.000Z");
-  const daysAgo = (days: number) =>
-    new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
-
-  it("Says so when there has never been a backup, and counts that as stale", () => {
-    // The state every new user is in, and the one the warning exists for.
-    expect(backupAge(null, now)).toEqual({
-      text: "No backup saved yet",
-      stale: true,
-      days: null,
-    });
-  });
-
-  it("Says today for a backup made minutes ago", () => {
-    expect(backupAge(daysAgo(0), now).text).toBe("Last backup: today");
-  });
-
-  it("Says yesterday rather than 1 days ago", () => {
-    expect(backupAge(daysAgo(1), now).text).toBe("Last backup: yesterday");
-  });
-
-  it("Counts plain days beyond that", () => {
-    expect(backupAge(daysAgo(5), now).text).toBe("Last backup: 5 days ago");
-  });
-
-  it("Is not stale the day before the threshold", () => {
-    expect(backupAge(daysAgo(BACKUP_STALE_AFTER_DAYS - 1), now).stale).toBe(
-      false,
-    );
-  });
-
-  it("Is stale on the threshold itself", () => {
-    expect(backupAge(daysAgo(BACKUP_STALE_AFTER_DAYS), now).stale).toBe(true);
-  });
-
-  it("Reads today rather than a negative age when the clock moved back", () => {
-    // A timestamp in the future is not hypothetical: a laptop that syncs its
-    // clock after waking can produce one. "-2 days ago" would look like a bug
-    // in the app rather than a bug in the clock.
-    const future = new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000);
-
-    expect(backupAge(future, now)).toMatchObject({ days: 0, stale: false });
   });
 });

@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { cx } from "./cx";
 import { TemplateIcon } from "./icons";
 import styles from "./Toolbar.module.css";
 
 /**
  * The controls above the group grid, the two hidden file inputs behind
- * "Load CSV" and "Load Backup", and the backup indicator.
+ * "Load CSV" and "Load Backup", and the save indicator.
  *
  * Save/Load Backup sit beside Save/Load CSV rather than replacing them. The two
  * formats have different jobs: the CSV opens in a spreadsheet, and the backup
@@ -41,14 +40,11 @@ type Props = {
   onExportBackup: () => void;
   onImportBackup: (file: File, input: HTMLInputElement) => void;
   onClearAll: () => void;
-  /** What the backup indicator says, from `backupAge`. */
-  backup: { text: string; stale: boolean };
   /**
-   * Remote mode's save status (batch 6.2), shown in the backup indicator's
-   * place: the reminder is about this browser's copy, and remote mode keeps
-   * none here.
+   * The save status (batch 6.2). Until batch 7.5 the planner kept in this
+   * browser showed a backup reminder here instead; that planner is gone.
    */
-  syncIndicator?: ReactNode;
+  syncIndicator: ReactNode;
 };
 
 export const Toolbar = ({
@@ -59,7 +55,6 @@ export const Toolbar = ({
   onExportBackup,
   onImportBackup,
   onClearAll,
-  backup,
   syncIndicator,
 }: Props) => {
   const csvInput = useRef<HTMLInputElement>(null);
@@ -119,14 +114,7 @@ export const Toolbar = ({
           Not an alert, either. Nothing is wrong and nothing is waiting on her,
           so a screen reader should reach it by reading rather than be
           interrupted by it. */}
-      {syncIndicator ?? (
-        <span
-          id="backupIndicator"
-          className={cx("backup-indicator", backup.stale && "stale")}
-        >
-          {backup.text}
-        </span>
-      )}
+      {syncIndicator}
       <button
         id="addGroupBtn"
         type="button"
