@@ -229,7 +229,7 @@ types that fit: `signIn.social`, `getSession`, `signOut`, `deleteUser` and
 - [x] Merge `main` (`d8c19e2`) into the branch.
 - [x] Have the whole branch reviewed by an independent reviewer, and apply the
       findings: two false comments, three tests, and corrections on this page.
-- [ ] Read CI on the last head.
+- [x] Read CI on `422e585`, the last commit that changes code or tests.
 
 ## TDD log
 
@@ -275,9 +275,10 @@ half of the second (C8).
 
 ## Exit criteria
 
-- [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
+- [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 in CI, on the last commit
-      that changes code or tests.
+      that changes code or tests: `422e585`, run 50274356012. The one commit
+      after it changes only this page.
 - [x] Coverage: covered coverage items ÷ identified coverage items = 23 / 23
       (C1 to C6 and C8).
 - [x] The TDD log is complete: the named exception, and a fault seeding table
@@ -443,13 +444,17 @@ Measured on macOS on 2026-12-18. The CI results are below the table.
 - **No pixel baseline changed.** The pixel checks of `visual-layout.spec.ts`
   pass against the committed macOS pictures, and `git status` shows no changed
   picture. The Linux pictures are checked by CI.
-- **DEF-040 did not show** in five full local runs of the suite, nor in the CI
-  run below.
+- **DEF-040 did not show** in six full local runs of the suite, nor in the
+  two CI runs below.
 - **CI on `3137c55`** (the first pushed head, run 50267345872, Linux):
   `checks` passed, with 309 end-to-end tests (305 passed, 4 skipped) against
   the Linux pixel baselines; `tdd-evidence` passed with its note that a person
-  reviews the named exception. CI on the later commits is recorded when it
-  has run.
+  reviews the named exception.
+- **CI on `422e585`** (run 50274356012, Linux), the last commit that changes
+  code or tests: `checks` passed, with 938 unit tests and 310
+  end-to-end tests (306 passed, 4 skipped); `tdd-evidence` passed with
+  the same note. The run on `8eb8f6e` was cancelled when the next commit was
+  pushed. The commit after `422e585` changes only this page.
 - **After the merge of `main` (`d8c19e2`)**, on macOS: all unit tests pass and
   the end-to-end suite passes, with the counts of the last column.
 - **`npm audit signatures`:** 298 packages have verified registry signatures
@@ -505,7 +510,7 @@ Measured on macOS on 2026-12-18. The CI results are below the table.
 **What the preview does show** (read through the Vercel MCP, 2026-12-18): the
 preview of commit `3137c55` answers `/api/health` with `ok: true`, region
 `fra1`, `db: ok` and `auth: ready`. The Content-Security-Policy header is
-unchanged.
+unchanged. The preview of `422e585` answers the same.
 
 A check on the preview would need a write that only the owner can allow: the
 preview's origin added to production's trusted origins, and removed again
