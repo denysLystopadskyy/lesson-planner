@@ -145,6 +145,21 @@ through the app's loaders.
   Batch 6.3's upload must normalise such values or report them in the move
   dialog. It must never send them and fail halfway (review focus item 4).
 
+## Built in batch 8.3 (2026-12-18) — tables that nothing uses yet
+
+The tables `planners`, `groups`, `group_months`, `lessons` and `row_history`
+exist on production, empty. Nothing in production reads or writes them until
+batch 8.6: the deployed entry has no planner route. **This section changes
+nothing above it.** The `data` document stays the store of her groups and
+dates, and "no group ids" and "one row per key" stay true until 8.6.
+
+The conversion between the document and the rows is `shared/planner/convert.ts`.
+A document the tables cannot hold is refused with a reason, never changed:
+the reasons are listed on the
+[8.3 page](../../docs/plan/p8-03-tables-and-conversion.md#the-conversion--sharedplannerconvertts).
+A group with no `currency` takes the default currency of the settings at the
+move (DEF-003); after the move a change of the default no longer changes it.
+
 ## Built in batch 8.2 (2026-12-18) — limits on the values of a body
 
 The shapes do not change. A body now also may not **add** a value that breaks

@@ -497,6 +497,14 @@ How the tests are built and run. Each rule names the batch that decided it.
     `app/` and pins `pool: "forks"`, so that `message.test.ts` can change the
     process time zone. One shared config would have to repeat that setting,
     and a repeated setting can get out of step with its reason.
+- **Property-based tests use [fast-check](https://fast-check.dev/)** (batch
+  8.3, a devDependency pinned at `4.11.1`). The round trip of the planner
+  conversion runs on random planners with a fixed seed, so a run is the same
+  on every machine, and a failure is shrunk to the smallest planner that
+  breaks. `@faker-js/faker` stays for the browser tests: it makes values, but
+  it has no property runner and no shrinking. The 5.x line was two days old;
+  move to it in a later batch. The generator is `api/planner-arbitraries.ts`,
+  which `.vercelignore` keeps off the deployment.
 - **Spec files are named after user scenarios**, and specs carry Given / When /
   Then comments ([§1.5](#15-how-we-develop-tdd-and-bdd)).
 

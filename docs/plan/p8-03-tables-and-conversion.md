@@ -260,51 +260,72 @@ Levels: CT is component testing (a pure module), CIT is component integration
 testing (the Hono app with PGlite). All tests are functional and black-box
 unless the row says otherwise.
 
-| ID  | Test condition                                                                              | Test level | Test type             | Technique                                         | Coverage items                                                                                                                                                                                                                       | File                                                      |
-| --- | ------------------------------------------------------------------------------------------- | ---------- | --------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
-| C1  | The round trip gives the same document for every stored fixture                             | CT         | functional            | metamorphic testing                               | 3: `empty`, `legacy` (after `withCurrencies`), `realistic`                                                                                                                                                                           | `api/planner-convert.test.ts`                             |
-| C2  | The round trip holds on random planners                                                     | CT, CIT    | functional            | metamorphic testing with random testing           | 3 MRs on 200 planners (seed fixed): MR1 `toDocument(fromDocument(x))` equals `x`; MR2 another `newId` gives the same document; MR3 shuffled dates give the same document. On PGlite: MR1 through `open`, 10 planners                 | `api/planner-convert.test.ts`, `api/planner-open.test.ts` |
-| C3  | Money is exact                                                                              | CT         | functional            | 3-value BVA                                       | 7 prices: 0, 0.01, 19.99, 999,999.99, 1,000,000 accepted and kept; -0.01 and 1,000,000.01 refused (C4)                                                                                                                               | `api/planner-convert.test.ts`                             |
-| C4  | A document the tables cannot hold is refused with a reason                                  | CT         | functional            | equivalence partitioning                          | 11 partitions: the valid one, and refusals 1 to 10                                                                                                                                                                                   | `api/planner-convert.test.ts`                             |
-| C5  | The comparison counts what matters and only that                                            | CT         | functional            | decision table testing                            | 9 rules: date order, absent `monthlyOverrides` (no difference); a lost date, a price off by 0.01, a month without its price, an extra month row, group order, a currency, a name (a difference)                                      | `api/planner-convert.test.ts`                             |
-| C6  | Every `check` constraint holds its limit                                                    | CIT        | functional            | 3-value BVA and equivalence partitioning          | price 3 × 2 ends; participants and minutes 3 × 2 ends; currency 3; month, start time and usual times 4; status 2; `still_paid` 2; `moved_to` 3; the closed and earned decision table 4; one active lesson per day 3; `row_history` 2 | `api/planner-schema.test.ts`                              |
-| C7  | The database checks every link (DM-8, DM-10)                                                | CIT        | functional            | equivalence partitioning                          | 6: a month price, a lesson and `moved_to` to the user's own row (accepted) and to another user's row (refused); deleting a group with a lesson, and with a month price, is refused                                                   | `api/planner-schema.test.ts`                              |
-| C8  | The migration only adds                                                                     | CIT        | functional            | equivalence partitioning: old tables / new tables | 2: the columns, constraints and indexes of `documents` and `document_versions`, and one row of each, are the same before and after `0001`                                                                                            | `api/planner-schema.test.ts`                              |
-| C9  | `open` moves the old document once and then only reads                                      | CIT        | functional            | state transition testing                          | 4 transitions: no planner → moved (with a `data` document); no planner → moved (no document, empty planner); moved → moved (no second move, later documents ignored); locked → `503`                                                 | `api/planner-open.test.ts`                                |
-| C10 | `open` checks the caller and the body                                                       | CIT        | functional            | equivalence partitioning                          | 9: no token, a user who is not allowlisted, not JSON, no time zone, an unknown time zone, an offset, a bad `confirmFrom`; `confirmFrom` saved when none; kept when one exists                                                        | `api/planner-open.test.ts`                                |
-| C11 | Two `open` calls at the same time move once                                                 | CIT        | functional            | error guessing                                    | 1: two calls in parallel give one planner, one set of groups and lessons, and two equal answers. On PGlite this proves "the second call moves nothing", not the row lock (see Existing solutions)                                    | `api/planner-open.test.ts`                                |
-| C12 | A failed comparison leaves no row                                                           | CIT        | functional            | fault injection                                   | 3 faults put into the conversion: a lost date, a price off by one minor unit, a month without its price. Each gives `422` and no row in any of the four tables, `planners` included                                                  | `api/planner-open-faults.test.ts`                         |
-| C13 | A refused document leaves no row and the documents unchanged                                | CIT        | functional            | equivalence partitioning                          | 2: a refusal from `refusalsOf`, and a body that fails `validateDocument`                                                                                                                                                             | `api/planner-open.test.ts`                                |
-| C14 | Every column the planner reads gives the same value through `pg` and through PGlite (DM-17) | CIT        | functional, white-box | equivalence partitioning on column types          | every column of the four reads (planner, groups, month prices, lessons) with every field filled; each type id is one that `pg` returns as text, number or boolean                                                                    | `api/planner-open.test.ts`                                |
-| C15 | Every query on the new tables is scoped to the caller                                       | static     | white-box             | checklist-based testing                           | every `sql` template on the seven tables; the pinned count of 9 rises to the new number, which Results records                                                                                                                       | `api/documents-scope.test.ts`                             |
-| C16 | The deployed entry answers `404` for `/api/planner/open`                                    | CIT        | functional            | equivalence partitioning                          | 2: with no token and with a token header. Characterization test: it passes before the code; its seeded fault is a build with `planner: true`                                                                                         | `api/deployed-entry.test.ts`                              |
-| C17 | The documents API answers exactly as before                                                 | CIT        | functional            | regression testing                                | `api/documents.test.ts`, `api/validation-parity.test.ts` and `api/limit-count.test.ts` unchanged and passing                                                                                                                         | existing files                                            |
+| ID  | Test condition                                                                              | Test level | Test type             | Technique                                         | Coverage items                                                                                                                                                                                                                                                                                                                              | File                                                      |
+| --- | ------------------------------------------------------------------------------------------- | ---------- | --------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| C1  | The round trip gives the same document for every stored fixture                             | CT         | functional            | metamorphic testing                               | 3: `empty`, `legacy` (after `withCurrencies`), `realistic`                                                                                                                                                                                                                                                                                  | `api/planner-convert.test.ts`                             |
+| C2  | The round trip holds on random planners                                                     | CT, CIT    | functional            | metamorphic testing with random testing           | 3 MRs on 200 planners (seed fixed): MR1 `toDocument(fromDocument(x))` equals `x`; MR2 another `newId` gives the same document; MR3 shuffled dates give the same document. On PGlite: MR1 through `open`, 10 planners                                                                                                                        | `api/planner-convert.test.ts`, `api/planner-open.test.ts` |
+| C3  | Money is exact                                                                              | CT         | functional            | 3-value BVA                                       | 7 prices: 0, 0.01, 19.99, 999,999.99, 1,000,000 accepted and kept; -0.01 and 1,000,000.01 refused (C4)                                                                                                                                                                                                                                      | `api/planner-convert.test.ts`                             |
+| C4  | A document the tables cannot hold is refused with a reason                                  | CT         | functional            | equivalence partitioning                          | 11 partitions: the valid one, and refusals 1 to 10                                                                                                                                                                                                                                                                                          | `api/planner-convert.test.ts`                             |
+| C5  | The comparison counts what matters and only that                                            | CT         | functional            | decision table testing                            | 9 rules: date order, absent `monthlyOverrides` (no difference); a lost date, a price off by 0.01, a month without its price, an extra month row, group order, a currency, a name (a difference)                                                                                                                                             | `api/planner-convert.test.ts`                             |
+| C6  | Every `check` constraint holds its limit                                                    | CIT        | functional            | 3-value BVA and equivalence partitioning          | 68 test cases: `groups` 27 (price 6, participants 7, minutes 4, position 1, currency 3, name 1, usual times 5), `group_months` 6, `lessons` 28 (minutes, start time, month, status, time zone, `still_paid`, `moved_to`, the closed and earned decision table, the earned limits, one active lesson per day), `planners` 4, `row_history` 3 | `api/planner-schema.test.ts`                              |
+| C7  | The database checks every link (DM-8, DM-10)                                                | CIT        | functional            | equivalence partitioning                          | 8: a month price, a lesson and `moved_to` to the user's own rows (3, accepted) and to another user's rows (3, refused); deleting a group with a lesson, and with a month price (2, refused)                                                                                                                                                 | `api/planner-schema.test.ts`                              |
+| C8  | The migration only adds                                                                     | CIT        | functional            | equivalence partitioning: old tables / new tables | 2: the columns, constraints and indexes of `documents` and `document_versions`, and one row of each, are the same before and after `0001`                                                                                                                                                                                                   | `api/planner-schema.test.ts`                              |
+| C9  | `open` moves the old document once and then only reads                                      | CIT        | functional            | state transition testing                          | 4 transitions: no planner → moved (with a `data` document); no planner → moved (no document, empty planner); moved → moved (no second move, later documents ignored); locked → `503`                                                                                                                                                        | `api/planner-open.test.ts`                                |
+| C10 | `open` checks the caller and the body                                                       | CIT        | functional            | equivalence partitioning                          | 9: no token, a user who is not allowlisted, not JSON, no time zone, an unknown time zone, an offset, a bad `confirmFrom`; `confirmFrom` saved when none; kept when one exists                                                                                                                                                               | `api/planner-open.test.ts`                                |
+| C11 | Two `open` calls at the same time move once                                                 | CIT        | functional            | error guessing                                    | 1: two calls in parallel give one planner, one set of groups and lessons, and two equal answers. On PGlite this proves "the second call moves nothing", not the row lock (see Existing solutions)                                                                                                                                           | `api/planner-open.test.ts`                                |
+| C12 | A failed comparison leaves no row                                                           | CIT        | functional            | fault injection                                   | 3 faults put into the conversion through `vi.mock`: a lost date, a price off by one minor unit, a month without its price. Each gives `422` and no row in any of the four tables, `planners` included                                                                                                                                       | `api/planner-open.test.ts`                                |
+| C13 | A refused document leaves no row and the documents unchanged                                | CIT        | functional            | equivalence partitioning                          | 2: a refusal from `refusalsOf`, and a body that fails `validateDocument`                                                                                                                                                                                                                                                                    | `api/planner-open.test.ts`                                |
+| C14 | Every column the planner reads gives the same value through `pg` and through PGlite (DM-17) | CIT        | functional, white-box | equivalence partitioning on column types          | every column of the four reads (planner, groups, month prices, lessons) with every field filled; each type id is one that `pg` returns as text, number or boolean                                                                                                                                                                           | `api/planner-open.test.ts`                                |
+| C15 | Every query on the new tables is scoped to the caller                                       | static     | white-box             | checklist-based testing                           | 22 `sql` templates on the seven tables: 9 of the documents, 13 of the planner (the pinned count was 9)                                                                                                                                                                                                                                      | `api/documents-scope.test.ts`                             |
+| C16 | The deployed entry answers `404` for `/api/planner/open`                                    | CIT        | functional            | equivalence partitioning                          | 2: with no token and with a token header. Characterization test: it passes before the code; its seeded fault is a build with `planner: true`                                                                                                                                                                                                | `api/deployed-entry.test.ts`                              |
+| C17 | The documents API answers exactly as before                                                 | CIT        | functional            | regression testing                                | `api/documents.test.ts`, `api/validation-parity.test.ts` and `api/limit-count.test.ts` unchanged and passing                                                                                                                                                                                                                                | existing files                                            |
+| C18 | The old document holds what it can: planned and completed lessons                           | CT         | functional            | equivalence partitioning                          | 5 statuses: planned and completed are kept; cancelled, postponed and moved are left out                                                                                                                                                                                                                                                     | `api/planner-convert.test.ts`                             |
 
-Coverage items in total: 3 + 4 + 7 + 11 + 9 + 31 + 6 + 2 + 4 + 9 + 1 + 3 + 2 + 1 + 1 + 2 + 3 = 99.
+Coverage items in total: 3 + 4 + 7 + 11 + 9 + 68 + 8 + 2 + 4 + 9 + 1 + 3 + 2 + 1 + 22 + 2 + 3 + 5 = 164.
+
+C18 was added while writing the tests: `toDocument` must say what it does with the statuses the old document cannot hold. The C6 and C7 counts were corrected to the test cases written. C12 is in `planner-open.test.ts`, not in a file of its own, because `vi.mock` passes the real module through unless a test names a fault.
 
 ## Tasks
 
-- [ ] Commit this page and the hub row first.
-- [ ] Red: stub `shared/planner/convert.ts` and `createApp`; write C1 to C15
-      (C16 in a `Test:` commit); add `fast-check` with its lockfile. Run each
-      Red command and record the failure.
-- [ ] Green: `shared/planner/types.ts`, `convert.ts`, the schema and
-      `npm run db:generate`, the route, `npm run build:api`.
-- [ ] Read the generated SQL by eye: each `check`, the composite foreign keys,
-      the partial index, no placeholder.
-- [ ] Run the full local checks (not the end-to-end suite).
-- [ ] Owner's yes: test the migration on a Neon branch of production
-      (`prepare_database_migration`), then apply it (`complete_database_migration`).
-      Count the rows and read the schema of the old tables before and after.
-- [ ] Close batch 8.2 in the records (a subagent; read its edits).
+- [x] Commit this page and the hub row first (`f72814a`).
+- [x] `Test:` C16 on the built entry (`30a7736`).
+- [x] Red: stub `shared/planner/convert.ts`, the planner reads and
+      `createApp`; write C1 to C15 and C18; add `fast-check` with its lockfile
+      (`e02b0db`). Each Red command failed for its stated reason.
+- [x] Green: `shared/planner/types.ts`, `convert.ts`, the schema and
+      `npm run db:generate`, the route, `npm run build:api` (`b52e384`).
+- [x] Read the generated SQL by eye.
+- [x] Run the full local checks (not the end-to-end suite).
+- [x] Fault seeding: 15 faults, 14 caught (see the table).
+- [x] Owner's yes: test the migration on a Neon branch of production.
+- [ ] Owner's yes: apply it to production (`complete_database_migration`),
+      then compare the old tables' schema and row counts with "before".
+- [x] Close batch 8.2 in the records (a subagent; its edits read, `5ea8d00`).
 - [ ] Open the pull request with `Closes #121`; read CI on the final head.
 
 ## TDD log
 
-| Step  | Commit | Command | Result |
-| ----- | ------ | ------- | ------ |
-| Red   |        |         |        |
-| Green |        |         |        |
+C16 is a characterization test (testing.md §1.5): it passes before the code,
+so it is in the `Test:` commit `30a7736` and has no Red row. Its seeded fault
+is row 15 of the fault seeding table.
+
+| Step  | Commit    | Command                                      | Result                                               |
+| ----- | --------- | -------------------------------------------- | ---------------------------------------------------- |
+| Red   | `e02b0db` | `npx vitest run api/planner-convert.test.ts` | fails with: `Error: not implemented`                 |
+| Red   | `e02b0db` | `npx vitest run api/planner-schema.test.ts`  | fails with: `to have a length of 2 but got 1`        |
+| Red   | `e02b0db` | `npx vitest run api/planner-open.test.ts`    | fails with: `AssertionError: expected 404 to be 200` |
+| Red   | `e02b0db` | `npx vitest run api/documents-scope.test.ts` | fails with: `to have a length of 22 but got 9`       |
+| Green | `b52e384` | `npm run test:unit`                          | passes: 39 files, 1066 tests                         |
+
+- At the Red commit the C6 and C7 rows also failed, each on
+  `relation "groups" does not exist` (or the table it inserts into). The Red
+  row of `planner-schema` names C8's message instead, because it fails the
+  same way however `@lesson-planner/db` is resolved.
+- The Green commit also changes three test files without changing what they
+  test: the test ids lose a 12-digit run that `npm run check:pii` refuses
+  (`a00000000001` instead of `000000000001`), and lint asked for three
+  rewrites (no unused destructured names, no `delete` of a computed key, a
+  typed `pg` parser).
 
 ## Acceptance criteria
 
@@ -322,7 +343,7 @@ Coverage items in total: 3 + 4 + 7 + 11 + 9 + 31 + 6 + 2 + 4 + 9 + 1 + 3 + 2 + 1
 
 - [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 in CI.
-- [ ] Coverage: covered coverage items ÷ identified coverage items = _N_ / 99.
+- [x] Coverage: covered coverage items ÷ identified coverage items = 164 / 164.
 - [ ] The TDD log is complete, with the fault seeding table.
 - [ ] The migration is applied to production with the owner's yes, and the new
       tables exist there; the old tables have the same schema and row counts
@@ -343,11 +364,53 @@ Coverage items in total: 3 + 4 + 7 + 11 + 9 + 31 + 6 + 2 + 4 + 9 + 1 + 3 + 2 + 1
 
 ## Fault seeding
 
-| Defect put in on purpose | Result |
-| ------------------------ | ------ |
-|                          |        |
+Each defect was put into the code by a script, the named file ran, and the
+code was restored (2026-12-18, at `b52e384`).
+
+| #   | Defect put in on purpose                                          | Result                                                                                                                                                                      |
+| --- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | A price rounded down, not to the nearest (`Math.floor`)           | caught: 2 of 40 fail in `planner-convert` (C2 MR1, C3 19.99)                                                                                                                |
+| 2   | A lost date: `toDocument` drops a group's first date              | caught: 4 fail (C1 legacy and realistic, C2 MR1, C18)                                                                                                                       |
+| 3   | A month price off by one minor unit in `fromDocument`             | caught: 8 fail (C1, C2, C3)                                                                                                                                                 |
+| 4   | A month without its price: `toDocument` drops the first month row | caught: 2 fail (C1 realistic, C2 MR1)                                                                                                                                       |
+| 5   | Refusal 6 (a date in the row of another month) not checked        | caught: 1 fails (C4 refusal 6)                                                                                                                                              |
+| 6   | The comparison ignores dates                                      | caught: 1 fails (C5 "a lost date")                                                                                                                                          |
+| 7   | `open` moves every time (no `moved_at` check)                     | caught: 2 of 20 fail in `planner-open` (C9 moved → moved, C11)                                                                                                              |
+| 8   | No `on conflict do nothing` on the `planners` insert              | caught: 4 fail (C9 twice, C10 `confirmFrom`, C11)                                                                                                                           |
+| 9   | No `for update` (the row lock)                                    | **not caught**: 20 of 20 pass. PGlite runs one transaction at a time, so no test on it can show the lock. Postgres documents the behaviour; the code follows `saveDocument` |
+| 10  | The move skips the comparison                                     | caught: 3 fail (C12, each fault)                                                                                                                                            |
+| 11  | `local_date` read without `::text` (DM-17)                        | caught: 1 fails (C14)                                                                                                                                                       |
+| 12  | The month price read without `user_id = ${userId}`                | caught: 1 of 27 fails in `documents-scope` (C15)                                                                                                                            |
+| 13  | The price check left out of the migration                         | caught: 2 of 72 fail in `planner-schema` (C6, the two prices above the limit)                                                                                               |
+| 14  | A link without `user_id`: `lessons.group_id` to `groups.id` alone | caught: 1 fails (C7, a lesson in another user's group)                                                                                                                      |
+| 15  | The deployed entry built with `planner: true` (C16's fault)       | caught: 2 of 15 fail in `deployed-entry` (C16, both)                                                                                                                        |
 
 ## Results
+
+- **Local, at `b52e384`:** `test:unit` 39 files, 1066 tests passed. The three
+  typechecks, `lint`, `format:check` and `check:pii` exit 0. The end-to-end
+  suite is not run locally (port 4173 is shared); CI runs it.
+- **Generated SQL, read by eye:** five `create table`, three foreign keys that
+  each carry `user_id`, four indexes and the partial unique index, every
+  `check` with its name, no placeholder. It changes no existing table.
+- **Production, read only, counts only, 2026-12-18 before the migration:** no
+  group without a currency, no field the tables do not hold (group or month
+  row), no date in the row of another month, no row date missing from
+  `dates`, no date missing from its month row, no blank name: every count 0.
+  With the release-day count of 8.2 (prices, currencies, repeated dates, dates
+  that do not exist: all 0), no reason of `refusalsOf` applies to her data
+  today. Batch 8.6 counts again on the day of the move.
+- **Production before, read only:** `documents` 3 rows, `document_versions` 4
+  rows; public tables `document_versions`, `documents`; the md5 of the old
+  tables' columns `1108ec56…`, constraints `6f5f2a2f…`, indexes `71a7347f…`.
+- **Neon test branch** (owner's yes in chat, 2026-12-18: "Yes, test on a
+  branch"): `prepare_database_migration` made `br-orange-cherry-b19nqjcs`
+  (`mcp-migration-2026-12-18T18-31-09`) from `production` and applied the 12
+  statements, migration id `fdb8686e-ed3d-48c7-bf20-fc779e77878f`. There:
+  `documents` 3 and `document_versions` 4 rows, the same three md5 values;
+  seven public tables; 69 constraints and 9 indexes on the new tables; no
+  row in them. Postgres 18.7 evaluates the usual-times and currency checks as
+  PGlite does (`24:00` found, `23:59` not; `uah` refused).
 
 ## Merge order and dependencies
 

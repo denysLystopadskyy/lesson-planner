@@ -123,6 +123,9 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
   `PUT /api/documents/:key` and `DELETE /api/documents`. Every documents
   request checks the Neon Auth token and the allowlist, and every query
   carries `WHERE user_id = …` (`api/documents-scope.test.ts`).
+  `POST /api/planner/open` (batch 8.3) exists only in
+  `createApp({ planner: true })`; the deployed app is built with `false`, so
+  production answers `404` until batch 8.6.
 - `shared/` — code the app and the server both use (batch 7.4).
 - `api/` — the Vercel function `[...all].js`, **generated** by
   `npm run build:api` from `server/` and `shared/` and committed. Never edit
@@ -132,7 +135,8 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
   stale. `api/` also holds the API tests. `api/tsconfig.json` must stay
   inside `api/`, because ESLint's `projectService` finds a file's project by
   walking up from the file. Details: [backend.md](.claude/context/backend.md).
-- `db/` — the Drizzle schema (`documents` and `document_versions`),
+- `db/` — the Drizzle schema (`documents` and `document_versions`, and since
+  batch 8.3 the planner tables, not used in production yet),
   migrations, runbooks and the PGlite helper. Only the unit tests and `scripts/local-api.mjs` import it.
 - `e2e/` — the Playwright suite: `ui/` holds fixtures, page objects and the
   Screenplay layer; `features/` holds the specs.
