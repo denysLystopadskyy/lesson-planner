@@ -9,10 +9,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * `auth-client.test.ts` replaces the library with a mock instead, and so it
  * passes with any library behind it.
  *
- * **This file names no package on purpose.** It was written before the
- * library was swapped for its renamed successor, and the same tests ran
- * unchanged after the swap. They are tests for existing behaviour: each one
- * was shown to fail for a seeded fault, recorded on the batch page.
+ * **This file names no package on purpose.** Sixteen of its tests were written
+ * before the library was swapped for its renamed successor, and they ran
+ * unchanged after the swap. The test about `credentials` was added after it;
+ * the old library was checked for the same behaviour outside the suite. All
+ * are tests for existing behaviour: each one was shown to fail for a seeded
+ * fault, recorded on the batch page.
  *
  * **Each test starts with an empty session cache.** The library keeps the
  * cache in a module variable. `app/vite.config.ts` inlines the package, so
@@ -26,6 +28,7 @@ interface Sent {
   method: string;
   path: string;
   headers: Headers;
+  credentials: RequestCredentials;
 }
 
 let sent: Sent[] = [];
@@ -95,6 +98,7 @@ beforeEach(() => {
       method: request.method,
       path: new URL(request.url).pathname,
       headers: request.headers,
+      credentials: request.credentials,
     };
     sent.push(record);
     return Promise.resolve().then(() => answer(record));
@@ -166,6 +170,35 @@ describe("getAccessToken: which requests a read makes — error guessing", () =>
 
     expect(sent).toHaveLength(1);
     expect(sent[0]?.headers.has("x-force-fetch")).toBe(false);
+  });
+
+  it("sends every request with credentials, so the session cookie goes along", async () => {
+    // The session is a cookie on the auth server's origin, which is not the
+    // app's origin. A request to another origin carries cookies only with
+    // `credentials: "include"`. Without it the server sees no session and
+    // answers "nobody is signed in" — on production only, because the
+    // end-to-end suite stubs that answer. Neon's JWT guide asks for this
+    // setting; the library sets it by default (batch 7.3).
+    answer = ({ path }) =>
+      path.endsWith("/sign-out")
+        ? json({ success: true })
+        : json(session("token-of-the-body"));
+    const { getAccessToken, signOut } = await loadClient();
+
+    await getAccessToken();
+    await getAccessToken({ fresh: true });
+    await signOut();
+
+    expect(sent.map(line)).toEqual([
+      "GET /neondb/auth/get-session",
+      "GET /neondb/auth/get-session",
+      "POST /neondb/auth/sign-out",
+    ]);
+    expect(sent.map(({ credentials }) => credentials)).toEqual([
+      "include",
+      "include",
+      "include",
+    ]);
   });
 });
 
