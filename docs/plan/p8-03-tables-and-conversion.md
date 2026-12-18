@@ -357,7 +357,7 @@ is row 15 of the fault seeding table.
 - [x] The migration is applied to production with the owner's yes, and the new
       tables exist there; the old tables have the same schema and row counts
       before and after.
-- [ ] Every new anomaly has a DEF row or an explanation on this page.
+- [x] Every new anomaly has a DEF row or an explanation on this page.
 - [ ] Counts: `test:unit` _N_, `test:e2e` _N_.
 
 ## Confirmation and regression testing
@@ -461,11 +461,28 @@ changes in the round trip or breaks a check.
 | 1   | `groups_usual_times_check` accepted `{"1":["17:00"]}`: the jsonpath ran in lax mode, which unwraps arrays | medium | Fixed before production: `strict`, `0001` generated again, C6 gets two array cases (`89b6a59`, `d4acd84`)                                                                                                                         |
 | 2   | `backend.md` and `storage-data-contract.md` said the tables were on production before they were           | medium | Reworded to what is true; they change again only after the production step                                                                                                                                                        |
 | 3   | `groups_name_check` (`btrim`) strips spaces only, so a tab-only name passes the database                  | low    | Kept. The JS checks (`validateDocument`, `refusalsOf`) refuse it first. A stricter check could refuse a name the JS accepts (U+0085 is not trimmed by JS) and turn the move into an error. Every write path must run the JS check |
-| 4   | `moved_to` is not tied to the same group and is not unique                                                | low    | For batch 8.4 or 8.8: both can be added by an add-only migration                                                                                                                                                                  |
+| 4   | `moved_to` is not tied to the same group and is not unique                                                | low    | [DEF-046](def-registry.md), for batch 8.4 or 8.8: both rules can be added by an add-only migration                                                                                                                                |
 | 5   | The scope checklist missed a quoted `sql.raw` and a comma join                                            | low    | Fixed in `c692785`; fault seeding rows 16 and 17                                                                                                                                                                                  |
-| 6   | `open` reads the `data` document without a lock, so a document save during the move could be left behind  | low    | For batch 8.6: the old routes answer `410` from the move on, which closes the window; or add `for share`                                                                                                                          |
-| 7   | `timeZone` is stored as sent (`europe/warsaw` passes `Intl`); an unusual browser zone would be a `400`    | low    | For batch 8.5 and 8.6: send a canonical name (`Intl.DateTimeFormat().resolvedOptions().timeZone`)                                                                                                                                 |
+| 6   | `open` reads the `data` document without a lock, so a document save during the move could be left behind  | low    | [DEF-047](def-registry.md), for batch 8.6, which needs both remedies (see below)                                                                                                                                                  |
+| 7   | `timeZone` is stored as sent (`europe/warsaw` passes `Intl`); an unusual browser zone would be a `400`    | low    | [DEF-048](def-registry.md), for batch 8.5 or 8.6: send a canonical name (`Intl.DateTimeFormat().resolvedOptions().timeZone`)                                                                                                      |
 | 8   | A database refusal inside the move was a `500`                                                            | low    | Fixed: a `422` that names the rule, C19 (`89b6a59`, `d4acd84`)                                                                                                                                                                    |
+
+**Finding 6, checked against `saveDocument`** (`server/documents/store.ts`,
+read on 2026-12-18; not run, because PGlite cannot run two transactions at
+once). Neither a `410` nor a lock on the read is enough alone.
+
+- A save that is in flight when `open` reads holds `for update` on the `data`
+  row. `open` reads without a lock, so it gets the old body. With `for share`,
+  `open` waits for the save and then reads the new body.
+- A save that starts after `open` holds that lock waits, and then writes after
+  the move. The row did not change, so its `baseUpdatedAt` still matches. It
+  must check `planners.moved_at` inside its transaction, after it has its row
+  lock, with a plain `select` (a lock on `planners` there could deadlock with
+  `open`, which takes the two rows in the other order). A `410` decided before
+  the transaction is too early.
+- An account with no `data` row has nothing for `open` to lock, so a first
+  save could still slip through. Batch 8.6 should cover that case too. It is
+  not the teacher's case: she has a `data` document.
 
 ## Merge order and dependencies
 
