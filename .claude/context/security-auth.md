@@ -20,8 +20,8 @@ history, and never copy them into any file, commit message, ticket, or chat.
 ### Tests must not render the real template
 
 **Any spec that opens the payment template, or renders a message generated from
-it, must seed its own template** through the `template` option of
-`plannerState`. The reason has changed but the rule has not: the shipped default
+it, must seed its own template** through the `template` field of
+`serverState`, which fills the account. The reason has changed but the rule has not: the shipped default
 is now the neutral one in `app/src/message.ts`, so an unseeded spec renders
 placeholders rather than real values — and a spec that asserts a message must
 say which template produced it, or it is asserting a default that batch 3.5 may

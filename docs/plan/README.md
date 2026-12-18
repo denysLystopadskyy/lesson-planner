@@ -100,6 +100,11 @@ record that holds the detail.
 - **Lesson tracking, from batch 8.1:** [#139](https://github.com/denysLystopadskyy/lesson-planner/issues/139) (fix DEF-036 to DEF-039),
   [#140](https://github.com/denysLystopadskyy/lesson-planner/issues/140) (DEF-040, the intermittent test),
   [#141](https://github.com/denysLystopadskyy/lesson-planner/issues/141) (the owner shows the week page to the teacher).
+- **From batch 8.3** ([page](p8-03-tables-and-conversion.md)): DEF-046 (`moved_to` is not tied to one group;
+  for 8.4 or 8.8), DEF-047 (`open` reads without a lock; for 8.6), DEF-048 (`timeZone` is stored as sent;
+  for 8.5 or 8.6). Batch 8.6 must also name the default-currency change of legacy groups to the owner
+  before the move (DEF-003), and cover an account with no `data` row. Not verified: the row lock with two
+  parallel connections, and a signed-in load on production after #151. Risks R10 and R2 are not rated.
 - **Housekeeping and friends:** [#116](https://github.com/denysLystopadskyy/lesson-planner/issues/116) (old branches and preview
   databases; the preview branches of #116 itself were deleted on 2026-12-18),
   [#144](https://github.com/denysLystopadskyy/lesson-planner/issues/144) (delete the Neon preview branch when a pull request closes),
@@ -201,10 +206,11 @@ in the full hub at `39106ad`.
 | [DEF-040](def-040-wait-for-the-save.md)                           | Specs wait for the save they made                                                         | Merged 2026-12-18, #146         |
 | [7.4](p7-04-server-in-several-files.md)                           | The server code lives in several files, and one built file deploys                        | Merged 2026-12-18, #149         |
 | [7.5](p7-05-signed-out-planner-goes.md)                           | The signed-out planner goes, and local runs get a test sign-in                            | Merged 2026-12-18, #148         |
-| 7.6 – 7.7                                                         | Ground work: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md)           | Planned                         |
+| [7.6](p7-06-tests-start-signed-in.md)                             | Browser tests start signed in and can choose a time zone                                  | In review, #152                 |
+| 7.7                                                               | Backups that reach back at least one day                                                  | Planned                         |
 | [8.1](p8-01-week-schedule.md)                                     | The week schedule, read only                                                              | Merged 2026-12-18, #134         |
 | [8.2](p8-02-limits-for-stored-values.md)                          | Limits for prices, currencies and repeated dates                                          | Merged 2026-12-18, #150         |
-| [8.3](p8-03-tables-and-conversion.md)                             | Tables for groups and lessons, the conversion, and `open`                                 | In progress, #121               |
+| [8.3](p8-03-tables-and-conversion.md)                             | Tables for groups and lessons, the conversion, and `open`                                 | Merged 2026-12-18, #151         |
 | [8.4](p8-04-saving-routes.md)                                     | The server saves changes, replaces and deletes the planner                                | In progress, #122               |
 | 8.5 – 8.10                                                        | Lessons and week view: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned                         |
 

@@ -56,7 +56,6 @@ const SEEDED_MONTH = "2030-03";
 const SEEDED_DATES = ["2030-03-04", "2030-03-11"];
 
 const contractTest = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [
       buildGroup({
@@ -229,7 +228,7 @@ contractTest(
  * decision of 2026-11-15). A browser with nothing stored is how that state is
  * reached.
  */
-const emptyBrowser = configureTest();
+const emptyBrowser = configureTest({ signedIn: false });
 
 emptyBrowser(
   `${ADDED_TESTIDS[0]} marks the sign-in screen`,
@@ -243,7 +242,6 @@ emptyBrowser(
  * 15 June 2026, so a lesson on that day is in the week on show.
  */
 const weekSection = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [buildGroup({ name: "Week Group", dates: ["2026-06-15"] })],
   }),

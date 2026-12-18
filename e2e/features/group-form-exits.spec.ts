@@ -60,7 +60,7 @@ const expectNameKept = async (
   ]);
 };
 
-const saveExit = configureTest({ signedIn: true, serverState: fixture() });
+const saveExit = configureTest({ serverState: fixture() });
 
 saveExit.describe("Leaving the group form — decision table", () => {
   saveExit(
@@ -84,7 +84,6 @@ saveExit.describe("Leaving the group form — decision table", () => {
 });
 
 const cancelNameExit = configureTest({
-  signedIn: true,
   serverState: fixture(),
 });
 
@@ -107,7 +106,7 @@ cancelNameExit.describe("Leaving the group form — decision table", () => {
   );
 });
 
-const escapeExit = configureTest({ signedIn: true, serverState: fixture() });
+const escapeExit = configureTest({ serverState: fixture() });
 
 escapeExit.describe("Leaving the group form — decision table", () => {
   escapeExit(
@@ -126,7 +125,7 @@ escapeExit.describe("Leaving the group form — decision table", () => {
   );
 });
 
-const overlayExit = configureTest({ signedIn: true, serverState: fixture() });
+const overlayExit = configureTest({ serverState: fixture() });
 
 overlayExit.describe("Leaving the group form — decision table", () => {
   overlayExit(
@@ -147,7 +146,7 @@ overlayExit.describe("Leaving the group form — decision table", () => {
   );
 });
 
-const noChangeExit = configureTest({ signedIn: true, serverState: fixture() });
+const noChangeExit = configureTest({ serverState: fixture() });
 
 noChangeExit.describe("Leaving the group form — decision table", () => {
   noChangeExit(

@@ -126,7 +126,7 @@ const summarise = (
     )
     .join("\n");
 
-const main = configureTest({ signedIn: true, serverState: populated() });
+const main = configureTest({ serverState: populated() });
 
 main.describe("Accessibility", () => {
   main(
@@ -224,10 +224,7 @@ main.describe("Accessibility", () => {
   );
 });
 
-const empty = configureTest({
-  plannerState: plannerState({ groups: [] }),
-  signedIn: true,
-});
+const empty = configureTest();
 
 empty.describe("Accessibility", () => {
   empty(
@@ -250,7 +247,7 @@ empty.describe("Accessibility", () => {
  * teacher cannot complete with a mouse alone if they break — reaching a group,
  * and getting a payment message out.
  */
-const keyboard = configureTest({ signedIn: true, serverState: populated() });
+const keyboard = configureTest({ serverState: populated() });
 
 keyboard.describe("Accessibility", () => {
   keyboard(

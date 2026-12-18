@@ -90,7 +90,7 @@ const lastAsked = (asked: () => string[]): string => asked().at(-1) ?? "";
  * What the file contains.
  * ------------------------------------------------------------------------- */
 
-const contents = configureTest({ signedIn: true, serverState: planner() });
+const contents = configureTest({ serverState: planner() });
 
 contents.describe("Backup file — content contract", () => {
   contents(
@@ -137,7 +137,7 @@ contents.describe("Backup file — content contract", () => {
  * The round trip: export, clear, restore.
  * ------------------------------------------------------------------------- */
 
-const roundTrip = configureTest({ signedIn: true, serverState: planner() });
+const roundTrip = configureTest({ serverState: planner() });
 
 roundTrip.describe("Backup — state transition testing", () => {
   roundTrip(
@@ -207,7 +207,7 @@ roundTrip.describe("Backup — state transition testing", () => {
  * Undoing an import.
  * ------------------------------------------------------------------------- */
 
-const undoable = configureTest({ signedIn: true, serverState: planner() });
+const undoable = configureTest({ serverState: planner() });
 
 undoable.describe("Backup — state transition testing", () => {
   undoable(
@@ -283,7 +283,7 @@ const REFUSED = [
 ];
 
 for (const bad of REFUSED) {
-  const refuses = configureTest({ signedIn: true, serverState: planner() });
+  const refuses = configureTest({ serverState: planner() });
 
   refuses.describe("Backup import — equivalence partitioning", () => {
     refuses(

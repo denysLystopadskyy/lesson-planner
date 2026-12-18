@@ -43,7 +43,7 @@ const pricesByMonth = async (
   );
 };
 
-const bulkScope = configureTest({ signedIn: true, serverState: fixture() });
+const bulkScope = configureTest({ serverState: fixture() });
 
 bulkScope.describe("Bulk price — scope", () => {
   bulkScope(
@@ -82,7 +82,6 @@ bulkScope.describe("Bulk price — scope", () => {
 });
 
 const singleMonthBulk = configureTest({
-  signedIn: true,
   serverState: fixture(),
 });
 
@@ -120,7 +119,6 @@ singleMonthBulk.describe("Bulk price — scope", () => {
  */
 
 const disabledUntilSelection = configureTest({
-  signedIn: true,
   serverState: fixture(),
 });
 
@@ -152,7 +150,6 @@ const BULK_CASES: readonly BulkCase[] = [
 
 for (const bulkCase of BULK_CASES) {
   const bulkBoundary = configureTest({
-    signedIn: true,
     serverState: fixture(),
   });
 
@@ -183,7 +180,6 @@ const REFUSED_BULK: readonly string[] = ["1000000.01", "19.999", "-5"];
 
 for (const typed of REFUSED_BULK) {
   const refusedBulk = configureTest({
-    signedIn: true,
     serverState: fixture(),
   });
 
@@ -209,7 +205,6 @@ for (const typed of REFUSED_BULK) {
 }
 
 const unreadableBulk = configureTest({
-  signedIn: true,
   serverState: fixture(),
 });
 
@@ -231,7 +226,7 @@ unreadableBulk.describe("Bulk price — boundary value analysis", () => {
   );
 });
 
-const emptyBulk = configureTest({ signedIn: true, serverState: fixture() });
+const emptyBulk = configureTest({ serverState: fixture() });
 
 emptyBulk.describe("Bulk price — boundary value analysis", () => {
   emptyBulk(

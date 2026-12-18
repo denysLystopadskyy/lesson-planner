@@ -37,7 +37,7 @@ const noDates = () =>
     ],
   });
 
-const tabStop = configureTest({ signedIn: true, serverState: noDates() });
+const tabStop = configureTest({ serverState: noDates() });
 
 tabStop.describe("Calendar keyboard access — boundary value analysis", () => {
   tabStop("The whole grid is one tab stop", async ({ actor, page }) => {
@@ -60,7 +60,7 @@ tabStop.describe("Calendar keyboard access — boundary value analysis", () => {
   });
 });
 
-const entryFocus = configureTest({ signedIn: true, serverState: noDates() });
+const entryFocus = configureTest({ serverState: noDates() });
 
 entryFocus.describe(
   "Calendar keyboard access — boundary value analysis",
@@ -79,7 +79,7 @@ entryFocus.describe(
   },
 );
 
-const arrows = configureTest({ signedIn: true, serverState: noDates() });
+const arrows = configureTest({ serverState: noDates() });
 
 arrows.describe("Calendar keyboard access — boundary value analysis", () => {
   arrows("Arrows move by a day and by a week", async ({ actor, page }) => {
@@ -98,7 +98,7 @@ arrows.describe("Calendar keyboard access — boundary value analysis", () => {
   });
 });
 
-const edges = configureTest({ signedIn: true, serverState: noDates() });
+const edges = configureTest({ serverState: noDates() });
 
 edges.describe("Calendar keyboard access — boundary value analysis", () => {
   edges("An arrow never leaves the month", async ({ actor, page }) => {
@@ -124,7 +124,7 @@ edges.describe("Calendar keyboard access — boundary value analysis", () => {
   });
 });
 
-const rowEnds = configureTest({ signedIn: true, serverState: noDates() });
+const rowEnds = configureTest({ serverState: noDates() });
 
 rowEnds.describe("Calendar keyboard access — boundary value analysis", () => {
   rowEnds(
@@ -150,7 +150,7 @@ rowEnds.describe("Calendar keyboard access — boundary value analysis", () => {
   );
 });
 
-const paging = configureTest({ signedIn: true, serverState: noDates() });
+const paging = configureTest({ serverState: noDates() });
 
 paging.describe("Calendar keyboard access — boundary value analysis", () => {
   paging(
@@ -186,7 +186,7 @@ paging.describe("Calendar keyboard access — boundary value analysis", () => {
   );
 });
 
-const selecting = configureTest({ signedIn: true, serverState: noDates() });
+const selecting = configureTest({ serverState: noDates() });
 
 selecting.describe("Calendar keyboard access — boundary value analysis", () => {
   selecting(
@@ -219,7 +219,7 @@ selecting.describe("Calendar keyboard access — boundary value analysis", () =>
   );
 });
 
-const headers = configureTest({ signedIn: true, serverState: noDates() });
+const headers = configureTest({ serverState: noDates() });
 
 headers.describe("Calendar keyboard access — boundary value analysis", () => {
   headers(
@@ -253,7 +253,7 @@ headers.describe("Calendar keyboard access — boundary value analysis", () => {
   );
 });
 
-const focusRing = configureTest({ signedIn: true, serverState: noDates() });
+const focusRing = configureTest({ serverState: noDates() });
 
 focusRing.describe("Calendar keyboard access — boundary value analysis", () => {
   focusRing(
@@ -288,7 +288,7 @@ focusRing.describe("Calendar keyboard access — boundary value analysis", () =>
  * The batch's acceptance journey: enter edit mode, select two dates, set a
  * price, Done — every step a key.
  */
-const journey = configureTest({ signedIn: true, serverState: noDates() });
+const journey = configureTest({ serverState: noDates() });
 
 journey.describe(
   "Scheduling with the keyboard alone — state transition testing",

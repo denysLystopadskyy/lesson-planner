@@ -55,7 +55,6 @@ const twoGroups = () =>
   });
 
 const withGroups = configureTest({
-  signedIn: true,
   serverState: twoGroups(),
 });
 
@@ -156,7 +155,7 @@ withGroups.describe(
   },
 );
 
-const noGroup = configureTest({ signedIn: true, serverState: plannerState() });
+const noGroup = configureTest({ serverState: plannerState() });
 
 noGroup.describe(
   "Week section: no group at all — equivalence partitioning",
@@ -277,7 +276,6 @@ withGroups.describe(
 
 const longName = "W".repeat(120);
 const longNameState = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [buildGroup({ name: longName, dates: ["2026-06-16"] })],
   }),

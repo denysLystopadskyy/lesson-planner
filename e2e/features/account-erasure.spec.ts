@@ -66,7 +66,7 @@ const stubDeleteUser = async (
   return log;
 };
 
-const signedIn = configureTest({ signedIn: true, serverState: planner() });
+const signedIn = configureTest({ serverState: planner() });
 
 const empty = {
   data: null,

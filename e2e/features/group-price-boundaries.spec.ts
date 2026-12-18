@@ -1,5 +1,4 @@
 import { configureTest, expect } from "../ui/fixtures/test";
-import { plannerState } from "../ui/support/planner-state";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import {
   serverGroupNames,
@@ -15,11 +14,7 @@ import {
  * pinned -5 and 999999999, which the app accepted until this batch.
  */
 
-const signedInEmpty = () =>
-  configureTest({
-    plannerState: plannerState({ groups: [] }),
-    signedIn: true,
-  });
+const signedInEmpty = () => configureTest();
 
 /** Typed text, and the value the account holds afterwards. */
 const ACCEPTED: readonly (readonly [string, number])[] = [

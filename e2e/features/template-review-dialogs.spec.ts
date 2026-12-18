@@ -43,7 +43,6 @@ const withLessons = () =>
 /* ---------- Dismissing by the backdrop ---------- */
 
 const templateBackdrop = configureTest({
-  signedIn: true,
   serverState: withLessons(),
 });
 
@@ -79,7 +78,6 @@ templateBackdrop.describe(
 );
 
 const reviewBackdrop = configureTest({
-  signedIn: true,
   serverState: withLessons(),
 });
 
@@ -109,7 +107,6 @@ reviewBackdrop.describe(
 /* ---------- Where focus lands ---------- */
 
 const templateFocus = configureTest({
-  signedIn: true,
   serverState: withLessons(),
 });
 
@@ -131,7 +128,6 @@ templateFocus.describe("Dismissing a dialog — equivalence partitioning", () =>
 /* ---------- The copy flow, without a mouse ---------- */
 
 const keyboardCopy = configureTest({
-  signedIn: true,
   serverState: withLessons(),
   clipboard: "working",
 });
@@ -183,7 +179,6 @@ keyboardCopy.describe(
 );
 
 const keyboardTemplate = configureTest({
-  signedIn: true,
   serverState: withLessons(),
 });
 

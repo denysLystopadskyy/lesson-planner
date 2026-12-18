@@ -55,7 +55,6 @@ const messageGroup = buildGroup({
   },
 });
 const generateMessageTest = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [messageGroup],
     template: SEEDED_TEMPLATE,
@@ -127,7 +126,6 @@ const copyGroup = buildGroup({
   },
 });
 const copyMessageTest = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [copyGroup],
     template: SEEDED_TEMPLATE,
@@ -179,7 +177,6 @@ const emptyMonthKey = monthKey(
   FIXED_NOW.getUTCMonth(),
 );
 const emptyMonthTest = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [emptyGroup],
   }),

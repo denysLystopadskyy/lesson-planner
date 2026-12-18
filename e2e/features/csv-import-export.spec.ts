@@ -36,7 +36,6 @@ const exportSeed = 1313;
 faker.seed(exportSeed);
 const exportGroup = buildGroup();
 const exportWithGroupsTest = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [exportGroup],
   }),
@@ -60,7 +59,6 @@ const noGroupSeed = 1414;
 faker.seed(noGroupSeed);
 const noGroupCurrency = pickCurrency();
 const exportEmptyTest = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [],
     defaultCurrency: noGroupCurrency,
@@ -107,7 +105,6 @@ const importCsvContent = buildCsv([
   ],
 ]);
 const importValidTest = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [],
     defaultCurrency: importCurrency,
@@ -170,7 +167,6 @@ const invalidCsvContent = buildCsv([
   ],
 ]);
 const importInvalidTest = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [],
     defaultCurrency: invalidCurrency,

@@ -38,13 +38,7 @@ const addGroupData = {
   price: faker.number.int({ min: 50, max: 1200 }),
   currency: pickCurrency(),
 };
-const addGroupTest = configureTest({
-  plannerState: plannerState({
-    groups: [],
-    defaultCurrency: addGroupData.currency,
-  }),
-  signedIn: true,
-});
+const addGroupTest = configureTest();
 
 addGroupTest.describe("Group management — state transition testing", () => {
   addGroupTest("A new group starts with no lessons", async ({ actor }) => {
@@ -71,7 +65,6 @@ const editGroupSeed = 2202;
 faker.seed(editGroupSeed);
 const editGroupExisting = buildGroup();
 const editGroupTest = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [editGroupExisting],
   }),
@@ -141,7 +134,6 @@ const deleteGroupSeed = 3303;
 faker.seed(deleteGroupSeed);
 const deleteGroupExisting = buildGroup();
 const deleteGroupTest = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [deleteGroupExisting],
   }),
