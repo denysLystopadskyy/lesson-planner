@@ -25,8 +25,8 @@ lessons cannot hold. A value that is already stored never blocks a save.
 
 ## Existing solutions
 
-- **Money typed as text.** Common advice is to check the typed text with a
-  pattern, and to store money in minor units. The tables of batch 8.3 store
+- **Money typed as text.** The typed text is checked with a pattern (our own
+  choice; the search found no source worth citing). The tables of batch 8.3 store
   minor units. This batch keeps numbers, so the old document does not change.
 - **At most two decimals.** `price * 100` being whole refuses 19.99 (the result
   is 1998.9999999999998). Rounding with `toFixed(2)` and reading the text back
@@ -103,7 +103,8 @@ With made-up names:
 
 - A stored currency that the browser cannot format is shown on screen as text
   (`zł 250.00`) instead of crashing the page (DEF-045). No payment message is
-  written for such a group: she is told why.
+  written for such a group: she is told why. A code that can be formatted,
+  such as a stored `pln`, still gets its message.
 - The currency list of the group form also shows the stored code when it is not
   `UAH` or `PLN`, so she can change it.
 - A CSV file has no default currency of its own: the app takes the first
@@ -118,25 +119,25 @@ With made-up names:
 
 Choices that the plan and the design do not make.
 
-| #   | Ruling                                                                              | Why                                                                                                     | Cost if wrong                                                                                                                                                                                                                               |
-| --- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | The server compares with the stored document and the one version before it          | Undo after an import sends the planner from before the import                                           | An Undo after a later edit, or "Keep this screen" over a much older copy, is refused. The message names the value. Until she corrects it, the settings and the template are not sent either, because the save stops at the refused document |
-| 2   | The default currency is limited too                                                 | A group without a currency takes it when the data moves to tables                                       | One extra refusal                                                                                                                                                                                                                           |
-| 3   | A file that holds only breaks already on screen is loaded                           | A stored value must not block restoring her own backup                                                  | A file with a stored bad value is accepted. After "Clear all", an account erase or on a new planner there is nothing to compare with, so her own backup with such a value is refused whole                                                  |
-| 4   | `checkPrice` refuses `1e3` and `0x10`. The CSV reader keeps reading them as numbers | A person does not type a price like this. A CSV value in range is valid                                 | A rare refusal in the form                                                                                                                                                                                                                  |
-| 5   | A lower-case currency such as `pln` is refused, not corrected                       | The design says that nothing is rounded silently                                                        | She must edit the file                                                                                                                                                                                                                      |
-| 6   | An empty price is still 0                                                           | Today's pinned behaviour; the design does not name it                                                   | An empty field saves a free lesson                                                                                                                                                                                                          |
-| 7   | A date that does not exist, such as 2026-02-30, is not refused                      | It is not one of the listed limits                                                                      | The move of batch 8.3 fails for that planner and changes nothing. The query below counts such dates                                                                                                                                         |
-| 8   | A date that a CSV file lists twice is merged, as before                             | It never reaches the stored document                                                                    | None                                                                                                                                                                                                                                        |
-| 9   | A group with a bad currency gets no payment message                                 | Three tests already pin that the message refuses such a code, and a parent must not get a broken amount | She chooses a currency first                                                                                                                                                                                                                |
+| #   | Ruling                                                                                  | Why                                                                                                                                 | Cost if wrong                                                                                                                                                                                                                               |
+| --- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | The server compares with the stored document and the one version before it              | Undo after an import sends the planner from before the import                                                                       | An Undo after a later edit, or "Keep this screen" over a much older copy, is refused. The message names the value. Until she corrects it, the settings and the template are not sent either, because the save stops at the refused document |
+| 2   | The default currency is limited too                                                     | A group without a currency takes it when the data moves to tables                                                                   | One extra refusal                                                                                                                                                                                                                           |
+| 3   | A file that holds only breaks already on screen is loaded                               | A stored value must not block restoring her own backup                                                                              | A file with a stored bad value is accepted. After "Clear all", an account erase or on a new planner there is nothing to compare with, so her own backup with such a value is refused whole                                                  |
+| 4   | `checkPrice` refuses `1e3` and `0x10`. The CSV reader keeps reading them as numbers     | A person does not type a price like this. A CSV value in range is valid                                                             | A rare refusal in the form                                                                                                                                                                                                                  |
+| 5   | A lower-case currency such as `pln` is refused, not corrected                           | The design says that nothing is rounded silently                                                                                    | She must edit the file                                                                                                                                                                                                                      |
+| 6   | An empty price is still 0                                                               | Today's pinned behaviour; the design does not name it                                                                               | An empty field saves a free lesson                                                                                                                                                                                                          |
+| 7   | A date that does not exist, such as 2026-02-30, is not refused                          | It is not one of the listed limits                                                                                                  | The move of batch 8.3 fails for that planner and changes nothing. The query below counts such dates                                                                                                                                         |
+| 8   | A date that a CSV file lists twice is merged, as before                                 | It never reaches the stored document                                                                                                | None                                                                                                                                                                                                                                        |
+| 9   | A group whose currency cannot be formatted gets no payment message, and she is told why | Three tests already pin that the message throws on such a code. A code that can be formatted, such as `pln`, still gets its message | She chooses a currency first                                                                                                                                                                                                                |
 
 ## Product risks
 
-| Risk                                           | Likelihood | Impact | Risk level | Effect on testing                                                                    |
-| ---------------------------------------------- | ---------- | ------ | ---------- | ------------------------------------------------------------------------------------ |
-| R15 (design): a stored value blocks every save | 2          | 3      | high       | Decision table on stored and new values; one full path in the browser; fault seeding |
-| R3: an import loses or corrupts her data       | 2          | 3      | high       | A refused file changes nothing; fault seeding                                        |
-| R1: the payment message shows a wrong total    | 1          | 3      | medium     | The golden message stays green                                                       |
+| Risk                                           | Likelihood | Impact | Risk level                                                 | Effect on testing                                                                    |
+| ---------------------------------------------- | ---------- | ------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| R15 (design): a stored value blocks every save | TBD        | TBD    | proposed high in the design; not rated by the owner        | Decision table on stored and new values; one full path in the browser; fault seeding |
+| R3: an import loses or corrupts her data       | 2–3        | 3      | high ([testing.md](../../.claude/context/testing.md) §1.8) | A refused file changes nothing; fault seeding                                        |
+| R1: the payment message shows a wrong total    | TBD        | TBD    | TBD, treated as medium                                     | The golden message stays green                                                       |
 
 ## Entry criteria
 
@@ -183,9 +184,12 @@ Choices that the plan and the design do not make.
 | Red   | `4153d78` | `npx vitest run app/src/limits.test.ts`  | fails with: `Error: not implemented`                 |
 | Red   | `4153d78` | `npx vitest run api/limit-count.test.ts` | fails with: `date field value out of range`          |
 | Green | `4dc79ce` | `npm run test:unit`                      | passes                                               |
+| Red   | `bb3c25f` | `npx vitest run app/src/limits.test.ts`  | fails with: `Error: not implemented`                 |
+| Green | `653c1e7` | `npm run test:unit`                      | passes                                               |
 
 The second Red commit adds the currency check of the group form, found while
-writing the Green code. The third holds two findings of the branch review.
+writing the Green code. The third holds two findings of the branch review. The fourth: the message
+guard of this batch refused `pln`, which got a correct message before.
 
 ## Acceptance criteria
 
@@ -259,7 +263,7 @@ On 2026-12-18, on macOS:
 - At `0ef1280`, the new end-to-end tests failed because the refusals did not
   exist, the seed route answered 404, and Enter on 19.99 saved nothing
   (DEF-044).
-- At `4dc79ce`: `test:unit` 916 passed; `test:e2e` 282 passed and
+- At `653c1e7`: `test:unit` 919 passed; `test:e2e` 282 passed and
   5 skipped; `format:check`, `lint`, the three typechecks and `check:pii`
   passed. No pixel baseline changed.
 - `api/[...all].js` was rebuilt with `npm run build:api`.
