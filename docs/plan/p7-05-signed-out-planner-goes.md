@@ -411,7 +411,25 @@ with Google". A scan of the diff pixels found changes only in the header strip
 (rows 20 to 49). The time in the indicator is the server's wall clock, so
 `visual-layout.spec.ts` pins it to 12:00 just before each screenshot.
 
-The owner's answer: _not asked yet._
+**The owner's answer (2026-12-18, in the batch session): "Approve all".** The
+owner saw the eight macOS pictures and the Linux main screen and new screen,
+and approved the pictures and the words of the new screen as they are. Linux
+baselines: run 50330457430 of `baselines.yml` (mode `changed`) on `daffbb9`.
+
+### The preview and its Neon branch
+
+- **Pull request:** [#148](https://github.com/denysLystopadskyy/lesson-planner/pull/148).
+- **Neon preview branch:** `preview/claude/p7-05-signed-out-planner-goes-c96728`
+  (`br-little-recipe-b14rf3c6`), made by the Vercel integration on
+  2026-12-18 at 15:32 UTC. It copies production (DEF-035). It is not deleted
+  here; deleting it needs the owner's yes.
+- **The preview was not read for `/__neon-auth/*`** (risk table, "a person
+  reads the deployed preview once"). The preview is behind Vercel
+  Authentication: `curl` got `302` for `/__neon-auth/get-session` and for
+  `/api/health`. Reading it needs a share link, and a share link needs the
+  owner's yes. What stands instead: the deployed application answers `404`
+  to the three routes (`local-sign-in.test.mjs`), and no deployed file
+  imports `scripts/`. **Not verified on a deployment.**
 
 ### Anomalies
 
