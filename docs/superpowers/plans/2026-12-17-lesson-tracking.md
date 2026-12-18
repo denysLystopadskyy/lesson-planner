@@ -215,7 +215,7 @@ Each issue has the problem and the "done when". This section adds only what the 
 
 - **Files:** `app/src/start-mode.ts`, `RemoteGate.tsx`, `StoreProvider.tsx`, `App.tsx`, `storage.ts`; deleted: `migration.ts`, `MoveDataDialog.tsx` and their specs; `scripts/` gets the local test sign-in for `npm run serve` and `npm run dev:app`.
 - **Test focus:** the decision table of `startMode` again, now with three results: planner, sign-in screen, "cannot reach sign-in". An editable planner never appears without a session.
-- **Closes:** DEF-029 and DEF-030 as "cannot occur".
+- **Closes:** DEF-029 and DEF-030 as "cannot occur", and DEF-042 (pinned in `sign-in-screen.spec.ts`).
 
 ### 7.6 — Tests start signed in and can choose a time zone (#112, #113)
 

@@ -285,9 +285,22 @@ of the 6.2 section above and keeps the rest.
   empty is not read (issue #105 holds that check). The record of 2026-11-15 in
   [state-management.md](state-management.md) names only "no auth URL" for R1;
   the code also counts a server that cannot answer (batch 5.3b). Both are
-  older than her move. Whether R1 is still right now that her planner is in
-  her account is `TBD` (owner; raised 2026-12-18 in batch 7.3;
-  no DEF row yet). The batch page has the details.
+  older than her move. **This is DEF-042**, opened on 2026-12-18 on the
+  owner's word. The plan already has the fix: batch 7.5 (#104) gives
+  `startMode` a third result, "cannot reach sign-in", and says that an
+  editable planner never appears without a session. Until then the desired
+  behaviour is pinned in `e2e/features/sign-in-screen.spec.ts`.
+- **A sign-in session lasts 7 days, and use extends it** (read on 2026-12-18
+  in production's `neon_auth.session` table, timestamps only). Sessions that
+  were not used ended 7 days after they began; one that was used had a later
+  end. A sign-out is expected to delete the row, as Better Auth does; that was
+  **not read** here. This is row 14 of the checklist in issue #105.
+- **The sign-in check of batch 7.3 is passed** (owner, 2026-12-18). The owner
+  saw a new Google sign-in work on production; the planning session saw the
+  signed-out screen there. Why one older browser was signed out is not proven
+  (the 7.3 page, "Open").
+- **Alerts after #143** (read on 2026-12-18): 5 open, all medium, all
+  development tools: 2 `minimatch`, 2 `@vitest/mocker`, 1 `esbuild`.
 
 ## Decided on 2026-11-15 — the documents API and our own Google client (batch 6.0)
 
