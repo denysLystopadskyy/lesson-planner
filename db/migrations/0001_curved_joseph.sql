@@ -30,7 +30,7 @@ CREATE TABLE "groups" (
 	CONSTRAINT "groups_usual_times_check" CHECK (jsonb_typeof("groups"."usual_times") = 'object'
         and "groups"."usual_times" - array['1','2','3','4','5','6','7'] = '{}'::jsonb
         and not jsonb_path_exists("groups"."usual_times",
-          '$.* ? (@.type() != "string" || !(@ like_regex "^([01][0-9]|2[0-3]):[0-5][0-9]$"))'))
+          'strict $.* ? (@.type() != "string" || !(@ like_regex "^([01][0-9]|2[0-3]):[0-5][0-9]$"))'))
 );
 --> statement-breakpoint
 CREATE TABLE "lessons" (

@@ -723,6 +723,18 @@ var MoveRefused = class extends Error {
 	}
 };
 var PlannerClosed = class extends Error {};
+var refusedRule = (error) => {
+	let current = error;
+	for (let depth = 0; depth < 5 && isRecord(current); depth += 1) {
+		const { code, constraint, message, cause } = current;
+		if (typeof code === "string" && code.startsWith("23")) {
+			if (typeof constraint === "string") return constraint;
+			return typeof message === "string" ? message : code;
+		}
+		current = cause;
+	}
+	return null;
+};
 var parsed = (body) => body == null ? null : JSON.parse(body);
 var oldDocument = async (tx, userId) => {
 	const rows = rowsOf(await tx.execute(sql`select key, body::text as body
@@ -816,6 +828,11 @@ var openPlanner = async (db, userId, request) => {
 			reasons: error.reasons
 		};
 		if (error instanceof PlannerClosed) return { status: 503 };
+		const rule = refusedRule(error);
+		if (rule !== null) return {
+			status: 422,
+			reasons: [`A rule of the database refused the planner: ${rule}.`]
+		};
 		throw error;
 	}
 };

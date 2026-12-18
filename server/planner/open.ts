@@ -53,6 +53,25 @@ export type OpenOutcome =
   | { status: 422; reasons: string[] }
   | { status: 503 };
 
+/**
+ * The rule that refused a row, when the database refused one (SQLSTATE class
+ * 23: a `check`, a key, a link), or `null`. Drizzle wraps the driver's error,
+ * so the causes are followed. The conversion refuses everything a rule would
+ * first; this is the guard that keeps a missed case a `422` and not a `500`.
+ */
+const refusedRule = (error: unknown): string | null => {
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && isRecord(current); depth += 1) {
+    const { code, constraint, message, cause } = current;
+    if (typeof code === "string" && code.startsWith("23")) {
+      if (typeof constraint === "string") return constraint;
+      return typeof message === "string" ? message : code;
+    }
+    current = cause;
+  }
+  return null;
+};
+
 const parsed = (body: string | null | undefined): unknown =>
   body == null ? null : (JSON.parse(body) as unknown);
 
@@ -214,6 +233,13 @@ export const openPlanner = async (
       return { status: 422, reasons: error.reasons };
     }
     if (error instanceof PlannerClosed) return { status: 503 };
+    const rule = refusedRule(error);
+    if (rule !== null) {
+      return {
+        status: 422,
+        reasons: [`A rule of the database refused the planner: ${rule}.`],
+      };
+    }
     throw error;
   }
 };

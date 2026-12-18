@@ -179,12 +179,14 @@ export const groups = pgTable(
       sql`${table.usualMinutes} between 5 and 1440`,
     ),
     check("groups_position_check", sql`${table.position} >= 0`),
+    // `strict`: in the default lax mode the path unwraps an array, so
+    // {"1": ["17:00"]} would pass (found by the final review of batch 8.3).
     check(
       "groups_usual_times_check",
       sql`jsonb_typeof(${table.usualTimes}) = 'object'
         and ${table.usualTimes} - array['1','2','3','4','5','6','7'] = '{}'::jsonb
         and not jsonb_path_exists(${table.usualTimes},
-          '$.* ? (@.type() != "string" || !(@ like_regex "^([01][0-9]|2[0-3]):[0-5][0-9]$"))')`,
+          'strict $.* ? (@.type() != "string" || !(@ like_regex "^([01][0-9]|2[0-3]):[0-5][0-9]$"))')`,
     ),
   ],
 );

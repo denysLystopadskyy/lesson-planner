@@ -1,5 +1,5 @@
 {
-  "id": "67ef3109-4c6b-4b27-a8a0-a0d8d4703a78",
+  "id": "d036c5c4-1b40-4e52-abef-2793adbc0b96",
   "prevId": "812af731-bda1-4713-9400-235f952c0a9f",
   "version": "7",
   "dialect": "postgresql",
@@ -328,7 +328,7 @@
         },
         "groups_usual_times_check": {
           "name": "groups_usual_times_check",
-          "value": "jsonb_typeof(\"groups\".\"usual_times\") = 'object'\n        and \"groups\".\"usual_times\" - array['1','2','3','4','5','6','7'] = '{}'::jsonb\n        and not jsonb_path_exists(\"groups\".\"usual_times\",\n          '$.* ? (@.type() != \"string\" || !(@ like_regex \"^([01][0-9]|2[0-3]):[0-5][0-9]$\"))')"
+          "value": "jsonb_typeof(\"groups\".\"usual_times\") = 'object'\n        and \"groups\".\"usual_times\" - array['1','2','3','4','5','6','7'] = '{}'::jsonb\n        and not jsonb_path_exists(\"groups\".\"usual_times\",\n          'strict $.* ? (@.type() != \"string\" || !(@ like_regex \"^([01][0-9]|2[0-3]):[0-5][0-9]$\"))')"
         }
       },
       "isRLSEnabled": false
