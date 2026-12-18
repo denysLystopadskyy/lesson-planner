@@ -72,12 +72,41 @@ happens.
   right trade for one screen and a handful of groups. Narrowing it is trigger
   1's business, not a pre-emptive optimisation.
 
-## Decided on 2026-12-17 — the signed-out planner goes (issue #104)
+## Decided on 2026-12-17, built in batch 7.5 (2026-12-18) — the signed-out planner goes
 
-Owner decision, in chat, 2026-12-17: option B of issue #104. The app will only
-show a planner to a signed-in user. When sign-in cannot be reached, it shows a
-message and **Try again**, never an empty planner. **Not built yet:** until that
-batch merges, the local mode described below still runs.
+Owner decision, in chat, 2026-12-17: option B of issue #104. Built in batch
+[7.5](../../docs/plan/p7-05-signed-out-planner-goes.md). **This section
+supersedes every rule below that mentions local mode, `localIsEmpty`, the move
+or `decideStart`.**
+
+- **The app shows a planner only with a session.** There is one persistence
+  mode: her account. `StoreProvider` takes `{ getToken, initial }`; the
+  `local` mode and its `localStorage` subscriber are gone.
+- **`startMode({ isPending, signedIn, unavailable })`** has three results and a
+  wait: `loading`, `planner`, `sign-in` and `cannot-reach-sign-in`. Four rules,
+  eight cells in `start-mode.test.ts`:
+  - the session request is on its way → `loading`;
+  - a session is held → `planner` (also when a later check failed);
+  - no session, sign-in unavailable → `cannot-reach-sign-in`: "We can't reach
+    sign-in right now. Your planner is safe in your account." and **Try
+    again**;
+  - no session, sign-in available → `sign-in`, whatever this browser holds.
+- **"Unavailable"** is no sign-in URL, or a session request that failed with
+  anything but a `401`. A `401` is "nobody is signed in" (`useSession` in
+  `auth-client.ts`; ruling 1 of the batch page).
+- **Try again** calls the library's `refetch` (`useSession().retry`). With no
+  sign-in URL it reloads the page.
+- **The browser's own data is no longer an input.** Nothing reads or writes a
+  planner key. A planner an old browser holds is not read and not deleted
+  (the design; storage-data-contract.md).
+- **Once her planner is open it stays open** (the latch of batch 6.2): a later
+  session check that fails does not replace it (`sign-in-screen.spec.ts` C6).
+- **The gate has three phases after it commits:** `loading`, `failed` (with
+  Try again) and `open`. `moving` and `opening` went with the move.
+- **What stays in `store.ts` and is not used:** `pending`, the
+  `storage/flushed` and `storage/failed` actions and `writeError`. Only the
+  local subscriber read or sent them. They are left for batch 8.5, which
+  rebuilds the browser side of saving.
 
 ## Decided on 2026-11-15 — server-first remote mode (batch 6.0) — read this first
 
@@ -188,7 +217,7 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md).
   commits to remote. `localIsEmpty` is read **once**, on the first render: a
   planner that is open must not turn into a sign-in screen because she deleted
   her last group.
-- **Known defect in rule R1**
+- **Known defect in rule R1, fixed in batch 7.5**
   ([DEF-042](../../docs/plan/def-registry.md), 2026-12-18). `RemoteGate` also
   passes `authAvailable: false` when the sign-in server could not answer. In a
   browser with no planner data that opens an empty planner she can edit.

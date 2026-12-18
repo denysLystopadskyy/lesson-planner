@@ -42,7 +42,8 @@ const withLessons = () =>
   });
 
 const copyWorks = configureTest({
-  plannerState: withLessons(),
+  signedIn: true,
+  serverState: withLessons(),
   clipboard: "working",
 });
 
@@ -67,7 +68,8 @@ copyWorks.describe("Copying the message — decision table", () => {
 });
 
 const copyFails = configureTest({
-  plannerState: withLessons(),
+  signedIn: true,
+  serverState: withLessons(),
   clipboard: "failing",
 });
 
@@ -99,7 +101,8 @@ copyFails.describe("Copying the message — decision table", () => {
 });
 
 const nothingToCopy = configureTest({
-  plannerState: plannerState({
+  signedIn: true,
+  serverState: plannerState({
     groups: [
       buildGroup({
         name: "Copy Group",

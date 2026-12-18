@@ -75,6 +75,17 @@ const violationsOn = async (page: Page) => {
   // failing in a full run and passing on its own. `document.fonts.ready` is a
   // signal the page emits, not a sleep.
   await page.waitForFunction(() => document.fonts.status === "loaded");
+  // Then no running animation. A dialog fades in over 0.2 s (`Dialog.module.css`),
+  // and a scan during the fade reads its text at part opacity: a lower contrast
+  // than the dialog has. Batch 7.5 met this as 3 failures in 6 runs, once the
+  // specs started signed in and the fonts were ready before the dialog opened.
+  // It is most likely also DEF-032 (not proven there). The animations are a
+  // signal the page gives, not a sleep.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((animation) => animation.playState !== "running"),
+  );
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
@@ -115,7 +126,7 @@ const summarise = (
     )
     .join("\n");
 
-const main = configureTest({ plannerState: populated() });
+const main = configureTest({ signedIn: true, serverState: populated() });
 
 main.describe("Accessibility", () => {
   main(
@@ -239,7 +250,7 @@ empty.describe("Accessibility", () => {
  * teacher cannot complete with a mouse alone if they break — reaching a group,
  * and getting a payment message out.
  */
-const keyboard = configureTest({ plannerState: populated() });
+const keyboard = configureTest({ signedIn: true, serverState: populated() });
 
 keyboard.describe("Accessibility", () => {
   keyboard(

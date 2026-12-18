@@ -27,18 +27,6 @@ import {
   type PlannerDocuments,
 } from "./remote-sync";
 import {
-  clearStoredData,
-  loadGroups,
-  loadSettings,
-  loadTemplate,
-  requestPersistentStorage,
-  saveGroups,
-  saveSettings,
-  removeTemplate,
-  saveTemplate,
-  type WriteResult,
-} from "./storage";
-import {
   initialState,
   plannerReducer,
   type Action,
@@ -59,12 +47,11 @@ import {
  * life of the app, so a component that only dispatches — the toolbar — does not
  * re-render when the groups change.
  *
- * **Two persistence modes** (plan batch 6.2, state-management.md "Decided on
- * 2026-11-15"). `local` is the subscriber below, unchanged since batch 3.1: it
- * writes the three `localStorage` keys. `remote` writes **no** planner key to
- * `localStorage`, ever; it saves the changed documents to the API instead. The
- * mode is fixed for the provider's life — `RemoteGate` mounts a new provider
- * to change it — so neither path ever sees the other's state.
+ * **The planner is saved in her account** (plan batch 6.2, state-management.md).
+ * The provider writes **no** planner key to `localStorage`, ever; it saves the
+ * changed documents to the API. Until batch 7.5 a second mode wrote the three
+ * `localStorage` keys, for the planner that worked signed out. That planner is
+ * gone (issue #104, option B), and so is the mode.
  *
  * Plain `useContext` re-renders every consumer of the state context on every
  * change. That is the right trade at this size: one screen, a handful of
@@ -76,17 +63,14 @@ import {
 const StateContext = createContext<PlannerState | null>(null);
 const DispatchContext = createContext<ActionDispatch<[Action]> | null>(null);
 
-/** How the planner is kept. Fixed for the life of one provider. */
-export type Persistence =
-  | { kind: "local" }
-  | {
-      kind: "remote";
-      getToken: GetToken;
-      /** What `GET /api/documents` answered, before the first paint. */
-      initial: ServerDocuments;
-    };
+/** Where the planner is saved. Fixed for the life of one provider. */
+export type Persistence = {
+  getToken: GetToken;
+  /** What `GET /api/documents` answered, before the first paint. */
+  initial: ServerDocuments;
+};
 
-/** The two answers to a conflict. Remote mode only. */
+/** The two answers to a conflict. */
 export type RemoteControls = {
   /** Send this screen again, over the server's newer version, knowingly. */
   keepThisScreen: () => void;
@@ -94,43 +78,15 @@ export type RemoteControls = {
   useSavedVersion: () => void;
 };
 
-/** `null` in local mode, which is how a component tells the modes apart. */
+/** `null` only outside a provider. */
 const RemoteContext = createContext<RemoteControls | null>(null);
 
-/** Reads the three keys once, on the first render and never again. */
+/** The state on the first render: what her account held. */
 const loadInitialState = (persistence: Persistence): PlannerState =>
-  persistence.kind === "remote"
-    ? initialState(
-        loadedFromServer(persistence.initial),
-        savedAtOf(persistence.initial),
-      )
-    : initialState({
-        groups: loadGroups(),
-        settings: loadSettings(),
-        template: loadTemplate(),
-      });
-
-/**
- * Writes the three keys, stopping at the first refusal.
- *
- * Stopping matters: the keys are written in order and a quota that refuses the
- * groups will refuse the rest, so carrying on would collect three copies of one
- * problem. The first message is the one worth showing.
- */
-const writeEverything = (state: PlannerState): WriteResult => {
-  const groups = saveGroups(state.groups);
-  if (!groups.ok) return groups;
-  const settings = saveSettings(state.settings);
-  if (!settings.ok) return settings;
-  // `null` means no template is stored, so the key is removed rather than
-  // skipped. Skipping was right while nothing could turn a stored template
-  // back into none; restoring a backup that has none can (batch 3.3), and a
-  // skipped write would leave the old template behind after the restore.
-  // Writing "" instead is not an option — that is a stored empty template,
-  // which is a different state.
-  if (state.template === null) return removeTemplate();
-  return saveTemplate(state.template);
-};
+  initialState(
+    loadedFromServer(persistence.initial),
+    savedAtOf(persistence.initial),
+  );
 
 /** How long an edit waits for the next one before it is sent. */
 const DEBOUNCE_MS = 1000;
@@ -397,10 +353,10 @@ export const createRemoteSync = (
 };
 
 export const StoreProvider = ({
-  persistence = { kind: "local" },
+  persistence,
   children,
 }: {
-  persistence?: Persistence;
+  persistence: Persistence;
   children: ReactNode;
 }) => {
   const [state, dispatch] = useReducer(
@@ -411,56 +367,19 @@ export const StoreProvider = ({
   // Made once, with the first state. `persistence` cannot change for the
   // life of this provider (see the file comment), so neither can this.
   const [remote] = useState(() =>
-    persistence.kind === "remote"
-      ? createRemoteSync(
-          persistence.getToken,
-          dispatch,
-          persistence.initial,
-          state,
-        )
-      : null,
+    createRemoteSync(
+      persistence.getToken,
+      dispatch,
+      persistence.initial,
+      state,
+    ),
   );
 
-  // Ask once, on mount, that the browser not evict this origin under storage
-  // pressure. Everything the teacher has is in `localStorage` and nowhere
-  // else, so eviction is total loss. The answer is not acted on: a refusal
-  // changes nothing the app can do about it, and the call never throws.
-  // Remote mode keeps nothing there, so it does not ask.
+  // Hand every state to the save loop, and run it while mounted.
   useEffect(() => {
-    if (remote === null) void requestPersistentStorage();
-  }, [remote]);
-
-  // The persistence subscriber. It writes what the reducer asked for and
-  // nothing else — in particular it does not write on mount, because
-  // `pending` starts at "none". A mount-time write would replace a corrupt
-  // stored value with an empty planner, and the user who came to recover that
-  // data would find it gone.
-  //
-  // Every write is checked. Before batch 3.1 these calls were made bare and a
-  // browser that refused one threw out of the effect, so the edit was lost and
-  // nothing said so (DEF-022). The result now decides which action goes back.
-  //
-  // Local mode only. In remote mode `pending` is still set by the reducer and
-  // read by nobody: the rule "remote mode writes no planner key" is kept here,
-  // by never calling the storage adapter.
-  useEffect(() => {
-    if (remote !== null) return;
-    if (state.pending === "none") return;
-    const result: WriteResult =
-      state.pending === "clear" ? clearStoredData() : writeEverything(state);
-    dispatch(
-      result.ok
-        ? { type: "storage/flushed" }
-        : { type: "storage/failed", error: result.error },
-    );
-  }, [remote, state]);
-
-  // Remote mode: hand every state to the save loop, and run it while mounted.
-  useEffect(() => {
-    remote?.observe(state);
+    remote.observe(state);
   }, [remote, state]);
   useEffect(() => {
-    if (remote === null) return;
     remote.start();
     return () => {
       remote.stop();
@@ -470,7 +389,7 @@ export const StoreProvider = ({
   return (
     <StateContext.Provider value={state}>
       <DispatchContext.Provider value={dispatch}>
-        <RemoteContext.Provider value={remote?.controls ?? null}>
+        <RemoteContext.Provider value={remote.controls}>
           {children}
         </RemoteContext.Provider>
       </DispatchContext.Provider>
@@ -507,10 +426,10 @@ export const useLoadRepairs = (): PlannerState["loadRepairs"] =>
 export const useWriteError = (): PlannerState["writeError"] =>
   usePlannerState().writeError;
 
-/** Remote mode's save status; `off` for good in local mode. */
+/** The save status. */
 export const useSync = (): PlannerState["sync"] => usePlannerState().sync;
 
-/** The conflict answers in remote mode, or `null` in local mode. */
+/** The conflict answers, or `null` outside a provider. */
 export const useRemoteControls = (): RemoteControls | null =>
   useContext(RemoteContext);
 

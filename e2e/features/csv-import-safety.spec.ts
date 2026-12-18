@@ -4,7 +4,8 @@ import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { importCsv } from "../ui/screenplay/tasks/csv-tasks";
 import type { Actor } from "../ui/screenplay/actor";
-import { storedGroupNames } from "../ui/support/planner-storage";
+import { expectAccountKeeps } from "../ui/support/account-oracle";
+import { serverGroupNames, tokenOf } from "../ui/support/server-state";
 
 /**
  * Importing a CSV, and what it costs when the file is wrong.
@@ -16,9 +17,11 @@ import { storedGroupNames } from "../ui/support/planner-storage";
  * Import always replaces. There is no merge, so every case here starts with
  * groups already present and asks what is left afterwards.
  *
- * Assertions read storage rather than the cards, so they are in **insertion**
- * order. The alphabetical sort is a rendering step and does not reach the
- * stored array.
+ * Assertions read the account's copy rather than the cards, so they are in
+ * **insertion** order. The alphabetical sort is a rendering step and does not
+ * reach the stored array. A refused file is checked on the cards as well
+ * (`expectAccountKeeps`): the save is debounced, so the server alone could
+ * not show that a wrong write was on its way.
  */
 
 const HEADER = "Name,Default Price,Currency,Month,Month Price,Dates";
@@ -81,12 +84,12 @@ const REJECTED = [
 ];
 
 for (const bad of REJECTED) {
-  const rejectTest = configureTest({ plannerState: existing() });
+  const rejectTest = configureTest({ signedIn: true, serverState: existing() });
 
   rejectTest.describe("CSV import — equivalence partitioning", () => {
     rejectTest(
       `Importing ${bad.label} is refused and keeps the existing data`,
-      async ({ actor, page, storagePrefix }, testInfo) => {
+      async ({ actor, page, request, sessionToken }, testInfo) => {
         const dialog = await importText(
           actor,
           page,
@@ -95,7 +98,7 @@ for (const bad of REJECTED) {
         );
 
         expect(dialog()).toContain("Unable to load CSV:");
-        expect(await storedGroupNames(page, storagePrefix)).toEqual([
+        await expectAccountKeeps(page, request, tokenOf(sessionToken), [
           "KeepMe",
           "AlsoKeep",
         ]);
@@ -104,7 +107,10 @@ for (const bad of REJECTED) {
   });
 }
 
-const unreadablePrice = configureTest({ plannerState: existing() });
+const unreadablePrice = configureTest({
+  signedIn: true,
+  serverState: existing(),
+});
 
 unreadablePrice.describe("CSV import — equivalence partitioning", () => {
   unreadablePrice(
@@ -131,12 +137,12 @@ unreadablePrice.describe("CSV import — equivalence partitioning", () => {
   );
 });
 
-const validImport = configureTest({ plannerState: existing() });
+const validImport = configureTest({ signedIn: true, serverState: existing() });
 
 validImport.describe("CSV import — equivalence partitioning", () => {
   validImport(
     "A valid file replaces everything that was there, once confirmed",
-    async ({ actor, page, storagePrefix }, testInfo) => {
+    async ({ actor, page, request, sessionToken }, testInfo) => {
       const dialog = await importText(
         actor,
         page,
@@ -150,20 +156,23 @@ validImport.describe("CSV import — equivalence partitioning", () => {
       // accepts it, which is what makes this the "yes" branch of the pair.
       expect(dialog()).toContain("Replace everything");
       // Polled: accepting the confirm returns before the reducer has written,
-      // and the helper no longer sleeps to cover that gap.
+      // and the save to her account leaves a second after that.
       await expect
-        .poll(async () => await storedGroupNames(page, storagePrefix))
+        .poll(() => serverGroupNames(request, tokenOf(sessionToken)))
         .toEqual(["Imported"]);
     },
   );
 });
 
-const confirmBeforeReplace = configureTest({ plannerState: existing() });
+const confirmBeforeReplace = configureTest({
+  signedIn: true,
+  serverState: existing(),
+});
 
 confirmBeforeReplace.describe("CSV import — equivalence partitioning", () => {
   confirmBeforeReplace(
     "Importing over existing data asks first",
-    async ({ actor, page, storagePrefix }, testInfo) => {
+    async ({ actor, page, request, sessionToken }, testInfo) => {
       await fs.writeFile(
         testInfo.outputPath("ok.csv"),
         `${HEADER}\r\n${VALID_ROW}`,
@@ -186,25 +195,25 @@ confirmBeforeReplace.describe("CSV import — equivalence partitioning", () => {
       expect(dialog.message()).toContain("Replace everything");
       await dialog.dismiss();
 
-      // And dismissing keeps them. `toPass` rather than a bare read: the
-      // absence of a write has no event to wait for, so the only honest check
-      // is that it stays absent.
-      await expect(async () => {
-        expect(await storedGroupNames(page, storagePrefix)).toEqual([
-          "KeepMe",
-          "AlsoKeep",
-        ]);
-      }).toPass({ timeout: 2000 });
+      // And dismissing keeps them. The absence of a write has no event to wait
+      // for, so the screen is the oracle and the server confirms.
+      await expectAccountKeeps(page, request, tokenOf(sessionToken), [
+        "KeepMe",
+        "AlsoKeep",
+      ]);
     },
   );
 });
 
-const balancedQuote = configureTest({ plannerState: existing() });
+const balancedQuote = configureTest({
+  signedIn: true,
+  serverState: existing(),
+});
 
 balancedQuote.describe("CSV import — equivalence partitioning", () => {
   balancedQuote(
     "A mis-quoted field is refused rather than silently accepted",
-    async ({ actor, page, storagePrefix }, testInfo) => {
+    async ({ actor, page, request, sessionToken }, testInfo) => {
       const dialog = await importText(
         actor,
         page,
@@ -222,7 +231,7 @@ balancedQuote.describe("CSV import — equivalence partitioning", () => {
       // parser rejects a quote left open at end of file and nothing else.
       // Fixed in plan batch 3.4b.
       expect(dialog()).toContain("Unable to load CSV:");
-      expect(await storedGroupNames(page, storagePrefix)).toEqual([
+      await expectAccountKeeps(page, request, tokenOf(sessionToken), [
         "KeepMe",
         "AlsoKeep",
       ]);

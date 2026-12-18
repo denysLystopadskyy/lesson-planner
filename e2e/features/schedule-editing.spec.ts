@@ -38,7 +38,8 @@ const scheduleSeed = 4404;
 faker.seed(scheduleSeed);
 const scheduleGroup = buildGroup();
 const scheduleTest = configureTest({
-  plannerState: plannerState({
+  signedIn: true,
+  serverState: plannerState({
     groups: [scheduleGroup],
   }),
 });

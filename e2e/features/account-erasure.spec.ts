@@ -110,6 +110,13 @@ signedIn.describe("C3 Delete my account and data — scenario-based", () => {
       await expect(dialog(page)).toContainText("every earlier saved version");
       await expect(dialog(page)).toContainText("sign-in record");
       await expect(dialog(page)).toContainText("cannot be undone");
+      // What stays (batch 7.5): an old planner an older version of the app
+      // kept in this browser. The app no longer keeps copies before a move,
+      // so the dialog must not say it does.
+      await expect(dialog(page)).toContainText(
+        "A planner that an older version of this app kept in this browser stays until you clear it.",
+      );
+      await expect(dialog(page)).not.toContainText("before a move");
       // The backup is the default action; nothing that deletes has the focus.
       await expect(
         dialog(page).getByRole("button", { name: "Download a backup first" }),

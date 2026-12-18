@@ -803,6 +803,24 @@ The first rules here were decided on 2026-09-09 for Phases 4–6.
   - **A spec for a failing move fails the request at the network**
     (`page.route`) and then compares **every** `localStorage` item before and
     after, not only the planner's keys.
+- **Built in batch 7.5 (2026-12-18): no signed-out planner, and a local test
+  sign-in.** This supersedes the 6.3 rules above about a local contract and
+  the move dialog.
+  - **Signed out is always the sign-in screen.** A spec about the planner
+    starts `signedIn: true` with `serverState` (opted in per file; batch 7.6
+    makes it the fixture's default). `plannerState` still seeds
+    `localStorage`, and the app no longer reads it: a spec seeds it only to
+    prove that (`sign-in-screen.spec.ts` C4 and C5).
+  - **An oracle reads the server**, never `localStorage`: `serverGroups`,
+    `serverTemplate` and the helpers beside them in
+    `e2e/ui/support/server-state.ts`, after the save
+    (`nextSaveAnswer` or `expect.poll`).
+  - **The suite keeps `stubSession`** with a minted token per test. The local
+    test sign-in (`scripts/local-sign-in.mjs`, security-auth.md) has one fixed
+    user, so parallel tests would share rows. One spec walks it end to end
+    with no stub: `local-sign-in.spec.ts`.
+  - **The session answer is a partition** (`sign-in-screen.spec.ts` C2):
+    `200` with a session, `200` and `null`, `401`, `500`, no answer.
 - **Built in batch 7.3 (2026-12-18): the auth client is tested with the real
   library.** `app/src/auth-client.http.test.ts` runs `auth-client.ts` together
   with the sign-in library and stubs only `fetch`.

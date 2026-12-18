@@ -36,11 +36,11 @@ const freshPlanner = () =>
       }),
     ],
     // `template` is left off entirely, not set to empty: an absent key is what
-    // "never saved a template" looks like in storage, and it is the state every
+    // "never saved a template" looks like in her account, and it is the state every
     // new user is in. An empty string would be a template she chose.
   });
 
-const shipped = configureTest({ plannerState: freshPlanner() });
+const shipped = configureTest({ signedIn: true, serverState: freshPlanner() });
 
 shipped.describe("Payment placeholders — state transition testing", () => {
   shipped("The editor says which ones to fill", async ({ actor }) => {
@@ -89,7 +89,8 @@ shipped.describe("Payment placeholders — state transition testing", () => {
 });
 
 const filledIn = configureTest({
-  plannerState: plannerState({
+  signedIn: true,
+  serverState: plannerState({
     groups: [
       buildGroup({
         name: "Payment Group",

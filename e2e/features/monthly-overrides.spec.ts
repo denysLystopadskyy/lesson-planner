@@ -28,7 +28,8 @@ const editSeed = 5505;
 faker.seed(editSeed);
 const editingGroup = buildGroup();
 const editMonthPriceTest = configureTest({
-  plannerState: plannerState({
+  signedIn: true,
+  serverState: plannerState({
     groups: [editingGroup],
   }),
 });
@@ -37,7 +38,7 @@ const editMonthPriceTest = configureTest({
  * ISTQB technique: state transition testing. A month's price moves from the
  * group default to an override, and that override then has to survive into the
  * monthly list. One test sets it, the other reads it back after a reload of
- * state from storage.
+ * state from her account.
  *
  * The month each test works in comes from `pickMonthContext()`, deterministic
  * because faker's reference date is pinned - see `e2e/ui/support/clock.ts`.
@@ -102,7 +103,8 @@ const overrideGroup = buildGroup({
   },
 });
 const persistedOverrideTest = configureTest({
-  plannerState: plannerState({
+  signedIn: true,
+  serverState: plannerState({
     groups: [overrideGroup],
   }),
 });

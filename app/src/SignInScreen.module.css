@@ -21,3 +21,12 @@
   margin: 0 0 8px;
   color: var(--text-secondary);
 }
+
+/* "Cannot reach sign-in" (batch 7.5): the line and Try again, centred like
+ * the sign-in screen's. */
+.alert {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}

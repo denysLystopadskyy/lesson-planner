@@ -5,7 +5,7 @@ import { formatCurrency } from "../ui/support/formatters";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
 import { openTemplateEditor } from "../ui/screenplay/tasks/template-tasks";
-import { storedTemplate } from "../ui/support/planner-storage";
+import { serverTemplate, tokenOf } from "../ui/support/server-state";
 
 /**
  * The template and review dialogs, on the same footing as the group dialog.
@@ -42,14 +42,17 @@ const withLessons = () =>
 
 /* ---------- Dismissing by the backdrop ---------- */
 
-const templateBackdrop = configureTest({ plannerState: withLessons() });
+const templateBackdrop = configureTest({
+  signedIn: true,
+  serverState: withLessons(),
+});
 
 templateBackdrop.describe(
   "Dismissing a dialog — equivalence partitioning",
   () => {
     templateBackdrop(
       "A click on the backdrop closes the template editor and keeps the template",
-      async ({ actor, page, storagePrefix }) => {
+      async ({ actor, page, request, sessionToken }) => {
         const { templateModal } = actor.abilityTo(BrowseTheWeb);
         await actor.attemptsTo(openTemplateEditor());
         await templateModal.setTemplate("Typed but never saved");
@@ -61,13 +64,24 @@ templateBackdrop.describe(
         await page.mouse.click(4, 4);
 
         await expect(templateModal.modal).toBeHidden();
-        expect(await storedTemplate(page, storagePrefix)).toBe(TEMPLATE);
+        // The template is kept. The screen is the oracle that counts: the save
+        // is debounced, so a read of the account straight after would pass
+        // whatever the app did with the typed text. Reopening the editor shows
+        // the template the planner holds, and the account agrees.
+        await actor.attemptsTo(openTemplateEditor());
+        await expect(templateModal.textarea).toHaveValue(TEMPLATE);
+        expect(await serverTemplate(request, tokenOf(sessionToken))).toBe(
+          TEMPLATE,
+        );
       },
     );
   },
 );
 
-const reviewBackdrop = configureTest({ plannerState: withLessons() });
+const reviewBackdrop = configureTest({
+  signedIn: true,
+  serverState: withLessons(),
+});
 
 reviewBackdrop.describe(
   "Dismissing a dialog — equivalence partitioning",
@@ -94,7 +108,10 @@ reviewBackdrop.describe(
 
 /* ---------- Where focus lands ---------- */
 
-const templateFocus = configureTest({ plannerState: withLessons() });
+const templateFocus = configureTest({
+  signedIn: true,
+  serverState: withLessons(),
+});
 
 templateFocus.describe("Dismissing a dialog — equivalence partitioning", () => {
   templateFocus(
@@ -114,7 +131,8 @@ templateFocus.describe("Dismissing a dialog — equivalence partitioning", () =>
 /* ---------- The copy flow, without a mouse ---------- */
 
 const keyboardCopy = configureTest({
-  plannerState: withLessons(),
+  signedIn: true,
+  serverState: withLessons(),
   clipboard: "working",
 });
 
@@ -164,14 +182,17 @@ keyboardCopy.describe(
   },
 );
 
-const keyboardTemplate = configureTest({ plannerState: withLessons() });
+const keyboardTemplate = configureTest({
+  signedIn: true,
+  serverState: withLessons(),
+});
 
 keyboardTemplate.describe(
   "Copying a payment message with the keyboard alone — state transition testing",
   () => {
     keyboardTemplate(
       "Edit the template and save it, without a mouse",
-      async ({ actor, page, storagePrefix }) => {
+      async ({ actor, page, request, sessionToken }) => {
         const { templateModal } = actor.abilityTo(BrowseTheWeb);
         await actor.attemptsTo(openTemplateEditor());
 
@@ -185,9 +206,10 @@ keyboardTemplate.describe(
         await page.keyboard.press("Enter");
 
         await expect(templateModal.modal).toBeHidden();
-        expect(await storedTemplate(page, storagePrefix)).toBe(
-          "Due for {{month}}: {{total}}",
-        );
+        // Saved to her account (the spec waits for the server, not a clock).
+        await expect
+          .poll(() => serverTemplate(request, tokenOf(sessionToken)))
+          .toBe("Due for {{month}}: {{total}}");
       },
     );
   },

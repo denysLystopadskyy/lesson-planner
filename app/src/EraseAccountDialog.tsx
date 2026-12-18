@@ -130,10 +130,10 @@ export const EraseAccountDialog = ({
               you. If you may want your planner later, download a backup first.
             </p>
             <p>
-              This does not clear this browser. Data here that the app could not
-              read, and the saved copies it keeps before a move, stay until you
-              clear them. If this planner is open in another tab, close that tab
-              first: it can save the planner into your account again.
+              This does not clear this browser. A planner that an older version
+              of this app kept in this browser stays until you clear it. If this
+              planner is open in another tab, close that tab first: it can save
+              the planner into your account again.
             </p>
             {phase.kind === "confirm" && phase.error !== null && (
               <div role="alert" className="storage-error">

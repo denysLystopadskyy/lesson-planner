@@ -2,7 +2,12 @@ import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { exportCsv, importCsv } from "../ui/screenplay/tasks/csv-tasks";
-import { storedGroups, storedTemplate } from "../ui/support/planner-storage";
+import {
+  replaceServer,
+  serverGroups,
+  serverTemplate,
+  tokenOf,
+} from "../ui/support/server-state";
 
 /**
  * The round trip: export, wipe, import, compare.
@@ -30,34 +35,39 @@ const roundTripState = () =>
   });
 
 /**
- * Wipes what the app stores and reloads, leaving one placeholder group.
+ * Wipes her account and reloads, leaving one placeholder group.
  *
- * These specs are about the local planner and the CSV file. A browser holding
- * nothing now shows the sign-in screen (batch 6.3), so "empty" here is one
- * throw-away group that the import then replaces. It carries no template,
- * which is what the second spec asserts about the result.
+ * These specs are about the planner and the CSV file. "Empty" here is one
+ * throw-away group that the import then replaces, as it was when the planner
+ * lived in the browser. The wipe goes through the API and removes the template
+ * too (not only the groups), which is what the second spec relies on.
  */
 const wipeLeavingPlaceholder = async (
   page: import("@playwright/test").Page,
-  prefix: string,
+  request: import("@playwright/test").APIRequestContext,
+  sessionToken: string | null,
 ): Promise<void> => {
-  await page.evaluate((key) => {
-    localStorage.clear();
-    localStorage.setItem(
-      key,
-      JSON.stringify([{ name: "Placeholder", price: 1, dates: [] }]),
-    );
-  }, `${prefix}groupLessonPlannerData`);
+  await replaceServer(
+    request,
+    tokenOf(sessionToken),
+    plannerState({
+      groups: [buildGroup({ name: "Placeholder", price: 1, currency: "UAH" })],
+    }),
+  );
   await page.reload();
 };
 
-const roundTrip = configureTest({ plannerState: roundTripState() });
+const roundTrip = configureTest({
+  signedIn: true,
+  serverState: roundTripState(),
+});
 
 roundTrip.describe("CSV round trip", () => {
   roundTrip(
     "Groups, months, prices and dates survive export and re-import",
-    async ({ actor, page, storagePrefix }, testInfo) => {
-      const before = await storedGroups(page, storagePrefix);
+    async ({ actor, page, request, sessionToken }, testInfo) => {
+      const token = tokenOf(sessionToken);
+      const before = await serverGroups(request, token);
 
       // Export
       const file = testInfo.outputPath("backup.csv");
@@ -67,21 +77,25 @@ roundTrip.describe("CSV round trip", () => {
       ]);
       await download.saveAs(file);
 
-      // Wipe everything the app stores, then reload with one placeholder group
-      await wipeLeavingPlaceholder(page, storagePrefix);
-      expect(await storedGroups(page, storagePrefix)).toHaveLength(1);
+      // Wipe everything her account holds, then reload with one placeholder
+      // group
+      await wipeLeavingPlaceholder(page, request, sessionToken);
+      await expect(page.getByTestId("group-card-name")).toHaveText([
+        "Placeholder",
+      ]);
+      expect(await serverGroups(request, token)).toHaveLength(1);
 
       // Re-import the backup
       acceptImportConfirm(page);
       await actor.attemptsTo(importCsv(file));
       await expect
-        .poll(async () => (await storedGroups(page, storagePrefix)).length)
+        .poll(async () => (await serverGroups(request, token)).length)
         .toBe(before.length);
 
-      // Group structure comes back identical, including the Cyrillic name, the
-      // comma inside it, two separate months with different prices, and the
-      // per-group currency.
-      expect(await storedGroups(page, storagePrefix)).toEqual(before);
+      // Group structure comes back identical in her account, including the
+      // Cyrillic name, the comma inside it, two separate months with different
+      // prices, and the per-group currency.
+      expect(await serverGroups(request, token)).toEqual(before);
     },
   );
 });
@@ -99,12 +113,18 @@ const acceptImportConfirm = (page: import("@playwright/test").Page): void => {
   });
 };
 
-const templateLost = configureTest({ plannerState: roundTripState() });
+const templateLost = configureTest({
+  signedIn: true,
+  serverState: roundTripState(),
+});
 
 templateLost.describe("CSV round trip", () => {
   templateLost(
     "The template does not survive the round trip, and nothing says so",
-    async ({ actor, page, storagePrefix }, testInfo) => {
+    async ({ actor, page, request, sessionToken }, testInfo) => {
+      const token = tokenOf(sessionToken);
+      // Given the account holds a template before the export
+      expect(await serverTemplate(request, token)).not.toBeNull();
       const file = testInfo.outputPath("backup.csv");
       const [download] = await Promise.all([
         page.waitForEvent("download"),
@@ -112,11 +132,11 @@ templateLost.describe("CSV round trip", () => {
       ]);
       await download.saveAs(file);
 
-      await wipeLeavingPlaceholder(page, storagePrefix);
+      await wipeLeavingPlaceholder(page, request, sessionToken);
       acceptImportConfirm(page);
       await actor.attemptsTo(importCsv(file));
       await expect
-        .poll(async () => (await storedGroups(page, storagePrefix)).length)
+        .poll(async () => (await serverGroups(request, token)).length)
         .toBe(2);
 
       // A CSV round trip does not carry the template, and since batch 3.3 that
@@ -124,8 +144,7 @@ templateLost.describe("CSV round trip", () => {
       // spreadsheet, and the JSON backup is what restores the app. Asserted so
       // the boundary between the two formats cannot drift by accident — see
       // `backup-round-trip.spec.ts` for the format that does carry it.
-      const template = await storedTemplate(page, storagePrefix);
-      expect(template).toBeNull();
+      expect(await serverTemplate(request, token)).toBeNull();
     },
   );
 });

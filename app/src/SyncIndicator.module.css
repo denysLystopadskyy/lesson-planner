@@ -1,6 +1,6 @@
-/* Remote mode's save status, in the backup indicator's place (batch 6.2).
- * The same size and colour as `.backup-indicator`, so swapping one for the
- * other moves nothing else in the toolbar. */
+/* The save status, first in the toolbar (batch 6.2). Until batch 7.5 the
+ * planner kept in this browser showed a backup reminder in its place, with the
+ * same size and colour. */
 .indicator {
   align-self: center;
   margin-right: 10px;

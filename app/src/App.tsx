@@ -7,7 +7,6 @@ import { eraseAccount } from "./erase-account";
 import {
   deleteAuthUser,
   getAccessToken,
-  signInWithGoogle,
   signOut,
   useSession,
 } from "./auth-client";
@@ -25,7 +24,6 @@ import { Toolbar } from "./Toolbar";
 import { ReviewModal } from "./ReviewModal";
 import { TemplateModal } from "./TemplateModal";
 import {
-  backupAge,
   countsLine,
   createBackup,
   parseBackup,
@@ -36,14 +34,7 @@ import { deserializeCsv, serializeCsv } from "./csv";
 import { backupFilename, downloadFile } from "./download";
 import { DEFAULT_TEMPLATE, generateMonthlyPaymentMessage } from "./message";
 import { cascadeDefaultPrice, overridesOf, pad } from "./schedule";
-import {
-  currencyOf,
-  hasSnapshot,
-  loadLastBackupAt,
-  restoreSnapshot,
-  saveLastBackupAt,
-  snapshotBeforeImport,
-} from "./storage";
+import { currencyOf } from "./storage";
 import {
   useGroups,
   useLoadError,
@@ -86,27 +77,17 @@ export const App = () => {
   const loadRepairs = useLoadRepairs();
   const writeError = useWriteError();
   const dispatch = usePlannerDispatch();
-  // Remote mode (batch 6.2): the planner lives in her account, and nothing of
-  // it may be written to `localStorage` — not the backup stamp, not an import
-  // snapshot. `remote` is null in local mode.
+  // The planner lives in her account (batch 6.2), and nothing of it is
+  // written to `localStorage`. Since batch 7.5 there is no other mode: the
+  // planner that kept its data in this browser is gone.
   const remote = useRemoteControls();
-  const isRemote = remote !== null;
   const sync = useSync();
-  // Read once. Only this component writes it, so it cannot go stale underneath
-  // us, and re-reading storage on every render would be work for nothing.
-  const [lastBackupAt, setLastBackupAt] = useState<Date | null>(() =>
-    loadLastBackupAt(),
-  );
-  // The stamp of the snapshot taken before the last import, while undoing it is
-  // still offered. Cleared once used, so the offer cannot outlive the data.
   // The "Delete my account and data" confirmation is open (batch 6.5).
   const [erasing, setErasing] = useState(false);
-  const [undoStamp, setUndoStamp] = useState<string | null>(null);
-  // Remote mode's undo (batch 6.3): the planner as it was before the last
-  // import, **in memory** for this page's life. Nothing of it reaches
-  // `localStorage` — remote mode writes no planner key — and an empty planner
-  // is a planner like any other, so Undo works on one (DEF-029). Local mode
-  // keeps the snapshot keys above, unchanged.
+  // The undo of the last import (batch 6.3): the planner as it was before it,
+  // **in memory** for this page's life. Nothing of it reaches `localStorage`,
+  // and an empty planner is a planner like any other, so Undo works on one
+  // (DEF-029).
   const [undoMemory, setUndoMemory] = useState<BackupData | null>(null);
   // Which dialog is open is a route now, so a view has a URL and the Back
   // button closes what it opened — see `route.ts` for why the routes are in
@@ -147,24 +128,9 @@ export const App = () => {
   const session = useSession();
   /** Non-null while the review dialog is open, holding the generated message. */
   const [reviewMessage, setReviewMessage] = useState<string | null>(null);
-  // The unload warning. Bound only while there is something to lose, exactly
-  // as the legacy app binds it. Local mode only: in remote mode the store warns
-  // while the screen holds anything the server has not taken, and stays quiet
-  // once it has — the planner is safe in her account (batch 6.2).
-  useEffect(() => {
-    if (isRemote || groups.length === 0) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      // `preventDefault()` alone, without the deprecated `returnValue` the
-      // legacy app also assigns. Every current browser ignores the custom
-      // string and shows its own wording, so the two behave identically on
-      // screen and the deprecated property buys nothing.
-      event.preventDefault();
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => {
-      window.removeEventListener("beforeunload", warn);
-    };
-  }, [isRemote, groups.length]);
+  // The unload warning is the store's (batch 6.2): it warns while the screen
+  // holds anything the server has not taken. The warning that the local
+  // planner bound here went with that planner (batch 7.5).
 
   // Signed out, `#/account` is not a place: the planner renders instead, the
   // way every other unrecognised hash does. `route.ts` already falls through to
@@ -289,12 +255,6 @@ export const App = () => {
       backupFilename(now),
       "application/json",
     );
-    // Recorded only after the download is handed to the browser. Claiming a
-    // backup that never happened is worse than claiming none. Not in remote
-    // mode: the stamp is a planner key, and the reminder it feeds is hidden.
-    if (isRemote) return;
-    saveLastBackupAt(now);
-    setLastBackupAt(now);
   };
 
   /** The both-sides preview from RP-07 §3 step 5.2, as one confirm. */
@@ -307,15 +267,8 @@ export const App = () => {
       `Now:  ${here}`,
       `File: ${there}`,
       "",
-      ...(isRemote
-        ? [
-            "This replaces the planner in your account: all groups, settings and the payment template.",
-            "You can undo it straight afterwards, until you close this page. Save a backup first if you may want it back later.",
-          ]
-        : [
-            "This replaces all groups, settings and the payment template.",
-            "You can undo it straight afterwards.",
-          ]),
+      "This replaces the planner in your account: all groups, settings and the payment template.",
+      "You can undo it straight afterwards, until you close this page. Save a backup first if you may want it back later.",
     ].join("\n");
   };
 
@@ -328,19 +281,14 @@ export const App = () => {
         // The dry run: nothing has been written at this point, and saying no
         // leaves the planner exactly as it was.
         if (!window.confirm(importPreview(backup.data))) return;
-        // Local mode: the snapshot is three `localStorage` keys. Remote mode
-        // must not write those, so its undo is the previous state, in memory.
-        const stamp = isRemote ? null : snapshotBeforeImport(new Date());
-        setUndoMemory(isRemote ? currentBackupData() : null);
+        // The undo is the previous state, in memory.
+        setUndoMemory(currentBackupData());
         dispatch({
           type: "backup/restore",
           groups: backup.data.groupLessonPlannerData,
           settings: backup.data.groupLessonPlannerSettings,
           template: backup.data.paymentTemplate,
         });
-        // Offered only when there is something to put back. A snapshot the
-        // browser refused to write must not become a button that does nothing.
-        setUndoStamp(stamp !== null && hasSnapshot(stamp) ? stamp : null);
         close();
       } catch (error) {
         window.alert(error instanceof Error ? error.message : String(error));
@@ -352,31 +300,14 @@ export const App = () => {
   };
 
   const undoImport = () => {
-    if (undoMemory !== null) {
-      dispatch({
-        type: "backup/restore",
-        groups: undoMemory.groupLessonPlannerData,
-        settings: undoMemory.groupLessonPlannerSettings,
-        template: undoMemory.paymentTemplate,
-      });
-      setUndoMemory(null);
-      return;
-    }
-    if (undoStamp === null) return;
-    const restored = restoreSnapshot(undoStamp);
-    setUndoStamp(null);
-    if (restored === null) {
-      window.alert(
-        "That import can no longer be undone: the saved copy is gone.",
-      );
-      return;
-    }
+    if (undoMemory === null) return;
     dispatch({
       type: "backup/restore",
-      groups: restored.groups.ok ? restored.groups.value : [],
-      settings: restored.settings.ok ? restored.settings.value : settings,
-      template: restored.template,
+      groups: undoMemory.groupLessonPlannerData,
+      settings: undoMemory.groupLessonPlannerSettings,
+      template: undoMemory.paymentTemplate,
     });
+    setUndoMemory(null);
   };
 
   const importCsv = (file: File, input: HTMLInputElement) => {
@@ -407,22 +338,18 @@ export const App = () => {
               })}`,
               "",
               "A CSV never carries the payment template, so yours is kept.",
-              isRemote
-                ? "This replaces the planner in your account. You can undo it straight afterwards, until you close this page."
-                : "You can undo this straight afterwards.",
+              "This replaces the planner in your account. You can undo it straight afterwards, until you close this page.",
             ].join("\n"),
           )
         ) {
           return;
         }
-        const stamp = isRemote ? null : snapshotBeforeImport(new Date());
-        setUndoMemory(isRemote ? currentBackupData() : null);
+        setUndoMemory(currentBackupData());
         dispatch({
           type: "groups/commit",
           groups: parsed.groups,
           settings: { defaultCurrency: parsed.defaultCurrency },
         });
-        setUndoStamp(stamp !== null && hasSnapshot(stamp) ? stamp : null);
         close();
       } catch (error) {
         window.alert(
@@ -472,29 +399,23 @@ export const App = () => {
    * seeing a sign-out prompt is that the data goes with it — and it does not:
    * signed in, the planner is saved in her account (batch 6.2).
    *
-   * In remote mode the page then loads again, without the hash: that is the
-   * one way back to local mode (`RemoteGate` stays remote otherwise, so a
+   * The page then loads again, without the hash: that is the one way back to
+   * the sign-in screen (`RemoteGate` keeps her planner open otherwise, so a
    * session that ends elsewhere cannot drop her unsaved edits). An unsaved
    * edit makes the browser warn first.
    */
   const signOutWithConfirmation = () => {
     if (
       !window.confirm(
-        isRemote
-          ? "Sign out of this planner? Your planner stays saved in your account."
-          : "Sign out of this planner? Your lesson data stays in this browser.",
+        "Sign out of this planner? Your planner stays saved in your account.",
       )
     )
       return;
     void signOut().then(
       () => {
-        if (isRemote) {
-          window.location.replace(
-            window.location.pathname + window.location.search,
-          );
-          return;
-        }
-        close();
+        window.location.replace(
+          window.location.pathname + window.location.search,
+        );
       },
       () => {
         // The session did not end. Say so, and stay where she is.
@@ -534,34 +455,14 @@ export const App = () => {
           onExportBackup={exportBackup}
           onImportBackup={importBackup}
           onClearAll={clearAllData}
-          backup={backupAge(lastBackupAt, new Date())}
-          syncIndicator={isRemote ? <SyncIndicator sync={sync} /> : undefined}
+          syncIndicator={<SyncIndicator sync={sync} />}
         />
-        {/* Sign-in lives in the banner, beside the toolbar rather than in it:
-            the toolbar is about the planner's data, and this is about who is
-            using it.
-
-            **Nothing is rendered when sign-in cannot work.** Neon runs
-            sign-in (batch 5.5). When the build has no `VITE_NEON_AUTH_URL`, or
-            the session request fails, the session is unavailable. A button
-            that cannot work is worse than no button: it invites a click that
-            fails silently, and the planner is perfectly usable without it.
-            Signed out *is* the app, and this is the honest version of that.
-
-            **Otherwise something is always rendered, including before the
-            session is known.** Reading the session is a network round-trip on every load,
-            and gating on it was tried: it leaves the banner with no account
-            control at all until the request comes back, so the control appears
-            late and the header shifts under the pointer — for everyone, on
-            every load.
-
-            The cost of the other direction is that a signed-in person sees
-            "Sign in with Google" for the length of one request before their
-            address replaces it. That is a flicker for at most two people
-            against a missing control and a layout shift for every load, so the
-            trade is not close. The tab order is also stable from first paint,
-            which is what `group-card-keyboard.spec.ts` pins. */}
-        {session.isUnavailable ? null : session.isSignedIn ? (
+        {/* The account lives in the banner, beside the toolbar rather than in
+            it: the toolbar is about the planner's data, and this is about who
+            is using it. The planner opens only with a session (batch 7.5), so
+            the button always has her address. The header's "Sign in with
+            Google" went with the planner that worked signed out. */}
+        {session.email !== null && (
           <button
             type="button"
             className="account-button"
@@ -572,19 +473,6 @@ export const App = () => {
           >
             {session.email}
           </button>
-        ) : (
-          <button
-            type="button"
-            className="account-button"
-            data-testid="sign-in"
-            onClick={() => {
-              // From a click, always. Never on load — the rule and its reason
-              // are in .claude/context/security-auth.md.
-              void signInWithGoogle();
-            }}
-          >
-            Sign in with Google
-          </button>
         )}
       </header>
 
@@ -594,11 +482,9 @@ export const App = () => {
           loaded, so hiding it would be a worse answer than showing it with a
           note attached. */}
       <StorageRepairs repairs={loadRepairs} />
-      {(undoStamp !== null || undoMemory !== null) && (
-        <ImportUndo onUndo={undoImport} />
-      )}
+      {undoMemory !== null && <ImportUndo onUndo={undoImport} />}
       {writeError !== null && <WriteError message={writeError} />}
-      {isRemote && <SyncNotice sync={sync} />}
+      <SyncNotice sync={sync} />
 
       {/* The account view replaces the list rather than floating over it: it is
           a place she goes, not an interruption.

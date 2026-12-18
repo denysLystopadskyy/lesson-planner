@@ -4,7 +4,7 @@ import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
 import { openScheduleEditor } from "../ui/screenplay/tasks/schedule-tasks";
-import { storedGroups } from "../ui/support/planner-storage";
+import { serverGroups, tokenOf } from "../ui/support/server-state";
 
 /**
  * Picking dates without a mouse.
@@ -37,7 +37,7 @@ const noDates = () =>
     ],
   });
 
-const tabStop = configureTest({ plannerState: noDates() });
+const tabStop = configureTest({ signedIn: true, serverState: noDates() });
 
 tabStop.describe("Calendar keyboard access — boundary value analysis", () => {
   tabStop("The whole grid is one tab stop", async ({ actor, page }) => {
@@ -60,7 +60,7 @@ tabStop.describe("Calendar keyboard access — boundary value analysis", () => {
   });
 });
 
-const entryFocus = configureTest({ plannerState: noDates() });
+const entryFocus = configureTest({ signedIn: true, serverState: noDates() });
 
 entryFocus.describe(
   "Calendar keyboard access — boundary value analysis",
@@ -79,7 +79,7 @@ entryFocus.describe(
   },
 );
 
-const arrows = configureTest({ plannerState: noDates() });
+const arrows = configureTest({ signedIn: true, serverState: noDates() });
 
 arrows.describe("Calendar keyboard access — boundary value analysis", () => {
   arrows("Arrows move by a day and by a week", async ({ actor, page }) => {
@@ -98,7 +98,7 @@ arrows.describe("Calendar keyboard access — boundary value analysis", () => {
   });
 });
 
-const edges = configureTest({ plannerState: noDates() });
+const edges = configureTest({ signedIn: true, serverState: noDates() });
 
 edges.describe("Calendar keyboard access — boundary value analysis", () => {
   edges("An arrow never leaves the month", async ({ actor, page }) => {
@@ -124,7 +124,7 @@ edges.describe("Calendar keyboard access — boundary value analysis", () => {
   });
 });
 
-const rowEnds = configureTest({ plannerState: noDates() });
+const rowEnds = configureTest({ signedIn: true, serverState: noDates() });
 
 rowEnds.describe("Calendar keyboard access — boundary value analysis", () => {
   rowEnds(
@@ -150,7 +150,7 @@ rowEnds.describe("Calendar keyboard access — boundary value analysis", () => {
   );
 });
 
-const paging = configureTest({ plannerState: noDates() });
+const paging = configureTest({ signedIn: true, serverState: noDates() });
 
 paging.describe("Calendar keyboard access — boundary value analysis", () => {
   paging(
@@ -186,7 +186,7 @@ paging.describe("Calendar keyboard access — boundary value analysis", () => {
   );
 });
 
-const selecting = configureTest({ plannerState: noDates() });
+const selecting = configureTest({ signedIn: true, serverState: noDates() });
 
 selecting.describe("Calendar keyboard access — boundary value analysis", () => {
   selecting(
@@ -219,7 +219,7 @@ selecting.describe("Calendar keyboard access — boundary value analysis", () =>
   );
 });
 
-const headers = configureTest({ plannerState: noDates() });
+const headers = configureTest({ signedIn: true, serverState: noDates() });
 
 headers.describe("Calendar keyboard access — boundary value analysis", () => {
   headers(
@@ -253,7 +253,7 @@ headers.describe("Calendar keyboard access — boundary value analysis", () => {
   );
 });
 
-const focusRing = configureTest({ plannerState: noDates() });
+const focusRing = configureTest({ signedIn: true, serverState: noDates() });
 
 focusRing.describe("Calendar keyboard access — boundary value analysis", () => {
   focusRing(
@@ -288,14 +288,14 @@ focusRing.describe("Calendar keyboard access — boundary value analysis", () =>
  * The batch's acceptance journey: enter edit mode, select two dates, set a
  * price, Done — every step a key.
  */
-const journey = configureTest({ plannerState: noDates() });
+const journey = configureTest({ signedIn: true, serverState: noDates() });
 
 journey.describe(
   "Scheduling with the keyboard alone — state transition testing",
   () => {
     journey(
       "Select two dates, price them and save, without a mouse",
-      async ({ actor, page, storagePrefix }) => {
+      async ({ actor, page, request, sessionToken }) => {
         const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
         await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
 
@@ -322,13 +322,20 @@ journey.describe(
         await expect(calendarEditor.saveButton).toBeFocused();
         await page.keyboard.press("Enter");
 
-        // Then the two dates and their price are stored.
-        const groups = await storedGroups(page, storagePrefix);
-        expect(groups[0]?.dates).toEqual(["2026-06-01", "2026-06-08"]);
-        expect(groups[0]?.monthlyOverrides["2026-06"]).toEqual({
-          price: 450,
-          dates: ["2026-06-01", "2026-06-08"],
-        });
+        // Then the two dates and their price are saved to her account (the
+        // spec waits for the server, not for a clock).
+        await expect
+          .poll(async () => {
+            const [group] = await serverGroups(request, tokenOf(sessionToken));
+            return {
+              dates: group?.dates,
+              month: group?.monthlyOverrides["2026-06"],
+            };
+          })
+          .toEqual({
+            dates: ["2026-06-01", "2026-06-08"],
+            month: { price: 450, dates: ["2026-06-01", "2026-06-08"] },
+          });
       },
     );
   },

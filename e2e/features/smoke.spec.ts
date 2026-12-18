@@ -1,6 +1,7 @@
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
+import { E2E_EMAIL } from "../ui/support/sign-in";
 import {
   addGroup,
   closeModalWithEscape,
@@ -47,16 +48,17 @@ const TOOLBAR_BUTTONS = [
  * the toolbar is about the planner's data and this is about who is using it —
  * so it is listed separately and sits after the toolbar in the tab order.
  *
- * Signed out is what every spec in this suite sees unless it asks for the
- * `signedIn` fixture, so this is the label that is there.
+ * Since batch 7.5 the planner opens only signed in, so this control is the
+ * account button, named by her address. (It was "Sign in with Google" while
+ * the planner also worked signed out.)
  */
-const SIGN_IN_BUTTON = "Sign in with Google";
+const ACCOUNT_BUTTON = E2E_EMAIL;
 
 const WEEK_BUTTONS = ["Previous week", "This week", "Next week"];
 
 const REACHABLE_WITH_ONE_GROUP = [
   ...TOOLBAR_BUTTONS,
-  SIGN_IN_BUTTON,
+  ACCOUNT_BUTTON,
   // The week section (batch 8.1) shows for any group, even one without dates.
   ...WEEK_BUTTONS,
   "Reachability Group",
@@ -98,7 +100,8 @@ emptyPlanner("A group can be added from the empty state", async ({ actor }) => {
  * screen-reader user is that the controls are simply not there.
  */
 const oneGroup = configureTest({
-  plannerState: plannerState({
+  signedIn: true,
+  serverState: plannerState({
     groups: [buildGroup({ name: "Reachability Group" })],
   }),
 });

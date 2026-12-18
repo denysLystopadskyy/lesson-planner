@@ -67,24 +67,25 @@ account.
     to 15 minutes. Close other tabs before you delete.
   - Backup files you saved are yours. Delete them yourself.
 
-**Signed out, the planner can still run in your browser** until the signed-out
-mode is removed (issue
-[#104](https://github.com/denysLystopadskyy/lesson-planner/issues/104)). If this
-browser holds planner data and you are not signed in, the data is in
-`localStorage`, on this device only, and no planner data is sent to a server.
-**Clearing your browser data deletes it.** Save a backup file. When you sign in,
-the app offers to move that data into your account. Normally, if this browser
-holds no planner data and you are signed out, you see only a sign-in screen. If
-the sign-in service cannot be reached, the app opens an empty planner in your
-browser instead, and what you type there stays in `localStorage` (issue #104).
+**Signed out, you see only the sign-in screen** (issue
+[#104](https://github.com/denysLystopadskyy/lesson-planner/issues/104), batch
+7.5). If the sign-in service cannot be reached, the app says so and offers
+**Try again**; it never opens an empty planner. A planner that an older version
+of the app kept in your browser is not read and not deleted. To bring it into
+your account, load a backup file (Backup → Load Backup).
 
 ## Running it
 
 ```bash
 npm ci          # install the pinned toolchain
-npm run dev:app # a dev server with hot reload
-npm run serve   # build, then preview on http://localhost:4173
+npm run dev:app # hot reload on http://localhost:5173, with the API
+npm run serve   # build, then serve on http://localhost:4173
 ```
+
+Both commands have a **local test sign-in**: press "Sign in with Google" and a
+planner opens as the test address `planner-e2e@example.test`, on an in-process
+database. It exists only on your machine (`scripts/local-sign-in.mjs`), and it
+is off when `DATABASE_URL` is set.
 
 ## Testing it
 

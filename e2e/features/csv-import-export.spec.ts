@@ -18,12 +18,11 @@ import {
 } from "../ui/screenplay/questions/monthly-questions";
 
 /**
- * These specs are about the CSV file and the local planner. A browser with no
- * groups and no template now shows the sign-in screen (batch 6.3), so the
- * planner they start from holds a template: data in the browser, local mode,
- * and a template a CSV never carries and so never changes.
+ * These specs are about the CSV file and the planner in her account. The
+ * account they start from holds a template, which a CSV never carries and so
+ * never changes.
  */
-const LOCAL_TEMPLATE = "Lessons in {{month}}: {{lessons}}";
+const ACCOUNT_TEMPLATE = "Lessons in {{month}}: {{lessons}}";
 
 const escapeCsv = (value: string | number) => {
   return `"${String(value).replace(/"/g, '""')}"`;
@@ -37,7 +36,8 @@ const exportSeed = 1313;
 faker.seed(exportSeed);
 const exportGroup = buildGroup();
 const exportWithGroupsTest = configureTest({
-  plannerState: plannerState({
+  signedIn: true,
+  serverState: plannerState({
     groups: [exportGroup],
   }),
 });
@@ -60,10 +60,11 @@ const noGroupSeed = 1414;
 faker.seed(noGroupSeed);
 const noGroupCurrency = pickCurrency();
 const exportEmptyTest = configureTest({
-  plannerState: plannerState({
+  signedIn: true,
+  serverState: plannerState({
     groups: [],
     defaultCurrency: noGroupCurrency,
-    template: LOCAL_TEMPLATE,
+    template: ACCOUNT_TEMPLATE,
   }),
 });
 
@@ -106,10 +107,11 @@ const importCsvContent = buildCsv([
   ],
 ]);
 const importValidTest = configureTest({
-  plannerState: plannerState({
+  signedIn: true,
+  serverState: plannerState({
     groups: [],
     defaultCurrency: importCurrency,
-    template: LOCAL_TEMPLATE,
+    template: ACCOUNT_TEMPLATE,
   }),
 });
 
@@ -168,10 +170,11 @@ const invalidCsvContent = buildCsv([
   ],
 ]);
 const importInvalidTest = configureTest({
-  plannerState: plannerState({
+  signedIn: true,
+  serverState: plannerState({
     groups: [],
     defaultCurrency: invalidCurrency,
-    template: LOCAL_TEMPLATE,
+    template: ACCOUNT_TEMPLATE,
   }),
 });
 

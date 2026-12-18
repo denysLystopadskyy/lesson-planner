@@ -12,8 +12,12 @@ import {
 import { groupCardLessonCount } from "../ui/screenplay/questions/group-questions";
 import { groupInfoUpdated } from "../ui/screenplay/assertions/group-assertions";
 import { emptyStateVisible } from "../ui/screenplay/assertions/planner-assertions";
-import { storedGroupNames, storedPriceOf } from "../ui/support/planner-storage";
-import { serverGroupNames, tokenOf } from "../ui/support/server-state";
+import {
+  serverGroupNames,
+  serverGroups,
+  serverPriceOf,
+  tokenOf,
+} from "../ui/support/server-state";
 
 /**
  * Group CRUD, plus the three things the legacy page got wrong and this app does
@@ -48,7 +52,8 @@ emptyPlanner.describe("Ported groups", () => {
 });
 
 const oneGroup = configureTest({
-  plannerState: plannerState({
+  signedIn: true,
+  serverState: plannerState({
     groups: [buildGroup({ name: "Editable", price: 100, currency: "UAH" })],
   }),
 });
@@ -56,7 +61,7 @@ const oneGroup = configureTest({
 oneGroup.describe("Ported groups", () => {
   oneGroup(
     "Editing name, price and currency updates the card",
-    async ({ actor, page, storagePrefix }) => {
+    async ({ actor, request, sessionToken }) => {
       await actor.attemptsTo(openGroupCard("Editable"));
       await actor.attemptsTo(
         editGroupInfo({ name: "Renamed", price: 321, currency: "PLN" }),
@@ -66,14 +71,16 @@ oneGroup.describe("Ported groups", () => {
         groupInfoUpdated({ name: "Renamed", price: 321, currency: "PLN" }),
       );
       await actor.attemptsTo(closeModalWithEscape());
-      expect(await storedGroupNames(page, storagePrefix)).toEqual(["Renamed"]);
-      expect(await storedPriceOf(page, "Renamed", storagePrefix)).toBe(321);
+      await expect
+        .poll(() => serverGroups(request, tokenOf(sessionToken)))
+        .toMatchObject([{ name: "Renamed", price: 321, currency: "PLN" }]);
     },
   );
 });
 
 const deletable = configureTest({
-  plannerState: plannerState({
+  signedIn: true,
+  serverState: plannerState({
     groups: [buildGroup({ name: "Doomed", price: 10, currency: "UAH" })],
   }),
 });
@@ -81,7 +88,7 @@ const deletable = configureTest({
 deletable.describe("Ported groups", () => {
   deletable(
     "Deleting the only group returns the empty state",
-    async ({ actor, page, storagePrefix }) => {
+    async ({ actor, page, request, sessionToken }) => {
       await actor.attemptsTo(openGroupCard("Doomed"));
 
       const dialogPromise = page.waitForEvent("dialog");
@@ -92,7 +99,9 @@ deletable.describe("Ported groups", () => {
       await deletePromise;
 
       await actor.verifies(emptyStateVisible("empty state after delete"));
-      expect(await storedGroupNames(page, storagePrefix)).toEqual([]);
+      await expect
+        .poll(() => serverGroupNames(request, tokenOf(sessionToken)))
+        .toEqual([]);
     },
   );
 });
@@ -104,7 +113,8 @@ deletable.describe("Ported groups", () => {
  */
 
 const cancelRevertsPrice = configureTest({
-  plannerState: plannerState({
+  signedIn: true,
+  serverState: plannerState({
     groups: [buildGroup({ name: "Exit Fixture", price: 100, currency: "UAH" })],
   }),
 });
@@ -112,7 +122,7 @@ const cancelRevertsPrice = configureTest({
 cancelRevertsPrice.describe("Ported groups", () => {
   cancelRevertsPrice(
     "Cancel discards a price edit — DEF-008 is not inherited",
-    async ({ actor, page, storagePrefix }) => {
+    async ({ actor, request, sessionToken }) => {
       const { groupModal } = actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(openGroupCard("Exit Fixture"));
 
@@ -121,16 +131,19 @@ cancelRevertsPrice.describe("Ported groups", () => {
       await groupModal.cancelButton.click();
 
       // The legacy app shows "UAH 777.00" here while storage still holds 100.
+      // The screen is the oracle that counts: a save is debounced, so a read
+      // of the account straight after would pass whatever the app did.
       await expect(groupModal.priceDisplay).toHaveText("UAH 100.00");
-      expect(await storedPriceOf(page, "Exit Fixture", storagePrefix)).toBe(
-        100,
-      );
+      expect(
+        await serverPriceOf(request, tokenOf(sessionToken), "Exit Fixture"),
+      ).toBe(100);
     },
   );
 });
 
 const priceKeepsName = configureTest({
-  plannerState: plannerState({
+  signedIn: true,
+  serverState: plannerState({
     groups: [buildGroup({ name: "Exit Fixture", price: 100, currency: "UAH" })],
   }),
 });
@@ -189,7 +202,8 @@ markupName.describe("Ported groups", () => {
 });
 
 const hookSubset = configureTest({
-  plannerState: plannerState({
+  signedIn: true,
+  serverState: plannerState({
     groups: [buildGroup({ name: "Hooked", price: 10, currency: "UAH" })],
   }),
 });
@@ -213,42 +227,3 @@ hookSubset.describe("Ported groups", () => {
     },
   );
 });
-
-/**
- * The markup-name case in **local mode**, which still runs on Vercel for a
- * signed-out browser that holds data (start rule R4; batch 6.3, review M10). The case above runs signed in because an empty
- * browser shows the sign-in screen; a stored template is data in the browser,
- * so this one stays local and reads `localStorage`.
- */
-const markupNameLocal = configureTest({
-  plannerState: plannerState({
-    groups: [],
-    template: "Lessons in {{month}}: {{lessons}}",
-  }),
-});
-
-markupNameLocal.describe(
-  "Ported groups, local mode — equivalence partitioning on the group name",
-  () => {
-    markupNameLocal(
-      "A name that looks like markup is shown as text (local mode)",
-      async ({ actor, page, storagePrefix }) => {
-        const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
-
-        await planner.openAddGroupModal();
-        await groupModal.groupNameInput.fill("<b>bold</b>");
-        await groupModal.saveGroup();
-        await page.keyboard.press("Escape");
-
-        const card = page.locator("[data-group-name]").first();
-        expect(await storedGroupNames(page, storagePrefix)).toEqual([
-          "<b>bold</b>",
-        ]);
-        await expect(card.locator("b")).toHaveCount(0);
-        await expect(card.getByTestId("group-card-name")).toHaveText(
-          "<b>bold</b>",
-        );
-      },
-    );
-  },
-);

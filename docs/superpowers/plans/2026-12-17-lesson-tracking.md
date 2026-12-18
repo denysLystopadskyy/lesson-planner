@@ -216,10 +216,12 @@ Each issue has the problem and the "done when". This section adds only what the 
 - **Files:** `app/src/start-mode.ts`, `RemoteGate.tsx`, `StoreProvider.tsx`, `App.tsx`, `storage.ts`; deleted: `migration.ts`, `MoveDataDialog.tsx` and their specs; `scripts/` gets the local test sign-in for `npm run serve` and `npm run dev:app`.
 - **Test focus:** the decision table of `startMode` again, now with three results: planner, sign-in screen, "cannot reach sign-in". An editable planner never appears without a session.
 - **Closes:** DEF-029 and DEF-030 as "cannot occur", and DEF-042 (pinned in `sign-in-screen.spec.ts`).
+- **Moved here from 7.6 (2026-12-18, the [7.5 page](../../plan/p7-05-signed-out-planner-goes.md)):** the 28 spec files that ran signed out now start signed in, opted in file by file. Without the signed-out planner they could not pass, so 7.5 could not meet its own exit criteria. Also: `Toolbar.tsx` (the backup reminder goes), `auth-client.ts` (a `401` and Try again), `scripts/dev.mjs` and one line of `package.json` (`dev:app` needs the API).
 
 ### 7.6 — Tests start signed in and can choose a time zone (#112, #113)
 
 - **Files:** `e2e/ui/fixtures/test.ts`, the specs, `testing.md` §2.3 and §2.9.
+- **What is left after 7.5:** the fixture's default becomes signed in; the explicit `signedIn: true` of each file can go; `plannerState` either goes or is renamed for the few specs that seed an old browser on purpose; the time zone (#113); the CI time.
 - **Proof that nothing is lost:** the list of test titles before and after, with a reason for every difference.
 
 ### 7.7 — Backups (#103)

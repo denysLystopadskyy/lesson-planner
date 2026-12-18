@@ -4,7 +4,7 @@ import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
 import { openScheduleEditor } from "../ui/screenplay/tasks/schedule-tasks";
-import { storedGroups } from "../ui/support/planner-storage";
+import { serverGroups, tokenOf } from "../ui/support/server-state";
 
 /**
  * ISTQB technique: boundary value analysis on month and year navigation.
@@ -21,7 +21,10 @@ const fixture = () =>
     groups: [buildGroup({ name: GROUP, price: 50, currency: "UAH" })],
   });
 
-const forwardRollover = configureTest({ plannerState: fixture() });
+const forwardRollover = configureTest({
+  signedIn: true,
+  serverState: fixture(),
+});
 
 forwardRollover.describe(
   "Calendar navigation — boundary value analysis",
@@ -42,7 +45,10 @@ forwardRollover.describe(
   },
 );
 
-const backwardRollover = configureTest({ plannerState: fixture() });
+const backwardRollover = configureTest({
+  signedIn: true,
+  serverState: fixture(),
+});
 
 backwardRollover.describe(
   "Calendar navigation — boundary value analysis",
@@ -63,7 +69,7 @@ backwardRollover.describe(
   },
 );
 
-const todayReturns = configureTest({ plannerState: fixture() });
+const todayReturns = configureTest({ signedIn: true, serverState: fixture() });
 
 todayReturns.describe("Calendar navigation — boundary value analysis", () => {
   todayReturns(
@@ -84,12 +90,12 @@ todayReturns.describe("Calendar navigation — boundary value analysis", () => {
   );
 });
 
-const malformedYear = configureTest({ plannerState: fixture() });
+const malformedYear = configureTest({ signedIn: true, serverState: fixture() });
 
 malformedYear.describe("Calendar navigation — boundary value analysis", () => {
   malformedYear(
     "A one-digit year cannot produce a corrupt month key",
-    async ({ actor, page, storagePrefix }) => {
+    async ({ actor, request, sessionToken }) => {
       const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
 
@@ -109,12 +115,17 @@ malformedYear.describe("Calendar navigation — boundary value analysis", () => 
       await calendarEditor.calendar.locator("[data-date]").first().click();
       await calendarEditor.saveButton.click();
 
-      const keys = Object.keys(
-        (await storedGroups(page, storagePrefix))[0]?.monthlyOverrides ?? {},
-      );
-      for (const key of keys) {
-        expect(key).toMatch(/^\d{4}-\d{2}$/);
-      }
+      // The account holds exactly one month key, and it is a real month. The
+      // poll waits for the save, and it also fails when no key arrives, so the
+      // check cannot pass over an empty list.
+      await expect
+        .poll(async () =>
+          Object.keys(
+            (await serverGroups(request, tokenOf(sessionToken)))[0]
+              ?.monthlyOverrides ?? {},
+          ),
+        )
+        .toEqual([expect.stringMatching(/^\d{4}-\d{2}$/)]);
     },
   );
 });

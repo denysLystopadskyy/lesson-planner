@@ -9,9 +9,26 @@ and for the database decision of 2026-09-09 the
 
 > **A change is decided, not built (owner, 2026-12-17):** groups and lessons will
 > move from the `data` document into tables, and groups will get ids. See
-> [data-modeling.md](data-modeling.md). The signed-out planner in `localStorage`
-> will be removed (issue #104, option B;
-> [state-management.md](state-management.md)). Everything below is what runs today.
+> [data-modeling.md](data-modeling.md).
+
+## Built in batch 7.5 (2026-12-18) — the app reads and writes no planner key
+
+Owner decision of 2026-12-17 (issue #104, option B), built in batch
+[7.5](../../docs/plan/p7-05-signed-out-planner-goes.md). **This section
+supersedes every rule below about local mode, the move and the clean-up.**
+
+- **No code reads or writes a planner key any more**: not the three keys, not
+  `groupLessonPlannerLastBackup`, not a `.pre-import.*`, `.pre-v*.*` or
+  `.corrupt.backup` copy. The planner is in her account only.
+- **An old copy in a browser is not read and not deleted** (the design,
+  owner's approval). It stays until the person clears the browser. The way to
+  bring old data in is a JSON backup file: Backup → Load backup.
+  `sign-in-screen.spec.ts` C5 checks every such key byte by byte after a
+  signed-in session that edits, clears all data and signs out.
+- **The "last backup" reminder is gone.** It read the fourth key, and only
+  local mode showed it.
+- **The tables below stay** as the record of what an old browser may still
+  hold, and of the shapes the account's documents keep (`api/` checks them).
 
 ## Decided on 2026-11-15 — server-first (batch 6.0) — read this first
 
@@ -22,7 +39,8 @@ are marked **Superseded on 2026-11-15** and kept for the history.
 
 - **Server-first replaces local-first when the teacher is signed in.** Neon
   Postgres is then the only store of her planner. The app has three start
-  modes:
+  modes (**superseded on 2026-12-18 by batch 7.5**: no start mode reads
+  `localStorage`):
   - **No auth URL** (a build without `VITE_NEON_AUTH_URL`; the GitHub Pages
     build was one until it retired on 2026-12-10): local mode, exactly as
     before. Nothing about the three keys changes.
