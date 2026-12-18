@@ -87,7 +87,7 @@ Looked at before writing our own code, on 2026-12-18.
 | C5  | In Warsaw, moving a week over a clock change lands on the right week                            | System testing | Functional | Error guessing (arithmetic in local time)                   | 2: back over the spring change; forward over the autumn change                 | `e2e/features/week-time-zone.spec.ts` |
 
 Every instant in C3 to C5 lies where the date in Warsaw differs from the date in
-UTC, except the 23:59 partners of C3. So a browser that ignores the chosen zone
+UTC, except the 23:59 partners of C3 and the 23:59 start of C4. So a browser that ignores the chosen zone
 fails each test.
 
 ## Tasks

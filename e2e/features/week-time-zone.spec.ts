@@ -18,8 +18,9 @@ import {
  * The browser runs in `Europe/Warsaw`: UTC+1 in winter and UTC+2 in summer. In
  * 2026 the clocks go forward on 29 March and back on 25 October.
  *
- * Each instant is written in UTC, with the time in Warsaw beside it. They lie
- * where the two dates differ, so a browser that ignores the zone fails.
+ * Each instant is written in UTC, with the time in Warsaw beside it. In every
+ * test at least one checked instant lies where the two dates differ, so a
+ * browser that ignores the zone fails.
  */
 
 const ZONE = "Europe/Warsaw";

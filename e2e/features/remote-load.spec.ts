@@ -20,7 +20,6 @@ const serverPlanner = () =>
     ],
   });
 
-/** A browser profile with nothing in it: a new laptop, or a wiped one. */
 const wipedProfile = configureTest({
   serverState: serverPlanner(),
 });

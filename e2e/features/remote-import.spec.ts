@@ -112,7 +112,6 @@ const SAVED = /^Saved \d\d:\d\d$/;
  * C6 — a non-empty account
  * ------------------------------------------------------------------------- */
 
-/** A browser profile with nothing in it, so any planner key is remote mode's. */
 const nonEmpty = configureTest({
   serverState: accountPlanner(),
 });

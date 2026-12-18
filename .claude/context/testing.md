@@ -853,8 +853,9 @@ The first rules here were decided on 2026-09-09 for Phases 4–6.
     (`page.route`) and then compares **every** `localStorage` item before and
     after, not only the planner's keys.
 - **Built in batch 7.5 (2026-12-18): no signed-out planner, and a local test
-  sign-in.** This supersedes the 6.3 rules above about a local contract and
-  the move dialog.
+  sign-in.** This supersedes the 6.3 rules above about how a planner spec
+  starts, a local contract and the move dialog. It also supersedes what 6.2
+  says above about `plannerState`, an option batch 7.6 renamed `oldBrowser`.
   - **Signed out is always the sign-in screen.** A spec about the planner
     starts signed in, with `serverState` when it needs data (the default start
     since batch 7.6, §2.3). The option `plannerState` is now `oldBrowser`: the
