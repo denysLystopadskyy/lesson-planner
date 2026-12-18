@@ -44,8 +44,11 @@ dates as (
          case when jsonb_typeof(dates) = 'array' then dates else '[]'::jsonb end
        ) as d(value)
 )
-select kind, count(*) filter (where bad) as breaks
-from (
+-- The join keeps a row for a kind that has no price at all, so that a missing
+-- row can never be read as 0.
+select k.kind, count(*) filter (where checked_prices.bad) as breaks
+from (values ('group price'), ('month price')) as k(kind)
+left join (
   select kind,
          case
            when price is null or jsonb_typeof(price) <> 'number' then true
@@ -54,8 +57,8 @@ from (
                 or (price)::numeric * 100 <> round((price)::numeric * 100)
          end as bad
   from prices
-) as checked_prices
-group by kind
+) as checked_prices using (kind)
+group by k.kind
 
 union all
 
@@ -85,11 +88,15 @@ from (
 
 union all
 
--- A separate row from the limits: `make_date` of the month's first day, then
--- its last day, tells whether the day exists.
+-- A separate row from the limits: the month's first day plus one month less one
+-- day tells whether the day exists. `case` keeps the casts away from a text
+-- that is not a date, which counts as one that does not exist.
 select 'date that does not exist', count(*)
 from (select distinct list, date from dates) as each_date
-where date ~ '^\d{4}-(0[1-9]|1[0-2])-\d{2}$'
-  and substr(date, 9, 2)::int not between 1 and extract(
-        day from make_date(substr(date, 1, 4)::int, substr(date, 6, 2)::int, 1)
-                 + interval '1 month - 1 day')::int;
+where case
+  when date ~ '^[1-9]\d{3}-(0[1-9]|1[0-2])-\d{2}$'
+  then substr(date, 9, 2)::int not between 1 and extract(
+         day from make_date(substr(date, 1, 4)::int, substr(date, 6, 2)::int, 1)
+                  + interval '1 month - 1 day')::int
+  else true
+end;

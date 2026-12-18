@@ -31,7 +31,11 @@ import {
   type BackupData,
 } from "./backup";
 import { deserializeCsv, serializeCsv } from "./csv";
-import { currencyRefusal, importRefusal } from "./limits";
+import {
+  currencyRefusal,
+  importedDefaultCurrency,
+  importRefusal,
+} from "./limits";
 import { backupFilename, downloadFile } from "./download";
 import { DEFAULT_TEMPLATE, generateMonthlyPaymentMessage } from "./message";
 import { cascadeDefaultPrice, overridesOf, pad } from "./schedule";
@@ -325,12 +329,13 @@ export const App = () => {
       try {
         const text = typeof reader.result === "string" ? reader.result : "";
         const parsed = deserializeCsv(text);
+        const defaultCurrency = importedDefaultCurrency(
+          parsed.defaultCurrency,
+          settings.defaultCurrency,
+        );
         const refused = importRefusal(
           { groups, settings },
-          {
-            groups: parsed.groups,
-            settings: { defaultCurrency: parsed.defaultCurrency },
-          },
+          { groups: parsed.groups, settings: { defaultCurrency } },
         );
         if (refused !== null) throw new Error(refused);
         // DEF-004. The file picker used to be the only step between a mis-click
@@ -348,9 +353,7 @@ export const App = () => {
               `Now:  ${countsLine(currentBackupData())}`,
               `File: ${countsLine({
                 groupLessonPlannerData: parsed.groups,
-                groupLessonPlannerSettings: {
-                  defaultCurrency: parsed.defaultCurrency,
-                },
+                groupLessonPlannerSettings: { defaultCurrency },
                 paymentTemplate: null,
               })}`,
               "",
@@ -365,7 +368,7 @@ export const App = () => {
         dispatch({
           type: "groups/commit",
           groups: parsed.groups,
-          settings: { defaultCurrency: parsed.defaultCurrency },
+          settings: { defaultCurrency },
         });
         close();
       } catch (error) {

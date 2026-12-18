@@ -111,10 +111,12 @@ export const importRefusal = (
     : `${describeLimitBreak(first)} Nothing has been changed.`;
 };
 
-/** The default currency after a CSV import. Stub. */
-export const importedDefaultCurrency: (
+/**
+ * The default currency after a CSV import. A CSV has none of its own: it is
+ * the first group's. A stored code that is not one stays with its group, and
+ * is not copied into the default, which would be a new break.
+ */
+export const importedDefaultCurrency = (
   derived: string,
   current: string,
-) => string = () => {
-  throw new Error("not implemented");
-};
+): string => (isCurrencyCode(derived) ? derived : current);

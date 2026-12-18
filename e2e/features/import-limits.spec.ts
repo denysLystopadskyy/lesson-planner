@@ -5,7 +5,12 @@ import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { importBackup, importCsv } from "../ui/screenplay/tasks/csv-tasks";
 import { expectAccountKeeps } from "../ui/support/account-oracle";
-import { seedStored, serverGroups, tokenOf } from "../ui/support/server-state";
+import {
+  readServer,
+  seedStored,
+  serverGroups,
+  tokenOf,
+} from "../ui/support/server-state";
 
 /**
  * An import with a value that breaks a limit (batch 8.2).
@@ -136,6 +141,46 @@ stored.describe("Import limits — equivalence partitioning", () => {
           (await serverGroups(request, token)).map((group) => group.name),
         )
         .toEqual(["Kunze", "Fine"]);
+    },
+  );
+});
+
+/**
+ * A CSV file has no default currency of its own: the app takes the first
+ * group's. A stored bad code there must not make her own export unloadable.
+ */
+const ownExport = configureTest({ signedIn: true });
+
+ownExport.describe("Import limits — equivalence partitioning", () => {
+  ownExport(
+    "Her own CSV loads when the first group holds a stored bad currency",
+    async ({ actor, page, request, sessionToken }, testInfo) => {
+      const token = tokenOf(sessionToken);
+      await seedStored(request, token, "data", [
+        { name: "Kunze", price: 5, currency: "zł", dates: [] },
+      ]);
+      await seedStored(request, token, "settings", { defaultCurrency: "UAH" });
+      await page.reload();
+      await expect(page.getByTestId("group-card-name")).toHaveCount(1);
+      const file = testInfo.outputPath("own.csv");
+
+      const asked = await importFile(
+        page,
+        file,
+        `${HEADER}\r\n"Kunze","5","zł","","",""\r\n"Fine","5","UAH","","",""`,
+        () => actor.attemptsTo(importCsv(file)),
+      );
+
+      expect(asked[0]).toContain("Replace everything");
+      await expect
+        .poll(async () =>
+          (await serverGroups(request, token)).map((group) => group.name),
+        )
+        .toEqual(["Kunze", "Fine"]);
+      await expect(page.locator("#syncIndicator")).toContainText("Saved");
+      expect((await readServer(request, token)).settings?.body).toEqual({
+        defaultCurrency: "UAH",
+      });
     },
   );
 });

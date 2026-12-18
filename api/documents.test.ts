@@ -1101,6 +1101,23 @@ describe("C5 limits for stored values — decision table", () => {
     expect((await save(token, base, [kunze(-6)])).status).toBe(400);
   });
 
+  /** A refused update changes nothing: not the document, not its versions. */
+  const expectNothingWritten = async (
+    sub: string,
+    token: string,
+    response: Response,
+    body: unknown,
+  ) => {
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as { error: string }).error).toMatch(
+      /not allowed|listed twice/,
+    );
+    expect((await documentsOf(await getDocuments(token))).data?.body).toEqual(
+      body,
+    );
+    expect(await countRows(sub)).toBe(1);
+  };
+
   it.each([
     [
       "a new bad month price",
@@ -1116,10 +1133,12 @@ describe("C5 limits for stored values — decision table", () => {
       "a new repeated date",
       [{ ...kunze(100), dates: ["2026-07-06", "2026-07-06"] }],
     ],
-  ])("%s: 400", async (_, body) => {
-    const { token, base } = await stored("data", [kunze(100)]);
+  ])("%s: 400, and nothing is written", async (_, body) => {
+    const { sub, token, base } = await stored("data", [kunze(100)]);
 
-    expect((await save(token, base, body)).status).toBe(400);
+    await expectNothingWritten(sub, token, await save(token, base, body), [
+      kunze(100),
+    ]);
   });
 
   it("default currency: a new bad code is 400, a stored one is kept", async () => {
