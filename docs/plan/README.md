@@ -190,7 +190,7 @@ in the full hub at `39106ad`.
 | [7.2](p7-02-records-and-issues.md)                                | The records are right, and issues are the task list                                       | Merged 2026-12-17, #130         |
 | [7.3](p7-03-vite-and-neon-auth.md)                                | Vite and the Neon sign-in package are up to date                                          | Merged 2026-12-18, #143         |
 | [DEF-040](def-040-wait-for-the-save.md)                           | Specs wait for the save they made                                                         | Merged 2026-12-18, #146         |
-| 7.4                                                               | Server code in several files: see the plan                                                | Planned                         |
+| [7.4](p7-04-server-in-several-files.md)                           | The server code lives in several files, and one built file deploys                        | In progress, #111               |
 | [7.5](p7-05-signed-out-planner-goes.md)                           | The signed-out planner goes, and local runs get a test sign-in                            | In progress, #104               |
 | 7.6 – 7.7                                                         | Ground work: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md)           | Planned                         |
 | [8.1](p8-01-week-schedule.md)                                     | The week schedule, read only                                                              | Merged 2026-12-18, #134         |
