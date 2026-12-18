@@ -28,9 +28,6 @@ import { clearAllData } from "../ui/screenplay/tasks/data-reset-tasks";
  * page sends, or the server's copy — never on elapsed time.
  */
 
-/** A browser profile with nothing in it, so any planner key is remote mode's. */
-const EMPTY_PROFILE = { cookies: [], origins: [] };
-
 const PLANNER_KEYS = [
   "groupLessonPlannerData",
   "groupLessonPlannerSettings",
@@ -100,9 +97,7 @@ const oneGroupOnServer = () =>
   });
 
 const signedIn = configureTest({
-  signedIn: true,
   serverState: oneGroupOnServer(),
-  storageOverride: EMPTY_PROFILE,
 });
 
 signedIn.describe(

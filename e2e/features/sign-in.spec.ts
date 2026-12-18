@@ -24,7 +24,10 @@ import { buildGroup } from "../ui/support/test-data";
 const oneGroup = () =>
   plannerState({ groups: [buildGroup({ name: "Monday Beginners" })] });
 
-const signedOut = configureTest({ plannerState: oneGroup() });
+const signedOut = configureTest({
+  signedIn: false,
+  oldBrowser: oneGroup(),
+});
 
 /**
  * Batch 7.5: the signed-out planner is gone. Signed out, every address shows
@@ -59,7 +62,10 @@ signedOut.describe("Signed out — the sign-in screen, whatever the link", () =>
  * 7.5 the app then opened the planner of this browser (DEF-042); now it says
  * it cannot reach sign-in.
  */
-const authBroken = configureTest({ plannerState: oneGroup() });
+const authBroken = configureTest({
+  signedIn: false,
+  oldBrowser: oneGroup(),
+});
 
 authBroken.describe(
   "When sign-in cannot work — the app does not offer it",
@@ -101,7 +107,6 @@ authBroken.describe(
  */
 const signedIn = configureTest({
   serverState: oneGroup(),
-  signedIn: true,
 });
 
 signedIn.describe("Signed in — state transition testing", () => {
@@ -212,9 +217,7 @@ signedIn.describe("Signed in — state transition testing", () => {
  * saved. (A browser that holds a planner is offered the move instead, in
  * `move-local-data.spec.ts`.)
  */
-const emptyAccount = configureTest({
-  signedIn: true,
-});
+const emptyAccount = configureTest();
 
 emptyAccount.describe(
   "Signed in with an empty account — state transition testing",

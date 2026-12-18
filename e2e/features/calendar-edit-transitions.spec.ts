@@ -36,7 +36,6 @@ const overrideKeys = async (
   );
 
 const openEditor = configureTest({
-  signedIn: true,
   serverState: fixture(),
 });
 
@@ -63,7 +62,6 @@ openEditor.describe("Calendar editing — state transition testing", () => {
 });
 
 const doneExit = configureTest({
-  signedIn: true,
   serverState: fixture(),
 });
 
@@ -91,7 +89,6 @@ doneExit.describe("Calendar editing — state transition testing", () => {
 });
 
 const cancelExit = configureTest({
-  signedIn: true,
   serverState: fixture(),
 });
 
@@ -123,7 +120,6 @@ cancelExit.describe("Calendar editing — state transition testing", () => {
 });
 
 const escapeExitDuringEdit = configureTest({
-  signedIn: true,
   serverState: fixture(),
 });
 

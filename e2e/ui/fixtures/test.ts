@@ -16,15 +16,25 @@ import { APP_BASE_PATH, APP_STORAGE_PREFIX } from "../support/environment";
 import { Actor } from "../screenplay/actor";
 import { BrowseTheWeb } from "../screenplay/abilities/browse-the-web";
 
+/**
+ * Where a spec starts, unless it says otherwise (plan batch 7.6): **signed
+ * in**, with an **empty account**, in a **clean browser**, at `FIXED_NOW`, in
+ * UTC. A spec that needs another start says so through `configureTest`.
+ */
 export type TestOptions = {
-  plannerState: PlannerState;
+  /**
+   * A planner left in `localStorage` by a version of the app that kept it
+   * there, or `null` for a clean browser. The app reads none of it, so a spec
+   * seeds it only to prove that.
+   */
+  oldBrowser: PlannerState | null;
   clipboard: ClipboardMode;
   /** The instant the browser runs at. Override per spec to test a boundary. */
   now: Date;
   /**
-   * Storage state to use verbatim instead of building it from `plannerState`.
-   * The storage-contract specs need shapes `plannerState` cannot express — a
-   * legacy group with no currency, or a key holding text that is not JSON.
+   * Storage state to use verbatim instead of building it from `oldBrowser`,
+   * for shapes `oldBrowser` cannot express: a copy the planner made, or a key
+   * holding text that is not JSON.
    */
   storageOverride: BrowserContextOptions["storageState"] | undefined;
   /** Path the app is served under; set by the project. */
@@ -32,7 +42,8 @@ export type TestOptions = {
   /** Prefix on the three storage keys; set by the project. */
   storagePrefix: string;
   /**
-   * Start the spec already signed in.
+   * Start the spec already signed in. **The default is `true`** (plan batch
+   * 7.6); a spec of the signed-out screen says `false`.
    *
    * The session is stubbed at the network boundary rather than obtained — see
    * `../support/sign-in.ts` for why there is nothing left to sign in to, and
@@ -46,10 +57,6 @@ export type TestOptions = {
    * 6.2. Used only when `signedIn` is true, and seeded **through the API**
    * with the spec's own token (`../support/server-state.ts`). `null` is an
    * empty account.
-   *
-   * Signed in, the app runs in remote mode and never reads `plannerState`
-   * from `localStorage` for its planner; that option keeps seeding the
-   * browser, so a spec can prove remote mode ignores and never writes it.
    */
   serverState: PlannerState | null;
 };
@@ -67,13 +74,13 @@ type Fixtures = {
 };
 
 export const test = base.extend<TestOptions & Fixtures>({
-  plannerState: [normalizePlannerState(), { option: true }],
+  oldBrowser: [null, { option: true }],
   clipboard: ["off", { option: true }],
   now: [FIXED_NOW, { option: true }],
   storageOverride: [undefined, { option: true }],
   basePath: [APP_BASE_PATH, { option: true }],
   storagePrefix: [APP_STORAGE_PREFIX, { option: true }],
-  signedIn: [false, { option: true }],
+  signedIn: [true, { option: true }],
   serverState: [null, { option: true }],
   sessionToken: async ({ signedIn, serverState, request }, use) => {
     if (!signedIn) {
@@ -91,23 +98,26 @@ export const test = base.extend<TestOptions & Fixtures>({
   context: async (
     {
       browser,
-      plannerState,
+      oldBrowser,
       resolvedBaseURL,
       clipboard,
       now,
       storageOverride,
       storagePrefix,
+      // Playwright's own option. `playwright.config.ts` sets UTC, and a spec
+      // chooses another zone with `configureTest({ timezoneId })`.
+      timezoneId,
     },
     use,
-    testInfo,
   ) => {
     const storageState =
       storageOverride ??
-      buildStorageState(resolvedBaseURL, plannerState, storagePrefix);
-    const { timezoneId = "UTC" } = testInfo.project.use;
+      (oldBrowser === null
+        ? undefined
+        : buildStorageState(resolvedBaseURL, oldBrowser, storagePrefix));
     const context = await browser.newContext({
-      storageState,
-      timezoneId,
+      ...(storageState === undefined ? {} : { storageState }),
+      ...(timezoneId === undefined ? {} : { timezoneId }),
       acceptDownloads: true,
     });
 
@@ -172,22 +182,33 @@ export const test = base.extend<TestOptions & Fixtures>({
 
 export const configureTest = (
   options: {
-    plannerState?: PlannerStateInput;
+    /** What an older version left in this browser. Clean unless given. */
+    oldBrowser?: PlannerStateInput;
     clipboard?: ClipboardMode;
     now?: Date;
+    /** The browser's time zone, such as "Europe/Warsaw". UTC unless given. */
+    timezoneId?: string;
     storageOverride?: BrowserContextOptions["storageState"];
-    /** Start the spec already signed in, with a stubbed session. */
+    /** Signed in unless `false`. The session is stubbed. */
     signedIn?: boolean;
-    /** The account's planner on the server; needs `signedIn`. */
+    /** The account's planner on the server; needs a signed-in start. */
     serverState?: PlannerStateInput | null;
   } = {},
 ): typeof test => {
   return test.extend({
-    plannerState: normalizePlannerState(options.plannerState),
+    oldBrowser:
+      options.oldBrowser === undefined
+        ? null
+        : normalizePlannerState(options.oldBrowser),
     clipboard: options.clipboard ?? "off",
     now: options.now ?? FIXED_NOW,
+    // Only when given: `undefined` here would replace the project's zone with
+    // the machine's.
+    ...(options.timezoneId === undefined
+      ? {}
+      : { timezoneId: options.timezoneId }),
     storageOverride: options.storageOverride,
-    signedIn: options.signedIn ?? false,
+    signedIn: options.signedIn ?? true,
     serverState:
       options.serverState === undefined || options.serverState === null
         ? null

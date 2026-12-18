@@ -31,7 +31,6 @@ faker.seed(editSeed);
 const editCurrency = pickCurrency();
 const editStartingTemplate = `${faker.lorem.sentence()} {{month}} {{lessons}} {{total}}`;
 const editTemplateTest = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [],
     defaultCurrency: editCurrency,
@@ -74,7 +73,6 @@ faker.seed(cancelSeed);
 const cancelCurrency = pickCurrency();
 const originalTemplate = `${faker.lorem.sentence()} {{month}} ${faker.lorem.words(1)} {{lessons}} ${faker.lorem.word()} {{total}}`;
 const cancelTemplateTest = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [],
     defaultCurrency: cancelCurrency,

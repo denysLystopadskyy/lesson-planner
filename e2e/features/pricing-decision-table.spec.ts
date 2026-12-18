@@ -68,7 +68,7 @@ const pricesByMonth = async (
   );
 };
 
-const cascade = configureTest({ signedIn: true, serverState: fixture() });
+const cascade = configureTest({ serverState: fixture() });
 
 cascade.describe("Effective price — decision table", () => {
   cascade(
@@ -96,7 +96,6 @@ cascade.describe("Effective price — decision table", () => {
 });
 
 const noCascadeWithoutMatch = configureTest({
-  signedIn: true,
   serverState: fixture(),
 });
 
@@ -131,7 +130,7 @@ noCascadeWithoutMatch.describe("Effective price — decision table", () => {
   );
 });
 
-const rowTotals = configureTest({ signedIn: true, serverState: fixture() });
+const rowTotals = configureTest({ serverState: fixture() });
 
 rowTotals.describe("Effective price — decision table", () => {
   rowTotals(
@@ -158,7 +157,7 @@ rowTotals.describe("Effective price — decision table", () => {
   );
 });
 
-const rowStructure = configureTest({ signedIn: true, serverState: fixture() });
+const rowStructure = configureTest({ serverState: fixture() });
 
 rowStructure.describe("Effective price — decision table", () => {
   rowStructure("A month row keeps its structure", async ({ actor }) => {

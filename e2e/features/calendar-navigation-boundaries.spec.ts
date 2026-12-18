@@ -22,7 +22,6 @@ const fixture = () =>
   });
 
 const forwardRollover = configureTest({
-  signedIn: true,
   serverState: fixture(),
 });
 
@@ -46,7 +45,6 @@ forwardRollover.describe(
 );
 
 const backwardRollover = configureTest({
-  signedIn: true,
   serverState: fixture(),
 });
 
@@ -69,7 +67,7 @@ backwardRollover.describe(
   },
 );
 
-const todayReturns = configureTest({ signedIn: true, serverState: fixture() });
+const todayReturns = configureTest({ serverState: fixture() });
 
 todayReturns.describe("Calendar navigation — boundary value analysis", () => {
   todayReturns(
@@ -90,7 +88,7 @@ todayReturns.describe("Calendar navigation — boundary value analysis", () => {
   );
 });
 
-const malformedYear = configureTest({ signedIn: true, serverState: fixture() });
+const malformedYear = configureTest({ serverState: fixture() });
 
 malformedYear.describe("Calendar navigation — boundary value analysis", () => {
   malformedYear(

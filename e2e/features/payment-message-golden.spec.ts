@@ -53,7 +53,7 @@ const goldenFixture = () =>
     template: readFixture("golden-payment-message.template.txt"),
   });
 
-const golden = configureTest({ signedIn: true, serverState: goldenFixture() });
+const golden = configureTest({ serverState: goldenFixture() });
 
 golden.describe("Payment message — golden contract", () => {
   golden(
@@ -98,7 +98,6 @@ const groupWith = (template: string) =>
   });
 
 const allThree = configureTest({
-  signedIn: true,
   serverState: groupWith("{{month}}|{{lessons}}|{{total}}"),
 });
 
@@ -114,7 +113,6 @@ allThree.describe("Template placeholders — equivalence partitioning", () => {
 });
 
 const oneMissing = configureTest({
-  signedIn: true,
   serverState: groupWith("Only the total: {{total}}"),
 });
 
@@ -134,7 +132,6 @@ oneMissing.describe("Template placeholders — equivalence partitioning", () => 
 });
 
 const unknownPlaceholder = configureTest({
-  signedIn: true,
   serverState: groupWith("{{month}} and {{student}} and {{Total}}"),
 });
 

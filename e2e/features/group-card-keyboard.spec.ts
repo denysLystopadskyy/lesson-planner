@@ -33,7 +33,7 @@ const twoGroups = () =>
     ],
   });
 
-const tabOrder = configureTest({ signedIn: true, serverState: twoGroups() });
+const tabOrder = configureTest({ serverState: twoGroups() });
 
 tabOrder.describe(
   "Group card keyboard access — state transition testing",
@@ -74,7 +74,7 @@ tabOrder.describe(
   },
 );
 
-const focusRing = configureTest({ signedIn: true, serverState: twoGroups() });
+const focusRing = configureTest({ serverState: twoGroups() });
 
 focusRing.describe(
   "Group card keyboard access — state transition testing",
@@ -100,7 +100,7 @@ focusRing.describe(
   },
 );
 
-const focusOnly = configureTest({ signedIn: true, serverState: twoGroups() });
+const focusOnly = configureTest({ serverState: twoGroups() });
 
 focusOnly.describe(
   "Group card keyboard access — state transition testing",
@@ -116,7 +116,7 @@ focusOnly.describe(
 );
 
 for (const key of ["Enter", "Space"]) {
-  const activate = configureTest({ signedIn: true, serverState: twoGroups() });
+  const activate = configureTest({ serverState: twoGroups() });
 
   activate.describe(
     "Group card keyboard access — state transition testing",
@@ -142,7 +142,6 @@ for (const key of ["Enter", "Space"]) {
 }
 
 const pointerTarget = configureTest({
-  signedIn: true,
   serverState: twoGroups(),
 });
 
@@ -174,7 +173,6 @@ pointerTarget.describe(
 );
 
 const mouseLeavesNoRing = configureTest({
-  signedIn: true,
   serverState: twoGroups(),
 });
 
@@ -208,7 +206,6 @@ mouseLeavesNoRing.describe(
 );
 
 const listStructure = configureTest({
-  signedIn: true,
   serverState: twoGroups(),
 });
 
@@ -234,7 +231,7 @@ listStructure.describe("Group list structure", () => {
   });
 });
 
-const focusTrap = configureTest({ signedIn: true, serverState: twoGroups() });
+const focusTrap = configureTest({ serverState: twoGroups() });
 
 focusTrap.describe(
   "Group card keyboard access — state transition testing",
@@ -296,7 +293,6 @@ focusTrap.describe(
  * closed again.
  */
 const keyboardJourney = configureTest({
-  signedIn: true,
   serverState: twoGroups(),
 });
 

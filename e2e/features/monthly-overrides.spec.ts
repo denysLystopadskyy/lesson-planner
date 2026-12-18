@@ -28,7 +28,6 @@ const editSeed = 5505;
 faker.seed(editSeed);
 const editingGroup = buildGroup();
 const editMonthPriceTest = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [editingGroup],
   }),
@@ -103,7 +102,6 @@ const overrideGroup = buildGroup({
   },
 });
 const persistedOverrideTest = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [overrideGroup],
   }),

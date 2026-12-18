@@ -28,7 +28,7 @@ const twoGroups = () =>
     ],
   });
 
-const opening = configureTest({ signedIn: true, serverState: twoGroups() });
+const opening = configureTest({ serverState: twoGroups() });
 
 opening.describe("Routes — state transition testing", () => {
   opening("Opening a group puts it in the URL", async ({ actor, page }) => {
@@ -45,7 +45,7 @@ opening.describe("Routes — state transition testing", () => {
   });
 });
 
-const deepLink = configureTest({ signedIn: true, serverState: twoGroups() });
+const deepLink = configureTest({ serverState: twoGroups() });
 
 deepLink.describe("Routes — state transition testing", () => {
   deepLink(
@@ -64,7 +64,6 @@ deepLink.describe("Routes — state transition testing", () => {
 });
 
 const deepLinkTemplate = configureTest({
-  signedIn: true,
   serverState: twoGroups(),
 });
 
@@ -85,7 +84,6 @@ deepLinkTemplate.describe("Routes — state transition testing", () => {
 });
 
 const unknownRoute = configureTest({
-  signedIn: true,
   serverState: twoGroups(),
 });
 
@@ -108,7 +106,7 @@ unknownRoute.describe("Routes — equivalence partitioning", () => {
   );
 });
 
-const backButton = configureTest({ signedIn: true, serverState: twoGroups() });
+const backButton = configureTest({ serverState: twoGroups() });
 
 backButton.describe("Routes — state transition testing", () => {
   backButton(
@@ -128,7 +126,7 @@ backButton.describe("Routes — state transition testing", () => {
   );
 });
 
-const closeButton = configureTest({ signedIn: true, serverState: twoGroups() });
+const closeButton = configureTest({ serverState: twoGroups() });
 
 closeButton.describe("Routes — state transition testing", () => {
   closeButton(
@@ -151,7 +149,6 @@ closeButton.describe("Routes — state transition testing", () => {
 });
 
 const deepLinkClose = configureTest({
-  signedIn: true,
   serverState: twoGroups(),
 });
 
@@ -177,10 +174,7 @@ deepLinkClose.describe("Routes — state transition testing", () => {
   );
 });
 
-const addFlow = configureTest({
-  plannerState: plannerState({ groups: [] }),
-  signedIn: true,
-});
+const addFlow = configureTest();
 
 addFlow.describe("Routes — state transition testing", () => {
   addFlow(
@@ -204,7 +198,7 @@ addFlow.describe("Routes — state transition testing", () => {
   );
 });
 
-const reload = configureTest({ signedIn: true, serverState: twoGroups() });
+const reload = configureTest({ serverState: twoGroups() });
 
 reload.describe("Routes — state transition testing", () => {
   reload("A reload keeps you where you were", async ({ actor, page }) => {
