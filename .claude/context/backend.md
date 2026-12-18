@@ -54,6 +54,11 @@ research and the options that were rejected are on the batch page.
   holds**, now for the built file. The source may import `server/` and
   `shared/` by relative paths. It may still not import a devDependency
   (lesson 30), and nothing in `scripts/` or `db/testing.ts`.
+- **A Vite or Rolldown version bump can change the built bytes.** Then the
+  committed entry no longer matches a fresh build, and `build:app` fails on
+  Vercel, for `main` too. So a pull request that bumps Vite (or anything that
+  changes how Rolldown bundles) runs `npm run build:api` and commits the
+  result. C1 fails locally and in CI first, which is the reminder.
 - **One module instance per process.** The API unit tests import
   `server/index.ts`. The local servers (`scripts/local-api.mjs`) import the
   built entry, so the end-to-end suite runs the bytes that deploy. No process
@@ -261,10 +266,11 @@ updated_at)` with primary key `(user_id, key)`, and `document_versions`
   [security-auth.md](security-auth.md).
 - ~~**Validation is written inside the entry.**~~ **Superseded on
   2026-12-18 (batch 7.4):** `shared/` exists, and validation is in
-  `server/documents/validate.ts`. `shared/` is not created, so
-  this replaces "`shared/` holds validation code used by both `app/` and
-  `api/` (batch 6.2)" above. A parity test runs the app's fixtures
-  (`e2e/fixtures/storage/*.json`) through both validators.
+  `server/documents/validate.ts`. The 2026-11-15 text was: validation is
+  written inside the entry, because `shared/` is not created; this replaced
+  "`shared/` holds validation code used by both `app/` and `api/` (batch
+  6.2)" above. The parity test that runs the app's fixtures
+  (`e2e/fixtures/storage/*.json`) through both validators stays.
 - **Status codes:** `400` for an unknown key, a bad shape or `schemaVersion`
   other than 1; `401` for no or an invalid token; `403` for a user who is not
   allowlisted; `409` with the server copy when `baseUpdatedAt` does not match;

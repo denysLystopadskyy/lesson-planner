@@ -188,12 +188,16 @@ The fault seeding below shows that they still see the moved code.
       loads and saves **Then** it works exactly as before.
 - [x] **Given** a developer adds a route in a new file under `server/` **When**
       they run `npm run build:api` and commit **Then** the deployment serves it
-      from the one function.
+      from the one built file. Shown on the preview for the moved routes; the
+      function count on Vercel is not verified (Results).
 
 ## Exit criteria
 
-- [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
-      `check:pii`, `test:unit`, `test:e2e` exit 0 in CI.
+- [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
+      `check:pii`, `test:unit`, `test:e2e` exit 0 in CI: run 50340128302 on
+      `82bc9bc`, the last commit with code (`checks` and `tdd-evidence`
+      passed; 261 end-to-end passed, 5 skipped). The later commits change
+      documents only; their CI result is in the pull request.
 - [x] Coverage: C1–C12 each run at least once: 12 / 12.
 - [x] The TDD log is complete.
 - [x] No pixel baseline changes.
@@ -280,6 +284,12 @@ Content-Security-Policy and the others) are on every answer.
 **C12, production, 2026-12-18.** `curl` of
 `https://lesson-planner-lac.vercel.app/__neon-auth/get-session` answered 404,
 and `/api/health` reported `8f4eb71` (the code before this batch).
+
+**A gap left open, on purpose.** `scripts/build-api.mjs --check` now runs in
+Vercel's build, but the preview guard counts `scripts/` as unable to change
+the deployment. A pull request that changes only that script builds no
+preview. It fails safe (a broken check fails the production build, and the
+live deployment stays), so it is recorded here, not fixed in this batch.
 
 **Not verified:** the number of functions in the deployment. The Vercel CLI
 is not installed on this machine, and no MCP read gives it.

@@ -200,7 +200,8 @@ red-green cycle has one Red row per red commit.
 `scripts/check-tdd-evidence.mjs` on every pull request:
 
 - It passes when no production code changed. Production code is every file
-  under `app/`, `api/`, `db/` and `scripts/`, except tests, `*.config.*` files,
+  under `app/`, `api/`, `db/`, `scripts/`, `server/` and `shared/` (the last two
+  since batch 7.4), except tests, `*.config.*` files,
   JSON, Markdown and the generated `db/migrations/`.
 - Otherwise it reads the TDD log of each batch page that the pull request
   changed. A batch page is `docs/plan/p<phase>-<n>-<name>.md`, or

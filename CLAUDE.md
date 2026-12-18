@@ -32,7 +32,7 @@ test-driven development (TDD). The strategy is
 1. **Load the skills.** At the start of any batch, and before you plan, write
    or review a test, load `istqb-foundation:istqb-foundation-level` and
    `istqb-test-design:istqb-advanced-level-test-analyst`. Before you change a
-   file in `app/`, `api/`, `db/`, `scripts/` or `e2e/`, load
+   file in `app/`, `api/`, `server/`, `shared/`, `db/`, `scripts/` or `e2e/`, load
    `superpowers:test-driven-development`. If a skill is not available, tell the
    owner and follow testing.md Part 1. Details:
    [agentic-setup.md](.claude/context/agentic-setup.md).
@@ -149,8 +149,6 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
   lessons. `docs/research/` — twelve research reports.
 - `.github/workflows/` — CI (advisory: the `checks` and `tdd-evidence` jobs)
   and `baselines.yml`, a manual run that renders the Linux pixel baselines.
-- `shared/` is **not created**: validation is written inside the API entry
-  (backend.md, decided 2026-11-15).
 
 ## Commands
 
