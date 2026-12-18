@@ -101,8 +101,9 @@ With made-up names:
 
 ### Related changes
 
-- A stored currency that the browser cannot format is shown as text
-  (`zł 250.00`) instead of crashing the page (DEF-045).
+- A stored currency that the browser cannot format is shown on screen as text
+  (`zł 250.00`) instead of crashing the page (DEF-045). No payment message is
+  written for such a group: she is told why.
 - The currency list of the group form also shows the stored code when it is not
   `UAH` or `PLN`, so she can change it.
 - A local test server gets one route that writes a document straight into its
@@ -114,16 +115,17 @@ With made-up names:
 
 Choices that the plan and the design do not make.
 
-| #   | Ruling                                                                              | Why                                                                     | Cost if wrong                                                                                                                          |
-| --- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | The server compares with the stored document and the one version before it          | Undo after an import sends the planner from before the import           | An Undo after a later edit, or "Keep this screen" over a much older copy, is refused. The message names the value, and she corrects it |
-| 2   | The default currency is limited too                                                 | A group without a currency takes it when the data moves to tables       | One extra refusal                                                                                                                      |
-| 3   | A file that holds only breaks already on screen is loaded                           | A stored value must not block restoring her own backup                  | A file with a stored bad value is accepted                                                                                             |
-| 4   | `checkPrice` refuses `1e3` and `0x10`. The CSV reader keeps reading them as numbers | A person does not type a price like this. A CSV value in range is valid | A rare refusal in the form                                                                                                             |
-| 5   | A lower-case currency such as `pln` is refused, not corrected                       | The design says that nothing is rounded silently                        | She must edit the file                                                                                                                 |
-| 6   | An empty price is still 0                                                           | Today's pinned behaviour; the design does not name it                   | An empty field saves a free lesson                                                                                                     |
-| 7   | A date that does not exist, such as 2026-02-30, is not refused                      | It is not one of the listed limits                                      | The move of batch 8.3 fails for that planner and changes nothing. The query below counts such dates                                    |
-| 8   | A date that a CSV file lists twice is merged, as before                             | It never reaches the stored document                                    | None                                                                                                                                   |
+| #   | Ruling                                                                              | Why                                                                                                     | Cost if wrong                                                                                                                          |
+| --- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | The server compares with the stored document and the one version before it          | Undo after an import sends the planner from before the import                                           | An Undo after a later edit, or "Keep this screen" over a much older copy, is refused. The message names the value, and she corrects it |
+| 2   | The default currency is limited too                                                 | A group without a currency takes it when the data moves to tables                                       | One extra refusal                                                                                                                      |
+| 3   | A file that holds only breaks already on screen is loaded                           | A stored value must not block restoring her own backup                                                  | A file with a stored bad value is accepted                                                                                             |
+| 4   | `checkPrice` refuses `1e3` and `0x10`. The CSV reader keeps reading them as numbers | A person does not type a price like this. A CSV value in range is valid                                 | A rare refusal in the form                                                                                                             |
+| 5   | A lower-case currency such as `pln` is refused, not corrected                       | The design says that nothing is rounded silently                                                        | She must edit the file                                                                                                                 |
+| 6   | An empty price is still 0                                                           | Today's pinned behaviour; the design does not name it                                                   | An empty field saves a free lesson                                                                                                     |
+| 7   | A date that does not exist, such as 2026-02-30, is not refused                      | It is not one of the listed limits                                                                      | The move of batch 8.3 fails for that planner and changes nothing. The query below counts such dates                                    |
+| 8   | A date that a CSV file lists twice is merged, as before                             | It never reaches the stored document                                                                    | None                                                                                                                                   |
+| 9   | A group with a bad currency gets no payment message                                 | Three tests already pin that the message refuses such a code, and a parent must not get a broken amount | She chooses a currency first                                                                                                           |
 
 ## Product risks
 
@@ -141,59 +143,66 @@ Choices that the plan and the design do not make.
 
 ## Test conditions
 
-| ID  | Test condition                                                     | Test level                    | Test type             | Technique                       | Coverage items                                                                                                                             | File                                          |
-| --- | ------------------------------------------------------------------ | ----------------------------- | --------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
-| C1  | Which numbers are a price                                          | Component testing             | Functional, black-box | 3-value boundary value analysis | -0.01, 0, 0.01, 999,999.99, 1,000,000, 1,000,000.01, 19.99, 19.999, not a number (9)                                                       | `app/src/limits.test.ts`                      |
-| C2  | Which typed texts are a price                                      | Component testing             | Functional, black-box | Equivalence partitioning        | plain, trailing zero, spaces around, no whole part, empty, comma, exponent, hexadecimal, plus sign, letters (10)                           | `app/src/limits.test.ts`                      |
-| C3  | Currency codes and repeated dates                                  | Component testing             | Functional, black-box | Equivalence partitioning        | `UAH`, `pln`, `US`, `UAHX`, `zł`, empty, absent; no repeat, repeat in the group list, repeat in a month, same date in two groups (11)      | `app/src/limits.test.ts`                      |
-| C4  | A break counts only when it is new                                 | Component testing             | Functional, black-box | Decision table                  | valid; stored and unchanged; stored and group renamed; new; stored once and now twice; changed to another bad value (6)                    | `app/src/limits.test.ts`                      |
-| C5  | What `PUT` accepts                                                 | Component integration testing | Functional, black-box | Decision table                  | first save; unchanged stored break; new break; version before; older than that; stale base; default currency (7)                           | `api/documents-limits.test.ts`                |
-| C6  | The app and the server agree                                       | Component integration testing | Functional, black-box | 3-value boundary value analysis | the eight prices of C1 through both (8)                                                                                                    | `api/validation-parity.test.ts`               |
-| C7  | The release-day count finds each kind of break                     | Component integration testing | Functional, black-box | Equivalence partitioning        | group price, month price, currency, default currency, repeated date, impossible date (6)                                                   | `api/limit-count.test.ts`                     |
-| C8  | Formatting a bad currency code does not throw                      | Component testing             | Functional, black-box | Equivalence partitioning        | valid code, bad code, empty code (3)                                                                                                       | `app/src/format.test.ts`                      |
-| C9  | The test route writes a document, and only without a real database | Component testing             | Functional, black-box | Equivalence partitioning        | PGlite, `DATABASE_URL` set (2)                                                                                                             | `scripts/test-seed.test.mjs`                  |
-| C10 | The group form                                                     | System testing                | Functional, black-box | 3-value boundary value analysis | the eight prices of C1, Enter key, unreadable text (10)                                                                                    | `e2e/features/group-price-boundaries.spec.ts` |
-| C11 | The calendar editor                                                | System testing                | Functional, black-box | Boundary value analysis         | 1,000,000, 1,000,000.01, 19.999, unreadable text, empty (5)                                                                                | `e2e/features/pricing-bulk-scope.spec.ts`     |
-| C12 | A stored break never blocks her                                    | System testing                | Functional, black-box | Scenario-based testing          | open and save another group; rename the bad group; change the bad price; a new month from a bad price; a bad currency; a repeated date (6) | `e2e/features/stored-limit-values.spec.ts`    |
-| C13 | Import of a CSV file and of a backup file                          | System testing                | Functional, black-box | Equivalence partitioning        | CSV with a break, backup with a break, file with only stored breaks (3)                                                                    | `e2e/features/import-limits.spec.ts`          |
+| ID  | Test condition                                                     | Test level                    | Test type             | Technique                       | Coverage items                                                                                                                                                     | File                                          |
+| --- | ------------------------------------------------------------------ | ----------------------------- | --------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| C1  | Which numbers are a price                                          | Component testing             | Functional, black-box | 3-value boundary value analysis | -0.01, 0, 0.01, 999,999.99, 1,000,000, 1,000,000.01, 19.99, 19.999, not a number (9)                                                                               | `app/src/limits.test.ts`                      |
+| C2  | Which typed texts are a price                                      | Component testing             | Functional, black-box | Equivalence partitioning        | plain, trailing zero, spaces around, no whole part, empty, comma, exponent, hexadecimal, plus sign, letters (10)                                                   | `app/src/limits.test.ts`                      |
+| C3  | Currency codes and repeated dates                                  | Component testing             | Functional, black-box | Equivalence partitioning        | `UAH`, `pln`, `US`, `UAHX`, `zł`, empty, absent; no repeat, repeat in the group list, repeat in a month, same date in two groups (11)                              | `app/src/limits.test.ts`                      |
+| C4  | A break counts only when it is new                                 | Component testing             | Functional, black-box | Decision table                  | valid; stored and unchanged; stored and group renamed; new; stored once and now twice; changed to another bad value (6)                                            | `app/src/limits.test.ts`                      |
+| C5  | What `PUT` accepts                                                 | Component integration testing | Functional, black-box | Decision table                  | first save; unchanged stored break; renamed group; changed bad value; three kinds of new break; default currency; version before; older than that; stale base (11) | `api/documents.test.ts`                       |
+| C6  | The app and the server agree                                       | Component integration testing | Functional, black-box | 3-value boundary value analysis | the eight prices of C1 through both (8)                                                                                                                            | `api/documents.test.ts`                       |
+| C7  | The release-day count finds each kind of break                     | Component integration testing | Functional, black-box | Equivalence partitioning        | group price, month price, currency, default currency, repeated date, impossible date (6)                                                                           | `api/limit-count.test.ts`                     |
+| C8  | A bad currency code on screen                                      | Component testing             | Functional, black-box | Equivalence partitioning        | valid code, bad codes, the text shown (3)                                                                                                                          | `app/src/format.test.ts`                      |
+| C9  | The test route writes a document, and only without a real database | Component testing             | Functional, black-box | Equivalence partitioning        | PGlite, `DATABASE_URL` set (2)                                                                                                                                     | `scripts/test-seed.test.mjs`                  |
+| C10 | The group form                                                     | System testing                | Functional, black-box | 3-value boundary value analysis | the eight prices of C1, Enter key, unreadable text (10)                                                                                                            | `e2e/features/group-price-boundaries.spec.ts` |
+| C11 | The calendar editor                                                | System testing                | Functional, black-box | Boundary value analysis         | 1,000,000, 1,000,000.01, 19.999, -5, unreadable text, empty (6)                                                                                                    | `e2e/features/pricing-bulk-scope.spec.ts`     |
+| C12 | A stored break never blocks her                                    | System testing                | Functional, black-box | Scenario-based testing          | save another group; rename the bad group; change the bad price; a new month from a bad price; a bad currency; a message for a bad currency; a repeated date (7)    | `e2e/features/stored-limit-values.spec.ts`    |
+| C13 | Import of a CSV file and of a backup file                          | System testing                | Functional, black-box | Equivalence partitioning        | CSV with a break, backup with a break, file with only stored breaks (3)                                                                                            | `e2e/features/import-limits.spec.ts`          |
 
 ## Tasks
 
-- [ ] Red: tests C1 to C13, the stubs `shared/limits.ts` and
+- [x] Red: tests C1 to C13, the stubs `shared/limits.ts` and
       `app/src/limits.ts`, and the new pins that replace -5, -100 and 999999999.
-- [ ] Green: the rules, the forms, the imports, the server check, the test
+- [x] Green: the rules, the forms, the imports, the server check, the test
       route and the rebuilt `api/[...all].js`.
-- [ ] Records: `data-modeling.md`, `storage-data-contract.md`, `backend.md`,
+- [x] Records: `data-modeling.md`, `storage-data-contract.md`, `backend.md`,
       `testing.md`, the DEF registry and the plan hub.
-- [ ] Fault seeding and results.
+- [x] Fault seeding and results.
 
 ## TDD log
 
-| Step | Commit | Command | Result |
-| ---- | ------ | ------- | ------ |
+| Step  | Commit    | Command                                 | Result                                               |
+| ----- | --------- | --------------------------------------- | ---------------------------------------------------- |
+| Red   | `0ef1280` | `npx vitest run app/src/limits.test.ts` | fails with: `Error: not implemented`                 |
+| Red   | `0ef1280` | `npx vitest run api/documents.test.ts`  | fails with: `AssertionError: expected 200 to be 400` |
+| Red   | `1b0229c` | `npx vitest run app/src/limits.test.ts` | fails with: `Error: not implemented`                 |
+| Green | `a36c4bf` | `npm run test:unit`                     | passes                                               |
+
+The second Red commit adds the currency check of the group form. It was found
+while writing the Green code.
 
 ## Acceptance criteria
 
-- [ ] **Given** the group form, **when** she types -5 and saves, **then** the
+- [x] **Given** the group form, **when** she types -5 and saves, **then** the
       form stays open and names the group and -5.
-- [ ] **Given** the group form, **when** she types 19.99 and presses Enter,
+- [x] **Given** the group form, **when** she types 19.99 and presses Enter,
       **then** the price is saved.
-- [ ] **Given** a stored price that breaks a limit, **when** she changes another
+- [x] **Given** a stored price that breaks a limit, **when** she changes another
       group, **then** the change is saved and the stored price stays.
-- [ ] **Given** the same group, **when** she changes its price to another bad
+- [x] **Given** the same group, **when** she changes its price to another bad
       value, **then** the form refuses it.
-- [ ] **Given** a CSV or backup file with a new bad value, **when** she loads
+- [x] **Given** a CSV or backup file with a new bad value, **when** she loads
       it, **then** nothing changes and the message names the group and the value.
-- [ ] **Given** a request with a new bad value, **when** the server receives it,
+- [x] **Given** a request with a new bad value, **when** the server receives it,
       **then** it answers `400` with the group and the value, and writes nothing.
 
 ## Exit criteria
 
 - [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 in CI.
-- [ ] Coverage: every coverage item of C1 to C13 has a passing test.
-- [ ] The TDD log is complete.
-- [ ] Every new anomaly has a DEF row or an explanation on this page.
+- [x] Coverage: every coverage item of C1 to C13 has a passing test.
+- [x] The TDD log is complete.
+- [x] Every new anomaly has a DEF row or an explanation on this page.
 - [ ] Before the merge, the release-day count below shows no break.
 
 ## Confirmation and regression testing
@@ -206,8 +215,19 @@ Choices that the plan and the design do not make.
 
 ## Fault seeding
 
-| Defect put in on purpose | Result |
-| ------------------------ | ------ |
+Run on 2026-12-18. Each fault was put in, the tests ran, and the file was
+restored.
+
+| Defect put in on purpose                                            | Tests that failed                                                               |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| A limit off by one (`<= 1,000,000` becomes `<`)                     | C1 "1000000 is a price"; C7                                                     |
+| The decimals check removed                                          | C1 "19.999", C2, C3, C5 "a new bad month price", C7                             |
+| The server compares with nothing, so a stored break blocks any save | C5 "another group changed", "group renamed", default currency, "version before" |
+| The server check removed                                            | C5: six refusal cases                                                           |
+| Breaks matched by group name only                                   | C4 rule 3; C5 "group renamed"                                                   |
+| The version before is not read                                      | C5 "version before"                                                             |
+| The import check removed from the app                               | C13: the three refused files                                                    |
+| The form checks a price she did not change                          | C12 "the group itself can be renamed"                                           |
 
 ## Release-day count
 
@@ -220,7 +240,28 @@ do not exist; it is not a limit of this batch, and batch 8.3 needs it
 
 ## Results
 
-Not yet run.
+On 2026-12-18, on macOS:
+
+- At `0ef1280`, the new end-to-end tests failed because the refusals did not
+  exist, the seed route answered 404, and Enter on 19.99 saved nothing
+  (DEF-044).
+- At the Green state: `test:unit` 912 passed; `test:e2e` 281 passed and
+  5 skipped; `format:check`, `lint`, the three typechecks and `check:pii`
+  passed. No pixel baseline changed.
+- `api/[...all].js` was rebuilt with `npm run build:api`.
+
+Changes to the Red tests in the Green commit:
+
+- C8 tested `formatCurrency`. Three existing tests pin that it throws on a bad
+  code, and that is right for the payment message. So the screen uses a new
+  `showCurrency`, and C8 tests it. The C8 tests failed with `not implemented`
+  before `showCurrency` was written.
+- C12 gained the "message for a bad currency" case, which failed before the
+  code.
+- `documents-scope.test.ts` counts 9 queries instead of 8: the read of the
+  version before. It names `user_id`.
+- The price spec is split into accepted and refused loops, because the linter
+  does not allow a condition in a test.
 
 ## Merge order and dependencies
 
