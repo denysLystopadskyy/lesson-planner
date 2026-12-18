@@ -183,6 +183,7 @@ in the full hub at `39106ad`.
 | [7.1](p7-01-tdd-evidence-npm-settings.md)                         | The TDD evidence tests pass on every machine                                              | Merged 2026-12-17, #129         |
 | [7.2](p7-02-records-and-issues.md)                                | The records are right, and issues are the task list                                       | Merged 2026-12-17, #130         |
 | [7.3](p7-03-vite-and-neon-auth.md)                                | Vite and the Neon sign-in package are up to date                                          | In review, #143                 |
+| [DEF-040](def-040-wait-for-the-save.md)                           | Specs wait for the save they made                                                         | In review, #146                 |
 | 7.4 – 7.7                                                         | Ground work: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md)           | Planned                         |
 | [8.1](p8-01-week-schedule.md)                                     | The week schedule, read only                                                              | Merged 2026-12-18, #134         |
 | 8.2 – 8.10                                                        | Lessons and week view: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned                         |
