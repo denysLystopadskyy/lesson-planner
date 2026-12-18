@@ -250,6 +250,13 @@ The table has no Red row on purpose.
 | Test     | `09add8b` | `npx vitest run app/src/auth-client.http.test.ts` and `npx playwright test e2e/features/sign-in-screen.spec.ts` | 18 unit tests and the new end-to-end test pass on `@neon/auth` 0.9.0; they fail for the seeded faults F11, F12 and F13 |
 | Comments | `237fc3f` | `npm run test:unit`                                                                                             | comments only in `auth-client.ts` and `auth-client.test.ts`; 938 unit tests pass                                       |
 
+**The commit `237fc3f` changes only comments in a production file.**
+[testing.md §1.5](../../.claude/context/testing.md#15-how-we-develop-tdd-and-bdd)
+has an open owner decision for such a change. Until it is decided, §1.5 says
+to make the change in a batch that changes the same file with a red commit.
+This batch changes the same file, but it has no red commit. So the comments
+are covered by the named exception above, and the owner reviews them with it.
+
 ## Acceptance criteria
 
 - [ ] **Given** the teacher is signed in on production, **When** she changes a
@@ -472,6 +479,11 @@ Measured on macOS on 2026-12-18. The CI results are below the table.
   `main`. Expected after the merge: 18 − 8 (Vite) − 5 (`better-auth` and its
   adapters) = 5 open alerts: 2 `minimatch`, 2 `@vitest/mocker`, 1 `esbuild`.
   This is a prediction, not a measurement.
+- **GitHub's own comparison supports it.** The dependency review of `d8c19e2`
+  against `8eb8f6e` (`gh api …/dependency-graph/compare/…`) lists five
+  packages with known vulnerabilities, and all five are removed: `vite`
+  8.2.2, `better-auth` 1.6.23, its drizzle and kysely adapters 1.6.23, and
+  `zod` 4.3.6. It lists no added package with a known vulnerability.
 
 ### Can sign-in be checked on the preview before the merge?
 

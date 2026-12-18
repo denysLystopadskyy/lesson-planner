@@ -11,10 +11,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  *
  * **This file names no package on purpose.** Sixteen of its tests were written
  * before the library was swapped for its renamed successor, and they ran
- * unchanged after the swap. The test about `credentials` was added after it;
- * the old library was checked for the same behaviour outside the suite. All
- * are tests for existing behaviour: each one was shown to fail for a seeded
- * fault, recorded on the batch page.
+ * unchanged after the swap. Two were added after it: the test about
+ * `credentials` and the test about a refused sign-out. For those two the old
+ * library was checked for the same behaviour outside the suite. All are tests
+ * for existing behaviour: each one was shown to fail for a seeded fault,
+ * recorded on the batch page.
  *
  * **Each test starts with an empty session cache.** The library keeps the
  * cache in a module variable. `app/vite.config.ts` inlines the package, so
