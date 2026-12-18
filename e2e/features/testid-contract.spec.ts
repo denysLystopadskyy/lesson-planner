@@ -49,8 +49,8 @@ const ADDED_TESTIDS = ["sign-in-screen", "week-title", "week-lesson"] as const;
 
 /**
  * A month far enough from today that the app's "always show the current month"
- * row can never collide with it. The suite does not control the clock yet, so
- * the seeded month is pinned instead of computed.
+ * row can never collide with it. The seeded month is pinned instead of
+ * computed.
  */
 const SEEDED_MONTH = "2030-03";
 const SEEDED_DATES = ["2030-03-04", "2030-03-11"];

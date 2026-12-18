@@ -62,19 +62,6 @@ const NEXT_WEEK = "Week 22–28 Jun 2026";
 withGroups.describe(
   "Week section: moving between weeks — state transition testing",
   () => {
-    withGroups(
-      "This week lists every group's lessons in order",
-      async ({ actor }) => {
-        await expect(await actor.asks(weekTitle())).toHaveText(THIS_WEEK);
-        await expect(await actor.asks(weekLessons())).toHaveText([
-          "Mon 15 Jun Alpha today",
-          "Wed 17 Jun Alpha",
-          "Wed 17 Jun Beta",
-          "Sun 21 Jun Beta",
-        ]);
-      },
-    );
-
     withGroups("Next week, then Back", async ({ actor, page }) => {
       await expect(await actor.asks(weekTitle())).toHaveText(THIS_WEEK);
       await actor.attemptsTo(showNextWeek());
@@ -104,27 +91,6 @@ withGroups.describe(
     });
 
     withGroups(
-      "A group opened and closed from next week",
-      async ({ actor }) => {
-        await expect(await actor.asks(weekTitle())).toHaveText(THIS_WEEK);
-        await actor.attemptsTo(showNextWeek());
-        await expect(await actor.asks(weekTitle())).toHaveText(NEXT_WEEK);
-
-        await actor.attemptsTo(openGroupCard("Alpha"));
-        // The page behind the dialog does not jump to this week.
-        await expect(await actor.asks(weekTitle())).toHaveText(NEXT_WEEK);
-
-        await actor.attemptsTo(closeModalWithEscape());
-        await expect(await actor.asks(weekTitle())).toHaveText(NEXT_WEEK);
-      },
-    );
-  },
-);
-
-withGroups.describe(
-  "Week section: links and weeks without lessons — equivalence partitioning",
-  () => {
-    withGroups(
       "A link to any day opens the week of that day",
       async ({ actor, resolvedBaseURL, basePath }) => {
         await actor.attemptsTo(
@@ -134,6 +100,24 @@ withGroups.describe(
           ),
         );
         await expect(await actor.asks(weekTitle())).toHaveText(THIS_WEEK);
+      },
+    );
+  },
+);
+
+withGroups.describe(
+  "Week section: what the section shows — equivalence partitioning",
+  () => {
+    withGroups(
+      "This week lists every group's lessons in order",
+      async ({ actor }) => {
+        await expect(await actor.asks(weekTitle())).toHaveText(THIS_WEEK);
+        await expect(await actor.asks(weekLessons())).toHaveText([
+          "Mon 15 Jun Alpha today",
+          "Wed 17 Jun Alpha",
+          "Wed 17 Jun Beta",
+          "Sun 21 Jun Beta",
+        ]);
       },
     );
 
@@ -203,6 +187,22 @@ withGroups.describe(
         await actor.attemptsTo(
           returnToThePageAt(new Date("2026-06-22T00:05:00.000Z")),
         );
+        await expect(await actor.asks(weekTitle())).toHaveText(NEXT_WEEK);
+      },
+    );
+
+    withGroups(
+      "A group opened and closed from next week",
+      async ({ actor }) => {
+        await expect(await actor.asks(weekTitle())).toHaveText(THIS_WEEK);
+        await actor.attemptsTo(showNextWeek());
+        await expect(await actor.asks(weekTitle())).toHaveText(NEXT_WEEK);
+
+        await actor.attemptsTo(openGroupCard("Alpha"));
+        // The page behind the dialog does not jump to this week.
+        await expect(await actor.asks(weekTitle())).toHaveText(NEXT_WEEK);
+
+        await actor.attemptsTo(closeModalWithEscape());
         await expect(await actor.asks(weekTitle())).toHaveText(NEXT_WEEK);
       },
     );
