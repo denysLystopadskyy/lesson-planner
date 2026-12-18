@@ -216,10 +216,20 @@ of the 6.2 section above and keeps the rest.
   The library still copies the `set-auth-jwt` header into that field, still
   caches the session, and still skips the cache for a request with
   `X-Force-Fetch`, which it removes before the request leaves.
+- **Every request to Neon Auth is sent with `credentials: "include"`.** The
+  session is a cookie on Neon's origin, and a request from our origin carries
+  it only with that setting. The library sets it by default, the old package
+  and the new one alike (measured on 2026-12-18). Neon's
+  [JWT guide](https://neon.com/docs/auth/guides/plugins/jwt) asks for it in an
+  app on another origin. `auth-client.http.test.ts` fails if it changes; no
+  other test can see a cookie.
 - **Changed: `/token` has its own handler in 0.9.0.** It is no longer filed
   under `getSession` and answered from the cached session, so `token()` really
-  asks `GET /token` (run in a scratch folder on 2026-12-18). The app still does
-  not use `token()`: one request gives the session and the token.
+  asks `GET /token` (run in a scratch folder on 2026-12-18). Neon's changelog
+  names it as a fix of 0.9.0
+  ([neondatabase/neon-pkgs#1318](https://github.com/neondatabase/neon-pkgs/pull/1318)).
+  The app still does not use `token()`: one request gives the session and the
+  token, and Neon's JWT guide documents `getSession()` as the way to read it.
 - **Tests hold this with the real library.** `app/src/auth-client.http.test.ts`
   runs `auth-client.ts` with the library and stubs only `fetch`. The app's
   Vitest config inlines the package, because the library keeps its cache in a

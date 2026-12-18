@@ -807,8 +807,9 @@ The first rules here were decided on 2026-09-09 for Phases 4–6.
   - **The package is inlined in `app/vite.config.ts`** (`server.deps.inline`).
     The library keeps its session cache in a module variable, and Vitest
     resets a module from `node_modules` only when it is inlined. Without the
-    setting, 10 of the 16 tests fail: a token cached in one test is returned
-    in the next. When the package name changes, change it there too.
+    setting about half of the tests fail, because a token cached in one test
+    is returned in the next (measured: 10 of 16, and 9 of 17 after one test
+    was added). When the package name changes, change it there too.
   - The file names no package, so it runs unchanged when the library is
     replaced. It is a set of tests for existing behaviour (§1.5); the seeded
     faults are on the [7.3](../../docs/plan/p7-03-vite-and-neon-auth.md) page.

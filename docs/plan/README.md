@@ -179,7 +179,7 @@ in the full hub at `39106ad`.
 | [DEF-035a](def-035-skip-docs-previews.md)                         | No preview build for a change that cannot change the deployment                           | Merged 2026-12-09, #98          |
 | [7.1](p7-01-tdd-evidence-npm-settings.md)                         | The TDD evidence tests pass on every machine                                              | In review                       |
 | [7.2](p7-02-records-and-issues.md)                                | The records are right, and issues are the task list                                       | In review                       |
-| [7.3](p7-03-vite-and-neon-auth.md)                                | Vite and the Neon sign-in package are up to date                                          | In review                       |
+| [7.3](p7-03-vite-and-neon-auth.md)                                | Vite and the Neon sign-in package are up to date                                          | In review, #143                 |
 | 7.4 – 7.7                                                         | Ground work: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md)           | Planned                         |
 | [8.1](p8-01-week-schedule.md)                                     | The week schedule, read only                                                              | In review, #134                 |
 | 8.2 – 8.10                                                        | Lessons and week view: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned                         |

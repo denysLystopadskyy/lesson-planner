@@ -61,6 +61,41 @@ The issue was checked against the npm registry and GitHub, not trusted.
   reads `error.status !== 401` is never reached. This is an anomaly, and it is
   the same before and after the swap: DEF-041.
 
+## Existing solutions
+
+Looked up on 2026-12-18, after the owner's rule of the same day: research what
+exists before you write your own solution. The swap was already built by then.
+The research confirmed it and added one test (C2, the third item).
+
+| Looked at                                                                                                                                   | Found                                                                                                                                                                                                                                                                    | What it means here                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [Neon's changelog of `@neon/auth`](https://github.com/neondatabase/neon-pkgs/blob/main/packages/auth/CHANGELOG.md), 0.8.0                   | The package was "migrated from `neondatabase/neon-js` (previously published as `@neondatabase/auth`)", and "versioning continues from the last `@neondatabase/auth` release". Not carried over: the `react/ui` re-exports and the codemod.                               | The rename is documented. The app never used the re-exports. The migration is the two import lines.                                                                                  |
+| The same changelog, 0.9.0, and [neondatabase/neon-pkgs#1318](https://github.com/neondatabase/neon-pkgs/pull/1318)                           | "`token()` now requests a fresh JWT from `/token` […]. Before, after a `getSession()` call it resolved to the cached session."                                                                                                                                           | This is the `/token` behaviour that issue #114 warns about. It is a known defect, fixed by Neon in 0.9.0. It matches what was read in the code.                                      |
+| [Neon's guide "JWT"](https://neon.com/docs/auth/guides/plugins/jwt), last updated 2026-11-30                                                | The documented way to get the token is `getSession()` → `data.session.token`. The example imports `createAuthClient` from `@neon/auth` and `BetterAuthReactAdapter` from `@neon/auth/react/adapters`. For an app on another origin it asks for `credentials: 'include'`. | `getAccessToken` already does what the guide says. Both packages send `credentials: "include"` by default (measured). A new test holds this, because no other test can see a cookie. |
+| A guide on neon.com for the move from `@neondatabase/auth` to `@neon/auth`                                                                  | **None found** (two searches of Neon's documentation). The migration guides there are for Stack Auth and for Supabase.                                                                                                                                                   | The changelog is the only migration note.                                                                                                                                            |
+| [neondatabase/neon-pkgs#765](https://github.com/neondatabase/neon-pkgs/issues/765), open: findings copied unchanged from the old repository | `getJWTToken` is documented but `createAuthClient` does not return it. The sign-in popup that the library uses inside an iframe accepts any callback URL.                                                                                                                | The app reads the token from `getSession()`. It cannot run in an iframe (`frame-ancestors 'none'` in `vercel.json`), and its callback URL is the page's own address.                 |
+| [neondatabase/neon-js#232](https://github.com/neondatabase/neon-js/issues/232), open                                                        | After a sign-in with a second Google account in the same browser, the client can keep the first account's token for up to 15 minutes. A forced read returns the right one. Reported for 0.4.1-beta; the reporter says 0.5.0-beta looks the same.                         | Not reproduced here and not changed by this batch. A follow-up for the owner to decide.                                                                                              |
+| The issue tracker of `better-auth`, for `set-auth-jwt` and the JWT client                                                                   | Nothing found (two searches).                                                                                                                                                                                                                                            | The token behaviour was in Neon's adapter, not in `better-auth`.                                                                                                                     |
+| [Vite's changelog](https://github.com/vitejs/vite/blob/main/packages/vite/CHANGELOG.md) from 8.2.2 to 8.4.4                                 | No "breaking changes" section. For the build: `<style>` tags are minified (8.3.0), empty CSS files are not written (8.4.0), a failed CSS preload can be retried (8.4.0). `css.devSourcemap` becomes `dev.sourcemap.css` (8.4.0).                                         | `app/index.html` has no `<style>` tag, the config sets no source map option, and the built style sheet has the same size as before.                                                  |
+| The 13 advisories that this batch ends (GitHub's alert list)                                                                                | The 8 for Vite are all about the development server: one lets a network-exposed server run code, the others are about `server.fs` and `launch-editor`. The 5 for `better-auth` are about server code: the OAuth proxy, magic links, rate limits.                         | None of them reached the built app or the API. They matter for `npm run dev:app` on a developer's machine, and for the server that Neon runs.                                        |
+
+**Chosen:** the library as Neon documents it, with the imports of Neon's own
+guide. No code of our own was added.
+
+**Looked at and not taken:** `credentials: 'include'` written out in
+`auth-client.ts`, as the example in Neon's guide has it. The library's default
+is the same value, and the new test fails when that changes.
+
+**Not checked:** which `better-auth` version Neon's server runs for this
+project. The changelog says that 0.8.0 and later need a server on 1.7.x for
+the account calls (`getUserIdentities`, `unlinkIdentity`). The app does not
+use them. C7 shows whether sign-in works.
+
+**Seen on the way:** Vite prints a warning that the config files use ESM
+syntax in a CommonJS package, which `configLoader: 'native'` will not accept
+in a later major version. It prints with 8.2.2 too. A follow-up before
+Vite 9.
+
 ## Rulings
 
 Decisions made while writing this page. Each has its reason.
@@ -92,6 +127,10 @@ Decisions made while writing this page. Each has its reason.
    and `drizzle-kit` have their own alerts (5 of the 18). They are follow-ups.
 8. **DEF-041 is recorded and not fixed here.** A fix changes behaviour and
    needs its own red test. This batch changes none.
+9. **`credentials: 'include'` is not written out in `auth-client.ts`.** Neon's
+   guide shows it for an app on another origin. Both packages already send it
+   by default, so the option would change nothing today. A test holds the
+   behaviour instead.
 
 ## Product risks
 
@@ -118,18 +157,20 @@ The test object of C1 to C5 is `app/src/auth-client.ts` together with the real
 sign-in library. Only `fetch` is stubbed. The same tests run before and after
 the swap, unchanged.
 
-| ID  | Test condition                                                     | Test level                    | Test type             | Technique                                               | Coverage items                                                                                                                                                                 | File                                     |
-| --- | ------------------------------------------------------------------ | ----------------------------- | --------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
-| C1  | Where `getAccessToken` reads the token                             | Component integration testing | Functional, black-box | Equivalence partitioning on the answer to `get-session` | 3 partitions: a session with the `set-auth-jwt` header → the JWT of the header; a session without the header → the token of the body; `null` → `null`                          | `app/src/auth-client.http.test.ts`       |
-| C2  | Which requests a token read makes                                  | Component integration testing | Functional, black-box | Error guessing                                          | 2 listed failures: a read asks a path that contains `/token`; the `X-Force-Fetch` header leaves the browser (a custom header on a cross-origin request needs a CORS preflight) | `app/src/auth-client.http.test.ts`       |
-| C3  | The session cache and `fresh`                                      | Component integration testing | Functional, black-box | State transition testing, all transitions               | 6 pairs of state and event. States: empty, cached. Events: read, fresh read, sign-out. Each pair has its number of requests and its next state                                 | `app/src/auth-client.http.test.ts`       |
-| C4  | The auth server cannot answer                                      | Component integration testing | Functional, black-box | Equivalence partitioning on the failure                 | 3 partitions: status 500; status 401 (DEF-041); `fetch` rejects. Each makes `getAccessToken` reject. None gives `null`                                                         | `app/src/auth-client.http.test.ts`       |
-| C5  | `signOut` over HTTP                                                | Component integration testing | Functional, black-box | Equivalence partitioning on the answer to `sign-out`    | 2 partitions: 200 → resolves after one `POST …/sign-out`; 500 → rejects with the server's message                                                                              | `app/src/auth-client.http.test.ts`       |
-| C6  | `signOut` and a returned `{ error }` (exists; mock target renamed) | Component testing             | Functional, black-box | Equivalence partitioning                                | 2 partitions, as before                                                                                                                                                        | `app/src/auth-client.test.ts`            |
-| C7  | Real Google sign-in with the new client                            | System integration testing    | Functional            | Scenario-based testing                                  | 4 steps of the main scenario: sign in with Google; one edit shows "Saved"; a reload keeps her signed in; sign out                                                              | A person, on production, after the merge |
+| ID  | Test condition                                                     | Test level                    | Test type             | Technique                                               | Coverage items                                                                                                                                                                                                                                                                        | File                                     |
+| --- | ------------------------------------------------------------------ | ----------------------------- | --------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| C1  | Where `getAccessToken` reads the token                             | Component integration testing | Functional, black-box | Equivalence partitioning on the answer to `get-session` | 3 partitions: a session with the `set-auth-jwt` header → the JWT of the header; a session without the header → the token of the body; `null` → `null`                                                                                                                                 | `app/src/auth-client.http.test.ts`       |
+| C2  | Which requests the client sends                                    | Component integration testing | Functional, black-box | Error guessing                                          | 3 listed failures: a read asks a path that contains `/token`; the `X-Force-Fetch` header leaves the browser (a custom header on a cross-origin request needs a CORS preflight); a request leaves without `credentials: "include"`, so the session cookie on Neon's origin is not sent | `app/src/auth-client.http.test.ts`       |
+| C3  | The session cache and `fresh`                                      | Component integration testing | Functional, black-box | State transition testing, all transitions               | 6 pairs of state and event. States: empty, cached. Events: read, fresh read, sign-out. Each pair has its number of requests and its next state                                                                                                                                        | `app/src/auth-client.http.test.ts`       |
+| C4  | The auth server cannot answer                                      | Component integration testing | Functional, black-box | Equivalence partitioning on the failure                 | 3 partitions: status 500; status 401 (DEF-041); `fetch` rejects. Each makes `getAccessToken` reject. None gives `null`                                                                                                                                                                | `app/src/auth-client.http.test.ts`       |
+| C5  | `signOut` over HTTP                                                | Component integration testing | Functional, black-box | Equivalence partitioning on the answer to `sign-out`    | 2 partitions: 200 → resolves after one `POST …/sign-out`; 500 → rejects with the server's message                                                                                                                                                                                     | `app/src/auth-client.http.test.ts`       |
+| C6  | `signOut` and a returned `{ error }` (exists; mock target renamed) | Component testing             | Functional, black-box | Equivalence partitioning                                | 2 partitions, as before                                                                                                                                                                                                                                                               | `app/src/auth-client.test.ts`            |
+| C7  | Real Google sign-in with the new client                            | System integration testing    | Functional            | Scenario-based testing                                  | 4 steps of the main scenario: sign in with Google; one edit shows "Saved"; a reload keeps her signed in; sign out                                                                                                                                                                     | A person, on production, after the merge |
 
-**Coverage items:** C1 to C5 have 16, all new. C6 has 2, which exist. C7 has 4,
-checked by a person.
+**Coverage items:** C1 to C5 have 17, all new. C6 has 2, which exist. C7 has 4,
+checked by a person. The third item of C2 was added after the swap, from
+Neon's guide (see "Existing solutions"). The old package was checked for it
+in a scratch folder: it also sends `credentials: "include"` on every request.
 
 **Static testing** (not a row, because no technique applies):
 `npm run typecheck:app` shows that the five calls the app uses still exist with
@@ -170,6 +211,7 @@ The table has no Red row on purpose.
 | Vite     | `3fefb51` | `npm run test:unit` and `npm run test:e2e`        | 920 unit tests pass; 305 end-to-end tests pass and 4 are skipped, as before                    |
 | Test     | `c42b23a` | `npx vitest run app/src/auth-client.http.test.ts` | 16 new tests pass on `@neondatabase/auth` 0.5.0-beta; each fails for a seeded fault (below)    |
 | Refactor | `af545ef` | `npx vitest run app/src/auth-client.http.test.ts` | the same 16 tests pass on `@neon/auth` 0.9.0; the test file did not change between the commits |
+| Test     | `7897967` | `npx vitest run app/src/auth-client.http.test.ts` | one more test, 17 in all, passes on `@neon/auth` 0.9.0; it fails for the seeded fault F10      |
 
 ## Acceptance criteria
 
@@ -190,7 +232,7 @@ the first, the third and the fourth with a stubbed session.
 
 - [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 in CI.
-- [ ] Coverage: covered coverage items ÷ identified coverage items = 18 / 18
+- [ ] Coverage: covered coverage items ÷ identified coverage items = 19 / 19
       (C1 to C6).
 - [ ] The TDD log is complete: the named exception, and a fault seeding table
       in which every new test fails for at least one seeded fault.
@@ -254,20 +296,22 @@ and the fault was taken out again. F1 to F6 and F9 are faults in
 `app/src/auth-client.ts`. F7 is a fault in the Vitest config. F8 is a fault in
 the library's own file in `node_modules`, restored afterwards (same SHA-256).
 
-| Defect put in on purpose                                                   | Result                                                                                                              |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| F1: `getAccessToken` returns `session.id` instead of `session.token`       | 5 of 16 fail: both token partitions of C1; "cached, a read", "empty, a fresh read" and "cached, a fresh read" of C3 |
-| F2: `fresh` is ignored: `getSession()` is always called without the header | 2 fail: "asks only GET …/get-session" (C2, one request instead of two) and "cached, a fresh read" (C3)              |
-| F3: `getAccessToken` catches every error and returns `null`                | 3 fail: all of C4 (status 500, status 401, no answer)                                                               |
-| F4: `getAccessToken` reads `client.token()` instead of `getSession()`      | 9 fail: all of C1; "never a path that contains /token" (C2); 5 of the 6 transitions of C3                           |
-| F5: `signOut` does not call the client                                     | 4 fail: both of C5; both sign-out transitions of C3                                                                 |
-| F6: `signOut` catches the client's error and resolves                      | 1 fails: "rejects … when the answer is status 500" (C5)                                                             |
-| F7: the Vitest config does not inline the package                          | 10 fail: a token cached in one test is returned in the next                                                         |
-| F8: the library does not remove the `X-Force-Fetch` header                 | 1 fails: "removes the X-Force-Fetch header before the request leaves" (C2)                                          |
-| F9: every read is a fresh read                                             | 4 fail: "empty, a read", "cached, a read", "empty, a fresh read" and "cached, a fresh read" (C3)                    |
+| Defect put in on purpose                                                            | Result                                                                                                              |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| F1: `getAccessToken` returns `session.id` instead of `session.token`                | 5 of 16 fail: both token partitions of C1; "cached, a read", "empty, a fresh read" and "cached, a fresh read" of C3 |
+| F2: `fresh` is ignored: `getSession()` is always called without the header          | 2 fail: "asks only GET …/get-session" (C2, one request instead of two) and "cached, a fresh read" (C3)              |
+| F3: `getAccessToken` catches every error and returns `null`                         | 3 fail: all of C4 (status 500, status 401, no answer)                                                               |
+| F4: `getAccessToken` reads `client.token()` instead of `getSession()`               | 9 fail: all of C1; "never a path that contains /token" (C2); 5 of the 6 transitions of C3                           |
+| F5: `signOut` does not call the client                                              | 4 fail: both of C5; both sign-out transitions of C3                                                                 |
+| F6: `signOut` catches the client's error and resolves                               | 1 fails: "rejects … when the answer is status 500" (C5)                                                             |
+| F7: the Vitest config does not inline the package                                   | 10 of 16 fail: a token cached in one test is returned in the next. With the 17th test: 9 of 17                      |
+| F8: the library does not remove the `X-Force-Fetch` header                          | 1 fails: "removes the X-Force-Fetch header before the request leaves" (C2)                                          |
+| F9: every read is a fresh read                                                      | 4 fail: "empty, a read", "cached, a read", "empty, a fresh read" and "cached, a fresh read" (C3)                    |
+| F10: the adapter is built with `credentials: "omit"` (seeded on `@neon/auth` 0.9.0) | 1 of 17 fails: "sends every request with credentials, so the session cookie goes along" (C2)                        |
 
-**Every one of the 16 tests fails for at least one fault.** F1 to F6, F8 and
-F9 together cover all 16; F7 is extra.
+**Every one of the 17 tests fails for at least one fault.** F1 to F6, F8 and
+F9 together cover the 16 tests written before the swap; F7 is extra. F10
+covers the test that was added after the swap.
 
 **After the swap,** F7 and F8 were seeded again, on `@neon/auth` 0.9.0. The
 results are the same: 10 fail without the inline setting, and the header test
@@ -279,19 +323,19 @@ tests run the new library's code, not a leftover of the old one.
 Measured on macOS on 2026-12-18. CI results are added when the pull request
 has run.
 
-| What                               | Before, at `dc688e0`                       | After Vite, at `3fefb51`                   | After the swap, at `af545ef` |
-| ---------------------------------- | ------------------------------------------ | ------------------------------------------ | ---------------------------- |
-| Vite                               | 8.2.2                                      | 8.4.4                                      | 8.4.4                        |
-| Sign-in package                    | `@neondatabase/auth` 0.5.0-beta            | the same                                   | `@neon/auth` 0.9.0           |
-| `better-auth` in the lockfile      | 1.6.23 (and 1.7.30 in a nested chain)      | the same                                   | 1.7.30                       |
-| `zod` in the built script          | 4.3.6                                      | 4.3.6                                      | 4.6.7                        |
-| `npm run test:unit`                | 920 tests in 30 files pass                 | 920 pass                                   | 936 tests in 31 files pass   |
-| `npm run test:e2e`                 | 305 pass, 4 skipped, exit 0                | 305 pass, 4 skipped                        | 305 pass, 4 skipped          |
-| `npm audit`                        | 22: 2 critical, 3 high, 15 moderate, 2 low | 21: 1 critical, 3 high, 15 moderate, 2 low | 15: all moderate             |
-| `npm audit --omit=dev`             | 0                                          | not read                                   | 0                            |
-| Packages in `package-lock.json`    | 609                                        | 611                                        | 409                          |
-| Built script (`index-*.js`), bytes | 592,374 (gzip 163.06 kB)                   | 588,887 (gzip 162.15 kB)                   | 417,678 (gzip 128.80 kB)     |
-| Built style sheet, bytes           | 10,428                                     | 10,428                                     | 10,428                       |
+| What                               | Before, at `dc688e0`                       | After Vite, at `3fefb51`                   | After the swap, at `af545ef`                                   |
+| ---------------------------------- | ------------------------------------------ | ------------------------------------------ | -------------------------------------------------------------- |
+| Vite                               | 8.2.2                                      | 8.4.4                                      | 8.4.4                                                          |
+| Sign-in package                    | `@neondatabase/auth` 0.5.0-beta            | the same                                   | `@neon/auth` 0.9.0                                             |
+| `better-auth` in the lockfile      | 1.6.23 (and 1.7.30 in a nested chain)      | the same                                   | 1.7.30                                                         |
+| `zod` in the built script          | 4.3.6                                      | 4.3.6                                      | 4.6.7                                                          |
+| `npm run test:unit`                | 920 tests in 30 files pass                 | 920 pass                                   | 936 tests in 31 files pass; 937 with the test added afterwards |
+| `npm run test:e2e`                 | 305 pass, 4 skipped, exit 0                | 305 pass, 4 skipped                        | 305 pass, 4 skipped                                            |
+| `npm audit`                        | 22: 2 critical, 3 high, 15 moderate, 2 low | 21: 1 critical, 3 high, 15 moderate, 2 low | 15: all moderate                                               |
+| `npm audit --omit=dev`             | 0                                          | not read                                   | 0                                                              |
+| Packages in `package-lock.json`    | 609                                        | 611                                        | 409                                                            |
+| Built script (`index-*.js`), bytes | 592,374 (gzip 163.06 kB)                   | 588,887 (gzip 162.15 kB)                   | 417,678 (gzip 128.80 kB)                                       |
+| Built style sheet, bytes           | 10,428                                     | 10,428                                     | 10,428                                                         |
 
 - **The list of end-to-end tests is the same** before and after: 309 tests in
   46 files (`npx playwright test --list`, compared line by line).
@@ -334,11 +378,17 @@ has run.
 - Production's Neon Auth trusts 12 origins: the 3 stable ones and 9 URLs of
   earlier deployments. No preview URL of this pull request is among them.
 - The Neon–Vercel integration adds a preview's URLs to the trusted origins of
-  the preview's **own** Neon branch. The branch of another open pull request
-  shows this: it has the same 12 and its own two URLs. The preview app does
-  not use that branch's auth.
+  the preview's **own** Neon branch. The branch of this pull request shows
+  it: it has the same 12 and two URLs of its own (read after the preview was
+  built). Production's list did not change. The preview app does not use
+  that branch's auth.
 - `allow_localhost` is off on production (record of 2026-12-08, not read
   again), so a local build cannot sign in either.
+
+**What the preview does show** (read through the Vercel MCP, 2026-12-18): the
+preview of commit `3137c55` answers `/api/health` with `ok: true`, region
+`fra1`, `db: ok` and `auth: ready`. The Content-Security-Policy header is
+unchanged.
 
 A check on the preview would need a write that only the owner can allow: the
 preview's origin added to production's trusted origins, and removed again
