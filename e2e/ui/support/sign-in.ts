@@ -42,8 +42,8 @@ export const E2E_EMAIL = "planner-e2e@example.test";
  * `token` is the JWT the app sends to the API. From batch 6.2 a signed-in spec
  * passes a real one from `mintToken` (`./session-token.ts`), so the remote
  * planner talks to the local API exactly as it talks to production. Neon's
- * client reads the JWT from `session.token` (`getSession` in
- * `@neondatabase/auth` 0.5.0-beta; see `app/src/auth-client.ts`).
+ * client reads the JWT from `session.token` (`getSession` in `@neon/auth`;
+ * see `app/src/auth-client.ts`).
  */
 export const sessionBody = (token: string) => ({
   session: {

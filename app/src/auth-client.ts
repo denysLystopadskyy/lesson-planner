@@ -1,5 +1,5 @@
-import { createAuthClient } from "@neondatabase/auth";
-import { BetterAuthReactAdapter } from "@neondatabase/auth/react/adapters";
+import { createAuthClient } from "@neon/auth";
+import { BetterAuthReactAdapter } from "@neon/auth/react/adapters";
 
 /**
  * The browser's half of sign-in.
@@ -9,11 +9,10 @@ import { BetterAuthReactAdapter } from "@neondatabase/auth/react/adapters";
  * send the user there — which is why a `VITE_` name is right here and would be
  * wrong for anything else in this project.
  *
- * **The adapter comes from `@neondatabase/auth/react/adapters`, not from
- * `@neondatabase/auth/react`.** The latter is a whole component library —
- * forms, cards, provider icons, a theme — and this app has its own header
- * button and account view. The adapters entry carries the React hooks and no UI
- * at all; it does not reference the UI package once.
+ * **The package is `@neon/auth`**, the new name of `@neondatabase/auth`
+ * (batch 7.3). The adapter comes from `@neon/auth/react/adapters`, which
+ * carries the React hooks and no user interface: this app has its own header
+ * button and account view.
  *
  * Nothing secret is here and nothing can be. The client sends the browser to
  * Neon and reads what comes back; the allowlist is enforced server-side by the
@@ -55,13 +54,15 @@ export const signInWithGoogle = async (): Promise<void> => {
 /**
  * The JWT the documents API checks, or `null` when nobody is signed in.
  *
- * **Read from `getSession()` → `data.session.token`.** The installed
- * `@neondatabase/auth` 0.5.0-beta also has `token()` (Better Auth's JWT
- * plugin, `GET /token`), but its own fetch hook files every URL that contains
- * `/token` under `getSession` and answers from the cached session instead, so
- * `token()` can return a session where a `{token}` was expected. The library's
- * own `getJWTToken` reads `getSession().data.session.token`, and so does this
- * (batch 6.2; recorded on the batch page).
+ * **Read from `getSession()` → `data.session.token`.** Neon sends the JWT in
+ * the `set-auth-jwt` header of that answer, and the library copies it into
+ * `session.token`. The library's own `getJWTToken` reads the same field
+ * (batch 6.2). The library also has `token()` (Better Auth's JWT plugin,
+ * `GET /token`). It is not used: one request already gives the session and
+ * the token. Before `@neon/auth` 0.9.0, `token()` could also be answered
+ * from the cached session; 0.9.0 gives `/token` its own handler (read in
+ * batch 7.3). `auth-client.http.test.ts` checks this behaviour with the real
+ * library.
  *
  * The client caches the session until shortly before the JWT expires. A token
  * can still be refused earlier — sign-out elsewhere, a clock out of step — so
@@ -97,9 +98,13 @@ export const getAccessToken = async (
  * End the session. Neon ends it, but a JWT already issued is not revoked: it
  * keeps working until it expires, up to 15 minutes (batch 6.2's finding).
  *
- * The client reports a refused sign-out as a **returned** `{ error }`, not as
- * an exception. This throws it, so a caller that says "You are signed out."
- * only says it when the session really ended (batch 6.5 review, M1).
+ * A refused sign-out must reject, so a caller that says "You are signed out."
+ * only says it when the session really ended (batch 6.5 review, M1). The
+ * library throws when the auth server answers anything but 2xx (measured in
+ * batch 7.3, with `@neondatabase/auth` 0.5.0-beta and `@neon/auth` 0.9.0), and
+ * that rejection passes through here. The check for a **returned**
+ * `{ error }` below is a guard for a client that reports the refusal as a
+ * value instead; `auth-client.test.ts` tests it with a mocked client.
  */
 export const signOut = async (): Promise<void> => {
   const result = await client?.signOut();
@@ -114,7 +119,7 @@ export const signOut = async (): Promise<void> => {
 /**
  * Ask Neon to delete the signed-in user (batch 6.5).
  *
- * `@neondatabase/auth` 0.5.0-beta has the call (`deleteUser`, Better Auth's
+ * The library has the call (`deleteUser`, Better Auth's
  * `POST /delete-user`). Whether Neon's **managed** server accepts it is not
  * something this repository can see: Better Auth refuses it unless the server
  * enables user deletion, and a session that is not fresh may need a password,

@@ -797,6 +797,27 @@ The first rules here were decided on 2026-09-09 for Phases 4–6.
   - **A spec for a failing move fails the request at the network**
     (`page.route`) and then compares **every** `localStorage` item before and
     after, not only the planner's keys.
+- **Built in batch 7.3 (2026-12-18): the auth client is tested with the real
+  library.** `app/src/auth-client.http.test.ts` runs `auth-client.ts` together
+  with the sign-in library and stubs only `fetch`.
+  - **Do not replace the library with `vi.mock` to test what it does.** Such a
+    test passes with any library behind it, so it cannot show a regression
+    when the package changes. `auth-client.test.ts` keeps its mock for the
+    wrapper's own check only.
+  - **The package is inlined in `app/vite.config.ts`** (`server.deps.inline`).
+    The library keeps its session cache in a module variable, and Vitest
+    resets a module from `node_modules` only when it is inlined. Without the
+    setting about half of the tests fail, because a token cached in one test
+    is returned in the next (measured: 10 of 16, and 9 of 17 after one test
+    was added). When the package name changes, change it there too.
+  - **The return from Google has an end-to-end test**, in
+    `sign-in-screen.spec.ts`. It opens the app with Neon's one-time value
+    `neon_auth_session_verifier` in the address and a stubbed session. The
+    library must send the value with `get-session` and then take it out of
+    the address. Unit tests cannot reach this code: it runs only in a browser.
+  - The file names no package, so it runs unchanged when the library is
+    replaced. It is a set of tests for existing behaviour (§1.5); the seeded
+    faults are on the [7.3](../../docs/plan/p7-03-vite-and-neon-auth.md) page.
 - **The suite against a preview URL is optional**, not an exit criterion. If it
   is added, it listens for Vercel's `repository_dispatch` event and sends the
   protection-bypass header. That secret is named in

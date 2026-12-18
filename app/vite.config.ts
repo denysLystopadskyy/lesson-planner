@@ -36,5 +36,12 @@ export default defineConfig({
     // asserts the zone actually changed, so this pin and that guard fail
     // together rather than silently.
     pool: "forks",
+    // The sign-in library keeps its session cache in a module variable. Node
+    // loads a package from `node_modules` once, so `vi.resetModules()` does
+    // not clear it, and a token cached in one test is returned in the next.
+    // Inlined, the package is part of the module graph that Vitest resets, and
+    // every test of `auth-client.http.test.ts` starts with an empty cache
+    // (batch 7.3; without this line about half of its tests fail).
+    server: { deps: { inline: ["@neon/auth"] } },
   },
 });
