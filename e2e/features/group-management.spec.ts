@@ -39,10 +39,6 @@ const addGroupData = {
   currency: pickCurrency(),
 };
 const addGroupTest = configureTest({
-  plannerState: plannerState({
-    groups: [],
-    defaultCurrency: addGroupData.currency,
-  }),
   signedIn: true,
 });
 

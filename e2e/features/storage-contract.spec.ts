@@ -25,6 +25,7 @@ import {
 const BASE_URL = process.env.PW_BASE_URL ?? "http://localhost:4173";
 
 const emptyPlanner = configureTest({
+  signedIn: false,
   storageOverride: storageStateFromFixture(
     BASE_URL,
     readStorageFixture("empty"),

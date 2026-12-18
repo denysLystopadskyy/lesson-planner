@@ -129,7 +129,7 @@ const bothSides = configureTest({
   serverState: plannerState({
     groups: [buildGroup({ name: "From The Account" })],
   }),
-  plannerState: plannerState({
+  oldBrowser: plannerState({
     groups: [buildGroup({ name: "Only In This Browser" })],
   }),
 });

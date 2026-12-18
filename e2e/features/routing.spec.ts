@@ -178,7 +178,6 @@ deepLinkClose.describe("Routes — state transition testing", () => {
 });
 
 const addFlow = configureTest({
-  plannerState: plannerState({ groups: [] }),
   signedIn: true,
 });
 

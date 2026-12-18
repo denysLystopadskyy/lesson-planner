@@ -1,5 +1,4 @@
 import { configureTest, expect } from "../ui/fixtures/test";
-import { plannerState } from "../ui/support/planner-state";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import {
   serverGroupNames,
@@ -17,7 +16,6 @@ import {
 
 const signedInEmpty = () =>
   configureTest({
-    plannerState: plannerState({ groups: [] }),
     signedIn: true,
   });
 

@@ -374,7 +374,7 @@ reviewModal.describe("Visual layout — state transition testing", () => {
  * its words are the owner's to approve, so it has a picture. The session
  * request fails with a 500; nothing else is on the page.
  */
-const signedOut = configureTest();
+const signedOut = configureTest({ signedIn: false });
 
 signedOut.describe("Visual layout — state transition testing", () => {
   signedOut("Sign-in cannot be reached", async ({ page }) => {

@@ -32,7 +32,6 @@ import {
  */
 
 const emptyPlanner = configureTest({
-  plannerState: plannerState({ groups: [] }),
   signedIn: true,
 });
 
@@ -167,7 +166,6 @@ priceKeepsName.describe("Ported groups", () => {
 });
 
 const markupName = configureTest({
-  plannerState: plannerState({ groups: [] }),
   signedIn: true,
 });
 

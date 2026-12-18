@@ -34,7 +34,7 @@ import { buildGroup } from "../ui/support/test-data";
 
 const SCREEN = "sign-in-screen";
 
-const emptyBrowser = configureTest();
+const emptyBrowser = configureTest({ signedIn: false });
 
 emptyBrowser.describe("C9 Sign-in screen — state transition testing", () => {
   emptyBrowser(
@@ -126,7 +126,8 @@ signedInEmpty.describe(
 );
 
 const withLocalData = configureTest({
-  plannerState: plannerState({
+  signedIn: false,
+  oldBrowser: plannerState({
     groups: [buildGroup({ name: "Monday Beginners" })],
   }),
 });

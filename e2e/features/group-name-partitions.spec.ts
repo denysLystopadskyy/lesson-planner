@@ -14,7 +14,6 @@ import { serverGroupNames, tokenOf } from "../ui/support/server-state";
  */
 
 const nameOnAdd = configureTest({
-  plannerState: plannerState({ groups: [] }),
   signedIn: true,
 });
 

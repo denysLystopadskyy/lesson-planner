@@ -225,7 +225,6 @@ main.describe("Accessibility", () => {
 });
 
 const empty = configureTest({
-  plannerState: plannerState({ groups: [] }),
   signedIn: true,
 });
 

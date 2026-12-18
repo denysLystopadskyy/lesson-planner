@@ -229,7 +229,7 @@ contractTest(
  * decision of 2026-11-15). A browser with nothing stored is how that state is
  * reached.
  */
-const emptyBrowser = configureTest();
+const emptyBrowser = configureTest({ signedIn: false });
 
 emptyBrowser(
   `${ADDED_TESTIDS[0]} marks the sign-in screen`,
