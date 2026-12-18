@@ -141,6 +141,10 @@ describe("the entry, loaded alone, answers — equivalence partitioning: shallow
    * is asked with and without a token header; each must be absent (`404`),
    * not refused (`401`).
    */
+  const TOKEN_CASES: [string, Record<string, string>][] = [
+    ["with no token", {}],
+    ["with a token header", { authorization: "Bearer any.token.here" }],
+  ];
   const SAVING_ROUTES = [
     ["POST", "/api/planner/changes", { changes: [] }],
     ["PUT", "/api/planner", { revision: 0 }],
@@ -148,10 +152,7 @@ describe("the entry, loaded alone, answers — equivalence partitioning: shallow
   ] as const;
   it.each(
     SAVING_ROUTES.flatMap(([method, path, body]) =>
-      [
-        ["with no token", {}],
-        ["with a token header", { authorization: "Bearer any.token.here" }],
-      ].map(
+      TOKEN_CASES.map(
         ([title, headers]) => [method, path, title, headers, body] as const,
       ),
     ),
