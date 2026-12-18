@@ -180,7 +180,7 @@ in the full hub at `39106ad`.
 | [7.1](p7-01-tdd-evidence-npm-settings.md)                         | The TDD evidence tests pass on every machine                                              | In review                       |
 | [7.2](p7-02-records-and-issues.md)                                | The records are right, and issues are the task list                                       | In review                       |
 | 7.3 – 7.7                                                         | Ground work: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md)           | Planned                         |
-| [8.1](p8-01-week-schedule.md)                                     | The week schedule, read only                                                              | Planned, goes first             |
+| [8.1](p8-01-week-schedule.md)                                     | The week schedule, read only                                                              | In review, #134                 |
 | 8.2 – 8.10                                                        | Lessons and week view: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned                         |
 
 ## Phase gates

@@ -48,6 +48,8 @@
   all: unset;
   display: block;
   cursor: pointer;
+  /* A long name with no space must wrap, or the page scrolls sideways. */
+  overflow-wrap: anywhere;
 }
 
 /* Hands the button the whole card as its click target — WCAG 2.2 AA 2.5.8. */

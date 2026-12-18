@@ -52,9 +52,13 @@ const TOOLBAR_BUTTONS = [
  */
 const SIGN_IN_BUTTON = "Sign in with Google";
 
+const WEEK_BUTTONS = ["Previous week", "This week", "Next week"];
+
 const REACHABLE_WITH_ONE_GROUP = [
   ...TOOLBAR_BUTTONS,
   SIGN_IN_BUTTON,
+  // The week section (batch 8.1) shows for any group, even one without dates.
+  ...WEEK_BUTTONS,
   "Reachability Group",
 ];
 

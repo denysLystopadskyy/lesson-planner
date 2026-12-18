@@ -41,15 +41,16 @@ const FROZEN_DATASET_HOOKS = [
 /**
  * Testids added after the freeze (testing.md §2.2: "New testids may be added
  * when a test case needs one"). Each is asserted present where it renders.
+ * `week-title` and `week-lesson` arrived in batch 8.1, with the week section.
  * `sign-in-screen` arrived in batch 6.3, the one place the page shows no
  * planner at all.
  */
-const ADDED_TESTIDS = ["sign-in-screen"] as const;
+const ADDED_TESTIDS = ["sign-in-screen", "week-title", "week-lesson"] as const;
 
 /**
  * A month far enough from today that the app's "always show the current month"
- * row can never collide with it. The suite does not control the clock yet, so
- * the seeded month is pinned instead of computed.
+ * row can never collide with it. The seeded month is pinned instead of
+ * computed.
  */
 const SEEDED_MONTH = "2030-03";
 const SEEDED_DATES = ["2030-03-04", "2030-03-11"];
@@ -233,5 +234,23 @@ emptyBrowser(
   `${ADDED_TESTIDS[0]} marks the sign-in screen`,
   async ({ page }) => {
     await expect(page.getByTestId(ADDED_TESTIDS[0])).toBeVisible();
+  },
+);
+
+/**
+ * The week section's two hooks (batch 8.1). The clock is fixed at Monday
+ * 15 June 2026, so a lesson on that day is in the week on show.
+ */
+const weekSection = configureTest({
+  plannerState: plannerState({
+    groups: [buildGroup({ name: "Week Group", dates: ["2026-06-15"] })],
+  }),
+});
+
+weekSection(
+  `${ADDED_TESTIDS[1]} and ${ADDED_TESTIDS[2]} mark the week section`,
+  async ({ page }) => {
+    await expect(page.getByTestId(ADDED_TESTIDS[1])).toBeVisible();
+    await expect(page.getByTestId(ADDED_TESTIDS[2])).toHaveCount(1);
   },
 );
