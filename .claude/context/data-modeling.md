@@ -119,6 +119,23 @@ Owner decision, in chat, 2026-12-17, after reading RP-12.
     new lesson of a move before the old one.
   - **Every `check` has a name**, so a test can tell which rule refused a row.
 
+- **Built in batch 8.4 (2026-12-18).** The saving routes
+  ([8.4 page](../../docs/plan/p8-04-saving-routes.md)). Decisions made there:
+  - **DEF-046 is enforced by the server, not the database.** `changes` and
+    `PUT` are the only writers of `moved_to`; both refuse a move to a lesson
+    of another group, and two lessons that move to one lesson. A database rule
+    would need a new unique key and a production migration.
+  - **A lesson never changes its group.** A save that tries is refused. The
+    history of a lesson then always belongs to one group.
+  - **A group's history row holds its month prices** under `months`, because
+    a month price shares the group's version and has no time stamps.
+    `group_months` gets no history row of its own.
+  - **The planner row gets a history row only when the time zone changes.**
+    The revision is a counter; raising it does not change `updated_at`, which
+    is the version of the time zone.
+  - **`DELETE /api/planner` deletes the documents too** (DM-21's safety net
+    included), so `open` cannot move the old document back.
+
 ## Changes and history
 
 - **DM-18. Do not delete a lesson that was cancelled or moved.** Change its

@@ -7,6 +7,7 @@ import { attachDatabasePool } from "@vercel/functions";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { createRemoteJWKSet, jwtVerify } from "jose";
+import { bodyLimit } from "hono/body-limit";
 import { createPublicKey, verify } from "node:crypto";
 // shared/documents.ts
 var DOCUMENT_KEYS = [
@@ -139,7 +140,7 @@ var PRICE_RULE = "Prices are from 0 to 1,000,000 with at most two decimals.";
 var CURRENCY_RULE = "A currency is three capital letters, for example UAH.";
 var isPrice = (value) => typeof value === "number" && value >= 0 && value <= PRICE_MAX && Number(value.toFixed(2)) === value;
 var isCurrencyCode = (value) => typeof value === "string" && /^[A-Z]{3}$/.test(value);
-var isRecord$1 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isRecord$2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var repeatedDates = (dates) => {
 	if (!Array.isArray(dates)) return [];
 	const seen = new Set();
@@ -152,7 +153,7 @@ var repeatedDates = (dates) => {
 	return again;
 };
 var monthBreaks = (group, month, row) => {
-	if (!isRecord$1(row)) return [];
+	if (!isRecord$2(row)) return [];
 	const price = row["price"];
 	return [...isPrice(price) ? [] : [{
 		kind: "month price",
@@ -167,7 +168,7 @@ var monthBreaks = (group, month, row) => {
 	}))];
 };
 var oneGroupBreaks = (entry) => {
-	if (!isRecord$1(entry)) return [];
+	if (!isRecord$2(entry)) return [];
 	const { name, price, currency, dates, monthlyOverrides } = entry;
 	const group = typeof name === "string" ? name : "";
 	const found = [];
@@ -186,19 +187,19 @@ var oneGroupBreaks = (entry) => {
 		group,
 		value
 	});
-	if (isRecord$1(monthlyOverrides)) for (const [month, row] of Object.entries(monthlyOverrides)) found.push(...monthBreaks(group, month, row));
+	if (isRecord$2(monthlyOverrides)) for (const [month, row] of Object.entries(monthlyOverrides)) found.push(...monthBreaks(group, month, row));
 	return found;
 };
 var groupLimitBreaks = (groups) => Array.isArray(groups) ? groups.flatMap(oneGroupBreaks) : [];
 var settingsLimitBreaks = (settings) => {
-	if (!isRecord$1(settings)) return [];
+	if (!isRecord$2(settings)) return [];
 	const value = settings["defaultCurrency"];
 	return isCurrencyCode(value) ? [] : [{
 		kind: "default currency",
 		value
 	}];
 };
-var sameValue = (a, b) => a.kind === b.kind && a.month === b.month && JSON.stringify(a.value) === JSON.stringify(b.value);
+var sameValue$1 = (a, b) => a.kind === b.kind && a.month === b.month && JSON.stringify(a.value) === JSON.stringify(b.value);
 var newLimitBreaks = (stored, next) => {
 	const left = [...stored];
 	const covered = (matches) => {
@@ -207,7 +208,7 @@ var newLimitBreaks = (stored, next) => {
 		left.splice(index, 1);
 		return true;
 	};
-	return next.filter((found) => !covered((old) => old.group === found.group && sameValue(old, found))).filter((found) => !covered((old) => sameValue(old, found)));
+	return next.filter((found) => !covered((old) => old.group === found.group && sameValue$1(old, found))).filter((found) => !covered((old) => sameValue$1(old, found)));
 };
 var monthName = (month) => {
 	const [year, number] = month.split("-");
@@ -230,32 +231,32 @@ var describeLimitBreak = ({ kind, value, group, month }) => {
 	}
 };
 // server/documents/validate.ts
-var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isRecord$1 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var isFiniteNumber = (value) => typeof value === "number" && Number.isFinite(value);
 var DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
-var MONTH$1 = /^\d{4}-(0[1-9]|1[0-2])$/;
+var MONTH$2 = /^\d{4}-(0[1-9]|1[0-2])$/;
 var isDateList = (value) => Array.isArray(value) && value.every((date) => typeof date === "string" && DATE.test(date));
-var isMonthRow = (value) => isRecord(value) && isFiniteNumber(value["price"]) && isDateList(value["dates"]);
+var isMonthRow = (value) => isRecord$1(value) && isFiniteNumber(value["price"]) && isDateList(value["dates"]);
 var isGroup = (value) => {
-	if (!isRecord(value)) return false;
+	if (!isRecord$1(value)) return false;
 	const { name, price, currency, dates, monthlyOverrides } = value;
 	if (typeof name !== "string" || name.trim() === "") return false;
 	if (!isFiniteNumber(price) || !isDateList(dates)) return false;
 	if (currency !== void 0 && typeof currency !== "string") return false;
 	if (monthlyOverrides === void 0) return true;
-	return isRecord(monthlyOverrides) && Object.entries(monthlyOverrides).every(([month, row]) => MONTH$1.test(month) && isMonthRow(row));
+	return isRecord$1(monthlyOverrides) && Object.entries(monthlyOverrides).every(([month, row]) => MONTH$2.test(month) && isMonthRow(row));
 };
 var holdsNul = (value) => {
 	if (typeof value === "string") return value.includes("\0");
 	if (Array.isArray(value)) return value.some(holdsNul);
-	if (isRecord(value)) return Object.entries(value).some(([name, item]) => name.includes("\0") || holdsNul(item));
+	if (isRecord$1(value)) return Object.entries(value).some(([name, item]) => name.includes("\0") || holdsNul(item));
 	return false;
 };
 var validateDocument = (key, body) => {
 	if (holdsNul(body)) return false;
 	switch (key) {
 		case "data": return Array.isArray(body) && body.every(isGroup);
-		case "settings": return isRecord(body) && typeof body["defaultCurrency"] === "string" && body["defaultCurrency"] !== "";
+		case "settings": return isRecord$1(body) && typeof body["defaultCurrency"] === "string" && body["defaultCurrency"] !== "";
 		case "template": return body === null || typeof body === "string";
 	}
 };
@@ -293,7 +294,8 @@ var refusalFor = async (tx, userId, key, body, current) => {
           limit 1`));
 	return limitRefusal(key, body, before?.body == null ? null : JSON.parse(before.body)) === null ? null : refused;
 };
-var saveDocument = (db, userId, key, body, base) => db.transaction(async (tx) => {
+var saveDocument = (db, userId, key, body, base) => db.transaction((tx) => saveDocumentIn(tx, userId, key, body, base));
+var saveDocumentIn = async (tx, userId, key, body, base) => {
 	const json = JSON.stringify(body);
 	const current = await selectDocument(tx, userId, key, true);
 	if (current === null) {
@@ -353,7 +355,7 @@ var saveDocument = (db, userId, key, body, base) => db.transaction(async (tx) =>
 		saved: true,
 		updatedAt: updated.updated_at
 	};
-});
+};
 // server/documents/routes.ts
 var isDocumentKey = (key) => DOCUMENT_KEYS.includes(key);
 var BODY_LIMIT_BYTES$1 = 262144;
@@ -386,7 +388,7 @@ var parseSave = (key, raw) => {
 	} catch {
 		return { error: "the request is not JSON" };
 	}
-	if (!isRecord(payload) || !("body" in payload)) return { error: "the request has no body field" };
+	if (!isRecord$1(payload) || !("body" in payload)) return { error: "the request has no body field" };
 	if (payload["schemaVersion"] !== 1) return { error: `schemaVersion must be ${String(1)}` };
 	const base = payload["baseUpdatedAt"];
 	if (base !== null && (typeof base !== "string" || Number.isNaN(Date.parse(base)))) return { error: "baseUpdatedAt must be a timestamp or null" };
@@ -443,7 +445,7 @@ healthRoutes.get("/health", async (c) => {
 });
 // shared/planner/convert.ts
 var USUAL_MINUTES = 60;
-var GROUP_FIELDS = new Set([
+var GROUP_FIELDS$1 = new Set([
 	"name",
 	"price",
 	"currency",
@@ -451,7 +453,7 @@ var GROUP_FIELDS = new Set([
 	"monthlyOverrides"
 ]);
 var ROW_FIELDS = new Set(["price", "dates"]);
-var MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+var MONTH$1 = /^\d{4}-(0[1-9]|1[0-2])$/;
 var isRealDate = (date) => {
 	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
 	if (!match) return false;
@@ -487,7 +489,7 @@ var repeated = (dates) => {
 var groupRefusals = (group) => {
 	const reasons = new Set();
 	const record = group;
-	for (const field of Object.keys(record)) if (!GROUP_FIELDS.has(field)) reasons.add(`the field ${shown(field)} would be lost`);
+	for (const field of Object.keys(record)) if (!GROUP_FIELDS$1.has(field)) reasons.add(`the field ${shown(field)} would be lost`);
 	if (typeof group.name !== "string" || group.name.trim() === "") reasons.add("the name is blank");
 	if (!isPrice(group.price)) reasons.add(`the price ${shown(group.price)} is not allowed`);
 	if (group.currency === void 0) reasons.add("it has no currency");
@@ -504,7 +506,7 @@ var groupRefusals = (group) => {
 	const rowMonths = new Set(rows.map(([month]) => month));
 	for (const [month, row] of rows) {
 		const rowRecord = row;
-		if (!MONTH.test(month)) reasons.add(`the month ${shown(month)} does not exist`);
+		if (!MONTH$1.test(month)) reasons.add(`the month ${shown(month)} does not exist`);
 		for (const field of Object.keys(rowRecord)) if (!ROW_FIELDS.has(field)) reasons.add(`the field ${shown(field)} of ${month} would be lost`);
 		if (!isPrice(row.price)) reasons.add(`the price ${shown(row.price)} of ${month} is not allowed`);
 		const rowDates = listOf(row.dates);
@@ -613,16 +615,317 @@ var documentDifference = (original, rebuilt) => {
 	}
 	return null;
 };
+// shared/planner/changes.ts
+var CHANGES_MAX_BYTES = 262144;
+var REPLACE_MAX_BYTES = 2097152;
+var KINDS = [
+	"group",
+	"lesson",
+	"settings",
+	"template",
+	"timeZone"
+];
+var STATUSES = [
+	"planned",
+	"completed",
+	"cancelled",
+	"postponed",
+	"moved"
+];
+var INT_MAX = 0x7fffffff;
+var PRICE_MINOR_MAX = 1e8;
+var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+var MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+var TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+var MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+var ZONE_NAME = /^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)*$/;
+var LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isWhole = (value, min, max) => typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
+var isStorableText = (value) => !value.includes("\0") && !LONE_SURROGATE.test(value);
+var MAX_DEPTH = 8;
+var holdsUnstorableText = (value, depth = 0) => {
+	if (depth > MAX_DEPTH) return true;
+	if (typeof value === "string") return !isStorableText(value);
+	if (Array.isArray(value)) return value.some((item) => holdsUnstorableText(item, depth + 1));
+	if (isRecord(value)) return Object.entries(value).some(([key, item]) => !isStorableText(key) || holdsUnstorableText(item, depth + 1));
+	return false;
+};
+var isMoment = (value) => typeof value === "string" && MOMENT.test(value) && !value.startsWith("0000") && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString() === value;
+var isTimeZone = (value) => {
+	if (typeof value !== "string" || value.length > 64) return false;
+	if (!ZONE_NAME.test(value)) return false;
+	try {
+		new Intl.DateTimeFormat("en", { timeZone: value });
+		return true;
+	} catch {
+		return false;
+	}
+};
+var fieldProblem = (value, fields) => {
+	const missing = fields.filter((field) => !(field in value));
+	if (missing.length > 0) return `${missing.join(", ")} is missing`;
+	const extra = Object.keys(value).filter((key) => !fields.includes(key));
+	if (extra.length > 0) return `${extra.join(", ")} is not a field the planner holds`;
+	return null;
+};
+var GROUP_FIELDS = [
+	"id",
+	"name",
+	"priceMinor",
+	"currency",
+	"participants",
+	"usualTimes",
+	"usualMinutes",
+	"position",
+	"months"
+];
+var usualTimesProblem = (value) => {
+	if (!isRecord(value)) return "usualTimes must be an object";
+	for (const [day, time] of Object.entries(value)) {
+		if (!/^[1-7]$/.test(day)) return "usualTimes has a day that is not 1 to 7";
+		if (typeof time !== "string" || !TIME.test(time)) return "usualTimes has a time that is not 00:00 to 23:59";
+	}
+	return null;
+};
+var monthsProblem = (value) => {
+	if (!isRecord(value)) return "months must be an object";
+	for (const [month, price] of Object.entries(value)) {
+		if (!MONTH.test(month)) return `the month ${month} is not YYYY-MM`;
+		if (!isWhole(price, 0, PRICE_MINOR_MAX)) return `the price of ${month} is not 0 to 100,000,000 minor units`;
+	}
+	return null;
+};
+var groupProblem = (value) => {
+	if (!isRecord(value)) return "a group must be an object";
+	if (holdsUnstorableText(value)) return "a group holds text the database cannot store, or is nested too deeply";
+	const fields = fieldProblem(value, GROUP_FIELDS);
+	if (fields !== null) return fields;
+	const { id, name, priceMinor, currency, participants } = value;
+	if (typeof id !== "string" || !UUID.test(id)) return "a group id must be a UUID in lower case";
+	if (typeof name !== "string" || name.trim() === "") return "a group name must not be blank";
+	if (!isWhole(priceMinor, 0, PRICE_MINOR_MAX)) return "priceMinor must be 0 to 100,000,000";
+	if (!isCurrencyCode(currency)) return "currency must be three capital letters";
+	if (participants !== null && !isWhole(participants, 1, 500)) return "participants must be empty or 1 to 500";
+	if (!isWhole(value["usualMinutes"], 5, 1440)) return "usualMinutes must be 5 to 1440";
+	if (!isWhole(value["position"], 0, INT_MAX)) return "position must be 0 to 2,147,483,647";
+	return usualTimesProblem(value["usualTimes"]) ?? monthsProblem(value["months"]);
+};
+var LESSON_FIELDS = [
+	"id",
+	"groupId",
+	"localDate",
+	"startTime",
+	"minutes",
+	"timeZone",
+	"status",
+	"movedTo",
+	"chargedMonth",
+	"stillPaid",
+	"closedAt",
+	"earned"
+];
+var earnedProblem = (value) => {
+	if (!isRecord(value)) return "earned must be empty or an object";
+	const fields = fieldProblem(value, [
+		"priceMinor",
+		"participants",
+		"currency"
+	]);
+	if (fields !== null) return `earned: ${fields}`;
+	if (!isWhole(value["priceMinor"], 0, PRICE_MINOR_MAX)) return "earned.priceMinor must be 0 to 100,000,000";
+	if (!isWhole(value["participants"], 1, 500)) return "earned.participants must be 1 to 500";
+	if (!isCurrencyCode(value["currency"])) return "earned.currency must be three capital letters";
+	return null;
+};
+var lessonRuleProblem = (value) => {
+	const { id, status, stillPaid, closedAt, earned, movedTo } = value;
+	if (stillPaid === true && status !== "cancelled") return "only a cancelled lesson can still be paid";
+	const closes = status === "completed" || status === "cancelled" && stillPaid === true;
+	if (closes && (closedAt === null || earned === null)) return "a completed or late cancelled lesson needs closedAt and earned";
+	if (!closes && (closedAt !== null || earned !== null)) return "only a completed or late cancelled lesson has closedAt and earned";
+	if (movedTo !== null !== (status === "moved")) return "movedTo is set exactly when the lesson is moved";
+	if (movedTo !== null && movedTo === id) return "a lesson cannot move to itself";
+	return null;
+};
+var lessonProblem = (value) => {
+	if (!isRecord(value)) return "a lesson must be an object";
+	if (holdsUnstorableText(value)) return "a lesson holds text the database cannot store, or is nested too deeply";
+	const fields = fieldProblem(value, LESSON_FIELDS);
+	if (fields !== null) return fields;
+	const { id, groupId, localDate, startTime, movedTo, closedAt, earned } = value;
+	if (typeof id !== "string" || !UUID.test(id)) return "a lesson id must be a UUID in lower case";
+	if (typeof groupId !== "string" || !UUID.test(groupId)) return "groupId must be a UUID in lower case";
+	if (typeof localDate !== "string" || !isRealDate(localDate)) return "localDate must be a date that exists, such as 2027-01-12";
+	if (startTime !== null && (typeof startTime !== "string" || !TIME.test(startTime))) return "startTime must be empty or 00:00 to 23:59";
+	if (!isWhole(value["minutes"], 5, 1440)) return "minutes must be 5 to 1440";
+	if (!isTimeZone(value["timeZone"])) return "timeZone must be a time zone name, such as Europe/Warsaw";
+	if (!STATUSES.includes(value["status"])) return `status must be one of ${STATUSES.join(", ")}`;
+	if (movedTo !== null && (typeof movedTo !== "string" || !UUID.test(movedTo))) return "movedTo must be empty or a UUID in lower case";
+	const chargedMonth = value["chargedMonth"];
+	if (typeof chargedMonth !== "string" || !MONTH.test(chargedMonth)) return "chargedMonth must be YYYY-MM";
+	if (typeof value["stillPaid"] !== "boolean") return "stillPaid must be true or false";
+	if (closedAt !== null && !isMoment(closedAt)) return "closedAt must be empty or a moment such as 2027-01-12T18:00:00.000Z";
+	if (earned !== null) {
+		const problem = earnedProblem(earned);
+		if (problem !== null) return problem;
+	}
+	return lessonRuleProblem(value);
+};
+var settingsProblem = (value) => isRecord(value) && typeof value["defaultCurrency"] === "string" && value["defaultCurrency"] !== "" && !holdsUnstorableText(value) ? null : "the settings need a defaultCurrency";
+var templateProblem = (value) => value === null || typeof value === "string" && isStorableText(value) ? null : "the template must be empty or text the database can store";
+var valueProblem = (kind, value) => {
+	switch (kind) {
+		case "group": return groupProblem(value);
+		case "lesson": return lessonProblem(value);
+		case "settings": return settingsProblem(value);
+		case "template": return templateProblem(value);
+		case "timeZone": return isTimeZone(value) ? null : "timeZone must be a time zone name, such as Europe/Warsaw";
+	}
+};
+var parseChange = (raw) => {
+	if (!isRecord(raw)) return "it is not an object";
+	const { kind, id, base } = raw;
+	if (!KINDS.includes(kind)) return `kind must be one of ${KINDS.join(", ")}`;
+	const itemKind = kind;
+	const deleting = "deleted" in raw;
+	const fields = fieldProblem(raw, [
+		"kind",
+		"id",
+		"base",
+		deleting ? "deleted" : "value"
+	]);
+	if (fields !== null) return fields;
+	const single = itemKind !== "group" && itemKind !== "lesson";
+	if (single ? id !== itemKind : typeof id !== "string" || !UUID.test(id)) return single ? `the id of ${itemKind} must be "${itemKind}"` : "the id must be a UUID in lower case";
+	if (base !== null && !isMoment(base)) return "base must be null or a version the server gave";
+	if (deleting) {
+		if (raw["deleted"] !== true) return "deleted must be true";
+		if (single) return `${itemKind} cannot be deleted`;
+		return {
+			kind: itemKind,
+			id,
+			base,
+			deleted: true
+		};
+	}
+	const value = raw["value"];
+	const problem = valueProblem(itemKind, value);
+	if (problem !== null) return problem;
+	if (!single && isRecord(value) && value["id"] !== id) return "the id must be the id of the value";
+	return {
+		kind: itemKind,
+		id,
+		base,
+		value
+	};
+};
+var parseChanges = (body) => {
+	if (!isRecord(body)) return { error: "the request is not an object" };
+	const fields = fieldProblem(body, ["changes"]);
+	if (fields !== null) return { error: fields };
+	const list = body["changes"];
+	if (!Array.isArray(list)) return { error: "changes must be a list" };
+	if (list.length > 500) return { error: `a request holds at most ${String(500)} changes` };
+	const changes = [];
+	const seen = new Set();
+	for (const [index, raw] of list.entries()) {
+		const change = parseChange(raw);
+		const name = `change ${String(index + 1)}`;
+		if (typeof change === "string") return { error: `${name}: ${change}` };
+		const key = `${change.kind}/${change.id}`;
+		if (seen.has(key)) return { error: `${name}: the same item is changed twice` };
+		seen.add(key);
+		changes.push(change);
+	}
+	return { request: { changes } };
+};
+var movesProblem = (lessons) => {
+	const byId = new Map(lessons.map((lesson) => [lesson.id, lesson]));
+	const targets = new Set();
+	for (const lesson of lessons) {
+		if (lesson.movedTo === null) continue;
+		if (byId.get(lesson.movedTo)?.groupId !== lesson.groupId) return "a lesson moves to a lesson that is not in its group";
+		if (targets.has(lesson.movedTo)) return "two lessons move to the same lesson";
+		targets.add(lesson.movedTo);
+	}
+	return null;
+};
+var lessonSetProblem = (lessons) => {
+	const days = new Set();
+	for (const lesson of lessons) {
+		if (lesson.status !== "planned" && lesson.status !== "completed") continue;
+		const day = `${lesson.groupId}/${lesson.localDate}`;
+		if (days.has(day)) return `two active lessons of one group on ${lesson.localDate}`;
+		days.add(day);
+	}
+	return movesProblem(lessons);
+};
+var REPLACE_FIELDS = [
+	"revision",
+	"timeZone",
+	"groups",
+	"lessons",
+	"settings",
+	"template"
+];
+var checkedList = (name, items, problemOf) => {
+	const ids = new Set();
+	for (const [index, item] of items.entries()) {
+		const problem = problemOf(item);
+		if (problem !== null) return `${name} ${String(index + 1)}: ${problem}`;
+		const { id } = item;
+		if (ids.has(id)) return `the ${name} id ${id} is there twice`;
+		ids.add(id);
+	}
+	return null;
+};
+var parseReplace = (body) => {
+	if (!isRecord(body)) return { error: "the request is not an object" };
+	const fields = fieldProblem(body, REPLACE_FIELDS);
+	if (fields !== null) return { error: fields };
+	const { revision, timeZone, groups, lessons, settings, template } = body;
+	if (!isWhole(revision, 0, INT_MAX)) return { error: "revision must be a whole number, 0 or more" };
+	if (!isTimeZone(timeZone)) return { error: "timeZone must be a time zone name, such as Europe/Warsaw" };
+	if (!Array.isArray(groups) || !Array.isArray(lessons)) return { error: "groups and lessons must be lists" };
+	const problem = settingsProblem(settings) ?? templateProblem(template) ?? checkedList("group", groups, groupProblem) ?? checkedList("lesson", lessons, lessonProblem);
+	if (problem !== null) return { error: problem };
+	const request = {
+		revision,
+		timeZone,
+		groups,
+		lessons,
+		settings,
+		template
+	};
+	const groupIds = new Set(request.groups.map((group) => group.id));
+	if (request.lessons.some((lesson) => !groupIds.has(lesson.groupId))) return { error: "a lesson is in a group that is not in the body" };
+	const setProblem = lessonSetProblem(request.lessons);
+	return setProblem === null ? { request } : { error: setProblem };
+};
+var normalForm = (value) => {
+	if (Array.isArray(value)) return value.map(normalForm);
+	if (isRecord(value)) return Object.fromEntries(Object.keys(value).sort().map((key) => [key, normalForm(value[key])]));
+	return value;
+};
+var sameValue = (a, b) => JSON.stringify(normalForm(a)) === JSON.stringify(normalForm(b));
 // server/planner/store.ts
-var iso = (column) => sql.raw(`to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`);
+var isoText = (column) => `to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+var iso = (column) => sql.raw(isoText(column));
+var GROUP_COLUMNS = sql.raw(`id, name, price_minor, currency, participants,
+   usual_times::text as usual_times, usual_minutes, position,
+   ${isoText("updated_at")} as updated_at`);
+var LESSON_COLUMNS = sql.raw(`id, group_id, local_date::text as local_date, start_time,
+   minutes, time_zone, status, moved_to, charged_month, still_paid,
+   ${isoText("closed_at")} as closed_at, earned_price_minor,
+   earned_participants, earned_currency,
+   ${isoText("updated_at")} as updated_at`);
 var plannerReads = (userId) => ({
 	planner: sql`select time_zone, confirm_from::text as confirm_from, revision,
                  ${iso("updated_at")} as updated_at
                from planners
                where user_id = ${userId}`,
-	groups: sql`select id, name, price_minor, currency, participants,
-                usual_times::text as usual_times, usual_minutes, position,
-                ${iso("updated_at")} as updated_at
+	groups: sql`select ${GROUP_COLUMNS}
               from groups
               where user_id = ${userId}
               order by position, id`,
@@ -630,11 +933,7 @@ var plannerReads = (userId) => ({
               from group_months
               where user_id = ${userId}
               order by group_id, month`,
-	lessons: sql`select id, group_id, local_date::text as local_date, start_time,
-                 minutes, time_zone, status, moved_to, charged_month, still_paid,
-                 ${iso("closed_at")} as closed_at, earned_price_minor,
-                 earned_participants, earned_currency,
-                 ${iso("updated_at")} as updated_at
+	lessons: sql`select ${LESSON_COLUMNS}
                from lessons
                where user_id = ${userId}
                order by local_date, id`,
@@ -714,7 +1013,7 @@ var readPlanner = async (db, userId) => {
 // server/planner/open.ts
 var MOVE_FAILED = "Your planner could not be opened in the new version. Nothing was changed.";
 var CLOSED = "The planner is closed for a few minutes.";
-var NOW = sql.raw("date_trunc('milliseconds', now())");
+var NOW$1 = sql.raw("date_trunc('milliseconds', now())");
 var MoveRefused = class extends Error {
 	reasons;
 	constructor(reasons) {
@@ -725,7 +1024,7 @@ var MoveRefused = class extends Error {
 var PlannerClosed = class extends Error {};
 var refusedRule = (error) => {
 	let current = error;
-	for (let depth = 0; depth < 5 && isRecord(current); depth += 1) {
+	for (let depth = 0; depth < 5 && isRecord$1(current); depth += 1) {
 		const { code, constraint, message, cause } = current;
 		if (typeof code === "string" && code.startsWith("23")) {
 			if (typeof constraint === "string") return constraint;
@@ -744,7 +1043,7 @@ var oldDocument = async (tx, userId) => {
 	const settings = parsed(rows.find((row) => row.key === "settings")?.body);
 	const body = data === void 0 ? [] : parsed(data.body);
 	if (!validateDocument("data", body)) throw new MoveRefused(["The stored planner has a shape the app cannot read."]);
-	return withCurrencies(body, isRecord(settings) && typeof settings["defaultCurrency"] === "string" ? settings["defaultCurrency"] : "UAH");
+	return withCurrencies(body, isRecord$1(settings) && typeof settings["defaultCurrency"] === "string" ? settings["defaultCurrency"] : "UAH");
 };
 var move = async (tx, userId, timeZone) => {
 	const original = await oldDocument(tx, userId);
@@ -781,7 +1080,7 @@ var move = async (tx, userId, timeZone) => {
           created_at, updated_at)
         select ${userId}, r.id, r.name, r.price_minor, r.currency,
           r.participants, r.usual_times, r.usual_minutes, r.position,
-          ${NOW}, ${NOW}
+          ${NOW$1}, ${NOW$1}
         from jsonb_to_recordset(${groupJson}::jsonb) as r(id uuid, name text,
           price_minor integer, currency text, participants integer,
           usual_times jsonb, usual_minutes integer, position integer)`);
@@ -792,14 +1091,14 @@ var move = async (tx, userId, timeZone) => {
 	await tx.execute(sql`insert into lessons (user_id, id, group_id, local_date, start_time,
           minutes, time_zone, status, charged_month, created_at, updated_at)
         select ${userId}, r.id, r.group_id, r.local_date, r.start_time,
-          r.minutes, r.time_zone, r.status, r.charged_month, ${NOW}, ${NOW}
+          r.minutes, r.time_zone, r.status, r.charged_month, ${NOW$1}, ${NOW$1}
         from jsonb_to_recordset(${lessonJson}::jsonb) as r(id uuid,
           group_id uuid, local_date date, start_time text, minutes integer,
           time_zone text, status text, charged_month text)`);
 	const stored = await readPlanner(tx, userId);
 	const difference = documentDifference(original, toDocument(stored.groups.map((group) => group.value), stored.lessons.map((lesson) => lesson.value)));
 	if (difference !== null) throw new MoveRefused([difference]);
-	await tx.execute(sql`update planners set moved_at = ${NOW}, updated_at = ${NOW}
+	await tx.execute(sql`update planners set moved_at = ${NOW$1}, updated_at = ${NOW$1}
         where user_id = ${userId}`);
 };
 var openPlanner = async (db, userId, request) => {
@@ -808,7 +1107,7 @@ var openPlanner = async (db, userId, request) => {
 			status: 200,
 			planner: await db.transaction(async (tx) => {
 				await tx.execute(sql`insert into planners (user_id, time_zone, revision, locked, updated_at)
-            values (${userId}, ${request.timeZone}, 0, false, ${NOW})
+            values (${userId}, ${request.timeZone}, 0, false, ${NOW$1})
             on conflict (user_id) do nothing`);
 				const [state] = rowsOf(await tx.execute(sql`select moved_at is not null as moved, locked, time_zone
               from planners
@@ -836,19 +1135,509 @@ var openPlanner = async (db, userId, request) => {
 		throw error;
 	}
 };
-// server/planner/routes.ts
-var BODY_LIMIT_BYTES = 4096;
-var ZONE_NAME = /^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)*$/;
-var isTimeZone = (value) => {
-	if (typeof value !== "string" || value.length > 64) return false;
-	if (!ZONE_NAME.test(value)) return false;
-	try {
-		new Intl.DateTimeFormat("en", { timeZone: value });
-		return true;
-	} catch {
-		return false;
+// server/planner/save.ts
+var NOT_OPEN = "Open the planner first.";
+var RELOAD = "The planner was saved on another device. Reload it.";
+var HISTORY_DAYS = 90;
+var DAY_MS = 864e5;
+var NOW = sql.raw("date_trunc('milliseconds', clock_timestamp())");
+var Refused = class extends Error {};
+var Closed = class extends Error {};
+var Changed = class extends Error {
+	conflict;
+	constructor(conflict) {
+		super("changed");
+		this.conflict = conflict;
 	}
 };
+var idsIn = (ids) => sql`(select value::uuid from jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))`;
+var lockPlanner = async (tx, userId) => {
+	const [state] = rowsOf(await tx.execute(sql`select revision, moved_at is not null as moved, locked, time_zone,
+            ${iso("updated_at")} as updated_at
+          from planners where user_id = ${userId} for update`));
+	return state ?? null;
+};
+var revisionNow = async (db, userId) => {
+	const [row] = rowsOf(await db.execute(sql`select revision from planners where user_id = ${userId}`));
+	return row?.revision ?? null;
+};
+var readLessons = async (tx, userId, ids, groupIds) => typed(rowsOf(await tx.execute(sql`select ${LESSON_COLUMNS} from lessons
+            where user_id = ${userId}
+              and (id in ${idsIn(ids)} or group_id in ${idsIn(groupIds)})
+            order by local_date, id`))).map(lessonOf);
+var readGroups = async (tx, userId, ids) => {
+	const groups = typed(rowsOf(await tx.execute(sql`select ${GROUP_COLUMNS} from groups
+            where user_id = ${userId} and id in ${idsIn(ids)}`)));
+	const months = typed(rowsOf(await tx.execute(sql`select group_id, month, price_minor from group_months
+            where user_id = ${userId} and group_id in ${idsIn(ids)}`)));
+	return groups.map((row) => groupOf(row, months));
+};
+var keepGroups = async (tx, userId, ids, change) => {
+	if (ids.length === 0) return;
+	await tx.execute(sql`insert into row_history (user_id, table_name, row_id, body, change, changed_at)
+        select user_id, 'groups', id::text,
+          to_jsonb(g) || jsonb_build_object('months', coalesce(
+            (select jsonb_object_agg(m.month, m.price_minor)
+             from group_months m
+             where m.user_id = ${userId} and m.group_id = g.id),
+            '{}'::jsonb)),
+          ${change}, ${NOW}
+        from groups g
+        where g.user_id = ${userId} and g.id in ${idsIn(ids)}`);
+};
+var keepLessons = async (tx, userId, ids, groupIds, change) => {
+	if (ids.length === 0 && groupIds.length === 0) return;
+	await tx.execute(sql`insert into row_history (user_id, table_name, row_id, body, change, changed_at)
+        select user_id, 'lessons', id::text, to_jsonb(l), ${change}, ${NOW}
+        from lessons l
+        where l.user_id = ${userId}
+          and (l.id in ${idsIn(ids)} or l.group_id in ${idsIn(groupIds)})`);
+};
+var writeGroups = async (tx, userId, groups) => {
+	const versions = new Map();
+	if (groups.length === 0) return versions;
+	const groupJson = JSON.stringify(groups.map((group) => ({
+		id: group.id,
+		name: group.name,
+		price_minor: group.priceMinor,
+		currency: group.currency,
+		participants: group.participants,
+		usual_times: group.usualTimes,
+		usual_minutes: group.usualMinutes,
+		position: group.position
+	})));
+	const written = rowsOf(await tx.execute(sql`insert into groups as g (user_id, id, name, price_minor, currency,
+            participants, usual_times, usual_minutes, position,
+            created_at, updated_at)
+          select ${userId}, r.id, r.name, r.price_minor, r.currency,
+            r.participants, r.usual_times, r.usual_minutes, r.position,
+            ${NOW}, ${NOW}
+          from jsonb_to_recordset(${groupJson}::jsonb) as r(id uuid, name text,
+            price_minor integer, currency text, participants integer,
+            usual_times jsonb, usual_minutes integer, position integer)
+          on conflict (user_id, id) do update set
+            name = excluded.name, price_minor = excluded.price_minor,
+            currency = excluded.currency, participants = excluded.participants,
+            usual_times = excluded.usual_times,
+            usual_minutes = excluded.usual_minutes,
+            position = excluded.position,
+            updated_at = greatest(${NOW}, g.updated_at + interval '1 millisecond')
+          returning g.id, ${iso("g.updated_at")} as updated_at`));
+	for (const row of written) versions.set(row.id, row.updated_at);
+	await deleteMonths(tx, userId, groups.map((group) => group.id));
+	const monthJson = JSON.stringify(groups.flatMap((group) => Object.entries(group.months).map(([month, priceMinor]) => ({
+		group_id: group.id,
+		month,
+		price_minor: priceMinor
+	}))));
+	await tx.execute(sql`insert into group_months (user_id, group_id, month, price_minor)
+        select ${userId}, r.group_id, r.month, r.price_minor
+        from jsonb_to_recordset(${monthJson}::jsonb)
+          as r(group_id uuid, month text, price_minor integer)`);
+	return versions;
+};
+var deleteMonths = async (tx, userId, groupIds) => {
+	if (groupIds.length === 0) return;
+	await tx.execute(sql`delete from group_months
+        where user_id = ${userId} and group_id in ${idsIn(groupIds)}`);
+};
+var writeLessons = async (tx, userId, lessons, versions) => {
+	if (lessons.length === 0) return;
+	const json = JSON.stringify(lessons.map((lesson) => ({
+		id: lesson.id,
+		group_id: lesson.groupId,
+		local_date: lesson.localDate,
+		start_time: lesson.startTime,
+		minutes: lesson.minutes,
+		time_zone: lesson.timeZone,
+		status: lesson.status,
+		moved_to: lesson.movedTo,
+		charged_month: lesson.chargedMonth,
+		still_paid: lesson.stillPaid,
+		closed_at: lesson.closedAt,
+		earned_price_minor: lesson.earned?.priceMinor ?? null,
+		earned_participants: lesson.earned?.participants ?? null,
+		earned_currency: lesson.earned?.currency ?? null
+	})));
+	const written = rowsOf(await tx.execute(sql`insert into lessons as l (user_id, id, group_id, local_date,
+            start_time, minutes, time_zone, status, moved_to, charged_month,
+            still_paid, closed_at, earned_price_minor, earned_participants,
+            earned_currency, created_at, updated_at)
+          select ${userId}, r.id, r.group_id, r.local_date, r.start_time,
+            r.minutes, r.time_zone, r.status, r.moved_to, r.charged_month,
+            r.still_paid, r.closed_at, r.earned_price_minor,
+            r.earned_participants, r.earned_currency, ${NOW}, ${NOW}
+          from jsonb_to_recordset(${json}::jsonb) as r(id uuid, group_id uuid,
+            local_date date, start_time text, minutes integer, time_zone text,
+            status text, moved_to uuid, charged_month text, still_paid boolean,
+            closed_at timestamptz, earned_price_minor integer,
+            earned_participants integer, earned_currency text)
+          on conflict (user_id, id) do update set
+            group_id = excluded.group_id, local_date = excluded.local_date,
+            start_time = excluded.start_time, minutes = excluded.minutes,
+            time_zone = excluded.time_zone, status = excluded.status,
+            moved_to = excluded.moved_to,
+            charged_month = excluded.charged_month,
+            still_paid = excluded.still_paid, closed_at = excluded.closed_at,
+            earned_price_minor = excluded.earned_price_minor,
+            earned_participants = excluded.earned_participants,
+            earned_currency = excluded.earned_currency,
+            updated_at = greatest(${NOW}, l.updated_at + interval '1 millisecond')
+          returning l.id, ${iso("l.updated_at")} as updated_at`));
+	for (const row of written) versions.set(row.id, row.updated_at);
+};
+var deleteLessons = async (tx, userId, ids, groupIds) => {
+	if (ids.length === 0 && groupIds.length === 0) return 0;
+	return rowsOf(await tx.execute(sql`delete from lessons
+          where user_id = ${userId}
+            and (id in ${idsIn(ids)} or group_id in ${idsIn(groupIds)})
+          returning id`)).length;
+};
+var neutralLessons = async (tx, userId, ids) => {
+	if (ids.length === 0) return;
+	await tx.execute(sql`update lessons
+        set status = 'cancelled', moved_to = null, still_paid = false,
+            closed_at = null, earned_price_minor = null,
+            earned_participants = null, earned_currency = null
+        where user_id = ${userId} and id in ${idsIn(ids)}`);
+};
+var deleteGroups = async (tx, userId, ids) => {
+	if (ids.length === 0) return;
+	await tx.execute(sql`delete from groups where user_id = ${userId} and id in ${idsIn(ids)}`);
+};
+var writeTimeZone = async (tx, userId, timeZone) => {
+	await tx.execute(sql`insert into row_history (user_id, table_name, row_id, body, change, changed_at)
+        select user_id, 'planners', user_id, to_jsonb(p), 'update', ${NOW}
+        from planners p where p.user_id = ${userId}`);
+	const [row] = rowsOf(await tx.execute(sql`update planners
+          set time_zone = ${timeZone},
+              updated_at = greatest(${NOW}, updated_at + interval '1 millisecond')
+          where user_id = ${userId}
+          returning ${iso("updated_at")} as updated_at`));
+	if (!row) throw new Error("the locked planner row disappeared");
+	return row.updated_at;
+};
+var finishSave = async (tx, userId, now) => {
+	const [row] = rowsOf(await tx.execute(sql`update planners set revision = revision + 1
+          where user_id = ${userId} returning revision`));
+	const cutoff = new Date(now.getTime() - HISTORY_DAYS * DAY_MS).toISOString();
+	await tx.execute(sql`delete from row_history
+        where user_id = ${userId} and changed_at < ${cutoff}::timestamptz`);
+	if (!row) throw new Error("the locked planner row disappeared");
+	return row.revision;
+};
+var writeDocument = async (tx, userId, key, value, base) => {
+	const outcome = await saveDocumentIn(tx, userId, key, value, base);
+	if (outcome.saved) return outcome.updatedAt;
+	if ("refused" in outcome) throw new Refused(outcome.refused);
+	const current = outcome.document;
+	throw new Changed({
+		kind: key,
+		id: key,
+		reason: "newer",
+		current: current === null ? null : {
+			value: current.body,
+			updatedAt: current.updatedAt
+		}
+	});
+};
+var ACTIVE = new Set(["planned", "completed"]);
+var isActive = (lesson) => ACTIVE.has(lesson.status);
+var alreadySaved = (change, current) => "deleted" in change ? current === null : current !== null && sameValue(current.value, change.value);
+var versionConflict = (change, current) => {
+	if (change.base !== null && current === null) return "deleted";
+	if (current !== null && change.base !== current.updatedAt) return "newer";
+	return null;
+};
+var readStored = async (tx, userId, changes, planner) => {
+	const lessonIds = changes.filter((change) => change.kind === "lesson").map((change) => change.id);
+	const groupIds = new Set(changes.flatMap((change) => {
+		if (change.kind === "group") return [change.id];
+		if (change.kind === "lesson" && "value" in change) return [change.value.groupId];
+		return [];
+	}));
+	const lessons = await readLessons(tx, userId, lessonIds, [...groupIds]);
+	const more = [...new Set(lessons.map((lesson) => lesson.value.groupId))].filter((id) => !groupIds.has(id));
+	if (more.length > 0) {
+		lessons.push(...await readLessons(tx, userId, [], more));
+		for (const id of more) groupIds.add(id);
+	}
+	const groups = await readGroups(tx, userId, [...groupIds]);
+	const documents = new Map();
+	for (const key of ["settings", "template"]) if (changes.some((change) => change.kind === key)) {
+		const stored = await selectDocument(tx, userId, key, true);
+		documents.set(key, stored === null ? null : {
+			value: stored.body,
+			updatedAt: stored.updatedAt
+		});
+	}
+	return {
+		groups: new Map(groups.map((group) => [group.value.id, group])),
+		lessons: new Map(lessons.map((lesson) => [lesson.value.id, lesson])),
+		documents,
+		timeZone: {
+			value: planner.time_zone,
+			updatedAt: planner.updated_at
+		}
+	};
+};
+var currentOf = (stored, change) => {
+	switch (change.kind) {
+		case "group": return stored.groups.get(change.id) ?? null;
+		case "lesson": return stored.lessons.get(change.id) ?? null;
+		case "timeZone": return stored.timeZone;
+		case "settings":
+		case "template": return stored.documents.get(change.kind) ?? null;
+	}
+};
+var finalLessons = (stored, changes) => {
+	const deletedGroups = new Set(changes.filter((change) => change.kind === "group" && "deleted" in change).map((change) => change.id));
+	const result = new Map();
+	for (const [id, { value }] of stored.lessons) if (!deletedGroups.has(value.groupId)) result.set(id, {
+		lesson: value,
+		sent: false
+	});
+	for (const change of changes) {
+		if (change.kind !== "lesson") continue;
+		if ("deleted" in change) {
+			result.delete(change.id);
+			continue;
+		}
+		const lesson = change.value;
+		if (deletedGroups.has(lesson.groupId)) throw new Refused("a lesson is in a group that this request deletes");
+		const stored_ = stored.lessons.get(change.id);
+		if (stored_ && stored_.value.groupId !== lesson.groupId) throw new Refused("a lesson cannot move to another group");
+		result.set(change.id, {
+			lesson,
+			sent: true
+		});
+	}
+	return result;
+};
+var takenDays = (stored, lessons, groupExists) => {
+	const byDay = new Map();
+	for (const entry of lessons.values()) {
+		if (!isActive(entry.lesson) || !groupExists(entry.lesson.groupId)) continue;
+		const day = `${entry.lesson.groupId}/${entry.lesson.localDate}`;
+		byDay.set(day, [...byDay.get(day) ?? [], entry]);
+	}
+	const taken = new Map();
+	for (const entries of byDay.values()) {
+		if (entries.length < 2) continue;
+		const sent = entries.filter((entry) => entry.sent);
+		if (sent.length > 1) throw new Refused("two active lessons of one group on one day");
+		const holder = entries.find((entry) => !entry.sent);
+		const mine = sent[0];
+		const held = holder && stored.lessons.get(holder.lesson.id);
+		if (mine && held) taken.set(mine.lesson.id, held);
+	}
+	return taken;
+};
+var decide = (stored, changes) => {
+	const createdGroups = new Set(changes.filter((change) => change.kind === "group" && "value" in change).map((change) => change.id));
+	const groupExists = (id) => stored.groups.has(id) || createdGroups.has(id);
+	const lessons = finalLessons(stored, changes);
+	const problem = movesProblem([...lessons.values()].map((entry) => entry.lesson).filter((lesson) => groupExists(lesson.groupId)));
+	if (problem !== null) throw new Refused(problem);
+	const taken = takenDays(stored, lessons, groupExists);
+	return changes.map((change) => {
+		const current = currentOf(stored, change);
+		if (change.kind === "lesson" && "value" in change && !groupExists(change.value.groupId)) return {
+			kind: "conflict",
+			conflict: {
+				kind: "lesson",
+				id: change.id,
+				reason: "group-deleted",
+				current: null
+			}
+		};
+		if (alreadySaved(change, current)) return {
+			kind: "saved",
+			updatedAt: current?.updatedAt ?? null
+		};
+		const reason = versionConflict(change, current);
+		if (reason !== null) return {
+			kind: "conflict",
+			conflict: {
+				kind: change.kind,
+				id: change.id,
+				reason,
+				current
+			}
+		};
+		const holder = taken.get(change.id);
+		if (holder) return {
+			kind: "conflict",
+			conflict: {
+				kind: "lesson",
+				id: change.id,
+				reason: "day-taken",
+				current: holder
+			}
+		};
+		return { kind: "write" };
+	});
+};
+var writeChanges = async (tx, userId, stored, writes) => {
+	const values = (kind) => writes.flatMap((change) => change.kind === kind && "value" in change ? [change.value] : []);
+	const deletions = (kind) => writes.filter((change) => change.kind === kind && "deleted" in change).map((change) => change.id);
+	const groups = values("group");
+	const lessons = values("lesson");
+	const deletedGroups = deletions("group");
+	const deletedLessons = deletions("lesson");
+	await keepGroups(tx, userId, groups.filter((group) => stored.groups.has(group.id)).map((g) => g.id), "update");
+	await keepGroups(tx, userId, deletedGroups, "delete");
+	await keepLessons(tx, userId, lessons.filter((lesson) => stored.lessons.has(lesson.id)).map((l) => l.id), [], "update");
+	await keepLessons(tx, userId, deletedLessons, deletedGroups, "delete");
+	const versions = new Map();
+	for (const [id, version] of await writeGroups(tx, userId, groups)) versions.set(`group/${id}`, version);
+	await neutralLessons(tx, userId, [...lessons.filter((l) => stored.lessons.has(l.id)).map((l) => l.id), ...deletedLessons.filter((id) => stored.lessons.has(id))]);
+	await deleteLessons(tx, userId, deletedLessons, []);
+	const lessonVersions = new Map();
+	await writeLessons(tx, userId, lessons, lessonVersions);
+	await deleteLessons(tx, userId, [], deletedGroups);
+	await deleteMonths(tx, userId, deletedGroups);
+	await deleteGroups(tx, userId, deletedGroups);
+	for (const [id, version] of lessonVersions) versions.set(`lesson/${id}`, version);
+	for (const change of writes) {
+		if (!("value" in change)) continue;
+		if (change.kind === "settings" || change.kind === "template") versions.set(`${change.kind}/${change.id}`, await writeDocument(tx, userId, change.kind, change.value, change.base));
+		if (change.kind === "timeZone") versions.set(`timeZone/${change.id}`, await writeTimeZone(tx, userId, change.value));
+	}
+	return versions;
+};
+var notOpen = (revision) => ({
+	status: 409,
+	answer: {
+		revision,
+		conflicts: [],
+		error: NOT_OPEN
+	}
+});
+var refusal = async (db, userId, error) => {
+	if (error instanceof Refused) return {
+		status: 400,
+		error: error.message
+	};
+	if (error instanceof Closed) return { status: 503 };
+	if (error instanceof Changed) return {
+		status: 409,
+		answer: {
+			revision: await revisionNow(db, userId),
+			conflicts: [error.conflict]
+		}
+	};
+	const rule = refusedRule(error);
+	if (rule === null) return null;
+	return {
+		status: 409,
+		answer: {
+			revision: await revisionNow(db, userId),
+			conflicts: [],
+			error: `A rule of the database refused the change: ${rule}.`
+		}
+	};
+};
+var saveChanges = async (db, userId, request, now) => {
+	try {
+		return await db.transaction(async (tx) => {
+			const planner = await lockPlanner(tx, userId);
+			if (planner === null) return notOpen(null);
+			if (planner.locked) throw new Closed();
+			if (!planner.moved) return notOpen(planner.revision);
+			const { changes } = request;
+			const stored = await readStored(tx, userId, changes, planner);
+			const decisions = decide(stored, changes);
+			const conflicts = decisions.flatMap((decision) => decision.kind === "conflict" ? [decision.conflict] : []);
+			if (conflicts.length > 0) return {
+				status: 409,
+				answer: {
+					revision: planner.revision,
+					conflicts
+				}
+			};
+			const writes = changes.filter((_, index) => decisions[index]?.kind === "write");
+			const versions = await writeChanges(tx, userId, stored, writes);
+			return {
+				status: 200,
+				answer: {
+					revision: writes.length > 0 ? await finishSave(tx, userId, now) : planner.revision,
+					saved: changes.map((change, index) => {
+						const decision = decisions[index];
+						const updatedAt = decision?.kind === "saved" ? decision.updatedAt : "deleted" in change ? null : versions.get(`${change.kind}/${change.id}`) ?? null;
+						return {
+							kind: change.kind,
+							id: change.id,
+							updatedAt
+						};
+					})
+				}
+			};
+		});
+	} catch (error) {
+		const answer = await refusal(db, userId, error);
+		if (answer === null) throw error;
+		return answer;
+	}
+};
+var replacePlanner = async (db, userId, request, now) => {
+	try {
+		return await db.transaction(async (tx) => {
+			const planner = await lockPlanner(tx, userId);
+			if (planner === null) return notOpen(null);
+			if (planner.locked) throw new Closed();
+			if (!planner.moved) return notOpen(planner.revision);
+			if (request.revision !== planner.revision) return {
+				status: 409,
+				answer: {
+					revision: planner.revision,
+					conflicts: [],
+					error: RELOAD
+				}
+			};
+			const current = await readPlanner(tx, userId);
+			const groupIds = current.groups.map((group) => group.value.id);
+			await keepGroups(tx, userId, groupIds, "delete");
+			await keepLessons(tx, userId, [], groupIds, "delete");
+			await deleteLessons(tx, userId, [], groupIds);
+			await deleteMonths(tx, userId, groupIds);
+			await deleteGroups(tx, userId, groupIds);
+			await writeGroups(tx, userId, request.groups);
+			await writeLessons(tx, userId, request.lessons, new Map());
+			if (!sameValue(current.settings?.value, request.settings)) await writeDocument(tx, userId, "settings", request.settings, current.settings?.updatedAt ?? null);
+			if (current.template === null || !sameValue(current.template.value, request.template)) await writeDocument(tx, userId, "template", request.template, current.template?.updatedAt ?? null);
+			if (request.timeZone !== planner.time_zone) await writeTimeZone(tx, userId, request.timeZone);
+			await finishSave(tx, userId, now);
+			return {
+				status: 200,
+				planner: await readPlanner(tx, userId)
+			};
+		});
+	} catch (error) {
+		const answer = await refusal(db, userId, error);
+		if (answer === null) throw error;
+		return answer;
+	}
+};
+var deletePlanner = (db, userId) => db.transaction(async (tx) => {
+	const made = rowsOf(await tx.execute(sql`insert into planners (user_id, time_zone, revision, locked, updated_at)
+            values (${userId}, 'UTC', 0, false, ${NOW})
+            on conflict (user_id) do nothing
+            returning user_id`)).length;
+	await lockPlanner(tx, userId);
+	const count = async (query) => rowsOf(await tx.execute(query)).length;
+	return {
+		history: await count(sql`delete from row_history where user_id = ${userId} returning id`),
+		lessons: await count(sql`delete from lessons where user_id = ${userId} returning id`),
+		months: await count(sql`delete from group_months where user_id = ${userId} returning month`),
+		groups: await count(sql`delete from groups where user_id = ${userId} returning id`),
+		planners: await count(sql`delete from planners where user_id = ${userId} returning user_id`) - made,
+		versions: await count(sql`delete from document_versions where user_id = ${userId} returning id`),
+		documents: await count(sql`delete from documents where user_id = ${userId} returning key`)
+	};
+});
+// server/planner/routes.ts
+var BODY_LIMIT_BYTES = 4096;
 var parseOpen = async (request) => {
 	const declared = Number(request.headers.get("content-length"));
 	if (Number.isFinite(declared) && declared > BODY_LIMIT_BYTES) return { error: "the body is too large" };
@@ -860,7 +1649,7 @@ var parseOpen = async (request) => {
 	} catch {
 		return { error: "the request is not JSON" };
 	}
-	if (!isRecord(body)) return { error: "the request is not an object" };
+	if (!isRecord$1(body)) return { error: "the request is not an object" };
 	const { timeZone, confirmFrom } = body;
 	if (!isTimeZone(timeZone)) return { error: "timeZone must be a time zone name, such as Europe/Warsaw" };
 	if (confirmFrom === void 0) return { request: { timeZone } };
@@ -885,6 +1674,54 @@ plannerRoutes.post("/planner/open", async (c) => {
 		}, 422);
 		case 503: return c.json({ error: CLOSED }, 503);
 	}
+});
+var TOO_LARGE = "the body is too large";
+var limit = (maxSize) => bodyLimit({
+	maxSize,
+	onError: (c) => c.json({ error: TOO_LARGE }, 413)
+});
+var jsonOf = async (c) => {
+	try {
+		return await c.req.json();
+	} catch {
+		return;
+	}
+};
+plannerRoutes.post("/planner/changes", limit(CHANGES_MAX_BYTES), async (c) => {
+	const caller = await identify(c.req.header("authorization"));
+	if (!caller.ok) return c.json({ error: caller.error }, caller.status);
+	const body = await jsonOf(c);
+	if (body === void 0) return c.json({ error: "the request is not JSON" }, 400);
+	if (isRecord$1(body) && Array.isArray(body["changes"]) && body["changes"].length > 500) return c.json({ error: TOO_LARGE }, 413);
+	const parsed = parseChanges(body);
+	if ("error" in parsed) return c.json({ error: parsed.error }, 400);
+	const outcome = await saveChanges(getDb(), caller.userId, parsed.request, new Date());
+	switch (outcome.status) {
+		case 200: return c.json(outcome.answer);
+		case 400: return c.json({ error: outcome.error }, 400);
+		case 409: return c.json(outcome.answer, 409);
+		case 503: return c.json({ error: CLOSED }, 503);
+	}
+});
+plannerRoutes.put("/planner", limit(REPLACE_MAX_BYTES), async (c) => {
+	const caller = await identify(c.req.header("authorization"));
+	if (!caller.ok) return c.json({ error: caller.error }, caller.status);
+	const body = await jsonOf(c);
+	if (body === void 0) return c.json({ error: "the request is not JSON" }, 400);
+	const parsed = parseReplace(body);
+	if ("error" in parsed) return c.json({ error: parsed.error }, 400);
+	const outcome = await replacePlanner(getDb(), caller.userId, parsed.request, new Date());
+	switch (outcome.status) {
+		case 200: return c.json(outcome.planner);
+		case 400: return c.json({ error: outcome.error }, 400);
+		case 409: return c.json(outcome.answer, 409);
+		case 503: return c.json({ error: CLOSED }, 503);
+	}
+});
+plannerRoutes.delete("/planner", async (c) => {
+	const caller = await identify(c.req.header("authorization"));
+	if (!caller.ok) return c.json({ error: caller.error }, caller.status);
+	return c.json({ deleted: await deletePlanner(getDb(), caller.userId) });
 });
 // server/webhook.ts
 var WEBHOOK_MAX_AGE_MS = 3e5;

@@ -1,0 +1,687 @@
+import { randomUUID } from "node:crypto";
+import { describe, expect, it } from "vitest";
+
+import {
+  CHANGES_MAX_ITEMS,
+  groupProblem,
+  isTimeZone,
+  lessonProblem,
+  parseChanges,
+  parseReplace,
+  sameValue,
+} from "../shared/planner/changes.ts";
+
+import { completed, group, lesson } from "./planner-harness.ts";
+
+/**
+ * The checks of `shared/planner/changes.ts` (batch 8.4, test conditions C1 to
+ * C4). Component tests: the functions are pure, and batch 8.5 runs the same
+ * ones in the browser. The route tests in `planner-save.test.ts` show that a
+ * refusal here is a `400`.
+ *
+ * The oracle for each limit is the `check` of the table in `db/schema.ts`: a
+ * value accepted here must be accepted there, and a value the database would
+ * refuse with an error that is not a rule (SQLSTATE class 22) must be refused
+ * here (C4).
+ */
+
+const G = group();
+
+/** Each row of a table with "accepted" or "refused" for its title. */
+const labelled = <T>(rows: [string, T, boolean][]) =>
+  rows.map(
+    ([title, value, accepted]) =>
+      [title, accepted ? "accepted" : "refused", value, accepted] as const,
+  );
+const GID = G.id;
+
+describe("C1 the form of a changes body — equivalence partitioning", () => {
+  const valid = [
+    ["a new group", { kind: "group", id: GID, base: null, value: G }],
+    [
+      "a lesson with a base",
+      {
+        kind: "lesson",
+        id: "0b9a3c84-5b0e-4c1e-9a55-3f1d1c2b7a10",
+        base: "2026-12-18T10:00:00.000Z",
+        value: lesson(GID, { id: "0b9a3c84-5b0e-4c1e-9a55-3f1d1c2b7a10" }),
+      },
+    ],
+    [
+      "the settings",
+      {
+        kind: "settings",
+        id: "settings",
+        base: null,
+        value: { defaultCurrency: "PLN" },
+      },
+    ],
+    [
+      "a template of null",
+      { kind: "template", id: "template", base: null, value: null },
+    ],
+    [
+      "the time zone",
+      {
+        kind: "timeZone",
+        id: "timeZone",
+        base: "2026-12-18T10:00:00.000Z",
+        value: "America/New_York",
+      },
+    ],
+    [
+      "a deleted group",
+      {
+        kind: "group",
+        id: GID,
+        base: "2026-12-18T10:00:00.000Z",
+        deleted: true,
+      },
+    ],
+  ] as const;
+
+  it.each(valid)("accepts %s", (_title, change) => {
+    const parsed = parseChanges({ changes: [change] });
+    expect(parsed).toEqual({ request: { changes: [change] } });
+  });
+
+  it("accepts an empty list", () => {
+    expect(parseChanges({ changes: [] })).toEqual({ request: { changes: [] } });
+  });
+
+  const invalid: [string, unknown][] = [
+    ["not an object", [1]],
+    ["no changes list", {}],
+    ["a field beside changes", { changes: [], revision: 1 }],
+    ["a change that is not an object", { changes: [7] }],
+    [
+      "an unknown kind",
+      { changes: [{ kind: "month", id: "x", base: null, value: 1 }] },
+    ],
+    [
+      "an id in capitals",
+      {
+        changes: [
+          {
+            kind: "group",
+            id: GID.toUpperCase(),
+            base: null,
+            value: { ...G, id: GID.toUpperCase() },
+          },
+        ],
+      },
+    ],
+    [
+      "an id that is not a UUID",
+      {
+        changes: [
+          { kind: "group", id: "g1", base: null, value: { ...G, id: "g1" } },
+        ],
+      },
+    ],
+    [
+      "an id that is not the value's id",
+      { changes: [{ kind: "group", id: randomUUID(), base: null, value: G }] },
+    ],
+    [
+      "a settings id that is not its kind",
+      {
+        changes: [
+          {
+            kind: "settings",
+            id: "s",
+            base: null,
+            value: { defaultCurrency: "PLN" },
+          },
+        ],
+      },
+    ],
+    [
+      "a base that is not the server's form",
+      {
+        changes: [
+          { kind: "group", id: GID, base: "2026-12-18 10:00", value: G },
+        ],
+      },
+    ],
+    [
+      "a base without milliseconds",
+      {
+        changes: [
+          { kind: "group", id: GID, base: "2026-12-18T10:00:00Z", value: G },
+        ],
+      },
+    ],
+    ["no base field", { changes: [{ kind: "group", id: GID, value: G }] }],
+    [
+      "a value and deleted together",
+      {
+        changes: [
+          { kind: "group", id: GID, base: null, value: G, deleted: true },
+        ],
+      },
+    ],
+    [
+      "neither a value nor deleted",
+      { changes: [{ kind: "group", id: GID, base: null }] },
+    ],
+    [
+      "deleted that is not true",
+      { changes: [{ kind: "group", id: GID, base: null, deleted: 1 }] },
+    ],
+    [
+      "a deleted time zone",
+      {
+        changes: [
+          { kind: "timeZone", id: "timeZone", base: null, deleted: true },
+        ],
+      },
+    ],
+    [
+      "a deleted template",
+      {
+        changes: [
+          { kind: "template", id: "template", base: null, deleted: true },
+        ],
+      },
+    ],
+    [
+      "an unknown field on a change",
+      {
+        changes: [{ kind: "group", id: GID, base: null, value: G, note: "x" }],
+      },
+    ],
+    [
+      "the same item twice",
+      {
+        changes: [
+          { kind: "group", id: GID, base: null, value: G },
+          {
+            kind: "group",
+            id: GID,
+            base: "2026-12-18T10:00:00.000Z",
+            deleted: true,
+          },
+        ],
+      },
+    ],
+    [
+      "settings the documents refuse",
+      {
+        changes: [
+          {
+            kind: "settings",
+            id: "settings",
+            base: null,
+            value: { defaultCurrency: "" },
+          },
+        ],
+      },
+    ],
+    [
+      "a template that is a number",
+      { changes: [{ kind: "template", id: "template", base: null, value: 5 }] },
+    ],
+    [
+      "a time zone that is an offset",
+      {
+        changes: [
+          { kind: "timeZone", id: "timeZone", base: null, value: "+01:00" },
+        ],
+      },
+    ],
+    [
+      "a group that breaks a limit",
+      {
+        changes: [
+          {
+            kind: "group",
+            id: GID,
+            base: null,
+            value: { ...G, priceMinor: -1 },
+          },
+        ],
+      },
+    ],
+  ];
+
+  it.each(invalid)("refuses %s", (_title, body) => {
+    expect(parseChanges(body)).toHaveProperty("error");
+  });
+
+  it(`refuses more than ${String(CHANGES_MAX_ITEMS)} changes`, () => {
+    const many = Array.from({ length: CHANGES_MAX_ITEMS + 1 }, () => {
+      const item = group();
+      return { kind: "group", id: item.id, base: null, value: item };
+    });
+    expect(parseChanges({ changes: many })).toHaveProperty("error");
+  });
+
+  it("names the change it refused, by its place in the list", () => {
+    const parsed = parseChanges({
+      changes: [
+        { kind: "group", id: GID, base: null, value: G },
+        { kind: "group", id: "g1", base: null, value: { ...G, id: "g1" } },
+      ],
+    });
+    expect(parsed).toEqual({
+      error: expect.stringContaining("change 2") as unknown,
+    });
+  });
+});
+
+describe("C2 the limits of a group — 3-value BVA and equivalence partitioning", () => {
+  const cases: [string, Partial<Record<keyof typeof G, unknown>>, boolean][] = [
+    ["price -1", { priceMinor: -1 }, false],
+    ["price 0", { priceMinor: 0 }, true],
+    ["price 1", { priceMinor: 1 }, true],
+    ["price 99,999,999", { priceMinor: 99_999_999 }, true],
+    ["price 100,000,000", { priceMinor: 100_000_000 }, true],
+    ["price 100,000,001", { priceMinor: 100_000_001 }, false],
+    ["price 1.5 (not whole)", { priceMinor: 1.5 }, false],
+    ["price as text", { priceMinor: "100" }, false],
+    ["participants null", { participants: null }, true],
+    ["participants 0", { participants: 0 }, false],
+    ["participants 1", { participants: 1 }, true],
+    ["participants 2", { participants: 2 }, true],
+    ["participants 499", { participants: 499 }, true],
+    ["participants 500", { participants: 500 }, true],
+    ["participants 501", { participants: 501 }, false],
+    ["usual minutes 4", { usualMinutes: 4 }, false],
+    ["usual minutes 5", { usualMinutes: 5 }, true],
+    ["usual minutes 6", { usualMinutes: 6 }, true],
+    ["usual minutes 1439", { usualMinutes: 1439 }, true],
+    ["usual minutes 1440", { usualMinutes: 1440 }, true],
+    ["usual minutes 1441", { usualMinutes: 1441 }, false],
+    ["position -1", { position: -1 }, false],
+    ["position 0", { position: 0 }, true],
+    ["position 2,147,483,647", { position: 2_147_483_647 }, true],
+    ["position 2,147,483,648", { position: 2_147_483_648 }, false],
+    ["currency PLN", { currency: "PLN" }, true],
+    ["currency pln", { currency: "pln" }, false],
+    ["currency zł", { currency: "zł" }, false],
+    ["currency PLNX", { currency: "PLNX" }, false],
+    ["name blank", { name: "  " }, false],
+    ["name a tab only", { name: "\t" }, false],
+    ["name with spaces around", { name: " Group " }, true],
+    ["name not text", { name: 5 }, false],
+    ["usual times Monday 17:00", { usualTimes: { "1": "17:00" } }, true],
+    [
+      "usual times Sunday 00:00 and 23:59",
+      { usualTimes: { "7": "00:00", "6": "23:59" } },
+      true,
+    ],
+    ["usual times day 0", { usualTimes: { "0": "17:00" } }, false],
+    ["usual times day 8", { usualTimes: { "8": "17:00" } }, false],
+    ["usual times 24:00", { usualTimes: { "1": "24:00" } }, false],
+    ["usual times 7:00", { usualTimes: { "1": "7:00" } }, false],
+    ["usual times an array", { usualTimes: { "1": ["17:00"] } }, false],
+    ["usual times a list", { usualTimes: ["17:00"] }, false],
+    ["months 2027-01 at 0", { months: { "2027-01": 0 } }, true],
+    ["months 2027-13", { months: { "2027-13": 100 } }, false],
+    ["months 2027-1", { months: { "2027-1": 100 } }, false],
+    ["months price 100,000,001", { months: { "2027-01": 100_000_001 } }, false],
+    ["months price -1", { months: { "2027-01": -1 } }, false],
+    ["months a list", { months: [] }, false],
+    ["id not a UUID", { id: "g1" }, false],
+  ];
+
+  it.each(labelled(cases))("%s → %s", (_title, _label, overrides, accepted) => {
+    const problem = groupProblem({ ...G, ...overrides });
+    if (accepted) expect(problem).toBeNull();
+    else expect(problem).toEqual(expect.any(String));
+  });
+
+  it("refuses a field the tables do not hold", () => {
+    expect(groupProblem({ ...G, colour: "red" })).toEqual(expect.any(String));
+  });
+
+  it("refuses a group with a field missing", () => {
+    const missing: Record<string, unknown> = { ...G };
+    delete missing["participants"];
+    expect(groupProblem(missing)).toEqual(expect.any(String));
+  });
+});
+
+describe("C3 the rules of a lesson — decision table testing", () => {
+  const L = lesson(GID);
+  const closed = {
+    closedAt: "2027-01-12T18:00:00.000Z",
+    earned: { priceMinor: 25000, participants: 4, currency: "UAH" },
+  };
+  const target = randomUUID();
+
+  // Status × still paid × closed and earned × moved to: the rules of
+  // lessons_still_paid_check, lessons_closed_check and lessons_moved_to_check.
+  const table: [string, Partial<Record<keyof typeof L, unknown>>, boolean][] = [
+    ["R1 planned, open", { status: "planned" }, true],
+    ["R2 planned, closed", { status: "planned", ...closed }, false],
+    ["R3 planned, still paid", { status: "planned", stillPaid: true }, false],
+    ["R4 completed, closed", { status: "completed", ...closed }, true],
+    ["R5 completed, open", { status: "completed" }, false],
+    [
+      "R6 completed, still paid",
+      { status: "completed", stillPaid: true, ...closed },
+      false,
+    ],
+    ["R7 cancelled, open", { status: "cancelled" }, true],
+    [
+      "R8 cancelled late, still paid and closed",
+      { status: "cancelled", stillPaid: true, ...closed },
+      true,
+    ],
+    [
+      "R9 cancelled, still paid, open",
+      { status: "cancelled", stillPaid: true },
+      false,
+    ],
+    [
+      "R10 cancelled, closed, not paid",
+      { status: "cancelled", ...closed },
+      false,
+    ],
+    ["R11 postponed, open", { status: "postponed" }, true],
+    ["R12 postponed, closed", { status: "postponed", ...closed }, false],
+    ["R13 moved, with a target", { status: "moved", movedTo: target }, true],
+    ["R14 moved, no target", { status: "moved" }, false],
+    [
+      "R15 planned, with a target",
+      { status: "planned", movedTo: target },
+      false,
+    ],
+    ["R16 moved to itself", { status: "moved", movedTo: L.id }, false],
+    [
+      "R17 a closed time without earned",
+      { status: "completed", closedAt: closed.closedAt },
+      false,
+    ],
+  ];
+
+  it.each(labelled(table))("%s → %s", (_title, _label, overrides, accepted) => {
+    const problem = lessonProblem({ ...L, ...overrides });
+    if (accepted) expect(problem).toBeNull();
+    else expect(problem).toEqual(expect.any(String));
+  });
+});
+
+describe("C3 the limits of a lesson — 3-value BVA and equivalence partitioning", () => {
+  const L = lesson(GID);
+  const cases: [string, Partial<Record<keyof typeof L, unknown>>, boolean][] = [
+    ["minutes 4", { minutes: 4 }, false],
+    ["minutes 5", { minutes: 5 }, true],
+    ["minutes 1440", { minutes: 1440 }, true],
+    ["minutes 1441", { minutes: 1441 }, false],
+    ["start time null", { startTime: null }, true],
+    ["start time 00:00", { startTime: "00:00" }, true],
+    ["start time 23:59", { startTime: "23:59" }, true],
+    ["start time 24:00", { startTime: "24:00" }, false],
+    ["start time 17:60", { startTime: "17:60" }, false],
+    ["date 2028-02-29", { localDate: "2028-02-29" }, true],
+    ["date 2027-02-29", { localDate: "2027-02-29" }, false],
+    ["date 2027-1-5", { localDate: "2027-1-5" }, false],
+    ["charged month 2027-12", { chargedMonth: "2027-12" }, true],
+    ["charged month 2027-13", { chargedMonth: "2027-13" }, false],
+    ["status unknown", { status: "done" }, false],
+    ["time zone UTC", { timeZone: "UTC" }, true],
+    ["time zone unknown", { timeZone: "Mars/Olympus" }, false],
+    ["time zone blank", { timeZone: "" }, false],
+    ["group id not a UUID", { groupId: "g1" }, false],
+    ["moved to not a UUID", { status: "moved", movedTo: "l2" }, false],
+    ["still paid not a boolean", { stillPaid: "no" }, false],
+  ];
+
+  it.each(labelled(cases))("%s → %s", (_title, _label, overrides, accepted) => {
+    const problem = lessonProblem({ ...L, ...overrides });
+    if (accepted) expect(problem).toBeNull();
+    else expect(problem).toEqual(expect.any(String));
+  });
+
+  const earned: [string, unknown, boolean][] = [
+    [
+      "earned price 100,000,000",
+      { priceMinor: 100_000_000, participants: 1, currency: "UAH" },
+      true,
+    ],
+    [
+      "earned price 100,000,001",
+      { priceMinor: 100_000_001, participants: 1, currency: "UAH" },
+      false,
+    ],
+    [
+      "earned participants 500",
+      { priceMinor: 1, participants: 500, currency: "UAH" },
+      true,
+    ],
+    [
+      "earned participants 501",
+      { priceMinor: 1, participants: 501, currency: "UAH" },
+      false,
+    ],
+    [
+      "earned participants 0",
+      { priceMinor: 1, participants: 0, currency: "UAH" },
+      false,
+    ],
+    [
+      "earned currency uah",
+      { priceMinor: 1, participants: 1, currency: "uah" },
+      false,
+    ],
+    [
+      "earned with an extra field",
+      { priceMinor: 1, participants: 1, currency: "UAH", tip: 1 },
+      false,
+    ],
+  ];
+
+  it.each(labelled(earned))("%s → %s", (_title, _label, value, accepted) => {
+    const problem = lessonProblem(completed(GID, { earned: value as never }));
+    if (accepted) expect(problem).toBeNull();
+    else expect(problem).toEqual(expect.any(String));
+  });
+
+  it("refuses a field the tables do not hold", () => {
+    expect(lessonProblem({ ...L, note: "x" })).toEqual(expect.any(String));
+  });
+});
+
+describe("C4 what the database cannot hold is refused — error guessing", () => {
+  const cases: [string, unknown][] = [
+    ["U+0000 in a group name", { ...G, name: "Group\u0000" }],
+    ["a lone surrogate in a group name", { ...G, name: "Group \ud800" }],
+    ["a lone low surrogate in a group name", { ...G, name: "\udc00 Group" }],
+    [
+      "a price of 1e400 (Infinity)",
+      { ...G, priceMinor: Number.POSITIVE_INFINITY },
+    ],
+    ["a price that is NaN", { ...G, priceMinor: Number.NaN }],
+  ];
+
+  it.each(cases)("refuses a group with %s", (_title, value) => {
+    expect(groupProblem(value)).toEqual(expect.any(String));
+  });
+
+  const lessons: [string, unknown][] = [
+    ["the date 0000-01-01", lesson(GID, { localDate: "0000-01-01" })],
+    [
+      "a closed time in the year 0000",
+      completed(GID, { closedAt: "0000-01-12T18:00:00.000Z" }),
+    ],
+    [
+      "a closed time that is not the server's form",
+      completed(GID, { closedAt: "2027-01-12T18:00:00Z" }),
+    ],
+    [
+      "a closed time that does not exist",
+      completed(GID, { closedAt: "2027-02-30T18:00:00.000Z" }),
+    ],
+    ["U+0000 in a time zone", lesson(GID, { timeZone: "UTC\u0000" })],
+  ];
+
+  it.each(lessons)("refuses a lesson with %s", (_title, value) => {
+    expect(lessonProblem(value)).toEqual(expect.any(String));
+  });
+
+  it("refuses a value nested 5,000 levels deep, and does not throw", () => {
+    let deep: unknown = "x";
+    for (let level = 0; level < 5000; level += 1) deep = [deep];
+    expect(groupProblem({ ...G, name: deep })).toEqual(expect.any(String));
+    expect(lessonProblem({ ...lesson(GID), earned: deep })).toEqual(
+      expect.any(String),
+    );
+  });
+
+  it("keeps a name with an emoji (a pair of surrogates)", () => {
+    expect(groupProblem({ ...G, name: "Group 🎹" })).toBeNull();
+  });
+
+  it("refuses a template with U+0000 or a lone surrogate", () => {
+    for (const value of ["Hi\u0000", "Hi \ud83c"]) {
+      expect(
+        parseChanges({
+          changes: [{ kind: "template", id: "template", base: null, value }],
+        }),
+      ).toHaveProperty("error");
+    }
+  });
+});
+
+describe("isTimeZone — equivalence partitioning", () => {
+  it.each([
+    ["Europe/Warsaw", true],
+    ["UTC", true],
+    ["America/Argentina/Buenos_Aires", true],
+    ["+01:00", false],
+    ["Mars/Olympus", false],
+    ["", false],
+    [5, false],
+  ])("%s → %s", (value, expected) => {
+    expect(isTimeZone(value)).toBe(expected);
+  });
+});
+
+describe("parseReplace — equivalence partitioning", () => {
+  const body = {
+    revision: 3,
+    timeZone: "Europe/Warsaw",
+    groups: [G],
+    lessons: [lesson(GID)],
+    settings: { defaultCurrency: "UAH" },
+    template: null,
+  };
+
+  it("accepts a complete body", () => {
+    expect(parseReplace(body)).toEqual({ request: body });
+  });
+
+  it("accepts Clear All: no groups and no lessons", () => {
+    const empty = { ...body, groups: [], lessons: [] };
+    expect(parseReplace(empty)).toEqual({ request: empty });
+  });
+
+  const other = group();
+  const first = lesson(GID);
+  const invalid: [string, unknown][] = [
+    ["no revision", { ...body, revision: undefined }],
+    ["a revision of -1", { ...body, revision: -1 }],
+    ["a revision of 1.5", { ...body, revision: 1.5 }],
+    ["an unknown field", { ...body, extra: true }],
+    ["a bad time zone", { ...body, timeZone: "+01:00" }],
+    ["a group id twice", { ...body, groups: [G, { ...G, name: "Again" }] }],
+    [
+      "a lesson id twice",
+      {
+        ...body,
+        lessons: [
+          first,
+          { ...first, localDate: "2027-01-19", chargedMonth: "2027-01" },
+        ],
+      },
+    ],
+    [
+      "a lesson in a group not in the body",
+      { ...body, lessons: [lesson(randomUUID())] },
+    ],
+    [
+      "two active lessons of one group on one day",
+      { ...body, lessons: [lesson(GID), lesson(GID)] },
+    ],
+    [
+      "a group that breaks a limit",
+      { ...body, groups: [{ ...G, usualMinutes: 2 }] },
+    ],
+    [
+      "a lesson that breaks a rule",
+      { ...body, lessons: [lesson(GID, { status: "moved" })] },
+    ],
+    [
+      "settings the documents refuse",
+      { ...body, settings: { defaultCurrency: 5 } },
+    ],
+    [
+      "a move to a lesson of another group (DEF-046)",
+      (() => {
+        const there = lesson(other.id, { localDate: "2027-01-19" });
+        return {
+          ...body,
+          groups: [G, { ...other, position: 1 }],
+          lessons: [lesson(GID, { status: "moved", movedTo: there.id }), there],
+        };
+      })(),
+    ],
+    [
+      "two lessons moved to one lesson (DEF-046)",
+      (() => {
+        const there = lesson(GID, { localDate: "2027-01-26" });
+        return {
+          ...body,
+          lessons: [
+            lesson(GID, { status: "moved", movedTo: there.id }),
+            lesson(GID, {
+              localDate: "2027-01-19",
+              status: "moved",
+              movedTo: there.id,
+            }),
+            there,
+          ],
+        };
+      })(),
+    ],
+    [
+      "a move to a lesson not in the body",
+      {
+        ...body,
+        lessons: [lesson(GID, { status: "moved", movedTo: randomUUID() })],
+      },
+    ],
+  ];
+
+  it.each(invalid)("refuses %s", (_title, value) => {
+    expect(parseReplace(value)).toHaveProperty("error");
+  });
+});
+
+describe("sameValue — equivalence partitioning", () => {
+  it("ignores the order of keys, at every depth", () => {
+    expect(
+      sameValue(
+        { a: 1, b: { c: [1, 2], d: "x" } },
+        { b: { d: "x", c: [1, 2] }, a: 1 },
+      ),
+    ).toBe(true);
+  });
+
+  it("counts the order of a list", () => {
+    expect(sameValue([1, 2], [2, 1])).toBe(false);
+  });
+
+  it("tells null from a missing key and from 0", () => {
+    expect(sameValue({ a: null }, {})).toBe(false);
+    expect(sameValue({ a: null }, { a: 0 })).toBe(false);
+  });
+
+  it("tells a different value", () => {
+    expect(sameValue(G, { ...G, priceMinor: G.priceMinor + 1 })).toBe(false);
+    expect(sameValue(G, { ...G })).toBe(true);
+  });
+});

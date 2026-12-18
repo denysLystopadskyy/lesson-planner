@@ -206,12 +206,13 @@ in the full hub at `39106ad`.
 | [DEF-040](def-040-wait-for-the-save.md)                           | Specs wait for the save they made                                                         | Merged 2026-12-18, #146         |
 | [7.4](p7-04-server-in-several-files.md)                           | The server code lives in several files, and one built file deploys                        | Merged 2026-12-18, #149         |
 | [7.5](p7-05-signed-out-planner-goes.md)                           | The signed-out planner goes, and local runs get a test sign-in                            | Merged 2026-12-18, #148         |
-| [7.6](p7-06-tests-start-signed-in.md)                             | Browser tests start signed in and can choose a time zone                                  | In review, #152                 |
+| [7.6](p7-06-tests-start-signed-in.md)                             | Browser tests start signed in and can choose a time zone                                  | Merged 2026-12-18, #152         |
 | 7.7                                                               | Backups that reach back at least one day                                                  | Planned                         |
 | [8.1](p8-01-week-schedule.md)                                     | The week schedule, read only                                                              | Merged 2026-12-18, #134         |
 | [8.2](p8-02-limits-for-stored-values.md)                          | Limits for prices, currencies and repeated dates                                          | Merged 2026-12-18, #150         |
 | [8.3](p8-03-tables-and-conversion.md)                             | Tables for groups and lessons, the conversion, and `open`                                 | Merged 2026-12-18, #151         |
-| 8.4 – 8.10                                                        | Lessons and week view: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned                         |
+| [8.4](p8-04-saving-routes.md)                                     | The server saves changes, replaces and deletes the planner                                | In progress, #122               |
+| 8.5 – 8.10                                                        | Lessons and week view: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned                         |
 
 ## Phase gates
 

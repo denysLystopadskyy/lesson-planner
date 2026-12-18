@@ -43,7 +43,7 @@ export const toDocument = (row: DocumentRow): StoredDocument => ({
   updatedAt: row.updated_at,
 });
 
-const selectDocument = async (
+export const selectDocument = async (
   db: DbExecutor,
   userId: string,
   key: DocumentKey,
@@ -61,7 +61,7 @@ const selectDocument = async (
 };
 
 /** What a save did, decided inside the transaction and answered outside it. */
-type SaveOutcome =
+export type SaveOutcome =
   | { saved: true; updatedAt: string }
   | { saved: false; document: StoredDocument | null }
   /** The body adds a value that breaks a limit (batch 8.2). */
@@ -115,46 +115,60 @@ export const saveDocument = (
   body: unknown,
   base: string | null,
 ): Promise<SaveOutcome> =>
-  db.transaction(async (tx) => {
-    const json = JSON.stringify(body);
-    const current = await selectDocument(tx, userId, key, true);
+  db.transaction((tx) => saveDocumentIn(tx, userId, key, body, base));
 
-    if (current === null) {
-      if (base !== null) return { saved: false, document: null };
-      const refused = await refusalFor(tx, userId, key, body, null);
-      if (refused !== null) return { saved: false, refused };
-      const [created] = rowsOf<{ updated_at: string }>(
-        await tx.execute(
-          sql`insert into documents (user_id, key, body, schema_version, updated_at)
+/**
+ * The steps of `saveDocument` inside a transaction that the caller holds.
+ * Batch 8.4 saves the settings and the template this way, inside the
+ * transaction of a planner save, so that they keep `document_versions` and
+ * the limit rule of batch 8.2.
+ */
+export const saveDocumentIn = async (
+  tx: DbExecutor,
+  userId: string,
+  key: DocumentKey,
+  body: unknown,
+  base: string | null,
+): Promise<SaveOutcome> => {
+  const json = JSON.stringify(body);
+  const current = await selectDocument(tx, userId, key, true);
+
+  if (current === null) {
+    if (base !== null) return { saved: false, document: null };
+    const refused = await refusalFor(tx, userId, key, body, null);
+    if (refused !== null) return { saved: false, refused };
+    const [created] = rowsOf<{ updated_at: string }>(
+      await tx.execute(
+        sql`insert into documents (user_id, key, body, schema_version, updated_at)
               values (${userId}, ${key}, ${json}::jsonb, ${SCHEMA_VERSION},
                       date_trunc('milliseconds', clock_timestamp()))
               on conflict (user_id, key) do nothing
               returning ${UPDATED_AT_ISO} as updated_at`,
-        ),
-      );
-      if (created) return { saved: true, updatedAt: created.updated_at };
-      return {
-        saved: false,
-        document: await selectDocument(tx, userId, key, false),
-      };
-    }
+      ),
+    );
+    if (created) return { saved: true, updatedAt: created.updated_at };
+    return {
+      saved: false,
+      document: await selectDocument(tx, userId, key, false),
+    };
+  }
 
-    if (base === null || base !== current.updatedAt) {
-      return { saved: false, document: current };
-    }
+  if (base === null || base !== current.updatedAt) {
+    return { saved: false, document: current };
+  }
 
-    const refused = await refusalFor(tx, userId, key, body, current);
-    if (refused !== null) return { saved: false, refused };
+  const refused = await refusalFor(tx, userId, key, body, current);
+  if (refused !== null) return { saved: false, refused };
 
-    await tx.execute(
-      sql`insert into document_versions (user_id, key, body, schema_version, updated_at)
+  await tx.execute(
+    sql`insert into document_versions (user_id, key, body, schema_version, updated_at)
           select user_id, key, body, schema_version, updated_at
           from documents
           where user_id = ${userId} and key = ${key}`,
-    );
-    const [updated] = rowsOf<{ updated_at: string }>(
-      await tx.execute(
-        sql`update documents
+  );
+  const [updated] = rowsOf<{ updated_at: string }>(
+    await tx.execute(
+      sql`update documents
             set body = ${json}::jsonb,
                 schema_version = ${SCHEMA_VERSION},
                 updated_at = greatest(
@@ -162,17 +176,17 @@ export const saveDocument = (
                   updated_at + interval '1 millisecond')
             where user_id = ${userId} and key = ${key}
             returning ${UPDATED_AT_ISO} as updated_at`,
-      ),
-    );
-    await tx.execute(
-      sql`delete from document_versions
+    ),
+  );
+  await tx.execute(
+    sql`delete from document_versions
           where user_id = ${userId} and key = ${key}
             and id not in (
               select id from document_versions
               where user_id = ${userId} and key = ${key}
               order by saved_at desc, id desc
               limit ${VERSION_CAP})`,
-    );
-    if (!updated) throw new Error("the locked row disappeared");
-    return { saved: true, updatedAt: updated.updated_at };
-  });
+  );
+  if (!updated) throw new Error("the locked row disappeared");
+  return { saved: true, updatedAt: updated.updated_at };
+};

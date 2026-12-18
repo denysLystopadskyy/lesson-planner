@@ -1,0 +1,567 @@
+import { isCurrencyCode } from "../limits.ts";
+import { isRealDate } from "./convert.ts";
+import type { GroupItem, LessonItem, Settings, Versioned } from "./types.ts";
+
+/**
+ * The names and checks of saving (batch 8.4), used by the server and, from
+ * batch 8.5, by the browser.
+ *
+ * The types are fixed in the lesson tracking plan, "Names that several batches
+ * share". The checks are pure, so both sides run the same ones.
+ *
+ * **What the checks refuse.** Every `check` of the tables (`db/schema.ts`), and
+ * also what the database refuses before any check, with an error that is not a
+ * rule and would be a `500`: U+0000 or a lone surrogate in a string, an
+ * integer above 2,147,483,647, a date that does not exist, the year 0000. A
+ * field the tables do not hold is refused, because it would be lost silently.
+ * The rules that need the stored rows (a version, a day taken, a move to a
+ * lesson of the same group) are the server's, in `server/planner/save.ts`.
+ */
+
+export type ItemKind =
+  "group" | "lesson" | "settings" | "template" | "timeZone";
+
+/** One changed item. A template of `null` is a value, not a deletion. */
+export type Change = { kind: ItemKind; id: string; base: string | null } & (
+  { value: unknown } | { deleted: true }
+);
+
+/** The body of `POST /api/planner/changes`. */
+export type ChangesRequest = { changes: Change[] };
+
+/** The body of `PUT /api/planner`; the server gives every item a new version. */
+export type ReplaceRequest = {
+  revision: number;
+  timeZone: string;
+  groups: GroupItem[];
+  lessons: LessonItem[];
+  settings: Settings;
+  template: string | null;
+};
+
+export type ChangesAnswer = {
+  revision: number;
+  saved: { kind: ItemKind; id: string; updatedAt: string | null }[];
+};
+
+export type Conflict = {
+  kind: ItemKind;
+  id: string;
+  reason: "newer" | "deleted" | "day-taken" | "group-deleted";
+  current: Versioned<unknown> | null;
+};
+
+/** The body of every `409` of the saving routes. */
+export type ConflictAnswer = {
+  revision: number | null;
+  conflicts: Conflict[];
+  error?: string;
+};
+
+/** 256 KB and 500 items for one `changes` request, 2 MB for a replacement. */
+export const CHANGES_MAX_BYTES = 262_144;
+export const CHANGES_MAX_ITEMS = 500;
+export const REPLACE_MAX_BYTES = 2_097_152;
+
+const KINDS: readonly ItemKind[] = [
+  "group",
+  "lesson",
+  "settings",
+  "template",
+  "timeZone",
+];
+const STATUSES = ["planned", "completed", "cancelled", "postponed", "moved"];
+
+/** The largest value of a Postgres `integer`. */
+const INT_MAX = 2_147_483_647;
+const PRICE_MINOR_MAX = 100_000_000;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+/** A moment exactly as `Date.prototype.toISOString` writes it. */
+const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+/** An IANA name such as `Europe/Warsaw` or `UTC`; an offset is refused. */
+const ZONE_NAME = /^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)*$/;
+/** A surrogate that is not half of a pair. */
+const LONE_SURROGATE =
+  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isWhole = (value: unknown, min: number, max: number): boolean =>
+  typeof value === "number" &&
+  Number.isInteger(value) &&
+  value >= min &&
+  value <= max;
+
+/** Text Postgres can store: no U+0000 and no lone surrogate. */
+const isStorableText = (value: string): boolean =>
+  !value.includes("\u0000") && !LONE_SURROGATE.test(value);
+
+/**
+ * The deepest value a check reads. The deepest valid value is a lesson's
+ * `earned`, two levels down; a deeper one would overflow the stack of a
+ * recursive check (a `500`), so it is refused.
+ */
+const MAX_DEPTH = 8;
+
+/**
+ * Does any string or key in this value hold text Postgres cannot store, or
+ * is the value nested deeper than `MAX_DEPTH`?
+ */
+const holdsUnstorableText = (value: unknown, depth = 0): boolean => {
+  if (depth > MAX_DEPTH) return true;
+  if (typeof value === "string") return !isStorableText(value);
+  if (Array.isArray(value)) {
+    return value.some((item) => holdsUnstorableText(item, depth + 1));
+  }
+  if (isRecord(value)) {
+    return Object.entries(value).some(
+      ([key, item]) =>
+        !isStorableText(key) || holdsUnstorableText(item, depth + 1),
+    );
+  }
+  return false;
+};
+
+const isMoment = (value: unknown): value is string =>
+  typeof value === "string" &&
+  MOMENT.test(value) &&
+  !value.startsWith("0000") &&
+  !Number.isNaN(Date.parse(value)) &&
+  new Date(value).toISOString() === value;
+
+export const isTimeZone = (value: unknown): value is string => {
+  if (typeof value !== "string" || value.length > 64) return false;
+  if (!ZONE_NAME.test(value)) return false;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** The fields of a value are exactly these: none missing, none more. */
+const fieldProblem = (
+  value: Record<string, unknown>,
+  fields: readonly string[],
+): string | null => {
+  const missing = fields.filter((field) => !(field in value));
+  if (missing.length > 0) return `${missing.join(", ")} is missing`;
+  const extra = Object.keys(value).filter((key) => !fields.includes(key));
+  if (extra.length > 0) {
+    return `${extra.join(", ")} is not a field the planner holds`;
+  }
+  return null;
+};
+
+const GROUP_FIELDS = [
+  "id",
+  "name",
+  "priceMinor",
+  "currency",
+  "participants",
+  "usualTimes",
+  "usualMinutes",
+  "position",
+  "months",
+] as const;
+
+const usualTimesProblem = (value: unknown): string | null => {
+  if (!isRecord(value)) return "usualTimes must be an object";
+  for (const [day, time] of Object.entries(value)) {
+    if (!/^[1-7]$/.test(day)) return "usualTimes has a day that is not 1 to 7";
+    if (typeof time !== "string" || !TIME.test(time)) {
+      return "usualTimes has a time that is not 00:00 to 23:59";
+    }
+  }
+  return null;
+};
+
+const monthsProblem = (value: unknown): string | null => {
+  if (!isRecord(value)) return "months must be an object";
+  for (const [month, price] of Object.entries(value)) {
+    if (!MONTH.test(month)) return `the month ${month} is not YYYY-MM`;
+    if (!isWhole(price, 0, PRICE_MINOR_MAX)) {
+      return `the price of ${month} is not 0 to 100,000,000 minor units`;
+    }
+  }
+  return null;
+};
+
+/** Why this is not a group the tables can hold, or `null`. */
+export const groupProblem = (value: unknown): string | null => {
+  if (!isRecord(value)) return "a group must be an object";
+  if (holdsUnstorableText(value)) {
+    return "a group holds text the database cannot store, or is nested too deeply";
+  }
+  const fields = fieldProblem(value, GROUP_FIELDS);
+  if (fields !== null) return fields;
+  const { id, name, priceMinor, currency, participants } = value;
+  if (typeof id !== "string" || !UUID.test(id)) {
+    return "a group id must be a UUID in lower case";
+  }
+  // The JavaScript check, not the database's `btrim`: a tab-only name is
+  // blank too (batch 8.3, final review, finding 3).
+  if (typeof name !== "string" || name.trim() === "") {
+    return "a group name must not be blank";
+  }
+  if (!isWhole(priceMinor, 0, PRICE_MINOR_MAX)) {
+    return "priceMinor must be 0 to 100,000,000";
+  }
+  if (!isCurrencyCode(currency)) {
+    return "currency must be three capital letters";
+  }
+  if (participants !== null && !isWhole(participants, 1, 500)) {
+    return "participants must be empty or 1 to 500";
+  }
+  if (!isWhole(value["usualMinutes"], 5, 1440)) {
+    return "usualMinutes must be 5 to 1440";
+  }
+  if (!isWhole(value["position"], 0, INT_MAX)) {
+    return "position must be 0 to 2,147,483,647";
+  }
+  return (
+    usualTimesProblem(value["usualTimes"]) ?? monthsProblem(value["months"])
+  );
+};
+
+const LESSON_FIELDS = [
+  "id",
+  "groupId",
+  "localDate",
+  "startTime",
+  "minutes",
+  "timeZone",
+  "status",
+  "movedTo",
+  "chargedMonth",
+  "stillPaid",
+  "closedAt",
+  "earned",
+] as const;
+
+const earnedProblem = (value: unknown): string | null => {
+  if (!isRecord(value)) return "earned must be empty or an object";
+  const fields = fieldProblem(value, [
+    "priceMinor",
+    "participants",
+    "currency",
+  ]);
+  if (fields !== null) return `earned: ${fields}`;
+  if (!isWhole(value["priceMinor"], 0, PRICE_MINOR_MAX)) {
+    return "earned.priceMinor must be 0 to 100,000,000";
+  }
+  if (!isWhole(value["participants"], 1, 500)) {
+    return "earned.participants must be 1 to 500";
+  }
+  if (!isCurrencyCode(value["currency"])) {
+    return "earned.currency must be three capital letters";
+  }
+  return null;
+};
+
+/** The rules between fields: the `check`s on status, closing and moves. */
+const lessonRuleProblem = (value: Record<string, unknown>): string | null => {
+  const { id, status, stillPaid, closedAt, earned, movedTo } = value;
+  if (stillPaid === true && status !== "cancelled") {
+    return "only a cancelled lesson can still be paid";
+  }
+  const closes =
+    status === "completed" || (status === "cancelled" && stillPaid === true);
+  if (closes && (closedAt === null || earned === null)) {
+    return "a completed or late cancelled lesson needs closedAt and earned";
+  }
+  if (!closes && (closedAt !== null || earned !== null)) {
+    return "only a completed or late cancelled lesson has closedAt and earned";
+  }
+  if ((movedTo !== null) !== (status === "moved")) {
+    return "movedTo is set exactly when the lesson is moved";
+  }
+  if (movedTo !== null && movedTo === id) {
+    return "a lesson cannot move to itself";
+  }
+  return null;
+};
+
+/** Why this is not a lesson the tables can hold, or `null`. */
+export const lessonProblem = (value: unknown): string | null => {
+  if (!isRecord(value)) return "a lesson must be an object";
+  if (holdsUnstorableText(value)) {
+    return "a lesson holds text the database cannot store, or is nested too deeply";
+  }
+  const fields = fieldProblem(value, LESSON_FIELDS);
+  if (fields !== null) return fields;
+  const { id, groupId, localDate, startTime, movedTo, closedAt, earned } =
+    value;
+  if (typeof id !== "string" || !UUID.test(id)) {
+    return "a lesson id must be a UUID in lower case";
+  }
+  if (typeof groupId !== "string" || !UUID.test(groupId)) {
+    return "groupId must be a UUID in lower case";
+  }
+  if (typeof localDate !== "string" || !isRealDate(localDate)) {
+    return "localDate must be a date that exists, such as 2027-01-12";
+  }
+  if (
+    startTime !== null &&
+    (typeof startTime !== "string" || !TIME.test(startTime))
+  ) {
+    return "startTime must be empty or 00:00 to 23:59";
+  }
+  if (!isWhole(value["minutes"], 5, 1440)) return "minutes must be 5 to 1440";
+  if (!isTimeZone(value["timeZone"])) {
+    return "timeZone must be a time zone name, such as Europe/Warsaw";
+  }
+  if (!STATUSES.includes(value["status"] as string)) {
+    return `status must be one of ${STATUSES.join(", ")}`;
+  }
+  if (
+    movedTo !== null &&
+    (typeof movedTo !== "string" || !UUID.test(movedTo))
+  ) {
+    return "movedTo must be empty or a UUID in lower case";
+  }
+  const chargedMonth = value["chargedMonth"];
+  if (typeof chargedMonth !== "string" || !MONTH.test(chargedMonth)) {
+    return "chargedMonth must be YYYY-MM";
+  }
+  if (typeof value["stillPaid"] !== "boolean") {
+    return "stillPaid must be true or false";
+  }
+  if (closedAt !== null && !isMoment(closedAt)) {
+    return "closedAt must be empty or a moment such as 2027-01-12T18:00:00.000Z";
+  }
+  if (earned !== null) {
+    const problem = earnedProblem(earned);
+    if (problem !== null) return problem;
+  }
+  return lessonRuleProblem(value);
+};
+
+/** The settings as the documents API accepts them (`validateDocument`). */
+const settingsProblem = (value: unknown): string | null =>
+  isRecord(value) &&
+  typeof value["defaultCurrency"] === "string" &&
+  value["defaultCurrency"] !== "" &&
+  !holdsUnstorableText(value)
+    ? null
+    : "the settings need a defaultCurrency";
+
+const templateProblem = (value: unknown): string | null =>
+  value === null || (typeof value === "string" && isStorableText(value))
+    ? null
+    : "the template must be empty or text the database can store";
+
+const valueProblem = (kind: ItemKind, value: unknown): string | null => {
+  switch (kind) {
+    case "group":
+      return groupProblem(value);
+    case "lesson":
+      return lessonProblem(value);
+    case "settings":
+      return settingsProblem(value);
+    case "template":
+      return templateProblem(value);
+    case "timeZone":
+      return isTimeZone(value)
+        ? null
+        : "timeZone must be a time zone name, such as Europe/Warsaw";
+  }
+};
+
+/** One change, or why it was refused. */
+const parseChange = (raw: unknown): Change | string => {
+  if (!isRecord(raw)) return "it is not an object";
+  const { kind, id, base } = raw;
+  if (!KINDS.includes(kind as ItemKind)) {
+    return `kind must be one of ${KINDS.join(", ")}`;
+  }
+  const itemKind = kind as ItemKind;
+  const deleting = "deleted" in raw;
+  const fields = fieldProblem(raw, [
+    "kind",
+    "id",
+    "base",
+    deleting ? "deleted" : "value",
+  ]);
+  if (fields !== null) return fields;
+  const single = itemKind !== "group" && itemKind !== "lesson";
+  if (single ? id !== itemKind : typeof id !== "string" || !UUID.test(id)) {
+    return single
+      ? `the id of ${itemKind} must be "${itemKind}"`
+      : "the id must be a UUID in lower case";
+  }
+  if (base !== null && !isMoment(base)) {
+    return "base must be null or a version the server gave";
+  }
+  if (deleting) {
+    if (raw["deleted"] !== true) return "deleted must be true";
+    if (single) return `${itemKind} cannot be deleted`;
+    return { kind: itemKind, id: id as string, base, deleted: true };
+  }
+  const value = raw["value"];
+  const problem = valueProblem(itemKind, value);
+  if (problem !== null) return problem;
+  if (!single && isRecord(value) && value["id"] !== id) {
+    return "the id must be the id of the value";
+  }
+  return { kind: itemKind, id: id as string, base, value };
+};
+
+/** The body of `changes`, or why it was refused. */
+export const parseChanges = (
+  body: unknown,
+): { request: ChangesRequest } | { error: string } => {
+  if (!isRecord(body)) return { error: "the request is not an object" };
+  const fields = fieldProblem(body, ["changes"]);
+  if (fields !== null) return { error: fields };
+  const list = body["changes"];
+  if (!Array.isArray(list)) return { error: "changes must be a list" };
+  if (list.length > CHANGES_MAX_ITEMS) {
+    return {
+      error: `a request holds at most ${String(CHANGES_MAX_ITEMS)} changes`,
+    };
+  }
+  const changes: Change[] = [];
+  const seen = new Set<string>();
+  for (const [index, raw] of list.entries()) {
+    const change = parseChange(raw);
+    const name = `change ${String(index + 1)}`;
+    if (typeof change === "string") return { error: `${name}: ${change}` };
+    const key = `${change.kind}/${change.id}`;
+    if (seen.has(key)) {
+      return { error: `${name}: the same item is changed twice` };
+    }
+    seen.add(key);
+    changes.push(change);
+  }
+  return { request: { changes } };
+};
+
+/**
+ * A move points to one lesson of the same group, and no two lessons move to
+ * one lesson (DEF-046). `lessons` must hold every lesson of the groups it
+ * touches, so that a move's target can be found.
+ */
+export const movesProblem = (lessons: readonly LessonItem[]): string | null => {
+  const byId = new Map(lessons.map((lesson) => [lesson.id, lesson]));
+  const targets = new Set<string>();
+  for (const lesson of lessons) {
+    if (lesson.movedTo === null) continue;
+    if (byId.get(lesson.movedTo)?.groupId !== lesson.groupId) {
+      return "a lesson moves to a lesson that is not in its group";
+    }
+    if (targets.has(lesson.movedTo)) {
+      return "two lessons move to the same lesson";
+    }
+    targets.add(lesson.movedTo);
+  }
+  return null;
+};
+
+/**
+ * The rules of a whole set of lessons that need no version: one active lesson
+ * per group and day, and `movesProblem`.
+ */
+export const lessonSetProblem = (
+  lessons: readonly LessonItem[],
+): string | null => {
+  const days = new Set<string>();
+  for (const lesson of lessons) {
+    if (lesson.status !== "planned" && lesson.status !== "completed") continue;
+    const day = `${lesson.groupId}/${lesson.localDate}`;
+    if (days.has(day)) {
+      return `two active lessons of one group on ${lesson.localDate}`;
+    }
+    days.add(day);
+  }
+  return movesProblem(lessons);
+};
+
+const REPLACE_FIELDS = [
+  "revision",
+  "timeZone",
+  "groups",
+  "lessons",
+  "settings",
+  "template",
+] as const;
+
+/** Each item of a list, checked, with no id twice; or why not. */
+const checkedList = (
+  name: string,
+  items: unknown[],
+  problemOf: (value: unknown) => string | null,
+): string | null => {
+  const ids = new Set<unknown>();
+  for (const [index, item] of items.entries()) {
+    const problem = problemOf(item);
+    if (problem !== null) return `${name} ${String(index + 1)}: ${problem}`;
+    const { id } = item as { id: string };
+    if (ids.has(id)) return `the ${name} id ${id} is there twice`;
+    ids.add(id);
+  }
+  return null;
+};
+
+/** The body of `PUT`, or why it was refused. */
+export const parseReplace = (
+  body: unknown,
+): { request: ReplaceRequest } | { error: string } => {
+  if (!isRecord(body)) return { error: "the request is not an object" };
+  const fields = fieldProblem(body, REPLACE_FIELDS);
+  if (fields !== null) return { error: fields };
+  const { revision, timeZone, groups, lessons, settings, template } = body;
+  if (!isWhole(revision, 0, INT_MAX)) {
+    return { error: "revision must be a whole number, 0 or more" };
+  }
+  if (!isTimeZone(timeZone)) {
+    return {
+      error: "timeZone must be a time zone name, such as Europe/Warsaw",
+    };
+  }
+  if (!Array.isArray(groups) || !Array.isArray(lessons)) {
+    return { error: "groups and lessons must be lists" };
+  }
+  const problem =
+    settingsProblem(settings) ??
+    templateProblem(template) ??
+    checkedList("group", groups, groupProblem) ??
+    checkedList("lesson", lessons, lessonProblem);
+  if (problem !== null) return { error: problem };
+  const request: ReplaceRequest = {
+    revision: revision as number,
+    timeZone,
+    groups: groups as GroupItem[],
+    lessons: lessons as LessonItem[],
+    settings: settings as Settings,
+    template: template as string | null,
+  };
+  const groupIds = new Set(request.groups.map((group) => group.id));
+  if (request.lessons.some((lesson) => !groupIds.has(lesson.groupId))) {
+    return { error: "a lesson is in a group that is not in the body" };
+  }
+  const setProblem = lessonSetProblem(request.lessons);
+  return setProblem === null ? { request } : { error: setProblem };
+};
+
+/** The value in a normal form: the keys of every object sorted. */
+const normalForm = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(normalForm);
+  if (isRecord(value)) {
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((key) => [key, normalForm(value[key])]),
+    );
+  }
+  return value;
+};
+
+/** Are two values the same, in a normal form (keys in any order)? */
+export const sameValue = (a: unknown, b: unknown): boolean =>
+  JSON.stringify(normalForm(a)) === JSON.stringify(normalForm(b));

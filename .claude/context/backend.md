@@ -85,6 +85,54 @@ research and the options that were rejected are on the batch page.
   until a Vitest project for `shared/` exists (none collects
   `shared/**/*.test.ts` yet).
 
+## Built in batch 8.4 (2026-12-18) — the saving routes, switched off
+
+Batch [8.4](../../docs/plan/p8-04-saving-routes.md). Mounted only by
+`createApp({ planner: true })`, like `open`: production answers `404` until
+batch 8.6.
+
+- **`POST /api/planner/changes`** saves changed items, all or nothing.
+  `PUT /api/planner` replaces everything when its `revision` is the stored
+  one. `DELETE /api/planner` deletes every row of the caller in all seven
+  tables, **the documents included**, so that `open` cannot move the old
+  `data` document again. The checks are `shared/planner/changes.ts`, and the
+  store is `server/planner/save.ts`.
+- **The `planners` row lock comes first** in every transaction (`select …
+for update`). It orders two saves of one user. **Proven on Postgres 18.7** in
+  a local Docker container (owner's yes, 2026-12-18): with the lock, the second
+  save waits and answers `409`; without it, both answer `200` and the first
+  overwrites the second. PGlite cannot show this; a test checks that the lock
+  is the first statement (C22).
+- **Answers:** `200`; `400` for a body with a bad form, or a request that
+  contradicts itself; `409` for conflicts (each with its reason and what the
+  server holds), an old revision, "Open the planner first.", or a rule of the
+  database that refused (SQLSTATE class 23); `413` above 256 KB or 500
+  changes (2 MB for `PUT`), with Hono's `bodyLimit`; `503` when `locked`.
+  Never a `500` for a body: the checks refuse what Postgres cannot store
+  (U+0000, a lone surrogate, an integer above 2,147,483,647, the year 0000).
+- **Versions:** `greatest(clock_timestamp(), old + 1 ms)` to the millisecond,
+  as `saveDocument`. A change already stored exactly as sent counts as saved
+  and writes nothing. The revision rises by one per save that writes; it does
+  not change `planners.updated_at`, the version of the time zone.
+- **The order of the writes** follows the immediate checks: a unique index
+  for each row, a foreign key after each statement. Every stored lesson that
+  the request changes or deletes first becomes a neutral row (cancelled, no
+  link, nothing closed); then the deleted lessons go in one statement, and
+  every sent lesson is written in one statement.
+- **History:** the old row of every update and deletion goes to `row_history`
+  in the same transaction; a group's row holds its month prices. Versions
+  older than 90 days (by the server's clock) are removed on a save that
+  writes. The settings and the template keep `document_versions`:
+  `saveDocument` is split into `saveDocumentIn`, which runs inside the
+  planner's transaction.
+- **The runbook `db/runbooks/restore-planner.sql`** restores one row (part A)
+  or every group, lesson and the time zone as they were at a moment (part B).
+  Each part first takes the planner row lock. A row it inserts gets a new
+  `created_at`, so part B can undo a restore. It is tested on PGlite (C23,
+  C24); run it on a Neon branch first.
+- **`DELETE` makes a planner row when there is none**, so that it always holds
+  the lock; a first `open` at the same moment then waits and finds nothing.
+
 ## Built in batch 8.3 (2026-12-18) — the planner tables and `open`, switched off
 
 Batch [8.3](../../docs/plan/p8-03-tables-and-conversion.md).

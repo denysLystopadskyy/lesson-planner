@@ -123,9 +123,10 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
   `PUT /api/documents/:key` and `DELETE /api/documents`. Every documents
   request checks the Neon Auth token and the allowlist, and every query
   carries `WHERE user_id = …` (`api/documents-scope.test.ts`).
-  `POST /api/planner/open` (batch 8.3) exists only in
-  `createApp({ planner: true })`; the deployed app is built with `false`, so
-  production answers `404` until batch 8.6.
+  `POST /api/planner/open` (batch 8.3) and the saving routes
+  `POST /api/planner/changes`, `PUT /api/planner` and `DELETE /api/planner`
+  (batch 8.4) exist only in `createApp({ planner: true })`; the deployed app
+  is built with `false`, so production answers `404` until batch 8.6.
 - `shared/` — code the app and the server both use (batch 7.4).
 - `api/` — the Vercel function `[...all].js`, **generated** by
   `npm run build:api` from `server/` and `shared/` and committed. Never edit
