@@ -1,6 +1,7 @@
 # Batch 8.1 — The week schedule on the main page, read only
 
 Phase 8 · [Plan home](README.md) · [The whole plan](../superpowers/plans/2026-12-17-lesson-tracking.md) · Next: 8.2
+· Issue: [#119](https://github.com/denysLystopadskyy/lesson-planner/issues/119)
 
 ## Goal
 
@@ -32,18 +33,18 @@ for them does not exist yet.
 
 ## Test conditions
 
-| ID  | Test condition                           | Test level        | Test type                     | Technique                | Coverage items                                                                                               | File                                           |
-| --- | ---------------------------------------- | ----------------- | ----------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- |
-| C1  | The Monday of a date                     | Component testing | Functional, black-box         | Boundary value analysis  | 8: Sunday before, Monday, Sunday, next Monday; the last week of 2026 from both years; leap day; clock change | `app/src/week.test.ts`                         |
-| C2  | The title of a week                      | Component testing | Functional, black-box         | Equivalence partitioning | 3: inside one month, across two months, across two years                                                     | `app/src/week.test.ts`                         |
-| C3  | The lessons of a week                    | Component testing | Functional, black-box         | Boundary value analysis  | 7: day before, Monday, Sunday, day after; order by date, then by name; same name twice; no group             | `app/src/week.test.ts`                         |
-| C4  | Today, on a machine east and west of UTC | Component testing | Functional, black-box         | Boundary value analysis  | 3: UTC, Warsaw and Los Angeles at 2026-12-20 23:30 UTC                                                       | `app/src/week.test.ts`                         |
-| C5  | The week in the address                  | Component testing | Functional, black-box         | Equivalence partitioning | 6: Monday, another day, a day that does not exist, a year outside 2000–2100, text, the round trip            | `app/src/route.test.ts`                        |
-| C6  | Going through the weeks                  | System testing    | Functional, black-box         | State transition testing | 5: next, previous, this week, Back, a direct link                                                            | `e2e/features/week-schedule.spec.ts`           |
-| C7  | What the section shows                   | System testing    | Functional, black-box         | Equivalence partitioning | 3: lessons in the week, no lesson in the week, no group at all                                               | `e2e/features/week-schedule.spec.ts`           |
-| C8  | The week follows her edits and the clock | System testing    | Functional, black-box         | Scenario-based testing   | 3: a date added in the calendar; a dialog closed returns to the same week; midnight passes                   | `e2e/features/week-schedule.spec.ts`           |
-| C9  | Keyboard and screen reader               | System testing    | Non-functional: accessibility | Checklist-based testing  | 3: tab order, structure, axe scan with lessons in the week                                                   | `group-card-keyboard`, `visual-layout`, `a11y` |
-| C10 | A very long group name                   | System testing    | Non-functional: layout        | Error guessing           | 1: the page does not scroll sideways at 375 pixels                                                           | `e2e/features/week-schedule.spec.ts`           |
+| ID  | Test condition                           | Test level        | Test type                     | Technique                | Coverage items                                                                                                                        | File                                           |
+| --- | ---------------------------------------- | ----------------- | ----------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| C1  | The Monday of a date                     | Component testing | Functional, black-box         | Boundary value analysis  | 8: Sunday before, Monday, Sunday, next Monday; the last week of 2026 from both years; leap day; clock change (in two real time zones) | `app/src/week.test.ts`                         |
+| C2  | The title of a week                      | Component testing | Functional, black-box         | Equivalence partitioning | 3: inside one month, across two months, across two years                                                                              | `app/src/week.test.ts`                         |
+| C3  | The lessons of a week                    | Component testing | Functional, black-box         | Boundary value analysis  | 7: day before, Monday, Sunday, day after; order by date, then by name; same name twice; no group                                      | `app/src/week.test.ts`                         |
+| C4  | Today, on a machine east and west of UTC | Component testing | Functional, black-box         | Boundary value analysis  | 3: UTC, Warsaw and Los Angeles at 2026-12-20 23:30 UTC                                                                                | `app/src/week.test.ts`                         |
+| C5  | The week in the address                  | Component testing | Functional, black-box         | Equivalence partitioning | 6: Monday, another day, a day that does not exist, a year outside 2000–2100, text, the round trip                                     | `app/src/route.test.ts`                        |
+| C6  | Going through the weeks                  | System testing    | Functional, black-box         | State transition testing | 5: next, previous, this week, Back, a direct link                                                                                     | `e2e/features/week-schedule.spec.ts`           |
+| C7  | What the section shows                   | System testing    | Functional, black-box         | Equivalence partitioning | 3: lessons in the week, no lesson in the week, no group at all                                                                        | `e2e/features/week-schedule.spec.ts`           |
+| C8  | The week follows her edits and the clock | System testing    | Functional, black-box         | Scenario-based testing   | 3: a date added in the calendar; a dialog closed returns to the same week; midnight passes                                            | `e2e/features/week-schedule.spec.ts`           |
+| C9  | Keyboard and screen reader               | System testing    | Non-functional: accessibility | Checklist-based testing  | 3: tab order, structure, axe scan with lessons in the week                                                                            | `group-card-keyboard`, `visual-layout`, `a11y` |
+| C10 | A very long group name                   | System testing    | Non-functional: layout        | Error guessing           | 1: the page does not scroll sideways at 375 pixels                                                                                    | `e2e/features/week-schedule.spec.ts`           |
 
 Coverage items: 42.
 
@@ -267,8 +268,16 @@ Rules:
       review-dialog. `empty-state` must **not** change. Linux: the loop in
       `testing.md` §2.6 with mode `changed`. macOS: `npm run test:update`. A person
       looks at every picture.
+  - Note: the Linux `empty-state` rendered byte-identical, so it is not in the
+    commit. The macOS `empty-state` file was replaced, because it was stale since
+    batch 6.4 (see Anomalies), with the owner's yes. The owner looked at all 13
+    changed pictures and said they are right: the main screen on macOS and Linux,
+    the macOS group dialog and the macOS `empty-state` (old and new) on
+    2026-12-17, and the other nine on 2026-12-18.
 - [x] **Step 2: Fault seeding** (table below). Fill in the results.
 - [x] **Step 3: Records:** the batch row and the counts on the plan hub.
+  - Note: the plan hub has no count fields. Only the row of 8.1 changed ("In
+    review, #134"). The counts are on this page (Exit criteria).
 
 ## TDD log
 
@@ -284,12 +293,15 @@ the task stands in the result.
 | Red   | `51ffd92cbeb4cd4de57345783430943401ddee78` | `npm run test:e2e -- week-schedule.spec.ts`  | Task 3. Fails with `getByTestId('week-title')`: element(s) not found. 9 of 10 fail. "No group at all" passes at Red by nature: it asserts that the section is absent, and before the feature it is absent |
 | Green | `1ee26f9908b3079af74e5be3271b0572cb7b4766` | same command                                 | Task 3. Passes: 10 of 10. The whole suite: only the seven pixel tests fail (six screens with the new section, and `empty-state` on macOS, whose baseline was stale before this batch — see Anomalies)     |
 
-**`Test:` commits** (characterization tests, testing.md §1.5). Each is proven by a
-seeded fault:
+**`Test:` commits** (testing.md §1.5). The first two are characterization tests,
+and each is proven by a seeded fault. The third is a baseline refresh, which is
+not a characterization test, so it has no seeded fault:
 
 - `08c9997` — the clock-change rows of `mondayOf` and `addDays`, run inside
-  `Europe/Warsaw` and `America/Los_Angeles`. The row of Task 1 ran in the
-  machine's own zone, so in UTC it tested nothing (task review). **Fault:**
+  `Europe/Warsaw` and `America/Los_Angeles`. These four rows are the test of
+  C1's coverage item "clock change". The original row of Task 1 stays in the
+  table for `mondayOf`, but it ran in the machine's own zone, so in UTC it did
+  not test a clock change (task review). **Fault:**
   `addDays` and `mondayOf` rewritten to local-time arithmetic in milliseconds.
   The two autumn rows fail (Warsaw 2027-10-31, Los Angeles 2027-11-07). The
   spring rows alone did not fail: the clocks change at 02:00, so midnight plus
@@ -297,7 +309,13 @@ seeded fault:
 - `470e69a` — the week spec stores Beta before Alpha, and Beta's dates
   backwards. **Fault:** "Lessons are not sorted" (below). Before this commit it
   passed the spec, because the seed was already in order.
-- `3e18c0f` — the pixel baselines (Task 4).
+- `3e18c0f` — the pixel baselines (Task 4). A refresh of baselines is not a
+  characterization test. The evidence that the pixel tests detect the new
+  section is in the TDD log: at the Green commit `1ee26f9` the six main-page
+  pixel tests (main-screen, group-dialog, group-edit-form, calendar-editor,
+  template-editor, review-dialog) failed against the old baselines. The whole
+  run of Task 3 was 298 passed and 7 failed, all pixel tests. The seventh was
+  the stale macOS `empty-state`.
 
 ## Acceptance criteria
 
@@ -334,10 +352,11 @@ seeded fault:
 
 **Tests beyond the 42 coverage items.** Task 1 added tests the conditions table
 does not list, so that no function of `week.ts` is left without a direct test:
-`isRealDate` (11 cases, boundary value analysis), `addDays` and `dayLabel` (4,
-equivalence partitioning), and the clock-change rows in two time zones (4,
-`Test:` commit `08c9997`). They are outside the count of 42. `isRealDate` is also
-covered through C5.
+`isRealDate` (11 cases, boundary value analysis) and `addDays` and `dayLabel` (4,
+equivalence partitioning). They are outside the count of 42. `isRealDate` is also
+covered through C5. The four clock-change rows of `Test:` commit `08c9997` are
+not in this list: they test C1's coverage item "clock change", so they are
+inside the count of 42.
 
 ## Anomalies
 
