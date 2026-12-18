@@ -167,8 +167,8 @@ it.
       `shared/documents.ts`, build the entry, update the guards, the local
       scripts, the configs and the npm scripts.
 - [x] All checks and both suites locally, with no server left running.
-- [ ] Pull request; ask the owner for the preview share link; C11 and C12.
-- [ ] Records: `backend.md`, `deployment.md`, `CLAUDE.md`, lessons, the hub.
+- [x] Pull request [#149](https://github.com/denysLystopadskyy/lesson-planner/pull/149); the owner's yes for the share link; C11 and C12.
+- [x] Records: `backend.md`, `deployment.md`, `CLAUDE.md`, lesson 36, the hub.
 
 ## TDD log
 
@@ -186,7 +186,7 @@ The fault seeding below shows that they still see the moved code.
 
 - [ ] **Given** the teacher signs in on the deployed site **When** her planner
       loads and saves **Then** it works exactly as before.
-- [ ] **Given** a developer adds a route in a new file under `server/` **When**
+- [x] **Given** a developer adds a route in a new file under `server/` **When**
       they run `npm run build:api` and commit **Then** the deployment serves it
       from the one function.
 
@@ -194,11 +194,12 @@ The fault seeding below shows that they still see the moved code.
 
 - [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 in CI.
-- [ ] Coverage: C1–C12 each run at least once.
-- [ ] The TDD log is complete.
-- [ ] No pixel baseline changes.
-- [ ] A preview of the final code answers C11.
-- [ ] Counts: `test:unit` _N_, `test:e2e` _N_.
+- [x] Coverage: C1–C12 each run at least once: 12 / 12.
+- [x] The TDD log is complete.
+- [x] No pixel baseline changes.
+- [x] A preview of the final code answers C11 (`82bc9bc`; later commits change
+      documents only).
+- [x] Counts: `test:unit` 833, `test:e2e` 266 (261 pass, 5 skipped).
 
 ## Confirmation and regression testing
 
@@ -254,7 +255,36 @@ Run on 2026-12-18 at the green commit, each defect undone before the next.
   property". `server/package.json` and `shared/package.json` fix it, as
   `api/package.json` did in batch 4.2.
 
-**Preview and production:** below, when the pull request has a preview.
+**Vercel's build, 2026-12-18.** Both preview builds of #149 ran
+`build:app` and printed `build-api: api/[...all].js matches server/index.ts.`
+So the bundle built on Vercel's Linux machine has the same bytes as the one
+built on macOS and committed.
+
+**C11, the preview, 2026-12-18 16:41 UTC.** The owner said yes in chat
+("Yes, read it"). The Vercel MCP's `web_fetch_vercel_url` read the preview of
+`82bc9bc` (`lesson-planner-1qsmlu1n8-denys13.vercel.app`) through a temporary
+share link. No sign-in.
+
+| Request                        | Status | Body                                                                                           | Reached the function?                                                         |
+| ------------------------------ | ------ | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `GET /api/health`              | 200    | `{"ok":true,"commit":"82bc9bc663f1…","region":"fra1","db":"ok","dbQueryMs":65,"auth":"ready"}` | yes (`x-vercel-id` `iad1::fra1::…`)                                           |
+| `GET /api/documents`           | 401    | `{"error":"no token"}`                                                                         | yes: Hono's JSON                                                              |
+| `GET /api/a/b/c`               | 404    | `404 Not Found` (text)                                                                         | yes: Hono's 404, so the rewrite sends a deep path to the function (lesson 33) |
+| `GET /__neon-auth/get-session` | 404    | `NOT_FOUND`, `x-vercel-error: NOT_FOUND`                                                       | no: Vercel's 404, so no local sign-in route exists there                      |
+
+`db: "ok"` is the preview's own Neon branch,
+`preview/claude/p7-04-server-in-several-files-24dac2`
+(`br-restless-cell-b1v62ox7`). The response headers of `vercel.json` (the
+Content-Security-Policy and the others) are on every answer.
+
+**C12, production, 2026-12-18.** `curl` of
+`https://lesson-planner-lac.vercel.app/__neon-auth/get-session` answered 404,
+and `/api/health` reported `8f4eb71` (the code before this batch).
+
+**Not verified:** the number of functions in the deployment. The Vercel CLI
+is not installed on this machine, and no MCP read gives it.
+`api/one-function.test.ts` (C5) checks it on the repository side. The commits
+after `82bc9bc` change documents only.
 
 ## Merge order and dependencies
 
