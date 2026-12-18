@@ -26,6 +26,9 @@ because it pairs with Vitest for unit tests.
 - **`base` and the storage-key prefix are set by environment variables**
   (`--base` flag, `VITE_STORAGE_PREFIX`). They are never edited inside
   `vite.config.ts`. This keeps every deploy change a one-line, revertable diff.
+  **Batch 7.5 (2026-12-18):** the app reads and writes no storage key any
+  more, so `VITE_STORAGE_PREFIX` and `app/src/storage-keys.ts` are gone. The
+  e2e fixture's `storagePrefix` option is left for batch 7.6.
 - **Staging:** the React build is served at `/lesson-planner/next/` on the same
   origin. Staging writes **prefixed** storage keys, so it can never damage the
   teacher's real data. Cutover removes the prefix and serves at `/`.

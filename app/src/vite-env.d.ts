@@ -1,13 +1,12 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** Prefix applied to every storage key. Empty in production. */
-  readonly VITE_STORAGE_PREFIX?: string;
   /**
    * Where Neon Auth answers, from `neon neon-auth status`. Public by nature —
    * the browser has to send the user there — so a `VITE_` name is correct here
-   * rather than a leak. Unset in development and in the suite, and the app
-   * then offers no account control at all (batch 5.3b).
+   * rather than a leak. `npm run serve` and `npm run dev:app` point it at the
+   * local test sign-in (batch 7.5). With no URL the app says it cannot reach
+   * sign-in.
    */
   readonly VITE_NEON_AUTH_URL?: string;
 }

@@ -4,14 +4,14 @@ import react from "@vitejs/plugin-react";
 /**
  * The React build. It produces `app/dist/`, which Vercel serves from `/`.
  *
- * Two things are deliberately absent from this file:
+ * **`base` is deliberately absent.** The app is served from `/`, Vite's
+ * default. (The GitHub Pages build passed `--base=/lesson-planner/`; Pages was
+ * retired in batch 4.4.) The storage-key prefix that the staging build read
+ * from `VITE_STORAGE_PREFIX` went in batch 7.5: the app reads and writes no
+ * planner key any more. Recorded in .claude/context/react-migration.md.
  *
- * - **`base`.** The app is served from `/`, Vite's default. (The GitHub Pages
- *   build passed `--base=/lesson-planner/`; Pages was retired in batch 4.4.)
- * - **The storage-key prefix.** Read from `VITE_STORAGE_PREFIX` at build time,
- *   so the staging build cannot touch the real keys.
- *
- * Both are recorded in .claude/context/react-migration.md.
+ * `npm run dev:app` does not start Vite from the command line: it runs
+ * `scripts/dev.mjs`, which uses this file in middleware mode (batch 7.5).
  */
 export default defineConfig({
   root: __dirname,
