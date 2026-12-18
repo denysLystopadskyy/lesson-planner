@@ -186,6 +186,15 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
 - **A batch must be able to meet its own exit criteria** with only what it
   ships. Check this before you start. If a criterion needs a file from a later
   batch, move the file or move the criterion, and record which on the page.
+- **Research before a complex coding task**, in the app or on the server. Before
+  you write your own solution, look for one that exists: the documentation, the
+  changelog and the issue tracker of the libraries the project uses, known
+  patterns, and small, well-kept libraries. Your problem may already have a fix.
+  "Complex" means a new mechanism (saving and conflicts, routing, dates and time
+  zones, sign-in, migrations), a defect whose cause is not clear, or a problem
+  that looks common. Write what you looked at and what you chose, with links, in
+  the page's **Existing solutions** section. A new dependency is still a
+  decision: record it in the right context file.
 - **If a recorded rule cannot be honoured, change the record.** Never write a
   weak test, a fake check or a hedged claim so that a rule looks satisfied. Say
   why the rule does not fit and what replaced it. One invented entry makes the
