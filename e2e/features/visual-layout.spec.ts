@@ -74,11 +74,15 @@ const populated = () =>
  * touched, and the geometry and accessibility checks run before this.
  */
 const pinSavedTime = async (page: Page): Promise<void> => {
-  await page.locator("#syncIndicator").evaluate((element) => {
-    if (element.textContent.startsWith("Saved ")) {
-      element.textContent = "Saved 12:00";
-    }
+  // Every pictured account holds data, so the indicator reads "Saved hh:mm"
+  // once the account is loaded. Wait for that first: a pin made before it
+  // would be overwritten by the real time (seen on Linux in batch 7.5).
+  const indicator = page.locator("#syncIndicator");
+  await expect(indicator).toHaveText(/^Saved \d\d:\d\d$/);
+  await indicator.evaluate((element) => {
+    element.textContent = "Saved 12:00";
   });
+  await expect(indicator).toHaveText("Saved 12:00");
 };
 
 const mainScreen = configureTest({ signedIn: true, serverState: populated() });
