@@ -110,3 +110,11 @@ export const importRefusal = (
     ? null
     : `${describeLimitBreak(first)} Nothing has been changed.`;
 };
+
+/** The default currency after a CSV import. Stub. */
+export const importedDefaultCurrency: (
+  derived: string,
+  current: string,
+) => string = () => {
+  throw new Error("not implemented");
+};

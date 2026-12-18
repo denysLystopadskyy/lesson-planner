@@ -92,3 +92,55 @@ describe("count-limit-breaks.sql — equivalence partitioning", () => {
     expect(byQuery["repeated date"]).toBe(of("date"));
   });
 });
+
+/**
+ * The count is a release gate, so a kind with nothing to count must still
+ * report 0, and a value that is not a date must not stop the query.
+ */
+describe("count-limit-breaks.sql on other data — error guessing", () => {
+  let other: Awaited<ReturnType<typeof createPgliteDb>>;
+
+  const countsOfOther = async (): Promise<Record<string, number>> => {
+    const result = (await other.execute(sql.raw(QUERY))) as unknown as {
+      rows: { kind: string; breaks: number | string }[];
+    };
+    return Object.fromEntries(
+      result.rows.map((row) => [row.kind, Number(row.breaks)]),
+    );
+  };
+
+  const NONE = {
+    "group price": 0,
+    "month price": 0,
+    currency: 0,
+    "default currency": 0,
+    "repeated date": 0,
+    "date that does not exist": 0,
+  };
+
+  beforeAll(async () => {
+    other = await createPgliteDb();
+  });
+
+  it("reports every kind as 0 when there is nothing to count", async () => {
+    expect(await countsOfOther()).toEqual(NONE);
+  });
+
+  it("counts text that is not a date, and does not stop on it", async () => {
+    const groups = [
+      {
+        name: "Junk",
+        price: 1,
+        dates: ["2026-13-01", "abc", "0000-01-01", null],
+      },
+    ];
+    await other.execute(sql`
+      insert into documents (user_id, key, body, schema_version, updated_at)
+      values ('junk', 'data', ${JSON.stringify(groups)}::jsonb, 1, now())`);
+
+    expect(await countsOfOther()).toEqual({
+      ...NONE,
+      "date that does not exist": 4,
+    });
+  });
+});
