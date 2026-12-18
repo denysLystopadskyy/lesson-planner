@@ -29,7 +29,7 @@ const fixture = () =>
     groups: [buildGroup({ name: GROUP, price: 50, currency: "UAH" })],
   });
 
-const noneSelected = configureTest({ signedIn: true, serverState: fixture() });
+const noneSelected = configureTest({ serverState: fixture() });
 
 noneSelected.describe("Weekday header — equivalence partitioning", () => {
   noneSelected(
@@ -47,7 +47,7 @@ noneSelected.describe("Weekday header — equivalence partitioning", () => {
   );
 });
 
-const allSelected = configureTest({ signedIn: true, serverState: fixture() });
+const allSelected = configureTest({ serverState: fixture() });
 
 allSelected.describe("Weekday header — equivalence partitioning", () => {
   allSelected(
@@ -64,7 +64,7 @@ allSelected.describe("Weekday header — equivalence partitioning", () => {
   );
 });
 
-const someSelected = configureTest({ signedIn: true, serverState: fixture() });
+const someSelected = configureTest({ serverState: fixture() });
 
 someSelected.describe("Weekday header — equivalence partitioning", () => {
   someSelected(
@@ -91,7 +91,7 @@ someSelected.describe("Weekday header — equivalence partitioning", () => {
   );
 });
 
-const gridStructure = configureTest({ signedIn: true, serverState: fixture() });
+const gridStructure = configureTest({ serverState: fixture() });
 
 gridStructure.describe("Weekday header — equivalence partitioning", () => {
   gridStructure("The calendar grid keeps its structure", async ({ actor }) => {

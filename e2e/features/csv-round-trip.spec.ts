@@ -58,7 +58,6 @@ const wipeLeavingPlaceholder = async (
 };
 
 const roundTrip = configureTest({
-  signedIn: true,
   serverState: roundTripState(),
 });
 
@@ -114,7 +113,6 @@ const acceptImportConfirm = (page: import("@playwright/test").Page): void => {
 };
 
 const templateLost = configureTest({
-  signedIn: true,
   serverState: roundTripState(),
 });
 

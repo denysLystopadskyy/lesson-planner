@@ -85,7 +85,7 @@ const pinSavedTime = async (page: Page): Promise<void> => {
   await expect(indicator).toHaveText("Saved 12:00");
 };
 
-const mainScreen = configureTest({ signedIn: true, serverState: populated() });
+const mainScreen = configureTest({ serverState: populated() });
 
 mainScreen.describe("Visual layout — state transition testing", () => {
   mainScreen("The main screen", async ({ actor, page }) => {
@@ -160,7 +160,6 @@ mainScreen.describe("Visual layout — state transition testing", () => {
  * inside the heading to shorten a stylesheet.
  */
 const headerStructure = configureTest({
-  signedIn: true,
   serverState: populated(),
 });
 
@@ -196,7 +195,6 @@ headerStructure.describe("Visual layout — state transition testing", () => {
 });
 
 const emptyScreen = configureTest({
-  signedIn: true,
   serverState: plannerState({ groups: [], template: TEMPLATE }),
 });
 
@@ -222,7 +220,7 @@ emptyScreen.describe("Visual layout — state transition testing", () => {
 
 /* ---------- The dialogs ---------- */
 
-const dialog = configureTest({ signedIn: true, serverState: populated() });
+const dialog = configureTest({ serverState: populated() });
 
 dialog.describe("Visual layout — state transition testing", () => {
   dialog("The group dialog", async ({ actor, page }) => {
@@ -250,7 +248,7 @@ dialog.describe("Visual layout — state transition testing", () => {
   });
 });
 
-const editForm = configureTest({ signedIn: true, serverState: populated() });
+const editForm = configureTest({ serverState: populated() });
 
 editForm.describe("Visual layout — state transition testing", () => {
   editForm("The group edit form", async ({ actor, page }) => {
@@ -282,7 +280,7 @@ editForm.describe("Visual layout — state transition testing", () => {
   });
 });
 
-const calendar = configureTest({ signedIn: true, serverState: populated() });
+const calendar = configureTest({ serverState: populated() });
 
 calendar.describe("Visual layout — state transition testing", () => {
   calendar("The calendar editor", async ({ actor, page }) => {
@@ -319,7 +317,6 @@ calendar.describe("Visual layout — state transition testing", () => {
 });
 
 const templateModal = configureTest({
-  signedIn: true,
   serverState: populated(),
 });
 
@@ -344,7 +341,7 @@ templateModal.describe("Visual layout — state transition testing", () => {
   });
 });
 
-const reviewModal = configureTest({ signedIn: true, serverState: populated() });
+const reviewModal = configureTest({ serverState: populated() });
 
 reviewModal.describe("Visual layout — state transition testing", () => {
   reviewModal("The review dialog", async ({ actor, page }) => {

@@ -84,7 +84,7 @@ const REJECTED = [
 ];
 
 for (const bad of REJECTED) {
-  const rejectTest = configureTest({ signedIn: true, serverState: existing() });
+  const rejectTest = configureTest({ serverState: existing() });
 
   rejectTest.describe("CSV import — equivalence partitioning", () => {
     rejectTest(
@@ -108,7 +108,6 @@ for (const bad of REJECTED) {
 }
 
 const unreadablePrice = configureTest({
-  signedIn: true,
   serverState: existing(),
 });
 
@@ -137,7 +136,7 @@ unreadablePrice.describe("CSV import — equivalence partitioning", () => {
   );
 });
 
-const validImport = configureTest({ signedIn: true, serverState: existing() });
+const validImport = configureTest({ serverState: existing() });
 
 validImport.describe("CSV import — equivalence partitioning", () => {
   validImport(
@@ -165,7 +164,6 @@ validImport.describe("CSV import — equivalence partitioning", () => {
 });
 
 const confirmBeforeReplace = configureTest({
-  signedIn: true,
   serverState: existing(),
 });
 
@@ -206,7 +204,6 @@ confirmBeforeReplace.describe("CSV import — equivalence partitioning", () => {
 });
 
 const balancedQuote = configureTest({
-  signedIn: true,
   serverState: existing(),
 });
 

@@ -14,10 +14,7 @@ import {
  * pinned -5 and 999999999, which the app accepted until this batch.
  */
 
-const signedInEmpty = () =>
-  configureTest({
-    signedIn: true,
-  });
+const signedInEmpty = () => configureTest();
 
 /** Typed text, and the value the account holds afterwards. */
 const ACCEPTED: readonly (readonly [string, number])[] = [

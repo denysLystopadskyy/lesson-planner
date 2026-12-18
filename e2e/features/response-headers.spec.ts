@@ -46,7 +46,6 @@ headers.describe("Response headers — equivalence partitioning", () => {
 });
 
 const csp = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [buildGroup({ name: "Policy Group", dates: ["2026-06-03"] })],
   }),

@@ -31,9 +31,7 @@ import {
  * is what stops a later refactor quietly bringing one back.
  */
 
-const emptyPlanner = configureTest({
-  signedIn: true,
-});
+const emptyPlanner = configureTest();
 
 emptyPlanner.describe("Ported groups", () => {
   emptyPlanner(
@@ -51,7 +49,6 @@ emptyPlanner.describe("Ported groups", () => {
 });
 
 const oneGroup = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [buildGroup({ name: "Editable", price: 100, currency: "UAH" })],
   }),
@@ -78,7 +75,6 @@ oneGroup.describe("Ported groups", () => {
 });
 
 const deletable = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [buildGroup({ name: "Doomed", price: 10, currency: "UAH" })],
   }),
@@ -112,7 +108,6 @@ deletable.describe("Ported groups", () => {
  */
 
 const cancelRevertsPrice = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [buildGroup({ name: "Exit Fixture", price: 100, currency: "UAH" })],
   }),
@@ -141,7 +136,6 @@ cancelRevertsPrice.describe("Ported groups", () => {
 });
 
 const priceKeepsName = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [buildGroup({ name: "Exit Fixture", price: 100, currency: "UAH" })],
   }),
@@ -165,9 +159,7 @@ priceKeepsName.describe("Ported groups", () => {
   );
 });
 
-const markupName = configureTest({
-  signedIn: true,
-});
+const markupName = configureTest();
 
 markupName.describe("Ported groups", () => {
   markupName(
@@ -200,7 +192,6 @@ markupName.describe("Ported groups", () => {
 });
 
 const hookSubset = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [buildGroup({ name: "Hooked", price: 10, currency: "UAH" })],
   }),

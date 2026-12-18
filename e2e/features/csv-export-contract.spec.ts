@@ -47,7 +47,6 @@ const awkward = () =>
   });
 
 const exportContract = configureTest({
-  signedIn: true,
   serverState: awkward(),
 });
 
@@ -78,7 +77,7 @@ exportContract.describe("CSV export — content contract", () => {
   );
 });
 
-const bomTest = configureTest({ signedIn: true, serverState: awkward() });
+const bomTest = configureTest({ serverState: awkward() });
 
 bomTest.describe("CSV export — content contract", () => {
   bomTest(
@@ -99,7 +98,7 @@ bomTest.describe("CSV export — content contract", () => {
   );
 });
 
-const templateTest = configureTest({ signedIn: true, serverState: awkward() });
+const templateTest = configureTest({ serverState: awkward() });
 
 templateTest.describe("CSV export — content contract", () => {
   templateTest(

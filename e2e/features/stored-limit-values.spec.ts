@@ -42,9 +42,7 @@ const openWithStored = async (
   await expect(page.getByTestId("group-card-name")).toHaveCount(groups.length);
 };
 
-const signedIn = () => configureTest({ signedIn: true });
-
-const negative = signedIn();
+const negative = configureTest();
 
 negative.describe("A stored price that breaks a limit — scenario-based", () => {
   negative(
@@ -133,7 +131,7 @@ negative.describe("A stored price that breaks a limit — scenario-based", () =>
 });
 
 /** DEF-045: a currency `Intl` cannot format made the page fail to render. */
-const badCurrency = signedIn();
+const badCurrency = configureTest();
 
 badCurrency.describe(
   "A stored currency or date that breaks a limit — scenario-based",

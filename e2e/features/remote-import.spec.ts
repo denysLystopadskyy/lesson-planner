@@ -113,12 +113,8 @@ const SAVED = /^Saved \d\d:\d\d$/;
  * ------------------------------------------------------------------------- */
 
 /** A browser profile with nothing in it, so any planner key is remote mode's. */
-const EMPTY_PROFILE = { cookies: [], origins: [] };
-
 const nonEmpty = configureTest({
-  signedIn: true,
   serverState: accountPlanner(),
-  storageOverride: EMPTY_PROFILE,
 });
 
 nonEmpty.describe("C6 Import in remote mode — scenario-based", () => {
@@ -269,9 +265,7 @@ nonEmpty.describe(
  * ------------------------------------------------------------------------- */
 
 const emptyAccount = configureTest({
-  signedIn: true,
   serverState: null,
-  storageOverride: EMPTY_PROFILE,
 });
 
 emptyAccount.describe("C7 The teacher's cutover path — scenario-based", () => {

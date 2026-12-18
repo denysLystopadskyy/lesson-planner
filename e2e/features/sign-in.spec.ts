@@ -107,7 +107,6 @@ authBroken.describe(
  */
 const signedIn = configureTest({
   serverState: oneGroup(),
-  signedIn: true,
 });
 
 signedIn.describe("Signed in — state transition testing", () => {
@@ -218,9 +217,7 @@ signedIn.describe("Signed in — state transition testing", () => {
  * saved. (A browser that holds a planner is offered the move instead, in
  * `move-local-data.spec.ts`.)
  */
-const emptyAccount = configureTest({
-  signedIn: true,
-});
+const emptyAccount = configureTest();
 
 emptyAccount.describe(
   "Signed in with an empty account — state transition testing",

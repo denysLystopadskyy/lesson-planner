@@ -98,7 +98,7 @@ emptyBrowser.describe("C9 Sign-in screen — state transition testing", () => {
   );
 });
 
-const signedInEmpty = configureTest({ signedIn: true });
+const signedInEmpty = configureTest();
 
 signedInEmpty.describe(
   "C9 Sign out returns to the screen — state transition testing",
@@ -518,7 +518,6 @@ const OLD_COPY: Record<string, string> = {
 };
 
 const oldBrowserSignedIn = configureTest({
-  signedIn: true,
   serverState: { groups: [buildGroup({ name: "Account Group" })] },
   storageOverride: profileWith("http://localhost:4173", OLD_COPY),
 });

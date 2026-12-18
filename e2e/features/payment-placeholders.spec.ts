@@ -40,7 +40,7 @@ const freshPlanner = () =>
     // new user is in. An empty string would be a template she chose.
   });
 
-const shipped = configureTest({ signedIn: true, serverState: freshPlanner() });
+const shipped = configureTest({ serverState: freshPlanner() });
 
 shipped.describe("Payment placeholders — state transition testing", () => {
   shipped("The editor says which ones to fill", async ({ actor }) => {
@@ -89,7 +89,6 @@ shipped.describe("Payment placeholders — state transition testing", () => {
 });
 
 const filledIn = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [
       buildGroup({

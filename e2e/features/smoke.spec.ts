@@ -64,9 +64,7 @@ const REACHABLE_WITH_ONE_GROUP = [
   "Reachability Group",
 ];
 
-const emptyPlanner = configureTest({
-  signedIn: true,
-});
+const emptyPlanner = configureTest();
 
 emptyPlanner("The planner opens on the empty state", async ({ actor }) => {
   // Given a planner with no groups, When the page loads,
@@ -99,7 +97,6 @@ emptyPlanner("A group can be added from the empty state", async ({ actor }) => {
  * screen-reader user is that the controls are simply not there.
  */
 const oneGroup = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [buildGroup({ name: "Reachability Group" })],
   }),

@@ -24,7 +24,6 @@ const confirmSeed = 1717;
 faker.seed(confirmSeed);
 const confirmGroup = buildGroup();
 const confirmResetTest = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [confirmGroup],
   }),
@@ -57,7 +56,6 @@ const cancelSeed = 1818;
 faker.seed(cancelSeed);
 const cancelGroup = buildGroup();
 const cancelResetTest = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [cancelGroup],
   }),
@@ -105,7 +103,6 @@ const templateSeed = 1919;
 faker.seed(templateSeed);
 const seededTemplate = `${faker.lorem.sentence()} {{month}} {{lessons}} {{total}}`;
 const clearTemplateTest = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [buildGroup()],
     template: seededTemplate,

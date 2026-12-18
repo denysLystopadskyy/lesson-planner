@@ -21,12 +21,8 @@ const serverPlanner = () =>
   });
 
 /** A browser profile with nothing in it: a new laptop, or a wiped one. */
-const EMPTY_PROFILE = { cookies: [], origins: [] };
-
 const wipedProfile = configureTest({
-  signedIn: true,
   serverState: serverPlanner(),
-  storageOverride: EMPTY_PROFILE,
 });
 
 wipedProfile.describe(
@@ -51,9 +47,7 @@ wipedProfile.describe(
 );
 
 const slowServer = configureTest({
-  signedIn: true,
   serverState: serverPlanner(),
-  storageOverride: EMPTY_PROFILE,
 });
 
 slowServer.describe(
@@ -125,7 +119,6 @@ slowServer.describe(
 );
 
 const bothSides = configureTest({
-  signedIn: true,
   serverState: plannerState({
     groups: [buildGroup({ name: "From The Account" })],
   }),

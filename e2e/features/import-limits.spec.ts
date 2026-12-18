@@ -58,7 +58,7 @@ const refusedCsv: readonly (readonly [string, string, string])[] = [
 ];
 
 for (const [label, row, message] of refusedCsv) {
-  const csv = configureTest({ signedIn: true, serverState: existing() });
+  const csv = configureTest({ serverState: existing() });
 
   csv.describe("Import limits — equivalence partitioning", () => {
     csv(
@@ -81,7 +81,7 @@ for (const [label, row, message] of refusedCsv) {
   });
 }
 
-const backup = configureTest({ signedIn: true, serverState: existing() });
+const backup = configureTest({ serverState: existing() });
 
 backup.describe("Import limits — equivalence partitioning", () => {
   backup(
@@ -113,7 +113,7 @@ backup.describe("Import limits — equivalence partitioning", () => {
   );
 });
 
-const stored = configureTest({ signedIn: true });
+const stored = configureTest();
 
 stored.describe("Import limits — equivalence partitioning", () => {
   stored(
@@ -149,7 +149,7 @@ stored.describe("Import limits — equivalence partitioning", () => {
  * A CSV file has no default currency of its own: the app takes the first
  * group's. A stored bad code there must not make her own export unloadable.
  */
-const ownExport = configureTest({ signedIn: true });
+const ownExport = configureTest();
 
 ownExport.describe("Import limits — equivalence partitioning", () => {
   ownExport(

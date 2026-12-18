@@ -13,9 +13,7 @@ import { serverGroupNames, tokenOf } from "../ui/support/server-state";
  * the group is being created or edited, so blank is two cases, not one.
  */
 
-const nameOnAdd = configureTest({
-  signedIn: true,
-});
+const nameOnAdd = configureTest();
 
 nameOnAdd.describe("Group name — equivalence partitioning", () => {
   nameOnAdd(
@@ -59,7 +57,6 @@ nameOnAdd.describe("Group name — equivalence partitioning", () => {
 });
 
 const nameOnEdit = configureTest({
-  signedIn: true,
   serverState: plannerState({ groups: [buildGroup({ name: "Original" })] }),
 });
 
@@ -89,7 +86,6 @@ nameOnEdit.describe("Group name — equivalence partitioning", () => {
 });
 
 const duplicateName = configureTest({
-  signedIn: true,
   serverState: plannerState({ groups: [buildGroup({ name: "Same Name" })] }),
 });
 
