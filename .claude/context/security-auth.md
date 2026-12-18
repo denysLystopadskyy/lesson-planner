@@ -104,7 +104,8 @@ this section and a rule below disagree, this section is right.
   the only identity provider. **Superseded on 2026-11-15 (production uses our own
   Google client):** through **Neon's shared OAuth application**. This project
   registers no redirect URI and holds no Google credential.
-- **The client:** `app/src/auth-client.ts` uses `@neondatabase/auth`. It reads
+- **The client:** `app/src/auth-client.ts` uses `@neon/auth` (0.9.0 since batch
+  7.3; before that the same package had the name `@neondatabase/auth`). It reads
   the Neon Auth URL from the build variable `VITE_NEON_AUTH_URL`. That value is
   public, not a secret. Without it, the app renders no account control and works
   exactly as it did before sign-in existed (batch 5.7).
@@ -180,9 +181,11 @@ around it; nothing there is changed.
 - **The client reads the JWT from `getSession()` → `data.session.token`**
   (`getAccessToken` in `app/src/auth-client.ts`). Neon's server sends the JWT
   in a `set-auth-jwt` header, and the installed `@neondatabase/auth`
-  0.5.0-beta puts it into `session.token`. Its own `getJWTToken` reads the
+  0.5.0-beta (`@neon/auth` 0.9.0 since batch 7.3) puts it into `session.token`. Its own `getJWTToken` reads the
   same field.
-- **`token()` is not used.** The package also has Better Auth's JWT plugin
+- **`token()` is not used.** **Updated in batch 7.3:** the reason below is
+  about 0.5.0-beta; in `@neon/auth` 0.9.0 `/token` has its own handler (see
+  "Built in batch 7.3"). The package also has Better Auth's JWT plugin
   (`GET /token`), but its fetch hook files every URL that contains `/token`
   under `getSession` and answers it from the cached session, so `token()` can
   return a session object where a `{token}` was expected. Read in
@@ -199,6 +202,42 @@ around it; nothing there is changed.
   sign-in leaves the page, and leaving would lose the unsaved edit the prompt
   is about. The session cookie is shared, so the next retry in the first tab
   succeeds. The owner confirmed this flow on 2026-11-16.
+
+## Built in batch 7.3 (2026-12-18) — the renamed sign-in package
+
+Batch [7.3](../../docs/plan/p7-03-vite-and-neon-auth.md). It changes two rules
+of the 6.2 section above and keeps the rest.
+
+- **The package is `@neon/auth`, pinned at 0.9.0, in `devDependencies`.** Neon
+  renamed `@neondatabase/auth`. Vite bundles it into the app; no server file
+  imports it. 0.9.0 asks for `better-auth` `~1.7.16`; the lockfile holds
+  1.7.30. This meets the condition of D4 below, and DEF-034 records the result.
+- **Unchanged: the token comes from `getSession()` → `data.session.token`.**
+  The library still copies the `set-auth-jwt` header into that field, still
+  caches the session, and still skips the cache for a request with
+  `X-Force-Fetch`, which it removes before the request leaves.
+- **Changed: `/token` has its own handler in 0.9.0.** It is no longer filed
+  under `getSession` and answered from the cached session, so `token()` really
+  asks `GET /token` (run in a scratch folder on 2026-12-18). The app still does
+  not use `token()`: one request gives the session and the token.
+- **Tests hold this with the real library.** `app/src/auth-client.http.test.ts`
+  runs `auth-client.ts` with the library and stubs only `fetch`. The app's
+  Vitest config inlines the package, because the library keeps its cache in a
+  module variable. Rules in [testing.md](testing.md) §2.9.
+- **A `401` from the auth server makes `getAccessToken` throw** (DEF-041). The
+  6.2 rule "returns `null` only when the answer is no session" is true for the
+  answer Better Auth gives (status 200 and `null`). The branch for status 401
+  in the code is never reached, with the old package and with the new one.
+- **The built script** holds `better-auth` 1.7.30 and `zod` 4.6.7 now (before:
+  1.6.23 and 4.3.6), and the client part of `@better-auth/oauth-provider`. It
+  is 417,678 bytes, down from 592,374 (a local build, read from its source
+  map).
+- **A preview cannot check Google sign-in** (read on 2026-12-18). Production's
+  Neon Auth trusts 12 origins, and no preview URL is among them. The
+  Neon–Vercel integration adds a preview's URLs to the trusted origins of the
+  preview's own Neon branch, but a preview is built with production's
+  `VITE_NEON_AUTH_URL` (DEF-035). So a person checks sign-in on production,
+  after the merge. The step back is in [deployment.md](deployment.md).
 
 ## Decided on 2026-11-15 — the documents API and our own Google client (batch 6.0)
 
@@ -279,7 +318,8 @@ The results, by what they change in this record:
   `zod` 4.3.6 (below the fixed 4.6.6) and the `better-auth` client, but no
   `oauth-proxy`, `device-authorization` or `drizzle` code (read from the source
   map of the Vercel build). Judged low; recorded as DEF-034 and accepted (D4,
-  below).
+  below). **Updated on 2026-12-18 (batch 7.3):** the package is `@neon/auth`
+  0.9.0 now, with `better-auth` 1.7.30 and `zod` 4.6.7.
 - **The owner's answers are in the next section.** Two things were not as the
   owner was told: the integration setting that adds origins was not found, and
   the owner did not look (D3).
@@ -341,7 +381,8 @@ The owner's answers, relayed by the orchestrator session and quoted on page
   the list after this batch is merged and deployed** (owner).
 - **D4 — `@neondatabase/auth` 0.5.0-beta and the advisories in its chain
   (DEF-034): accepted** (owner, 2026-12-08). Re-check when Neon ships a release
-  on `better-auth` 1.7.7 or later.
+  on `better-auth` 1.7.7 or later. **Met on 2026-12-18 (batch 7.3):**
+  `@neon/auth` 0.9.0 is on `better-auth` 1.7.30.
 - **D5 — Dependabot alerts: on** (owner, 2026-12-08). Done the same morning.
   The first read found 34 open alerts on `main`'s lockfile; page 6.6 says which
   this branch fixes. Re-read the count after the merge.
@@ -366,7 +407,8 @@ The owner's answers, relayed by the orchestrator session and quoted on page
   on our origin.** Neon Auth answers on a `*.neon.tech` host with a JWKS URL, so
   it is a token from a third party. Everything below that says "first-party
   cookie" describes the parked design, not the running one.
-  The client SDK is `@neondatabase/auth@0.5.0-beta`. Neon Auth's configuration
+  The client SDK is `@neondatabase/auth@0.5.0-beta` (`@neon/auth` 0.9.0 since
+  batch 7.3). Neon Auth's configuration
   lives in Neon's console, not in `neon.ts`, which accepts only `auth: boolean`
   — so it sits outside code review and outside the test suite, and the batch
   page records what it is set to.
@@ -596,7 +638,7 @@ frame-ancestors 'none'; base-uri 'none'; object-src 'none'`. RP-10 called a
   months to 2026-09-09; three touched the core OAuth path and were fixed
   in-train. Rules: Dependabot security alerts on for the repository (owner);
   ~~`better-auth` kept at the latest patch~~ (no `better-auth` dependency since
-  batch 5.7; `@neondatabase/auth` is a beta and is kept at its latest release); `npm audit` in batches 5.2, 5.4 and
+  batch 5.7; `@neondatabase/auth` is a beta and is kept at its latest release; **from batch 7.3** the package is `@neon/auth`, pinned at an exact version); `npm audit` in batches 5.2, 5.4 and
   6.6 (was 6.5); no Better Auth plugins installed.
 - **Response headers** are set through `vercel.json`: HSTS, `X-Content-Type-
 Options: nosniff`, `Referrer-Policy`, and the Content-Security-Policy that

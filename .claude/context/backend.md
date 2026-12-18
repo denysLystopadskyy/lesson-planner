@@ -87,7 +87,8 @@ Batch [6.5](../../docs/plan/p6-05-recovery-erasure.md).
   Success is `200 {deleted: {documents, versions}}`; an account with nothing to
   delete gets `200` with zeros, so a retry after a lost answer is safe. There is
   no body and no per-key form.
-- **The Neon Auth user.** `@neondatabase/auth` 0.5.0-beta **has a client call**:
+- **The Neon Auth user.** `@neondatabase/auth` 0.5.0-beta (`@neon/auth` 0.9.0
+  since batch 7.3, with the same call) **has a client call**:
   `client.deleteUser()` (Better Auth's `POST /delete-user`, in the installed
   package's types). **Whether Neon's managed auth server accepts it is not known
   and was not tested**: Better Auth refuses it unless the server enables user

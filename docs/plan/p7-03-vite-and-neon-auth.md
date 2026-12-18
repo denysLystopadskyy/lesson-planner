@@ -41,7 +41,7 @@ The issue was checked against the npm registry and GitHub, not trusted.
 | `@neon/auth`                    | 0.9.0 asks for `better-auth` `~1.7.16`  | True. 0.9.0 is `latest`, published 2026-12-15. It also asks for `zod` `^4.5.4`. It has no `@neondatabase/auth-ui` in its chain.                                 |
 | Who publishes `@neon/auth`      | —                                       | The repository is `neondatabase/neon-pkgs`, the same as `@neon/config` and `@neon/env`, which this project already uses.                                        |
 | `@neondatabase/auth`            | —                                       | `latest` is still 0.7.0-beta. npm does not mark it as deprecated.                                                                                               |
-| Open alerts on GitHub           | 18: 3 critical, 2 high, 9 medium, 4 low | True (`gh api …/dependabot/alerts`). 9 are about Vite, 5 about `better-auth` and its adapters, 2 `minimatch`, 2 `@vitest/mocker`, 1 `esbuild`.                  |
+| Open alerts on GitHub           | 18: 3 critical, 2 high, 9 medium, 4 low | True (`gh api …/dependabot/alerts`). 8 are about Vite, 5 about `better-auth` and its adapters, 2 `minimatch`, 2 `@vitest/mocker`, 1 `esbuild`.                  |
 | `npm audit` at `dc688e0`        | —                                       | 22 advisories: 2 critical, 3 high, 15 moderate, 2 low. With `--omit=dev`: 0.                                                                                    |
 
 ### What the two packages do (read in their code, then run)
@@ -67,9 +67,9 @@ Decisions made while writing this page. Each has its reason.
 
 1. **Vite goes to 8.4.4, not to 8.2.6.** Both end the alerts. 8.4 is the line
    that gets releases now (8.4.4 on 2026-12-15). The newest release of the
-   8.2 line is 8.2.6, of 2026-11-09. If a suite
-   or a pixel test fails on 8.4.4, the batch falls back to 8.2.6 and this
-   ruling is rewritten.
+   8.2 line is 8.2.6, of 2026-11-09. The fallback
+   to 8.2.6 was not needed: both suites pass on 8.4.4 and no pixel baseline
+   changed.
 2. **`@neon/auth` is pinned at 0.9.0 and stays in `devDependencies`**, where
    `@neondatabase/auth` is. Vite bundles it into the app; no server code
    imports it.
@@ -138,20 +138,20 @@ types that fit: `signIn.social`, `getSession`, `signOut`, `deleteUser` and
 
 ## Tasks
 
-- [ ] Write this page and commit it. Give 7.3 its own row on the plan hub.
-- [ ] Update Vite to 8.4.4 (`package.json`, `package-lock.json`). Run every
+- [x] Write this page and commit it. Give 7.3 its own row on the plan hub.
+- [x] Update Vite to 8.4.4 (`package.json`, `package-lock.json`). Run every
       check and both suites. Commit.
-- [ ] Write `app/src/auth-client.http.test.ts` for C1 to C5, and inline the
+- [x] Write `app/src/auth-client.http.test.ts` for C1 to C5, and inline the
       package in the Vitest config. The tests pass on 0.5.0-beta.
-- [ ] Seed the faults of the table below, one at a time. Record which tests
+- [x] Seed the faults of the table below, one at a time. Record which tests
       fail. Commit as `Test: …`.
-- [ ] Swap the package: `package.json`, `package-lock.json`, the two imports in
+- [x] Swap the package: `package.json`, `package-lock.json`, the two imports in
       `auth-client.ts`, the two mock targets in `auth-client.test.ts`, the
       inline name in the Vitest config. The tests of C1 to C5 stay as they are.
       Commit as `Refactor: …`.
-- [ ] Run every check and both suites. Read `npm audit`, `npm audit signatures`
+- [x] Run every check and both suites. Read `npm audit`, `npm audit signatures`
       and the built bundle.
-- [ ] Update the records: DEF-034, DEF-041, `security-auth.md`, `backend.md`,
+- [x] Update the records: DEF-034, DEF-041, `security-auth.md`, `backend.md`,
       the comments that name the old package.
 - [ ] Open the pull request with "Part of #114". Read CI on the final head.
 
@@ -163,12 +163,13 @@ The swap is a refactor: one library is replaced by its renamed successor, and
 the behaviour of `auth-client.ts` stays the same. No test can fail first for a
 true reason. So the tests for today's behaviour were written before the swap
 and proven by fault seeding ([testing.md §1.5](../../.claude/context/testing.md#15-how-we-develop-tdd-and-bdd)).
+The table has no Red row on purpose.
 
-| Step     | Commit | Command | Result |
-| -------- | ------ | ------- | ------ |
-| Vite     |        |         |        |
-| Test     |        |         |        |
-| Refactor |        |         |        |
+| Step     | Commit    | Command                                           | Result                                                                                         |
+| -------- | --------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Vite     | `3fefb51` | `npm run test:unit` and `npm run test:e2e`        | 920 unit tests pass; 305 end-to-end tests pass and 4 are skipped, as before                    |
+| Test     | `c42b23a` | `npx vitest run app/src/auth-client.http.test.ts` | 16 new tests pass on `@neondatabase/auth` 0.5.0-beta; each fails for a seeded fault (below)    |
+| Refactor | `af545ef` | `npx vitest run app/src/auth-client.http.test.ts` | the same 16 tests pass on `@neon/auth` 0.9.0; the test file did not change between the commits |
 
 ## Acceptance criteria
 
@@ -202,12 +203,26 @@ the first, the third and the fourth with a stubbed session.
 
 ## Anomalies
 
-- **DEF-041 (new).** A `401` from the auth server makes `getAccessToken` throw.
-  Its comment and security-auth.md say that it returns `null` when "nobody is
-  signed in", and the code has a branch for status 401. The library throws on
-  every answer that is not 2xx, so the branch is never reached. Both packages
-  do the same. Better Auth answers "no session" with status 200 and `null`, so
-  the `401` case may never happen on production; that was not checked.
+- **DEF-041 (new, open).** A `401` from the auth server makes `getAccessToken`
+  throw. Its comment and security-auth.md say that it returns `null` when
+  "nobody is signed in", and the code has a branch for status 401. The library
+  throws on every answer that is not 2xx, so the branch is never reached. Both
+  packages do the same. Better Auth answers "no session" with status 200 and
+  `null`, so the `401` case may never happen on production; that was not
+  checked. The test for it asserts today's behaviour and names the DEF.
+- **The mocked tests describe an answer the real library does not give.**
+  `auth-client.test.ts` (C6) lets the client _return_ `{ error }` for a refused
+  sign-out. With the real library, old and new, a refused sign-out _throws_.
+  `signOut` rejects in both cases, so no user sees a difference. The mocked
+  partition stays as a guard for the wrapper's own check. No DEF row: nothing
+  behaves wrongly.
+- **`npm run format:check` fails in this worktree only.** It names 9 files
+  under `.superpowers/sdd/p8-01-week-schedule/`, left by an earlier session.
+  Git ignores them and CI never sees them; every tracked file passes. They
+  were not touched. A follow-up could add the folder to `.prettierignore`.
+- **Production's list of trusted origins has grown again**, from 3 to 12
+  (read on 2026-12-18). DEF-033 said it might. It is a line for issue #105,
+  not a change in this batch.
 
 ## Confirmation and regression testing
 
@@ -233,36 +248,109 @@ the first, the third and the fourth with a stubbed session.
 
 ## Fault seeding
 
-Each fault is put into `app/src/auth-client.ts` on 0.5.0-beta, the suite of
-`auth-client.http.test.ts` is run, and the fault is taken out again.
+Done on 2026-12-18, on `@neondatabase/auth` 0.5.0-beta, before the swap. Each
+fault was put in, `npx vitest run app/src/auth-client.http.test.ts` was run,
+and the fault was taken out again. F1 to F6 and F9 are faults in
+`app/src/auth-client.ts`. F7 is a fault in the Vitest config. F8 is a fault in
+the library's own file in `node_modules`, restored afterwards (same SHA-256).
 
-| Defect put in on purpose                                                   | Result |
-| -------------------------------------------------------------------------- | ------ |
-| F1: `getAccessToken` returns `session.id` instead of `session.token`       |        |
-| F2: `fresh` is ignored: `getSession()` is always called without the header |        |
-| F3: `getAccessToken` catches every error and returns `null`                |        |
-| F4: `getAccessToken` reads `client.token()` instead of `getSession()`      |        |
-| F5: `signOut` does not call the client                                     |        |
-| F6: `signOut` catches the client's error and resolves                      |        |
-| F7: the Vitest config does not inline the package                          |        |
+| Defect put in on purpose                                                   | Result                                                                                                              |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| F1: `getAccessToken` returns `session.id` instead of `session.token`       | 5 of 16 fail: both token partitions of C1; "cached, a read", "empty, a fresh read" and "cached, a fresh read" of C3 |
+| F2: `fresh` is ignored: `getSession()` is always called without the header | 2 fail: "asks only GET …/get-session" (C2, one request instead of two) and "cached, a fresh read" (C3)              |
+| F3: `getAccessToken` catches every error and returns `null`                | 3 fail: all of C4 (status 500, status 401, no answer)                                                               |
+| F4: `getAccessToken` reads `client.token()` instead of `getSession()`      | 9 fail: all of C1; "never a path that contains /token" (C2); 5 of the 6 transitions of C3                           |
+| F5: `signOut` does not call the client                                     | 4 fail: both of C5; both sign-out transitions of C3                                                                 |
+| F6: `signOut` catches the client's error and resolves                      | 1 fails: "rejects … when the answer is status 500" (C5)                                                             |
+| F7: the Vitest config does not inline the package                          | 10 fail: a token cached in one test is returned in the next                                                         |
+| F8: the library does not remove the `X-Force-Fetch` header                 | 1 fails: "removes the X-Force-Fetch header before the request leaves" (C2)                                          |
+| F9: every read is a fresh read                                             | 4 fail: "empty, a read", "cached, a read", "empty, a fresh read" and "cached, a fresh read" (C3)                    |
+
+**Every one of the 16 tests fails for at least one fault.** F1 to F6, F8 and
+F9 together cover all 16; F7 is extra.
+
+**After the swap,** F7 and F8 were seeded again, on `@neon/auth` 0.9.0. The
+results are the same: 10 fail without the inline setting, and the header test
+fails when the new library's own code no longer removes the header. So the
+tests run the new library's code, not a leftover of the old one.
 
 ## Results
 
-**Before the change, at `dc688e0`, on macOS, 2026-12-18:**
+Measured on macOS on 2026-12-18. CI results are added when the pull request
+has run.
 
-- `npm run test:unit`: 920 tests in 30 files passed.
-- `npm run test:e2e`: 309 tests in 46 files; 305 passed, 4 skipped, exit 0.
-- `npm audit`: 22 advisories (2 critical, 3 high, 15 moderate, 2 low).
-- GitHub: 18 open alerts (3 critical, 2 high, 9 medium, 4 low).
+| What                               | Before, at `dc688e0`                       | After Vite, at `3fefb51`                   | After the swap, at `af545ef` |
+| ---------------------------------- | ------------------------------------------ | ------------------------------------------ | ---------------------------- |
+| Vite                               | 8.2.2                                      | 8.4.4                                      | 8.4.4                        |
+| Sign-in package                    | `@neondatabase/auth` 0.5.0-beta            | the same                                   | `@neon/auth` 0.9.0           |
+| `better-auth` in the lockfile      | 1.6.23 (and 1.7.30 in a nested chain)      | the same                                   | 1.7.30                       |
+| `zod` in the built script          | 4.3.6                                      | 4.3.6                                      | 4.6.7                        |
+| `npm run test:unit`                | 920 tests in 30 files pass                 | 920 pass                                   | 936 tests in 31 files pass   |
+| `npm run test:e2e`                 | 305 pass, 4 skipped, exit 0                | 305 pass, 4 skipped                        | 305 pass, 4 skipped          |
+| `npm audit`                        | 22: 2 critical, 3 high, 15 moderate, 2 low | 21: 1 critical, 3 high, 15 moderate, 2 low | 15: all moderate             |
+| `npm audit --omit=dev`             | 0                                          | not read                                   | 0                            |
+| Packages in `package-lock.json`    | 609                                        | 611                                        | 409                          |
+| Built script (`index-*.js`), bytes | 592,374 (gzip 163.06 kB)                   | 588,887 (gzip 162.15 kB)                   | 417,678 (gzip 128.80 kB)     |
+| Built style sheet, bytes           | 10,428                                     | 10,428                                     | 10,428                       |
 
-**After the change:** filled in when each step is done.
+- **The list of end-to-end tests is the same** before and after: 309 tests in
+  46 files (`npx playwright test --list`, compared line by line).
+- **No pixel baseline changed.** The pixel checks of `visual-layout.spec.ts`
+  pass against the committed macOS pictures, and `git status` shows no changed
+  picture. The Linux pictures are checked by CI.
+- **DEF-040 did not show** in the local runs of the suite (the count of runs
+  is in the pull request).
+- **The 15 advisories that stay** are all moderate and all in development
+  tools: `typescript-eslint` and its parts (with `minimatch`), `eslint`,
+  `vitest` with `@vitest/mocker`, `drizzle-kit` with `esbuild`, and `semver`.
+  None is in the app or in the API.
+- **`npm audit signatures`:** 298 packages have verified registry signatures
+  and 97 have verified attestations. It reports no package with a bad
+  signature.
+- **`npm ci` from the new lockfile works**, and `npm ls` exits 0. At `dc688e0`
+  `npm ls` printed "invalid" for packages in the old user-interface chain;
+  that chain is gone.
+- **What the built script holds now** (read from the source map of a local
+  build): `@neon/auth` 0.9.0, `better-auth` 1.7.30, `@better-auth/core` 1.7.30,
+  the client part of `@better-auth/oauth-provider` 1.7.30, `better-call`
+  1.4.9, `@better-fetch/fetch` 1.3.3, `zod` 4.6.7, `nanostores` 1.5.5,
+  `@supabase/auth-js` 2.79.0, `defu`, `tslib`, and React. Before, it held
+  `better-auth` 1.6.23 and `zod` 4.3.6.
+- **Files where an import changed:** `app/src/auth-client.ts` (two imports)
+  and `app/src/auth-client.test.ts` (two mock targets). No other file imports
+  the package.
+- **GitHub's alert count is not read yet.** GitHub reads the lockfile of
+  `main`. Expected after the merge: 18 − 8 (Vite) − 5 (`better-auth` and its
+  adapters) = 5 open alerts: 2 `minimatch`, 2 `@vitest/mocker`, 1 `esbuild`.
+  This is a prediction, not a measurement.
+
+### Can sign-in be checked on the preview before the merge?
+
+**No, not without a change in Neon or Vercel.** Read on 2026-12-18:
+
+- The preview is built with the same `VITE_NEON_AUTH_URL` as production, so
+  its sign-in goes to production's Neon Auth. This is the record of DEF-035
+  (2026-12-08).
+- Production's Neon Auth trusts 12 origins: the 3 stable ones and 9 URLs of
+  earlier deployments. No preview URL of this pull request is among them.
+- The Neon–Vercel integration adds a preview's URLs to the trusted origins of
+  the preview's **own** Neon branch. The branch of another open pull request
+  shows this: it has the same 12 and its own two URLs. The preview app does
+  not use that branch's auth.
+- `allow_localhost` is off on production (record of 2026-12-08, not read
+  again), so a local build cannot sign in either.
+
+A check on the preview would need a write that only the owner can allow: the
+preview's origin added to production's trusted origins, and removed again
+afterwards. This batch makes no such write.
 
 **Owed after the merge:**
 
-- A person signs in with Google on production and checks C7 (owner).
-- GitHub reads the alerts again only from `main`. The count after the merge
-  goes to issue #105 and to DEF-034.
-- The Neon branch of this pull request's preview is deleted, with the owner's
+- A person signs in with Google on production and checks C7 (owner). Do it
+  before the next pull request merges (see "Merge order").
+- The alert count after the merge goes to issue #105 and to DEF-034.
+- The Neon branch of this pull request's preview,
+  `preview/claude/p7-03-vite-neon-auth-c9fb9f`, is deleted with the owner's
   yes ([deployment.md](../../.claude/context/deployment.md)).
 
 ## Merge order and dependencies
