@@ -13,10 +13,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const signOutAnswer = vi.fn();
 
-vi.mock("@neondatabase/auth", () => ({
+vi.mock("@neon/auth", () => ({
   createAuthClient: () => ({ signOut: signOutAnswer }),
 }));
-vi.mock("@neondatabase/auth/react/adapters", () => ({
+vi.mock("@neon/auth/react/adapters", () => ({
   BetterAuthReactAdapter: () => ({}),
 }));
 

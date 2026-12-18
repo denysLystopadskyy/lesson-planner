@@ -42,6 +42,6 @@ export default defineConfig({
     // Inlined, the package is part of the module graph that Vitest resets, and
     // every test of `auth-client.http.test.ts` starts with an empty cache
     // (batch 7.3; without this line 10 of its 16 tests fail).
-    server: { deps: { inline: ["@neondatabase/auth"] } },
+    server: { deps: { inline: ["@neon/auth"] } },
   },
 });
