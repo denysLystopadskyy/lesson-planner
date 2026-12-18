@@ -341,15 +341,15 @@ half of the second (C8).
   6.6), from `ef98buntq` (#97, 2026-12-08 09:38 UTC) to `odgsb3zej` (#142,
   commit `d8c19e2`, 2026-12-18 09:51 UTC). The deployment before them,
   `a540uf7n1` (#96, 2026-12-07), is not in the list. An earlier read on the
-  same day gave 12: it was made before #142 merged. The merge of this pull
-  request will make it 14. No URL of this pull request is in production's
-  list. DEF-033 said the list might grow. It is a line for issue #105, not a
+  same day gave 12: it was made before #142 merged. By this rule the merge of
+  this pull request makes it 14 (expected, not read). No URL of this pull
+  request is in production's list. DEF-033 said the list might grow. It is a line for issue #105, not a
   change in this batch.
-- **With an empty browser, a session request that fails opens an empty
-  planner.** Found while answering a question of the planning session. It is
-  rule R1 of `startMode`, not a change of this batch, and it is a follow-up
-  for the owner. See "What the teacher sees if the new client cannot read her
-  session".
+- **A session request that fails opens the local planner, and in an empty
+  browser that is an empty planner.** Found while answering a question of the
+  planning session. It is rule R1 of `startMode`, not a change of this batch,
+  and it is a follow-up for the owner. See "What the teacher sees if the new
+  client cannot read her session".
 
 ## Confirmation and regression testing
 
@@ -556,8 +556,17 @@ Measured on macOS on 2026-12-18. The CI results are below the table.
 confirmed by a read today: the shared `VITE_NEON_AUTH_URL` (above), and the
 copied webhook. The Neon Auth of this pull request's branch has production's
 webhook URL, and the webhook is on. The statements about `NEON_AUTH_BASE_URL`
-and `ALLOWED_EMAILS` were not read. Nothing in DEF-035 or in issue #102 was
-found false. One note for the fix: Neon's page for the
+and `ALLOWED_EMAILS` were not read. Nothing in DEF-035 was found false.
+
+One sentence of issue #102 does not match the branch list of today. It says
+that each preview Neon branch is deleted after its pull request merges. The
+list holds three preview branches with no open pull request:
+`p4-03-teacher-steps` (#87, merged 2026-10-17), `p6-06-security-closeout`
+(#97, merged 2026-12-08) and `practical-dijkstra-jq0hmt` (no pull request
+found). All three were made before 2026-12-09, the day she moved. Their rows
+were not read. Deleting them needs the owner's yes.
+
+One note for the fix: Neon's page for the
 [Vercel-managed integration](https://neon.com/docs/guides/vercel-managed-integration)
 (updated 2026-12-17) says that it gives each preview its own
 `NEON_AUTH_BASE_URL` and `VITE_NEON_AUTH_URL`. This project uses the
@@ -576,29 +585,48 @@ afterwards. This batch makes no such write.
 
 ### What the teacher sees if the new client cannot read her session
 
-The planning session asked this on 2026-12-18. Her browser holds no planner
-data, because her planner is in her account. `startMode`
-(`app/src/start-mode.ts`) then decides by the answer to the session request:
+The planning session asked this on 2026-12-18. `startMode`
+(`app/src/start-mode.ts`) decides by the answer to the session request and by
+what her browser holds:
 
-| The session request               | Rule | What she sees                                                                                          |
-| --------------------------------- | ---- | ------------------------------------------------------------------------------------------------------ |
-| answers 200 and `null` ("nobody") | R5   | The sign-in screen.                                                                                    |
-| fails: a 500, a 401, or no answer | R1   | An empty planner: "No groups yet" and "+ Add Group". No account button, no sign-in button, no message. |
+| The session request               | Her browser holds no planner data                                       | Her browser holds a copy                                                    |
+| --------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| answers 200 and `null` ("nobody") | R5: the sign-in screen.                                                 | R4: that copy, as a local planner. The header offers "Sign in with Google". |
+| fails: a 500, a 401, or no answer | R1: an empty planner, with "No groups yet" and "+ Add Group". No alert. | R1: that copy, as a local planner.                                          |
 
-- **Evidence:** a probe on the local build of `5066e60` (`@neon/auth` 0.9.0),
-  with an empty browser and the session request stubbed in these four ways.
-  The probe ran once and is not committed. The old package was not probed.
-- **Her account is not touched** in either case. In the second case, what she
-  adds is saved in this browser only. At her next sign-in the move dialog
-  asks her what to do with it.
+**The sign of the second row, in both columns:** the planner is open, and the
+header has no account button and no "Sign in with Google" button.
+
+- **Evidence for the first column:** a probe on the local build of `5066e60`
+  (`@neon/auth` 0.9.0), with an empty browser and the session request stubbed
+  in these four ways. It counted the sign-in screen, "No groups yet", the
+  "+ Add Group" button, the two header buttons, the loading line and elements
+  with the role `alert`. The probe ran once and is not committed. The old
+  package was not probed.
+- **Evidence for the second column:** `sign-in.spec.ts`, "When sign-in cannot
+  work — the app does not offer it" (a 500, in a browser that holds a group),
+  and "Signed out — the planner is what it always was".
+- **Which column is hers on production is not read.** The move removes the
+  browser's copy, and remote mode keeps no planner key in `localStorage`. But
+  "Not now" and a clean-up that fails leave a copy, and the check on
+  production ("no planner key in `localStorage`") is still open in issue
+  #105.
+- **Read in the code, not run:** her account is not touched in any of the
+  four cells, because local mode sends nothing to the documents API. What she
+  adds in the second row is saved in this browser only. At her next sign-in
+  the move dialog asks her what to do with it (`decideStart`).
 - **This is rule R1, not a change of this batch.** `start-mode.test.ts` pins
-  R1 for every state of the browser. `sign-in.spec.ts` shows it in a browser
-  that holds a group. No spec shows it in an empty browser. Since 2026-12-09
-  her browser is empty, so R1 now shows her an empty planner. Whether that is
-  still the right answer is a question for the owner. It is a follow-up: this
-  batch adds no DEF row and no test for it.
-- **For the check after the merge:** an empty planner with no account button
-  on production is a reason to roll back, like a sign-in that fails.
+  R1 for every state of the browser. No spec shows it in an empty browser.
+  The record of 2026-11-15
+  ([state-management.md](../../.claude/context/state-management.md)) names
+  only "no auth URL" for this rule. The code also counts an auth server that
+  cannot answer (`useSession` in `auth-client.ts`, a rule of batch 5.3b). Both
+  are older than her move on 2026-12-09. Whether the local planner is still
+  the right answer now that her planner is in her account is a question for
+  the owner. It is a follow-up: this batch adds no DEF row and no test for it.
+- **For the check after the merge:** a planner on production with no account
+  button and no "Sign in with Google" button in the header is a reason to
+  roll back, like a sign-in that fails.
 
 **If `getAccessToken` throws while she is signed in** (read in the code, not
 run):
@@ -627,9 +655,10 @@ Depends on nothing. Batch 7.4 waits for it, because both change
 `package.json`. Batch 7.5 needs it.
 
 Deployable: yes. The app is built with the new Vite and has the new sign-in
-client. If sign-in fails on production, or the planner opens empty with no
-account button, the rollback is Vercel's Instant
-Rollback to the deployment before this merge, and then `git revert` of the
+client. If sign-in fails on production, or the planner opens with no account
+button and no "Sign in with Google" button in the header, the rollback is
+Vercel's Instant Rollback to the deployment before this merge, and then
+`git revert` of the
 merge commit. Instant Rollback on the Hobby plan reaches only the deployment
 just before the current one. So the owner checks sign-in before the next pull
 request merges.

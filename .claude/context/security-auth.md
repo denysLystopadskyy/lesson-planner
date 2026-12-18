@@ -276,12 +276,17 @@ of the 6.2 section above and keeps the rest.
   statement of DEF-035 that a read confirms. `allow_localhost` is off on
   production and on that branch. The server-side variables
   (`NEON_AUTH_BASE_URL`, `ALLOWED_EMAILS`) were not read.
-- **With an empty browser, a session request that fails opens an empty
-  planner, not the sign-in screen** (rule R1 of `startMode`; probed once on
-  the local build on 2026-12-18 with a 500, a 401 and no answer). Only an
-  answer of 200 and `null` opens the sign-in screen. Her account is not
-  touched. Her browser has been empty since she moved on 2026-12-09, so
-  whether R1 is still right is `TBD` (owner; raised 2026-12-18 in batch 7.3;
+- **A session request that fails opens the local planner, whatever the
+  browser holds** (rule R1 of `startMode`). In an empty browser that is an
+  empty planner, not the sign-in screen (probed once on the local build on
+  2026-12-18 with a 500, a 401 and no answer). Only an answer of 200 and
+  `null` opens the sign-in screen. The sign is a planner whose header has no
+  account button and no sign-in button. Whether her browser on production is
+  empty is not read (issue #105 holds that check). The record of 2026-11-15 in
+  [state-management.md](state-management.md) names only "no auth URL" for R1;
+  the code also counts a server that cannot answer (batch 5.3b). Both are
+  older than her move. Whether R1 is still right now that her planner is in
+  her account is `TBD` (owner; raised 2026-12-18 in batch 7.3;
   no DEF row yet). The batch page has the details.
 
 ## Decided on 2026-11-15 — the documents API and our own Google client (batch 6.0)
