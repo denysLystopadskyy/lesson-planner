@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCurrency, SUPPORTED_CURRENCIES } from "./format";
+import { formatCurrency, showCurrency, SUPPORTED_CURRENCIES } from "./format";
 
 /**
  * ISTQB technique: equivalence partitioning over the amount, with boundary
@@ -173,15 +173,20 @@ describe("The currency argument — equivalence partitioning", () => {
 });
 
 /**
- * DEF-045. A stored currency that `Intl` cannot format crashed the page. A
- * stored value must never block her, so it is shown as text.
+ * DEF-045. A stored currency that `Intl` cannot format took the page down. A
+ * stored value must never block her, so the screen shows it as text. The
+ * payment message still uses `formatCurrency`, which refuses such a code.
  */
-describe("Currency code — equivalence partitioning", () => {
+describe("Currency code on screen — equivalence partitioning", () => {
+  it("formats a valid code exactly as `formatCurrency` does", () => {
+    expect(showCurrency(250, "UAH")).toBe(formatCurrency(250, "UAH"));
+  });
+
   it.each(["zł", "US", ""])("does not throw for %j", (code) => {
-    expect(() => formatCurrency(250, code)).not.toThrow();
+    expect(() => showCurrency(250, code)).not.toThrow();
   });
 
   it("shows a bad code as text beside the amount", () => {
-    expect(formatCurrency(250, "zł")).toBe("zł\u00a0250.00");
+    expect(showCurrency(250, "zł")).toBe("zł\u00a0250.00");
   });
 });

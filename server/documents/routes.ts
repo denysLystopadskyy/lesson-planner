@@ -36,6 +36,9 @@ import { isRecord, validateDocument } from "./validate.ts";
  *   same transaction as the write.
  * - **A write names the version it replaces** (`baseUpdatedAt`). A stale base
  *   is a 409 with the server copy; a person chooses, nothing is merged.
+ * - **A write adds no value that breaks a limit** (batch 8.2): 400 with the
+ *   group and the value, and nothing is written. A value already stored is
+ *   kept as sent (`store.ts`).
  *
  * The queries are drizzle `sql` templates and do not import `db/schema.ts`.
  * They were written that way while the deployed entry could import published
@@ -151,9 +154,9 @@ documentRoutes.put("/documents/:key", async (c) => {
     save.body,
     save.base,
   );
-  return outcome.saved
-    ? c.json({ updatedAt: outcome.updatedAt })
-    : c.json({ document: outcome.document }, 409);
+  if (outcome.saved) return c.json({ updatedAt: outcome.updatedAt });
+  if ("refused" in outcome) return c.json({ error: outcome.refused }, 400);
+  return c.json({ document: outcome.document }, 409);
 });
 
 /**

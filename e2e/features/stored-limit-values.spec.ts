@@ -159,6 +159,38 @@ badCurrency.describe(
     );
 
     badCurrency(
+      "Copying a message with a bad currency says why, and writes none",
+      async ({ actor, page, request, sessionToken }) => {
+        const token = tokenOf(sessionToken);
+        await openWithStored(
+          page,
+          request,
+          token,
+          stored({
+            currency: "zł",
+            dates: ["2026-06-01"],
+            monthlyOverrides: {
+              "2026-06": { price: 100, dates: ["2026-06-01"] },
+            },
+          }),
+        );
+        const asked: string[] = [];
+        page.on("dialog", (dialog) => {
+          asked.push(dialog.message());
+          void dialog.accept();
+        });
+
+        await actor.attemptsTo(openGroupCard("Kunze"));
+        await page.getByTestId("copy-payment-message").first().click();
+
+        await expect
+          .poll(() => asked[0])
+          .toContain('“Kunze”: the currency "zł" is not allowed.');
+        await expect(page.locator("#reviewModal")).toBeHidden();
+      },
+    );
+
+    badCurrency(
       "A date stored twice does not block a change to another group",
       async ({ actor, page, request, sessionToken }) => {
         const { groupModal } = actor.abilityTo(BrowseTheWeb);

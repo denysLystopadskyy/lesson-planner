@@ -12,3 +12,17 @@ export const formatCurrency = (amount: number, currency: string): string =>
   );
 
 export const SUPPORTED_CURRENCIES = ["UAH", "PLN"] as const;
+
+/**
+ * `formatCurrency` for the screen (DEF-045). A stored code that `Intl` refuses
+ * is shown as text, so the page still opens. The payment message keeps
+ * `formatCurrency`, which refuses to write a message with such a code.
+ */
+export const showCurrency = (amount: number, currency: string): string => {
+  try {
+    return formatCurrency(amount, currency);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    return `${currency}\u00a0${amount.toFixed(2)}`;
+  }
+};

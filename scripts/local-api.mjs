@@ -20,6 +20,7 @@ import {
   createLocalSignInRoutes,
   mintThrough,
 } from "./local-sign-in.mjs";
+import { createTestSeedRoutes } from "./test-seed.mjs";
 import { createTestTokenRoutes } from "./test-tokens.mjs";
 
 /**
@@ -52,8 +53,9 @@ export const prepareLocalEnv = (port, env = process.env) => {
 export const createLocalApi = async (port) => {
   prepareLocalEnv(port);
 
-  if (!process.env.DATABASE_URL) {
-    setDb(await createPgliteDb());
+  const pglite = process.env.DATABASE_URL ? null : await createPgliteDb();
+  if (pglite !== null) {
+    setDb(pglite);
     console.log(
       "No DATABASE_URL: the API is using an in-process PGlite database.",
     );
@@ -65,6 +67,9 @@ export const createLocalApi = async (port) => {
   const tokens = createTestTokenRoutes();
   app.route("/", tokens);
   app.route("/", createLocalSignInRoutes({ mint: mintThrough(tokens) }));
+  // A stored value the API would refuse, for the specs of batch 8.2. Only with
+  // the in-memory database.
+  if (pglite !== null) app.route("/", createTestSeedRoutes(pglite));
   // `api` carries its own `/api` base path.
   app.route("/", api);
   return app;

@@ -93,3 +93,9 @@
   display: flex;
   justify-content: flex-start;
 }
+
+/* Why a value was refused (batch 8.2). The text colour of `.danger`. */
+.refusal {
+  margin: 0.5rem 0;
+  color: var(--danger);
+}

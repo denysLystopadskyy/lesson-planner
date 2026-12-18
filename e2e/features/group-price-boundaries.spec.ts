@@ -15,68 +15,83 @@ import {
  * pinned -5 and 999999999, which the app accepted until this batch.
  */
 
-type PriceCase = {
-  readonly typed: string;
-  /** The stored price, or null when the form refuses the text. */
-  readonly stored: number | null;
-};
-
-const CASES: readonly PriceCase[] = [
-  { typed: "-0.01", stored: null },
-  { typed: "0", stored: 0 },
-  { typed: "0.01", stored: 0.01 },
-  { typed: "999999.99", stored: 999999.99 },
-  { typed: "1000000", stored: 1000000 },
-  { typed: "1000000.01", stored: null },
-  { typed: "19.99", stored: 19.99 },
-  { typed: "19.999", stored: null },
-  // An empty field is 0, as it was before the limits (ruling 6).
-  { typed: "", stored: 0 },
-];
-
 const signedInEmpty = () =>
   configureTest({
     plannerState: plannerState({ groups: [] }),
     signedIn: true,
   });
 
-for (const priceCase of CASES) {
+/** Typed text, and the value the account holds afterwards. */
+const ACCEPTED: readonly (readonly [string, number])[] = [
+  ["0", 0],
+  ["0.01", 0.01],
+  ["999999.99", 999999.99],
+  ["1000000", 1000000],
+  ["19.99", 19.99],
+  // An empty field is 0, as it was before the limits (ruling 6).
+  ["", 0],
+];
+
+const REFUSED: readonly string[] = ["-0.01", "1000000.01", "19.999"];
+
+for (const [typed, stored] of ACCEPTED) {
   const priceTest = signedInEmpty();
 
   priceTest.describe("Default price — 3-value boundary value analysis", () => {
     priceTest(
-      `A price of "${priceCase.typed}" is ${priceCase.stored === null ? "refused" : `stored as ${String(priceCase.stored)}`}`,
+      `A price of "${typed}" is stored as ${String(stored)}`,
       async ({ actor, request, sessionToken }) => {
         const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
         // Brackets, because the app trims a name and the text may be empty.
-        const name = `Price [${priceCase.typed}]`;
+        const name = `Price [${typed}]`;
 
         // Given an empty planner
         // When a group is saved with this price
         await planner.openAddGroupModal();
         await groupModal.groupNameInput.fill(name);
-        await groupModal.groupPriceInput.fill(priceCase.typed);
+        await groupModal.groupPriceInput.fill(typed);
         await groupModal.saveButton.click();
-
-        if (priceCase.stored === null) {
-          // Then the form stays open and names the group and the value
-          await expect(groupModal.priceError).toContainText(`“${name}”`);
-          await expect(groupModal.priceError).toContainText(priceCase.typed);
-          await expect(groupModal.saveButton).toBeVisible();
-          expect(
-            await serverGroupNames(request, tokenOf(sessionToken)),
-          ).toEqual([]);
-          return;
-        }
 
         // Then the value the account holds is exactly this (saved after the
         // debounce, so the spec waits for the server and not for a clock).
         await expect
           .poll(() => serverPriceOf(request, tokenOf(sessionToken), name))
-          .toBe(priceCase.stored);
+          .toBe(stored);
       },
     );
   });
+}
+
+for (const typed of REFUSED) {
+  const refusedTest = signedInEmpty();
+
+  refusedTest.describe(
+    "Default price — 3-value boundary value analysis",
+    () => {
+      refusedTest(
+        `A price of "${typed}" is refused`,
+        async ({ actor, request, sessionToken }) => {
+          const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+          const name = `Price [${typed}]`;
+
+          // Given an empty planner
+          // When a group is saved with this price
+          await planner.openAddGroupModal();
+          await groupModal.groupNameInput.fill(name);
+          await groupModal.groupPriceInput.fill(typed);
+          await groupModal.saveButton.click();
+
+          // Then the form stays open and names the group and the value
+          await expect(groupModal.priceError).toContainText(`“${name}”`);
+          await expect(groupModal.priceError).toContainText(typed);
+          await expect(groupModal.saveButton).toBeVisible();
+          expect(
+            await serverGroupNames(request, tokenOf(sessionToken)),
+          ).toEqual([]);
+        },
+      );
+    },
+  );
 }
 
 /**

@@ -104,8 +104,7 @@ describe("C3 currencies and repeated dates — equivalence partitioning", () => 
   });
 
   it("an absent currency is no break", () => {
-    const { currency: _, ...without } = group();
-    expect(groupLimitBreaks([without])).toEqual([]);
+    expect(groupLimitBreaks([group({ currency: undefined })])).toEqual([]);
   });
 
   it("no repeated date is no break", () => {

@@ -1,4 +1,4 @@
-import { formatCurrency } from "./format";
+import { showCurrency } from "./format";
 import { ClipboardIcon } from "./icons";
 import styles from "./MonthlyOverrides.module.css";
 import { monthLabel, monthsToRender, priceForMonth } from "./schedule";
@@ -66,10 +66,10 @@ export const MonthlyOverrides = ({
           </div>
           <div className={styles.priceStack}>
             <div className={styles.total} data-testid="month-total">
-              Total: {formatCurrency(lessons * price, currency)}
+              Total: {showCurrency(lessons * price, currency)}
             </div>
             <div className={styles.perLesson} data-testid="price-per-lesson">
-              Per lesson: {formatCurrency(price, currency)}
+              Per lesson: {showCurrency(price, currency)}
             </div>
           </div>
           <div>

@@ -133,8 +133,8 @@ describe("documents queries are scoped to the caller — checklist-based testing
     expect(SERVER_FILES.length).toBeGreaterThan(0);
   });
 
-  it("finds every query on the two tables (8 of them: the checklist's coverage items)", () => {
-    expect(onDocuments).toHaveLength(8);
+  it("finds every query on the two tables (9 of them: the checklist's coverage items)", () => {
+    expect(onDocuments).toHaveLength(9);
   });
 
   describe("checklist: one coverage item per query", () => {
