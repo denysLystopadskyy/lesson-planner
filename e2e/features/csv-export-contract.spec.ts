@@ -46,7 +46,10 @@ const awkward = () =>
     template: "Привіт {{month}} {{lessons}} {{total}}",
   });
 
-const exportContract = configureTest({ plannerState: awkward() });
+const exportContract = configureTest({
+  signedIn: true,
+  serverState: awkward(),
+});
 
 exportContract.describe("CSV export — content contract", () => {
   exportContract(
@@ -75,7 +78,7 @@ exportContract.describe("CSV export — content contract", () => {
   );
 });
 
-const bomTest = configureTest({ plannerState: awkward() });
+const bomTest = configureTest({ signedIn: true, serverState: awkward() });
 
 bomTest.describe("CSV export — content contract", () => {
   bomTest(
@@ -96,7 +99,7 @@ bomTest.describe("CSV export — content contract", () => {
   );
 });
 
-const templateTest = configureTest({ plannerState: awkward() });
+const templateTest = configureTest({ signedIn: true, serverState: awkward() });
 
 templateTest.describe("CSV export — content contract", () => {
   templateTest(

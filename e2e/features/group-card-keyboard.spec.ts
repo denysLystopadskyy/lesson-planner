@@ -3,7 +3,8 @@ import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import { expectAriaSnapshot } from "../ui/support/aria-snapshot";
-import { storedGroupNames } from "../ui/support/planner-storage";
+import { E2E_EMAIL } from "../ui/support/sign-in";
+import { serverGroupNames, tokenOf } from "../ui/support/server-state";
 
 /**
  * Reaching a group without a mouse.
@@ -32,7 +33,7 @@ const twoGroups = () =>
     ],
   });
 
-const tabOrder = configureTest({ plannerState: twoGroups() });
+const tabOrder = configureTest({ signedIn: true, serverState: twoGroups() });
 
 tabOrder.describe(
   "Group card keyboard access — state transition testing",
@@ -50,17 +51,17 @@ tabOrder.describe(
         // Save/Load Backup joined in batch 3.3, and the second file input came
         // with them — this is where a `display: none` slipping would show up.
         //
-        // "Sign in with Google" joined in batch 5.3a. It is in the banner and
-        // not in the toolbar — the toolbar is about her data, this is about who
-        // is using it — so it comes after the toolbar's last button and before
-        // the first card. Signed out is the state this spec runs in, and the
-        // state the whole existing suite runs in.
+        // The account button is in the banner and not in the toolbar — the
+        // toolbar is about her data, this is about who is using it — so it
+        // comes after the toolbar's last button and before the first card. It
+        // names the signed-in address; before batch 7.5 this spec ran signed
+        // out and the stop was "Sign in with Google" (batch 5.3a).
         expect(await planner.tabOrderNames()).toEqual([
           "+ Add Group",
           "Edit Template",
           "Backup ▾",
           "Clear All Data",
-          "Sign in with Google",
+          E2E_EMAIL,
           // The week section (batch 8.1) sits above the cards.
           "Previous week",
           "This week",
@@ -73,7 +74,7 @@ tabOrder.describe(
   },
 );
 
-const focusRing = configureTest({ plannerState: twoGroups() });
+const focusRing = configureTest({ signedIn: true, serverState: twoGroups() });
 
 focusRing.describe(
   "Group card keyboard access — state transition testing",
@@ -99,7 +100,7 @@ focusRing.describe(
   },
 );
 
-const focusOnly = configureTest({ plannerState: twoGroups() });
+const focusOnly = configureTest({ signedIn: true, serverState: twoGroups() });
 
 focusOnly.describe(
   "Group card keyboard access — state transition testing",
@@ -115,7 +116,7 @@ focusOnly.describe(
 );
 
 for (const key of ["Enter", "Space"]) {
-  const activate = configureTest({ plannerState: twoGroups() });
+  const activate = configureTest({ signedIn: true, serverState: twoGroups() });
 
   activate.describe(
     "Group card keyboard access — state transition testing",
@@ -140,7 +141,10 @@ for (const key of ["Enter", "Space"]) {
   );
 }
 
-const pointerTarget = configureTest({ plannerState: twoGroups() });
+const pointerTarget = configureTest({
+  signedIn: true,
+  serverState: twoGroups(),
+});
 
 pointerTarget.describe(
   "Group card pointer target — boundary value analysis",
@@ -169,7 +173,10 @@ pointerTarget.describe(
   },
 );
 
-const mouseLeavesNoRing = configureTest({ plannerState: twoGroups() });
+const mouseLeavesNoRing = configureTest({
+  signedIn: true,
+  serverState: twoGroups(),
+});
 
 mouseLeavesNoRing.describe(
   "Group card pointer target — boundary value analysis",
@@ -200,7 +207,10 @@ mouseLeavesNoRing.describe(
   },
 );
 
-const listStructure = configureTest({ plannerState: twoGroups() });
+const listStructure = configureTest({
+  signedIn: true,
+  serverState: twoGroups(),
+});
 
 listStructure.describe("Group list structure", () => {
   listStructure("The grid is a set of headed cards", async ({ actor }) => {
@@ -224,7 +234,7 @@ listStructure.describe("Group list structure", () => {
   });
 });
 
-const focusTrap = configureTest({ plannerState: twoGroups() });
+const focusTrap = configureTest({ signedIn: true, serverState: twoGroups() });
 
 focusTrap.describe(
   "Group card keyboard access — state transition testing",
@@ -279,20 +289,23 @@ focusTrap.describe(
  *
  * Batch 2b.3's acceptance criterion, and the reason the dialog moved to the
  * native `<dialog>` element: open a group, rename it, save, leave. Every step
- * is a key, and the assertions are about the stored data rather than the
+ * is a key, and the assertions are about the saved data rather than the
  * screen, because what the teacher cares about is that the rename stuck.
  *
  * ISTQB technique: state transition testing — closed, open, editing, saved,
  * closed again.
  */
-const keyboardJourney = configureTest({ plannerState: twoGroups() });
+const keyboardJourney = configureTest({
+  signedIn: true,
+  serverState: twoGroups(),
+});
 
 keyboardJourney.describe(
   "Renaming a group with the keyboard alone — state transition testing",
   () => {
     keyboardJourney(
       "Open, rename, save and close, without a mouse",
-      async ({ actor, page, storagePrefix }) => {
+      async ({ actor, page, request, sessionToken }) => {
         const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
 
         // Given the planner, and a keyboard
@@ -334,12 +347,12 @@ keyboardJourney.describe(
 
         await page.keyboard.press("Enter");
 
-        // Then the rename is stored, and Escape leaves.
+        // Then the rename is saved to her account (the spec waits for the
+        // server, not for a clock), and Escape leaves.
         await expect(groupModal.nameDisplay).toHaveText("Monday Improvers");
-        expect(await storedGroupNames(page, storagePrefix)).toEqual([
-          "Monday Improvers",
-          "Wednesday Advanced",
-        ]);
+        await expect
+          .poll(() => serverGroupNames(request, tokenOf(sessionToken)))
+          .toEqual(["Monday Improvers", "Wednesday Advanced"]);
 
         await page.keyboard.press("Escape");
         await expect(groupModal.modal).toBeHidden();

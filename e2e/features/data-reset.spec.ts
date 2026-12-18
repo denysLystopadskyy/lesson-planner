@@ -1,6 +1,11 @@
 import { faker } from "@faker-js/faker";
 import { configureTest, expect } from "../ui/fixtures/test";
-import { storedTemplate } from "../ui/support/planner-storage";
+import { expectAccountKeeps } from "../ui/support/account-oracle";
+import {
+  serverGroupNames,
+  serverTemplate,
+  tokenOf,
+} from "../ui/support/server-state";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { clearAllData } from "../ui/screenplay/tasks/data-reset-tasks";
@@ -19,7 +24,8 @@ const confirmSeed = 1717;
 faker.seed(confirmSeed);
 const confirmGroup = buildGroup();
 const confirmResetTest = configureTest({
-  plannerState: plannerState({
+  signedIn: true,
+  serverState: plannerState({
     groups: [confirmGroup],
   }),
 });
@@ -27,7 +33,7 @@ const confirmResetTest = configureTest({
 confirmResetTest.describe("Clear all data — decision table", () => {
   confirmResetTest(
     "Accepting the confirmation wipes the planner",
-    async ({ actor, page }) => {
+    async ({ actor, page, request, sessionToken }) => {
       // Given a planner holding one group
       // When the user clears all data and accepts the confirmation
       const dialogPromise = page.waitForEvent("dialog");
@@ -36,10 +42,13 @@ confirmResetTest.describe("Clear all data — decision table", () => {
       await dialog.accept();
       await clearPromise;
 
-      // Then the planner is empty.
+      // Then the planner is empty, on screen and in her account.
       await actor.verifies(
         emptyStateVisible("empty state should be visible after clearing"),
       );
+      await expect
+        .poll(() => serverGroupNames(request, tokenOf(sessionToken)))
+        .toEqual([]);
     },
   );
 });
@@ -48,7 +57,8 @@ const cancelSeed = 1818;
 faker.seed(cancelSeed);
 const cancelGroup = buildGroup();
 const cancelResetTest = configureTest({
-  plannerState: plannerState({
+  signedIn: true,
+  serverState: plannerState({
     groups: [cancelGroup],
   }),
 });
@@ -56,7 +66,7 @@ const cancelResetTest = configureTest({
 cancelResetTest.describe("Cancel clear all data — decision table", () => {
   cancelResetTest(
     "Dismissing the confirmation changes nothing",
-    async ({ actor, page }) => {
+    async ({ actor, page, request, sessionToken }) => {
       // Given a planner holding one group
       // When the user clears all data but dismisses the confirmation
       const dialogPromise = page.waitForEvent("dialog");
@@ -65,8 +75,13 @@ cancelResetTest.describe("Cancel clear all data — decision table", () => {
       await dialog.dismiss();
       await clearPromise;
 
-      // Then the group is still there.
+      // Then the group is still there: on screen, which is the oracle that
+      // counts (the save is debounced, so a read of the server straight after
+      // would pass whatever the app did), and in her account.
       await actor.verifies(groupCardVisible(cancelGroup.name));
+      await expectAccountKeeps(page, request, tokenOf(sessionToken), [
+        cancelGroup.name,
+      ]);
     },
   );
 });
@@ -81,8 +96,8 @@ cancelResetTest.describe("Cancel clear all data — decision table", () => {
  * `groupLessonPlannerSettings` and leaves `paymentTemplate` behind, so a user
  * who clears their data keeps a payment message template they thought was gone.
  *
- * The template is seeded explicitly because `buildStorageState` only writes that
- * key when one is supplied — and seeding it also keeps the app's real default
+ * The template is seeded explicitly because the account holds one only when a
+ * spec supplies it — and seeding it also keeps the app's real default
  * template, which carries personal payment identifiers, out of this test and out
  * of any failure artifact. See .claude/context/security-auth.md.
  */
@@ -90,7 +105,8 @@ const templateSeed = 1919;
 faker.seed(templateSeed);
 const seededTemplate = `${faker.lorem.sentence()} {{month}} {{lessons}} {{total}}`;
 const clearTemplateTest = configureTest({
-  plannerState: plannerState({
+  signedIn: true,
+  serverState: plannerState({
     groups: [buildGroup()],
     template: seededTemplate,
   }),
@@ -99,9 +115,10 @@ const clearTemplateTest = configureTest({
 clearTemplateTest.describe("Clear all data — decision table", () => {
   clearTemplateTest(
     "Clearing all data also removes the payment template",
-    async ({ actor, page, storagePrefix }) => {
+    async ({ actor, page, request, sessionToken }) => {
       // Given a planner with a group and a saved template
-      const before = await storedTemplate(page, storagePrefix);
+      const token = tokenOf(sessionToken);
+      const before = await serverTemplate(request, token);
       expect(before).toBe(seededTemplate);
 
       // When the user clears all data and accepts
@@ -114,8 +131,11 @@ clearTemplateTest.describe("Clear all data — decision table", () => {
         emptyStateVisible("empty state should be visible after clearing"),
       );
 
-      // Then no planner key survives, the template included.
-      expect(await storedTemplate(page, storagePrefix)).toBeNull();
+      // Then nothing survives in her account, the template included. The
+      // groups are polled too: they prove the clear has been saved, so the
+      // template read below is not a read of the old copy.
+      await expect.poll(() => serverGroupNames(request, token)).toEqual([]);
+      await expect.poll(() => serverTemplate(request, token)).toBeNull();
     },
   );
 });

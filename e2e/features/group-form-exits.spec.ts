@@ -1,9 +1,14 @@
+import type { APIRequestContext, Page } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
-import { storedGroupNames, storedPriceOf } from "../ui/support/planner-storage";
+import {
+  serverGroupNames,
+  serverPriceOf,
+  tokenOf,
+} from "../ui/support/server-state";
 
 /**
  * ISTQB technique: decision table for leaving the group form.
@@ -36,12 +41,31 @@ const fixture = () =>
     ],
   });
 
-const saveExit = configureTest({ plannerState: fixture() });
+/**
+ * A discarded edit leaves the account's planner as it was. The save is
+ * debounced, so a read of the server right after the exit would pass whatever
+ * the app did with the edit. The screen is therefore the oracle that counts:
+ * the app saves what it shows, so a card still named as before means nothing
+ * different can be on its way to the server. The server read then confirms
+ * that the account still holds the seeded group.
+ */
+const expectNameKept = async (
+  page: Page,
+  request: APIRequestContext,
+  sessionToken: string | null,
+) => {
+  await expect(page.getByTestId("group-card-name")).toHaveText([START_NAME]);
+  expect(await serverGroupNames(request, tokenOf(sessionToken))).toEqual([
+    START_NAME,
+  ]);
+};
+
+const saveExit = configureTest({ signedIn: true, serverState: fixture() });
 
 saveExit.describe("Leaving the group form — decision table", () => {
   saveExit(
     "Save keeps the change and leaves the dialog open",
-    async ({ actor, page, storagePrefix }) => {
+    async ({ actor, request, sessionToken }) => {
       const { groupModal } = actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(openGroupCard(START_NAME));
 
@@ -49,20 +73,25 @@ saveExit.describe("Leaving the group form — decision table", () => {
       await groupModal.groupNameInput.fill("Saved Name");
       await groupModal.saveGroup();
 
-      expect(await storedGroupNames(page, storagePrefix)).toEqual([
-        "Saved Name",
-      ]);
+      // The account holds the new name once the save has gone out (the save is
+      // debounced, so the spec waits for the server and not for a clock).
+      await expect
+        .poll(() => serverGroupNames(request, tokenOf(sessionToken)))
+        .toEqual(["Saved Name"]);
       await expect(groupModal.modal).toBeVisible();
     },
   );
 });
 
-const cancelNameExit = configureTest({ plannerState: fixture() });
+const cancelNameExit = configureTest({
+  signedIn: true,
+  serverState: fixture(),
+});
 
 cancelNameExit.describe("Leaving the group form — decision table", () => {
   cancelNameExit(
     "Cancel discards a name edit",
-    async ({ actor, page, storagePrefix }) => {
+    async ({ actor, page, request, sessionToken }) => {
       const { groupModal } = actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(openGroupCard(START_NAME));
 
@@ -70,7 +99,7 @@ cancelNameExit.describe("Leaving the group form — decision table", () => {
       await groupModal.groupNameInput.fill("Discarded");
       await groupModal.cancelButton.click();
 
-      expect(await storedGroupNames(page, storagePrefix)).toEqual([START_NAME]);
+      await expectNameKept(page, request, sessionToken);
       // Cancel leaves edit mode but keeps the dialog open — it cancels the edit,
       // not the dialog. Escape and the overlay are what close it.
       await expect(groupModal.modal).toBeVisible();
@@ -78,12 +107,12 @@ cancelNameExit.describe("Leaving the group form — decision table", () => {
   );
 });
 
-const escapeExit = configureTest({ plannerState: fixture() });
+const escapeExit = configureTest({ signedIn: true, serverState: fixture() });
 
 escapeExit.describe("Leaving the group form — decision table", () => {
   escapeExit(
     "Escape discards the edit and closes the dialog",
-    async ({ actor, page, storagePrefix }) => {
+    async ({ actor, page, request, sessionToken }) => {
       const { groupModal } = actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(openGroupCard(START_NAME));
 
@@ -91,18 +120,18 @@ escapeExit.describe("Leaving the group form — decision table", () => {
       await groupModal.groupNameInput.fill("Never Saved");
       await page.keyboard.press("Escape");
 
-      expect(await storedGroupNames(page, storagePrefix)).toEqual([START_NAME]);
+      await expectNameKept(page, request, sessionToken);
       await expect(groupModal.modal).toBeHidden();
     },
   );
 });
 
-const overlayExit = configureTest({ plannerState: fixture() });
+const overlayExit = configureTest({ signedIn: true, serverState: fixture() });
 
 overlayExit.describe("Leaving the group form — decision table", () => {
   overlayExit(
     "Clicking the overlay discards the edit and closes the dialog",
-    async ({ actor, page, storagePrefix }) => {
+    async ({ actor, page, request, sessionToken }) => {
       const { groupModal } = actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(openGroupCard(START_NAME));
 
@@ -112,18 +141,18 @@ overlayExit.describe("Leaving the group form — decision table", () => {
       // panel in the middle.
       await groupModal.modal.click({ position: { x: 5, y: 5 } });
 
-      expect(await storedGroupNames(page, storagePrefix)).toEqual([START_NAME]);
+      await expectNameKept(page, request, sessionToken);
       await expect(groupModal.modal).toBeHidden();
     },
   );
 });
 
-const noChangeExit = configureTest({ plannerState: fixture() });
+const noChangeExit = configureTest({ signedIn: true, serverState: fixture() });
 
 noChangeExit.describe("Leaving the group form — decision table", () => {
   noChangeExit(
     "Leaving without changing anything is a no-op, however you leave",
-    async ({ actor, page, storagePrefix }) => {
+    async ({ actor, page, request, sessionToken }) => {
       const { groupModal } = actor.abilityTo(BrowseTheWeb);
 
       // The "without changes" column collapses to one case: nothing the four
@@ -143,12 +172,14 @@ noChangeExit.describe("Leaving the group form — decision table", () => {
       ]) {
         await actor.attemptsTo(openGroupCard(START_NAME));
         await leave();
-        expect(await storedGroupNames(page, storagePrefix)).toEqual([
-          START_NAME,
-        ]);
-        expect(await storedPriceOf(page, START_NAME, storagePrefix)).toBe(
-          START_PRICE,
-        );
+        await expectNameKept(page, request, sessionToken);
+        // Reopening shows the price the planner holds, and the account agrees.
+        await page.keyboard.press("Escape");
+        await actor.attemptsTo(openGroupCard(START_NAME));
+        await expect(groupModal.priceDisplay).toHaveText("UAH 100.00");
+        expect(
+          await serverPriceOf(request, tokenOf(sessionToken), START_NAME),
+        ).toBe(START_PRICE);
         await page.keyboard.press("Escape");
       }
     },

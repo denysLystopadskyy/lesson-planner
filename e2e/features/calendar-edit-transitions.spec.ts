@@ -4,7 +4,7 @@ import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
 import { openScheduleEditor } from "../ui/screenplay/tasks/schedule-tasks";
-import { storedGroups } from "../ui/support/planner-storage";
+import { serverGroups, tokenOf } from "../ui/support/server-state";
 
 /**
  * ISTQB technique: state transition testing on the calendar editor.
@@ -25,16 +25,20 @@ const fixture = () =>
     groups: [buildGroup({ name: GROUP, price: 50, currency: "UAH" })],
   });
 
-/** The month keys the group has overrides for, straight out of storage. */
+/** The month keys the group has overrides for, straight out of her account. */
 const overrideKeys = async (
-  page: import("@playwright/test").Page,
-  storagePrefix: string,
+  request: import("@playwright/test").APIRequestContext,
+  sessionToken: string | null,
 ) =>
   Object.keys(
-    (await storedGroups(page, storagePrefix))[0]?.monthlyOverrides ?? {},
+    (await serverGroups(request, tokenOf(sessionToken)))[0]?.monthlyOverrides ??
+      {},
   );
 
-const openEditor = configureTest({ plannerState: fixture() });
+const openEditor = configureTest({
+  signedIn: true,
+  serverState: fixture(),
+});
 
 openEditor.describe("Calendar editing — state transition testing", () => {
   openEditor(
@@ -58,12 +62,15 @@ openEditor.describe("Calendar editing — state transition testing", () => {
   );
 });
 
-const doneExit = configureTest({ plannerState: fixture() });
+const doneExit = configureTest({
+  signedIn: true,
+  serverState: fixture(),
+});
 
 doneExit.describe("Calendar editing — state transition testing", () => {
   doneExit(
     "Done keeps the selection and returns to the list",
-    async ({ actor, page, storagePrefix }) => {
+    async ({ actor, request, sessionToken }) => {
       const { calendarEditor, groupModal } = actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
 
@@ -72,35 +79,53 @@ doneExit.describe("Calendar editing — state transition testing", () => {
       await calendarEditor.dayCell(2026, 5, 15).click();
       await calendarEditor.saveButton.click();
 
-      // Then the month is stored and the overview is back.
-      expect(await overrideKeys(page, storagePrefix)).toEqual(["2026-06"]);
+      // Then the month is saved to her account (after the debounce, so the
+      // spec waits for the server and not for a clock) and the overview is back.
+      await expect
+        .poll(() => overrideKeys(request, sessionToken))
+        .toEqual(["2026-06"]);
       await expect(groupModal.monthlySection).toBeVisible();
       await expect(calendarEditor.container).toBeHidden();
     },
   );
 });
 
-const cancelExit = configureTest({ plannerState: fixture() });
+const cancelExit = configureTest({
+  signedIn: true,
+  serverState: fixture(),
+});
 
 cancelExit.describe("Calendar editing — state transition testing", () => {
   cancelExit(
     "Cancel discards the selection and returns to the list",
-    async ({ actor, page, storagePrefix }) => {
-      const { calendarEditor, groupModal } = actor.abilityTo(BrowseTheWeb);
+    async ({ actor, request, sessionToken }) => {
+      const { calendarEditor, groupModal, monthlyOverrides } =
+        actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
 
       await calendarEditor.dayCell(2026, 5, 8).click();
       await calendarEditor.cancelButton.click();
 
-      // Nothing stored, and unlike Escape the dialog stays open.
-      expect(await overrideKeys(page, storagePrefix)).toEqual([]);
+      // Nothing kept, and unlike Escape the dialog stays open. The screen is
+      // the oracle that matters here: the account is empty of overrides before
+      // the edit, so an immediate read of it would pass whatever the app did
+      // with the pending day (the save is debounced). The list shows June with
+      // no lessons, and the account still holds the seeded group with no
+      // override.
+      await expect(monthlyOverrides.lessonCount("2026-06")).toHaveText(
+        "(0 lessons)",
+      );
+      expect(await overrideKeys(request, sessionToken)).toEqual([]);
       await expect(groupModal.monthlySection).toBeVisible();
       await expect(groupModal.modal).toBeVisible();
     },
   );
 });
 
-const escapeExitDuringEdit = configureTest({ plannerState: fixture() });
+const escapeExitDuringEdit = configureTest({
+  signedIn: true,
+  serverState: fixture(),
+});
 
 escapeExitDuringEdit.describe(
   "Calendar editing — state transition testing",

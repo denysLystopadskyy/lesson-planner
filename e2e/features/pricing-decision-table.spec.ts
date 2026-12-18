@@ -4,7 +4,7 @@ import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
 import { expectAriaSnapshot } from "../ui/support/aria-snapshot";
-import { storedGroups } from "../ui/support/planner-storage";
+import { serverGroups, tokenOf } from "../ui/support/server-state";
 
 /**
  * ISTQB technique: decision table for the effective price of a month.
@@ -52,23 +52,28 @@ const fixture = () =>
     ],
   });
 
+/**
+ * The price of each month the group has an override for, as her account holds
+ * it. Read with `expect.poll`: the save to the account is debounced.
+ */
 const pricesByMonth = async (
-  page: import("@playwright/test").Page,
-  storagePrefix: string,
+  request: import("@playwright/test").APIRequestContext,
+  sessionToken: string | null,
 ) => {
   const overrides =
-    (await storedGroups(page, storagePrefix))[0]?.monthlyOverrides ?? {};
+    (await serverGroups(request, tokenOf(sessionToken)))[0]?.monthlyOverrides ??
+    {};
   return Object.fromEntries(
     Object.entries(overrides).map(([key, value]) => [key, value.price]),
   );
 };
 
-const cascade = configureTest({ plannerState: fixture() });
+const cascade = configureTest({ signedIn: true, serverState: fixture() });
 
 cascade.describe("Effective price — decision table", () => {
   cascade(
     "Raising the default rewrites only current and future months still on the old default",
-    async ({ actor, page, storagePrefix }) => {
+    async ({ actor, request, sessionToken }) => {
       const { groupModal } = actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(openGroupCard(GROUP));
 
@@ -78,22 +83,27 @@ cascade.describe("Effective price — decision table", () => {
       await groupModal.saveGroup();
 
       // Then exactly the two eligible months move.
-      expect(await pricesByMonth(page, storagePrefix)).toEqual({
-        "2026-05": OLD_DEFAULT, // past — left alone
-        "2026-06": NEW_DEFAULT, // current — cascaded
-        "2026-07": NEW_DEFAULT, // future — cascaded
-        "2026-08": CUSTOM, // deliberately priced — not overwritten
-      });
+      await expect
+        .poll(() => pricesByMonth(request, sessionToken))
+        .toEqual({
+          "2026-05": OLD_DEFAULT, // past — left alone
+          "2026-06": NEW_DEFAULT, // current — cascaded
+          "2026-07": NEW_DEFAULT, // future — cascaded
+          "2026-08": CUSTOM, // deliberately priced — not overwritten
+        });
     },
   );
 });
 
-const noCascadeWithoutMatch = configureTest({ plannerState: fixture() });
+const noCascadeWithoutMatch = configureTest({
+  signedIn: true,
+  serverState: fixture(),
+});
 
 noCascadeWithoutMatch.describe("Effective price — decision table", () => {
   noCascadeWithoutMatch(
     "A month priced by hand is never touched by a later default change",
-    async ({ actor, page, storagePrefix }) => {
+    async ({ actor, request, sessionToken }) => {
       const { groupModal } = actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(openGroupCard(GROUP));
 
@@ -106,15 +116,22 @@ noCascadeWithoutMatch.describe("Effective price — decision table", () => {
       await groupModal.groupPriceInput.fill("400");
       await groupModal.saveGroup();
 
-      const prices = await pricesByMonth(page, storagePrefix);
-      expect(prices["2026-08"]).toBe(CUSTOM);
-      // And the cascade still follows the moving default for eligible months.
-      expect(prices["2026-07"]).toBe(400);
+      // The cascade still follows the moving default for eligible months. The
+      // poll waits for the save, so the hand-priced month is read from the
+      // same copy that holds the new default.
+      await expect
+        .poll(
+          async () => (await pricesByMonth(request, sessionToken))["2026-07"],
+        )
+        .toBe(400);
+      expect((await pricesByMonth(request, sessionToken))["2026-08"]).toBe(
+        CUSTOM,
+      );
     },
   );
 });
 
-const rowTotals = configureTest({ plannerState: fixture() });
+const rowTotals = configureTest({ signedIn: true, serverState: fixture() });
 
 rowTotals.describe("Effective price — decision table", () => {
   rowTotals(
@@ -141,7 +158,7 @@ rowTotals.describe("Effective price — decision table", () => {
   );
 });
 
-const rowStructure = configureTest({ plannerState: fixture() });
+const rowStructure = configureTest({ signedIn: true, serverState: fixture() });
 
 rowStructure.describe("Effective price — decision table", () => {
   rowStructure("A month row keeps its structure", async ({ actor }) => {

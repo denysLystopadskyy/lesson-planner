@@ -4,7 +4,7 @@ import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
 import { openScheduleEditor } from "../ui/screenplay/tasks/schedule-tasks";
-import { storedGroups } from "../ui/support/planner-storage";
+import { serverGroups, tokenOf } from "../ui/support/server-state";
 
 /**
  * The bulk price control — "set price for selected dates".
@@ -27,23 +27,28 @@ const fixture = () =>
     ],
   });
 
+/**
+ * The price of each month the group has an override for, as her account holds
+ * it. Read with `expect.poll`: the save to the account is debounced.
+ */
 const pricesByMonth = async (
-  page: import("@playwright/test").Page,
-  storagePrefix: string,
+  request: import("@playwright/test").APIRequestContext,
+  sessionToken: string | null,
 ) => {
   const overrides =
-    (await storedGroups(page, storagePrefix))[0]?.monthlyOverrides ?? {};
+    (await serverGroups(request, tokenOf(sessionToken)))[0]?.monthlyOverrides ??
+    {};
   return Object.fromEntries(
     Object.entries(overrides).map(([key, value]) => [key, value.price]),
   );
 };
 
-const bulkScope = configureTest({ plannerState: fixture() });
+const bulkScope = configureTest({ signedIn: true, serverState: fixture() });
 
 bulkScope.describe("Bulk price — scope", () => {
   bulkScope(
     "A bulk price applies only to the month on screen",
-    async ({ actor, page, storagePrefix }) => {
+    async ({ actor, request, sessionToken }) => {
       const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
 
@@ -66,20 +71,25 @@ bulkScope.describe("Bulk price — scope", () => {
       // made earlier in another month is silently repriced. The user cannot see
       // June while doing this. Batch 3.4a must either fix this or record it as
       // intended — the DEF registry marks it "decision needed".
-      expect(await pricesByMonth(page, storagePrefix)).toEqual({
-        "2026-06": DEFAULT_PRICE,
-        "2026-07": 777,
-      });
+      await expect
+        .poll(() => pricesByMonth(request, sessionToken))
+        .toEqual({
+          "2026-06": DEFAULT_PRICE,
+          "2026-07": 777,
+        });
     },
   );
 });
 
-const singleMonthBulk = configureTest({ plannerState: fixture() });
+const singleMonthBulk = configureTest({
+  signedIn: true,
+  serverState: fixture(),
+});
 
 singleMonthBulk.describe("Bulk price — scope", () => {
   singleMonthBulk(
     "With one month selected the bulk price is unambiguous",
-    async ({ actor, page, storagePrefix }) => {
+    async ({ actor, request, sessionToken }) => {
       const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
 
@@ -91,9 +101,11 @@ singleMonthBulk.describe("Bulk price — scope", () => {
 
       // The case DEF-010 does not affect, kept so the fix has a green
       // neighbour to preserve.
-      expect(await pricesByMonth(page, storagePrefix)).toEqual({
-        "2026-06": 250,
-      });
+      await expect
+        .poll(() => pricesByMonth(request, sessionToken))
+        .toEqual({
+          "2026-06": 250,
+        });
     },
   );
 });
@@ -107,7 +119,10 @@ singleMonthBulk.describe("Bulk price — scope", () => {
  * month at zero instead of leaving it alone.
  */
 
-const disabledUntilSelection = configureTest({ plannerState: fixture() });
+const disabledUntilSelection = configureTest({
+  signedIn: true,
+  serverState: fixture(),
+});
 
 disabledUntilSelection.describe("Bulk price — boundary value analysis", () => {
   disabledUntilSelection(
@@ -136,12 +151,15 @@ const BULK_CASES: readonly BulkCase[] = [
 ];
 
 for (const bulkCase of BULK_CASES) {
-  const bulkBoundary = configureTest({ plannerState: fixture() });
+  const bulkBoundary = configureTest({
+    signedIn: true,
+    serverState: fixture(),
+  });
 
   bulkBoundary.describe("Bulk price — boundary value analysis", () => {
     bulkBoundary(
       `A bulk price of ${bulkCase.label} is stored as ${String(bulkCase.stored)}`,
-      async ({ actor, page, storagePrefix }) => {
+      async ({ actor, request, sessionToken }) => {
         const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
         await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
 
@@ -150,20 +168,22 @@ for (const bulkCase of BULK_CASES) {
         await calendarEditor.selectedDatesPriceInput.press("Tab");
         await calendarEditor.saveButton.click();
 
-        expect(await pricesByMonth(page, storagePrefix)).toEqual({
-          "2026-06": bulkCase.stored,
-        });
+        await expect
+          .poll(() => pricesByMonth(request, sessionToken))
+          .toEqual({
+            "2026-06": bulkCase.stored,
+          });
       },
     );
   });
 }
 
-const emptyBulk = configureTest({ plannerState: fixture() });
+const emptyBulk = configureTest({ signedIn: true, serverState: fixture() });
 
 emptyBulk.describe("Bulk price — boundary value analysis", () => {
   emptyBulk(
     "An empty bulk price silently reprices the month to zero",
-    async ({ actor, page, storagePrefix }) => {
+    async ({ actor, request, sessionToken }) => {
       const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
 
@@ -183,9 +203,11 @@ emptyBulk.describe("Bulk price — boundary value analysis", () => {
       // Recorded as current behaviour rather than filed: whether an empty box
       // should mean "zero" or "leave it alone" is a product question, and it is
       // on the batch page for the owner.
-      expect(await pricesByMonth(page, storagePrefix)).toEqual({
-        "2026-06": 0,
-      });
+      await expect
+        .poll(() => pricesByMonth(request, sessionToken))
+        .toEqual({
+          "2026-06": 0,
+        });
     },
   );
 });

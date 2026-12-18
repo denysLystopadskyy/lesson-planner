@@ -9,6 +9,7 @@ import {
   clearLocalPlannerData,
   clearStoredData,
   currencyOf,
+  groupsFromValue,
   lessonCountOf,
   loadGroups,
   loadSettings,
@@ -19,6 +20,7 @@ import {
   saveGroups,
   saveSettings,
   saveTemplate,
+  settingsFromValue,
   type LoadResult,
   type WriteResult,
 } from "./storage";
@@ -988,5 +990,145 @@ describe("readLocalSnapshot — decision table on groups × template", () => {
     );
     const snapshot = readLocalSnapshot();
     expect(snapshot.groups.ok && snapshot.groups.repairs?.length).toBe(1);
+  });
+});
+
+/**
+ * Batch 7.5: the shape checks, through the entry the app still uses.
+ *
+ * Until batch 7.5 these partitions were tested through `loadGroups` and
+ * `loadSettings`, which read `localStorage`. Those readers went with the
+ * planner that worked signed out. The checks stay: her account's documents
+ * pass through `groupsFromValue` and `settingsFromValue` on the way to the
+ * screen (`remote-sync.ts`). So the same partitions are tested here, on the
+ * parsed value the server sends.
+ */
+describe("Groups and settings from her account — equivalence partitioning (DEF-021)", () => {
+  /** Reads the repairs a load reported, or an empty list. */
+  const repairsFrom = (result: LoadResult<unknown>): string[] =>
+    result.ok ? (result.repairs ?? []) : [];
+
+  /** Reads the value out of a load result, or fails the test. */
+  const valueOf = <T>(result: LoadResult<T>): T => {
+    if (!result.ok) {
+      throw new Error(
+        `Expected a value, but the check failed: ${result.error}`,
+      );
+    }
+    return result.value;
+  };
+
+  /** Reads the failure out of a load result, or fails the test. */
+  const refusalFrom = (result: LoadResult<unknown>): string => {
+    if (result.ok) {
+      throw new Error(
+        `Expected a refusal, but the value passed: ${JSON.stringify(result.value)}`,
+      );
+    }
+    return result.error;
+  };
+
+  it("passes groups written by the legacy app exactly as they were", () => {
+    const legacy: Group[] = [
+      {
+        name: "Anna",
+        price: 400,
+        currency: "UAH",
+        dates: ["2026-09-01", "2026-10-06"],
+        monthlyOverrides: {
+          "2026-10": { price: 450, dates: ["2026-10-06"] },
+        },
+      },
+    ];
+
+    const result = groupsFromValue(legacy);
+
+    expect(valueOf(result)).toEqual(legacy);
+    expect(repairsFrom(result)).toEqual([]);
+  });
+
+  it("passes settings exactly as they were", () => {
+    expect(settingsFromValue({ defaultCurrency: "PLN" })).toEqual({
+      ok: true,
+      value: { defaultCurrency: "PLN" },
+    });
+  });
+
+  it("refuses null: it is not a list of groups", () => {
+    expect(refusalFrom(groupsFromValue(null))).toMatch(/list/i);
+  });
+
+  it("refuses an object: there is no group in it to keep", () => {
+    expect(refusalFrom(groupsFromValue({ name: "Anna" }))).toMatch(/list/i);
+  });
+
+  it("gives an override with no dates array an empty one", () => {
+    // The exact shape that used to crash the group dialog: `monthsToRender`
+    // reads `.length` of a `dates` that is not there, while rendering.
+    const [group] = valueOf(
+      groupsFromValue([
+        {
+          name: "Anna",
+          price: 400,
+          monthlyOverrides: { "2026-06": { price: 100 } },
+        },
+      ]),
+    );
+
+    expect(group?.monthlyOverrides).toEqual({
+      "2026-06": { price: 100, dates: [] },
+    });
+  });
+
+  it("gives a group with no dates array an empty one, so it counts no lessons", () => {
+    const groups = valueOf(groupsFromValue([{ name: "Anna", price: 400 }]));
+
+    expect(groups).toEqual([{ name: "Anna", price: 400, dates: [] }]);
+    const [group] = groups;
+    if (group === undefined) throw new Error("the group should pass");
+    expect(lessonCountOf(group)).toBe(0);
+  });
+
+  it("keeps only the string dates of a list with rubbish in it", () => {
+    expect(
+      valueOf(
+        groupsFromValue([
+          { name: "Anna", price: 400, dates: ["2026-09-01", 7, null] },
+        ]),
+      )[0]?.dates,
+    ).toEqual(["2026-09-01"]);
+  });
+
+  it("turns a price that is not a number into zero, and says so", () => {
+    const result = groupsFromValue([
+      { name: "Anna", price: "four hundred", dates: [] },
+    ]);
+
+    expect(valueOf(result)[0]?.price).toBe(0);
+    expect(repairsFrom(result).join(" ")).toMatch(/price/i);
+  });
+
+  it("drops a currency that is not a string, so the default applies", () => {
+    expect(
+      valueOf(
+        groupsFromValue([{ name: "Anna", price: 400, currency: 7, dates: [] }]),
+      )[0],
+    ).not.toHaveProperty("currency");
+  });
+
+  it("drops a group with no usable name, and keeps the rest", () => {
+    const result = groupsFromValue([
+      { price: 1 },
+      { name: "Anna", price: 400, dates: [] },
+    ]);
+
+    expect(valueOf(result)).toEqual([{ name: "Anna", price: 400, dates: [] }]);
+    expect(repairsFrom(result)).toHaveLength(1);
+  });
+
+  it("gives settings of the wrong shape the default currency", () => {
+    expect(valueOf(settingsFromValue({ defaultCurrency: 7 }))).toEqual({
+      defaultCurrency: "UAH",
+    });
   });
 });

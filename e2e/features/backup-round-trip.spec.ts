@@ -10,11 +10,13 @@ import {
   importBackup,
   undoImport,
 } from "../ui/screenplay/tasks/csv-tasks";
+import { expectAccountKeeps } from "../ui/support/account-oracle";
 import {
-  storedGroupNames,
-  storedGroups,
-  storedTemplate,
-} from "../ui/support/planner-storage";
+  serverGroupNames,
+  serverGroups,
+  serverTemplate,
+  tokenOf,
+} from "../ui/support/server-state";
 
 /**
  * The versioned JSON backup — plan batch 3.3, closing DEF-005.
@@ -88,7 +90,7 @@ const lastAsked = (asked: () => string[]): string => asked().at(-1) ?? "";
  * What the file contains.
  * ------------------------------------------------------------------------- */
 
-const contents = configureTest({ plannerState: planner() });
+const contents = configureTest({ signedIn: true, serverState: planner() });
 
 contents.describe("Backup file — content contract", () => {
   contents(
@@ -129,8 +131,19 @@ contents.describe("Backup file — content contract", () => {
       expect(text).toContain("Група, «А»");
     },
   );
+});
 
-  contents(
+/**
+ * **Still signed out, on purpose.** The "last backup" stamp is a key in the
+ * browser (`groupLessonPlannerLastBackup`), and the reminder it feeds exists
+ * only in local mode: in remote mode the app writes no planner key and hides
+ * the indicator, so there is nothing to convert. `remote-save.spec.ts` (C5)
+ * covers the other half: remote mode leaves no planner key behind.
+ */
+const contentsLocal = configureTest({ plannerState: planner() });
+
+contentsLocal.describe("Backup file — content contract", () => {
+  contentsLocal(
     "Records when it was made, and updates the indicator",
     async ({ actor, page }, testInfo) => {
       const { planner: plannerPage } = actor.abilityTo(BrowseTheWeb);
@@ -153,38 +166,45 @@ contents.describe("Backup file — content contract", () => {
  * The round trip: export, clear, restore.
  * ------------------------------------------------------------------------- */
 
-const roundTrip = configureTest({ plannerState: planner() });
+const roundTrip = configureTest({ signedIn: true, serverState: planner() });
 
 roundTrip.describe("Backup — state transition testing", () => {
   roundTrip(
     "Export, clear everything, import: the planner comes back whole",
-    async ({ actor, page, storagePrefix }, testInfo) => {
+    async ({ actor, page, request, sessionToken }, testInfo) => {
       const { planner: plannerPage } = actor.abilityTo(BrowseTheWeb);
+      const token = tokenOf(sessionToken);
       const file = testInfo.outputPath("backup.json");
 
       // Given a planner with groups and a customised template, exported
-      const before = await storedGroups(page, storagePrefix);
+      const before = await serverGroups(request, token);
       await exportedText(actor, page, file);
 
-      // When everything is cleared and the backup is loaded back
+      // When everything is cleared, and her account is empty (the save is
+      // debounced: without this wait the account would never be seen empty, and
+      // the checks below would pass on the copy that was never replaced),
       const asked = answerConfirms(page, true);
       await plannerPage.clearAllData();
+      await expect.poll(() => serverGroupNames(request, token)).toEqual([]);
+      await expect.poll(() => serverTemplate(request, token)).toBeNull();
+
+      // and the backup is loaded back
       await actor.attemptsTo(importBackup(file));
 
-      // Then the groups are byte-identical to what was stored before, and the
+      // Then the groups are identical to what her account held before, and the
       // template is back — which the CSV round trip cannot do.
       await expect
-        .poll(async () => (await storedGroups(page, storagePrefix)).length)
+        .poll(async () => (await serverGroups(request, token)).length)
         .toBe(2);
-      expect(await storedGroups(page, storagePrefix)).toEqual(before);
-      expect(await storedTemplate(page, storagePrefix)).toBe(TEMPLATE);
+      expect(await serverGroups(request, token)).toEqual(before);
+      await expect.poll(() => serverTemplate(request, token)).toBe(TEMPLATE);
       expect(lastAsked(asked)).toContain("Replace everything");
     },
   );
 
   roundTrip(
     "The preview counts both sides before anything is replaced",
-    async ({ actor, page, storagePrefix }, testInfo) => {
+    async ({ actor, page, request, sessionToken }, testInfo) => {
       // RP-07 §3 step 5.2: the machine must not decide which copy wins, so it
       // has to show enough for the person to. Counting only the incoming file
       // would let her approve a replacement without knowing what she is losing.
@@ -202,8 +222,9 @@ roundTrip.describe("Backup — state transition testing", () => {
       expect(message).toContain("File:");
       expect(message).toContain("2 groups");
 
-      // And saying no changes nothing at all.
-      expect(await storedGroupNames(page, storagePrefix)).toEqual([
+      // And saying no changes nothing at all: the cards on screen are the
+      // oracle that counts (a save is debounced), and her account agrees.
+      await expectAccountKeeps(page, request, tokenOf(sessionToken), [
         "Група, «А»",
         "Wednesday Advanced",
       ]);
@@ -215,15 +236,16 @@ roundTrip.describe("Backup — state transition testing", () => {
  * Undoing an import.
  * ------------------------------------------------------------------------- */
 
-const undoable = configureTest({ plannerState: planner() });
+const undoable = configureTest({ signedIn: true, serverState: planner() });
 
 undoable.describe("Backup — state transition testing", () => {
   undoable(
     "An import can be undone, and the planner returns to what it was",
-    async ({ actor, page, storagePrefix }, testInfo) => {
+    async ({ actor, page, request, sessionToken }, testInfo) => {
       // The confirm covers the mis-click. This covers the case it cannot:
       // choosing the wrong file, and only seeing it once the screen redraws.
       const { planner: plannerPage } = actor.abilityTo(BrowseTheWeb);
+      const token = tokenOf(sessionToken);
       const file = testInfo.outputPath("other.json");
       await fs.writeFile(
         file,
@@ -244,17 +266,21 @@ undoable.describe("Backup — state transition testing", () => {
       answerConfirms(page, true);
       await actor.attemptsTo(importBackup(file));
       await expect
-        .poll(async () => await storedGroupNames(page, storagePrefix))
+        .poll(() => serverGroupNames(request, token))
         .toEqual(["Somebody Else"]);
+      // The wrong file had no template, so her account has none either. This
+      // wait makes the check after the undo a check of a restore, and not of a
+      // template that was never touched.
+      await expect.poll(() => serverTemplate(request, token)).toBeNull();
 
       await actor.attemptsTo(undoImport());
 
       await expect
-        .poll(async () => await storedGroupNames(page, storagePrefix))
+        .poll(() => serverGroupNames(request, token))
         .toEqual(["Група, «А»", "Wednesday Advanced"]);
       // The template came back too — the wrong file had none, and a restore
       // that dropped it would have been a second silent loss.
-      expect(await storedTemplate(page, storagePrefix)).toBe(TEMPLATE);
+      await expect.poll(() => serverTemplate(request, token)).toBe(TEMPLATE);
       await expect(plannerPage.undoImportButton).toBeHidden();
     },
   );
@@ -286,12 +312,12 @@ const REFUSED = [
 ];
 
 for (const bad of REFUSED) {
-  const refuses = configureTest({ plannerState: planner() });
+  const refuses = configureTest({ signedIn: true, serverState: planner() });
 
   refuses.describe("Backup import — equivalence partitioning", () => {
     refuses(
       `Importing ${bad.label} is refused and keeps the existing data`,
-      async ({ actor, page, storagePrefix }, testInfo) => {
+      async ({ actor, page, request, sessionToken }, testInfo) => {
         // Import replaces everything, so a partly-applied file is data loss.
         // Each of these is refused whole, and the planner is untouched.
         const file = testInfo.outputPath("bad.json");
@@ -310,11 +336,14 @@ for (const bad of REFUSED) {
         // The refusal reaches the user: a file the app will not read must say
         // so, not fail quietly and leave her wondering whether it worked.
         expect(lastAsked(asked)).not.toBe("");
-        expect(await storedGroupNames(page, storagePrefix)).toEqual([
+        // The cards on screen are the oracle that counts (a save is
+        // debounced), and her account, template included, agrees.
+        const token = tokenOf(sessionToken);
+        await expectAccountKeeps(page, request, token, [
           "Група, «А»",
           "Wednesday Advanced",
         ]);
-        expect(await storedTemplate(page, storagePrefix)).toBe(TEMPLATE);
+        expect(await serverTemplate(request, token)).toBe(TEMPLATE);
       },
     );
   });

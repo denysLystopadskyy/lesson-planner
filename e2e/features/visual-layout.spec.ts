@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
@@ -7,6 +8,7 @@ import { openScheduleEditor } from "../ui/screenplay/tasks/schedule-tasks";
 import { openTemplateEditor } from "../ui/screenplay/tasks/template-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
 import { expectAriaSnapshot } from "../ui/support/aria-snapshot";
+import { E2E_EMAIL } from "../ui/support/sign-in";
 
 /**
  * What the app looks like, as opposed to what it does.
@@ -62,7 +64,24 @@ const populated = () =>
 
 /* ---------- The main screen ---------- */
 
-const mainScreen = configureTest({ plannerState: populated() });
+/**
+ * Batch 7.5: the screens are signed in, so the toolbar shows the save
+ * indicator, "Saved hh:mm". That time is when the local server stored the
+ * seeded account: the wall clock, not the pinned clock of the browser. So it
+ * changes every minute, and with it the width of the indicator and the place
+ * of every toolbar button after it. Just before a screenshot the indicator's
+ * text is set to one fixed time, of the same form. Nothing else on the page is
+ * touched, and the geometry and accessibility checks run before this.
+ */
+const pinSavedTime = async (page: Page): Promise<void> => {
+  await page.locator("#syncIndicator").evaluate((element) => {
+    if (element.textContent.startsWith("Saved ")) {
+      element.textContent = "Saved 12:00";
+    }
+  });
+};
+
+const mainScreen = configureTest({ signedIn: true, serverState: populated() });
 
 mainScreen.describe("Visual layout — state transition testing", () => {
   mainScreen("The main screen", async ({ actor, page }) => {
@@ -97,14 +116,15 @@ mainScreen.describe("Visual layout — state transition testing", () => {
     expect(Math.abs(rowOf(clearData) - rowOf(addGroup))).toBeLessThan(2);
     // The last control in the banner reaches the right margin: 20 px of body
     // padding. Until batch 6.4 that was "Clear All Data", because seven buttons
-    // filled the row and pushed the sign-in button onto a second line. With the
+    // filled the row and pushed the account button onto a second line. With the
     // four backup buttons under one Backup menu the toolbar is narrower, the
-    // sign-in button fits on the title's row, and it is the one at the margin.
+    // account button fits on the title's row, and it is the one at the margin.
+    // Signed in, that button carries her address.
     // "Clear All Data" must then end before it, on the same row: that is what
     // this assertion guarded — the destructive button is not pushed away from
     // the others by a status message or a stray control.
     const account = await page
-      .getByRole("button", { name: "Sign in with Google" })
+      .getByRole("button", { name: E2E_EMAIL })
       .boundingBox();
     expect(account).not.toBeNull();
     const viewport = page.viewportSize();
@@ -119,6 +139,7 @@ mainScreen.describe("Visual layout — state transition testing", () => {
     // The group list starts below the header, not beside or behind it.
     expect(list.y).toBeGreaterThan(title.y + title.height);
 
+    await pinSavedTime(page);
     await expect(page).toHaveScreenshot("main-screen.png");
   });
 });
@@ -134,7 +155,10 @@ mainScreen.describe("Visual layout — state transition testing", () => {
  * Asserting the shape below is what stops batch 2b.2 putting the buttons back
  * inside the heading to shorten a stylesheet.
  */
-const headerStructure = configureTest({ plannerState: populated() });
+const headerStructure = configureTest({
+  signedIn: true,
+  serverState: populated(),
+});
 
 headerStructure.describe("Visual layout — state transition testing", () => {
   headerStructure(
@@ -149,7 +173,7 @@ headerStructure.describe("Visual layout — state transition testing", () => {
   - button "Edit Template"
   - button "Backup"
   - button "Clear All Data"
-  - button "Sign in with Google"
+  - button "${E2E_EMAIL}"
 - region "Week 15–21 Jun 2026":
   - heading "Week 15–21 Jun 2026" [level=2]
   - button "Previous week"
@@ -168,7 +192,8 @@ headerStructure.describe("Visual layout — state transition testing", () => {
 });
 
 const emptyScreen = configureTest({
-  plannerState: plannerState({ groups: [], template: TEMPLATE }),
+  signedIn: true,
+  serverState: plannerState({ groups: [], template: TEMPLATE }),
 });
 
 emptyScreen.describe("Visual layout — state transition testing", () => {
@@ -186,13 +211,14 @@ emptyScreen.describe("Visual layout — state transition testing", () => {
       expect(Math.abs(centre - viewport.width / 2)).toBeLessThan(40);
     }
 
+    await pinSavedTime(page);
     await expect(page).toHaveScreenshot("empty-state.png");
   });
 });
 
 /* ---------- The dialogs ---------- */
 
-const dialog = configureTest({ plannerState: populated() });
+const dialog = configureTest({ signedIn: true, serverState: populated() });
 
 dialog.describe("Visual layout — state transition testing", () => {
   dialog("The group dialog", async ({ actor, page }) => {
@@ -215,11 +241,12 @@ dialog.describe("Visual layout — state transition testing", () => {
       expect(overlay?.height).toBeGreaterThanOrEqual(viewport.height - 1);
     }
 
+    await pinSavedTime(page);
     await expect(page).toHaveScreenshot("group-dialog.png");
   });
 });
 
-const editForm = configureTest({ plannerState: populated() });
+const editForm = configureTest({ signedIn: true, serverState: populated() });
 
 editForm.describe("Visual layout — state transition testing", () => {
   editForm("The group edit form", async ({ actor, page }) => {
@@ -246,11 +273,12 @@ editForm.describe("Visual layout — state transition testing", () => {
     // The pencil is gone while the form is open, as it is in the legacy page.
     await expect(groupModal.editInfoButton).toBeHidden();
 
+    await pinSavedTime(page);
     await expect(page).toHaveScreenshot("group-edit-form.png");
   });
 });
 
-const calendar = configureTest({ plannerState: populated() });
+const calendar = configureTest({ signedIn: true, serverState: populated() });
 
 calendar.describe("Visual layout — state transition testing", () => {
   calendar("The calendar editor", async ({ actor, page }) => {
@@ -281,11 +309,15 @@ calendar.describe("Visual layout — state transition testing", () => {
     // either editor is open.
     await expect(groupModal.editInfoButton).toBeHidden();
 
+    await pinSavedTime(page);
     await expect(page).toHaveScreenshot("calendar-editor.png");
   });
 });
 
-const templateModal = configureTest({ plannerState: populated() });
+const templateModal = configureTest({
+  signedIn: true,
+  serverState: populated(),
+});
 
 templateModal.describe("Visual layout — state transition testing", () => {
   templateModal("The template editor", async ({ actor, page }) => {
@@ -303,11 +335,12 @@ templateModal.describe("Visual layout — state transition testing", () => {
 `,
     );
 
+    await pinSavedTime(page);
     await expect(page).toHaveScreenshot("template-editor.png");
   });
 });
 
-const reviewModal = configureTest({ plannerState: populated() });
+const reviewModal = configureTest({ signedIn: true, serverState: populated() });
 
 reviewModal.describe("Visual layout — state transition testing", () => {
   reviewModal("The review dialog", async ({ actor, page }) => {
@@ -327,6 +360,7 @@ reviewModal.describe("Visual layout — state transition testing", () => {
 `,
     );
 
+    await pinSavedTime(page);
     await expect(page).toHaveScreenshot("review-dialog.png");
   });
 });

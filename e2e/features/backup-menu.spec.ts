@@ -24,7 +24,8 @@ import {
  */
 
 const main = configureTest({
-  plannerState: plannerState({
+  signedIn: true,
+  serverState: plannerState({
     groups: [buildGroup({ name: "Monday Beginners" })],
   }),
 });

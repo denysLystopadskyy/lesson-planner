@@ -56,7 +56,8 @@ const SEEDED_MONTH = "2030-03";
 const SEEDED_DATES = ["2030-03-04", "2030-03-11"];
 
 const contractTest = configureTest({
-  plannerState: plannerState({
+  signedIn: true,
+  serverState: plannerState({
     groups: [
       buildGroup({
         name: "Contract Group",
@@ -242,7 +243,8 @@ emptyBrowser(
  * 15 June 2026, so a lesson on that day is in the week on show.
  */
 const weekSection = configureTest({
-  plannerState: plannerState({
+  signedIn: true,
+  serverState: plannerState({
     groups: [buildGroup({ name: "Week Group", dates: ["2026-06-15"] })],
   }),
 });
