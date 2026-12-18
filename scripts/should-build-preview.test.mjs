@@ -19,6 +19,10 @@ describe("isBuildRelevant — equivalence partitioning", () => {
     "api/[...all].ts",
     "api/package.json",
     "db/schema.ts",
+    // Batch 7.4: the server source and the code the app shares with it.
+    "server/app.ts",
+    "server/documents/routes.ts",
+    "shared/documents.ts",
     "package.json",
     "package-lock.json",
     "vercel.json",

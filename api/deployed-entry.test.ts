@@ -1,107 +1,94 @@
-import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
-/** The one file Vercel deploys. Both suites below are about it. */
-const ENTRY = "api/[...all].ts";
+import { buildEntry } from "../scripts/build-api.mjs";
 
 /**
- * The entry file, compiled the way Vercel compiles it, and then actually run.
+ * The one file Vercel deploys, and every suite below is about it.
  *
- * This test exists because of a production failure the whole rest of the suite
- * was blind to. `api/health.test.ts` imports the application object and
- * `e2e/features/api-health.spec.ts` goes through `scripts/serve.mjs`; both run
- * the TypeScript directly, because Node 24 strips types. Vercel does not — it
- * compiles each file under `api/` to JavaScript. The first deployment therefore
- * ran code no test had ever executed, and died on module load:
- *
- *     Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/var/task/api/app.ts'
- *       imported from /var/task/api/[...all].js
- *
- * The source said `import app from "./app.ts"`. That resolves under type
- * stripping and cannot resolve after compilation, and nothing local could tell
- * the difference. So: compile, then load the compiled output, then call it.
- *
- * Kept deliberately end-to-end rather than asserting on the emitted text. A
- * check for `.ts` import specifiers would have caught this one bug; running the
- * output catches the class — an unresolvable import, a dependency that is not
- * really there, a top-level crash.
+ * Since batch 7.4 it is **built**, not written: `npm run build:api` bundles
+ * `server/` and `shared/` into it with every npm package left as a bare
+ * import, and the result is committed. So Vercel receives one file that
+ * imports published packages only — the shape production has run since batch
+ * 5.1b. Lessons 26 and 31 are why that shape matters: a relative import and a
+ * workspace package both passed every local check and failed on the
+ * deployment, because Vercel compiles traced TypeScript per file, rewrites no
+ * specifier, and ships no TypeScript from `node_modules`.
  */
-describe("The Vercel entry file survives compilation", () => {
+const ENTRY = "api/[...all].js";
+
+/**
+ * C1. The committed entry is exactly what the source builds to.
+ *
+ * A stale bundle is the new way to deploy the wrong code: the source and its
+ * tests say one thing, and the function runs another. `build:app` runs the
+ * same comparison on Vercel, so a stale bundle also fails the deployment
+ * rather than reaching the teacher (CI is advisory).
+ */
+describe("the committed entry is fresh — equivalence partitioning: fresh / stale", () => {
   const outDir = mkdtempSync(
-    path.join(process.cwd(), "node_modules", ".api-entry-test-"),
+    path.join(process.cwd(), "node_modules", ".api-build-test-"),
   );
 
   afterAll(() => {
     rmSync(outDir, { recursive: true, force: true });
   });
 
-  const compile = () => {
-    // No `allowImportingTsExtensions` on purpose. That option is what lets the
-    // source spell an import `./x.ts`, and it is only legal while nothing is
-    // emitted. Compiling for real is the point here, so a `.ts` specifier fails
-    // this step — earlier and louder than Vercel, which emits it happily and
-    // only fails at runtime.
-    execFileSync(
-      "npx",
-      [
-        "tsc",
-        "api/[...all].ts",
-        "--ignoreConfig",
-        "--outDir",
-        outDir,
-        "--module",
-        "nodenext",
-        "--moduleResolution",
-        "nodenext",
-        "--target",
-        "es2022",
-        "--types",
-        "node",
-        "--skipLibCheck",
-      ],
-      { cwd: process.cwd(), encoding: "utf8", stdio: "pipe" },
-    );
-    // The emitted code is ESM only if something says so, exactly as on the
-    // deployment, where Vercel copies this file alongside the compiled output.
-    cpSync("api/package.json", path.join(outDir, "package.json"));
-  };
+  it("is byte for byte what build:api makes from server/ and shared/", async () => {
+    const fresh = path.join(outDir, "[...all].js");
+    await buildEntry(fresh);
+
+    expect(existsSync(ENTRY)).toBe(true);
+    expect(readFileSync(ENTRY, "utf8")).toBe(readFileSync(fresh, "utf8"));
+  }, 60_000);
+});
+
+/**
+ * C2. The entry, loaded alone, has the shape Vercel reads and answers.
+ *
+ * It is copied into an empty folder under `node_modules`, with `api/package.json`
+ * beside it as on the deployment. From there nothing of this repository is
+ * reachable by a relative path, and npm packages still resolve — which is what
+ * the deployed function has. A bundle that still needed a project file would
+ * fail to load here, not on Vercel.
+ *
+ * The export shape is asserted, not only the behaviour (lesson 27): a bare
+ * function is read by Vercel as a Node.js `(request, response)` handler, and
+ * every request then hangs. Calling `entry.fetch()` from a test passes under
+ * either export.
+ */
+describe("the entry, loaded alone, answers — equivalence partitioning: shallow / deep route", () => {
+  const isolated = mkdtempSync(
+    path.join(process.cwd(), "node_modules", ".api-entry-test-"),
+  );
+
+  afterAll(() => {
+    rmSync(isolated, { recursive: true, force: true });
+    vi.unstubAllEnvs();
+  });
+
+  type Entry = { fetch: (request: Request) => Promise<Response> };
 
   const loadEntry = async (): Promise<unknown> => {
-    compile();
+    expect(existsSync(ENTRY)).toBe(true);
+    cpSync(ENTRY, path.join(isolated, "[...all].js"));
+    cpSync("api/package.json", path.join(isolated, "package.json"));
     // `import()` of a path only known at run time is `any`. Land it in
-    // `unknown` first so the assertions below have to earn every property they
-    // read — which is the whole point of a test about an object's shape.
-    const imported: unknown = await import(path.join(outDir, "[...all].js"));
+    // `unknown` first, so each assertion has to earn the property it reads.
+    const imported: unknown = await import(path.join(isolated, "[...all].js"));
     return (imported as { default: unknown }).default;
   };
 
-  /**
-   * Vercel supports two export shapes and tells them apart by what the default
-   * export *is*. An object carrying a `fetch` method is a Web-standard handler;
-   * a bare function is a Node.js `(request, response)` handler. Getting this
-   * wrong does not throw — Vercel calls the function with Node's
-   * `IncomingMessage` and `ServerResponse`, discards the `Response` that comes
-   * back, and waits for a `response.end()` that never comes. Every request then
-   * hangs until the function times out, which is what `export default
-   * app.fetch` did in production.
-   *
-   * So this assertion is about the shape, not only the behaviour: calling
-   * `entry.fetch()` from a test passes under either export, which is why the
-   * first version of this file missed it.
-   */
   it("exports the shape Vercel reads as a Web-standard handler", async () => {
     const entry = await loadEntry();
 
     expect(typeof entry).not.toBe("function");
     expect(typeof (entry as { fetch?: unknown }).fetch).toBe("function");
-  }, 120_000);
+  });
 
-  it("compiles, loads, and answers a real request", async () => {
-    const entry = (await loadEntry()) as {
-      fetch: (request: Request) => Promise<Response>;
-    };
+  it("answers GET /api/health with 200", async () => {
+    const entry = (await loadEntry()) as Entry;
 
     const response = await entry.fetch(
       new Request("https://example.test/api/health"),
@@ -109,51 +96,104 @@ describe("The Vercel entry file survives compilation", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ ok: true });
-  }, 120_000);
+  });
+
+  it("answers GET /api/documents with no token with 401 and Hono's JSON", async () => {
+    vi.stubEnv("NEON_AUTH_BASE_URL", "https://auth.example.test/neondb/auth");
+    const entry = (await loadEntry()) as Entry;
+
+    const response = await entry.fetch(
+      new Request("https://example.test/api/documents"),
+    );
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "no token" });
+  });
 });
 
-/**
- * Every import in the deployed entry must resolve to real JavaScript.
- *
- * This is the check that batch 5.1a did not have, and the deployment it cost.
- * That batch imported an npm **workspace** package whose `exports` pointed at
- * `index.ts`. Everything local passed — including the compile-and-run test
- * above, because `node_modules/@lesson-planner/db/index.ts` genuinely exists on
- * a laptop. Production returned 500 on every request:
- *
- *     ERR_MODULE_NOT_FOUND: Cannot find module
- *     '/var/task/node_modules/@lesson-planner/db/index.ts'
- *
- * Vercel traced the package and created the directory, then shipped no `.ts`
- * into it: it compiles what is under `api/` and does not build a workspace
- * package's TypeScript. The specifier resolved; the file behind it did not
- * exist.
- *
- * So the test above is necessary and not sufficient. It models Vercel's
- * *compiler*; this one models its *packaging*. A specifier that resolves to a
- * `.ts` file works under Node's type stripping and cannot work anywhere that
- * ships only what it compiled. Node builtins are fine — they resolve to
- * `node:` and are never shipped at all.
- */
-describe("every import in the entry resolves to JavaScript", () => {
-  it("names nothing that only exists as TypeScript", () => {
-    const source = readFileSync(ENTRY, "utf8");
-    const specifiers = [
-      ...source.matchAll(/^import\s[^"']*["']([^"']+)["']/gm),
-    ].map((match) => match[1] as string);
+/** Every `import … from "…"` and `export … from "…"` in a module's text. */
+const importsOf = (source: string): string[] =>
+  [
+    ...source.matchAll(/^(?:import|export)\s[^"';]*?from\s*["']([^"']+)["']/gm),
+    ...source.matchAll(/^import\s*["']([^"']+)["']/gm),
+    ...source.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g),
+  ].map((match) => match[1] as string);
 
+/** `@scope/name/sub` is `@scope/name`; `name/sub` is `name`. */
+const packageOf = (specifier: string): string => {
+  const parts = specifier.split("/");
+  return specifier.startsWith("@")
+    ? `${parts[0] ?? ""}/${parts[1] ?? ""}`
+    : (parts[0] ?? "");
+};
+
+/**
+ * C3. Every import in the entry is a production npm package or a Node builtin.
+ *
+ * Three ways an import has failed or could fail on the deployment, each a
+ * rule here:
+ *
+ * - a relative path (lesson 26): the bundle should have inlined it;
+ * - a specifier that resolves to TypeScript (lesson 31): Vercel ships no
+ *   TypeScript from `node_modules`;
+ * - a package that is only a devDependency (lesson 30): it is absent from the
+ *   deployment, and an ESM import fails when the module loads, on any branch.
+ */
+describe("every import in the entry is a production package — checklist-based testing", () => {
+  const source = existsSync(ENTRY) ? readFileSync(ENTRY, "utf8") : "";
+  const specifiers = importsOf(source);
+  const pkg = JSON.parse(readFileSync("package.json", "utf8")) as {
+    dependencies: Record<string, string>;
+  };
+
+  it("found imports to check", () => {
     // A guard that inspected nothing would pass silently, so prove it looked.
     expect(specifiers.length).toBeGreaterThan(0);
+  });
 
-    const offenders: string[] = [];
-    for (const specifier of specifiers) {
-      if (specifier.startsWith("node:")) continue;
-      const resolved = import.meta.resolve(specifier);
-      if (resolved.endsWith(".ts") || resolved.endsWith(".tsx")) {
-        offenders.push(`${specifier} -> ${resolved}`);
-      }
-    }
+  it("names no relative path", () => {
+    expect(
+      specifiers.filter((s) => s.startsWith(".") || s.startsWith("/")),
+    ).toEqual([]);
+  });
+
+  it("names only Node builtins and the production dependencies", () => {
+    const outside = specifiers
+      .filter((s) => !s.startsWith("node:"))
+      .filter((s) => !(packageOf(s) in pkg.dependencies));
+
+    expect(outside).toEqual([]);
+  });
+
+  it("names nothing that only exists as TypeScript", () => {
+    const offenders = specifiers
+      .filter((s) => !s.startsWith("node:"))
+      .map((s) => `${s} -> ${import.meta.resolve(s)}`)
+      .filter((line) => /\.(ts|tsx|mts|cts)$/.test(line));
 
     expect(offenders).toEqual([]);
   });
+});
+
+/**
+ * C4. Nothing that only tests and local runs may have reaches the deployment.
+ *
+ * PGlite is a devDependency (lesson 30). The local test sign-in and the
+ * test-token mint answer under `/__neon-auth` on a laptop only, and production
+ * must keep answering 404 there. A bundle that pulled in one of them by a
+ * stray import would carry its text, so the text is what is searched.
+ */
+describe("the entry holds no test-only code — error guessing", () => {
+  const source = existsSync(ENTRY) ? readFileSync(ENTRY, "utf8") : "";
+
+  it("was read", () => {
+    expect(source.length).toBeGreaterThan(0);
+  });
+
+  it.each(["pglite", "__neon-auth", "__test/mint", "planner-e2e@example.test"])(
+    "does not contain %s",
+    (name) => {
+      expect(source.toLowerCase()).not.toContain(name.toLowerCase());
+    },
+  );
 });
