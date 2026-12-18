@@ -301,7 +301,7 @@ C19 and the two array cases of C6 came from the final review (see below). C18 wa
 - [x] Owner's yes: test the migration on a Neon branch of production.
 - [x] Final review on the strongest model; findings 1, 2, 5 and 8 fixed,
       the corrected migration tested again on Neon (owner's yes).
-- [ ] Owner's yes: apply it to production (`complete_database_migration`),
+- [x] Owner's yes: apply it to production (`complete_database_migration`),
       then compare the old tables' schema and row counts with "before".
 - [x] Close batch 8.2 in the records (a subagent; its edits read, `5ea8d00`).
 - [ ] Open the pull request with `Closes #121`; read CI on the final head.
@@ -354,7 +354,7 @@ is row 15 of the fault seeding table.
       `check:pii`, `test:unit`, `test:e2e` exit 0 in CI.
 - [x] Coverage: covered coverage items ÷ identified coverage items = 167 / 167.
 - [x] The TDD log is complete, with the fault seeding table.
-- [ ] The migration is applied to production with the owner's yes, and the new
+- [x] The migration is applied to production with the owner's yes, and the new
       tables exist there; the old tables have the same schema and row counts
       before and after.
 - [ ] Every new anomaly has a DEF row or an explanation on this page.
@@ -435,7 +435,18 @@ code was restored (2026-12-18; rows 1 to 15 at `b52e384`, rows 16 and 17 at
   seven public tables; 69 constraints and 9 indexes on the new tables; no row
   in them; `groups_usual_times_check` holds `strict`, and the strict path finds
   `{"1":["17:00"]}` and not `{"1":"17:00","2":"09:30"}`.
-- **Production:** not applied yet. It needs the owner's yes.
+- **Production** (owner's yes in chat, 2026-12-18: "Yes, apply to
+  production"): `complete_database_migration` applied migration
+  `bdef3d02-0d9c-4592-aa57-cf97863f9944` (12 statements) to `production`
+  (`br-polished-term-b1eassui`) and deleted `br-young-bar-b1vlaz5c`. After it,
+  read only: `documents` 3 and `document_versions` 4 rows, as before; the md5
+  of the old tables' columns `1108ec56…`, constraints `6f5f2a2f…` and indexes
+  `71a7347f…`, as before; seven public tables; 69 constraints and 9 indexes on
+  the new tables, no row in them; `groups_usual_times_check` holds `strict`.
+- **Neon branches after these steps:** `production`, and
+  `preview/claude/p8-03-tables-and-conversion-3ac9e8`
+  (`br-delicate-grass-b1liiucp`), made by Vercel for this pull request from
+  production at 18:23 UTC, before the migration (DEF-035). Not deleted.
 
 ## Final review
 
