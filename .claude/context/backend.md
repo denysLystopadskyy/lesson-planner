@@ -109,9 +109,14 @@ jsonb_to_recordset(${json}::jsonb)`. The scope checklist accepts that shape.
 - **PGlite runs one transaction at a time** (`_runExclusiveTransaction`), so a
   PGlite test can show that a second `open` moves nothing, not that the row
   lock works. The lock is Postgres's documented behaviour.
-- **The migration is `db/migrations/0001_outgoing_wolf_cub.sql`.** It only
-  creates. It reached production through the Neon MCP steps above; the
-  operation ids are on the batch page.
+- **The migration is `db/migrations/0001_curved_joseph.sql`.** It only
+  creates. It goes to production through the Neon MCP steps above, with the
+  owner's yes, before the batch merges; the operation ids are on the batch
+  page.
+- **A rule of the database that refuses a row inside the move is a `422`**
+  that names the rule (SQLSTATE class 23), and the transaction leaves no row.
+  The conversion refuses everything a rule would refuse first; this keeps a
+  missed case from becoming a `500`.
 
 ## Built in batch 8.2 (2026-12-18) — `PUT` refuses a new value out of limits
 

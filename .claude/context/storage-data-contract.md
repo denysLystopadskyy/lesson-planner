@@ -148,7 +148,8 @@ through the app's loaders.
 ## Built in batch 8.3 (2026-12-18) — tables that nothing uses yet
 
 The tables `planners`, `groups`, `group_months`, `lessons` and `row_history`
-exist on production, empty. Nothing in production reads or writes them until
+are created on production before batch 8.3 merges, and stay empty. Nothing in
+production reads or writes them until
 batch 8.6: the deployed entry has no planner route. **This section changes
 nothing above it.** The `data` document stays the store of her groups and
 dates, and "no group ids" and "one row per key" stay true until 8.6.
