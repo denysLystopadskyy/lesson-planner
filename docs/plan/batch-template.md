@@ -40,6 +40,14 @@ _One or two sentences: what is true after this batch that was not true before._
 _What the tests are derived from: a user need, a research report, a defect row,
 a decision in a context file, the code that exists. Link each one._
 
+## Existing solutions
+
+_For a complex coding task: what you looked at before you wrote your own
+solution, with links, and what you chose. Look at the documentation, the
+changelog and the issue tracker of the libraries the project uses, at known
+patterns, and at small, well-kept libraries. For a small or documents-only
+batch write "Not needed" and the reason._
+
 ## Product risks
 
 _Which risks from [testing.md §1.8](../../.claude/context/testing.md#18-product-risks)
