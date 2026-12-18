@@ -132,3 +132,56 @@ withLocalData.describe(
     });
   },
 );
+
+/**
+ * The return from Google — plan batch 7.3.
+ *
+ * After Google, Neon sends the browser back to the page it started from and
+ * adds a one-time value to the address, `neon_auth_session_verifier`. The
+ * sign-in library sends it with its `get-session` request, and then takes it
+ * out of the address. Batch 7.3 replaced the library, and the new one does the
+ * second step in other code than the old one. No other spec has the value in
+ * the address.
+ *
+ * This shows the browser's half only. That Neon accepts the value is checked
+ * by a person, on production.
+ */
+const VERIFIER = "neon_auth_session_verifier";
+
+emptyBrowser.describe("The return from Google — scenario-based testing", () => {
+  emptyBrowser(
+    "The verifier in the address goes to the auth server and then leaves the address",
+    async ({ page, request }) => {
+      // Given she is signed out and sees the sign-in screen,
+      await expect(page.getByTestId(SCREEN)).toBeVisible();
+
+      // When Google sends her back to the page she started from: the session
+      // exists now, and the address holds the one-time verifier,
+      const token = await mintToken(request);
+      const verifiersSent: (string | null)[] = [];
+      await page.route(/\/(get-session|session)(\?|$)/, async (route) => {
+        verifiersSent.push(
+          new URL(route.request().url()).searchParams.get(VERIFIER),
+        );
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(sessionBody(token)),
+        });
+      });
+      await page.goto(`/?${VERIFIER}=e2e-verifier#/account`);
+
+      // Then she is signed in, on the page she started from,
+      await expect(
+        page.getByRole("button", { name: "Sign out" }),
+      ).toBeVisible();
+      // the auth server was asked with the verifier,
+      expect(verifiersSent[0]).toBe("e2e-verifier");
+      // and the address keeps its route and no longer holds the verifier.
+      await expect
+        .poll(() => new URL(page.url()).searchParams.has(VERIFIER))
+        .toBe(false);
+      expect(new URL(page.url()).hash).toBe("#/account");
+    },
+  );
+});

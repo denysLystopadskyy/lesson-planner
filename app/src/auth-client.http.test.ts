@@ -139,7 +139,7 @@ describe("getAccessToken: where the token comes from — equivalence partitionin
   });
 });
 
-describe("getAccessToken: which requests a read makes — error guessing", () => {
+describe("the auth client: which requests it sends — error guessing", () => {
   it("asks only GET …/get-session, and never a path that contains /token", async () => {
     // The weak spot: the library also has `token()` (`GET /token`), and one
     // release of it answered that call from the cached session.
@@ -156,7 +156,6 @@ describe("getAccessToken: which requests a read makes — error guessing", () =>
       "GET /neondb/auth/get-session",
       "GET /neondb/auth/get-session",
     ]);
-    expect(sent.filter(({ path }) => path.includes("/token"))).toEqual([]);
   });
 
   it("removes the X-Force-Fetch header before the request leaves", async () => {
@@ -172,39 +171,67 @@ describe("getAccessToken: which requests a read makes — error guessing", () =>
     expect(sent[0]?.headers.has("x-force-fetch")).toBe(false);
   });
 
-  it("sends every request with credentials, so the session cookie goes along", async () => {
+  it("sends a read, a fresh read, a deletion and a sign-out with credentials, so the session cookie goes along", async () => {
     // The session is a cookie on the auth server's origin, which is not the
     // app's origin. A request to another origin carries cookies only with
     // `credentials: "include"`. Without it the server sees no session and
     // answers "nobody is signed in" — on production only, because the
     // end-to-end suite stubs that answer. Neon's JWT guide asks for this
-    // setting; the library sets it by default (batch 7.3).
-    answer = ({ path }) =>
-      path.endsWith("/sign-out")
-        ? json({ success: true })
-        : json(session("token-of-the-body"));
-    const { getAccessToken, signOut } = await loadClient();
+    // setting; the library sets it by default (batch 7.3). The start of Google
+    // sign-in is not here: it reads `window`, which this environment lacks.
+    answer = ({ path }) => {
+      if (path.endsWith("/sign-out")) return json({ success: true });
+      if (path.endsWith("/delete-user")) {
+        return json({ success: true, message: "User deleted" });
+      }
+      return json(session("token-of-the-body"));
+    };
+    const { deleteAuthUser, getAccessToken, signOut } = await loadClient();
 
     await getAccessToken();
     await getAccessToken({ fresh: true });
+    await deleteAuthUser();
     await signOut();
 
     expect(sent.map(line)).toEqual([
       "GET /neondb/auth/get-session",
       "GET /neondb/auth/get-session",
+      "POST /neondb/auth/delete-user",
       "POST /neondb/auth/sign-out",
     ]);
     expect(sent.map(({ credentials }) => credentials)).toEqual([
       "include",
       "include",
       "include",
+      "include",
     ]);
+  });
+
+  it("asks the server on every read after a sign-out that the server refused", async () => {
+    // The library switches its session cache off when a sign-out starts, and
+    // on again only when the sign-out succeeds. So after a refused sign-out
+    // no read is answered from the cache: a token that the server may have
+    // ended is not handed out again without asking.
+    answer = ({ path }) =>
+      path.endsWith("/sign-out")
+        ? json({ message: "the session store is down" }, 500)
+        : json(session("token-of-the-body"));
+    const { getAccessToken, signOut } = await loadClient();
+    await getAccessToken();
+    expect(await requestsOf(() => getAccessToken())).toBe(0);
+
+    await expect(signOut()).rejects.toThrow("the session store is down");
+
+    expect(await requestsOf(() => getAccessToken())).toBe(1);
+    expect(await requestsOf(() => getAccessToken())).toBe(1);
   });
 });
 
 describe("getAccessToken: the session cache — state transition testing, all transitions", () => {
   // States: empty (no session is cached) and cached. Events: a read, a fresh
-  // read and a sign-out. All six pairs are below. Each test makes one event
+  // read and a sign-out that succeeds. All six pairs are below. Two things are
+  // outside this model: a sign-out that the server refuses (it has a test of
+  // its own above), and the end of the cache when the JWT expires. Each test makes one event
   // and then one more read, which shows the next state: a read sends no
   // request from "cached" and one request from "empty".
 
