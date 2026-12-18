@@ -128,11 +128,13 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
   `projectService` finds a file's project by walking up from the file. Details:
   [backend.md](.claude/context/backend.md).
 - `db/` — the Drizzle schema (`documents` and `document_versions`),
-  migrations, runbooks and the PGlite helper. Only the unit tests and `scripts/serve.mjs` import it.
+  migrations, runbooks and the PGlite helper. Only the unit tests and `scripts/local-api.mjs` import it.
 - `e2e/` — the Playwright suite: `ui/` holds fixtures, page objects and the
   Screenplay layer; `features/` holds the specs.
 - `scripts/` — `serve.mjs` (the local server: the built app and the API on port
-  4173), `check-no-personal-data.mjs` (the build check for personal data),
+  4173), `dev.mjs` (Vite with hot reload and the API on port 5173),
+  `local-api.mjs` (the API, the test-token routes and `local-sign-in.mjs`, the
+  local test sign-in, for both; never deployed), `check-no-personal-data.mjs` (the build check for personal data),
   `check-tdd-evidence.mjs` (the CI check of a branch's TDD log), and
   `probe-deployment.mjs` (run by hand: it reports which page a deployment
   answers with).
@@ -159,7 +161,7 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
 | `npm run test:e2e`                        | Playwright against the built app and the local API.                                   |
 | `npm run check:pii`                       | Fails on a bank or tax identifier shape in tracked source.                            |
 | `npm run serve`                           | Build the app, then serve it and the API on `http://localhost:4173`.                  |
-| `npm run dev:app`                         | Vite dev server with hot reload.                                                      |
+| `npm run dev:app`                         | Vite with hot reload, the API and the local test sign-in on `http://localhost:5173`.  |
 | `npm run probe:deployment -- <url>`       | Two requests to one deployment; says which page answered. By hand only.               |
 | `npm run db:generate` / `db:migrate`      | drizzle-kit: make SQL from `db/schema.ts` / apply it (needs `DATABASE_URL_UNPOOLED`). |
 
