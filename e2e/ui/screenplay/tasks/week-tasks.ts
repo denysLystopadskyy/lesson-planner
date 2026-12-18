@@ -53,3 +53,19 @@ export const returnToThePageAt =
       });
     });
   };
+
+/**
+ * Moves the browser clock, then gives the window focus again. The page stays
+ * visible all the time, as a desktop window left open overnight does.
+ */
+export const returnToTheWindowAt =
+  (instant: Date): Task =>
+  async (actor) => {
+    await step(`Focus the window at ${instant.toISOString()}`, async () => {
+      const { page } = actor.abilityTo(BrowseTheWeb);
+      await page.clock.setFixedTime(instant);
+      await page.evaluate(() => {
+        window.dispatchEvent(new Event("focus"));
+      });
+    });
+  };

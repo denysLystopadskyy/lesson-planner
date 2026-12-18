@@ -14,12 +14,15 @@ import {
   goBackInHistory,
   openWeekLink,
   returnToThePageAt,
+  returnToTheWindowAt,
   showNextWeek,
   showPreviousWeek,
   showThisWeek,
 } from "../ui/screenplay/tasks/week-tasks";
 import {
+  historyLength,
   noLessonsSentence,
+  weekAnnouncement,
   weekLessons,
   weekTitle,
 } from "../ui/screenplay/questions/week-questions";
@@ -100,6 +103,19 @@ withGroups.describe(
           ),
         );
         await expect(await actor.asks(weekTitle())).toHaveText(THIS_WEEK);
+      },
+    );
+
+    withGroups(
+      "This week, on this week, adds no history entry",
+      async ({ actor }) => {
+        withGroups.fixme(
+          true,
+          "DEF-038: This week on the main page adds a second #/ entry, so Back seems to do nothing once",
+        );
+        const before = await actor.asks(historyLength());
+        await actor.attemptsTo(showThisWeek());
+        expect(await actor.asks(historyLength())).toBe(before);
       },
     );
   },
@@ -192,6 +208,37 @@ withGroups.describe(
     );
 
     withGroups(
+      "Back on this week by Next and Previous, the page still follows the clock",
+      async ({ actor }) => {
+        withGroups.fixme(
+          true,
+          "DEF-036: after Next week and Previous week the address stays on #/week/<this Monday>, so the week does not move on at midnight",
+        );
+        await actor.attemptsTo(showNextWeek(), showPreviousWeek());
+        await expect(await actor.asks(weekTitle())).toHaveText(THIS_WEEK);
+        await actor.attemptsTo(
+          returnToThePageAt(new Date("2026-06-22T00:05:00.000Z")),
+        );
+        await expect(await actor.asks(weekTitle())).toHaveText(NEXT_WEEK);
+      },
+    );
+
+    withGroups(
+      "The clock moves to the next Monday and the window gets focus",
+      async ({ actor }) => {
+        withGroups.fixme(
+          true,
+          "DEF-037: today is read again only on visibilitychange, so a window that stays visible keeps the old week",
+        );
+        await expect(await actor.asks(weekTitle())).toHaveText(THIS_WEEK);
+        await actor.attemptsTo(
+          returnToTheWindowAt(new Date("2026-06-22T00:05:00.000Z")),
+        );
+        await expect(await actor.asks(weekTitle())).toHaveText(NEXT_WEEK);
+      },
+    );
+
+    withGroups(
       "A group opened and closed from next week",
       async ({ actor }) => {
         await expect(await actor.asks(weekTitle())).toHaveText(THIS_WEEK);
@@ -204,6 +251,25 @@ withGroups.describe(
 
         await actor.attemptsTo(closeModalWithEscape());
         await expect(await actor.asks(weekTitle())).toHaveText(NEXT_WEEK);
+      },
+    );
+  },
+);
+
+withGroups.describe(
+  "Week section: screen reader — checklist-based testing",
+  () => {
+    withGroups(
+      "A new week is announced to a screen reader",
+      async ({ actor }) => {
+        withGroups.fixme(
+          true,
+          "DEF-039: the week changes, but focus stays on the button and no live region announces the new week",
+        );
+        await actor.attemptsTo(showNextWeek());
+        await expect(await actor.asks(weekAnnouncement())).toContainText(
+          NEXT_WEEK,
+        );
       },
     );
   },

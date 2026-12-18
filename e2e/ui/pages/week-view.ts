@@ -3,7 +3,10 @@ import type { Locator, Page } from "@playwright/test";
 /** The week section on the main page: a read-only list of one week's lessons. */
 export class WeekView {
   readonly page: Page;
+  readonly section: Locator;
   readonly title: Locator;
+  /** A polite live region inside the section. DEF-039: there is none yet. */
+  readonly announcement: Locator;
   readonly previousButton: Locator;
   readonly thisWeekButton: Locator;
   readonly nextButton: Locator;
@@ -12,7 +15,9 @@ export class WeekView {
 
   constructor(page: Page) {
     this.page = page;
+    this.section = page.getByRole("region", { name: /^Week / });
     this.title = page.getByTestId("week-title");
+    this.announcement = this.section.getByRole("status");
     this.previousButton = page.getByRole("button", {
       name: "Previous week",
       exact: true,
