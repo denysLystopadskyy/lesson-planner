@@ -47,7 +47,12 @@ import { normal, plannerArb } from "./planner-arbitraries.ts";
  */
 
 const fault = vi.hoisted(() => ({
-  kind: null as null | "lost date" | "price off by one" | "month without price",
+  kind: null as
+    | null
+    | "lost date"
+    | "price off by one"
+    | "month without price"
+    | "breaks a database rule",
 }));
 
 vi.mock("../shared/planner/convert.ts", async (importOriginal) => {
@@ -60,6 +65,9 @@ vi.mock("../shared/planner/convert.ts", async (importOriginal) => {
       const [group] = rows.groups;
       if (fault.kind === "lost date") rows.lessons.shift();
       if (fault.kind === "price off by one" && group) group.priceMinor += 1;
+      if (fault.kind === "breaks a database rule" && group) {
+        group.priceMinor = -1;
+      }
       if (fault.kind === "month without price" && group) {
         group.months = Object.fromEntries(
           Object.entries(group.months).slice(1),
@@ -358,6 +366,22 @@ describe("C12 a failed comparison leaves no row — fault injection", () => {
       expect(await counts(sub)).toEqual(NOTHING);
     },
   );
+});
+
+describe("C19 a database rule that refuses the move is a 422, never a 500 — fault injection", () => {
+  it("a group price below 0 reaches the database: 422, and no row in any table", async () => {
+    const sub = randomUUID();
+    await store(sub, "data", GROUPS);
+    fault.kind = "breaks a database rule";
+
+    const response = await open(await mint(sub));
+
+    expect(response.status).toBe(422);
+    expect(
+      ((await response.json()) as { reasons: string[] }).reasons.join(" "),
+    ).toMatch(/groups_price_minor_check/);
+    expect(await counts(sub)).toEqual(NOTHING);
+  });
 });
 
 describe("C13 a refused document leaves no row and the documents unchanged — equivalence partitioning", () => {

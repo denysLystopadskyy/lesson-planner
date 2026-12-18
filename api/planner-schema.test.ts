@@ -132,6 +132,8 @@ describe("C6 every check holds its limit — 3-value boundary value analysis and
       ["usual_times", '{"1":"24:00"}', "groups_usual_times_check"],
       ["usual_times", '{"1":17}', "groups_usual_times_check"],
       ["usual_times", "[]", "groups_usual_times_check"],
+      ["usual_times", '{"1":["17:00"]}', "groups_usual_times_check"],
+      ["usual_times", '{"1":[]}', "groups_usual_times_check"],
     ])("%s = %j: %s", async (column, value, expected) => {
       const row = groupRow(randomUUID(), { [column]: value });
 
