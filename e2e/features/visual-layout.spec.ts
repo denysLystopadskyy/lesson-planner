@@ -364,3 +364,22 @@ reviewModal.describe("Visual layout — state transition testing", () => {
     await expect(page).toHaveScreenshot("review-dialog.png");
   });
 });
+
+/**
+ * Batch 7.5: the screen shown when sign-in cannot be reached. It is new, and
+ * its words are the owner's to approve, so it has a picture. The session
+ * request fails with a 500; nothing else is on the page.
+ */
+const signedOut = configureTest();
+
+signedOut.describe("Visual layout — state transition testing", () => {
+  signedOut("Sign-in cannot be reached", async ({ page }) => {
+    await page.route(/\/(get-session|session)(\?|$)/, (route) =>
+      route.fulfill({ status: 500, body: "Internal Server Error" }),
+    );
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+
+    await expect(page).toHaveScreenshot("cannot-reach-sign-in.png");
+  });
+});

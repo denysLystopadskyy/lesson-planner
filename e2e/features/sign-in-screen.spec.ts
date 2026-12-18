@@ -570,36 +570,43 @@ oldBrowserSignedIn.describe(
 );
 
 /**
- * C6 of batch 7.5. Once her planner is open, a failed session check does not
+ * C6 of batch 7.5. Once her planner is open, a later session check does not
  * take it away (the latch of batch 6.2). The library checks the session again
- * when the page becomes visible; that check fails here.
+ * when the page becomes visible. Here that check answers "nobody is signed
+ * in", the answer a browser gets that has lost its session cookie (issue
+ * #147). Without the latch the page would turn into the sign-in screen and
+ * drop what is on it. (A `500` would not test the latch: the library keeps the
+ * session on a failed check, so the decision would stay "planner" anyway.)
  */
 signedInEmpty.describe(
-  "C6 An open planner stays open when a later session check fails — state transition testing",
+  "C6 An open planner stays open when a later session check ends the session — state transition testing",
   () => {
     signedInEmpty(
-      "A failed check after the planner opened: the planner stays",
+      "A later check says nobody is signed in: the planner stays",
       async ({ page }) => {
         // Given her planner is open,
         await expect(page.locator("#addGroupBtn")).toBeVisible();
 
-        // When the session is checked again and the check fails,
-        const session = await answerSession(page, {
-          current: { kind: "status", status: 500 },
-        });
+        // When the session is checked again, and the answer is "nobody",
+        await answerSession(page, { current: { kind: "nobody" } });
         // The library asks again on `visibilitychange`, but not within 5
         // seconds of its last request, and Neon's client answers from its
         // cache until the token is about to expire. The browser's clock is
         // pinned, and the minted token expires 15 minutes after it was made,
         // in real time. So the clock moves past that first.
         await page.clock.setFixedTime(new Date(Date.now() + 60 * 60 * 1000));
+        const answered = page.waitForResponse(SESSION_REQUEST);
         await page.evaluate(() => {
           document.dispatchEvent(new Event("visibilitychange"));
         });
-        await expect.poll(() => session.count()).toBeGreaterThan(0);
+        await answered;
+        // The header's account button goes with the session: the answer has
+        // reached the screen.
+        await expect(page.getByTestId("account-link")).toHaveCount(0);
 
-        // Then her planner is still there, and nothing says sign-in failed.
+        // Then her planner is still there, and no other screen replaced it.
         await expect(page.locator("#addGroupBtn")).toBeVisible();
+        await expect(page.getByTestId(SCREEN)).toHaveCount(0);
         await expect(cannotReach(page)).toHaveCount(0);
       },
     );
