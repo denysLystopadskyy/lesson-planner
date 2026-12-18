@@ -478,10 +478,9 @@ final head, 2 belong to code that was replaced, and 1 is an equivalent change.
   - The container and the image were deleted afterwards. The script is in the
     planning session's notes folder (`batch-8-4-lock-proof.mjs`), for batch
     8.6. The DEF-047 case (a document save during the move) is not part of it.
-- **`scripts/check-tdd-evidence.mjs`, run locally** at `b48e350`
-  (`BASE_SHA=7849a7b`): every Red row of the first cycle fails at `e49475c`
-  with its stated message and passes at the head. CI runs it again on the
-  final head, with the second cycle.
+- **`scripts/check-tdd-evidence.mjs`, run locally** on the final branch
+  (base: the merge base with `main`): all seven Red rows, at `e49475c` and
+  `2e4b975`, fail with their stated messages and pass at the head.
 - **No migration.** Production's schema is not changed by this batch.
 - **No Neon or Vercel write.**
 
