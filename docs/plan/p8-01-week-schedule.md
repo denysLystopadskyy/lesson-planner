@@ -294,8 +294,9 @@ the task stands in the result.
 | Green | `1ee26f9908b3079af74e5be3271b0572cb7b4766` | same command                                 | Task 3. Passes: 10 of 10. The whole suite: only the seven pixel tests fail (six screens with the new section, and `empty-state` on macOS, whose baseline was stale before this batch — see Anomalies)     |
 
 **`Test:` commits** (testing.md §1.5). The first two are characterization tests,
-and each is proven by a seeded fault. The third is a baseline refresh, which is
-not a characterization test, so it has no seeded fault:
+and each is proven by a seeded fault. The other two are not characterization
+tests, so they have no seeded fault: one is a baseline refresh, and one only
+moves tests:
 
 - `08c9997` — the clock-change rows of `mondayOf` and `addDays`, run inside
   `Europe/Warsaw` and `America/Los_Angeles`. These four rows are the test of
@@ -316,6 +317,10 @@ not a characterization test, so it has no seeded fault:
   template-editor, review-dialog) failed against the old baselines. The whole
   run of Task 3 was 298 passed and 7 failed, all pixel tests. The seventh was
   the stale macOS `empty-state`.
+- `0e87f7b` — three tests of `week-schedule.spec.ts` move to the `describe` that
+  names the technique of their condition (final review). No test body, name or
+  assertion changed, so the faults above still apply to them. It also corrects a
+  comment in `testid-contract.spec.ts`.
 
 ## Acceptance criteria
 
@@ -368,9 +373,10 @@ inside the count of 42.
   with the owner's yes (2026-12-17). Its rendering does not change: the Linux
   `empty-state` rendered byte-identical.
 - **`move-local-data.spec.ts` "Not now after a half-finished move opens her
-  account as it really is" fails now and then.** Seen in Task 3: 4 of 12 runs at
-  the Red commit, which has no app code of this batch, and 2 of 8 on the branch.
-  So it is older than this batch. The cause is not analysed yet; it is a follow-up,
+  account as it really is" fails now and then.** The Task 3 implementer reported 4
+  failures in 12 runs at the Red commit, which has no app code of this batch,
+  and 2 in 8 on the branch. No log of those runs was kept, so these numbers are
+  not verified. If they are right, it is older than this batch. The cause is not analysed yet; it is a follow-up,
   not part of 8.1. The final local run passed (305 of 305).
 - **`GroupCard.module.css` changed**, outside the files planned. C10 (a group
   name of 120 letters at 375 pixels) found that the group card itself was wider
@@ -409,8 +415,22 @@ seed first, and that change is a `Test:` commit (see the TDD log).
 
 ## Results
 
-_Filled when the batch runs. The owner shows the page to the teacher and writes down
-what she says._
+Built on 2026-12-17 and 2026-12-18, pull request #134.
+
+- Coverage 42 / 42. `test:unit` 920 and `test:e2e` 305 pass locally on macOS,
+  pixel tests included. CI runs on the pull request.
+- Fault seeding: all five faults are caught, one after the spec's seed was put
+  out of order.
+- Pictures: the owner looked at all 13 changed pictures and said they are right.
+- Follow-ups found by the final review, not in this batch: after Next week and
+  then Previous week she is on `#/week/<this Monday>`, not `#/`, so that tab
+  does not move on at midnight; "today" is read again only on
+  `visibilitychange`, not on `focus`; "This week" on the main page adds a second
+  `#/` history entry; the intermittent `move-local-data.spec.ts` test needs a
+  DEF row or an issue.
+
+_The teacher has not seen it yet. The owner shows the page to the teacher and
+writes down what she says._
 
 ## Merge order and dependencies
 
