@@ -285,9 +285,12 @@ of the 6.2 section above and keeps the rest.
   empty is not read (issue #105 holds that check). The record of 2026-11-15 in
   [state-management.md](state-management.md) names only "no auth URL" for R1;
   the code also counts a server that cannot answer (batch 5.3b). Both are
-  older than her move. Whether R1 is still right now that her planner is in
-  her account is `TBD` (owner; raised 2026-12-18 in batch 7.3;
-  no DEF row yet). The batch page has the details.
+  older than her move. **This is DEF-042**, opened on 2026-12-18 on the
+  owner's word. The plan already has the fix: batch 7.5 (#104) gives
+  `startMode` a third result, "cannot reach sign-in", and says that an
+  editable planner never appears without a session. Until then the desired
+  behaviour is pinned in `e2e/features/sign-in-screen.spec.ts`. The page of
+  batch 7.3 has the details.
 
 ## Decided on 2026-11-15 — the documents API and our own Google client (batch 6.0)
 

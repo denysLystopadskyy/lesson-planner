@@ -188,6 +188,12 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md).
   commits to remote. `localIsEmpty` is read **once**, on the first render: a
   planner that is open must not turn into a sign-in screen because she deleted
   her last group.
+- **Known defect in rule R1**
+  ([DEF-042](../../docs/plan/def-registry.md), 2026-12-18). `RemoteGate` also
+  passes `authAvailable: false` when the sign-in server could not answer. In a
+  browser with no planner data that opens an empty planner she can edit.
+  Batch 7.5 plans a third result, "cannot reach sign-in". Details:
+  [security-auth.md](security-auth.md), "Built in batch 7.3".
 - **The gate has four phases after it commits:** `loading` (the account is
   being read), `moving` (the move dialog is open), `failed` (with Try again)
   and `remote`. `moving` is the only new one. `decideStart` runs when the

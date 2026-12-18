@@ -347,9 +347,10 @@ half of the second (C8).
   change in this batch.
 - **A session request that fails opens the local planner, and in an empty
   browser that is an empty planner.** Found while answering a question of the
-  planning session. It is rule R1 of `startMode`, not a change of this batch,
-  and it is a follow-up for the owner. See "What the teacher sees if the new
-  client cannot read her session".
+  planning session. It is rule R1 of `startMode`, not a change of this batch.
+  It is [DEF-042](def-registry.md), opened on 2026-12-18 after this batch
+  merged. See "What the teacher sees if the new client cannot read her
+  session".
 
 ## Confirmation and regression testing
 
@@ -621,9 +622,15 @@ header has no account button and no "Sign in with Google" button.
   ([state-management.md](../../.claude/context/state-management.md)) names
   only "no auth URL" for this rule. The code also counts an auth server that
   cannot answer (`useSession` in `auth-client.ts`, a rule of batch 5.3b). Both
-  are older than her move on 2026-12-09. Whether the local planner is still
-  the right answer now that her planner is in her account is a question for
-  the owner. It is a follow-up: this batch adds no DEF row and no test for it.
+  are older than her move on 2026-12-09.
+- **It is [DEF-042](def-registry.md), and the plan already has the fix.**
+  Batch 7.5 (#104) gives `startMode` a third result, "cannot reach sign-in",
+  and says that an editable planner never appears without a session. The
+  owner asked for the DEF row on 2026-12-18. It was added after this batch
+  merged, with a pinned test in `sign-in-screen.spec.ts`, "No planner is
+  offered when the session request fails". Run once without its flag, the
+  test fails for the stated reason: `locator('#addGroupBtn')`, expected 0,
+  received 1.
 - **For the check after the merge:** a planner on production with no account
   button and no "Sign in with Google" button in the header is a reason to
   roll back, like a sign-in that fails.
