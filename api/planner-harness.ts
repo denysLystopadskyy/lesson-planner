@@ -16,7 +16,7 @@ import type {
  * Hono app with `planner: true`, and builders for valid items.
  *
  * Nothing here calls the code under test except through `request`. It lives
- * in its own file because three test files use it, and one test file must not
+ * in its own file because several test files use it, and one test file must not
  * import another. Every `.ts` file at the top of `api/` becomes a Vercel
  * function, so `.vercelignore` names this file, and `api/one-function.test.ts`
  * checks that it does.

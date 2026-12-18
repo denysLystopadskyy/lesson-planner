@@ -145,6 +145,15 @@ through the app's loaders.
   Batch 6.3's upload must normalise such values or report them in the move
   dialog. It must never send them and fail halfway (review focus item 4).
 
+## Built in batch 8.4 (2026-12-18) — routes that save the tables, switched off
+
+`POST /api/planner/changes`, `PUT /api/planner` and `DELETE /api/planner`
+write the planner tables ([8.4 page](../../docs/plan/p8-04-saving-routes.md)).
+Production does not mount them until batch 8.6, so **this section changes
+nothing above it**: the `data` document stays the store of her groups and
+dates. The settings and the template stay in `documents`; the routes save
+them there, with `document_versions`.
+
 ## Built in batch 8.3 (2026-12-18) — tables that nothing uses yet
 
 The tables `planners`, `groups`, `group_months`, `lessons` and `row_history`
