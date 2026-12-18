@@ -5,7 +5,8 @@ Next: 8.4 (not written yet)
 · Issue: [#121](https://github.com/denysLystopadskyy/lesson-planner/issues/121)
 
 **Merged** on 2026-12-18 in [#151](https://github.com/denysLystopadskyy/lesson-planner/pull/151)
-at 20:16 UTC as squash commit `7849a7b` (final pull request head `9677bf3`). Shortened on
+at 20:16 UTC as squash commit `7849a7b` (final pull request head `9677bf3`). Issue #121
+closed with the merge. Shortened on
 2026-12-18; the full page is `7849a7b:docs/plan/p8-03-tables-and-conversion.md`.
 
 ## Goal
@@ -192,7 +193,6 @@ Review of the whole branch on the strongest model (2026-12-18): no high finding.
 - **DEF-046, DEF-047, DEF-048** stay open (targets above). **R10 and R2** are not rated (TBD).
 - **Not verified:** the row lock with two parallel connections; a signed-in load on production after this merge, so the acceptance part "she opens and saves as before" is unverified.
 - **Batch 8.6 must:** name the currency change to the owner, cover a no-`data` account, add both DEF-047 remedies.
-- **Issue #121:** whether it closed was not checked.
 
 ## Merge order and dependencies
 

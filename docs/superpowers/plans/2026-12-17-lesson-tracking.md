@@ -224,6 +224,7 @@ Each issue has the problem and the "done when". This section adds only what the 
 - **Files:** `e2e/ui/fixtures/test.ts`, the specs, `testing.md` §2.3 and §2.9.
 - **What is left after 7.5:** the fixture's default becomes signed in; the explicit `signedIn: true` of each file can go; `plannerState` either goes or is renamed for the few specs that seed an old browser on purpose; the time zone (#113); the CI time.
 - **Proof that nothing is lost:** the list of test titles before and after, with a reason for every difference.
+- **Decided (2026-12-18, the [7.6 page](../../plan/p7-06-tests-start-signed-in.md)):** "signed in" is a token minted for each test and a stubbed session, not the local sign-in routes, which have one fixed user. `plannerState` is now `oldBrowser`.
 
 ### 7.7 — Backups (#103)
 
