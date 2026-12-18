@@ -1,14 +1,26 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
 
+import {
+  CHANGES_MAX_BYTES,
+  CHANGES_MAX_ITEMS,
+  REPLACE_MAX_BYTES,
+  isTimeZone,
+  parseChanges,
+  parseReplace,
+} from "../../shared/planner/changes.ts";
 import { isRealDate } from "../../shared/planner/convert.ts";
 import type { OpenRequest } from "../../shared/planner/types.ts";
 import { getDb } from "../db.ts";
 import { isRecord } from "../documents/validate.ts";
 import { identify } from "../identify.ts";
 import { CLOSED, MOVE_FAILED, openPlanner } from "./open.ts";
+import { deletePlanner, replacePlanner, saveChanges } from "./save.ts";
 
 /**
- * The planner routes (batch 8.3: `POST /api/planner/open`).
+ * The planner routes: `POST /api/planner/open` (batch 8.3), and
+ * `POST /api/planner/changes`, `PUT /api/planner` and `DELETE /api/planner`
+ * (batch 8.4).
  *
  * **Mounted only by `createApp({ planner: true })`.** The deployed entry is
  * built with `false` until batch 8.6, so in production every `/api/planner`
@@ -21,20 +33,6 @@ import { CLOSED, MOVE_FAILED, openPlanner } from "./open.ts";
 
 /** 4 KB: the body is a time zone and a date. */
 const BODY_LIMIT_BYTES = 4096;
-
-/** An IANA name such as `Europe/Warsaw` or `UTC`; an offset is refused. */
-const ZONE_NAME = /^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)*$/;
-
-const isTimeZone = (value: unknown): value is string => {
-  if (typeof value !== "string" || value.length > 64) return false;
-  if (!ZONE_NAME.test(value)) return false;
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 /** The body of `open`, or the reason it was refused. */
 const parseOpen = async (
@@ -86,4 +84,93 @@ plannerRoutes.post("/planner/open", async (c) => {
     case 503:
       return c.json({ error: CLOSED }, 503);
   }
+});
+
+const TOO_LARGE = "the body is too large";
+
+/** A body above `maxSize` bytes is a `413`, read or declared (Hono's `bodyLimit`). */
+const limit = (maxSize: number) =>
+  bodyLimit({
+    maxSize,
+    onError: (c) => c.json({ error: TOO_LARGE }, 413),
+  });
+
+/** The JSON body, or `undefined` when it is not JSON. */
+const jsonOf = async (c: Context): Promise<unknown> => {
+  try {
+    return (await c.req.json()) as unknown;
+  } catch {
+    return undefined;
+  }
+};
+
+plannerRoutes.post("/planner/changes", limit(CHANGES_MAX_BYTES), async (c) => {
+  const caller = await identify(c.req.header("authorization"));
+  if (!caller.ok) return c.json({ error: caller.error }, caller.status);
+
+  const body = await jsonOf(c);
+  if (body === undefined)
+    return c.json({ error: "the request is not JSON" }, 400);
+  // More items than one request may hold is a size limit too: the app splits
+  // its save (batch 8.5).
+  if (
+    isRecord(body) &&
+    Array.isArray(body["changes"]) &&
+    body["changes"].length > CHANGES_MAX_ITEMS
+  ) {
+    return c.json({ error: TOO_LARGE }, 413);
+  }
+  const parsed = parseChanges(body);
+  if ("error" in parsed) return c.json({ error: parsed.error }, 400);
+
+  const outcome = await saveChanges(
+    getDb(),
+    caller.userId,
+    parsed.request,
+    new Date(),
+  );
+  switch (outcome.status) {
+    case 200:
+      return c.json(outcome.answer);
+    case 400:
+      return c.json({ error: outcome.error }, 400);
+    case 409:
+      return c.json(outcome.answer, 409);
+    case 503:
+      return c.json({ error: CLOSED }, 503);
+  }
+});
+
+plannerRoutes.put("/planner", limit(REPLACE_MAX_BYTES), async (c) => {
+  const caller = await identify(c.req.header("authorization"));
+  if (!caller.ok) return c.json({ error: caller.error }, caller.status);
+
+  const body = await jsonOf(c);
+  if (body === undefined)
+    return c.json({ error: "the request is not JSON" }, 400);
+  const parsed = parseReplace(body);
+  if ("error" in parsed) return c.json({ error: parsed.error }, 400);
+
+  const outcome = await replacePlanner(
+    getDb(),
+    caller.userId,
+    parsed.request,
+    new Date(),
+  );
+  switch (outcome.status) {
+    case 200:
+      return c.json(outcome.planner);
+    case 400:
+      return c.json({ error: outcome.error }, 400);
+    case 409:
+      return c.json(outcome.answer, 409);
+    case 503:
+      return c.json({ error: CLOSED }, 503);
+  }
+});
+
+plannerRoutes.delete("/planner", async (c) => {
+  const caller = await identify(c.req.header("authorization"));
+  if (!caller.ok) return c.json({ error: caller.error }, caller.status);
+  return c.json({ deleted: await deletePlanner(getDb(), caller.userId) });
 });

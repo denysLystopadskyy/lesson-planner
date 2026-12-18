@@ -81,7 +81,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-
 /** A save that must answer 200; its answer. */
 const saved = async (
   token: string,

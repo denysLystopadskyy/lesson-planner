@@ -59,7 +59,7 @@ export type OpenOutcome =
  * so the causes are followed. The conversion refuses everything a rule would
  * first; this is the guard that keeps a missed case a `422` and not a `500`.
  */
-const refusedRule = (error: unknown): string | null => {
+export const refusedRule = (error: unknown): string | null => {
   let current: unknown = error;
   for (let depth = 0; depth < 5 && isRecord(current); depth += 1) {
     const { code, constraint, message, cause } = current;

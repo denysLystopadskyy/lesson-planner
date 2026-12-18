@@ -27,10 +27,25 @@ import { rowsOf } from "../documents/store.ts";
  */
 
 /** A moment as ISO 8601 in UTC, to the millisecond, made by the database. */
-const iso = (column: string): SQL =>
-  sql.raw(
-    `to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
-  );
+const isoText = (column: string): string =>
+  `to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+export const iso = (column: string): SQL => sql.raw(isoText(column));
+
+/** The columns of a group, read as `GroupRow` (DM-17). */
+export const GROUP_COLUMNS = sql.raw(
+  `id, name, price_minor, currency, participants,
+   usual_times::text as usual_times, usual_minutes, position,
+   ${isoText("updated_at")} as updated_at`,
+);
+
+/** The columns of a lesson, read as `LessonRow` (DM-17). */
+export const LESSON_COLUMNS = sql.raw(
+  `id, group_id, local_date::text as local_date, start_time,
+   minutes, time_zone, status, moved_to, charged_month, still_paid,
+   ${isoText("closed_at")} as closed_at, earned_price_minor,
+   earned_participants, earned_currency,
+   ${isoText("updated_at")} as updated_at`,
+);
 
 export type PlannerReads = Record<
   "planner" | "groups" | "months" | "lessons" | "documents",
@@ -45,9 +60,7 @@ export const plannerReads = (userId: string): PlannerReads => ({
                  ${iso("updated_at")} as updated_at
                from planners
                where user_id = ${userId}`,
-  groups: sql`select id, name, price_minor, currency, participants,
-                usual_times::text as usual_times, usual_minutes, position,
-                ${iso("updated_at")} as updated_at
+  groups: sql`select ${GROUP_COLUMNS}
               from groups
               where user_id = ${userId}
               order by position, id`,
@@ -55,11 +68,7 @@ export const plannerReads = (userId: string): PlannerReads => ({
               from group_months
               where user_id = ${userId}
               order by group_id, month`,
-  lessons: sql`select id, group_id, local_date::text as local_date, start_time,
-                 minutes, time_zone, status, moved_to, charged_month, still_paid,
-                 ${iso("closed_at")} as closed_at, earned_price_minor,
-                 earned_participants, earned_currency,
-                 ${iso("updated_at")} as updated_at
+  lessons: sql`select ${LESSON_COLUMNS}
                from lessons
                where user_id = ${userId}
                order by local_date, id`,
@@ -75,7 +84,7 @@ type PlannerRow = {
   revision: number;
   updated_at: string;
 };
-type GroupRow = {
+export type GroupRow = {
   id: string;
   name: string;
   price_minor: number;
@@ -86,8 +95,8 @@ type GroupRow = {
   position: number;
   updated_at: string;
 };
-type MonthRow = { group_id: string; month: string; price_minor: number };
-type LessonRow = {
+export type MonthRow = { group_id: string; month: string; price_minor: number };
+export type LessonRow = {
   id: string;
   group_id: string;
   local_date: string;
@@ -106,9 +115,12 @@ type LessonRow = {
 };
 type DocumentRow = { key: string; body: string | null; updated_at: string };
 
-const typed = <T>(rows: Record<string, unknown>[]): T[] => rows as T[];
+export const typed = <T>(rows: Record<string, unknown>[]): T[] => rows as T[];
 
-const groupOf = (row: GroupRow, months: MonthRow[]): Versioned<GroupItem> => ({
+export const groupOf = (
+  row: GroupRow,
+  months: MonthRow[],
+): Versioned<GroupItem> => ({
   value: {
     id: row.id,
     name: row.name,
@@ -127,7 +139,7 @@ const groupOf = (row: GroupRow, months: MonthRow[]): Versioned<GroupItem> => ({
   updatedAt: row.updated_at,
 });
 
-const lessonOf = (row: LessonRow): Versioned<LessonItem> => ({
+export const lessonOf = (row: LessonRow): Versioned<LessonItem> => ({
   value: {
     id: row.id,
     groupId: row.group_id,
