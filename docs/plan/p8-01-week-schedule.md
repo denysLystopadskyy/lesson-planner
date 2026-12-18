@@ -350,10 +350,13 @@ moves tests:
 - [x] The TDD log is complete: three Red rows, three Green rows, and the `Test:`
       commits with their seeded faults.
 - [x] Every new anomaly has a DEF row or an explanation on this page (Anomalies,
-      below).
+      below). The four defects that the final review found and the intermittent
+      test have DEF rows: DEF-036 to DEF-040 (owner's decision, 2026-12-18).
 - [x] Counts: `test:unit` 918 (879 before: +37 in `week.test.ts`, +2 in
-      `route.test.ts`; 920 after `main` was merged in, because batch 7.1 adds 2), `test:e2e` 305 (294 before: +10 in `week-schedule.spec.ts`,
-      +1 in `testid-contract.spec.ts`).
+      `route.test.ts`; 920 after `main` was merged in, because batch 7.1 adds 2), `test:e2e` 309 tests: 305 pass and 4 are skipped (294 before: +10 in
+      `week-schedule.spec.ts`, +1 in `testid-contract.spec.ts`, and the 4
+      `test.fixme` pins of DEF-036 to DEF-039, which Playwright reports as
+      skipped).
 
 **Tests beyond the 42 coverage items.** Task 1 added tests the conditions table
 does not list, so that no function of `week.ts` is left without a direct test:
@@ -373,11 +376,19 @@ inside the count of 42.
   with the owner's yes (2026-12-17). Its rendering does not change: the Linux
   `empty-state` rendered byte-identical.
 - **`move-local-data.spec.ts` "Not now after a half-finished move opens her
-  account as it really is" fails now and then.** The Task 3 implementer reported 4
-  failures in 12 runs at the Red commit, which has no app code of this batch,
-  and 2 in 8 on the branch. No log of those runs was kept, so these numbers are
-  not verified. If they are right, it is older than this batch. The cause is not analysed yet; it is a follow-up,
-  not part of 8.1. The final local run passed (305 of 305).
+  account as it really is" fails now and then: [DEF-040](def-registry.md).**
+  Measured at `650feac` on 2026-12-18 with `--repeat-each 20`: 3 failures in 20
+  runs, each the same assertion (`move-local-data.spec.ts:590`, the server's
+  groups do not yet contain the new group right after "Saved"). The Task 3
+  implementer reported 4 failures in 12 runs at the Red commit, which has no app
+  code of this batch, and 2 in 8 on the branch. No log of those runs was kept, so
+  these numbers are not verified. The cause is not analysed; it is not part of
+  8.1. The final local run passed (305 of 305).
+- **Four defects in the new section, found by the final review:**
+  [DEF-036 to DEF-039](def-registry.md). Each has a `test.fixme` pin in
+  `week-schedule.spec.ts` that describes the desired behaviour. Each pin was
+  checked by setting its flag to `false`: all four failed for the stated reason
+  (2026-12-18). They are not fixed in this batch.
 - **`GroupCard.module.css` changed**, outside the files planned. C10 (a group
   name of 120 letters at 375 pixels) found that the group card itself was wider
   than the window. `overflow-wrap: anywhere` on the card's heading button fixes
@@ -417,17 +428,19 @@ seed first, and that change is a `Test:` commit (see the TDD log).
 
 Built on 2026-12-17 and 2026-12-18, pull request #134.
 
-- Coverage 42 / 42. `test:unit` 920 and `test:e2e` 305 pass locally on macOS,
-  pixel tests included. CI runs on the pull request.
+- Coverage 42 / 42. `test:unit` 920 pass; `test:e2e` 305 pass and 4 are
+  skipped (the `test.fixme` pins), locally on macOS, pixel tests included. CI
+  runs on the pull request.
 - Fault seeding: all five faults are caught, one after the spec's seed was put
   out of order.
 - Pictures: the owner looked at all 13 changed pictures and said they are right.
-- Follow-ups found by the final review, not in this batch: after Next week and
-  then Previous week she is on `#/week/<this Monday>`, not `#/`, so that tab
-  does not move on at midnight; "today" is read again only on
-  `visibilitychange`, not on `focus`; "This week" on the main page adds a second
-  `#/` history entry; the intermittent `move-local-data.spec.ts` test needs a
-  DEF row or an issue.
+- Known defects, not fixed in this batch, each with a DEF row: after Next week
+  and then Previous week the week does not move on at midnight (DEF-036, medium
+  severity, medium priority); "today" is read again only on `visibilitychange`
+  (DEF-037, medium, medium); "This week" on the main page adds a second `#/`
+  history entry (DEF-038, low, low); a new week is not announced to a screen
+  reader (DEF-039, medium, low); the intermittent `move-local-data.spec.ts` test
+  (DEF-040, low, medium).
 
 _The teacher has not seen it yet. The owner shows the page to the teacher and
 writes down what she says._
