@@ -431,6 +431,27 @@ baselines: run 50330457430 of `baselines.yml` (mode `changed`) on `daffbb9`.
   to the three routes (`local-sign-in.test.mjs`), and no deployed file
   imports `scripts/`. **Not verified on a deployment.**
 
+### Final review
+
+One review of the whole branch, on the strongest model, after the pull
+request opened (2026-12-18). Found **one low-severity defect**:
+
+- **`scripts/dev.mjs` listened on every network interface.** Plain Vite, which
+  `dev:app` ran before, listens on `localhost` only. So the new local test
+  sign-in and the mint were reachable from the local network.
+  **Fixed:** it listens on `localhost`. No automatic test: a test would start
+  the dev server. **Checked by hand** on 2026-12-18: `lsof` shows
+  `[::1]:5173` only; `localhost:5173/api/health` answers `200`; the machine's
+  LAN address gets no answer.
+- **Not changed, follow-up:** `scripts/serve.mjs` also listens on every
+  interface. That is older than this batch (the mint was already there), and
+  binding it to `localhost` could change how Playwright waits for port 4173
+  in CI. It needs its own small change with a CI run.
+
+Checked and clean: no planner without a session; no state where the gate is
+stuck; no `localStorage` read or write left in `app/src`; the hook rules in
+`useSession`; no reference to a deleted module.
+
 ### Anomalies
 
 - **The a11y scans could run during a dialog's fade-in** (0.2 s) and read the

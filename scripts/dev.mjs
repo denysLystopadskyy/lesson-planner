@@ -57,7 +57,9 @@ server.on("error", (error) => {
   throw error;
 });
 
-server.listen(PORT, () => {
+// `localhost` only, as plain Vite listens: the local test sign-in and the
+// mint must not be reachable from the network the machine is on.
+server.listen(PORT, "localhost", () => {
   console.log(
     `Vite, /api and the local test sign-in on http://localhost:${String(PORT)}`,
   );
