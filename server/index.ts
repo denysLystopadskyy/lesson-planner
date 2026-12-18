@@ -22,9 +22,9 @@
  * bytes that deploy. No process imports both: each would have its own
  * database seam, and `setDb()` on one would not reach the other.
  */
-import { app } from "./app.ts";
+import { app, createApp } from "./app.ts";
 
-export { app };
+export { app, createApp };
 export { isAllowed, parseAllowlist } from "./allowlist.ts";
 export {
   getDb,

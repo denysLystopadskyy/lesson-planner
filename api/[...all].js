@@ -487,10 +487,14 @@ webhookRoutes.post("/hooks/neon-auth", async (c) => {
 	return c.json(decideSignUp(email));
 });
 // server/app.ts
-var app = new Hono().basePath("/api");
-app.route("/", webhookRoutes);
-app.route("/", documentRoutes);
-app.route("/", healthRoutes);
+var createApp = (_options) => {
+	const built = new Hono().basePath("/api");
+	built.route("/", webhookRoutes);
+	built.route("/", documentRoutes);
+	built.route("/", healthRoutes);
+	return built;
+};
+var app = createApp({ planner: false });
 // server/index.ts
 var server_default = app;
-export { app, authHealth, decideSignUp, server_default as default, getDb, isAllowed, parseAllowlist, pingDb, resetJwksCache, setDb, validateDocument, verifyNeonWebhook, verifyUserToken };
+export { app, authHealth, createApp, decideSignUp, server_default as default, getDb, isAllowed, parseAllowlist, pingDb, resetJwksCache, setDb, validateDocument, verifyNeonWebhook, verifyUserToken };

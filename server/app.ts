@@ -23,8 +23,12 @@ import { webhookRoutes } from "./webhook.ts";
  * caps a deployment at 12 functions, and one is easy to count. The budget and
  * the reasoning are in .claude/context/backend.md.
  */
-export const app = new Hono().basePath("/api");
+export const createApp = (_options: { planner: boolean }) => {
+  const built = new Hono().basePath("/api");
+  built.route("/", webhookRoutes);
+  built.route("/", documentRoutes);
+  built.route("/", healthRoutes);
+  return built;
+};
 
-app.route("/", webhookRoutes);
-app.route("/", documentRoutes);
-app.route("/", healthRoutes);
+export const app = createApp({ planner: false });
