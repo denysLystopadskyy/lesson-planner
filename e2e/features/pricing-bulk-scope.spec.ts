@@ -147,7 +147,7 @@ type BulkCase = {
 const BULK_CASES: readonly BulkCase[] = [
   { label: "zero", typed: "0", stored: 0 },
   { label: "the smallest fraction", typed: "0.01", stored: 0.01 },
-  { label: "a large value", typed: "999999999", stored: 999999999 },
+  { label: "the largest allowed", typed: "1000000", stored: 1000000 },
 ];
 
 for (const bulkCase of BULK_CASES) {
@@ -177,6 +177,59 @@ for (const bulkCase of BULK_CASES) {
     );
   });
 }
+
+/** Batch 8.2: Done refuses a month price out of limits and names it. */
+const REFUSED_BULK: readonly string[] = ["1000000.01", "19.999", "-5"];
+
+for (const typed of REFUSED_BULK) {
+  const refusedBulk = configureTest({
+    signedIn: true,
+    serverState: fixture(),
+  });
+
+  refusedBulk.describe("Bulk price — boundary value analysis", () => {
+    refusedBulk(
+      `A bulk price of ${typed} is refused when she presses Done`,
+      async ({ actor, request, sessionToken }) => {
+        const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+
+        await calendarEditor.dayCell(2026, 5, 8).click();
+        await calendarEditor.selectedDatesPriceInput.fill(typed);
+        await calendarEditor.saveButton.click();
+
+        await expect(calendarEditor.refusal).toContainText(
+          `“${GROUP}”, June 2026: the price ${typed} is not allowed.`,
+        );
+        await expect(calendarEditor.saveButton).toBeVisible();
+        expect(await pricesByMonth(request, sessionToken)).toEqual({});
+      },
+    );
+  });
+}
+
+const unreadableBulk = configureTest({
+  signedIn: true,
+  serverState: fixture(),
+});
+
+unreadableBulk.describe("Bulk price — boundary value analysis", () => {
+  unreadableBulk(
+    "Text that is not a number is refused, not saved as 0",
+    async ({ actor, request, sessionToken }) => {
+      const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+
+      await calendarEditor.dayCell(2026, 5, 8).click();
+      await calendarEditor.selectedDatesPriceInput.fill("");
+      await calendarEditor.selectedDatesPriceInput.pressSequentially("-");
+      await calendarEditor.saveButton.click();
+
+      await expect(calendarEditor.refusal).toContainText("not a number");
+      expect(await pricesByMonth(request, sessionToken)).toEqual({});
+    },
+  );
+});
 
 const emptyBulk = configureTest({ signedIn: true, serverState: fixture() });
 

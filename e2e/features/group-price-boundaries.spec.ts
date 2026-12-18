@@ -1,55 +1,73 @@
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
-import { serverPriceOf, tokenOf } from "../ui/support/server-state";
+import {
+  serverGroupNames,
+  serverPriceOf,
+  tokenOf,
+} from "../ui/support/server-state";
 
 /**
- * ISTQB technique: boundary value analysis on the default price.
+ * ISTQB technique: 3-value boundary value analysis on the default price.
  *
- * The app stores `Number(input.value) || 0`, so the interesting values sit
- * around zero, around the smallest currency unit, and outside the range a price
- * can sensibly take. The input is `type="number"` with no `min`, `max` or
- * `step`, so the browser rejects none of them.
- *
- * Two of these cases have no agreed answer yet — see the note on the negative
- * and fractional cases. They assert what the app does today so that a future
- * decision changes a test deliberately rather than silently.
+ * A price is from 0 to 1,000,000 with at most two decimals (batch 8.2). Each
+ * boundary is tried with its neighbour on both sides. These cases replace the
+ * pinned -5 and 999999999, which the app accepted until this batch.
  */
 
 type PriceCase = {
-  readonly label: string;
   readonly typed: string;
-  readonly stored: number;
+  /** The stored price, or null when the form refuses the text. */
+  readonly stored: number | null;
 };
 
 const CASES: readonly PriceCase[] = [
-  { label: "zero", typed: "0", stored: 0 },
-  { label: "the smallest fraction", typed: "0.01", stored: 0.01 },
-  { label: "a large value", typed: "999999999", stored: 999999999 },
-  { label: "a negative value", typed: "-5", stored: -5 },
-  // `Number("") || 0` — the empty string coerces to 0, not NaN.
-  { label: "left empty", typed: "", stored: 0 },
+  { typed: "-0.01", stored: null },
+  { typed: "0", stored: 0 },
+  { typed: "0.01", stored: 0.01 },
+  { typed: "999999.99", stored: 999999.99 },
+  { typed: "1000000", stored: 1000000 },
+  { typed: "1000000.01", stored: null },
+  { typed: "19.99", stored: 19.99 },
+  { typed: "19.999", stored: null },
+  // An empty field is 0, as it was before the limits (ruling 6).
+  { typed: "", stored: 0 },
 ];
 
-for (const priceCase of CASES) {
-  const priceTest = configureTest({
+const signedInEmpty = () =>
+  configureTest({
     plannerState: plannerState({ groups: [] }),
     signedIn: true,
   });
 
-  priceTest.describe("Default price — boundary value analysis", () => {
+for (const priceCase of CASES) {
+  const priceTest = signedInEmpty();
+
+  priceTest.describe("Default price — 3-value boundary value analysis", () => {
     priceTest(
-      `A price of ${priceCase.label} is stored as ${String(priceCase.stored)}`,
+      `A price of "${priceCase.typed}" is ${priceCase.stored === null ? "refused" : `stored as ${String(priceCase.stored)}`}`,
       async ({ actor, request, sessionToken }) => {
         const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
-        const name = `Price ${priceCase.label}`;
+        // Brackets, because the app trims a name and the text may be empty.
+        const name = `Price [${priceCase.typed}]`;
 
         // Given an empty planner
         // When a group is saved with this price
         await planner.openAddGroupModal();
         await groupModal.groupNameInput.fill(name);
         await groupModal.groupPriceInput.fill(priceCase.typed);
-        await groupModal.saveGroup();
+        await groupModal.saveButton.click();
+
+        if (priceCase.stored === null) {
+          // Then the form stays open and names the group and the value
+          await expect(groupModal.priceError).toContainText(`“${name}”`);
+          await expect(groupModal.priceError).toContainText(priceCase.typed);
+          await expect(groupModal.saveButton).toBeVisible();
+          expect(
+            await serverGroupNames(request, tokenOf(sessionToken)),
+          ).toEqual([]);
+          return;
+        }
 
         // Then the value the account holds is exactly this (saved after the
         // debounce, so the spec waits for the server and not for a clock).
@@ -62,38 +80,52 @@ for (const priceCase of CASES) {
 }
 
 /**
- * The negative and fractional cases above are recorded behaviour, not approved
- * behaviour. Nothing in the app rejects a negative price, and a negative price
- * produces a negative month total and a negative figure in the payment message
- * the teacher sends. Whether that should be blocked is a product question
- * raised by RP-01 and still open; it is not in the DEF registry because nobody
- * has decided it is wrong.
- *
- * This test states the consequence plainly, so the decision is made against
- * something concrete rather than in the abstract.
+ * DEF-044. Enter saves without the field losing focus, so React had not yet
+ * written the typed value into the field's `value` attribute, and the browser
+ * refused 19.99 as not a whole step.
  */
-const negativeTotal = configureTest({
-  plannerState: plannerState({ groups: [] }),
-  signedIn: true,
-});
+const enterKey = signedInEmpty();
 
-negativeTotal.describe("Default price — boundary value analysis", () => {
-  negativeTotal(
-    "A negative price reaches the month total unchallenged",
+enterKey.describe("Default price — 3-value boundary value analysis", () => {
+  enterKey(
+    "A price of 19.99 is saved with the Enter key",
     async ({ actor, request, sessionToken }) => {
       const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
 
       await planner.openAddGroupModal();
-      await groupModal.groupNameInput.fill("Negative");
-      await groupModal.groupPriceInput.fill("-100");
-      await groupModal.saveGroup();
+      await groupModal.groupNameInput.fill("Enter");
+      await groupModal.groupPriceInput.fill("19.99");
+      await groupModal.groupPriceInput.press("Enter");
 
-      // No dialog, no validation message, no clamping — the group summary
-      // simply shows a negative amount of money.
       await expect
-        .poll(() => serverPriceOf(request, tokenOf(sessionToken), "Negative"))
-        .toBe(-100);
-      await expect(groupModal.priceDisplay).toHaveText("-UAH 100.00");
+        .poll(() => serverPriceOf(request, tokenOf(sessionToken), "Enter"))
+        .toBe(19.99);
+    },
+  );
+});
+
+/**
+ * A number field hands the app an empty string for text it cannot read, such as
+ * a lone minus sign. Saving that as 0 would be a silent change.
+ */
+const unreadable = signedInEmpty();
+
+unreadable.describe("Default price — 3-value boundary value analysis", () => {
+  unreadable(
+    "Text that is not a number is refused, not saved as 0",
+    async ({ actor, request, sessionToken }) => {
+      const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+
+      await planner.openAddGroupModal();
+      await groupModal.groupNameInput.fill("Unreadable");
+      await groupModal.groupPriceInput.fill("");
+      await groupModal.groupPriceInput.pressSequentially("-");
+      await groupModal.saveButton.click();
+
+      await expect(groupModal.priceError).toContainText("not a number");
+      expect(await serverGroupNames(request, tokenOf(sessionToken))).toEqual(
+        [],
+      );
     },
   );
 });

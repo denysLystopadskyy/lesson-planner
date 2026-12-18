@@ -13,6 +13,7 @@ import {
 
 import { createPgliteDb } from "@lesson-planner/db/testing";
 
+import { checkPrice } from "../app/src/limits.ts";
 import {
   app,
   resetJwksCache,
@@ -1028,4 +1029,161 @@ describe("C7 body limit — 3-value BVA", () => {
     expect(response.status).toBe(200);
     expect(await countRows(sub)).toBe(1);
   });
+});
+
+/**
+ * C5 (batch 8.2). What `PUT` accepts of a value that breaks a limit. A value
+ * already stored never blocks a save; a new one is refused. The stored bad
+ * values are written straight into the database, as they were before the
+ * limits existed.
+ */
+describe("C5 limits for stored values — decision table", () => {
+  const kunze = (price: number) => ({ name: "Kunze", price, dates: [] });
+  const other = (price: number) => ({ name: "Müller", price, dates: [] });
+
+  /** An account whose stored document holds `body`, and its current stamp. */
+  const stored = async (key: "data" | "settings", body: unknown) => {
+    const sub = randomUUID();
+    const token = await mint({ sub });
+    await db.execute(
+      sql`insert into documents (user_id, key, body, schema_version, updated_at)
+          values (${sub}, ${key}, ${JSON.stringify(body)}::jsonb, 1,
+                  date_trunc('milliseconds', clock_timestamp()))`,
+    );
+    const documents = await documentsOf(await getDocuments(token));
+    return { sub, token, base: documents[key]?.updatedAt ?? null };
+  };
+
+  const save = async (
+    token: string,
+    base: string | null,
+    body: unknown,
+    key = "data",
+  ) => putDocument(token, key, { body, baseUpdatedAt: base });
+
+  const nextBase = async (response: Response): Promise<string> => {
+    expect(response.status).toBe(200);
+    return ((await response.json()) as { updatedAt: string }).updatedAt;
+  };
+
+  it("first save with a bad value: 400 names the group and value, nothing written", async () => {
+    const sub = randomUUID();
+    const response = await save(await mint({ sub }), null, [kunze(-5)]);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error:
+        "“Kunze”: the price -5 is not allowed. Prices are from 0 to 1,000,000 with at most two decimals.",
+    });
+    expect(await countRows(sub)).toBe(0);
+  });
+
+  it("stored bad value, another group changed: 200 and the value is kept", async () => {
+    const { token, base } = await stored("data", [kunze(-5), other(100)]);
+
+    expect((await save(token, base, [kunze(-5), other(120)])).status).toBe(200);
+    expect((await documentsOf(await getDocuments(token))).data?.body).toEqual([
+      kunze(-5),
+      other(120),
+    ]);
+  });
+
+  it("stored bad value, its group renamed: 200", async () => {
+    const { token, base } = await stored("data", [kunze(-5)]);
+    const renamed = { ...kunze(-5), name: "Kunze 2" };
+
+    expect((await save(token, base, [renamed])).status).toBe(200);
+  });
+
+  it("stored bad value, changed to another bad value: 400", async () => {
+    const { token, base } = await stored("data", [kunze(-5)]);
+
+    expect((await save(token, base, [kunze(-6)])).status).toBe(400);
+  });
+
+  it.each([
+    [
+      "a new bad month price",
+      [
+        {
+          ...kunze(100),
+          monthlyOverrides: { "2026-07": { price: 19.999, dates: [] } },
+        },
+      ],
+    ],
+    ["a new bad currency", [{ ...kunze(100), currency: "zł" }]],
+    [
+      "a new repeated date",
+      [{ ...kunze(100), dates: ["2026-07-06", "2026-07-06"] }],
+    ],
+  ])("%s: 400", async (_, body) => {
+    const { token, base } = await stored("data", [kunze(100)]);
+
+    expect((await save(token, base, body)).status).toBe(400);
+  });
+
+  it("default currency: a new bad code is 400, a stored one is kept", async () => {
+    const fresh = await stored("settings", { defaultCurrency: "UAH" });
+    expect(
+      (
+        await save(
+          fresh.token,
+          fresh.base,
+          { defaultCurrency: "zł" },
+          "settings",
+        )
+      ).status,
+    ).toBe(400);
+
+    const bad = await stored("settings", { defaultCurrency: "zł" });
+    expect(
+      (
+        await save(
+          bad.token,
+          bad.base,
+          { defaultCurrency: "zł", other: 1 },
+          "settings",
+        )
+      ).status,
+    ).toBe(200);
+  });
+
+  it("the version before holds the value, as after an undo: 200", async () => {
+    const { token, base } = await stored("data", [kunze(-5)]);
+    const imported = await nextBase(await save(token, base, [kunze(10)]));
+
+    expect((await save(token, imported, [kunze(-5)])).status).toBe(200);
+  });
+
+  it("only an older version holds the value: 400", async () => {
+    const { token, base } = await stored("data", [kunze(-5)]);
+    const first = await nextBase(await save(token, base, [kunze(10)]));
+    const second = await nextBase(await save(token, first, [kunze(20)]));
+
+    expect((await save(token, second, [kunze(-5)])).status).toBe(400);
+  });
+
+  it("a stale base comes before the limits: 409, not 400", async () => {
+    const { token } = await stored("data", [kunze(100)]);
+    const response = await save(token, "2020-01-01T00:00:00.000Z", [kunze(-5)]);
+
+    expect(response.status).toBe(409);
+  });
+});
+
+/**
+ * C6 (batch 8.2). The form's check and the server's refusal give the same
+ * answer for every boundary of the price limits.
+ */
+describe("C6 the app and the server agree — 3-value boundary value analysis", () => {
+  it.each([-0.01, 0, 0.01, 999_999.99, 1_000_000, 1_000_000.01, 19.99, 19.999])(
+    "a price of %d",
+    async (price) => {
+      const response = await putDocument(await mint(), "data", {
+        body: [{ name: "Kunze", price, dates: [] }],
+      });
+
+      expect(response.status).toBe(checkPrice(String(price)).ok ? 200 : 400);
+    },
+  );
 });

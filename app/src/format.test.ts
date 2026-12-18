@@ -171,3 +171,17 @@ describe("The currency argument — equivalence partitioning", () => {
     expect(() => formatCurrency(1000, "UAHX")).toThrow(RangeError);
   });
 });
+
+/**
+ * DEF-045. A stored currency that `Intl` cannot format crashed the page. A
+ * stored value must never block her, so it is shown as text.
+ */
+describe("Currency code — equivalence partitioning", () => {
+  it.each(["zł", "US", ""])("does not throw for %j", (code) => {
+    expect(() => formatCurrency(250, code)).not.toThrow();
+  });
+
+  it("shows a bad code as text beside the amount", () => {
+    expect(formatCurrency(250, "zł")).toBe("zł\u00a0250.00");
+  });
+});
