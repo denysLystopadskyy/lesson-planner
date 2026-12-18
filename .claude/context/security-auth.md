@@ -181,7 +181,8 @@ around it; nothing there is changed.
 - **The client reads the JWT from `getSession()` → `data.session.token`**
   (`getAccessToken` in `app/src/auth-client.ts`). Neon's server sends the JWT
   in a `set-auth-jwt` header, and the installed `@neondatabase/auth`
-  0.5.0-beta (`@neon/auth` 0.9.0 since batch 7.3) puts it into `session.token`. Its own `getJWTToken` reads the
+  0.5.0-beta (`@neon/auth` 0.9.0 since batch 7.3) puts it into
+  `session.token`. Its own `getJWTToken` reads the
   same field.
 - **`token()` is not used.** **Updated in batch 7.3:** the reason below is
   about 0.5.0-beta; in `@neon/auth` 0.9.0 `/token` has its own handler (see
@@ -230,18 +231,33 @@ of the 6.2 section above and keeps the rest.
   ([neondatabase/neon-pkgs#1318](https://github.com/neondatabase/neon-pkgs/pull/1318)).
   The app still does not use `token()`: one request gives the session and the
   token, and Neon's JWT guide documents `getSession()` as the way to read it.
-- **Tests hold this with the real library.** `app/src/auth-client.http.test.ts`
+- **Tests check this with the real library.** `app/src/auth-client.http.test.ts`
   runs `auth-client.ts` with the library and stubs only `fetch`. The app's
   Vitest config inlines the package, because the library keeps its cache in a
   module variable. Rules in [testing.md](testing.md) §2.9.
+- **The way back from Google.** Neon adds a one-time value to the address,
+  `neon_auth_session_verifier`. The library sends it with `get-session` and
+  then takes it out of the address. 0.9.0 does the second step in another
+  hook than 0.5.0-beta: for an answer that is 2xx, or a 4xx with one of a
+  fixed list of codes. `e2e/features/sign-in-screen.spec.ts` checks the
+  browser's half with a stubbed session; it passes with both packages. That
+  Neon accepts the value is checked by a person on production.
+- **A refused sign-out switches the library's session cache off** until a
+  sign-out succeeds or the page loads again. Every read then asks the server.
+  Both packages do this, and a test checks it.
+- **The `X-Neon-Client-Info` request header has a new value.** The library
+  adds this header to every request, as before, so Neon's CORS rules need
+  nothing new for its name. The value now names `@neon/auth` 0.9.0 and has two
+  new fields: `betterAuthVersion` (`1.7.16`) and `adapter`
+  (`better-auth-react`).
 - **A `401` from the auth server makes `getAccessToken` throw** (DEF-041). The
   6.2 rule "returns `null` only when the answer is no session" is true for the
   answer Better Auth gives (status 200 and `null`). The branch for status 401
   in the code is never reached, with the old package and with the new one.
 - **The built script** holds `better-auth` 1.7.30 and `zod` 4.6.7 now (before:
   1.6.23 and 4.3.6), and the client part of `@better-auth/oauth-provider`. It
-  is 417,678 bytes, down from 592,374 (a local build, read from its source
-  map).
+  is 417,678 bytes, down from 592,374 (local builds with a source map, to
+  read what they contain; the normal build is 43 bytes smaller).
 - **A preview cannot check Google sign-in** (read on 2026-12-18). Production's
   Neon Auth trusts 12 origins, and no preview URL is among them. The
   Neon–Vercel integration adds a preview's URLs to the trusted origins of the
@@ -648,7 +664,9 @@ frame-ancestors 'none'; base-uri 'none'; object-src 'none'`. RP-10 called a
   months to 2026-09-09; three touched the core OAuth path and were fixed
   in-train. Rules: Dependabot security alerts on for the repository (owner);
   ~~`better-auth` kept at the latest patch~~ (no `better-auth` dependency since
-  batch 5.7; `@neondatabase/auth` is a beta and is kept at its latest release; **from batch 7.3** the package is `@neon/auth`, pinned at an exact version); `npm audit` in batches 5.2, 5.4 and
+  batch 5.7; `@neondatabase/auth` is a beta and is kept at its latest release;
+  **from batch 7.3** the package is `@neon/auth`, pinned at an exact version);
+  `npm audit` in batches 5.2, 5.4 and
   6.6 (was 6.5); no Better Auth plugins installed.
 - **Response headers** are set through `vercel.json`: HSTS, `X-Content-Type-
 Options: nosniff`, `Referrer-Policy`, and the Content-Security-Policy that
