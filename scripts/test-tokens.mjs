@@ -2,7 +2,8 @@
 //
 // `scripts/serve.mjs` mounts these routes. **No deployed file imports this
 // one**, so it is not a door in production: the Vercel function is
-// `api/[...all].ts` alone, and `api/documents.test.ts` proves that
+// `api/[...all].js` alone, built from `server/`, and `api/documents.test.ts`
+// proves that
 // application answers neither route below. The lesson behind the rule is
 // DEF-028's — a test-only path in deployed code is a path anyone can take.
 //

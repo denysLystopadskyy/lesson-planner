@@ -1,0 +1,10 @@
+{
+  // The server source (batch 7.4). Not a separate project to typecheck:
+  // `api/tsconfig.json` includes `server/`, and `npm run typecheck:api` checks
+  // it there. This file exists because ESLint's `projectService` finds a file's
+  // project by walking up from the file, and without it `server/*.ts` would
+  // land on the root config, which does not include it.
+  "extends": "../api/tsconfig.json",
+  "include": ["."],
+  "exclude": []
+}

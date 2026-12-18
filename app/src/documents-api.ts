@@ -2,7 +2,7 @@
  * The browser's half of the documents API — plan batch 6.2.
  *
  * The server half is `GET /api/documents` and `PUT /api/documents/:key` in
- * `api/[...all].ts` (batch 6.1). This module only speaks HTTP: it knows the
+ * `server/documents/routes.ts` (batch 6.1). This module only speaks HTTP: it knows the
  * paths, the body shape and what each status means. When to save, how often to
  * retry and what to tell the teacher are `StoreProvider`'s business.
  *
@@ -12,14 +12,14 @@
  * a retry can help.
  */
 
-/** The three documents a user has, one per planner key (batch 6.1). */
-export type DocumentKey = "data" | "settings" | "template";
+// The documents API's names are shared with the server (batch 7.4).
+import {
+  DOCUMENT_KEYS,
+  SCHEMA_VERSION,
+  type DocumentKey,
+} from "../../shared/documents";
 
-export const DOCUMENT_KEYS: readonly DocumentKey[] = [
-  "data",
-  "settings",
-  "template",
-];
+export { DOCUMENT_KEYS, SCHEMA_VERSION, type DocumentKey };
 
 /** One document as the server holds it. */
 export type RemoteDocument = {
@@ -42,9 +42,6 @@ export type ServerDocuments = Record<DocumentKey, RemoteDocument | null>;
 export type PutResult =
   | { kind: "saved"; updatedAt: string }
   | { kind: "conflict"; document: RemoteDocument | null };
-
-/** The schema version every body is written with (6.1, test condition C5). */
-export const SCHEMA_VERSION = 1;
 
 /** A request that did not end in a usable answer. */
 export class ApiError extends Error {

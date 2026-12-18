@@ -1,7 +1,7 @@
 import { createLocalJWKSet, jwtVerify } from "jose";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { app as deployedApp } from "../api/[...all].ts";
+import { app as deployedApp } from "../api/[...all].js";
 import {
   LOCAL_USER,
   SESSION_COOKIE,

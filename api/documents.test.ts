@@ -13,7 +13,12 @@ import {
 
 import { createPgliteDb } from "@lesson-planner/db/testing";
 
-import { app, resetJwksCache, setDb, verifyUserToken } from "./[...all].ts";
+import {
+  app,
+  resetJwksCache,
+  setDb,
+  verifyUserToken,
+} from "../server/index.ts";
 
 /**
  * The documents API: `GET /api/documents` and `PUT /api/documents/:key`

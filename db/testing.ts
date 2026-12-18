@@ -18,7 +18,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
  * The tests and `scripts/serve.mjs` are the only callers, and neither ships.
  *
  * The return type is left to inference rather than annotated with the entry's
- * `Db`. Importing a type from `api/[...all].ts` would drag the Hono application
+ * `Db`. Importing a type from `server/` would drag the Hono application
  * into every file that wants a test database; structural typing already makes
  * the drizzle instance acceptable wherever `Db` is expected.
  */

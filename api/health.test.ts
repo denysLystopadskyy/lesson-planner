@@ -1,7 +1,7 @@
 import { createPgliteDb } from "@lesson-planner/db/testing";
 import { describe, expect, it, afterEach, vi } from "vitest";
 
-import { app, authHealth, setDb } from "./[...all].ts";
+import { app, authHealth, setDb } from "../server/index.ts";
 
 /**
  * The health route, exercised through the application object itself rather than

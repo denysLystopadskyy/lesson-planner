@@ -28,9 +28,10 @@
 // **It cannot work on production** (the batch 7.5 page says how each point is
 // tested):
 //
-// 1. No deployed file imports it. The Vercel function is `api/[...all].ts`,
-//    which imports published packages only, and it answers none of these
-//    routes (`local-sign-in.test.mjs`).
+// 1. No deployed file imports it. The Vercel function is `api/[...all].js`,
+//    built from `server/`, which imports published packages only, and it
+//    answers none of these routes (`local-sign-in.test.mjs`). The built file
+//    holds none of this file's text (`api/deployed-entry.test.ts`, C4).
 // 2. The deployed app points its sign-in client at Neon, never here.
 // 3. Its tokens are signed by a key made when the local process starts.
 // 4. **It never pairs with a real database**, like the mint: with
