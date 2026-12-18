@@ -80,7 +80,8 @@ research and the options that were rejected are on the batch page.
   is mounted in `server/app.ts`. Validation that only the server does goes
   beside its routes (as `server/documents/validate.ts`). A rule both sides
   apply — a price limit (batch 8.2), the planner types and the conversion
-  (batch 8.3) — goes in `shared/`. Shared code gets its tests in `api/`
+  (batch 8.3) — goes in `shared/`. Shared code gets its tests in `api/`, or
+  beside an app module that uses it (batch 8.2, `app/src/limits.test.ts`),
   until a Vitest project for `shared/` exists (none collects
   `shared/**/*.test.ts` yet).
 

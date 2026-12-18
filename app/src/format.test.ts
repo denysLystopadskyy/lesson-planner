@@ -33,9 +33,8 @@ describe("Currency formatting — equivalence partitioning and boundary value an
   });
 
   /**
-   * A negative price is accepted end to end. There is no registry entry: plan
-   * batch 1.8 files it as a question for the owner, not a defect, and pins the
-   * current behaviour so that a decision has to change a test on purpose.
+   * The formatter takes a negative amount. Since batch 8.2 no new negative
+   * price is saved, but one stored before stays and is still shown.
    *
    * Note where the minus lands. It goes before the currency code, not before
    * the digits, so the teacher reads "-UAH 250.00".
@@ -48,7 +47,7 @@ describe("Currency formatting — equivalence partitioning and boundary value an
    * Boundary between the negative and zero partitions. `MonthlyOverrides.tsx`
    * formats `lessons * price`, so a month with no lessons and a negative price
    * multiplies to negative zero, and the row shows a minus sign on a total of
-   * nothing. The same question for the owner as the test above.
+   * nothing. Only a price stored before batch 8.2 can be negative.
    */
   it("prints a minus sign for a total of negative zero", () => {
     expect(formatCurrency(0 * -100, "UAH")).toBe("-UAH\u00a00.00");

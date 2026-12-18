@@ -8,6 +8,7 @@ import {
   settingsLimitBreaks,
   type LimitBreak,
 } from "../../shared/limits";
+import { formatCurrency } from "./format";
 import type { Group, Settings } from "./types";
 
 /**
@@ -121,10 +122,24 @@ export const importedDefaultCurrency = (
   current: string,
 ): string => (isCurrencyCode(derived) ? derived : current);
 
-/** Why no payment message is written for a group, or null. Stub. */
-export const messageRefusal: (
+/**
+ * Why no payment message is written for a group, or null (DEF-045). Only a
+ * code the amount cannot be formatted with is refused. A stored `pln` breaks a
+ * limit and still gives a correct message, so it must not stop her.
+ */
+export const messageRefusal = (
   name: string,
   currency: string,
-) => string | null = () => {
-  throw new Error("not implemented");
+): string | null => {
+  try {
+    formatCurrency(0, currency);
+    return null;
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    return describeLimitBreak({
+      kind: "currency",
+      group: name,
+      value: currency,
+    });
+  }
 };

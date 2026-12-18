@@ -32,9 +32,9 @@ import {
 } from "./backup";
 import { deserializeCsv, serializeCsv } from "./csv";
 import {
-  currencyRefusal,
   importedDefaultCurrency,
   importRefusal,
+  messageRefusal,
 } from "./limits";
 import { backupFilename, downloadFile } from "./download";
 import { DEFAULT_TEMPLATE, generateMonthlyPaymentMessage } from "./message";
@@ -400,12 +400,11 @@ export const App = () => {
 
   const copyMessageFor = (monthKey: MonthKey) => {
     if (openGroup === null) return;
-    // A stored currency that is not a code gets no message: the amount would
-    // be wrong or unreadable for a parent (DEF-045).
-    const refused = currencyRefusal(
+    // A currency the amount cannot be formatted with gets no message, and she
+    // is told why instead of nothing happening (DEF-045).
+    const refused = messageRefusal(
       openGroup.name,
       currencyOf(openGroup, settings),
-      undefined,
     );
     if (refused !== null) {
       window.alert(refused);

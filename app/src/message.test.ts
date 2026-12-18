@@ -150,7 +150,7 @@ describe("Months with and without lessons — decision table", () => {
 /**
  * ISTQB technique: boundary value analysis on the total. The boundaries that
  * matter are the smallest month that still produces a message (one lesson),
- * zero money, and money below zero — the app accepts a negative price.
+ * zero money, and money below zero — a price stored before batch 8.2 can be negative.
  */
 describe("The total — boundary value analysis", () => {
   it("keeps the non-breaking space between the currency code and the amount", () => {
