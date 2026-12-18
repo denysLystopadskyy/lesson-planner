@@ -2,9 +2,9 @@ import { globSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /**
- * Every query on the documents tables is scoped to the caller (plan batch 6.6,
- * test condition C1; risk R6, the one account reading or changing another's
- * data).
+ * Every query on the documents tables and the planner tables is scoped to the
+ * caller (plan batch 6.6, test condition C1; batch 8.3, test condition C15;
+ * risk R6, the one account reading or changing another's data).
  *
  * This is a checklist, run as a test, so a later change cannot drop a
  * `WHERE user_id = …` without a failing build. It reads the source of the
@@ -12,14 +12,17 @@ import { describe, expect, it } from "vitest";
  * isolation tests that run the queries. This file guards the thing those tests
  * cannot see, which is a *new* query that no test has been written for yet.
  *
- * The rule, per `sql` template that names `documents` or `document_versions`:
+ * The rule, per `sql` template that names one of the seven tables (`documents`,
+ * `document_versions`, and since batch 8.3 `planners`, `groups`,
+ * `group_months`, `lessons` and `row_history`):
  *
- * 1. Each `from` or `update` of one of the two tables has a
+ * 1. Each `from`, `join` or `update` of one of the tables has a
  *    `user_id = ${…}` predicate beside it. A subquery counts as its own
  *    reference, so it needs its own predicate.
  * 2. Each `insert into` of one of them either gives `user_id` as its first
- *    value from the caller, or copies `user_id` from a source that rule 1
- *    already scopes.
+ *    value from the caller — `values (${userId}, …` or, for many rows from one
+ *    JSON parameter, `select ${userId}, …` — or copies `user_id` from a source
+ *    that rule 1 already scopes.
  * 3. The only expressions allowed as the user id are `userId` and
  *    `caller.userId`. And `userId` comes from `identify()` and nowhere else:
  *    the token's `sub`.
@@ -108,9 +111,17 @@ const templates = (source: string): Template[] => {
   return found;
 };
 
-const TABLE = "(?:documents|document_versions)";
-/** A table that is read, changed or deleted from. */
-const READS = new RegExp(`\\b(?:from|update)\\s+${TABLE}\\b`, "gi");
+const TABLE =
+  "(?:documents|document_versions|planners|groups|group_months|lessons|row_history)";
+/**
+ * A table that is read, joined, changed or deleted from: after `from`, `join`,
+ * `update` or `using`, or as the next table of a comma join
+ * (`from lessons l, groups g`). Each counts as its own read.
+ */
+const READS = new RegExp(
+  `(?:\\b(?:from|join|update|using)|,)\\s+${TABLE}\\b`,
+  "gi",
+);
 const INSERTS = new RegExp(`\\binto\\s+${TABLE}\\b`, "gi");
 const ANY_TABLE = new RegExp(`\\b${TABLE}\\b`, "i");
 /** The caller's id, the only value allowed beside `user_id`. */
@@ -118,6 +129,7 @@ const CALLER = "\\$\\{(?:userId|caller\\.userId)\\}";
 const SCOPED = new RegExp(`user_id = ${CALLER}`, "gi");
 const ANY_USER_ID_COMPARISON = /user_id\s*=\s*\$\{/gi;
 const VALUES_FROM_CALLER = new RegExp(`values \\(${CALLER}`, "i");
+const SELECTS_CALLER = new RegExp(`\\bselect ${CALLER},`, "i");
 const COPIES_USER_ID = /\bselect user_id\b/i;
 
 const count = (pattern: RegExp, text: string): number =>
@@ -127,14 +139,15 @@ const onDocuments = templates(SOURCE).filter(({ flat }) =>
   ANY_TABLE.test(flat),
 );
 
-describe("documents queries are scoped to the caller — checklist-based testing", () => {
+describe("documents and planner queries are scoped to the caller — checklist-based testing", () => {
   it("reads the server's source files", () => {
     // A checklist over no files would pass silently.
     expect(SERVER_FILES.length).toBeGreaterThan(0);
   });
 
-  it("finds every query on the two tables (9 of them: the checklist's coverage items)", () => {
-    expect(onDocuments).toHaveLength(9);
+  it("finds every query on the seven tables (22 of them: the checklist's coverage items)", () => {
+    // 9 on the documents (batch 6.1 to 8.2) and 13 of the planner (batch 8.3).
+    expect(onDocuments).toHaveLength(22);
   });
 
   describe("checklist: one coverage item per query", () => {
@@ -151,6 +164,7 @@ describe("documents queries are scoped to the caller — checklist-based testing
         if (inserts > 0) {
           expect(
             VALUES_FROM_CALLER.test(flat) ||
+              SELECTS_CALLER.test(flat) ||
               (COPIES_USER_ID.test(flat) && reads > 0),
           ).toBe(true);
         }
@@ -175,9 +189,12 @@ describe("documents queries are scoped to the caller — checklist-based testing
     });
 
     it("never builds a query from raw text that names the tables", () => {
-      const raw = [...SOURCE.matchAll(/sql\.raw\(\s*`([^`]*)`/g)].map(
-        (match) => match[1] ?? "",
+      // A template literal or a quoted string: `sql.raw("…")` is the same.
+      const raw = [...SOURCE.matchAll(/sql\.raw\(\s*(["'`])([\s\S]*?)\1/g)].map(
+        (match) => match[2] ?? "",
       );
+
+      expect(raw.length).toBeGreaterThan(0);
 
       for (const text of raw) expect(ANY_TABLE.test(text)).toBe(false);
     });

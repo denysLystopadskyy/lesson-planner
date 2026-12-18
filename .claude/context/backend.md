@@ -85,6 +85,39 @@ research and the options that were rejected are on the batch page.
   until a Vitest project for `shared/` exists (none collects
   `shared/**/*.test.ts` yet).
 
+## Built in batch 8.3 (2026-12-18) — the planner tables and `open`, switched off
+
+Batch [8.3](../../docs/plan/p8-03-tables-and-conversion.md).
+
+- **`createApp({ planner })`** in `server/app.ts` builds the application. The
+  planner routes (`server/planner/`) are mounted only with `planner: true`.
+  The deployed `app` is `createApp({ planner: false })`, so production answers
+  `404` for every `/api/planner` route until batch 8.6 changes that one line.
+  `api/deployed-entry.test.ts` checks the built file. The tests use `true`.
+- **`POST /api/planner/open`** moves the old `data` document into the tables
+  the first time and answers the whole planner every time. One transaction:
+  `insert into planners … on conflict do nothing`, then `select … for update`,
+  then the move only when `moved_at` is empty. The move writes the rows, reads
+  them back, rebuilds the document and compares; any difference, or any
+  reason from `refusalsOf`, is `422` and undoes everything, the `planners` row
+  included. `locked` is `503`. Neither is a `500`, because the app repeats a
+  `500` without end.
+- **Many rows in one statement:** `insert … select ${userId}, … from
+jsonb_to_recordset(${json}::jsonb)`. The scope checklist accepts that shape.
+- **Reads cast every `date` to text and format every `timestamptz` in SQL**
+  (DM-17). A test sends each column through `pg`'s own type parsers.
+- **PGlite runs one transaction at a time** (`_runExclusiveTransaction`), so a
+  PGlite test can show that a second `open` moves nothing, not that the row
+  lock works. The lock is Postgres's documented behaviour.
+- **The migration is `db/migrations/0001_curved_joseph.sql`.** It only
+  creates. It reached production on 2026-12-18 through the Neon MCP steps
+  above, with the owner's yes, before the batch merged; the migration id is on
+  the batch page.
+- **A rule of the database that refuses a row inside the move is a `422`**
+  that names the rule (SQLSTATE class 23), and the transaction leaves no row.
+  The conversion refuses everything a rule would refuse first; this keeps a
+  missed case from becoming a `500`.
+
 ## Built in batch 8.2 (2026-12-18) — `PUT` refuses a new value out of limits
 
 - `server/documents/store.ts` checks the limits under the row lock, after the

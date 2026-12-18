@@ -1,0 +1,466 @@
+import { randomUUID } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { createPgliteDb } from "@lesson-planner/db/testing";
+
+/**
+ * The tables of batch 8.3 (test conditions C6, C7 and C8): the rules the
+ * database itself checks, the links between rows, and that the migration only
+ * adds. Component integration tests on PGlite with the real migrations.
+ *
+ * Each `check` and each foreign key has a name in `db/schema.ts`, and a refused
+ * row is matched by that name, so a refusal for another reason does not pass
+ * for this one. One database for the file (testing.md §2.9); each row gets new
+ * ids, so the rows of one test never meet another's.
+ */
+
+type Client = { query: (text: string, params?: unknown[]) => Promise<unknown> };
+let client: Client;
+
+const insert = async (table: string, row: Record<string, unknown>) => {
+  const columns = Object.keys(row);
+  const places = columns.map((_column, index) => `$${String(index + 1)}`);
+  await client.query(
+    `insert into ${table} (${columns.join(", ")}) values (${places.join(", ")})`,
+    columns.map((column) => row[column]),
+  );
+};
+
+/** "accepted", or the name of the constraint that refused the row. */
+const outcome = async (run: () => Promise<unknown>): Promise<string> => {
+  try {
+    await run();
+    return "accepted";
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return /constraint "([^"]+)"/.exec(message)?.[1] ?? message;
+  }
+};
+
+const NOW = "2026-12-18T10:00:00Z";
+
+const groupRow = (user: string, overrides: Record<string, unknown> = {}) => ({
+  user_id: user,
+  id: randomUUID(),
+  name: "Group",
+  price_minor: 25000,
+  currency: "UAH",
+  participants: null,
+  usual_times: "{}",
+  usual_minutes: 60,
+  position: 0,
+  created_at: NOW,
+  updated_at: NOW,
+  ...overrides,
+});
+
+const lessonRow = (
+  user: string,
+  groupId: string,
+  overrides: Record<string, unknown> = {},
+) => ({
+  user_id: user,
+  id: randomUUID(),
+  group_id: groupId,
+  local_date: "2026-12-14",
+  start_time: null,
+  minutes: 60,
+  time_zone: "Europe/Warsaw",
+  status: "planned",
+  moved_to: null,
+  charged_month: "2026-12",
+  still_paid: false,
+  closed_at: null,
+  earned_price_minor: null,
+  earned_participants: null,
+  earned_currency: null,
+  created_at: NOW,
+  updated_at: NOW,
+  ...overrides,
+});
+
+const EARNED = {
+  closed_at: NOW,
+  earned_price_minor: 25000,
+  earned_participants: 4,
+  earned_currency: "UAH",
+};
+
+/** A user with one group, ready for lessons and month prices. */
+const withGroup = async (): Promise<{ user: string; group: string }> => {
+  const user = randomUUID();
+  const row = groupRow(user);
+  await insert("groups", row);
+  return { user, group: row.id };
+};
+
+beforeAll(async () => {
+  const db = await createPgliteDb();
+  client = db.$client;
+});
+
+describe("C6 every check holds its limit — 3-value boundary value analysis and equivalence partitioning", () => {
+  describe("groups", () => {
+    it.each([
+      ["price_minor", -1, "groups_price_minor_check"],
+      ["price_minor", 0, "accepted"],
+      ["price_minor", 1, "accepted"],
+      ["price_minor", 99_999_999, "accepted"],
+      ["price_minor", 100_000_000, "accepted"],
+      ["price_minor", 100_000_001, "groups_price_minor_check"],
+      ["participants", 0, "groups_participants_check"],
+      ["participants", 1, "accepted"],
+      ["participants", 2, "accepted"],
+      ["participants", 499, "accepted"],
+      ["participants", 500, "accepted"],
+      ["participants", 501, "groups_participants_check"],
+      ["participants", null, "accepted"],
+      ["usual_minutes", 4, "groups_usual_minutes_check"],
+      ["usual_minutes", 5, "accepted"],
+      ["usual_minutes", 1440, "accepted"],
+      ["usual_minutes", 1441, "groups_usual_minutes_check"],
+      ["position", -1, "groups_position_check"],
+      ["currency", "UAH", "accepted"],
+      ["currency", "uah", "groups_currency_check"],
+      ["currency", "UA", "groups_currency_check"],
+      ["name", " ", "groups_name_check"],
+      ["usual_times", '{"1":"17:00","7":"23:59"}', "accepted"],
+      ["usual_times", '{"8":"17:00"}', "groups_usual_times_check"],
+      ["usual_times", '{"1":"24:00"}', "groups_usual_times_check"],
+      ["usual_times", '{"1":17}', "groups_usual_times_check"],
+      ["usual_times", "[]", "groups_usual_times_check"],
+      ["usual_times", '{"1":["17:00"]}', "groups_usual_times_check"],
+      ["usual_times", '{"1":[]}', "groups_usual_times_check"],
+    ])("%s = %j: %s", async (column, value, expected) => {
+      const row = groupRow(randomUUID(), { [column]: value });
+
+      expect(await outcome(() => insert("groups", row))).toBe(expected);
+    });
+  });
+
+  describe("group_months", () => {
+    it.each([
+      ["price_minor", -1, "group_months_price_minor_check"],
+      ["price_minor", 100_000_000, "accepted"],
+      ["price_minor", 100_000_001, "group_months_price_minor_check"],
+      ["month", "2026-12", "accepted"],
+      ["month", "2026-13", "group_months_month_check"],
+      ["month", "2026-1", "group_months_month_check"],
+    ])("%s = %j: %s", async (column, value, expected) => {
+      const { user, group } = await withGroup();
+      const row = {
+        user_id: user,
+        group_id: group,
+        month: "2026-12",
+        price_minor: 25000,
+        [column]: value,
+      };
+
+      expect(await outcome(() => insert("group_months", row))).toBe(expected);
+    });
+  });
+
+  describe("lessons", () => {
+    it.each([
+      [{ minutes: 4 }, "lessons_minutes_check"],
+      [{ minutes: 5 }, "accepted"],
+      [{ minutes: 1440 }, "accepted"],
+      [{ minutes: 1441 }, "lessons_minutes_check"],
+      [{ start_time: "00:00" }, "accepted"],
+      [{ start_time: "23:59" }, "accepted"],
+      [{ start_time: "24:00" }, "lessons_start_time_check"],
+      [{ start_time: "9:00" }, "lessons_start_time_check"],
+      [{ charged_month: "2026-00" }, "lessons_charged_month_check"],
+      [{ status: "done" }, "lessons_status_check"],
+      [{ time_zone: "" }, "lessons_time_zone_check"],
+      [{ still_paid: true }, "lessons_still_paid_check"],
+      [{ status: "cancelled", still_paid: true, ...EARNED }, "accepted"],
+      [{ status: "moved" }, "lessons_moved_to_check"],
+      [{ moved_to: randomUUID() }, "lessons_moved_to_check"],
+      [{ status: "completed" }, "lessons_closed_check"],
+      [{ status: "completed", ...EARNED }, "accepted"],
+      [{ status: "planned", ...EARNED }, "lessons_closed_check"],
+      [{ status: "cancelled", ...EARNED }, "lessons_closed_check"],
+      [
+        { status: "completed", ...EARNED, earned_currency: null },
+        "lessons_closed_check",
+      ],
+      [
+        { status: "completed", ...EARNED, earned_price_minor: 100_000_001 },
+        "lessons_earned_price_minor_check",
+      ],
+      [
+        { status: "completed", ...EARNED, earned_participants: 501 },
+        "lessons_earned_participants_check",
+      ],
+      [
+        { status: "completed", ...EARNED, earned_currency: "uah" },
+        "lessons_earned_currency_check",
+      ],
+    ])("%j: %s", async (overrides, expected) => {
+      const { user, group } = await withGroup();
+
+      expect(
+        await outcome(() =>
+          insert("lessons", lessonRow(user, group, overrides)),
+        ),
+      ).toBe(expected);
+    });
+
+    it("a moved lesson names another lesson, never itself", async () => {
+      const { user, group } = await withGroup();
+      const target = lessonRow(user, group, { local_date: "2026-12-15" });
+      await insert("lessons", target);
+      const id = randomUUID();
+
+      expect(
+        await outcome(() =>
+          insert(
+            "lessons",
+            lessonRow(user, group, { id, status: "moved", moved_to: id }),
+          ),
+        ),
+      ).toBe("lessons_moved_to_check");
+      expect(
+        await outcome(() =>
+          insert(
+            "lessons",
+            lessonRow(user, group, { status: "moved", moved_to: target.id }),
+          ),
+        ),
+      ).toBe("accepted");
+    });
+
+    it.each([
+      ["planned", "planned", "lessons_one_active_per_day"],
+      ["completed", "planned", "lessons_one_active_per_day"],
+      ["cancelled", "planned", "accepted"],
+    ])(
+      "one active lesson per group and day: %s, then %s: %s",
+      async (first, second, expected) => {
+        const { user, group } = await withGroup();
+        const earned = (status: string) =>
+          status === "completed" ? EARNED : {};
+        await insert(
+          "lessons",
+          lessonRow(user, group, { status: first, ...earned(first) }),
+        );
+
+        expect(
+          await outcome(() =>
+            insert("lessons", lessonRow(user, group, { status: second })),
+          ),
+        ).toBe(expected);
+      },
+    );
+  });
+
+  describe("planners", () => {
+    it.each([
+      [{}, "accepted"],
+      [{ revision: -1 }, "planners_revision_check"],
+      [{ time_zone: "" }, "planners_time_zone_check"],
+      [{ confirm_from: null, moved_at: null }, "accepted"],
+    ])("%j: %s", async (overrides, expected) => {
+      const row = {
+        user_id: randomUUID(),
+        time_zone: "Europe/Warsaw",
+        confirm_from: "2026-12-14",
+        revision: 0,
+        moved_at: NOW,
+        locked: false,
+        updated_at: NOW,
+        ...overrides,
+      };
+
+      expect(await outcome(() => insert("planners", row))).toBe(expected);
+    });
+  });
+
+  describe("row_history", () => {
+    it.each([
+      [{ table_name: "lessons", change: "update" }, "accepted"],
+      [
+        { table_name: "documents", change: "update" },
+        "row_history_table_name_check",
+      ],
+      [{ table_name: "lessons", change: "insert" }, "row_history_change_check"],
+    ])("%j: %s", async (overrides, expected) => {
+      const row = {
+        user_id: randomUUID(),
+        row_id: randomUUID(),
+        body: "{}",
+        changed_at: NOW,
+        ...overrides,
+      };
+
+      expect(await outcome(() => insert("row_history", row))).toBe(expected);
+    });
+  });
+});
+
+describe("C7 the database checks every link — equivalence partitioning", () => {
+  it("a month price, a lesson and a move to the user's own rows are accepted", async () => {
+    const { user, group } = await withGroup();
+    const target = lessonRow(user, group, { local_date: "2026-12-15" });
+
+    expect(
+      await outcome(() =>
+        insert("group_months", {
+          user_id: user,
+          group_id: group,
+          month: "2026-12",
+          price_minor: 1,
+        }),
+      ),
+    ).toBe("accepted");
+    expect(await outcome(() => insert("lessons", target))).toBe("accepted");
+    expect(
+      await outcome(() =>
+        insert(
+          "lessons",
+          lessonRow(user, group, { status: "moved", moved_to: target.id }),
+        ),
+      ),
+    ).toBe("accepted");
+  });
+
+  it("a month price, a lesson and a move to another user's rows are refused (DM-8)", async () => {
+    const her = await withGroup();
+    const his = await withGroup();
+    const hisLesson = lessonRow(his.user, his.group);
+    await insert("lessons", hisLesson);
+
+    expect(
+      await outcome(() =>
+        insert("group_months", {
+          user_id: her.user,
+          group_id: his.group,
+          month: "2026-12",
+          price_minor: 1,
+        }),
+      ),
+    ).toBe("group_months_group_fk");
+    expect(
+      await outcome(() => insert("lessons", lessonRow(her.user, his.group))),
+    ).toBe("lessons_group_fk");
+    expect(
+      await outcome(() =>
+        insert(
+          "lessons",
+          lessonRow(her.user, her.group, {
+            status: "moved",
+            moved_to: hisLesson.id,
+          }),
+        ),
+      ),
+    ).toBe("lessons_moved_to_fk");
+  });
+
+  it("a group with a lesson or a month price cannot be deleted alone (DM-10)", async () => {
+    const withLesson = await withGroup();
+    await insert("lessons", lessonRow(withLesson.user, withLesson.group));
+    const withMonth = await withGroup();
+    await insert("group_months", {
+      user_id: withMonth.user,
+      group_id: withMonth.group,
+      month: "2026-12",
+      price_minor: 1,
+    });
+    const remove =
+      ({ user, group }: { user: string; group: string }) =>
+      () =>
+        client.query("delete from groups where user_id = $1 and id = $2", [
+          user,
+          group,
+        ]);
+
+    expect(await outcome(remove(withLesson))).toBe("lessons_group_fk");
+    expect(await outcome(remove(withMonth))).toBe("group_months_group_fk");
+  });
+});
+
+describe("C8 the migration only adds — equivalence partitioning: old tables / new tables", () => {
+  const MIGRATIONS = path.join(import.meta.dirname, "..", "db", "migrations");
+  const files = readdirSync(MIGRATIONS)
+    .filter((name) => name.endsWith(".sql"))
+    .sort();
+
+  const statements = (file: string): string[] =>
+    readFileSync(path.join(MIGRATIONS, file), "utf8")
+      .split("--> statement-breakpoint")
+      .map((text) => text.trim())
+      .filter((text) => text !== "");
+
+  /** The columns, constraints and indexes of the two old tables, as text. */
+  const shape = async (pg: PGlite) => ({
+    columns: (
+      await pg.query(
+        `select table_name, column_name, data_type, is_nullable, column_default
+         from information_schema.columns
+         where table_name in ('documents', 'document_versions')
+         order by table_name, ordinal_position`,
+      )
+    ).rows,
+    constraints: (
+      await pg.query(
+        `select conrelid::regclass::text as table_name, conname,
+                pg_get_constraintdef(oid) as definition
+         from pg_constraint
+         where conrelid in ('documents'::regclass, 'document_versions'::regclass)
+         order by 1, 2`,
+      )
+    ).rows,
+    indexes: (
+      await pg.query(
+        `select tablename, indexname, indexdef from pg_indexes
+         where tablename in ('documents', 'document_versions')
+         order by 1, 2`,
+      )
+    ).rows,
+  });
+
+  it("finds the first migration and this batch's", () => {
+    expect(files).toHaveLength(2);
+    expect(files[0]).toBe("0000_furry_justice.sql");
+  });
+
+  it("leaves the schema and the rows of documents and document_versions as they were", async () => {
+    const pg = new PGlite();
+    for (const text of statements(files[0] ?? "")) await pg.exec(text);
+    await pg.query(
+      `insert into documents (user_id, key, body, schema_version, updated_at)
+       values ('user-a', 'data', '[{"name":"A","price":1,"dates":[]}]', 1, '${NOW}')`,
+    );
+    await pg.query(
+      `insert into document_versions (user_id, key, body, schema_version, updated_at)
+       values ('user-a', 'data', '[]', 1, '${NOW}')`,
+    );
+    const rowsOf = async () => ({
+      documents: (await pg.query("select * from documents")).rows,
+      versions: (await pg.query("select * from document_versions")).rows,
+    });
+    const before = { shape: await shape(pg), rows: await rowsOf() };
+
+    for (const text of statements(files[1] ?? "")) await pg.exec(text);
+
+    expect({ shape: await shape(pg), rows: await rowsOf() }).toEqual(before);
+    // and the new tables are there
+    const tables = await pg.query<{ table_name: string }>(
+      `select table_name from information_schema.tables
+       where table_schema = 'public' order by 1`,
+    );
+    expect(tables.rows.map((row) => row.table_name)).toEqual([
+      "document_versions",
+      "documents",
+      "group_months",
+      "groups",
+      "lessons",
+      "planners",
+      "row_history",
+    ]);
+  });
+});

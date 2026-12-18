@@ -106,6 +106,19 @@ Owner decision, in chat, 2026-12-17, after reading RP-12.
   A new limit goes into that file, so that both sides change together.
   **(ours**, from the design of 2026-12-17**)**
 
+- **Built in batch 8.3 (2026-12-18).** The tables of the design exist; the
+  [8.3 page](../../docs/plan/p8-03-tables-and-conversion.md), "Tables", says
+  how each rule above is met. Three choices made there:
+  - **Every link is `restrict`, none is `cascade`** (DM-10). Batch 8.4 writes
+    each deleted row to `row_history` in the same transaction; a `cascade`
+    would delete rows the application never saw, and their history would be
+    lost. So a group with lessons or month prices is deleted with its
+    children in one transaction.
+  - **`lessons.moved_to` is a foreign key to `(user_id, id)` of `lessons`, not
+    deferrable** (Drizzle cannot write a deferrable key). Batch 8.4 writes the
+    new lesson of a move before the old one.
+  - **Every `check` has a name**, so a test can tell which rule refused a row.
+
 ## Changes and history
 
 - **DM-18. Do not delete a lesson that was cancelled or moved.** Change its

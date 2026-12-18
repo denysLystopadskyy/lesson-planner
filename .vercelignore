@@ -13,3 +13,4 @@
 # here is neither the entry nor ignored.
 api/*.test.ts
 api/vitest.config.ts
+api/planner-arbitraries.ts
