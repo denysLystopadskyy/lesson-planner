@@ -99,7 +99,7 @@ const withGroup = async (): Promise<{ user: string; group: string }> => {
 
 beforeAll(async () => {
   const db = await createPgliteDb();
-  client = db.$client as unknown as Client;
+  client = db.$client;
 });
 
 describe("C6 every check holds its limit — 3-value boundary value analysis and equivalence partitioning", () => {

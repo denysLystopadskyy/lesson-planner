@@ -121,23 +121,20 @@ describe("the entry, loaded alone, answers — equivalence partitioning: shallow
   it.each([
     ["with no token", {}],
     ["with a token header", { authorization: "Bearer any.token.here" }],
-  ])(
-    "answers POST /api/planner/open %s with 404",
-    async (_title, headers) => {
-      vi.stubEnv("NEON_AUTH_BASE_URL", "https://auth.example.test/neondb/auth");
-      const entry = (await loadEntry()) as Entry;
+  ])("answers POST /api/planner/open %s with 404", async (_title, headers) => {
+    vi.stubEnv("NEON_AUTH_BASE_URL", "https://auth.example.test/neondb/auth");
+    const entry = (await loadEntry()) as Entry;
 
-      const response = await entry.fetch(
-        new Request("https://example.test/api/planner/open", {
-          method: "POST",
-          headers: { "content-type": "application/json", ...headers },
-          body: JSON.stringify({ timeZone: "Europe/Warsaw" }),
-        }),
-      );
+    const response = await entry.fetch(
+      new Request("https://example.test/api/planner/open", {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify({ timeZone: "Europe/Warsaw" }),
+      }),
+    );
 
-      expect(response.status).toBe(404);
-    },
-  );
+    expect(response.status).toBe(404);
+  });
 });
 
 /** Every `import … from "…"` and `export … from "…"` in a module's text. */

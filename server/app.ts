@@ -2,6 +2,7 @@ import { Hono } from "hono";
 
 import { documentRoutes } from "./documents/routes.ts";
 import { healthRoutes } from "./health.ts";
+import { plannerRoutes } from "./planner/routes.ts";
 import { webhookRoutes } from "./webhook.ts";
 
 /**
@@ -23,12 +24,19 @@ import { webhookRoutes } from "./webhook.ts";
  * caps a deployment at 12 functions, and one is easy to count. The budget and
  * the reasoning are in .claude/context/backend.md.
  */
-export const createApp = (_options: { planner: boolean }) => {
+export const createApp = ({ planner }: { planner: boolean }) => {
   const built = new Hono().basePath("/api");
   built.route("/", webhookRoutes);
   built.route("/", documentRoutes);
+  // The planner routes (batch 8.3) stay off in production until batch 8.6
+  // moves her data: see server/planner/routes.ts.
+  if (planner) built.route("/", plannerRoutes);
   built.route("/", healthRoutes);
   return built;
 };
 
+/**
+ * The deployed application. `planner: false` until batch 8.6, which changes
+ * this line and `api/deployed-entry.test.ts` together.
+ */
 export const app = createApp({ planner: false });

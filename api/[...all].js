@@ -218,22 +218,22 @@ var monthName = (month) => {
 		timeZone: "UTC"
 	}).format(date);
 };
-var shown = (value) => typeof value === "string" || typeof value === "number" ? String(value) : value === void 0 ? "nothing" : JSON.stringify(value);
+var shown$1 = (value) => typeof value === "string" || typeof value === "number" ? String(value) : value === void 0 ? "nothing" : JSON.stringify(value);
 var describeLimitBreak = ({ kind, value, group, month }) => {
 	const where = `“${group ?? ""}”` + (month === void 0 ? "" : `, ${monthName(month)}`);
 	switch (kind) {
 		case "price":
-		case "month price": return `${where}: the price ${shown(value)} is not allowed. ${PRICE_RULE}`;
-		case "currency": return `${where}: the currency "${shown(value)}" is not allowed. ${CURRENCY_RULE}`;
-		case "default currency": return `The default currency "${shown(value)}" is not allowed. ${CURRENCY_RULE}`;
-		case "date": return `${where}: the date ${shown(value)} is listed twice. A date can be in a group once.`;
+		case "month price": return `${where}: the price ${shown$1(value)} is not allowed. ${PRICE_RULE}`;
+		case "currency": return `${where}: the currency "${shown$1(value)}" is not allowed. ${CURRENCY_RULE}`;
+		case "default currency": return `The default currency "${shown$1(value)}" is not allowed. ${CURRENCY_RULE}`;
+		case "date": return `${where}: the date ${shown$1(value)} is listed twice. A date can be in a group once.`;
 	}
 };
 // server/documents/validate.ts
 var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var isFiniteNumber = (value) => typeof value === "number" && Number.isFinite(value);
 var DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
-var MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+var MONTH$1 = /^\d{4}-(0[1-9]|1[0-2])$/;
 var isDateList = (value) => Array.isArray(value) && value.every((date) => typeof date === "string" && DATE.test(date));
 var isMonthRow = (value) => isRecord(value) && isFiniteNumber(value["price"]) && isDateList(value["dates"]);
 var isGroup = (value) => {
@@ -243,7 +243,7 @@ var isGroup = (value) => {
 	if (!isFiniteNumber(price) || !isDateList(dates)) return false;
 	if (currency !== void 0 && typeof currency !== "string") return false;
 	if (monthlyOverrides === void 0) return true;
-	return isRecord(monthlyOverrides) && Object.entries(monthlyOverrides).every(([month, row]) => MONTH.test(month) && isMonthRow(row));
+	return isRecord(monthlyOverrides) && Object.entries(monthlyOverrides).every(([month, row]) => MONTH$1.test(month) && isMonthRow(row));
 };
 var holdsNul = (value) => {
 	if (typeof value === "string") return value.includes("\0");
@@ -271,7 +271,7 @@ var limitRefusal = (key, body, stored) => {
 var VERSION_CAP = 50;
 var UPDATED_AT_ISO = sql.raw(`to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`);
 var rowsOf = (result) => result.rows;
-var toDocument = (row) => ({
+var toDocument$1 = (row) => ({
 	body: row.body === null ? null : JSON.parse(row.body),
 	schemaVersion: row.schema_version,
 	updatedAt: row.updated_at
@@ -281,7 +281,7 @@ var selectDocument = async (db, userId, key, lock) => {
           from documents
           where user_id = ${userId} and key = ${key}
           ${lock ? sql`for update` : sql``}`));
-	return row ? toDocument(row) : null;
+	return row ? toDocument$1(row) : null;
 };
 var refusalFor = async (tx, userId, key, body, current) => {
 	const refused = limitRefusal(key, body, current?.body ?? null);
@@ -356,7 +356,7 @@ var saveDocument = (db, userId, key, body, base) => db.transaction(async (tx) =>
 });
 // server/documents/routes.ts
 var isDocumentKey = (key) => DOCUMENT_KEYS.includes(key);
-var BODY_LIMIT_BYTES = 262144;
+var BODY_LIMIT_BYTES$1 = 262144;
 var documentRoutes = new Hono();
 documentRoutes.get("/documents", async (c) => {
 	const caller = await identify(c.req.header("authorization"));
@@ -369,14 +369,14 @@ documentRoutes.get("/documents", async (c) => {
 		settings: null,
 		template: null
 	};
-	for (const row of rows) if (isDocumentKey(row.key)) documents[row.key] = toDocument(row);
+	for (const row of rows) if (isDocumentKey(row.key)) documents[row.key] = toDocument$1(row);
 	return c.json({ documents });
 });
 var readLimitedBody = async (request) => {
 	const declared = Number(request.headers.get("content-length"));
-	if (Number.isFinite(declared) && declared > BODY_LIMIT_BYTES) return { tooLarge: true };
+	if (Number.isFinite(declared) && declared > BODY_LIMIT_BYTES$1) return { tooLarge: true };
 	const bytes = await request.arrayBuffer();
-	if (bytes.byteLength > BODY_LIMIT_BYTES) return { tooLarge: true };
+	if (bytes.byteLength > BODY_LIMIT_BYTES$1) return { tooLarge: true };
 	return { text: new TextDecoder().decode(bytes) };
 };
 var parseSave = (key, raw) => {
@@ -441,6 +441,434 @@ healthRoutes.get("/health", async (c) => {
 		auth
 	});
 });
+// shared/planner/convert.ts
+var USUAL_MINUTES = 60;
+var GROUP_FIELDS = new Set([
+	"name",
+	"price",
+	"currency",
+	"dates",
+	"monthlyOverrides"
+]);
+var ROW_FIELDS = new Set(["price", "dates"]);
+var MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+var isRealDate = (date) => {
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+	if (!match) return false;
+	const [year, month, day] = match.slice(1).map(Number);
+	if (year < 1 || month < 1 || month > 12 || day < 1) return false;
+	return day <= ([
+		31,
+		year % 4 === 0 && year % 100 !== 0 || year % 400 === 0 ? 29 : 28,
+		31,
+		30,
+		31,
+		30,
+		31,
+		31,
+		30,
+		31,
+		30,
+		31
+	][month - 1] ?? 0);
+};
+var monthOf = (date) => date.slice(0, 7);
+var shown = (value) => typeof value === "string" ? `"${value}"` : value === void 0 ? "nothing" : JSON.stringify(value);
+var listOf = (value) => Array.isArray(value) ? value : [];
+var repeated = (dates) => {
+	const seen = new Set();
+	const again = new Set();
+	for (const date of dates) {
+		if (seen.has(date)) again.add(date);
+		seen.add(date);
+	}
+	return [...again];
+};
+var groupRefusals = (group) => {
+	const reasons = new Set();
+	const record = group;
+	for (const field of Object.keys(record)) if (!GROUP_FIELDS.has(field)) reasons.add(`the field ${shown(field)} would be lost`);
+	if (typeof group.name !== "string" || group.name.trim() === "") reasons.add("the name is blank");
+	if (!isPrice(group.price)) reasons.add(`the price ${shown(group.price)} is not allowed`);
+	if (group.currency === void 0) reasons.add("it has no currency");
+	else if (!isCurrencyCode(group.currency)) reasons.add(`the currency ${shown(group.currency)} is not allowed`);
+	const dates = listOf(group.dates);
+	if (!Array.isArray(group.dates)) reasons.add("the dates are not a list");
+	const known = new Set(dates);
+	const checkDate = (date) => {
+		if (typeof date !== "string" || !isRealDate(date)) reasons.add(`the date ${shown(date)} does not exist`);
+	};
+	dates.forEach(checkDate);
+	for (const date of repeated(dates)) reasons.add(`the date ${shown(date)} is listed twice`);
+	const rows = Object.entries(group.monthlyOverrides ?? {});
+	const rowMonths = new Set(rows.map(([month]) => month));
+	for (const [month, row] of rows) {
+		const rowRecord = row;
+		if (!MONTH.test(month)) reasons.add(`the month ${shown(month)} does not exist`);
+		for (const field of Object.keys(rowRecord)) if (!ROW_FIELDS.has(field)) reasons.add(`the field ${shown(field)} of ${month} would be lost`);
+		if (!isPrice(row.price)) reasons.add(`the price ${shown(row.price)} of ${month} is not allowed`);
+		const rowDates = listOf(row.dates);
+		rowDates.forEach(checkDate);
+		for (const date of repeated(rowDates)) reasons.add(`the date ${shown(date)} is listed twice in ${month}`);
+		for (const date of rowDates) {
+			if (typeof date !== "string") continue;
+			if (monthOf(date) !== month) reasons.add(`the date ${shown(date)} is in the row of ${month}`);
+			else if (!known.has(date)) reasons.add(`the date ${shown(date)} of ${month} is not in its dates`);
+		}
+	}
+	for (const date of dates) {
+		if (typeof date !== "string") continue;
+		const month = monthOf(date);
+		const row = group.monthlyOverrides?.[month];
+		if (rowMonths.has(month) && row && !listOf(row.dates).includes(date)) reasons.add(`the date ${shown(date)} is missing from the row of ${month}`);
+	}
+	return [...reasons];
+};
+var refusalsOf = (data) => data.flatMap((group, index) => groupRefusals(group).map((reason) => `In group ${String(index + 1)} (${shown(group.name)}), ${reason}.`));
+var withCurrencies = (data, defaultCurrency) => data.map((group) => group.currency === void 0 ? {
+	...group,
+	currency: defaultCurrency
+} : group);
+var toMinor = (price) => Math.round(price * 100);
+var fromDocument = (data, timeZone, newId) => {
+	const reasons = refusalsOf(data);
+	if (reasons.length > 0) throw new Error(`The planner cannot be moved. ${reasons.join(" ")}`);
+	const groups = [];
+	const lessons = [];
+	data.forEach((group, position) => {
+		const item = {
+			id: newId(),
+			name: group.name,
+			priceMinor: toMinor(group.price),
+			currency: group.currency ?? "",
+			participants: null,
+			usualTimes: {},
+			usualMinutes: USUAL_MINUTES,
+			position,
+			months: Object.fromEntries(Object.entries(group.monthlyOverrides ?? {}).map(([month, row]) => [month, toMinor(row.price)]))
+		};
+		groups.push(item);
+		for (const date of [...group.dates].sort()) lessons.push({
+			id: newId(),
+			groupId: item.id,
+			localDate: date,
+			startTime: null,
+			minutes: USUAL_MINUTES,
+			timeZone,
+			status: "planned",
+			movedTo: null,
+			chargedMonth: monthOf(date),
+			stillPaid: false,
+			closedAt: null,
+			earned: null
+		});
+	});
+	return {
+		groups,
+		lessons
+	};
+};
+var toDocument = (groups, lessons) => {
+	const held = lessons.filter((lesson) => lesson.status === "planned" || lesson.status === "completed");
+	return [...groups].sort((a, b) => a.position - b.position).map((group) => {
+		const dates = held.filter((lesson) => lesson.groupId === group.id).map((lesson) => lesson.localDate).sort();
+		const monthlyOverrides = {};
+		for (const [month, minor] of Object.entries(group.months).sort()) monthlyOverrides[month] = {
+			price: minor / 100,
+			dates: dates.filter((date) => monthOf(date) === month)
+		};
+		return {
+			name: group.name,
+			price: group.priceMinor / 100,
+			currency: group.currency,
+			dates,
+			monthlyOverrides
+		};
+	});
+};
+var normalGroup = (group) => ({
+	name: group.name,
+	price: group.price,
+	currency: group.currency,
+	dates: [...group.dates].sort(),
+	months: Object.entries(group.monthlyOverrides ?? {}).map(([month, row]) => ({
+		month,
+		price: row.price,
+		dates: [...row.dates].sort()
+	})).sort((a, b) => a.month < b.month ? -1 : a.month > b.month ? 1 : 0)
+});
+var documentDifference = (original, rebuilt) => {
+	if (original.length !== rebuilt.length) return `The number of groups is ${String(rebuilt.length)}, not ${String(original.length)}.`;
+	for (const [index, group] of original.entries()) {
+		const before = normalGroup(group);
+		const after = normalGroup(rebuilt[index] ?? group);
+		const where = `In group ${String(index + 1)} (${shown(group.name)})`;
+		for (const field of [
+			"name",
+			"price",
+			"currency",
+			"dates"
+		]) if (JSON.stringify(before[field]) !== JSON.stringify(after[field])) return `${where}, the ${field} differ.`;
+		if (JSON.stringify(before.months) !== JSON.stringify(after.months)) return `${where}, the month rows differ.`;
+	}
+	return null;
+};
+// server/planner/store.ts
+var iso = (column) => sql.raw(`to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`);
+var plannerReads = (userId) => ({
+	planner: sql`select time_zone, confirm_from::text as confirm_from, revision,
+                 ${iso("updated_at")} as updated_at
+               from planners
+               where user_id = ${userId}`,
+	groups: sql`select id, name, price_minor, currency, participants,
+                usual_times::text as usual_times, usual_minutes, position,
+                ${iso("updated_at")} as updated_at
+              from groups
+              where user_id = ${userId}
+              order by position, id`,
+	months: sql`select group_id, month, price_minor
+              from group_months
+              where user_id = ${userId}
+              order by group_id, month`,
+	lessons: sql`select id, group_id, local_date::text as local_date, start_time,
+                 minutes, time_zone, status, moved_to, charged_month, still_paid,
+                 ${iso("closed_at")} as closed_at, earned_price_minor,
+                 earned_participants, earned_currency,
+                 ${iso("updated_at")} as updated_at
+               from lessons
+               where user_id = ${userId}
+               order by local_date, id`,
+	documents: sql`select key, body::text as body, ${iso("updated_at")} as updated_at
+                 from documents
+                 where user_id = ${userId} and key in ('settings', 'template')
+                 order by key`
+});
+var typed = (rows) => rows;
+var groupOf = (row, months) => ({
+	value: {
+		id: row.id,
+		name: row.name,
+		priceMinor: row.price_minor,
+		currency: row.currency,
+		participants: row.participants,
+		usualTimes: JSON.parse(row.usual_times),
+		usualMinutes: row.usual_minutes,
+		position: row.position,
+		months: Object.fromEntries(months.filter((month) => month.group_id === row.id).map((month) => [month.month, month.price_minor]))
+	},
+	updatedAt: row.updated_at
+});
+var lessonOf = (row) => ({
+	value: {
+		id: row.id,
+		groupId: row.group_id,
+		localDate: row.local_date,
+		startTime: row.start_time,
+		minutes: row.minutes,
+		timeZone: row.time_zone,
+		status: row.status,
+		movedTo: row.moved_to,
+		chargedMonth: row.charged_month,
+		stillPaid: row.still_paid,
+		closedAt: row.closed_at,
+		earned: row.earned_price_minor === null || row.earned_participants === null || row.earned_currency === null ? null : {
+			priceMinor: row.earned_price_minor,
+			participants: row.earned_participants,
+			currency: row.earned_currency
+		}
+	},
+	updatedAt: row.updated_at
+});
+var documentOf = (rows, key) => {
+	const row = rows.find((document) => document.key === key);
+	if (!row) return null;
+	return {
+		value: row.body === null ? null : JSON.parse(row.body),
+		updatedAt: row.updated_at
+	};
+};
+var plannerFromRows = (rows) => {
+	const [planner] = typed(rows.planner);
+	if (!planner) throw new Error("the user has no planner");
+	const months = typed(rows.months);
+	const documents = typed(rows.documents);
+	return {
+		revision: planner.revision,
+		timeZone: {
+			value: planner.time_zone,
+			updatedAt: planner.updated_at
+		},
+		confirmFrom: planner.confirm_from,
+		groups: typed(rows.groups).map((row) => groupOf(row, months)),
+		lessons: typed(rows.lessons).map(lessonOf),
+		settings: documentOf(documents, "settings"),
+		template: documentOf(documents, "template")
+	};
+};
+var readPlanner = async (db, userId) => {
+	const reads = plannerReads(userId);
+	const rows = {};
+	for (const key of Object.keys(reads)) rows[key] = rowsOf(await db.execute(reads[key]));
+	return plannerFromRows(rows);
+};
+// server/planner/open.ts
+var MOVE_FAILED = "Your planner could not be opened in the new version. Nothing was changed.";
+var CLOSED = "The planner is closed for a few minutes.";
+var NOW = sql.raw("date_trunc('milliseconds', now())");
+var MoveRefused = class extends Error {
+	reasons;
+	constructor(reasons) {
+		super(MOVE_FAILED);
+		this.reasons = reasons;
+	}
+};
+var PlannerClosed = class extends Error {};
+var parsed = (body) => body == null ? null : JSON.parse(body);
+var oldDocument = async (tx, userId) => {
+	const rows = rowsOf(await tx.execute(sql`select key, body::text as body
+          from documents
+          where user_id = ${userId} and key in ('data', 'settings')`));
+	const data = rows.find((row) => row.key === "data");
+	const settings = parsed(rows.find((row) => row.key === "settings")?.body);
+	const body = data === void 0 ? [] : parsed(data.body);
+	if (!validateDocument("data", body)) throw new MoveRefused(["The stored planner has a shape the app cannot read."]);
+	return withCurrencies(body, isRecord(settings) && typeof settings["defaultCurrency"] === "string" ? settings["defaultCurrency"] : "UAH");
+};
+var move = async (tx, userId, timeZone) => {
+	const original = await oldDocument(tx, userId);
+	const reasons = refusalsOf(original);
+	if (reasons.length > 0) throw new MoveRefused(reasons);
+	const { groups, lessons } = fromDocument(original, timeZone, () => crypto.randomUUID());
+	const groupJson = JSON.stringify(groups.map((group) => ({
+		id: group.id,
+		name: group.name,
+		price_minor: group.priceMinor,
+		currency: group.currency,
+		participants: group.participants,
+		usual_times: group.usualTimes,
+		usual_minutes: group.usualMinutes,
+		position: group.position
+	})));
+	const monthJson = JSON.stringify(groups.flatMap((group) => Object.entries(group.months).map(([month, priceMinor]) => ({
+		group_id: group.id,
+		month,
+		price_minor: priceMinor
+	}))));
+	const lessonJson = JSON.stringify(lessons.map((lesson) => ({
+		id: lesson.id,
+		group_id: lesson.groupId,
+		local_date: lesson.localDate,
+		start_time: lesson.startTime,
+		minutes: lesson.minutes,
+		time_zone: lesson.timeZone,
+		status: lesson.status,
+		charged_month: lesson.chargedMonth
+	})));
+	await tx.execute(sql`insert into groups (user_id, id, name, price_minor, currency,
+          participants, usual_times, usual_minutes, position,
+          created_at, updated_at)
+        select ${userId}, r.id, r.name, r.price_minor, r.currency,
+          r.participants, r.usual_times, r.usual_minutes, r.position,
+          ${NOW}, ${NOW}
+        from jsonb_to_recordset(${groupJson}::jsonb) as r(id uuid, name text,
+          price_minor integer, currency text, participants integer,
+          usual_times jsonb, usual_minutes integer, position integer)`);
+	await tx.execute(sql`insert into group_months (user_id, group_id, month, price_minor)
+        select ${userId}, r.group_id, r.month, r.price_minor
+        from jsonb_to_recordset(${monthJson}::jsonb)
+          as r(group_id uuid, month text, price_minor integer)`);
+	await tx.execute(sql`insert into lessons (user_id, id, group_id, local_date, start_time,
+          minutes, time_zone, status, charged_month, created_at, updated_at)
+        select ${userId}, r.id, r.group_id, r.local_date, r.start_time,
+          r.minutes, r.time_zone, r.status, r.charged_month, ${NOW}, ${NOW}
+        from jsonb_to_recordset(${lessonJson}::jsonb) as r(id uuid,
+          group_id uuid, local_date date, start_time text, minutes integer,
+          time_zone text, status text, charged_month text)`);
+	const stored = await readPlanner(tx, userId);
+	const difference = documentDifference(original, toDocument(stored.groups.map((group) => group.value), stored.lessons.map((lesson) => lesson.value)));
+	if (difference !== null) throw new MoveRefused([difference]);
+	await tx.execute(sql`update planners set moved_at = ${NOW}, updated_at = ${NOW}
+        where user_id = ${userId}`);
+};
+var openPlanner = async (db, userId, request) => {
+	try {
+		return {
+			status: 200,
+			planner: await db.transaction(async (tx) => {
+				await tx.execute(sql`insert into planners (user_id, time_zone, revision, locked, updated_at)
+            values (${userId}, ${request.timeZone}, 0, false, ${NOW})
+            on conflict (user_id) do nothing`);
+				const [state] = rowsOf(await tx.execute(sql`select moved_at is not null as moved, locked, time_zone
+              from planners
+              where user_id = ${userId}
+              for update`));
+				if (!state) throw new Error("the planner row disappeared");
+				if (state.locked) throw new PlannerClosed();
+				if (!state.moved) await move(tx, userId, state.time_zone);
+				if (request.confirmFrom !== void 0) await tx.execute(sql`update planners set confirm_from = ${request.confirmFrom}::date
+              where user_id = ${userId} and confirm_from is null`);
+				return readPlanner(tx, userId);
+			})
+		};
+	} catch (error) {
+		if (error instanceof MoveRefused) return {
+			status: 422,
+			reasons: error.reasons
+		};
+		if (error instanceof PlannerClosed) return { status: 503 };
+		throw error;
+	}
+};
+// server/planner/routes.ts
+var BODY_LIMIT_BYTES = 4096;
+var ZONE_NAME = /^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)*$/;
+var isTimeZone = (value) => {
+	if (typeof value !== "string" || value.length > 64) return false;
+	if (!ZONE_NAME.test(value)) return false;
+	try {
+		new Intl.DateTimeFormat("en", { timeZone: value });
+		return true;
+	} catch {
+		return false;
+	}
+};
+var parseOpen = async (request) => {
+	const declared = Number(request.headers.get("content-length"));
+	if (Number.isFinite(declared) && declared > BODY_LIMIT_BYTES) return { error: "the body is too large" };
+	const bytes = await request.arrayBuffer();
+	if (bytes.byteLength > BODY_LIMIT_BYTES) return { error: "the body is too large" };
+	let body;
+	try {
+		body = JSON.parse(new TextDecoder().decode(bytes));
+	} catch {
+		return { error: "the request is not JSON" };
+	}
+	if (!isRecord(body)) return { error: "the request is not an object" };
+	const { timeZone, confirmFrom } = body;
+	if (!isTimeZone(timeZone)) return { error: "timeZone must be a time zone name, such as Europe/Warsaw" };
+	if (confirmFrom === void 0) return { request: { timeZone } };
+	if (typeof confirmFrom !== "string" || !isRealDate(confirmFrom)) return { error: "confirmFrom must be a date, such as 2026-12-14" };
+	return { request: {
+		timeZone,
+		confirmFrom
+	} };
+};
+var plannerRoutes = new Hono();
+plannerRoutes.post("/planner/open", async (c) => {
+	const caller = await identify(c.req.header("authorization"));
+	if (!caller.ok) return c.json({ error: caller.error }, caller.status);
+	const parsed = await parseOpen(c.req.raw);
+	if ("error" in parsed) return c.json({ error: parsed.error }, 400);
+	const outcome = await openPlanner(getDb(), caller.userId, parsed.request);
+	switch (outcome.status) {
+		case 200: return c.json(outcome.planner);
+		case 422: return c.json({
+			error: MOVE_FAILED,
+			reasons: outcome.reasons
+		}, 422);
+		case 503: return c.json({ error: CLOSED }, 503);
+	}
+});
 // server/webhook.ts
 var WEBHOOK_MAX_AGE_MS = 3e5;
 var verifyNeonWebhook = async (rawBody, headers, baseUrl) => {
@@ -487,10 +915,11 @@ webhookRoutes.post("/hooks/neon-auth", async (c) => {
 	return c.json(decideSignUp(email));
 });
 // server/app.ts
-var createApp = (_options) => {
+var createApp = ({ planner }) => {
 	const built = new Hono().basePath("/api");
 	built.route("/", webhookRoutes);
 	built.route("/", documentRoutes);
+	if (planner) built.route("/", plannerRoutes);
 	built.route("/", healthRoutes);
 	return built;
 };

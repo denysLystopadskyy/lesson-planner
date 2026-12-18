@@ -5,28 +5,17 @@
  * renamed or reshaped: the React app has to read what the legacy app wrote,
  * and write what the legacy app can still read. Phase 6 keeps these shapes as
  * the server's document bodies (storage-data-contract.md, 2026-11-15).
+ *
+ * Since batch 8.3 they are defined in `shared/planner/types.ts`, because the
+ * conversion between the document and the planner's rows reads them on the
+ * server too. This file re-exports them, so the app's imports do not change.
  */
 
-export type MonthKey = string; // "YYYY-MM"
-export type DateKey = string; // "YYYY-MM-DD"
-
-export type MonthOverride = {
-  price: number;
-  dates: DateKey[];
-};
-
-export type Group = {
-  name: string;
-  price: number;
-  /** Absent in data written by older versions — see DEF-003. */
-  currency?: string;
-  dates: DateKey[];
-  /** Absent in data written by older versions. */
-  monthlyOverrides?: Record<MonthKey, MonthOverride>;
-};
-
-export type Settings = {
-  defaultCurrency: string;
-};
-
-export const DEFAULT_CURRENCY = "UAH";
+export {
+  DEFAULT_CURRENCY,
+  type DateKey,
+  type Group,
+  type MonthKey,
+  type MonthOverride,
+  type Settings,
+} from "../../shared/planner/types";

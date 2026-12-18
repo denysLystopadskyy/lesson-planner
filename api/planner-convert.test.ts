@@ -38,12 +38,16 @@ import { normal, plannerArb } from "./planner-arbitraries.ts";
 const SEED = 20261218;
 const ZONE = "Europe/Warsaw";
 
-/** Ids in a fixed order: "00000000-0000-4000-8000-000000000001" and so on. */
+/**
+ * Ids in a fixed order: "00000000-0000-4000-8000-a00000000001" and so on. The
+ * letter keeps the last part from being a long run of digits, which
+ * `npm run check:pii` refuses.
+ */
 const counter = (prefix = "0"): (() => string) => {
   let next = 0;
   return () => {
     next += 1;
-    return `${prefix.repeat(8)}-0000-4000-8000-${String(next).padStart(12, "0")}`;
+    return `${prefix.repeat(8)}-0000-4000-8000-a${String(next).padStart(11, "0")}`;
   };
 };
 
@@ -90,7 +94,7 @@ describe("C1 the round trip on every stored fixture — metamorphic testing", ()
     );
 
     expect(groups[0]).toEqual({
-      id: "00000000-0000-4000-8000-000000000001",
+      id: "00000000-0000-4000-8000-a00000000001",
       name: "Monday Beginners",
       priceMinor: 25000,
       currency: "UAH",
@@ -159,10 +163,11 @@ describe("C2 the round trip on random planners — metamorphic testing with rand
         rows.groups.map((group) => [group.id, group.position]),
       );
       return {
-        groups: rows.groups.map(({ id: _id, ...rest }) => rest),
-        lessons: rows.lessons.map(({ id: _id, groupId, ...rest }) => ({
-          ...rest,
-          group: place.get(groupId),
+        groups: rows.groups.map((group) => ({ ...group, id: "" })),
+        lessons: rows.lessons.map((lesson) => ({
+          ...lesson,
+          id: "",
+          groupId: String(place.get(lesson.groupId)),
         })),
       };
     };
@@ -409,10 +414,8 @@ describe("C5 the comparison counts what matters — decision table testing", () 
   });
 
   it("rule: an absent monthlyOverrides and {} are no difference", () => {
-    const { monthlyOverrides: _rows, ...absent } = {
-      ...valid(),
-      monthlyOverrides: {},
-    };
+    const { name, price, currency, dates } = valid();
+    const absent: Group = { name, price, currency, dates };
 
     expect(
       documentDifference([absent], [{ ...valid(), monthlyOverrides: {} }]),
@@ -422,7 +425,7 @@ describe("C5 the comparison counts what matters — decision table testing", () 
 
 describe("C18 the old document holds planned and completed lessons only — equivalence partitioning", () => {
   const GROUP: GroupItem = {
-    id: "00000000-0000-4000-8000-000000000001",
+    id: "00000000-0000-4000-8000-a00000000001",
     name: "Statuses",
     priceMinor: 25000,
     currency: "UAH",
@@ -433,7 +436,7 @@ describe("C18 the old document holds planned and completed lessons only — equi
     months: {},
   };
   const lesson = (status: LessonStatus, day: string): LessonItem => ({
-    id: `00000000-0000-4000-8000-0000000001${day}`,
+    id: `00000000-0000-4000-8000-a000000001${day}`,
     groupId: GROUP.id,
     localDate: `2026-06-${day}`,
     startTime: null,

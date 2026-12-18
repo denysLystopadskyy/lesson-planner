@@ -61,8 +61,9 @@ vi.mock("../shared/planner/convert.ts", async (importOriginal) => {
       if (fault.kind === "lost date") rows.lessons.shift();
       if (fault.kind === "price off by one" && group) group.priceMinor += 1;
       if (fault.kind === "month without price" && group) {
-        const [month] = Object.keys(group.months);
-        if (month !== undefined) delete group.months[month];
+        group.months = Object.fromEntries(
+          Object.entries(group.months).slice(1),
+        );
       }
       return rows;
     },
@@ -476,12 +477,14 @@ describe("C14 every column reads the same through pg and through PGlite (DM-17) 
         Object.fromEntries(
           raw.fields.map(({ name, dataTypeID }) => {
             const text = row[name];
-            return [
-              name,
-              text === null || text === undefined
-                ? null
-                : pg.types.getTypeParser(dataTypeID, "text")(String(text)),
-            ];
+            if (text === null || text === undefined) return [name, null];
+            if (typeof text !== "string") {
+              throw new Error(`${key}.${name} did not come back as text`);
+            }
+            const parse = pg.types.getTypeParser(dataTypeID, "text") as (
+              value: string,
+            ) => unknown;
+            return [name, parse(text)];
           }),
         ),
       );
