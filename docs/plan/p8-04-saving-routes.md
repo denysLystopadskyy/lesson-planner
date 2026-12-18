@@ -275,55 +275,84 @@ Levels: CT is component testing (a pure module), CIT is component integration
 testing (the Hono app or the store with PGlite). All tests are functional and
 black-box unless the row says otherwise.
 
-| ID  | Test condition                                                 | Test level | Test type  | Technique                                | Coverage items | File                                                      |
-| --- | -------------------------------------------------------------- | ---------- | ---------- | ---------------------------------------- | -------------- | --------------------------------------------------------- |
-| C1  | A changes body with a bad form is refused, a good one accepted | CT         | functional | equivalence partitioning                 | TBD            | `api/planner-changes.test.ts`                             |
-| C2  | Every limit of a group value holds                             | CT         | functional | 3-value BVA and equivalence partitioning | TBD            | `api/planner-changes.test.ts`                             |
-| C3  | The rules of a lesson value hold                               | CT         | functional | decision table testing and 3-value BVA   | TBD            | `api/planner-changes.test.ts`                             |
-| C4  | What the database cannot hold is a `400`, never a `500`        | CT, CIT    | functional | error guessing                           | TBD            | `api/planner-changes.test.ts`, `api/planner-save.test.ts` |
-| C5  | No body ever answers `500`                                     | CIT        | functional | random testing                           | TBD            | `api/planner-save.test.ts`                                |
-| C6  | The size limits                                                | CIT        | functional | 2-value BVA                              | TBD            | `api/planner-save.test.ts`                                |
-| C7  | The four two-device cases × keep mine or use saved             | CIT        | functional | decision table testing                   | TBD            | `api/planner-save.test.ts`                                |
-| C8  | All or nothing                                                 | CIT        | functional | equivalence partitioning                 | TBD            | `api/planner-save.test.ts`                                |
-| C9  | The same change sent twice is saved once                       | CIT        | functional | equivalence partitioning                 | TBD            | `api/planner-save.test.ts`                                |
-| C10 | A rule of the database that refuses is a `409`, never a `500`  | CIT        | functional | error guessing                           | TBD            | `api/planner-save.test.ts`                                |
-| C11 | The writes go in an order the database accepts                 | CIT        | functional | scenario-based testing                   | TBD            | `api/planner-save.test.ts`                                |
-| C12 | Deleting a group deletes its lessons and month prices          | CIT        | functional | equivalence partitioning                 | TBD            | `api/planner-save.test.ts`                                |
-| C13 | Every update and deletion keeps the old row                    | CIT        | functional | equivalence partitioning                 | TBD            | `api/planner-history.test.ts`                             |
-| C14 | Versions and the revision move forward                         | CIT        | functional | state transition testing                 | TBD            | `api/planner-save.test.ts`                                |
-| C15 | History older than 90 days is removed on a save                | CIT        | functional | 3-value BVA                              | TBD            | `api/planner-history.test.ts`                             |
-| C16 | The deployed entry answers `404` for the new routes            | CIT        | functional | equivalence partitioning                 | TBD            | `api/deployed-entry.test.ts`                              |
-| C17 | Every new query is scoped to the caller                        | static     | white-box  | checklist-based testing                  | TBD            | `api/documents-scope.test.ts`                             |
-| C18 | User B can never read or change user A's rows                  | CIT        | functional | equivalence partitioning                 | TBD            | `api/planner-save.test.ts`                                |
-| C19 | `PUT` replaces everything, or nothing with an old revision     | CIT        | functional | state transition testing                 | TBD            | `api/planner-save.test.ts`                                |
-| C20 | `DELETE` removes everything, and `open` then starts empty      | CIT        | functional | state transition testing                 | TBD            | `api/planner-save.test.ts`                                |
-| C21 | The state of the planner and the caller decide the answer      | CIT        | functional | state transition testing                 | TBD            | `api/planner-save.test.ts`                                |
-| C22 | Every route takes the planner row lock first                   | CIT        | white-box  | checklist-based testing                  | TBD            | `api/planner-save.test.ts`                                |
-| C23 | The runbook restores one row                                   | CIT        | functional | state transition testing                 | TBD            | `api/planner-history.test.ts`                             |
-| C24 | The runbook restores everything at a moment                    | CIT        | functional | state transition testing                 | TBD            | `api/planner-history.test.ts`                             |
-| C25 | A move points to one lesson of the same group (DEF-046)        | CIT        | functional | equivalence partitioning                 | TBD            | `api/planner-save.test.ts`                                |
-| C26 | The documents API and `open` answer as before                  | CIT        | functional | regression testing                       | existing files | existing files                                            |
+| ID  | Test condition                                                 | Test level | Test type  | Technique                                | Coverage items                                                                                                                                                                                                                                                                         | File                                                      |
+| --- | -------------------------------------------------------------- | ---------- | ---------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| C1  | A changes body with a bad form is refused, a good one accepted | CT         | functional | equivalence partitioning                 | 39: 7 valid forms (6 kinds and an empty list), 23 invalid forms, more than 500 changes, the change named by its place; `isTimeZone` 7                                                                                                                                                  | `api/planner-changes.test.ts`                             |
+| C2  | Every limit of a group value holds                             | CT         | functional | 3-value BVA and equivalence partitioning | 50: price 8, participants 7, usual minutes 6, position 4, currency 4, name 4, usual times 7, months 6, id 1; a field too many, a field missing                                                                                                                                         | `api/planner-changes.test.ts`                             |
+| C3  | The rules of a lesson value hold                               | CT         | functional | decision table testing and 3-value BVA   | 46: 17 rules of the decision table status × still paid × closed and earned × moved to; 29 limits (minutes, start time, date, month, status, time zone, ids, earned)                                                                                                                    | `api/planner-changes.test.ts`                             |
+| C4  | What the database cannot hold is a `400`, never a `500`        | CT, CIT    | functional | error guessing                           | 20: 12 in the checks (U+0000, lone surrogates, Infinity, NaN, year 0000, closed time forms, an emoji kept, the template) and 8 through the route (not JSON, U+0000, a lone surrogate, position 2³¹, 0000-01-01, a day twice, a lesson in a deleted group, a lesson that changes group) | `api/planner-changes.test.ts`, `api/planner-save.test.ts` |
+| C5  | No body ever answers `500`                                     | CIT        | functional | random testing                           | 1 property, 150 bodies (seed 84): random JSON, random lists, and a valid change with one field replaced; random testing has no coverage criterion                                                                                                                                      | `api/planner-save.test.ts`                                |
+| C6  | The size limits                                                | CIT        | functional | 2-value BVA                              | 6: 500 and 501 changes; 262,144 and 262,145 bytes; 2,097,152 and 2,097,153 bytes                                                                                                                                                                                                       | `api/planner-save.test.ts`                                |
+| C7  | The four two-device cases × keep mine or use saved             | CIT        | functional | decision table testing                   | 11: the 8 rules (15 tests: each case also checks its `409`), plus `group-deleted` before `deleted`, a deletion that meets a newer item, and the time zone and settings                                                                                                                 | `api/planner-save.test.ts`                                |
+| C8  | All or nothing                                                 | CIT        | functional | equivalence partitioning                 | 2: a conflict among valid changes; a refusal inside the transaction (a new settings value out of limits)                                                                                                                                                                               | `api/planner-save.test.ts`                                |
+| C9  | The same change sent twice is saved once                       | CIT        | functional | equivalence partitioning                 | 9: a new group, a changed lesson, a deleted lesson, the settings and template, the time zone; `sameValue` 4                                                                                                                                                                            | `api/planner-save.test.ts`                                |
+| C10 | A rule of the database that refuses is a `409`, never a `500`  | CIT        | functional | error guessing                           | 1: two moves into each other's days in one request; `409` names `lessons_one_active_per_day`                                                                                                                                                                                           | `api/planner-save.test.ts`                                |
+| C11 | The writes go in an order the database accepts                 | CIT        | functional | scenario-based testing                   | 6: a move, the undo of a move, a move moved again, a day freed by a cancel, by a deletion and by a move                                                                                                                                                                                | `api/planner-save.test.ts`                                |
+| C12 | Deleting a group deletes its lessons and month prices          | CIT        | functional | equivalence partitioning                 | 1: a group with two month prices and three lessons, one moved to another                                                                                                                                                                                                               | `api/planner-save.test.ts`                                |
+| C13 | Every update and deletion keeps the old row                    | CIT        | functional | equivalence partitioning                 | 6: a creation writes none; a group update (with months); a lesson update and deletion; a group deletion with its lessons; the time zone, and a save without it; the settings in `document_versions`                                                                                    | `api/planner-history.test.ts`                             |
+| C14 | Versions and the revision move forward                         | CIT        | functional | state transition testing                 | 4: an update gets a later version and the revision rises by one; nothing written, no rise; a clock ahead still moves forward; the time zone's version stays                                                                                                                            | `api/planner-save.test.ts`                                |
+| C15 | History older than 90 days is removed on a save                | CIT        | functional | 3-value BVA                              | 6: 89 days, exactly 90 days (kept); 90 days and 1 ms, 91 days (removed); another user's old row kept; a save that writes nothing removes nothing                                                                                                                                       | `api/planner-history.test.ts`                             |
+| C16 | The deployed entry answers `404` for the new routes            | CIT        | functional | equivalence partitioning                 | 6: three routes, each with and without a token header. Characterization test (`Test:` commits `9a4fe2d`, `11d629a`); its seeded fault is a build with `planner: true`                                                                                                                  | `api/deployed-entry.test.ts`                              |
+| C17 | Every new query is scoped to the caller                        | static     | white-box  | checklist-based testing                  | 46 `sql` templates (the pinned count was 22): 24 new, each scoped                                                                                                                                                                                                                      | `api/documents-scope.test.ts`                             |
+| C18 | User B can never read or change user A's rows                  | CIT        | functional | equivalence partitioning                 | 6: B changes A's group, deletes A's lesson, adds a lesson to A's group, moves to A's lesson, creates a group with A's id, replaces and deletes its own planner; each checks A's planner and B's answer                                                                                 | `api/planner-save.test.ts`                                |
+| C19 | `PUT` replaces everything, or nothing with an old revision     | CIT        | functional | state transition testing                 | 22: 5 through the route (the right revision, Clear All, an old revision, a body that contradicts itself, settings out of limits) and 17 in `parseReplace`                                                                                                                              | `api/planner-save.test.ts`                                |
+| C20 | `DELETE` removes everything, and `open` then starts empty      | CIT        | functional | state transition testing                 | 2: a moved account with history and documents; nothing to delete                                                                                                                                                                                                                       | `api/planner-save.test.ts`                                |
+| C21 | The state of the planner and the caller decide the answer      | CIT        | functional | state transition testing                 | 10: no token and not on the allowlist (3 routes each), no planner (changes, `PUT`), `moved_at` empty, locked                                                                                                                                                                           | `api/planner-save.test.ts`                                |
+| C22 | Every route takes the planner row lock first                   | CIT        | white-box  | checklist-based testing                  | 3: changes, `PUT`, `DELETE`. Seeded fault 17. The lock itself is proven on Postgres 18.7 (Results)                                                                                                                                                                                     | `api/planner-save.test.ts`                                |
+| C23 | The runbook restores one row                                   | CIT        | functional | state transition testing                 | 4: an updated lesson, a deleted lesson, a group with its month prices, a history id of another user                                                                                                                                                                                    | `api/planner-history.test.ts`                             |
+| C24 | The runbook restores everything at a moment                    | CIT        | functional | state transition testing                 | 4: the file's two parts and placeholders; updated, deleted and created rows and the time zone (with rows made and changed after the moment); a moment before the first save; moved lessons with their links                                                                            | `api/planner-history.test.ts`                             |
+| C25 | A move points to one lesson of the same group (DEF-046)        | CIT        | functional | equivalence partitioning                 | 3 through the route (another group, two moves in one request, a target already used) and 2 in `parseReplace`                                                                                                                                                                           | `api/planner-save.test.ts`                                |
+| C26 | The documents API and `open` answer as before                  | CIT        | functional | regression testing                       | existing files                                                                                                                                                                                                                                                                         | existing files                                            |
 
-_The coverage items are counted when the tests are written._
+Coverage items in total: 39 + 50 + 46 + 20 + 1 + 6 + 11 + 2 + 9 + 1 + 6 + 1 +
+6 + 4 + 6 + 6 + 46 + 6 + 22 + 2 + 10 + 3 + 4 + 4 + 5 = 316. C26 is the
+regression suites. Three conditions grew while writing the tests: C1 took the
+time zone check, C9 the normal form `sameValue`, and C19 the checks of
+`parseReplace`. Fault seeding after Green added two tests (C14, a clock ahead;
+C24, rows made and changed after the moment).
 
 ## Tasks
 
-- [ ] Commit this page and the hub row first.
-- [ ] `Test:` C16 on the built entry, with its seeded fault.
-- [ ] Red: stubs for `shared/planner/changes.ts`, `server/planner/save.ts` and
-      the routes; the tests C1 to C25.
-- [ ] Green: the checks, the store, the routes, the runbook,
-      `npm run build:api`.
-- [ ] The full local checks (not the end-to-end suite).
-- [ ] Fault seeding.
-- [ ] The records: `backend.md`, `data-modeling.md`, `storage-data-contract.md`,
-      the DEF registry, the hub.
+- [x] Commit this page and the hub row first (`0cf9643`).
+- [x] `Test:` C16 on the built entry (`9a4fe2d`, typed in `11d629a`).
+- [x] Red: stubs for `shared/planner/changes.ts`, `server/planner/save.ts` and
+      the runbook; the tests C1 to C15 and C17 to C25 (`e49475c`).
+- [x] Green: the checks, the store, the routes, the runbook,
+      `npm run build:api` (`bd684e0`).
+- [x] The full local checks (not the end-to-end suite).
+- [x] Fault seeding: 24 faults, 24 caught after two added tests (`ac4670d`).
+- [x] The row lock on Postgres 18.7 in local Docker (owner's yes).
+- [x] The records: `backend.md`, `data-modeling.md`,
+      `storage-data-contract.md`, `CLAUDE.md`, the DEF registry (DEF-046,
+      DEF-049), the hub (`5b04c41`).
 - [ ] Final review on the strongest model.
 - [ ] Open the pull request with `Closes #122`.
 
 ## TDD log
 
-_Filled in as the commits are made._
+C16 is a characterization test (testing.md §1.5): it passes before the code,
+so it is in the `Test:` commits `9a4fe2d` and `11d629a` and has no Red row. Its
+seeded fault is row 18 of the fault seeding table.
+
+| Step  | Commit    | Command                                      | Result                                               |
+| ----- | --------- | -------------------------------------------- | ---------------------------------------------------- |
+| Red   | `e49475c` | `npx vitest run api/planner-changes.test.ts` | fails with: `Error: not implemented`                 |
+| Red   | `e49475c` | `npx vitest run api/planner-save.test.ts`    | fails with: `AssertionError: expected 404 to be 200` |
+| Red   | `e49475c` | `npx vitest run api/planner-history.test.ts` | fails with: `Error: not implemented`                 |
+| Red   | `e49475c` | `npx vitest run api/documents-scope.test.ts` | fails with: `to have a length of 46 but got 22`      |
+| Green | `bd684e0` | `npm run test:unit`                          | passes: 42 files, 1357 tests                         |
+
+- At the Red commit the route tests answer `404`, because the routes are not
+  mounted; the pure checks and the store throw `not implemented`; the runbook
+  is an empty file with its two markers.
+- The Green commit also reformats `api/planner-save.test.ts` (Prettier only;
+  no test changes). The scope count was planned as 46 before the code and is
+  46 after it.
+- The `Test:` commit `ac4670d` adds two tests after Green, found by fault
+  seeding (rows 20, 21 and 24). They pass on the Green code; the seeded faults
+  fail them.
+- `api/documents-unstorable-text.test.ts` pins DEF-049 with `it.skip`. With
+  the flag removed it fails with `expected 500 to be 400`.
 
 ## Acceptance criteria
 
@@ -362,11 +391,59 @@ _Filled in as the commits are made._
 
 ## Fault seeding
 
-_Filled in after Green._
+Each defect was put into the code by a script, the named files ran, and the
+code was restored (2026-12-18, at `bd684e0`; rows 5, 20, 21 and 24 again at
+`ac4670d`; row 18 with a rebuilt entry).
+
+| #   | Defect put in on purpose                                           | Result                                                                                                                  |
+| --- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| 1   | No version check: an old base is written over a newer item         | caught: 6 of 74 fail in `planner-save` (C7)                                                                             |
+| 2   | No "already saved": a repeated change is a conflict                | caught: 6 fail (C9)                                                                                                     |
+| 3   | Conflicts do not stop the writes                                   | caught: 18 fail (C7, C8, C10, C18)                                                                                      |
+| 4   | The revision rises when nothing is written                         | caught: 6 fail (C9, C14)                                                                                                |
+| 5   | No history row for a lesson update                                 | caught at `ac4670d`: 8 of 16 fail in `planner-history` (C13, C23, C24). The first script did not remove the call; fixed |
+| 6   | A group's history row without its month prices                     | caught: 4 fail (C13, C23, C24)                                                                                          |
+| 7   | The clean-up removes a version exactly 90 days old (`<=` for `<`)  | caught: 1 fails (C15)                                                                                                   |
+| 8   | The clean-up is not scoped to the user                             | caught: 1 fails in `planner-history` (C15) and 1 in `documents-scope` (C17)                                             |
+| 9   | Moved lessons written before the new lesson of the move            | caught: 13 fail (C11, C12, C18, C25)                                                                                    |
+| 10  | Every lesson deletion done early, also one that a lesson points to | caught: 2 fail (C11, the undo and the second move)                                                                      |
+| 11  | No `day-taken` check: the database refuses instead                 | caught: 1 fails (C7 R5)                                                                                                 |
+| 12  | No `group-deleted` check: the database refuses instead             | caught: 3 fail (C7 R7, C18)                                                                                             |
+| 13  | DEF-046 not checked                                                | caught: 4 fail (C18, C25)                                                                                               |
+| 14  | A lone surrogate accepted                                          | caught: 3 of 168 fail in `planner-changes` (C4) and 1 in `planner-save` (C4)                                            |
+| 15  | A position above 2,147,483,647 accepted                            | caught: 1 fails in each of `planner-changes` (C2) and `planner-save` (C4)                                               |
+| 16  | `DELETE` leaves the documents                                      | caught: 1 fails (C20)                                                                                                   |
+| 17  | No `for update` on the `planners` row                              | caught: 3 fail (C22). The same fault on Postgres 18.7 loses an update (Results)                                         |
+| 18  | The deployed entry built with `planner: true` (C16's fault)        | caught: 8 of 21 fail in `deployed-entry` (C16, and 8.3's two)                                                           |
+| 19  | A database refusal not turned into a `409`                         | caught: 1 fails (C10)                                                                                                   |
+| 20  | A version from the clock alone, not past the old one               | **not caught at `bd684e0`**: 74 of 74 pass. Caught at `ac4670d` by the new C14 test (a clock ahead): 1 fails            |
+| 21  | Runbook part B keeps lessons created after the moment              | **not caught at `bd684e0`**: 16 of 16 pass. Caught at `ac4670d` by the extended C24 test: 3 fail                        |
+| 22  | A lesson may move to another group                                 | caught: 1 fails (C4)                                                                                                    |
+| 23  | Runbook part A does not keep the row it replaces                   | caught: 4 fail (C23)                                                                                                    |
+| 24  | Runbook part B keeps groups created after the moment               | caught at `ac4670d`: 1 fails (C24)                                                                                      |
 
 ## Results
 
-_Filled in after Green._
+- **Local, at `5b04c41`:** `test:unit` 42 files passed and 1 skipped; 1358
+  tests passed and 1 skipped (DEF-049's pin). The three typechecks, `lint`,
+  `format:check` (tracked files) and `check:pii` exit 0. The end-to-end suite
+  is not run locally (port 4173 is shared with batch 7.6); CI runs it.
+- **The row lock on Postgres 18.7** (owner's yes in chat, 2026-12-18: "Yes,
+  local Docker"). A throwaway container of the official `postgres:18` image,
+  the real migrations, and `saveChanges` on two `pg` connections. Save A and
+  save B change one group with the same base; A waits 1.5 s after deciding and
+  before writing; B starts 300 ms after A.
+  - **With the lock:** B passes its first statement at 1535 ms, when A has
+    committed, and answers `409 newer`. The stored name is A's; one history
+    row.
+  - **Without `for update`** (fault 17): B passes its first statement at
+    334 ms and answers `200` at 343 ms; A answers `200` at 1538 ms and its
+    name is stored. B's change is lost without a conflict.
+  - The container and the image were deleted afterwards. The script is in the
+    planning session's notes folder (`batch-8-4-lock-proof.mjs`), for batch
+    8.6. The DEF-047 case (a document save during the move) is not part of it.
+- **No migration.** Production's schema is not changed by this batch.
+- **No Neon or Vercel write.**
 
 ## Merge order and dependencies
 
