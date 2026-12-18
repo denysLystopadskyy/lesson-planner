@@ -643,10 +643,12 @@ var LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\u
 var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var isWhole = (value, min, max) => typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
 var isStorableText = (value) => !value.includes("\0") && !LONE_SURROGATE.test(value);
-var holdsUnstorableText = (value) => {
+var MAX_DEPTH = 8;
+var holdsUnstorableText = (value, depth = 0) => {
+	if (depth > MAX_DEPTH) return true;
 	if (typeof value === "string") return !isStorableText(value);
-	if (Array.isArray(value)) return value.some(holdsUnstorableText);
-	if (isRecord(value)) return Object.entries(value).some(([key, item]) => !isStorableText(key) || holdsUnstorableText(item));
+	if (Array.isArray(value)) return value.some((item) => holdsUnstorableText(item, depth + 1));
+	if (isRecord(value)) return Object.entries(value).some(([key, item]) => !isStorableText(key) || holdsUnstorableText(item, depth + 1));
 	return false;
 };
 var isMoment = (value) => typeof value === "string" && MOMENT.test(value) && !value.startsWith("0000") && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString() === value;
@@ -696,7 +698,7 @@ var monthsProblem = (value) => {
 };
 var groupProblem = (value) => {
 	if (!isRecord(value)) return "a group must be an object";
-	if (holdsUnstorableText(value)) return "a group holds text the database cannot store";
+	if (holdsUnstorableText(value)) return "a group holds text the database cannot store, or is nested too deeply";
 	const fields = fieldProblem(value, GROUP_FIELDS);
 	if (fields !== null) return fields;
 	const { id, name, priceMinor, currency, participants } = value;
@@ -748,7 +750,7 @@ var lessonRuleProblem = (value) => {
 };
 var lessonProblem = (value) => {
 	if (!isRecord(value)) return "a lesson must be an object";
-	if (holdsUnstorableText(value)) return "a lesson holds text the database cannot store";
+	if (holdsUnstorableText(value)) return "a lesson holds text the database cannot store, or is nested too deeply";
 	const fields = fieldProblem(value, LESSON_FIELDS);
 	if (fields !== null) return fields;
 	const { id, groupId, localDate, startTime, movedTo, closedAt, earned } = value;
@@ -1141,6 +1143,13 @@ var DAY_MS = 864e5;
 var NOW = sql.raw("date_trunc('milliseconds', clock_timestamp())");
 var Refused = class extends Error {};
 var Closed = class extends Error {};
+var Changed = class extends Error {
+	conflict;
+	constructor(conflict) {
+		super("changed");
+		this.conflict = conflict;
+	}
+};
 var idsIn = (ids) => sql`(select value::uuid from jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))`;
 var lockPlanner = async (tx, userId) => {
 	const [state] = rowsOf(await tx.execute(sql`select revision, moved_at is not null as moved, locked, time_zone,
@@ -1284,6 +1293,14 @@ var deleteLessons = async (tx, userId, ids, groupIds) => {
             and (id in ${idsIn(ids)} or group_id in ${idsIn(groupIds)})
           returning id`)).length;
 };
+var neutralLessons = async (tx, userId, ids) => {
+	if (ids.length === 0) return;
+	await tx.execute(sql`update lessons
+        set status = 'cancelled', moved_to = null, still_paid = false,
+            closed_at = null, earned_price_minor = null,
+            earned_participants = null, earned_currency = null
+        where user_id = ${userId} and id in ${idsIn(ids)}`);
+};
 var deleteGroups = async (tx, userId, ids) => {
 	if (ids.length === 0) return;
 	await tx.execute(sql`delete from groups where user_id = ${userId} and id in ${idsIn(ids)}`);
@@ -1313,7 +1330,16 @@ var writeDocument = async (tx, userId, key, value, base) => {
 	const outcome = await saveDocumentIn(tx, userId, key, value, base);
 	if (outcome.saved) return outcome.updatedAt;
 	if ("refused" in outcome) throw new Refused(outcome.refused);
-	throw new Refused(`the ${key} changed while saving`);
+	const current = outcome.document;
+	throw new Changed({
+		kind: key,
+		id: key,
+		reason: "newer",
+		current: current === null ? null : {
+			value: current.body,
+			updatedAt: current.updatedAt
+		}
+	});
 };
 var ACTIVE = new Set(["planned", "completed"]);
 var isActive = (lesson) => ACTIVE.has(lesson.status);
@@ -1465,21 +1491,13 @@ var writeChanges = async (tx, userId, stored, writes) => {
 	await keepLessons(tx, userId, deletedLessons, deletedGroups, "delete");
 	const versions = new Map();
 	for (const [id, version] of await writeGroups(tx, userId, groups)) versions.set(`group/${id}`, version);
-	const pointedTo = new Set([...stored.lessons.values()].map((lesson) => lesson.value.movedTo));
-	const targets = new Set(lessons.map((lesson) => lesson.movedTo));
+	await neutralLessons(tx, userId, [...lessons.filter((l) => stored.lessons.has(l.id)).map((l) => l.id), ...deletedLessons.filter((id) => stored.lessons.has(id))]);
+	await deleteLessons(tx, userId, deletedLessons, []);
 	const lessonVersions = new Map();
-	const steps = [
-		() => writeLessons(tx, userId, lessons.filter((l) => l.status === "cancelled" || l.status === "postponed"), lessonVersions),
-		() => deleteLessons(tx, userId, deletedLessons.filter((id) => !pointedTo.has(id)), []),
-		() => writeLessons(tx, userId, lessons.filter((l) => isActive(l) && targets.has(l.id)), lessonVersions),
-		() => writeLessons(tx, userId, lessons.filter((l) => l.status === "moved"), lessonVersions),
-		() => writeLessons(tx, userId, lessons.filter((l) => isActive(l) && !targets.has(l.id)), lessonVersions),
-		() => deleteLessons(tx, userId, deletedLessons.filter((id) => pointedTo.has(id)), []),
-		() => deleteLessons(tx, userId, [], deletedGroups),
-		() => deleteMonths(tx, userId, deletedGroups),
-		() => deleteGroups(tx, userId, deletedGroups)
-	];
-	for (const step of steps) await step();
+	await writeLessons(tx, userId, lessons, lessonVersions);
+	await deleteLessons(tx, userId, [], deletedGroups);
+	await deleteMonths(tx, userId, deletedGroups);
+	await deleteGroups(tx, userId, deletedGroups);
 	for (const [id, version] of lessonVersions) versions.set(`lesson/${id}`, version);
 	for (const change of writes) {
 		if (!("value" in change)) continue;
@@ -1502,6 +1520,13 @@ var refusal = async (db, userId, error) => {
 		error: error.message
 	};
 	if (error instanceof Closed) return { status: 503 };
+	if (error instanceof Changed) return {
+		status: 409,
+		answer: {
+			revision: await revisionNow(db, userId),
+			conflicts: [error.conflict]
+		}
+	};
 	const rule = refusedRule(error);
 	if (rule === null) return null;
 	return {
@@ -1595,6 +1620,10 @@ var replacePlanner = async (db, userId, request, now) => {
 	}
 };
 var deletePlanner = (db, userId) => db.transaction(async (tx) => {
+	const made = rowsOf(await tx.execute(sql`insert into planners (user_id, time_zone, revision, locked, updated_at)
+            values (${userId}, 'UTC', 0, false, ${NOW})
+            on conflict (user_id) do nothing
+            returning user_id`)).length;
 	await lockPlanner(tx, userId);
 	const count = async (query) => rowsOf(await tx.execute(query)).length;
 	return {
@@ -1602,7 +1631,7 @@ var deletePlanner = (db, userId) => db.transaction(async (tx) => {
 		lessons: await count(sql`delete from lessons where user_id = ${userId} returning id`),
 		months: await count(sql`delete from group_months where user_id = ${userId} returning month`),
 		groups: await count(sql`delete from groups where user_id = ${userId} returning id`),
-		planners: await count(sql`delete from planners where user_id = ${userId} returning user_id`),
+		planners: await count(sql`delete from planners where user_id = ${userId} returning user_id`) - made,
 		versions: await count(sql`delete from document_versions where user_id = ${userId} returning id`),
 		documents: await count(sql`delete from documents where user_id = ${userId} returning key`)
 	};

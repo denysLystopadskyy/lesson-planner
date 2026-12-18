@@ -1,6 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
 
-import type { DocumentKey } from "../../shared/documents.ts";
 import {
   movesProblem,
   sameValue,
@@ -90,6 +89,12 @@ const NOW = sql.raw("date_trunc('milliseconds', clock_timestamp())");
 class Refused extends Error {}
 /** Thrown inside a transaction: the planner is locked, a `503`. */
 class Closed extends Error {}
+/** Thrown inside a transaction: a document changed under it, a `409`. */
+class Changed extends Error {
+  constructor(readonly conflict: Conflict) {
+    super("changed");
+  }
+}
 
 /** The ids of a JSON list, as a set Postgres can compare with. */
 const idsIn = (ids: readonly string[]): SQL =>
@@ -365,6 +370,25 @@ const deleteLessons = async (
   ).length;
 };
 
+/**
+ * Makes stored lessons neutral: cancelled, with no link and nothing closed.
+ * Each row stays valid for every `check`, and leaves the partial unique index.
+ */
+const neutralLessons = async (
+  tx: DbExecutor,
+  userId: string,
+  ids: readonly string[],
+): Promise<void> => {
+  if (ids.length === 0) return;
+  await tx.execute(
+    sql`update lessons
+        set status = 'cancelled', moved_to = null, still_paid = false,
+            closed_at = null, earned_price_minor = null,
+            earned_participants = null, earned_currency = null
+        where user_id = ${userId} and id in ${idsIn(ids)}`,
+  );
+};
+
 const deleteGroups = async (
   tx: DbExecutor,
   userId: string,
@@ -425,16 +449,26 @@ const finishSave = async (
 const writeDocument = async (
   tx: DbExecutor,
   userId: string,
-  key: DocumentKey,
+  key: "settings" | "template",
   value: unknown,
   base: string | null,
 ): Promise<string> => {
   const outcome = await saveDocumentIn(tx, userId, key, value, base);
   if (outcome.saved) return outcome.updatedAt;
   if ("refused" in outcome) throw new Refused(outcome.refused);
-  // Under the planner lock with the document row locked, the base was just
-  // read, so this cannot happen; refuse rather than write over a change.
-  throw new Refused(`the ${key} changed while saving`);
+  // The document row is locked once it exists. A first save of the document
+  // through the old documents route can still create it in between (until
+  // batch 8.6 retires that route): a conflict, as if it were a moment earlier.
+  const current = outcome.document;
+  throw new Changed({
+    kind: key,
+    id: key,
+    reason: "newer",
+    current:
+      current === null
+        ? null
+        : { value: current.body, updatedAt: current.updatedAt },
+  });
 };
 
 // --- Deciding the changes ---------------------------------------------------
@@ -669,9 +703,9 @@ const decide = (stored: Stored, changes: readonly Change[]): Decision[] => {
  * Writes the decided changes in an order the database accepts (the batch
  * page, "The order of the writes"). The partial unique index "one active
  * lesson per group and day" is checked for each row, and `moved_to` after
- * each statement, so a day is freed before it is taken and a move's target
- * exists before the move points to it. Returns each new version by
- * `kind/id`.
+ * each statement. So the stored lessons that change first become neutral,
+ * and then all sent lessons are written in one statement. Returns each new
+ * version by `kind/id`.
  */
 const writeChanges = async (
   tx: DbExecutor,
@@ -714,74 +748,31 @@ const writeChanges = async (
     versions.set(`group/${id}`, version);
   }
 
-  const pointedTo = new Set(
-    [...stored.lessons.values()].map((lesson) => lesson.value.movedTo),
-  );
-  const targets = new Set(lessons.map((lesson) => lesson.movedTo));
+  // 2. Every stored lesson that this request changes or deletes becomes a
+  //    neutral row: cancelled, with no link and nothing closed. That frees
+  //    its day and its link before anything takes them. The version is not
+  //    touched; the old row is already in the history.
+  await neutralLessons(tx, userId, [
+    ...lessons.filter((l) => stored.lessons.has(l.id)).map((l) => l.id),
+    ...deletedLessons.filter((id) => stored.lessons.has(id)),
+  ]);
+  // 3. The deleted lessons, in one statement.
+  await deleteLessons(tx, userId, deletedLessons, []);
+  // 4. Every sent lesson, in one statement. No row can meet the unique index
+  //    on the way, because the final state was checked and every other
+  //    lesson of the request is neutral; `moved_to` is checked at the end of
+  //    the statement.
   const lessonVersions = new Map<string, string>();
-  const steps: (() => Promise<unknown>)[] = [
-    // 2. Lessons that become cancelled or postponed free their day.
-    () =>
-      writeLessons(
-        tx,
-        userId,
-        lessons.filter(
-          (l) => l.status === "cancelled" || l.status === "postponed",
-        ),
-        lessonVersions,
-      ),
-    // 3. Deletions of lessons that no stored lesson points to.
-    () =>
-      deleteLessons(
-        tx,
-        userId,
-        deletedLessons.filter((id) => !pointedTo.has(id)),
-        [],
-      ),
-    // 4. The new lesson of a move, before the move points to it.
-    () =>
-      writeLessons(
-        tx,
-        userId,
-        lessons.filter((l) => isActive(l) && targets.has(l.id)),
-        lessonVersions,
-      ),
-    // 5. Lessons that become moved free their old day.
-    () =>
-      writeLessons(
-        tx,
-        userId,
-        lessons.filter((l) => l.status === "moved"),
-        lessonVersions,
-      ),
-    // 6. The other active lessons.
-    () =>
-      writeLessons(
-        tx,
-        userId,
-        lessons.filter((l) => isActive(l) && !targets.has(l.id)),
-        lessonVersions,
-      ),
-    // 7. Deletions of lessons that a stored lesson pointed to; the undo of a
-    //    move cleared that link in step 5 or 6.
-    () =>
-      deleteLessons(
-        tx,
-        userId,
-        deletedLessons.filter((id) => pointedTo.has(id)),
-        [],
-      ),
-    // 8. Deleted groups: their lessons, their month prices, then the group.
-    () => deleteLessons(tx, userId, [], deletedGroups),
-    () => deleteMonths(tx, userId, deletedGroups),
-    () => deleteGroups(tx, userId, deletedGroups),
-  ];
-  for (const step of steps) await step();
+  await writeLessons(tx, userId, lessons, lessonVersions);
+  // 5. Deleted groups: their lessons, their month prices, then the group.
+  await deleteLessons(tx, userId, [], deletedGroups);
+  await deleteMonths(tx, userId, deletedGroups);
+  await deleteGroups(tx, userId, deletedGroups);
   for (const [id, version] of lessonVersions) {
     versions.set(`lesson/${id}`, version);
   }
 
-  // 9. The settings, the template and the time zone.
+  // 6. The settings, the template and the time zone.
   for (const change of writes) {
     if (!("value" in change)) continue;
     if (change.kind === "settings" || change.kind === "template") {
@@ -820,6 +811,15 @@ const refusal = async (
 > => {
   if (error instanceof Refused) return { status: 400, error: error.message };
   if (error instanceof Closed) return { status: 503 };
+  if (error instanceof Changed) {
+    return {
+      status: 409,
+      answer: {
+        revision: await revisionNow(db, userId),
+        conflicts: [error.conflict],
+      },
+    };
+  }
   // A rule of the database (SQLSTATE class 23) is a `409`, never a `500`:
   // the app repeats a `500` without end. The transaction wrote nothing.
   const rule = refusedRule(error);
@@ -962,10 +962,22 @@ export const replacePlanner = async (
  * `DELETE /api/planner`: every row of the user in all seven tables, the
  * history and the documents included. Without the `data` document and
  * `moved_at`, the next `open` would move the old document again, so the
- * documents go too. It works when the planner is locked.
+ * documents go too. It works when the planner is locked. It takes the
+ * planner row lock first, making the row if there is none, and counts only
+ * the rows that were there before.
  */
 export const deletePlanner = (db: Db, userId: string): Promise<DeletedCounts> =>
   db.transaction(async (tx) => {
+    // A row to lock, also for an account that never opened: a first `open`
+    // that starts now waits at its own insert, then finds no documents.
+    const made = rowsOf(
+      await tx.execute(
+        sql`insert into planners (user_id, time_zone, revision, locked, updated_at)
+            values (${userId}, 'UTC', 0, false, ${NOW})
+            on conflict (user_id) do nothing
+            returning user_id`,
+      ),
+    ).length;
     await lockPlanner(tx, userId);
     const count = async (query: SQL): Promise<number> =>
       rowsOf(await tx.execute(query)).length;
@@ -982,9 +994,10 @@ export const deletePlanner = (db: Db, userId: string): Promise<DeletedCounts> =>
       groups: await count(
         sql`delete from groups where user_id = ${userId} returning id`,
       ),
-      planners: await count(
-        sql`delete from planners where user_id = ${userId} returning user_id`,
-      ),
+      planners:
+        (await count(
+          sql`delete from planners where user_id = ${userId} returning user_id`,
+        )) - made,
       versions: await count(
         sql`delete from document_versions where user_id = ${userId} returning id`,
       ),

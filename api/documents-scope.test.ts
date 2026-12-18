@@ -145,10 +145,10 @@ describe("documents and planner queries are scoped to the caller — checklist-b
     expect(SERVER_FILES.length).toBeGreaterThan(0);
   });
 
-  it("finds every query on the seven tables (46 of them: the checklist's coverage items)", () => {
+  it("finds every query on the seven tables (48 of them: the checklist's coverage items)", () => {
     // 9 on the documents (batch 6.1 to 8.2), 13 of the planner (batch 8.3)
-    // and 24 of saving the planner (batch 8.4).
-    expect(onDocuments).toHaveLength(46);
+    // and 26 of saving the planner (batch 8.4).
+    expect(onDocuments).toHaveLength(48);
   });
 
   describe("checklist: one coverage item per query", () => {

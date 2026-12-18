@@ -15,9 +15,11 @@
 --   {{HISTORY_ID}} row_history.id of the version to put back
 --   {{AT}}         a moment, such as 2027-01-12T18:00:00Z
 --
--- Both parts first keep every row they replace in row_history, so a restore
--- can itself be undone. Both move updated_at forward and raise the revision,
--- so an open tab meets a conflict or loads the planner again.
+-- Both parts first lock the planner row, as every saving route does, so no
+-- save commits in between. They keep every row they replace in row_history,
+-- and a row they insert gets a new created_at (as after a PUT), so a restore
+-- can itself be undone with PART B. Both move updated_at forward and raise
+-- the revision, so an open tab meets a conflict or loads the planner again.
 --
 -- What they do not do:
 --   - the settings and the template live in documents; restore them with
@@ -26,13 +28,20 @@
 --     group is gone, makes PART A fail and change nothing: read the error,
 --     restore the group first or move the other lesson;
 --   - row_history keeps 90 days (a save removes older versions), so PART B
---     reaches back 90 days at most.
+--     refuses a moment older than that, and a moment with no offset;
+--   - PART A does not check the moves of the lesson it puts back (DEF-046):
+--     after it, check that no two lessons move to one lesson, and that a
+--     moved lesson points to a lesson of its own group.
 -- A history id of another user matches no row: every statement of PART A
 -- changes nothing ("INSERT 0 0", "UPDATE 0").
 
 -- PART A — one row
 
 begin;
+
+-- A0. The planner row lock, as every saving route takes it first: no save
+-- commits between keeping a row (A1) and replacing it.
+select 1 from planners where user_id = '{{SUB}}' for update;
 
 -- A1. Keep the row as it is now.
 insert into row_history (user_id, table_name, row_id, body, change, changed_at)
@@ -65,7 +74,8 @@ where h.id = {{HISTORY_ID}} and h.user_id = '{{SUB}}';
 insert into groups (user_id, id, name, price_minor, currency, participants,
   usual_times, usual_minutes, position, created_at, updated_at)
 select r.user_id, r.id, r.name, r.price_minor, r.currency, r.participants,
-  r.usual_times, r.usual_minutes, r.position, r.created_at,
+  r.usual_times, r.usual_minutes, r.position,
+  date_trunc('milliseconds', clock_timestamp()),
   date_trunc('milliseconds', clock_timestamp())
 from row_history h, jsonb_populate_record(null::groups, h.body) r
 where h.id = {{HISTORY_ID}} and h.user_id = '{{SUB}}' and h.table_name = 'groups'
@@ -95,7 +105,8 @@ insert into lessons (user_id, id, group_id, local_date, start_time, minutes,
 select r.user_id, r.id, r.group_id, r.local_date, r.start_time, r.minutes,
   r.time_zone, r.status, r.moved_to, r.charged_month, r.still_paid,
   r.closed_at, r.earned_price_minor, r.earned_participants, r.earned_currency,
-  r.created_at, date_trunc('milliseconds', clock_timestamp())
+  date_trunc('milliseconds', clock_timestamp()),
+  date_trunc('milliseconds', clock_timestamp())
 from row_history h, jsonb_populate_record(null::lessons, h.body) r
 where h.id = {{HISTORY_ID}} and h.user_id = '{{SUB}}' and h.table_name = 'lessons'
 on conflict (user_id, id) do update set
@@ -133,6 +144,21 @@ commit;
 -- PART B — everything at a moment
 
 begin;
+
+-- B0. The planner row lock (see A0), and the moment checked: it must name
+-- its offset, and the history reaches back 90 days only.
+select 1 from planners where user_id = '{{SUB}}' for update;
+
+do $$
+begin
+  if '{{AT}}' !~ '(Z|[+-][0-9]{2}(:?[0-9]{2})?)$' then
+    raise exception 'AT must end with Z or an offset, such as 2027-01-12T18:00:00Z';
+  end if;
+  if '{{AT}}'::timestamptz < now() - interval '90 days' then
+    raise exception 'AT is older than 90 days: the history does not reach it';
+  end if;
+end
+$$;
 
 -- B1. The rows as they were at the moment: for a row changed after it, the
 -- body of its first change after it; otherwise the row as it is now. A row
@@ -215,7 +241,8 @@ delete from groups where user_id = '{{SUB}}';
 insert into groups (user_id, id, name, price_minor, currency, participants,
   usual_times, usual_minutes, position, created_at, updated_at)
 select r.user_id, r.id, r.name, r.price_minor, r.currency, r.participants,
-  r.usual_times, r.usual_minutes, r.position, r.created_at,
+  r.usual_times, r.usual_minutes, r.position,
+  date_trunc('milliseconds', clock_timestamp()),
   date_trunc('milliseconds', clock_timestamp())
 from restore_groups t, jsonb_populate_record(null::groups, t.body) r
 where r.user_id = '{{SUB}}';
@@ -232,7 +259,8 @@ insert into lessons (user_id, id, group_id, local_date, start_time, minutes,
 select r.user_id, r.id, r.group_id, r.local_date, r.start_time, r.minutes,
   r.time_zone, r.status, r.moved_to, r.charged_month, r.still_paid,
   r.closed_at, r.earned_price_minor, r.earned_participants, r.earned_currency,
-  r.created_at, date_trunc('milliseconds', clock_timestamp())
+  date_trunc('milliseconds', clock_timestamp()),
+  date_trunc('milliseconds', clock_timestamp())
 from restore_lessons t, jsonb_populate_record(null::lessons, t.body) r
 where r.user_id = '{{SUB}}';
 

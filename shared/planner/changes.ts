@@ -100,13 +100,27 @@ const isWhole = (value: unknown, min: number, max: number): boolean =>
 const isStorableText = (value: string): boolean =>
   !value.includes("\u0000") && !LONE_SURROGATE.test(value);
 
-/** Does any string or key in this value hold text Postgres cannot store? */
-const holdsUnstorableText = (value: unknown): boolean => {
+/**
+ * The deepest value a check reads. The deepest valid value is a lesson's
+ * `earned`, two levels down; a deeper one would overflow the stack of a
+ * recursive check (a `500`), so it is refused.
+ */
+const MAX_DEPTH = 8;
+
+/**
+ * Does any string or key in this value hold text Postgres cannot store, or
+ * is the value nested deeper than `MAX_DEPTH`?
+ */
+const holdsUnstorableText = (value: unknown, depth = 0): boolean => {
+  if (depth > MAX_DEPTH) return true;
   if (typeof value === "string") return !isStorableText(value);
-  if (Array.isArray(value)) return value.some(holdsUnstorableText);
+  if (Array.isArray(value)) {
+    return value.some((item) => holdsUnstorableText(item, depth + 1));
+  }
   if (isRecord(value)) {
     return Object.entries(value).some(
-      ([key, item]) => !isStorableText(key) || holdsUnstorableText(item),
+      ([key, item]) =>
+        !isStorableText(key) || holdsUnstorableText(item, depth + 1),
     );
   }
   return false;
@@ -182,7 +196,7 @@ const monthsProblem = (value: unknown): string | null => {
 export const groupProblem = (value: unknown): string | null => {
   if (!isRecord(value)) return "a group must be an object";
   if (holdsUnstorableText(value)) {
-    return "a group holds text the database cannot store";
+    return "a group holds text the database cannot store, or is nested too deeply";
   }
   const fields = fieldProblem(value, GROUP_FIELDS);
   if (fields !== null) return fields;
@@ -277,7 +291,7 @@ const lessonRuleProblem = (value: Record<string, unknown>): string | null => {
 export const lessonProblem = (value: unknown): string | null => {
   if (!isRecord(value)) return "a lesson must be an object";
   if (holdsUnstorableText(value)) {
-    return "a lesson holds text the database cannot store";
+    return "a lesson holds text the database cannot store, or is nested too deeply";
   }
   const fields = fieldProblem(value, LESSON_FIELDS);
   if (fields !== null) return fields;
