@@ -113,8 +113,15 @@ const templates = (source: string): Template[] => {
 
 const TABLE =
   "(?:documents|document_versions|planners|groups|group_months|lessons|row_history)";
-/** A table that is read, joined, changed or deleted from. */
-const READS = new RegExp(`\\b(?:from|join|update)\\s+${TABLE}\\b`, "gi");
+/**
+ * A table that is read, joined, changed or deleted from: after `from`, `join`,
+ * `update` or `using`, or as the next table of a comma join
+ * (`from lessons l, groups g`). Each counts as its own read.
+ */
+const READS = new RegExp(
+  `(?:\\b(?:from|join|update|using)|,)\\s+${TABLE}\\b`,
+  "gi",
+);
 const INSERTS = new RegExp(`\\binto\\s+${TABLE}\\b`, "gi");
 const ANY_TABLE = new RegExp(`\\b${TABLE}\\b`, "i");
 /** The caller's id, the only value allowed beside `user_id`. */
@@ -182,9 +189,12 @@ describe("documents and planner queries are scoped to the caller — checklist-b
     });
 
     it("never builds a query from raw text that names the tables", () => {
-      const raw = [...SOURCE.matchAll(/sql\.raw\(\s*`([^`]*)`/g)].map(
-        (match) => match[1] ?? "",
+      // A template literal or a quoted string: `sql.raw("…")` is the same.
+      const raw = [...SOURCE.matchAll(/sql\.raw\(\s*(["'`])([\s\S]*?)\1/g)].map(
+        (match) => match[2] ?? "",
       );
+
+      expect(raw.length).toBeGreaterThan(0);
 
       for (const text of raw) expect(ANY_TABLE.test(text)).toBe(false);
     });
