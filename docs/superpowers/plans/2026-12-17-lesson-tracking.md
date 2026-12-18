@@ -22,7 +22,7 @@
 - Red commit first, then green, with both SHAs and the failure message in the TDD log (`testing.md` §1.5).
 - The name of the test technique stands in the `describe` title of every coverage group.
 - TypeScript strict, no `any`. Class names are joined with `cx()`. File names are kebab-case, components PascalCase.
-- The deployed server entry imports published npm packages only, until 7.4 changes that.
+- The deployed server entry imports published npm packages only. Since 7.4 it is built from `server/` and `shared/`, which may import each other by relative paths ([backend.md](../../../.claude/context/backend.md), "Decided on 2026-12-18").
 - A database migration only adds. It reaches Neon production before the batch that needs it merges, and only with the owner's yes.
 - Weeks start on Monday. Prices are 0 to 1,000,000 with at most two decimals. Participants are 1 to 500. Lesson length is 5 to 1440 minutes, 60 at first.
 - A late cancellation is less than 24 hours before the start. Exactly 24 hours is not late.
@@ -210,6 +210,7 @@ Each issue has the problem and the "done when". This section adds only what the 
 - **Files:** a new `server/` folder for the source, `shared/` for code that the app also uses, `api/[...all].ts` as the built entry, `scripts/serve.mjs`, `vercel.json` or the build command, `api/deployed-entry.test.ts`.
 - **Proof:** a preview deployment answers `/api/health` and `/api/documents`. Nothing local can show that.
 - **Records:** `backend.md` ("`shared/` is not created" of 2026-11-15 ends here, or is confirmed).
+- **Decided (2026-12-18, the [7.4 page](../../plan/p7-04-server-in-several-files.md)):** `shared/` exists, so the names above live in `shared/planner/`. Server routes go in `server/<subject>/`.
 
 ### 7.5 — The signed-out planner goes (#104)
 

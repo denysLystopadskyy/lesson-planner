@@ -6,8 +6,78 @@ from [CLAUDE.md](../../CLAUDE.md). Background: the
 (2026-09-09). The batches that create each part are named. `api/` and
 `scripts/serve.mjs` arrived with batch
 [4.2](../../docs/plan/p4-02-api-skeleton-local-server.md), and `db/` with batch
-[5.1a](../../docs/plan/p5-01a-database-plumbing.md). `shared/` does not exist
-yet.
+[5.1a](../../docs/plan/p5-01a-database-plumbing.md). `server/` and `shared/`
+arrived with batch [7.4](../../docs/plan/p7-04-server-in-several-files.md);
+read that section first.
+
+## Decided on 2026-12-18 — the server in several files (batch 7.4)
+
+Batch [7.4](../../docs/plan/p7-04-server-in-several-files.md), issue #111.
+Where this section and an older one disagree, this section is right. The
+research and the options that were rejected are on the batch page.
+
+- **The server source is in `server/`, split by subject:** `app.ts` (mounts
+  the routes under `/api`), `db.ts` (the seam), `allowlist.ts`,
+  `neon-keys.ts`, `webhook.ts`, `identify.ts`, `health.ts`, and
+  `documents/` (`routes.ts`, `store.ts`, `validate.ts`). Each subject is one
+  `Hono` instance mounted with `app.route("/", …)`, the pattern of Hono's
+  guide for larger applications. `server/index.ts` is the public surface.
+- **`shared/` exists** and holds code that the app and the server both use.
+  This ends "`shared/` is not created" of 2026-11-15. The first file is
+  `shared/documents.ts` (`DocumentKey`, `DOCUMENT_KEYS`, `SCHEMA_VERSION`).
+  Code in `shared/` imports nothing from `app/` or `server/` and nothing that
+  needs the DOM or Node. Shared files import each other as `./x.ts`; when the
+  first one does, `app/tsconfig.json` needs `allowImportingTsExtensions`
+  (`noEmit` is already on). The app imports shared code without an extension.
+- **The deployed entry is built and committed: `api/[...all].js`.**
+  `npm run build:api` (`scripts/build-api.mjs`) bundles `server/index.ts`
+  and everything it imports from `server/` and `shared/` with Vite's
+  `build()` (Rolldown). Every bare specifier (an npm package or a `node:`
+  builtin) stays an import. So Vercel receives one file that imports
+  published packages only — the shape production has run since batch 5.1b.
+  No new dependency: Vite is already pinned.
+- **Why committed, and not built on Vercel:** Vercel does not document
+  whether a file that the build command writes into `api/` becomes a
+  function, or the order of the builds. A committed file needs no such
+  fact.
+- **Two guards against a stale entry.** `api/deployed-entry.test.ts` (C1)
+  builds into a scratch folder and compares the bytes. `npm run build:app`,
+  Vercel's build command, starts with `node scripts/build-api.mjs --check`,
+  so a stale entry fails the Vercel build and the live deployment stays. The
+  second guard exists because CI is advisory.
+- **The entry is checked as the deployment has it.** It is loaded alone from
+  a folder with only `node_modules` around it, and asked `GET /api/health`
+  and `GET /api/documents` (C2). Every import must be a `node:` builtin or a
+  package in `dependencies` (C3: lessons 26, 30, 31). Its text must not
+  contain PGlite, `__neon-auth`, the mint or the local test user (C4).
+- **The rule "the deployed entry imports published npm packages only" still
+  holds**, now for the built file. The source may import `server/` and
+  `shared/` by relative paths. It may still not import a devDependency
+  (lesson 30), and nothing in `scripts/` or `db/testing.ts`.
+- **One module instance per process.** The API unit tests import
+  `server/index.ts`. The local servers (`scripts/local-api.mjs`) import the
+  built entry, so the end-to-end suite runs the bytes that deploy. No process
+  imports both: each copy has its own database seam.
+- **`npm run serve` and `npm run dev:app` run `build:api` first.** A local
+  server never runs an old entry.
+- **TypeScript and ESLint.** `api/tsconfig.json` includes `../server` and
+  excludes the built file; `server/tsconfig.json` only extends it, because
+  ESLint's `projectService` finds a project by walking up from a file.
+  `shared/` is in the root project. `server/` and `shared/` each have a
+  `package.json` with `"type": "module"`, as `api/` has: without it,
+  `nodenext` reads them as CommonJS, and `drizzle-orm` resolves to its
+  CommonJS types, which do not match the ESM ones. Still three typecheck
+  commands. The built file is in `.prettierignore` and ESLint's `ignores`.
+- **The guards that read paths know the new folders:** the preview guard
+  (`should-build-preview.mjs`), the TDD evidence check and the PII scan.
+  `api/documents-scope.test.ts` reads every file under `server/`.
+- **Where later batches put code.** A route goes in `server/<subject>/` and
+  is mounted in `server/app.ts`. Validation that only the server does goes
+  beside its routes (as `server/documents/validate.ts`). A rule both sides
+  apply — a price limit (batch 8.2), the planner types and the conversion
+  (batch 8.3) — goes in `shared/`. Shared code gets its tests in `api/`
+  until a Vitest project for `shared/` exists (none collects
+  `shared/**/*.test.ts` yet).
 
 ## The API as it runs now (batch 5.7) — read this first
 
@@ -189,7 +259,9 @@ updated_at)` with primary key `(user_id, key)`, and `document_versions`
   migration, so a drift between the SQL and the schema fails a test.
 - **Token check:** `jose` is a new runtime dependency. The rules are in
   [security-auth.md](security-auth.md).
-- **Validation is written inside the entry.** `shared/` is not created, so
+- ~~**Validation is written inside the entry.**~~ **Superseded on
+  2026-12-18 (batch 7.4):** `shared/` exists, and validation is in
+  `server/documents/validate.ts`. `shared/` is not created, so
   this replaces "`shared/` holds validation code used by both `app/` and
   `api/` (batch 6.2)" above. A parity test runs the app's fixtures
   (`e2e/fixtures/storage/*.json`) through both validators.
@@ -341,7 +413,9 @@ updated_at)` with primary key `(user_id, key)`, and `document_versions`
   ESM forbids extensionless relative imports, and every one of the end-to-end
   specs uses them (34 at the time; 38 at batch 5.7). The repository already scopes module type this way in the
   other direction — `docs/research/tools/package.json` pins `"type": "commonjs"`.
-- **`scripts/serve.mjs` imports `api/[...all].ts` directly.** Node 24 strips
+- **Superseded on 2026-12-18 (batch 7.4): the local servers import the
+  built `api/[...all].js`.** The text below is history.
+  **`scripts/serve.mjs` imports `api/[...all].ts` directly.** Node 24 strips
   the types at import time, so the local server has no build step and cannot
   serve a stale compiled copy.
   **This was first written as "no build step between the local server and the
@@ -351,7 +425,10 @@ updated_at)` with primary key `(user_id, key)`, and `document_versions`
   through two different loaders, which is a difference the suite has to check
   rather than assume: `api/deployed-entry.test.ts` compiles the entry and runs
   the output.
-- **Nothing under `api/` may import a sibling by a relative path.** No spelling
+- **Superseded on 2026-12-18 (batch 7.4):** the source in `server/` imports
+  by relative paths, and a bundler makes the one deployed file. The rule
+  below still describes why the deployed file itself has no relative import.
+  **Nothing under `api/` may import a sibling by a relative path.** No spelling
   works in both places — `./x.ts` resolves only under type stripping, `./x.js`
   and `./x` only after compilation — so the application and the Vercel entry
   are one file. When `db/` and `shared/` arrive in Phases 5 and 6, give them

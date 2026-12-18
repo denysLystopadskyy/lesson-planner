@@ -750,7 +750,8 @@ The first rules here were decided on 2026-09-09 for Phases 4–6.
     the mint nor the JWKS path. `e2e/features/api-documents.spec.ts` is the
     over-HTTP pair of `api/documents.test.ts`.
   - **`api/documents-scope.test.ts` is a static checklist** (batch 6.6, risk
-    R6). It reads `api/[...all].ts` as text, finds every `sql` template that
+    R6). It reads every file under `server/` as text (one file until batch
+    7.4), finds every `sql` template that
     names `documents` or `document_versions`, and requires a caller predicate
     on each. The count is pinned at 8, so a new query fails it on purpose. It
     does not run a query; `api/documents.test.ts` does. It is a

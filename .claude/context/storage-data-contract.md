@@ -105,7 +105,8 @@ body, schema_version, updated_at)` with `key` in `data | settings | template`,
 ## Built in batch 6.1 (2026-11-16) — what the server accepts as a body
 
 Batch [6.1](../../docs/plan/p6-01-documents-api.md). The entry's
-`validateDocument` is written inside `api/[...all].ts` (lesson 31), and
+`validateDocument` is in `server/documents/validate.ts` (in the entry until
+batch 7.4; lesson 31), and
 `api/validation-parity.test.ts` runs the e2e storage fixtures through it and
 through the app's loaders.
 

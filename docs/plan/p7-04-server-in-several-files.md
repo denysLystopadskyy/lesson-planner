@@ -149,7 +149,7 @@ fails the Vercel build, and the live deployment stays as it is.
 | C6  | A change under `server/` or `shared/` builds a preview                                                                                                                             | Component testing                 | Functional, black-box                   | Equivalence partitioning                                       | 2 new folders                                | `scripts/should-build-preview.test.mjs` |
 | C7  | A change under `server/` or `shared/` is production code for the TDD evidence check; a test there is not                                                                           | Component testing                 | Functional, black-box                   | Equivalence partitioning                                       | 2 folders × code / test                      | `scripts/check-tdd-evidence.test.mjs`   |
 | C8  | Every query in every file under `server/` is scoped to the caller                                                                                                                  | Component testing                 | Functional, white-box                   | Checklist-based testing                                        | Each `sql` template; at least one file read  | `api/documents-scope.test.ts`           |
-| C9  | The app and the server use one `DOCUMENT_KEYS` and one `SCHEMA_VERSION`                                                                                                            | Component integration testing     | Functional, white-box                   | Equivalence partitioning: one copy / two copies                | 2 names                                      | `api/validation-parity.test.ts`         |
+| C9  | The app and the server use one `DOCUMENT_KEYS` and one `SCHEMA_VERSION`                                                                                                            | Component integration testing     | Functional, white-box                   | Equivalence partitioning: one copy / two copies                | 2 names                                      | `api/shared-code.test.ts`               |
 | C10 | Every route, status code and message is unchanged                                                                                                                                  | Component testing, system testing | Functional, black-box                   | Regression testing: the existing suites, test bodies unchanged | Every existing API test and spec             | `api/*.test.ts`, `e2e/`                 |
 | C11 | A preview deployment answers `/api/health` (200, its commit) and `/api/documents` (401, Hono's body), a deep unknown path with Hono's 404, and `/__neon-auth/get-session` with 404 | System integration testing        | Functional, black-box                   | Checklist-based testing                                        | 4 requests                                   | Results, below                          |
 | C12 | Production still answers `/__neon-auth/get-session` with 404                                                                                                                       | System integration testing        | Functional, black-box                   | Checklist-based testing                                        | 1 request                                    | Results, below                          |
@@ -161,21 +161,21 @@ it.
 ## Tasks
 
 - [x] Research, and this page (commit before any code).
-- [ ] Red: C1–C9 as failing tests; `server/index.ts`, `server/build-entry.mjs`
-      and `shared/documents.ts` as stubs where a test needs a module.
-- [ ] Green: split `api/[...all].ts` into `server/` (a mechanical move), add
+- [x] Red: C1–C9 as failing tests; `scripts/build-api.mjs` as a stub that
+      throws, and `shared/documents.ts` with the names.
+- [x] Green: split `api/[...all].ts` into `server/` (a mechanical move), add
       `shared/documents.ts`, build the entry, update the guards, the local
       scripts, the configs and the npm scripts.
-- [ ] All checks and both suites locally, with no server left running.
+- [x] All checks and both suites locally, with no server left running.
 - [ ] Pull request; ask the owner for the preview share link; C11 and C12.
 - [ ] Records: `backend.md`, `deployment.md`, `CLAUDE.md`, lessons, the hub.
 
 ## TDD log
 
-| Step  | Commit | Command | Result |
-| ----- | ------ | ------- | ------ |
-| Red   |        |         |        |
-| Green |        |         |        |
+| Step  | Commit                                     | Command                                                                                                                                                                                            | Result                                                                                                                                                      |
+| ----- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Red   | `e4aee8072c2e4cdcdd588c18c6ee72f3809bb16a` | `npx vitest run api/deployed-entry.test.ts api/one-function.test.ts api/documents-scope.test.ts api/shared-code.test.ts scripts/should-build-preview.test.mjs scripts/check-tdd-evidence.test.mjs` | fails with: `Error: not implemented` (C1); 18 tests failed, the others on assertions such as `expected [ '[...all].ts' ] to deeply equal [ '[...all].js' ]` |
+| Green | `6e90d79fe5070a9addc78d61195c08e9a039135d` | the same command                                                                                                                                                                                   | passes: 6 files, 181 tests                                                                                                                                  |
 
 **Exception for C10: tests for existing behaviour.** The move itself changes
 no behaviour, so no test can fail first. The existing API tests are the
@@ -210,13 +210,51 @@ scope, one function) each get a test for the new folders.
 
 ## Fault seeding
 
-| Defect put in on purpose | Result |
-| ------------------------ | ------ |
-|                          |        |
+Run on 2026-12-18 at the green commit, each defect undone before the next.
+
+| Defect put in on purpose                                                             | Result                                                                                              |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| F1. A message in `server/identify.ts` changed, the entry not rebuilt (a stale entry) | C1 fails; `node scripts/build-api.mjs --check` exits 1 with "is not what server/index.ts builds to" |
+| F2. The health routes not mounted in `server/app.ts`                                 | 5 of 9 tests in `api/health.test.ts` fail: the moved code is what the existing tests run            |
+| F3. A new file `server/leak.ts` with a query on `documents` and no `user_id`         | C8 fails twice: the count is 9, not 8, and query 1 has no caller predicate                          |
+| F4. `import "@electric-sql/pglite"` added to the entry                               | C1, C3 (a devDependency) and C4 (`pglite`) fail                                                     |
+| F5. `import "../server/app.ts"` added to the entry                                   | C1, C2 (the entry no longer loads alone) and C3 (relative; not a package; TypeScript) fail: 7 tests |
+| F6. A second file `api/extra.mjs`                                                    | C5 fails                                                                                            |
+| F7. `export default app.fetch` in `server/index.ts`, entry rebuilt                   | C2 fails: the export shape and both requests                                                        |
 
 ## Results
 
-_Filled when the batch runs._
+**Local, 2026-12-18, at the green commit `6e90d79`:**
+
+- `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
+  `check:pii`: exit 0.
+- `npm run test:unit`: 33 files, 833 tests passed.
+- `npm run test:e2e`: 261 passed, 5 skipped, exit 0, in 54.8 s. No pixel
+  baseline changed. No server was left on port 4173.
+- The built entry: 370 lines, against 945 lines of `api/[...all].ts`, because
+  comments are left out. Its imports are `hono`, `drizzle-orm`,
+  `@vercel/functions`, `drizzle-orm/node-postgres`, `pg`, `jose` and
+  `node:crypto`: the same seven as before. It exports the same 13 names. Two
+  builds give the same bytes, into a folder inside or outside the repository.
+- **The move is mechanical.** Every non-empty line of `api/[...all].ts` from
+  line 69 on is in a file under `server/`, except 28 lines: the route owners
+  (`app.get` → `documentRoutes.get` and so on), `export` added to names that
+  another file now imports, the definitions that moved to
+  `shared/documents.ts`, and two comments that were no longer true (the reason
+  for not importing `db/schema.ts`, and "the catch-all name is proven", which
+  lesson 33 corrected).
+- **C10, the API tests:** the diffs of `api/documents.test.ts`,
+  `api/health.test.ts`, `api/webhook.test.ts`, `api/validation-parity.test.ts`,
+  `api/db-seam.test.ts` and `scripts/local-sign-in.test.mjs` change only their
+  import lines, and one comment in `api/db-seam.test.ts`.
+- **Found while building:** without a `package.json` holding
+  `"type": "module"`, `nodenext` reads `server/*.ts` as CommonJS. Then
+  `drizzle-orm` resolves to its CommonJS types, and `typecheck:api` failed in
+  three tests on two `SQL` types with "separate declarations of a private
+  property". `server/package.json` and `shared/package.json` fix it, as
+  `api/package.json` did in batch 4.2.
+
+**Preview and production:** below, when the pull request has a preview.
 
 ## Merge order and dependencies
 
