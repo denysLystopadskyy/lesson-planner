@@ -289,7 +289,8 @@ of the 6.2 section above and keeps the rest.
   owner's word. The plan already has the fix: batch 7.5 (#104) gives
   `startMode` a third result, "cannot reach sign-in", and says that an
   editable planner never appears without a session. Until then the desired
-  behaviour is pinned in `e2e/features/sign-in-screen.spec.ts`.
+  behaviour is pinned in `e2e/features/sign-in-screen.spec.ts`. **Fixed in
+  batch 7.5** (see the next section).
 - **A sign-in session lasts 7 days, and use extends it** (read on 2026-12-18
   in production's `neon_auth.session` table, timestamps only). Sessions that
   were not used ended 7 days after they began; one that was used had a later
@@ -301,6 +302,34 @@ of the 6.2 section above and keeps the rest.
   (the 7.3 page, "Open").
 - **Alerts after #143** (read on 2026-12-18): 5 open, all medium, all
   development tools: 2 `minimatch`, 2 `@vitest/mocker`, 1 `esbuild`.
+
+## Built in batch 7.5 (2026-12-18) — no planner without a session, and a local test sign-in
+
+Batch [7.5](../../docs/plan/p7-05-signed-out-planner-goes.md), issue #104
+(option B, owner, 2026-12-17).
+
+- **An editable planner never appears without a session.** Signed out, the
+  sign-in screen. Sign-in unreachable: "We can't reach sign-in right now. Your
+  planner is safe in your account." and **Try again**. DEF-042 is fixed; its
+  pin is a confirmation test now.
+- **A `401` from the session request counts as "nobody is signed in"**: the
+  sign-in screen, not "cannot reach" (ruling 1 of the batch page).
+  `getAccessToken` and DEF-041 are unchanged.
+- **The local test sign-in** (`scripts/local-sign-in.mjs`) answers
+  `GET /__neon-auth/get-session`, `POST /__neon-auth/sign-in/social` and
+  `POST /__neon-auth/sign-out` on the local server, for one test user
+  (`planner-e2e@example.test`). `npm run serve` and `npm run dev:app` point
+  the app's sign-in client at it. **It cannot work on production**, for four
+  reasons, each tested or read:
+  1. no deployed file imports it, and the deployed app answers none of its
+     routes (`scripts/local-sign-in.test.mjs`; `api/deployed-entry.test.ts`
+     already proves the function imports packages only);
+  2. the deployed app's sign-in URL is Neon's;
+  3. its tokens are signed by a key made when the local process starts;
+  4. every route answers `403` when `DATABASE_URL` is set, like the mint.
+- **The local servers fill two settings when they are unset**, and only
+  without `DATABASE_URL`: `NEON_AUTH_BASE_URL` (the local `/__neon-auth`) and
+  `ALLOWED_EMAILS` (the test address). Neither is a secret.
 
 ## Decided on 2026-11-15 — the documents API and our own Google client (batch 6.0)
 

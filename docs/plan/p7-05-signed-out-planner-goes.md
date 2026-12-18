@@ -168,7 +168,8 @@ it is wrong.
       change the fixture's default, the `plannerState` option or
       `testing.md` §2.3 and §2.9: that stays with 7.6, together with the time
       zone (#113) and the CI time.
-- [ ] #145 (the DEF-042 pin) is merged into `main` and then into this branch.
+- [x] #145 (the DEF-042 pin) is merged into `main` (`fdb5272`) and then into
+      this branch (`5960ebc`, a merge).
 
 ## Test conditions
 
@@ -237,15 +238,33 @@ A2, R5 becomes A4, and R1 and R4 are gone.
 ## TDD log
 
 The `tdd-evidence` job reads only rows whose step is exactly `Red` or `Green`.
+The third red commit has two rows: one for the unit table, one for the browser
+tests.
 
-| Step  | Commit | Command | Result |
-| ----- | ------ | ------- | ------ |
-| Red   |        |         |        |
-| Green |        |         |        |
-| Red   |        |         |        |
-| Green |        |         |        |
+| Step  | Commit                                     | Command                                                      | Result                                                                                                                                                                                                 |
+| ----- | ------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Red   | `0a5c17cd054149fcf26d5aed66bf2e6d829ec60f` | `npm run test:unit -- scripts/local-sign-in.test.mjs`        | C7. Fails with `expected 500 to be 403`: 8 of 14 fail, because the stub routes throw. The 6 "the deployed app answers 404" tests pass at Red by nature: they check an absence                          |
+| Green | `493b4c868125006770ab33eb499b43f35dddde0f` | same command                                                 | C7. Passes: 14 of 14                                                                                                                                                                                   |
+| Red   | `dd6ca10df96b8ed1d712dfda16622c7f6962288c` | `npm run test:e2e -- local-sign-in.spec.ts`                  | C8. Fails with `getByTestId('sign-in-screen')`: nothing answers the sign-in routes, so the session request gets a 404, the app counts sign-in as unavailable and opens the local planner               |
+| Green | `7045b576297ba88c9bfb8df20e665f61bd7803b6` | same command                                                 | C8. Passes: 1 of 1. `serve.mjs` mounts `local-api.mjs`; `dev:app` runs `scripts/dev.mjs`                                                                                                               |
+| Red   | `0b23916be42ff14b95275ea9ecb8bfdc908866cd` | `npm run test:unit -- app/src/start-mode.test.ts`            | C1. Fails with `expected 'local' to be 'planner'` (and `'loading'`, `'sign-in'`, `'cannot-reach-sign-in'`): 8 of 9 fail; the count of combinations passes                                              |
+| Red   | `0b23916be42ff14b95275ea9ecb8bfdc908866cd` | `npm run test:e2e -- sign-in-screen.spec.ts sign-in.spec.ts` | C2 to C6. Fails with `expect(locator).toBeVisible() failed`: 14 of 30 fail, among them the DEF-042 pin without `fixme`. C6 passes at Red by nature: the latch of batch 6.2 exists; it guards the Green |
+| Green | `0cc8afaf28802fcf34d28f243f7f96233df9e575` | same commands                                                | C1 to C6. Passes: 9 of 9 and 30 of 30                                                                                                                                                                  |
 
-**`Test:` commits** (testing.md §1.5): listed here with their seeded faults.
+**`Test:` commits** (testing.md §1.5).
+
+- `86aee79` — the 25 spec files that ran signed out start signed in, on the
+  old code (C10). Every `localStorage` oracle became a read of the account
+  after the save; a "nothing changed" check reads the screen first
+  (`expectAccountKeeps`), because the save is debounced. The shape repairs of
+  `storage.ts` got the same partitions through `groupsFromValue`. The seven
+  macOS pixel baselines changed (C11). The seeded faults are below. Two tests
+  stayed signed out in that commit: the backup date (local mode only; deleted
+  in Green) and the sign-in screen's testid (still right).
+- In the Green commit, seven more tests in `group-name-partitions` and
+  `group-regressions` move to signed in the same way. They were not in the
+  `Test:` commit by mistake (the list of files given to the subagent missed
+  them); they pass on the new code with the same oracles.
 
 ## Acceptance criteria
 
@@ -291,17 +310,111 @@ The `tdd-evidence` job reads only rows whose step is exactly `Red` or `Green`.
 
 ## Fault seeding
 
-Filled when the tests exist.
+Each fault was put in, the named tests were run, and the fault was taken out
+again (the file compared equal to git afterwards).
 
-| Defect put in on purpose | Result |
-| ------------------------ | ------ |
-|                          |        |
+| Defect put in on purpose                                                     | Result                                                                                                                                                                                                                                                                                |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The save loop sends nothing (`changedKeys` in `remote-sync.ts` always empty) | 13 of 26 tests in 6 converted files fail: every test that waits for its edit on the server (`data-reset`, `csv-round-trip`, `group-form-exits`, `pricing-bulk-scope`, `template-review-dialogs`, `calendar-edit-transitions`). The 13 that pass check the screen or "nothing changed" |
+| A refused CSV import still empties the planner (`importCsv` in `App.tsx`)    | 7 of 10 in `csv-import-safety.spec.ts` fail: every "refused and keeps the existing data" partition, through `expectAccountKeeps`                                                                                                                                                      |
+| The group repair forgets the date list (`validateGroups` in `storage.ts`)    | 3 of 82 in `storage.test.ts` fail, among them the moved "gives a group with no dates array an empty one, so it counts no lessons"                                                                                                                                                     |
+| A3 gives the sign-in screen: `startMode` ignores "unavailable"               | `start-mode.test.ts`: 1 of 9 fails (A3). Browser: 8 of 30 fail (C2 500 and no answer, all four of C3, C4, and "the app says it cannot reach sign-in"). The DEF-042 pin passes: it asserts only that no planner is offered, and the sign-in screen offers none                         |
+| A `401` counts as unavailable (`useSession` in `auth-client.ts`)             | 1 of 30 fails: C2 "401: sign-in"                                                                                                                                                                                                                                                      |
+| Try again does nothing (`retry` in `useSession`)                             | 3 of 30 fail: the three Try again transitions of C3                                                                                                                                                                                                                                   |
+| The app removes one old key when her planner opens (`RemoteGate.tsx`)        | 1 of 19 in `sign-in-screen.spec.ts` fails: C5                                                                                                                                                                                                                                         |
 
 ## Results
 
-Filled as the batch runs: test titles before and after, counts, the pictures
-and the owner's answer, the manual check of `dev:app`, the Neon preview
-branch.
+### Coverage
+
+| ID  | Covered ÷ identified                                 | Note                                                                                                                                                                                                                                                                                                        |
+| --- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C1  | 8 / 8 cells (4 / 4 rules)                            | 3 cells infeasible in the library, tested anyway                                                                                                                                                                                                                                                            |
+| C2  | 5 / 5 partitions                                     |                                                                                                                                                                                                                                                                                                             |
+| C3  | 4 / 4 (the words, and 3 transitions out)             |                                                                                                                                                                                                                                                                                                             |
+| C4  | 3 / 3                                                | the DEF-042 pin, an old copy signed out, an old copy with a failed request                                                                                                                                                                                                                                  |
+| C5  | 1 / 1                                                | the planner keys are compared as a set and byte by byte; the sign-in library's own key (`better-auth.message`) is not the planner's                                                                                                                                                                         |
+| C6  | 1 / 1                                                | the library asks again on `visibilitychange` only outside its cache and a 5-second limit; the test moves the pinned clock past both                                                                                                                                                                         |
+| C7  | 8 / 8 (3 transitions, 2 partitions, 3 routes absent) |                                                                                                                                                                                                                                                                                                             |
+| C8  | 1 / 1                                                |                                                                                                                                                                                                                                                                                                             |
+| C9  | 1 / 1, by hand                                       | 2026-12-18: `npm run dev:app` on port 5173 answered `/api/health` (`db: ok`, `auth: ready`) and `get-session` (`null`). In the browser pane, Sign in with Google opened the planner as `planner-e2e@example.test`, and Vite's hot reload connected (`[vite] connected.`). The server was stopped afterwards |
+
+### Counts
+
+- **Unit (`test:unit`):** 938 before (at `fdb5272`), **809** after. All pass.
+- **Browser (`test:e2e`):** 312 before, **265** after: 260 pass and 5 are
+  skipped (the `test.fixme` pins of DEF-036, DEF-037, DEF-039 and DEF-043, and
+  one more of batch 8.1). Full local run on `0cc8afa`: 54 s.
+
+### Test titles before and after
+
+Before: `npx playwright test --list` and `vitest --reporter=verbose` at
+`fdb5272` (`main` with #145). After: the same at `0cc8afa`.
+
+**Browser — 64 titles removed:**
+
+| Titles                                                                                                                                                                                                                      | Reason                                                                                             | What still covers the risk                                                                                        |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `move-local-data.spec.ts`, all 36                                                                                                                                                                                           | The move dialog is gone (design: nothing is offered in its place)                                  | C5: an old copy is not read and not deleted                                                                       |
+| `storage-guards.spec.ts`, all 7                                                                                                                                                                                             | They tested the `localStorage` reader and writer: corrupt copies, repairs on load, a refused write | The repairs: `storage.test.ts` "Groups and settings from her account" (11); a refused save: `remote-save.spec.ts` |
+| `storage-contract.spec.ts`, 7 of 8                                                                                                                                                                                          | They tested reading and writing the three keys                                                     | C5; `remote-save.spec.ts` C5 (no planner key written); `api/validation-parity.test.ts`. The empty case stays      |
+| The "local mode" twins: 2 in `group-name-partitions`, 5 in `group-price-boundaries`, 1 in `group-regressions`                                                                                                               | Local mode is gone                                                                                 | Their signed-in twins, unchanged                                                                                  |
+| `backup-round-trip` "Records when it was made, and updates the indicator"                                                                                                                                                   | The backup date and reminder existed only in local mode (ruling 6)                                 | none needed: the feature is gone                                                                                  |
+| `sign-in` "The header offers Google, and does not start sign-in by itself"                                                                                                                                                  | The header's sign-in button went with the signed-out planner                                       | `sign-in-screen` "Sign-in starts from the button and from nothing else"                                           |
+| Renamed or moved, with a new expected result (5): two in `sign-in` (one only moved to a new describe title), one in `sign-in-screen`, one in `remote-load`, and `sign-in` "No sign-in button, and the planner is untouched" | The behaviour changed on purpose                                                                   | The new titles below                                                                                              |
+
+**Browser — 17 titles added:** C2 (5), C3 (4), C4 (1), C5 (1), C6 (1), C8
+(1), and the 5 new titles of the changed tests: `sign-in` "The account view is
+not reachable signed out" (in "Signed out — the sign-in screen, whatever the
+link") and "No sign-in button and no planner: the app says it cannot reach
+sign-in"; `sign-in-screen` "The sign-in screen, and nothing of the old copy";
+`remote-load` "The account's planner opens, and this browser's copy is not
+read (batch 7.5)". 312 − 64 + 17 = 265. The 25 + 7 converted files kept every
+title.
+
+**Unit — 163 removed, 34 added:**
+
+| Titles                                                                                                                                                                                                                                              | Reason                                                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `migration.test.ts`, all 74                                                                                                                                                                                                                         | The move is gone                                                                                                           |
+| `start-mode.test.ts`, the old 17                                                                                                                                                                                                                    | Replaced by the new table (9)                                                                                              |
+| `storage.test.ts`, 65: reading, saving and clearing the keys, the refused write, the corrupt copy, persistent storage, `clearLocalPlannerData`, `listCorruptCopies`, `readLocalSnapshot`, and the old repair partitions read through `localStorage` | That code is gone. The repair partitions moved to "Groups and settings from her account" (11, added in the `Test:` commit) |
+| `backup.test.ts` "How long ago the last backup was", all 7                                                                                                                                                                                          | `backupAge` went with the reminder                                                                                         |
+| Added: `start-mode` (9), the moved repair partitions (11), `local-sign-in.test.mjs` (14)                                                                                                                                                            |                                                                                                                            |
+
+938 − 163 + 34 = 809.
+
+### Pictures
+
+Seven pixel baselines change, on macOS and Linux: `main-screen`,
+`empty-state`, `group-dialog`, `group-edit-form`, `calendar-editor`,
+`template-editor` and `review-dialog`. **The reason:** the screens are signed
+in now, so the header shows the save indicator ("Saved 12:00") and the account
+button (the test address) where it showed the backup reminder and "Sign in
+with Google". A scan of the diff pixels found changes only in the header strip
+(rows 20 to 49). The time in the indicator is the server's wall clock, so
+`visual-layout.spec.ts` pins it to 12:00 just before each screenshot.
+
+The owner's answer: _not asked yet._
+
+### Anomalies
+
+- **The a11y scans could run during a dialog's fade-in** (0.2 s) and read the
+  text at part opacity: 3 failures in 6 runs once the specs were signed in.
+  `a11y.spec.ts` now waits until no animation runs (55 of 55 in 5 repeats).
+  This is most likely also DEF-032 (contrast failures that change from run to
+  run in the cloud container). That is **not proven** there, so DEF-032 stays
+  open.
+- **The `Test:` commit missed 22 signed-out tests** in files that also had a
+  signed-in test (`group-name-partitions`, `group-regressions`, `a11y`,
+  `routing`, `smoke`, `group-management`, `response-headers`). The list given
+  to the subagent was "files with no `signedIn: true`". They moved to signed
+  in in the Green commit, with server reads where they read `localStorage`.
+- **Two Red tests were wrong in small ways** and were fixed in the Green
+  commit: C5 chose the currency EUR, which the app does not offer, and did not
+  close the group dialog before Clear All. Neither changed what C5 checks.
+- **What stays in `store.ts` unused:** `pending`, `storage/flushed`,
+  `storage/failed` and `writeError` (state-management.md). Left for batch 8.5.
 
 ## Merge order and dependencies
 

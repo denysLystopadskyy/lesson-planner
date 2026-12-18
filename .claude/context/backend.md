@@ -215,6 +215,19 @@ updated_at)` with primary key `(user_id, key)`, and `document_versions`
   wrote it: see "Built in batch 6.5" below.
 - **The local server mints test tokens.** `scripts/serve.mjs` makes a throwaway
   Ed25519 key per process; see [testing.md §2.9](testing.md#29-the-api-and-sign-in-in-tests).
+- **Both local commands serve the API and a test sign-in (batch 7.5,
+  2026-12-18).** `scripts/local-api.mjs` builds one Hono app: the test-token
+  routes, the local test sign-in (`scripts/local-sign-in.mjs`) and the API,
+  on PGlite when `DATABASE_URL` is unset. `scripts/serve.mjs` (port 4173)
+  adds the response headers of `vercel.json` and the built app.
+  **`npm run dev:app` now runs `scripts/dev.mjs`** (port 5173): Vite in
+  middleware mode (https://vite.dev/guide/ssr) behind the same routes, with
+  hot reload and without the `vercel.json` headers, whose
+  Content-Security-Policy would block Vite's own client. Before 7.5,
+  `dev:app` ran Vite alone with no API, and the planner opened signed out.
+  The one-line change to `package.json` is the reason that file changed; a
+  Vite plugin was rejected because Vitest starts a Vite server from the same
+  config.
 
 ## Decided on 2026-09-09
 
