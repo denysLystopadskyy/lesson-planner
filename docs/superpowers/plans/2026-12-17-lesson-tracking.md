@@ -57,7 +57,8 @@ Cases the spec implies and a person will meet. Each has a test in the batch name
 | 8.3   | Tables, history, the conversion, and `open`                 | #121             | 7.4, 8.2                    | cloud |
 | 8.4   | Saving routes: `changes`, replace, delete, conflicts        | #122             | 8.3                         | cloud |
 | 8.5   | The browser side of saving, not yet switched on             | #123             | 8.4                         | cloud |
-| 8.6   | **The switch:** her data moves                              | #124             | 8.5, 7.6, #101              | local |
+| 8.6a  | The server is ready for the move, not switched on           | #124             | 8.5                         | local |
+| 8.6b  | **The switch:** her data moves                              | #124             | 8.6a, 7.6, #101             | local |
 | 8.7   | Participants, usual times, lesson times, time zone          | #125             | 8.6                         | local |
 | 8.8   | Confirm, cancel, postpone, move and undo                    | #126             | 8.7, a mock-up she has seen | local |
 | 8.9   | The amounts of the week; earlier lessons                    | #127             | 8.8                         | local |
@@ -279,6 +280,7 @@ The full page: [p8-01](../../plan/p8-01-week-schedule.md).
 
 ### 8.6 — The switch
 
+- **Split on 2026-12-19 (owner, in chat: "Split in two").** The batch was too large for one pull request. **8.6a** ([page](../../plan/p8-06a-server-ready-for-the-move.md)) is the server half that ships inert: `410` on the old routes for a moved account, the DEF-047 locks proven on a real Postgres, the runbook `return-to-documents.sql`, and the rehearsal script. **8.6b** is everything else below: `planner: true`, the app files, the browser tests, the rehearsal on release day and the release-day list (on the 8.6a page).
 - **Files:** the server entry with `planner: true`, `StoreProvider.tsx`, `RemoteGate.tsx`, `store.ts`, `App.tsx`, `ConflictDialog.tsx`, `route.ts` (`#/group/<id>`), `schedule.ts`, `message.ts`, `csv.ts`, `erase-account.ts`; `410` on the old routes; the runbook `db/runbooks/return-to-documents.sql`.
 - **Before the merge:** #101 is done; the move ran on a Neon branch of production on the same day; a Neon snapshot exists; the teacher has a backup file.
 - **Without 7.7 (owner, 2026-12-19: "Postpone backups as post steps in our plan").** The three safety steps above cover the switch: the rehearsal on a branch of production on the same day, one Neon snapshot before the merge (the Free plan allows one manual snapshot), and the teacher's backup file. **What it costs:** after the switch, a mistake that is noticed later than 6 hours (Neon's restore window on the Free plan) rests only on that snapshot, on the backup file, and on the history of rows, which lives in the same database.

@@ -104,10 +104,11 @@ record that holds the detail.
   [#140](https://github.com/denysLystopadskyy/lesson-planner/issues/140) (DEF-040, the intermittent test),
   [#141](https://github.com/denysLystopadskyy/lesson-planner/issues/141) (the owner shows the week page to the teacher).
 - **From batch 8.3** ([page](p8-03-tables-and-conversion.md)): DEF-046 (`moved_to` is not tied to one group;
-  for 8.4 or 8.8), DEF-047 (`open` reads without a lock; for 8.6), DEF-048 (`timeZone` is stored as sent;
+  for 8.4 or 8.8), DEF-047 (`open` reads without a lock; fixed in 8.6a, proven on Postgres 18.7), DEF-048 (`timeZone` is stored as sent;
   the browser's half is built in 8.5, and 8.6 sends it). Batch 8.6 must also name the default-currency change of legacy groups to the owner
-  before the move (DEF-003), and cover an account with no `data` row. Not verified: the row lock with two
-  parallel connections, and a signed-in load on production after #151. Risks R10 and R2 are not rated.
+  before the move (DEF-003; the owner answered "Accepted" on 2026-12-19, recorded on the 8.6a page), and cover
+  an account with no `data` row (done in 8.6a). Two `open` calls on two connections were proven in 8.6a.
+  Not verified: a signed-in load on production after #151. Risks R10 and R2 are not rated.
 - **From batch 8.4** ([page](p8-04-saving-routes.md)): not verified are a signed-in save on production after
   #154 and two `open` calls at the same time. The Neon preview branch of #154 was deleted on
   2026-12-19 with the owner's yes. DEF-047 (8.6), DEF-048 and DEF-049 stay open.
@@ -227,7 +228,8 @@ in the full hub at `39106ad`.
 | [8.3](p8-03-tables-and-conversion.md)                             | Tables for groups and lessons, the conversion, and `open`                                 | Merged 2026-12-18, #151         |
 | [8.4](p8-04-saving-routes.md)                                     | The server saves changes, replaces and deletes the planner                                | Merged 2026-12-18, #154         |
 | [8.5](p8-05-browser-side-of-saving.md)                            | The browser side of saving, not switched on                                               | Merged 2026-12-19, #155         |
-| 8.6 – 8.10                                                        | Lessons and week view: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned                         |
+| [8.6a](p8-06a-server-ready-for-the-move.md)                       | The server is ready for the move, not switched on                                         | In progress, #124               |
+| 8.6b – 8.10                                                       | Lessons and week view: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned                         |
 
 ## Phase gates
 

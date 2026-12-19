@@ -126,7 +126,9 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
   `POST /api/planner/open` (batch 8.3) and the saving routes
   `POST /api/planner/changes`, `PUT /api/planner` and `DELETE /api/planner`
   (batch 8.4) exist only in `createApp({ planner: true })`; the deployed app
-  is built with `false`, so production answers `404` until batch 8.6.
+  is built with `false`, so production answers `404` until batch 8.6b. Since
+  batch 8.6a the old documents routes answer `410` for an account whose planner
+  has moved (`server/documents/moved.ts`).
 - `shared/` — code the app and the server both use (batch 7.4).
 - `api/` — the Vercel function `[...all].js`, **generated** by
   `npm run build:api` from `server/` and `shared/` and committed. Never edit
@@ -145,9 +147,11 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
   4173), `dev.mjs` (Vite with hot reload and the API on port 5173),
   `local-api.mjs` (the API, the test-token routes and `local-sign-in.mjs`, the
   local test sign-in, for both; never deployed), `check-no-personal-data.mjs` (the build check for personal data),
-  `check-tdd-evidence.mjs` (the CI check of a branch's TDD log), and
+  `check-tdd-evidence.mjs` (the CI check of a branch's TDD log),
   `probe-deployment.mjs` (run by hand: it reports which page a deployment
-  answers with).
+  answers with), `rehearse-move.mts` (run by the owner on a Neon branch: the
+  move, compared by hashes) and `proofs/move-lock-proof.mts` (run by hand on a
+  local Postgres in Docker: the move locks).
 - `vercel.json` — the region, the `/api` rewrite and the response headers.
   `neon.ts` — the Neon policy, empty on purpose.
 - `docs/plan/` — the plan: the hub, one page per batch, the DEF registry, the

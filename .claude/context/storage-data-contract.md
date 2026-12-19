@@ -152,6 +152,21 @@ through the app's loaders.
   Batch 6.3's upload must normalise such values or report them in the move
   dialog. It must never send them and fail halfway (review focus item 4).
 
+## Built in batch 8.6a (2026-12-19) — the old documents close for a moved account
+
+Batch [8.6a](../../docs/plan/p8-06a-server-ready-for-the-move.md). Production
+mounts no planner route until batch 8.6b, so no account has moved and **this
+section changes nothing above it yet.**
+
+- **A moved account has no old document to read or write.** Once
+  `planners.moved_at` is set, `GET`, `PUT` and `DELETE` on `/api/documents`
+  answer `410` and change nothing. The `data` document stays in the table,
+  unchanged, as the design asks; deleting it later needs the owner's yes.
+- **Going back writes the `data` document from the tables**
+  (`db/runbooks/return-to-documents.sql`): the shape of the three keys,
+  unchanged, with the groups in their order and the month rows with their
+  dates. The document before it is kept in `document_versions`.
+
 ## Built in batch 8.5 (2026-12-19) — backup version 2 and the save body, not switched on
 
 Batch [8.5](../../docs/plan/p8-05-browser-side-of-saving.md). Only tests use

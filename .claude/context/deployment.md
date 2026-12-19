@@ -48,6 +48,14 @@ Owner decisions, in chat, 2026-12-10.
   stays in her own browser under the `github.io` origin.
 - **Rollback is now Vercel's only:** Instant Rollback to the previous
   deployment, plus `git revert`.
+- **After the switch (batch 8.6b), rollback has a first step in the
+  database** (batch [8.6a](../../docs/plan/p8-06a-server-ready-for-the-move.md),
+  2026-12-19). Part A of `db/runbooks/return-to-documents.sql` takes each
+  moved account back to its `data` document and locks it; then `git revert`
+  of the switch, merged and deployed. **Not Instant Rollback**: it reaches
+  only the deployment directly before, and every merge to `main` makes a new
+  one. The way back exists only until batch 8.7 merges. The order of the
+  release day is on the 8.6a page.
 
 Sections below that describe GitHub Pages, the transition window or the moved
 banner are history.
