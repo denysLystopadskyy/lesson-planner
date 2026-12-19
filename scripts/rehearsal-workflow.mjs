@@ -810,7 +810,7 @@ async function main() {
   const projectId = process.env["NEON_PROJECT_ID"] ?? "";
   if (apiKey === "" || projectId === "") {
     print(
-      "Set NEON_API_KEY (a secret of the environment) and NEON_PROJECT_ID (a variable).",
+      "Set NEON_API_KEY and NEON_PROJECT_ID, both secrets of the environment neon-rehearsal.",
     );
     process.exit(2);
   }

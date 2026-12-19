@@ -452,8 +452,9 @@ in [deployment.md](deployment.md).
   `neon-rehearsal`, **not** as a repository secret. Only a job of that
   environment gets it, and only after the owner approved the run; the
   environment allows the branch `main` only, so a workflow file changed on
-  another branch never gets it. `NEON_PROJECT_ID` is a repository variable,
-  not a secret.
+  another branch never gets it. `NEON_PROJECT_ID` is a secret of the same
+  environment: not because it opens anything, but because the runner prints a
+  step's `env:` values in the log header and masks only secrets.
 - **What the key can do — said plainly.** Take the narrowest key the Neon
   console offers: a project-scoped key of the organization has Editor access
   to this project and cannot delete it. Editor access is still a lot. The key
@@ -480,8 +481,7 @@ in [deployment.md](deployment.md).
   password, the host, the endpoint and branch ids and the user id before
   anything could print them, prints none of them, reads the rehearsal's output
   by an allowlist (its hashes are dropped), and prints a Neon API error as the
-  step and the status only. **Accepted:** the project id appears in the log
-  header, because it is a variable; it opens nothing without the key.
+  step and the status only. The project id is masked as a secret.
 - **Not used:** Neon's `create-branch-action` (its outputs are not masked)
   and `delete-branch-action` (it installs `neonctl@v2` unpinned with the key
   in its environment). Details on the batch page.
@@ -584,8 +584,9 @@ The owner's answers, relayed by the orchestrator session and quoted on page
   holds names only. **GitHub Actions holds no secret by default.** If a
   workflow ever needs one (for example the preview-bypass header), it is named
   here first. Values are never written into a document, a ticket or a chat.
-  **Named on 2026-12-19 (batch 8.6d):** `NEON_API_KEY`, a secret of the
-  environment `neon-rehearsal` only — see "Decided in batch 8.6d" below.
+  **Named on 2026-12-19 (batch 8.6d):** `NEON_API_KEY` and `NEON_PROJECT_ID`,
+  secrets of the environment `neon-rehearsal` only — see "Decided in batch
+  8.6d" below.
   **Corrected on 2026-10-17:** until then this list still named
   `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_CLIENT_ID` and
   `GOOGLE_CLIENT_SECRET`. They belonged to the self-run server that batch 5.7

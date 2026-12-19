@@ -36,15 +36,15 @@ snapshot of production.
 
 Looked at on 2026-12-19, before writing the helper.
 
-| Looked at                                                                                                                                                                                 | What it does                                                                                                                                                                   | Used?                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`neondatabase/create-branch-action`](https://github.com/neondatabase/create-branch-action) 6.3.1 (commit `fb620d43d4c565abaf088b848a4e28e5c4ea4d9c`), its `action.yml` and `src/main.ts` | Makes a branch, returns `db_url`, `db_url_pooled`, `db_host`, `password`, `branch_id`. Supports `expires_at`.                                                                  | **No.** `src/main.ts` sets these outputs with `core.setOutput` and never calls `core.setSecret`. A later step can read an output only through `env:` or `with:`, and the runner prints both in the step's log header before the step can mask anything. GitHub's own pattern, ["Masking a generated output within a single job"](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands), says that the step that generates the value must mask it. The action also returns an existing branch of the same name silently. |
-| [`neondatabase/delete-branch-action`](https://github.com/neondatabase/delete-branch-action) v3.2.1 (commit `4468d825d5a88ef4012f1705a82f02ec3072f776`), its `action.yaml`                 | A composite action: `npm i -g neonctl@v2`, then `neonctl branches delete`.                                                                                                     | **No.** It installs `neonctl@v2` unpinned at run time with the key in its environment, so pinning the action's SHA pins nothing. `neonctl` prints the deleted branch. Our delete is one API call.                                                                                                                                                                                                                                                                                                                                                       |
-| Reset branch and schema diff actions ([Neon's guide](https://neon.com/docs/guides/branching-github-actions))                                                                              | Not needed here.                                                                                                                                                               | No.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Neon API: [create a branch with `expires_at`](https://neon.com/docs/guides/branch-expiration), operations, `GET /connection_uri`, `DELETE /branches/{id}`                                 | What the helper calls.                                                                                                                                                         | **Yes**, through `fetch` (Node 24), no new dependency.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Neon API: [create snapshot](https://neon.com/docs/guides/backup-restore) `POST /projects/{id}/branches/{id}/snapshot?name=…`, list snapshots                                              | "The Snapshots feature is available to all users. Manual snapshot limits: 1 on the Free plan." Manual snapshots on root branches only; production is the root, default branch. | **Yes.** The API can take the snapshot on the Free plan. The Neon CLI (`neon snapshots create`) can too, but it would be one more tool installed at run time.                                                                                                                                                                                                                                                                                                                                                                                           |
-| [GitHub environments](https://docs.github.com/actions/deployment/targeting-different-environments/using-environments-for-deployment) with required reviewers                              | "Environments, environment secrets, and deployment protection rules are available in public repositories for all current GitHub plans." The repository is public.              | **Yes:** the approval of a run is the owner's yes for its Neon writes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| [Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use)                                                                                                  | A value generated from a secret is registered as a secret (masked).                                                                                                            | Followed: the helper masks every value it reads.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Looked at                                                                                                                                                                                                                                    | What it does                                                                                                                                                                   | Used?                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`neondatabase/create-branch-action`](https://github.com/neondatabase/create-branch-action) 6.3.1 (commit `fb620d43d4c565abaf088b848a4e28e5c4ea4d9c`), its `action.yml` and `src/main.ts`                                                    | Makes a branch, returns `db_url`, `db_url_pooled`, `db_host`, `password`, `branch_id`. Supports `expires_at`.                                                                  | **No.** `src/main.ts` sets these outputs with `core.setOutput` and never calls `core.setSecret`. A later step can read an output only through `env:` or `with:`, and the runner prints both in the step's log header before the step can mask anything. GitHub's own pattern, ["Masking a generated output within a single job"](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands), says that the step that generates the value must mask it. If a branch of the same name exists, the action returns it and goes on (it logs "already exists, reusing"). |
+| [`neondatabase/delete-branch-action`](https://github.com/neondatabase/delete-branch-action) v3.2.1 (commit `4468d825d5a88ef4012f1705a82f02ec3072f776`), its `action.yaml`                                                                    | A composite action: `npm i -g neonctl@v2`, then `neonctl branches delete`.                                                                                                     | **No.** It installs `neonctl@v2` unpinned at run time with the key in its environment, so pinning the action's SHA pins nothing. Our delete is one API call.                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Reset branch and schema diff actions ([Neon's guide](https://neon.com/docs/guides/branching-github-actions))                                                                                                                                 | Not needed here.                                                                                                                                                               | No.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Neon API: [create a branch with `expires_at`](https://neon.com/docs/guides/branch-expiration) (up to 30 days; not on protected, default or parent branches; no plan limit named), operations, `GET /connection_uri`, `DELETE /branches/{id}` | What the helper calls.                                                                                                                                                         | **Yes**, through `fetch` (Node 24), no new dependency.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Neon API: [create snapshot](https://neon.com/docs/guides/backup-restore) `POST /projects/{id}/branches/{id}/snapshot?name=…`, list snapshots                                                                                                 | "The Snapshots feature is available to all users. Manual snapshot limits: 1 on the Free plan." Manual snapshots on root branches only; production is the root, default branch. | **Yes.** The API can take the snapshot on the Free plan. The Neon CLI (`neon snapshots create`) can too, but it would be one more tool installed at run time.                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| [GitHub environments](https://docs.github.com/actions/deployment/targeting-different-environments/using-environments-for-deployment) with required reviewers                                                                                 | "Environments, environment secrets, and deployment protection rules are available in public repositories for all current GitHub plans." The repository is public.              | **Yes:** the approval of a run is the owner's yes for its Neon writes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| [Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use)                                                                                                                                                     | A value generated from a secret is registered as a secret (masked).                                                                                                            | Followed: the helper masks every value it reads.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 **Chosen:** one helper, `scripts/rehearsal-workflow.mjs`, does every Neon call
 in one process and masks each value before anything could print it. The
@@ -92,14 +92,20 @@ commit SHAs. No new dependency.
 - [x] Green: the helper.
 - [x] The workflow file.
 - [x] Fault seeding; one test added for F5.
-- [x] Records: this page, the issue, `deployment.md`, `security-auth.md`, the plan hub.
+- [x] Records: this page, the issue, `deployment.md`, `security-auth.md`. Not the plan hub (see "Results").
+- [x] A local check of the helper on Postgres 18, with the real script, runbooks and psql.
 
 ## TDD log
 
-| Step  | Commit    | Command                                              | Result                               |
-| ----- | --------- | ---------------------------------------------------- | ------------------------------------ |
-| Red   | `cfb8178` | `npx vitest run scripts/rehearsal-workflow.test.mjs` | fails with: `Error: not implemented` |
-| Green | `9aac905` | `npx vitest run scripts/rehearsal-workflow.test.mjs` | passes: 51 tests                     |
+| Step     | Commit    | Command                                              | Result                               |
+| -------- | --------- | ---------------------------------------------------- | ------------------------------------ |
+| Red      | `cfb8178` | `npx vitest run scripts/rehearsal-workflow.test.mjs` | fails with: `Error: not implemented` |
+| Green    | `9aac905` | `npx vitest run scripts/rehearsal-workflow.test.mjs` | passes: 51 tests                     |
+| Refactor | `c8216f9` | `npx vitest run scripts/rehearsal-workflow.test.mjs` | passes: 52 tests                     |
+
+The refactor exports `runProcess` and `psqlArgs` for the local check below.
+One later change has no test: the wording of the message that `main()` prints
+when the key or the project id is missing.
 
 The C6 test for a default branch named `rehearsal/…` is a characterization
 test (testing.md §1.5): it is in the `Test:` commit `d615353`, and its seeded
@@ -128,7 +134,24 @@ batch.
   the log gets "Refused: the branch named is production's endpoint. …"; with
   a connection string for another endpoint, "Refused: the connection string is
   not for the branch named in REHEARSAL_BRANCH_ENDPOINT." Nothing else.
-- **GitHub's own parse** after the push: see "Results".
+- **The helper against a real Postgres 18** (2026-12-19, a local Docker
+  container of the cached image `postgres:18`, two made-up accounts, stopped
+  afterwards). `rehearse` ran with a fake Neon API, the real
+  `scripts/rehearse-move.mts` of `main` spawned by the helper's own
+  `runProcess` (the guard got `localhost` as the branch, the one change from a
+  real run), and the real runbooks through real psql with the helper's own
+  `psqlArgs`. The script's real output had exactly the shape of the test
+  fixture. The helper printed "Rehearsal: 2 of 2 accounts equal.",
+  "return-to-documents.sql on one moved account: moved_at is empty: yes;
+  locked: yes.", "reopen-after-return.sql on that account: moved_at is empty:
+  yes; locked: no." and "The Neon branch of this run was deleted.", and
+  returned 0. `return-to-documents.sql` run on an account that had not moved
+  gave psql exit 3 and the stderr `ERROR:  P0001` only, which the helper's
+  pattern reads.
+- **Never run:** the helper's `main()` with the real Neon API (it needs the
+  key), and the workflow on GitHub (it needs the file on `main`). GitHub does
+  not run or report a `workflow_dispatch`-only file on another branch, so the
+  push of this branch shows nothing about it.
 - **Not done:** actionlint and zizmor were not run. Neither is installed here,
   and installing a tool was not part of this task.
 
@@ -156,7 +179,7 @@ These are checked by the first real run (release-day step), not by this batch.
 - [x] Coverage: 44 of 44 coverage items of C1 to C8 have a test (C9 by review).
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page: none.
-- [ ] Counts: see "Results".
+- [x] Counts, local: `test:unit` 1717 passed and 12 skipped; `test:e2e` in CI only.
 
 ## What the log shows
 
@@ -174,34 +197,37 @@ endpoint id, a branch id, a user id, a hash of her messages, a group, a price.
 The helper registers each of these values with `::add-mask::` before anything
 could print it, and prints none of them itself.
 
-**In the log, accepted:** the Neon project id. It is a repository variable,
-and the runner prints a step's `env:` values in the log header (masked only
-for secrets). It names the project, not a person, and it opens nothing without
-the key. To hide it too, store `NEON_PROJECT_ID` as a secret of the
-environment and change `vars.` to `secrets.` in the three steps. The number of
+**The project id is a secret too.** The runner prints a step's `env:` values
+in its log header and masks only secrets, so `NEON_PROJECT_ID` is a secret of
+the environment, not a variable. The brief asked for a variable and for the
+value never to be echoed; both cannot hold, so the second won. The number of
 accounts (2 on 2026-12-19) is in the log: it is already in `CLAUDE.md`.
 
 ## The owner's setup before the first run
 
-GitHub's web interface, repository **Settings**:
+Two steps, in GitHub's web interface, repository **Settings → Environments**:
 
-1. **Environments → New environment** `neon-rehearsal`. Tick **Required
-   reviewers** and add yourself. Under **Deployment branches and tags**,
-   choose **Selected branches and tags** and add `main`. (A workflow that names
-   an environment that does not exist makes it with no rules, so a run would
-   not wait for anyone. Make it before the first run.)
-2. In that environment, **Add environment secret** `NEON_API_KEY`: a new Neon
-   API key, the narrowest the Neon console offers. A project-scoped key of the
-   organization has Editor access to this project only and cannot delete the
-   project ([Neon: Manage API keys](https://neon.com/docs/manage/api-keys)).
-   Do not store it as a repository secret: an environment secret reaches only
-   jobs of this environment, after the approval.
-3. **Secrets and variables → Actions → Variables → New repository variable**
-   `NEON_PROJECT_ID`: the project id from the Neon console's Settings page.
+1. **New environment** `neon-rehearsal`. Tick **Required reviewers** and add
+   yourself. Leave **Prevent self-review** unticked, or you cannot approve your
+   own run. Under **Deployment branches and tags**, choose **Selected branches
+   and tags** and add `main`. Make it before the first run: a workflow that
+   names an environment that does not exist makes it with no rules, and the
+   run would not wait for anyone.
+2. In that environment, **Add environment secret** twice:
+   - `NEON_API_KEY`: a new Neon API key, the narrowest the Neon console offers.
+     A project-scoped key of the organization has Editor access to this
+     project only and cannot delete the project
+     ([Neon: Manage API keys](https://neon.com/docs/manage/api-keys)).
+   - `NEON_PROJECT_ID`: the project id from the Neon console's Settings page.
 
-Issue #144 asks for `NEON_API_KEY` as a **repository** secret for its own
-workflow. If #144 is built, it needs its own decision: a repository secret
-reaches every workflow on every branch, without an approval.
+   Not as repository secrets or variables: an environment secret reaches only
+   jobs of this environment, after the approval, and a secret is masked in the
+   log.
+
+Issue #144 asks for `NEON_API_KEY` as a **repository** secret and
+`NEON_PROJECT_ID` as a repository variable, for its own workflow. If #144 is
+built, it needs its own decision: a repository secret reaches every workflow
+on every branch, without an approval.
 
 ## Proposed wording of release-day steps 4 and 5 (for #159)
 
@@ -253,6 +279,9 @@ branches per project, and the project had 6 on 2026-12-19.
   owner's GitHub login, and GitHub's API can approve a pending run. The rule
   (in `security-auth.md`) is that a session never starts or approves this
   workflow.
+- **A busy project.** The delete is one call with no retry. If Neon answers
+  `423` (another operation runs), the main step is red; the clean-up step
+  tries once more, and the two-hour expiry is the last line.
 - **The value that crosses steps.** `REHEARSAL_BRANCH_ID` goes through
   `$GITHUB_ENV` after the helper masked it. GitHub's documentation says a
   masked value cannot be set as an output; it does not say the same of
@@ -290,14 +319,27 @@ ran, and then the fault was removed.
 
 ## Results
 
-- `npx vitest run scripts/rehearsal-workflow.test.mjs`: 52 passed (2026-12-19).
-- `typecheck:api` exits 0.
-- The full suites and GitHub's parse of the workflow: recorded after the push.
+Local, 2026-12-19, at the head of the branch:
+
+- `npx vitest run scripts/rehearsal-workflow.test.mjs`: 52 passed.
+- `npm run test:unit`: 54 files, 1717 passed and 12 skipped.
+- `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api` and
+  `check:pii` exit 0.
+- `BASE_SHA=c2eb144 node scripts/check-tdd-evidence.mjs`: the Red row fails at
+  `cfb8178` with the stated message and passes at the head; exit 0.
+- `test:e2e` was not run locally: no file it covers changed. CI runs it on the
+  pull request.
+- The local check on Postgres 18 is under "How the workflow file was checked".
+
+**Not in the plan hub's table.** Pull request #159 rewrites the rows around
+8.6a and 8.6b, so a row here would conflict with it. The row is added when the
+planning session next updates the hub.
 
 ## Merge order and dependencies
 
 Depends on 8.6a (merged). Independent of 8.6b and 8.6c: it changes no file of
-theirs except the plan hub's table. Deployable: yes. Nothing under `app/`,
+theirs. Its edits of `deployment.md` and `security-auth.md` are far from the
+lines #159 changes, and it leaves the plan hub alone. Deployable: yes. Nothing under `app/`,
 `api/`, `server/`, `shared/` or `db/` changed, and the workflow runs only when
 the owner starts it.
 

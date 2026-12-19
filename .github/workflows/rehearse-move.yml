@@ -104,7 +104,7 @@ jobs:
       - name: Rehearse the move on a new Neon branch
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
           REHEARSAL_DIR: ${{ github.workspace }}/chosen
         run: node trusted/scripts/rehearsal-workflow.mjs rehearse
 
@@ -115,13 +115,13 @@ jobs:
         if: always() && env.REHEARSAL_BRANCH_ID != ''
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
         run: node trusted/scripts/rehearsal-workflow.mjs cleanup
 
       - name: One snapshot of production, if asked
         if: success() && inputs.snapshot == 'yes'
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
           SNAPSHOT: ${{ inputs.snapshot }}
         run: node trusted/scripts/rehearsal-workflow.mjs snapshot
