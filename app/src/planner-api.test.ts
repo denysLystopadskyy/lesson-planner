@@ -69,7 +69,7 @@ const CONFLICT = {
   conflicts: [
     {
       kind: "group",
-      id: "00000000-0000-4000-8000-000000000001",
+      id: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
       reason: "deleted",
       current: null,
     },
