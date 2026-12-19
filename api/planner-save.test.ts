@@ -1224,6 +1224,34 @@ describe("8.5 C2 a group deletion meets lessons it did not know — decision tab
   });
 });
 
+/**
+ * Batch 8.5, final review finding 4: the answer says whether the request
+ * wrote anything, so the browser can tell its own save from another
+ * device's.
+ */
+describe("8.5 C15 the answer says whether the request wrote — equivalence partitioning", () => {
+  it("a request that writes: written, and the revision rises by one", async () => {
+    const { token, sub } = await newUser();
+    const before = await revisionOf(db, sub);
+    const answer = await saved(token, [put("group", group())]);
+    expect([answer.written, answer.revision]).toEqual([true, before + 1]);
+  });
+
+  it("the same request again: not written, and the revision stays", async () => {
+    const { token } = await newUser();
+    const item = group();
+    const first = await saved(token, [put("group", item)]);
+    const again = await saved(token, [put("group", item)]);
+    expect([again.written, again.revision]).toEqual([false, first.revision]);
+  });
+
+  it("a deletion of an item that is already gone: not written", async () => {
+    const { token } = await newUser();
+    const answer = await saved(token, [drop("lesson", randomUUID(), null)]);
+    expect(answer.written).toBe(false);
+  });
+});
+
 describe("C14 versions and the revision move forward — state transition testing", () => {
   it("an update gets a later version, and each save that writes raises the revision by one", async () => {
     const start = await withGroup();

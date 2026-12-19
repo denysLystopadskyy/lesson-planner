@@ -529,6 +529,7 @@ describe("C5 the view takes each saved version — equivalence partitioning", ()
     ];
     const next = afterSave(view, sent, {
       revision: 2,
+      written: true,
       saved: [{ kind: "group", id: g.id, updatedAt: V2 }],
     });
     expect(next.groups).toEqual([{ value: renamed, updatedAt: V2 }]);
@@ -540,7 +541,11 @@ describe("C5 the view takes each saved version — equivalence partitioning", ()
     const next = afterSave(
       view,
       [{ kind: "lesson", id: added.id, base: null, value: added }],
-      { revision: 2, saved: [{ kind: "lesson", id: added.id, updatedAt: V2 }] },
+      {
+        revision: 2,
+        written: true,
+        saved: [{ kind: "lesson", id: added.id, updatedAt: V2 }],
+      },
     );
     expect(next.lessons).toEqual([at(l), { value: added, updatedAt: V2 }]);
   });
@@ -549,7 +554,11 @@ describe("C5 the view takes each saved version — equivalence partitioning", ()
     const next = afterSave(
       view,
       [{ kind: "lesson", id: l.id, base: V1, deleted: true }],
-      { revision: 2, saved: [{ kind: "lesson", id: l.id, updatedAt: null }] },
+      {
+        revision: 2,
+        written: true,
+        saved: [{ kind: "lesson", id: l.id, updatedAt: null }],
+      },
     );
     expect(next.lessons).toEqual([]);
   });
@@ -566,7 +575,11 @@ describe("C5 the view takes each saved version — equivalence partitioning", ()
           lessons: [{ id: l.id, base: V1 }],
         },
       ],
-      { revision: 2, saved: [{ kind: "group", id: g.id, updatedAt: null }] },
+      {
+        revision: 2,
+        written: true,
+        saved: [{ kind: "group", id: g.id, updatedAt: null }],
+      },
     );
     expect([next.groups, next.lessons]).toEqual([[], []]);
   });
@@ -586,6 +599,7 @@ describe("C5 the view takes each saved version — equivalence partitioning", ()
       ],
       {
         revision: 2,
+        written: true,
         saved: [
           { kind: "template", id: "template", updatedAt: V2 },
           { kind: "timeZone", id: "timeZone", updatedAt: V2 },
@@ -628,23 +642,28 @@ describe("C6 the revision rule — state transition testing", () => {
       ["current", "current", "current"],
     ],
     [
-      "an answer that fits (this save wrote), nothing unsent",
-      { type: "answered", revision: 6, unsaved: false },
+      "an answer that fits (+1, this save wrote), nothing unsent",
+      { type: "answered", revision: 6, written: true, unsaved: false },
       ["current", "behind", "behind"],
     ],
     [
-      "an answer that fits (nothing written), edits unsent",
-      { type: "answered", revision: 5, unsaved: true },
+      "an answer that fits (0, nothing written), edits unsent",
+      { type: "answered", revision: 5, written: false, unsaved: true },
       ["current", "behind-with-edits", "behind-with-edits"],
     ],
     [
+      "+1 but nothing written (another device saved once), nothing unsent",
+      { type: "answered", revision: 6, written: false, unsaved: false },
+      ["behind", "behind", "behind"],
+    ],
+    [
       "an answer that jumps, nothing unsent",
-      { type: "answered", revision: 8, unsaved: false },
+      { type: "answered", revision: 8, written: true, unsaved: false },
       ["behind", "behind", "behind"],
     ],
     [
       "an answer that jumps, edits unsent",
-      { type: "answered", revision: 8, unsaved: true },
+      { type: "answered", revision: 8, written: true, unsaved: true },
       ["behind-with-edits", "behind-with-edits", "behind-with-edits"],
     ],
     [
@@ -700,7 +719,12 @@ describe("C6 the revision rule — state transition testing", () => {
 
   it("an answer that fits moves both numbers to it", () => {
     expect(
-      nextRevision(CURRENT, { type: "answered", revision: 6, unsaved: false }),
+      nextRevision(CURRENT, {
+        type: "answered",
+        revision: 6,
+        written: true,
+        unsaved: false,
+      }),
     ).toEqual({ phase: "current", base: 6, seen: 6 });
   });
 
@@ -710,33 +734,54 @@ describe("C6 the revision rule — state transition testing", () => {
       state = nextRevision(state, {
         type: "answered",
         revision,
+        written: true,
         unsaved: revision < 8,
       });
     }
     expect(state).toEqual({ phase: "current", base: 8, seen: 8 });
   });
 
-  it("a retry after a lost answer (nothing written) stays current", () => {
-    const first = nextRevision(CURRENT, {
+  it("a retry after a lost answer (nothing written) loads once: it cannot tell its own lost save from another device's", () => {
+    const retried = nextRevision(CURRENT, {
       type: "answered",
       revision: 6,
+      written: false,
       unsaved: false,
     });
+    expect(retried).toEqual({ phase: "behind", base: 5, seen: 6 });
+    expect(mustLoad(retried)).toBe(true);
+  });
+
+  it("an answer with nothing written at the base stays current", () => {
     expect(
-      nextRevision(first, { type: "answered", revision: 6, unsaved: false }),
-    ).toEqual({ phase: "current", base: 6, seen: 6 });
+      nextRevision(CURRENT, {
+        type: "answered",
+        revision: 5,
+        written: false,
+        unsaved: false,
+      }),
+    ).toEqual(CURRENT);
   });
 
   it("an answer that jumps keeps the base, so a replacement meets 409", () => {
     expect(
-      nextRevision(CURRENT, { type: "answered", revision: 8, unsaved: false }),
+      nextRevision(CURRENT, {
+        type: "answered",
+        revision: 8,
+        written: true,
+        unsaved: false,
+      }),
     ).toEqual({ phase: "behind", base: 5, seen: 8 });
   });
 
   it("an answer lower than the base jumps too (the planner was deleted and opened again)", () => {
     expect(
-      nextRevision(CURRENT, { type: "answered", revision: 1, unsaved: false })
-        .phase,
+      nextRevision(CURRENT, {
+        type: "answered",
+        revision: 1,
+        written: true,
+        unsaved: false,
+      }).phase,
     ).toBe("behind");
   });
 
@@ -945,6 +990,105 @@ describe("C7 keep mine or use the saved one, for each reason — decision table 
       const next = resolve(items, view, conflicts, "saved");
       expect(next.items.groups).toEqual([g]);
       expect(next.items.lessons).toEqual([confirmed, added]);
+      expect(changesOf(next.items, next.view)).toEqual([]);
+    });
+  });
+
+  describe("day-taken when my lesson was saved and I moved it to the taken day (final review, finding 1)", () => {
+    const saved = lesson(g.id, { localDate: "2027-03-02" });
+    const theirs = lesson(g.id, { localDate: "2027-03-09" });
+    const withSaved = viewWith([g], [l, saved]);
+    const moved = { ...saved, localDate: "2027-03-09", startTime: "17:00" };
+    const items = itemsFrom(withSaved, { lessons: [l, moved] });
+    const conflicts = conflict({
+      kind: "lesson",
+      id: saved.id,
+      reason: "day-taken",
+      current: at(theirs, V2),
+    });
+
+    it("use the saved one: my lesson goes back to its saved day, theirs is shown, nothing to send", () => {
+      const next = resolve(items, withSaved, conflicts, "saved");
+      expect(next.items.lessons).toEqual(
+        expect.arrayContaining([l, saved, theirs]),
+      );
+      expect(next.items.lessons).toHaveLength(3);
+      expect(changesOf(next.items, next.view)).toEqual([]);
+    });
+
+    it("keep mine: the saved lesson takes my values; my lesson's old row is deleted", () => {
+      const next = resolve(items, withSaved, conflicts, "mine");
+      expect(changesOf(next.items, next.view)).toEqual([
+        {
+          kind: "lesson",
+          id: theirs.id,
+          base: V2,
+          value: { ...moved, id: theirs.id },
+        },
+        { kind: "lesson", id: saved.id, base: V1, deleted: true },
+      ]);
+    });
+  });
+
+  it("day-taken, use the saved one: a move that was never saved and points to my lesson becomes planned again (finding 2b)", () => {
+    const mine = lesson(g.id, { localDate: "2027-03-16" });
+    const source = lesson(g.id, {
+      localDate: "2027-03-12",
+      status: "moved",
+      movedTo: mine.id,
+    });
+    const theirs = lesson(g.id, { localDate: "2027-03-16" });
+    const items = itemsFrom(view, { lessons: [l, source, mine] });
+    const next = resolve(
+      items,
+      view,
+      conflict({
+        kind: "lesson",
+        id: mine.id,
+        reason: "day-taken",
+        current: at(theirs, V2),
+      }),
+      "saved",
+    );
+    expect(changesOf(next.items, next.view)).toEqual([
+      {
+        kind: "lesson",
+        id: source.id,
+        base: null,
+        value: { ...source, status: "planned", movedTo: null },
+      },
+    ]);
+  });
+
+  describe("deleted on the settings or the template (finding 3)", () => {
+    const items = itemsFrom(view, {
+      settings: { defaultCurrency: "USD" },
+      template: "Mine",
+    });
+    const conflicts: Conflict[] = [
+      { kind: "settings", id: "settings", reason: "deleted", current: null },
+      { kind: "template", id: "template", reason: "deleted", current: null },
+    ];
+
+    it("keep mine: both are sent again with no base", () => {
+      const next = resolve(items, view, conflicts, "mine");
+      expect(changesOf(next.items, next.view)).toEqual([
+        {
+          kind: "settings",
+          id: "settings",
+          base: null,
+          value: { defaultCurrency: "USD" },
+        },
+        { kind: "template", id: "template", base: null, value: "Mine" },
+      ]);
+    });
+
+    it("use the saved one: the screen shows the defaults, nothing to send", () => {
+      const next = resolve(items, view, conflicts, "saved");
+      expect([next.items.settings, next.items.template]).toEqual([
+        { defaultCurrency: "UAH" },
+        null,
+      ]);
       expect(changesOf(next.items, next.view)).toEqual([]);
     });
   });

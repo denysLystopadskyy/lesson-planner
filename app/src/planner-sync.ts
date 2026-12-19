@@ -70,7 +70,7 @@ export type RevisionState = { phase: SyncPhase; base: number; seen: number };
 
 export type RevisionEvent =
   | { type: "loaded"; revision: number }
-  | { type: "answered"; revision: number; unsaved: boolean }
+  | { type: "answered"; revision: number; written: boolean; unsaved: boolean }
   | { type: "conflicted"; revision: number | null }
   | { type: "visible"; hiddenMs: number; unsaved: boolean }
   | { type: "edited" }

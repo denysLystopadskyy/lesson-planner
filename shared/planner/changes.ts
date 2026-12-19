@@ -47,8 +47,14 @@ export type ReplaceRequest = {
   template: string | null;
 };
 
+/**
+ * `written` says whether this request wrote anything (batch 8.5). The revision
+ * rises by one exactly when it did. Without it the browser cannot tell "this
+ * request wrote" from "nothing written, and another device saved once".
+ */
 export type ChangesAnswer = {
   revision: number;
+  written: boolean;
   saved: { kind: ItemKind; id: string; updatedAt: string | null }[];
 };
 

@@ -168,6 +168,26 @@ describe("C10 backup files of version 2 and version 1 — equivalence partitioni
     expect(() => parsePlannerBackup(text, ACCOUNT)).toThrow(/Old Group.*-5/);
   });
 
+  it.each([
+    ["an empty default currency", { defaultCurrency: "" }, "Hi", /settings/],
+    [
+      "a template with a lone surrogate",
+      { defaultCurrency: "UAH" },
+      "Hi \ud800",
+      /template/,
+    ],
+  ])(
+    "version 1 that the server would refuse after the conversion is refused: %s (final review, finding 9)",
+    (_title, settings, template, reason) => {
+      const text = oldFileOf({
+        groupLessonPlannerData: [{ ...OLD_GROUP, currency: "UAH" }],
+        groupLessonPlannerSettings: settings,
+        paymentTemplate: template,
+      });
+      expect(() => parsePlannerBackup(text, ACCOUNT)).toThrow(reason);
+    },
+  );
+
   it("a file of a newer version is refused as newer", () => {
     const text = JSON.stringify({
       ...(JSON.parse(fileOf()) as object),

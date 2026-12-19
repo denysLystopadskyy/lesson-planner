@@ -112,6 +112,7 @@ const save = async (token: string, from: Device): Promise<Device> => {
     revision = nextRevision(revision, {
       type: "answered",
       revision: result.answer.revision,
+      written: result.answer.written,
       unsaved: changesOf(from.items, view).length > 0,
     });
   }
@@ -279,30 +280,137 @@ describe("C11 the browser modules against the real server — scenario-based tes
     expect([counts?.["groups"], counts?.["lessons"]]).toEqual([1, 2]);
   });
 
-  it("a retry after a lost answer is saved once and stays current", async () => {
+  it("a retry after a lost answer is saved once; the tab cannot tell it from another device, so it loads once", async () => {
     const { token } = await user();
-    let phone = await device(token);
-    phone = {
-      ...phone,
-      items: { ...phone.items, groups: [group({ name: "Once" })] },
-    };
-    const [request] = requestsOf(
-      changesOf(phone.items, phone.view),
-      phone.view,
-    );
+    const phone = await device(token);
+    const items = { ...phone.items, groups: [group({ name: "Once" })] };
+    const [request] = requestsOf(changesOf(items, phone.view), phone.view);
     if (!request) throw new Error("expected one request");
     await sendChanges(token, request); // the answer is "lost"
     const again = await sendChanges(token, request);
     if (again.kind !== "saved") throw new Error("expected saved");
+    expect(again.answer.written).toBe(false);
     const revision = nextRevision(phone.revision, {
       type: "answered",
       revision: again.answer.revision,
+      written: again.answer.written,
       unsaved: false,
     });
-    expect(revision).toEqual({
-      phase: "current",
-      base: phone.revision.base + 1,
-      seen: phone.revision.base + 1,
+    expect(mustLoad(revision)).toBe(true);
+    const reopened = await openPlanner(token, "Europe/Warsaw");
+    expect(reopened.groups.map((item) => item.value.name)).toEqual(["Once"]);
+  });
+
+  it("a deletion of what another device already deleted writes nothing, so the tab is behind and its replacement is refused (final review, finding 4)", async () => {
+    const { token } = await user();
+    const g = group({ name: "Deleted on the phone" });
+    const x = lesson(g.id);
+    let laptop = await device(token);
+    laptop = await save(token, {
+      ...laptop,
+      items: { ...laptop.items, groups: [g], lessons: [x] },
     });
+    const phone = await device(token);
+    await save(token, {
+      ...phone,
+      items: { ...phone.items, groups: [], lessons: [] },
+    });
+
+    laptop = await save(token, {
+      ...laptop,
+      items: { ...laptop.items, lessons: [] },
+    });
+    expect(laptop.revision.phase).toBe("behind");
+    const replaced = await replacePlanner(
+      token,
+      replaceRequestOf(laptop.items, laptop.revision.base),
+    );
+    expect(replaced.kind).toBe("conflict");
+  });
+});
+
+/**
+ * Two known defects of moves, pinned with the answer they should give
+ * (testing.md: a known defect gets a DEF row and a pinned test). Vitest has no
+ * `fixme`, so they are skipped, as DEF-049's pin is. Moves are first written
+ * by the app in batch 8.8, so neither can happen before it.
+ */
+describe("Known defects of moves, pinned — error guessing", () => {
+  /** A group with lessons, saved by one device; a second device opens. */
+  const twoDevices = async (lessons: (groupId: string) => LessonItem[]) => {
+    const { token } = await user();
+    const g = group();
+    const first = lessons(g.id);
+    let phone = await device(token);
+    phone = await save(token, {
+      ...phone,
+      items: { ...phone.items, groups: [g], lessons: first },
+    });
+    const laptop = await device(token);
+    return { token, g, phone, laptop, first };
+  };
+
+  it.skip("DEF-050: a stale edit of a moved lesson whose move was undone elsewhere is a 409, not a 400", async () => {
+    const target = lesson(randomUUID(), { localDate: "2027-01-20" });
+    const { token, g, phone, laptop } = await twoDevices((groupId) => {
+      target.groupId = groupId;
+      return [
+        lesson(groupId, {
+          id: "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e",
+          localDate: "2027-01-05",
+          status: "moved",
+          movedTo: target.id,
+        }),
+        target,
+      ];
+    });
+    const [moved] = phone.items.lessons;
+    if (!moved) throw new Error("expected the moved lesson");
+    await save(token, {
+      ...phone,
+      items: {
+        ...phone.items,
+        lessons: [{ ...moved, status: "planned", movedTo: null }],
+      },
+    });
+    const items = {
+      ...laptop.items,
+      lessons: [{ ...moved, chargedMonth: "2027-02" }, target],
+    };
+    const [request] = requestsOf(changesOf(items, laptop.view), laptop.view);
+    if (!request) throw new Error("expected one request");
+    const result = await sendChanges(token, request);
+    expect(result.kind).toBe("conflict");
+    expect(g.id).toBe(target.groupId);
+  });
+
+  it.skip("DEF-051: keep mine after two devices moved two lessons into one day is accepted", async () => {
+    const { token, g, phone, laptop, first } = await twoDevices((groupId) => [
+      lesson(groupId, { localDate: "2027-01-05" }),
+      lesson(groupId, { localDate: "2027-01-06" }),
+    ]);
+    const [a, z] = first;
+    if (!a || !z) throw new Error("expected two lessons");
+    const h = lesson(g.id, { localDate: "2027-01-20" });
+    await save(token, {
+      ...phone,
+      items: {
+        ...phone.items,
+        lessons: [a, { ...z, status: "moved", movedTo: h.id }, h],
+      },
+    });
+    const m = lesson(g.id, { localDate: "2027-01-20" });
+    const items = {
+      ...laptop.items,
+      lessons: [{ ...a, status: "moved" as const, movedTo: m.id }, z, m],
+    };
+    const [request] = requestsOf(changesOf(items, laptop.view), laptop.view);
+    if (!request) throw new Error("expected one request");
+    const first409 = await sendChanges(token, request);
+    if (first409.kind !== "conflict") throw new Error("expected a conflict");
+    const next = resolve(items, laptop.view, first409.answer.conflicts, "mine");
+    const [again] = requestsOf(changesOf(next.items, next.view), next.view);
+    if (!again) throw new Error("expected one request");
+    expect((await sendChanges(token, again)).kind).toBe("saved");
   });
 });
