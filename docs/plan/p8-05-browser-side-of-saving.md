@@ -290,7 +290,7 @@ black-box unless the row says otherwise.
 | C3  | Which items changed                                              | CT         | functional | equivalence partitioning               | 16: nothing changed; key order; a group new, changed, removed with its known lessons, removed with none; a lesson new, changed, removed; the single items changed; no settings or template on the server (default, new value); groups and single items first; `hasUnsaved`; `viewOf` and `itemsOf`; `replaceRequestOf`                                                                                                                                                                                         | `app/src/planner-sync.test.ts`         |
 | C4  | A save is split, and what depends on each other travels together | CT         | functional | 2-value BVA and scenario-based testing | 15: no change; 500 and 501 changes; the byte limit exactly and one byte below; UTF-8 bytes; every request within both limits; groups first; a move; the undo of a move; a day freed by a cancel and by a deletion; two lessons that trade days; the same day in two groups; the order kept; a unit larger than one request                                                                                                                                                                                     | `app/src/planner-sync.test.ts`         |
 | C5  | The view takes each saved version                                | CT         | functional | equivalence partitioning               | 5: a changed item; a new item; a deleted lesson; a deleted group with its lessons; the single items                                                                                                                                                                                                                                                                                                                                                                                                            | `app/src/planner-sync.test.ts`         |
-| C6  | The revision rule                                                | CT         | functional | state transition testing               | 46: the 36 cells of the table (12 events × 3 states, all transitions); 10 checks of `base`, `seen` and `mustLoad` (the start, a fitting answer, a split save of three, a retry after a lost answer loads once, nothing written at the base, a jump keeps the base, a revision below the base, a load, a conflict with no revision)                                                                                                                                                                             | `app/src/planner-sync.test.ts`         |
+| C6  | The revision rule                                                | CT         | functional | state transition testing               | 48: the 36 cells of the table (12 events × 3 states, all transitions); 10 checks of `base`, `seen` and `mustLoad` (the start, a fitting answer, a split save of three, a retry after a lost answer loads once, nothing written at the base, a jump keeps the base, a revision below the base, a load, a conflict with no revision); 2 for an answer with no `written` field                                                                                                                                    | `app/src/planner-sync.test.ts`         |
 | C7  | Keep mine or use the saved one, for each reason                  | CT         | functional | decision table testing                 | 18: the 10 rules (5 reasons × 2 choices); a group deleted here that is newer elsewhere, use saved; one choice for every conflict; `needsDialog` (conflicts, an error alone); after the final review: day-taken with a saved lesson (both choices), a move never saved (use saved), a deleted settings and template (both choices)                                                                                                                                                                              | `app/src/planner-sync.test.ts`         |
 | C8  | Each status of each route means one thing                        | CT         | functional | equivalence partitioning               | 20: open 200, with `confirmFrom`, 401, 422, 503, no answer; changes 200, 409, 400, 413, 401, 500, 503, not JSON; replace 200, 409, 400; delete 200, without the counts, 500                                                                                                                                                                                                                                                                                                                                    | `app/src/planner-api.test.ts`          |
 | C9  | The canonical time zone (DEF-048, the browser's half)            | CT         | functional | equivalence partitioning               | 9: four names (one in lower case, one with Intl's own canonical name); three that are not zones (unknown, empty, an offset); the browser's zone; an unknown browser zone becomes `UTC`                                                                                                                                                                                                                                                                                                                         | `app/src/planner-api.test.ts`          |
@@ -357,7 +357,10 @@ seeded fault is F24 below.
 - The `Test:` commit `8b1c677` widens C13 after fault seeding (F24).
 - **The second cycle** answers the final review. Its Red commit `19d3fea`
   changes the type of `ChangesAnswer` and gives the server a placeholder
-  `written: false`, so that the types hold; Green fills it in. In Green
+  `written: false`, so that the types hold; Green fills it in. So only one of
+  the three C15 cases could fail at Red (see "Independent review"). The "keep
+  mine" case of finding 1 also passed at Red: it pins behaviour that was
+  already there. In Green
   `141a906` one 8.4 oracle changed: C9 of 8.4 compared the repeated answer
   with the first in full; the repeat now says `written: false`.
 
@@ -378,15 +381,16 @@ seeded fault is F24 below.
 
 - [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 locally. CI not yet run.
-- [x] Coverage: 232 / 232 (C1 15, C2 9, C3 16, C4 15, C5 5, C6 46, C7 18,
+- [x] Coverage: 234 / 234 (C1 15, C2 9, C3 16, C4 15, C5 5, C6 48, C7 18,
       C8 20, C9 9, C10 16, C11 7, C12 48, C13 5, C15 3); C14 is the
-      regression suites. DEF-050 and DEF-051 are pinned, not counted.
+      regression suites. DEF-050 to DEF-055 are pinned, not counted.
 - [x] The TDD log is complete, with the fault seeding table.
 - [x] Every new anomaly has a DEF row or an explanation on this page:
-      DEF-050 and DEF-051; findings 6 to 8 of the final review are explained
+      DEF-050 to DEF-055; findings 6 to 8 of the final review are explained
       there.
-- [x] Counts: `test:unit` 1555 passed and 3 skipped; `test:e2e` 291 passed
-      and 5 skipped.
+- [x] Counts: `test:unit` 1557 passed and 10 skipped (at `da67458`);
+      `test:e2e` 291 passed and 5 skipped (at `141a906`; only tests changed
+      after it).
 
 ## Confirmation and regression testing
 
@@ -476,7 +480,7 @@ new code. Its fixes are the second TDD cycle (`19d3fea`, `141a906`).
 
 | #   | Finding                                                                                                                                   | Level  | What was done                                                                                                         |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------- |
-| 1   | Use the saved one on `day-taken` deleted her saved lesson: it left the screen but stayed in the view, so a deletion was sent              | high   | Fixed: the saved lesson goes back to its day (C7, two new cases; F28)                                                 |
+| 1   | Use the saved one on `day-taken` deleted her saved lesson: it left the screen but stayed in the view, so a deletion was sent              | high   | Fixed: the saved lesson goes back to its day (C7: one test of the fix, one characterization test of keep mine; F28)   |
 | 2a  | Keep mine on `day-taken` after two devices moved two lessons into one day: the server refuses two moves to one lesson (`400`)             | medium | **DEF-051**, pinned with a skipped test; for 8.8, which first writes moves                                            |
 | 2b  | Use the saved one on `day-taken`: a move that was never saved still pointed to the dropped lesson (`400`)                                 | medium | Fixed: it becomes planned again (C7, a new case; F29)                                                                 |
 | 3   | A `deleted` conflict on the settings or the template repeated without end                                                                 | medium | Fixed: keep mine sends it with no base; use the saved one shows the default (C7, two new cases; F30)                  |
@@ -486,6 +490,39 @@ new code. Its fixes are the second TDD cycle (`19d3fea`, `141a906`).
 | 7   | `canonicalTimeZone` gives older names on V8 (`Europe/Kyiv` becomes `Europe/Kiev`) than in Firefox and Safari                              | low    | Recorded on DEF-048. Nothing compares zone names yet                                                                  |
 | 8   | A unit that cannot be split answers `413`, which cannot be retried (about 3,400 lessons in one deleted group)                             | low    | Recorded. `isRetryable` already refuses a `413`; 8.6 must show it, not loop                                           |
 | 9   | A version 1 backup did not pass the server's checks after the conversion                                                                  | low    | Fixed: it passes `parseReplace` too (C10, two new cases; F31)                                                         |
+
+## Independent review of the second cycle
+
+The planning session had an independent review of `19d3fea` and `141a906`
+(2026-12-19).
+
+- **Confirmed closed:** all five fixes of the second cycle (findings 1, 2b, 3,
+  4 and 9). The data loss of finding 1 is gone. `written` is set on the only
+  `200` path, is in the shared type and the bundle, and the client is safe
+  when it is missing.
+- **Four new defects around moved lessons**, recorded and not fixed here, as
+  on #134 ("DEF rows first"). Each needs a `moved` lesson, an unsaved move or
+  a lesson that changes its day and keeps its id, which no screen writes
+  before 8.8:
+  - **DEF-052:** use the saved one puts my lesson back without its move
+    target; the next save is a `400`.
+  - **DEF-053:** a lesson put back or reset can share a day with a new one.
+  - **DEF-054:** the reset of finding 2b also runs when the target stays.
+  - **DEF-055:** a `deleted` lesson leaves a move pointing at it.
+  - **Batches 8.6 and 8.7 must confirm** that no action of theirs writes
+    `movedTo` or changes the day of a lesson that keeps its id.
+- **Each trace was run here** (`da67458`): every test got the expected `409`
+  first (or the expected screen), and failed as the review said.
+- **Three notes on the evidence of the second cycle**, checked against the TDD
+  log:
+  - The "keep mine" test of finding 1 passes on the old code too. It is a
+    characterization test, not a test of the fix. It was committed in the Red
+    commit, not in a `Test:` commit.
+  - Red put a constant `written: false` in `save.ts`, so two of the three C15
+    cases ("the same request again", "a deletion of an item already gone")
+    could not fail at Red. Only "a request that writes" did.
+  - No test covered an answer with no `written` field. Two now do (C6); they
+    pass on the code as it is (`da67458`).
 
 ## Merge order and dependencies
 
