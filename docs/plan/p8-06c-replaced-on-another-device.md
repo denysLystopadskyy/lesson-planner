@@ -235,6 +235,14 @@ the save loop suites, and the browser specs of import and two devices.
 - **Pictures:** no screenshot baseline changed.
 - **No pull request and no CI:** the branch opens into `main` only after
   #159 has merged.
+- **A preview and a Neon copy were made anyway, by mistake.** Pushing this
+  branch (at `4515bd2`, 2026-12-19 20:09 UTC) started a Vercel preview: the
+  preview guard (`scripts/should-build-preview.mjs`) builds for a branch push
+  that changes `app/`, as this one does, with or without a pull request. So
+  Vercel made the Neon branch `preview/claude/p8-06c-replaced-on-another-device`
+  (`br-purple-river-b120dyez`), a copy of production. Not deleted: that is a
+  Neon write and needs the owner's yes. The branch is not pushed again until
+  the planning session says so; later commits stay local.
 
 ## Merge order and dependencies
 
