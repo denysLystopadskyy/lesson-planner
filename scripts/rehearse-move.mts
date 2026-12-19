@@ -161,6 +161,8 @@ const accounts = await rows<{ user_id: string }>(
 console.log(`Accounts to move: ${String(accounts.length)}`);
 
 let allEqual = true;
+/** Payment messages compared that are not empty, over all accounts. */
+let messagesCompared = 0;
 for (const [index, { user_id: user }] of accounts.entries()) {
   const label = `Account ${String(index + 1)}`;
   const before = await documentsOf(user);
@@ -185,6 +187,7 @@ for (const [index, { user_id: user }] of accounts.entries()) {
   const untouched = (await documentsOf(user)).raw === before.raw;
   const shapeEqual = documentDifference(original, moved) === null;
   const messagesEqual = hash(messagesBefore) === hash(messagesAfter);
+  messagesCompared += messagesBefore.filter((text) => text !== "").length;
 
   // The way back, then the move again.
   await pool.query(part("A").replaceAll("{{SUB}}", user));
@@ -232,6 +235,6 @@ for (const [index, { user_id: user }] of accounts.entries()) {
 }
 
 await pool.end();
-const result = verdict(accounts.length, allEqual);
+const result = verdict(accounts.length, messagesCompared, allEqual);
 console.log(result.line);
 process.exit(result.code);

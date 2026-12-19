@@ -45,6 +45,12 @@ describe("C9 the rehearsal runs only on the named branch — equivalence partiti
     ).toBeNull();
   });
 
+  it("the parameters Neon gives (sslmode, channel_binding): allowed", () => {
+    expect(
+      targetRefusal(`${BRANCH}&channel_binding=require`, PROD, MINE, FLAG),
+    ).toBeNull();
+  });
+
   it("a local container, named as localhost: allowed (for trying it)", () => {
     expect(
       targetRefusal(
@@ -115,6 +121,49 @@ describe("C9 the rehearsal runs only on the named branch — equivalence partiti
     ["the branch named as production too", BRANCH, MINE, MINE, FLAG],
     ["an endpoint that is not an id", BRANCH, "production", MINE, FLAG],
     ["no --on-a-branch", BRANCH, PROD, MINE, []],
+    [
+      "the named branch's label on another domain",
+      at("ep-branch-111111.evil.example/db"),
+      PROD,
+      MINE,
+      FLAG,
+    ],
+    [
+      "the named branch's label before production's host",
+      at(`ep-branch-111111.ep-prod-222222.${HOST.split("/")[0] ?? ""}`),
+      PROD,
+      MINE,
+      FLAG,
+    ],
+    [
+      "a percent sign in the host",
+      at(`ep-branch-111111%2eep-prod-222222.${HOST.split("/")[0] ?? ""}`),
+      PROD,
+      MINE,
+      FLAG,
+    ],
+    [
+      "an options parameter",
+      `${BRANCH}&options=endpoint%3D${PROD}`,
+      PROD,
+      MINE,
+      FLAG,
+    ],
+    ["a port parameter", `${BRANCH}&port=5433`, PROD, MINE, FLAG],
+    [
+      "an sslrootcert parameter",
+      `${BRANCH}&sslrootcert=/etc/passwd`,
+      PROD,
+      MINE,
+      FLAG,
+    ],
+    [
+      "localhost named, another host whose first label is localhost",
+      "postgres://p:t@localhost.evil.example/db",
+      PROD,
+      "localhost",
+      FLAG,
+    ],
     ["a pasted psql command", `psql '${BRANCH}'`, PROD, MINE, FLAG],
     ["not a postgres URL", `https://${SECRET}@example.test/`, PROD, MINE, FLAG],
   ] as const)("%s: refused", (_title, url, production, branch, args) => {
@@ -168,20 +217,30 @@ describe("C9 an error shows its kind and code, never its message — equivalence
 });
 
 describe("C9 the verdict: nothing compared is not a pass — equivalence partitioning", () => {
-  it("accounts compared, all equal: passes", () => {
-    expect(verdict(2, true)).toEqual({ line: "Result: all equal", code: 0 });
+  it("messages compared, all equal: passes", () => {
+    expect(verdict(2, 14, true)).toEqual({
+      line: "Result: all equal",
+      code: 0,
+    });
   });
 
-  it("accounts compared, not all equal: fails", () => {
-    expect(verdict(2, false)).toEqual({
+  it("messages compared, not all equal: fails", () => {
+    expect(verdict(2, 14, false)).toEqual({
       line: "Result: NOT all equal",
       code: 1,
     });
   });
 
   it("no account compared: fails, and says so", () => {
-    expect(verdict(0, true)).toEqual({
-      line: "Result: NOTHING COMPARED (no account to move: is this the right branch?)",
+    expect(verdict(0, 0, true)).toEqual({
+      line: "Result: NOTHING COMPARED (no account to move: a branch that is not a fresh copy of production, or one rehearsed already?)",
+      code: 1,
+    });
+  });
+
+  it("accounts but not one payment message: fails, and says so", () => {
+    expect(verdict(2, 0, true)).toEqual({
+      line: "Result: NOTHING COMPARED (no payment message in any account)",
       code: 1,
     });
   });

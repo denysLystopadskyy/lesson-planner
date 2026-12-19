@@ -117,6 +117,7 @@ export const safeErrorText = (error: unknown): string => {
  */
 export const verdict = (
   compared: number,
+  _messages: number,
   allEqual: boolean,
 ): { line: string; code: number } => {
   if (compared === 0) {
