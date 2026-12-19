@@ -225,6 +225,7 @@ describe("plannerReducer — state transition testing of an edit and a replaceme
       view,
       items: itemsOf(view),
       basedOn: state.items,
+      elsewhere: false,
     });
 
     expect(state.items.groups).toHaveLength(1);
@@ -248,6 +249,7 @@ describe("plannerReducer — state transition testing of an edit and a replaceme
       view,
       items: itemsOf(view),
       basedOn: based,
+      elsewhere: false,
     });
 
     expect(after.items.template).toBe("Mine");
@@ -267,6 +269,7 @@ describe("plannerReducer — state transition testing of an edit and a replaceme
       view,
       items: itemsOf(view),
       basedOn: replaced.items,
+      elsewhere: false,
     });
 
     expect(after.view).toBe(replaced.view);
@@ -285,6 +288,7 @@ describe("plannerReducer — state transition testing of an edit and a replaceme
       view,
       items: itemsOf(view),
       basedOn: null,
+      elsewhere: false,
     });
 
     expect(after.view).toBe(view);
@@ -503,5 +507,53 @@ describe("C3 sync status — state transition testing, all transitions", () => {
     for (const action of edits) {
       expect(plannerReducer(before, action).sync).toBe(before.sync);
     }
+  });
+});
+
+/**
+ * Batch 8.6c, test condition C1 (DEF-062): the store counts the loads from
+ * another device that it takes, so that the Undo of an import can end when
+ * one arrives. State transition testing: a load from elsewhere, a load that
+ * brings nothing new, and a load that an edit overtook.
+ */
+describe("C1 loads from another device — state transition testing", () => {
+  const loaded = (state: PlannerState, elsewhere: boolean): PlannerState => {
+    const view = viewOf(plannerOf({ revision: 9 }));
+    return plannerReducer(state, {
+      type: "remote/loaded",
+      upTo: state.replace.wanted,
+      view,
+      items: itemsOf(view),
+      basedOn: state.items,
+      elsewhere,
+    });
+  };
+
+  it("A load from another device raises the count", () => {
+    const before = stateOf();
+    expect(loaded(before, true).elsewhere).toBe(1);
+  });
+
+  it("A load that brings nothing new leaves the count", () => {
+    const before = stateOf();
+    expect(loaded(before, false).elsewhere).toBe(0);
+  });
+
+  it("A load that an edit overtook is not taken and leaves the count", () => {
+    const before = stateOf();
+    const view = viewOf(plannerOf({ revision: 9 }));
+    const edited = plannerReducer(before, {
+      type: "items/edit",
+      items: { ...before.items, template: "Mine" },
+    });
+    const after = plannerReducer(edited, {
+      type: "remote/loaded",
+      upTo: 0,
+      view,
+      items: itemsOf(view),
+      basedOn: before.items,
+      elsewhere: true,
+    });
+    expect(after.elsewhere).toBe(0);
   });
 });

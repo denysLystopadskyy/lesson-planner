@@ -14,6 +14,10 @@ import {
   importCsv,
   undoImport,
 } from "../ui/screenplay/tasks/csv-tasks";
+import {
+  addGroup,
+  closeModalWithEscape,
+} from "../ui/screenplay/tasks/group-tasks";
 
 /**
  * Import and undo in remote mode — plan batch 6.3, test conditions C6 and C7,
@@ -360,3 +364,66 @@ emptyAccount.describe("C7 The teacher's cutover path — scenario-based", () => 
     },
   );
 });
+
+/* ---------------------------------------------------------------------------
+ * Batch 8.6c, C3 (DEF-062): the Undo of an import ends when the tab loads
+ * another device's changes, and only then.
+ * ------------------------------------------------------------------------- */
+
+nonEmpty.describe(
+  "C3 The Undo of an import and another device — state transition testing",
+  () => {
+    nonEmpty(
+      "Another device saves after her import: once this tab loads it, Undo is gone",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const file = testInfo.outputPath("her-backup.json");
+        await writeBackup(file);
+        await expect(indicator(page)).toHaveText(SAVED);
+        answerConfirms(page);
+        await actor.attemptsTo(importBackup(file));
+        await expect(page.locator("#undoImportBtn")).toBeVisible();
+        await expect(indicator(page)).toHaveText(SAVED);
+
+        // Given another device saves after her import,
+        const before = await readServer(request, token);
+        await putServerDocument(request, token, "data", [
+          ...((before.data?.body as unknown[] | undefined) ?? []),
+          buildGroup({ name: "From Another Device", dates: [] }),
+        ]);
+
+        // when her next save shows it and the tab loads it,
+        await actor.attemptsTo(
+          addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
+          closeModalWithEscape(),
+        );
+        await expect(page.getByTestId("group-card-name")).toContainText([
+          "From Another Device",
+        ]);
+
+        // then Undo is no longer offered: it would replace that change.
+        await expect(page.locator("#undoImportBtn")).toHaveCount(0);
+      },
+    );
+
+    nonEmpty(
+      "Only she edits after her import: Undo is still offered",
+      async ({ actor, page }, testInfo) => {
+        const file = testInfo.outputPath("her-backup.json");
+        await writeBackup(file);
+        await expect(indicator(page)).toHaveText(SAVED);
+        answerConfirms(page);
+        await actor.attemptsTo(importBackup(file));
+        await expect(indicator(page)).toHaveText(SAVED);
+
+        await actor.attemptsTo(
+          addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
+          closeModalWithEscape(),
+        );
+        await expect(indicator(page)).toHaveText(SAVED);
+
+        await expect(page.locator("#undoImportBtn")).toBeVisible();
+      },
+    );
+  },
+);

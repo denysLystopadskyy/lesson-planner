@@ -1023,6 +1023,44 @@ describe("C21 a locked planner — equivalence partitioning of the answer", () =
 });
 
 /**
+ * Batch 8.6c, test condition C2 (DEF-062): a load brings another device's
+ * changes when the planner's revision in its answer is above what this tab
+ * knows from its own saves. Equivalence partitioning: a load after the answer
+ * showed another device's save, and a load after a minute hidden when nothing
+ * changed.
+ */
+describe("C2 a load from another device — equivalence partitioning", () => {
+  it("a load after another device saved is marked as from elsewhere", async () => {
+    const h = startLoop(plannerOf(1));
+    h.setPrice(11000);
+    await advance(1000);
+    request(0).answer(200, savedAnswer(0, 5, T1)); // another device saved
+    await settle();
+    request(1).answer(200, plannerOf(5, 11000));
+    await settle();
+    h.render();
+
+    expect(h.screen.elsewhere).toBe(1);
+  });
+
+  it("a load after a minute hidden, with nothing new, is not", async () => {
+    const h = startLoop(plannerOf(1));
+    Object.assign(document, { visibilityState: "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await advance(60_001);
+    Object.assign(document, { visibilityState: "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await settle();
+    expect(request(0).path).toBe("/api/planner/open");
+    request(0).answer(200, plannerOf(1)); // the same revision: nothing new
+    await settle();
+    h.render();
+
+    expect(h.screen.elsewhere).toBe(0);
+  });
+});
+
+/**
  * Known defects of the save loop, recorded in the round after the reviews
  * (batch 8.6b) and not fixed there. Each test holds the wanted result and is
  * skipped, as the registry asks: a test never asserts a defect as expected.
