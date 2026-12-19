@@ -22,6 +22,11 @@ import {
  * ISTQB techniques: state transition testing for the sync status (C3, every
  * cell of the table, the ignored ones included) and for the replacement;
  * equivalence partitioning for the start.
+ *
+ * The stamp ("Saved hh:mm") is the newest version of her data: groups,
+ * lessons, settings and template. The time zone is written by the first
+ * `open`, not by her, so an empty account says nothing is saved yet, as it
+ * did before the switch (`sign-in.spec.ts`).
  */
 
 const T0 = "2026-06-15T09:00:00.000Z";
@@ -107,7 +112,7 @@ describe("initialState — equivalence partitioning on the opened planner", () =
     expect(state.items.template).toBeNull();
   });
 
-  it("The stamp shown is the newest version of any item", () => {
+  it("The stamp shown is the newest version of her data, the time zone left out", () => {
     expect(initialState(plannerOf()).sync).toEqual({
       status: "off",
       savedAt: "2026-06-15T09:30:00.000Z",
@@ -123,7 +128,7 @@ describe("initialState — equivalence partitioning on the opened planner", () =
           template: null,
         }),
       ).sync.savedAt,
-    ).toBe(T0);
+    ).toBeNull();
   });
 });
 
