@@ -288,12 +288,20 @@ The answer to a conflict is always `409`, never `500`, because the app repeats a
 `500` without end. Nothing of that request is saved. The answer lists every item in
 conflict with what the server holds:
 
-| What happened on the other device               | Keep mine                                         | Use the saved one                   |
-| ----------------------------------------------- | ------------------------------------------------- | ----------------------------------- |
-| It changed the same item                        | My version replaces it                            | My change is dropped                |
-| It deleted the item                             | The item is created again                         | It disappears here too              |
-| It added a lesson for the same group and day    | The saved lesson takes my values and keeps its id | My lesson is dropped                |
-| It deleted the group, and I have a lesson in it | The group is created again as it is on my screen  | The group and its lessons disappear |
+| What happened on the other device                     | Keep mine                                                               | Use the saved one                                                |
+| ----------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| It changed the same item                              | My version replaces it                                                  | My change is dropped                                             |
+| It deleted the item                                   | The item is created again                                               | It disappears here too                                           |
+| It added a lesson for the same group and day          | The saved lesson takes my values and keeps its id                       | My lesson is dropped                                             |
+| It deleted the group, and I have a lesson in it       | The group is created again as it is on my screen                        | The group and its lessons disappear                              |
+| It added or changed a lesson of a group that I delete | The group is deleted with all its lessons, also the ones I had not seen | My delete is dropped: the group stays, with its lessons as saved |
+
+The fifth row was decided by the owner on 2026-12-19 ("Make it a conflict"). The
+words in its two columns are the builder's (batch 8.5). A group deletion names every
+lesson of the group it knows, with the version it knows. A lesson the other device
+**changed** counts like an added one, for example a lesson it confirmed, because the
+question before the delete names the number of completed lessons **(batch 8.5's call)**.
+A known lesson that the other device deleted is not a conflict: both want it gone.
 
 She chooses once for all items of one answer. The server checks the day and the group
 before it writes. If a database rule still refuses, that is a `409` too.
