@@ -359,7 +359,7 @@ Lists of every title at `c2eb144` and at the head (`npx playwright test --list`,
 `npx vitest list`) were saved in the batch's notes folder outside the
 repository and compared by a script. Browser titles: 296 at the base, 305 at
 the head (15 gone, 24 new). Unit titles (one per `it`, a table counts once):
-979 at the base, 1018 at the head. Every title that is gone, with its
+979 at the base, 1016 at the head (`vitest list` leaves out skipped tests, such as the two pins of DEF-060 and DEF-061). Every title that is gone, with its
 reason; the new titles are the rows of the test conditions above. The second
 cycle (after the final review) only added titles: compared with the list made
 before it, none is gone. The third cycle renamed one unit title, "an edit made
