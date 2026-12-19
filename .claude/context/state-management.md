@@ -308,6 +308,12 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md).
   the in-memory undo before it calls the store. Otherwise Undo would send the
   planner from before the import over the newer version she chose to keep.
   **Keep this screen** leaves the undo alone: the screen is what she kept.
+- **The undo offer also ends when the tab loads another device's changes**
+  (batch 8.6c, DEF-062). A load brings them when the planner's `revision` in
+  its answer is above what the tab knows from its own saves; the store counts
+  such loads (`elsewhere`), and `App` offers Undo only while the count is the
+  one it had at the import. **The planning session's call, changeable by the
+  owner** (asked 2026-12-19; the owner answered "Continue").
 - **Trigger 2 (middleware) still did not fire.** Nothing in this batch needs to
   intercept an action.
 

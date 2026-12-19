@@ -151,24 +151,40 @@ safe side.
 
 ## Test conditions
 
-| ID  | Test condition                                                                   | Test level | Test type  | Technique                | Coverage items                                                                                                                      | File                                 |
-| --- | -------------------------------------------------------------------------------- | ---------- | ---------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| C1  | The store counts the loads from another device that it takes (DEF-062)           | CT         | functional | state transition testing | 3: a load from elsewhere raises the count; a load that brings nothing new does not; a load that an edit overtook does not           | `app/src/store.test.ts`              |
-| C2  | The save loop marks a load from another device by its revision (DEF-062)         | CT         | functional | equivalence partitioning | 2: a load after another device's save (the answer jumped) is from elsewhere; a load after a minute hidden, with nothing new, is not | `app/src/planner-save-loop.test.ts`  |
-| C3  | The Undo of an import ends when the tab loads another device's changes (DEF-062) | ST         | functional | state transition testing | 2: an import, another device saves, her next save loads it: no Undo; an import, then an edit of hers alone: the Undo stays          | `e2e/features/remote-import.spec.ts` |
+| ID  | Test condition                                                                   | Test level | Test type  | Technique                | Coverage items                                                                                                                                                                                            | File                                 |
+| --- | -------------------------------------------------------------------------------- | ---------- | ---------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| C1  | The store counts the loads from another device that it takes (DEF-062)           | CT         | functional | state transition testing | 3: a load from elsewhere raises the count; a load that brings nothing new does not; a load that an edit overtook does not                                                                                 | `app/src/store.test.ts`              |
+| C2  | The save loop marks a load from another device by its revision (DEF-062)         | CT         | functional | equivalence partitioning | 2: a load after another device's save (the answer jumped) is from elsewhere; a load after a minute hidden, with nothing new, is not                                                                       | `app/src/planner-save-loop.test.ts`  |
+| C3  | The Undo of an import ends when the tab loads another device's changes (DEF-062) | ST         | functional | state transition testing | 3: an import, another device saves, her next save loads it: no Undo; an import, then an edit of hers alone: the Undo stays; a load from elsewhere before the import, then an edit of hers: the Undo stays | `e2e/features/remote-import.spec.ts` |
 
 ## Tasks
 
 - [x] Step 1: the mechanism for DEF-059 (above); the migration goes to the
       owner.
-- [ ] DEF-062: Red (C1, C2, C3), then Green.
-- [ ] Fault seeding of DEF-062's code.
+- [x] DEF-062: Red (C1, C2, C3), then Green.
+- [x] Fault seeding of DEF-062's code.
 - [ ] DEF-059: waits for the owner's answer about the migration.
 
 ## TDD log
 
-| Step | Commit | Command | Result |
-| ---- | ------ | ------- | ------ |
+| Step  | Commit    | Command                                                  | Result                                                     |
+| ----- | --------- | -------------------------------------------------------- | ---------------------------------------------------------- |
+| Red   | `89a3ff4` | `npx vitest run app/src/store.test.ts`                   | fails with: `expected undefined to be 1`                   |
+| Red   | `89a3ff4` | `npx vitest run app/src/planner-save-loop.test.ts`       | fails with: `expected undefined to be 1`                   |
+| Green | `8b75980` | `npm run test:unit`                                      | passes                                                     |
+| Test  | `e331f2c` | `npx playwright test e2e/features/remote-import.spec.ts` | passes (a load from elsewhere before the import, after G5) |
+
+Notes on the evidence:
+
+- At `89a3ff4` the 3 tests of C1 and the 2 of C2 fail on their assertions.
+  The browser case "Another device saves after her import: …" fails there on
+  the Undo button (`toHaveCount(0)`), after the other device's group is on
+  screen; "Only she edits after her import: …" passes there, and must.
+- `e331f2c` is a test written after the Green it tests (G5 showed the gap).
+- One run of `npm run test:unit` at `8b75980` reported 5 files failed and 219
+  tests skipped (failures in setup, not assertions); its output kept only the
+  summary. The two runs after it were green (57 files, 1721 passed, 12
+  skipped). Recorded, not explained.
 
 ## Acceptance criteria
 
@@ -196,8 +212,13 @@ the save loop suites, and the browser specs of import and two devices.
 
 ## Fault seeding
 
-| Defect put in on purpose | Result |
-| ------------------------ | ------ |
+| Defect put in on purpose                                                 | Result                                                                                                                           |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| G1: the loop marks no load as from elsewhere                             | caught: 1 fails (C2)                                                                                                             |
+| G2: `>=` for `>`: a load with the same revision counts as from elsewhere | caught: 1 fails (C2)                                                                                                             |
+| G3: the store does not count                                             | caught: 1 fails (C1)                                                                                                             |
+| G4: App offers Undo whatever the count                                   | caught: 1 fails (C3)                                                                                                             |
+| G5: App offers Undo only while the count is 0                            | **not caught at first**: no case had a load from elsewhere before the import. Case added (`e331f2c`); run again: caught, 1 fails |
 
 ## Results
 
