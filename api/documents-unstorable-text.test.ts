@@ -224,7 +224,7 @@ describe("DEF-049 well-formed text is kept — boundary value analysis", () => {
  * overflows the stack and the route answers `500`. Skipped until a fix
  * (Vitest has no `fixme`; testing.md §2.8).
  */
-describe("DEF-056 a very deep body — boundary value analysis", () => {
+describe("DEF-056 a very deep body — error guessing", () => {
   it.skip("DEF-056: PUT /api/documents/template with 30,000 nested arrays answers 400", async () => {
     const { token } = await newUser();
     const deep = "[".repeat(30_000) + "]".repeat(30_000);

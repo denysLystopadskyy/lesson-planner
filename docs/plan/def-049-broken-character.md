@@ -93,6 +93,10 @@ At the red commit, 12 tests failed and 40 passed. The C5 cases passed there
 too: well-formed text was never refused. Fault seeding shows that they can
 fail.
 
+**The `Test:` commit `be1319d`** adds the skipped pin of DEF-056, a defect
+that this batch does not fix. It is not a characterization test. Its skip was
+removed once, and it failed with `expected 500 to be 400`.
+
 ## Acceptance criteria
 
 - [x] **Given** her planner holds a broken character, **when** the app saves,
@@ -162,11 +166,14 @@ document"}` and writes nothing. That is the same answer as for U+0000. The
   PGlite's `jsonb` accepts in 7,240 cases and found no difference. It found
   [DEF-056](def-registry.md), an older `500` for a very deep body.
 - **Not verified:** the answer on a preview or on production, and the message
-  on screen in a browser.
+  on screen in a browser. Why PGlite answered `409` for some very deep bodies
+  (DEF-056).
 
-**Where a lone surrogate can come from:** a backup JSON file with a `\udXXX`
-escape keeps it. A CSV file cannot: reading the file turns bad bytes into
-U+FFFD. A browser text field rarely holds one.
+**Where a lone surrogate can come from** (by reading the code, not run): a
+backup JSON file can hold a `\udXXX` escape. `parseBackup` reads it with
+`JSON.parse` and does not mend names or the message. A CSV file has no
+escapes, and reading it as text turns bad bytes into U+FFFD. A browser text
+field rarely holds one.
 
 ## Merge order and dependencies
 

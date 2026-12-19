@@ -97,6 +97,8 @@ record that holds the detail.
   on the live site, loading and saving are not confirmed after the server
   split; and the preview guard does not count `scripts/`, although Vercel's
   build runs one script.
+- **From DEF-049** ([page](def-049-broken-character.md)): DEF-049 is fixed, which the 8.4 line below was
+  written before. DEF-056 (a very deep body is a `500`, found by its review) is open.
 - **Lesson tracking, from batch 8.1:** [#139](https://github.com/denysLystopadskyy/lesson-planner/issues/139) (fix DEF-036 to DEF-039),
   [#140](https://github.com/denysLystopadskyy/lesson-planner/issues/140) (DEF-040, the intermittent test),
   [#141](https://github.com/denysLystopadskyy/lesson-planner/issues/141) (the owner shows the week page to the teacher).
@@ -107,8 +109,7 @@ record that holds the detail.
   parallel connections, and a signed-in load on production after #151. Risks R10 and R2 are not rated.
 - **From batch 8.4** ([page](p8-04-saving-routes.md)): not verified are a signed-in save on production after
   #154 and two `open` calls at the same time. The Neon preview branch of #154 still existed on
-  2026-12-19; deleting it needs the owner's yes. DEF-047 (8.6) and DEF-048 stay open.
-  DEF-056 (a very deep body is a `500`, found by the review of DEF-049) is open.
+  2026-12-19; deleting it needs the owner's yes. DEF-047 (8.6), DEF-048 and DEF-049 stay open.
 - **From batch 8.5** ([page](p8-05-browser-side-of-saving.md)): for 8.6, wire in DEF-043's fix
   (`hasUnsaved`) and remove the unused `store.ts` state; switch the three modules on; show a `413`
   and a `400` of a save, never retry them; 8.6 and 8.7 confirm that no action of theirs writes
@@ -213,6 +214,7 @@ in the full hub at `39106ad`.
 | [7.2](p7-02-records-and-issues.md)                                | The records are right, and issues are the task list                                       | Merged 2026-12-17, #130         |
 | [7.3](p7-03-vite-and-neon-auth.md)                                | Vite and the Neon sign-in package are up to date                                          | Merged 2026-12-18, #143         |
 | [DEF-040](def-040-wait-for-the-save.md)                           | Specs wait for the save they made                                                         | Merged 2026-12-18, #146         |
+| [DEF-049](def-049-broken-character.md)                            | A broken character is refused, not saved forever                                          | In progress                     |
 | [7.4](p7-04-server-in-several-files.md)                           | The server code lives in several files, and one built file deploys                        | Merged 2026-12-18, #149         |
 | [7.5](p7-05-signed-out-planner-goes.md)                           | The signed-out planner goes, and local runs get a test sign-in                            | Merged 2026-12-18, #148         |
 | [7.6](p7-06-tests-start-signed-in.md)                             | Browser tests start signed in and can choose a time zone                                  | Merged 2026-12-18, #152         |
@@ -222,7 +224,6 @@ in the full hub at `39106ad`.
 | [8.3](p8-03-tables-and-conversion.md)                             | Tables for groups and lessons, the conversion, and `open`                                 | Merged 2026-12-18, #151         |
 | [8.4](p8-04-saving-routes.md)                                     | The server saves changes, replaces and deletes the planner                                | Merged 2026-12-18, #154         |
 | [8.5](p8-05-browser-side-of-saving.md)                            | The browser side of saving, not switched on                                               | In progress, #123               |
-| [DEF-049](def-049-broken-character.md)                            | A broken character is refused, not saved forever                                          | In progress                     |
 | 8.6 – 8.10                                                        | Lessons and week view: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned                         |
 
 ## Phase gates
