@@ -1,5 +1,6 @@
 import type { Dialog, Page, Request } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
+import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import { plannerState } from "../ui/support/planner-state";
 import {
   openServer,
@@ -529,6 +530,55 @@ signedIn.describe("C7 Review focus 2 — two devices — error guessing", () => 
     },
   );
 
+  // Final review of 8.6b, finding 1. The group dialog keeps the picture it
+  // was opened with. A load while it is open would show the other device's
+  // price, and her Save would then write the old price over it on the new
+  // version, with no question. The load comes from the tab being shown again
+  // after more than 60 s, hidden and shown here by hand, with the page's clock
+  // moved on.
+  signedIn(
+    "A dialog opened before another device's save asks before its Save writes over it",
+    async ({ actor, page, request, sessionToken }) => {
+      if (sessionToken === null) throw new Error("signed in without a token");
+      await expect(indicator(page)).toHaveText(SAVED);
+
+      // Given she opened her group and left the tab,
+      await actor.attemptsTo(openGroupCard("Monday Beginners"));
+      await page.evaluate(() => {
+        const state = window as unknown as { shownState: string };
+        state.shownState = "hidden";
+        Object.defineProperty(document, "visibilityState", {
+          configurable: true,
+          get: () => state.shownState,
+        });
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      // and another device changed the price of the group,
+      await otherDeviceSaves(request, sessionToken, (groups) =>
+        groups.map((group) => ({ ...group, price: 410 })),
+      );
+      // when she comes back after more than a minute
+      await page.evaluate(() => {
+        const now = Date.now.bind(Date);
+        Date.now = () => now() + 61_000;
+        (window as unknown as { shownState: string }).shownState = "visible";
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      // and renames the group in the same dialog,
+      const { groupModal } = actor.abilityTo(BrowseTheWeb);
+      await groupModal.enterEditMode();
+      await groupModal.groupNameInput.fill("Renamed Here");
+      await groupModal.saveGroup();
+
+      // then a dialog asks her, and the other device's price is still saved.
+      await expect(
+        page.getByRole("dialog", { name: "Changed on another device" }),
+      ).toBeVisible();
+      const during = await readServer(request, sessionToken);
+      expect((during.data?.body as { price: number }[])[0]?.price).toBe(410);
+    },
+  );
+
   signedIn(
     "Use the saved version shows the other device's value and saves nothing over it",
     async ({ actor, page, request, sessionToken }) => {
@@ -745,6 +795,40 @@ datedGroupOnServer.describe(
           .toBe(32000);
 
         expect(await lessonIds()).toEqual(before);
+      },
+    );
+  },
+);
+
+signedIn.describe(
+  "C23 A closed planner while she edits — equivalence partitioning",
+  () => {
+    // Final review of 8.6b, finding 8: the way back locks the planner, and
+    // every save answers `503` until it is open again.
+    signedIn(
+      "A save that meets a closed planner says so, and asks her to stop editing",
+      async ({ actor, page, sessionToken }) => {
+        if (sessionToken === null) throw new Error("signed in without a token");
+        await expect(indicator(page)).toHaveText(SAVED);
+        await page.route("**/api/planner/changes", (route) =>
+          route.fulfill({
+            status: 503,
+            contentType: "application/json",
+            body: JSON.stringify({ error: "The planner is closed." }),
+          }),
+        );
+
+        await actor.attemptsTo(
+          addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
+          closeModalWithEscape(),
+        );
+
+        const alert = page.getByRole("alert");
+        await expect(alert).toContainText(
+          "Your planner is closed for a few minutes",
+        );
+        await expect(alert).toContainText("Do not make more changes");
+        await expect(indicator(page)).toHaveText(RETRYING);
       },
     );
   },
