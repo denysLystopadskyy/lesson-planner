@@ -230,33 +230,529 @@ var describeLimitBreak = ({ kind, value, group, month }) => {
 		case "date": return `${where}: the date ${shown$1(value)} is listed twice. A date can be in a group once.`;
 	}
 };
-// server/documents/validate.ts
+// shared/planner/convert.ts
+var USUAL_MINUTES = 60;
+var GROUP_FIELDS$1 = new Set([
+	"name",
+	"price",
+	"currency",
+	"dates",
+	"monthlyOverrides"
+]);
+var ROW_FIELDS = new Set(["price", "dates"]);
+var MONTH$2 = /^\d{4}-(0[1-9]|1[0-2])$/;
+var isRealDate = (date) => {
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+	if (!match) return false;
+	const [year, month, day] = match.slice(1).map(Number);
+	if (year < 1 || month < 1 || month > 12 || day < 1) return false;
+	return day <= ([
+		31,
+		year % 4 === 0 && year % 100 !== 0 || year % 400 === 0 ? 29 : 28,
+		31,
+		30,
+		31,
+		30,
+		31,
+		31,
+		30,
+		31,
+		30,
+		31
+	][month - 1] ?? 0);
+};
+var monthOf = (date) => date.slice(0, 7);
+var shown = (value) => typeof value === "string" ? `"${value}"` : value === void 0 ? "nothing" : JSON.stringify(value);
+var listOf = (value) => Array.isArray(value) ? value : [];
+var repeated = (dates) => {
+	const seen = new Set();
+	const again = new Set();
+	for (const date of dates) {
+		if (seen.has(date)) again.add(date);
+		seen.add(date);
+	}
+	return [...again];
+};
+var groupRefusals = (group) => {
+	const reasons = new Set();
+	const record = group;
+	for (const field of Object.keys(record)) if (!GROUP_FIELDS$1.has(field)) reasons.add(`the field ${shown(field)} would be lost`);
+	if (typeof group.name !== "string" || group.name.trim() === "") reasons.add("the name is blank");
+	if (!isPrice(group.price)) reasons.add(`the price ${shown(group.price)} is not allowed`);
+	if (group.currency === void 0) reasons.add("it has no currency");
+	else if (!isCurrencyCode(group.currency)) reasons.add(`the currency ${shown(group.currency)} is not allowed`);
+	const dates = listOf(group.dates);
+	if (!Array.isArray(group.dates)) reasons.add("the dates are not a list");
+	const known = new Set(dates);
+	const checkDate = (date) => {
+		if (typeof date !== "string" || !isRealDate(date)) reasons.add(`the date ${shown(date)} does not exist`);
+	};
+	dates.forEach(checkDate);
+	for (const date of repeated(dates)) reasons.add(`the date ${shown(date)} is listed twice`);
+	const rows = Object.entries(group.monthlyOverrides ?? {});
+	const rowMonths = new Set(rows.map(([month]) => month));
+	for (const [month, row] of rows) {
+		const rowRecord = row;
+		if (!MONTH$2.test(month)) reasons.add(`the month ${shown(month)} does not exist`);
+		for (const field of Object.keys(rowRecord)) if (!ROW_FIELDS.has(field)) reasons.add(`the field ${shown(field)} of ${month} would be lost`);
+		if (!isPrice(row.price)) reasons.add(`the price ${shown(row.price)} of ${month} is not allowed`);
+		const rowDates = listOf(row.dates);
+		rowDates.forEach(checkDate);
+		for (const date of repeated(rowDates)) reasons.add(`the date ${shown(date)} is listed twice in ${month}`);
+		for (const date of rowDates) {
+			if (typeof date !== "string") continue;
+			if (monthOf(date) !== month) reasons.add(`the date ${shown(date)} is in the row of ${month}`);
+			else if (!known.has(date)) reasons.add(`the date ${shown(date)} of ${month} is not in its dates`);
+		}
+	}
+	for (const date of dates) {
+		if (typeof date !== "string") continue;
+		const month = monthOf(date);
+		const row = group.monthlyOverrides?.[month];
+		if (rowMonths.has(month) && row && !listOf(row.dates).includes(date)) reasons.add(`the date ${shown(date)} is missing from the row of ${month}`);
+	}
+	return [...reasons];
+};
+var refusalsOf = (data) => data.flatMap((group, index) => groupRefusals(group).map((reason) => `In group ${String(index + 1)} (${shown(group.name)}), ${reason}.`));
+var withCurrencies = (data, defaultCurrency) => data.map((group) => group.currency === void 0 ? {
+	...group,
+	currency: defaultCurrency
+} : group);
+var toMinor = (price) => Math.round(price * 100);
+var fromDocument = (data, timeZone, newId) => {
+	const reasons = refusalsOf(data);
+	if (reasons.length > 0) throw new Error(`The planner cannot be moved. ${reasons.join(" ")}`);
+	const groups = [];
+	const lessons = [];
+	data.forEach((group, position) => {
+		const item = {
+			id: newId(),
+			name: group.name,
+			priceMinor: toMinor(group.price),
+			currency: group.currency ?? "",
+			participants: null,
+			usualTimes: {},
+			usualMinutes: USUAL_MINUTES,
+			position,
+			months: Object.fromEntries(Object.entries(group.monthlyOverrides ?? {}).map(([month, row]) => [month, toMinor(row.price)]))
+		};
+		groups.push(item);
+		for (const date of [...group.dates].sort()) lessons.push({
+			id: newId(),
+			groupId: item.id,
+			localDate: date,
+			startTime: null,
+			minutes: USUAL_MINUTES,
+			timeZone,
+			status: "planned",
+			movedTo: null,
+			chargedMonth: monthOf(date),
+			stillPaid: false,
+			closedAt: null,
+			earned: null
+		});
+	});
+	return {
+		groups,
+		lessons
+	};
+};
+var toDocument$1 = (groups, lessons) => {
+	const held = lessons.filter((lesson) => lesson.status === "planned" || lesson.status === "completed");
+	return [...groups].sort((a, b) => a.position - b.position).map((group) => {
+		const dates = held.filter((lesson) => lesson.groupId === group.id).map((lesson) => lesson.localDate).sort();
+		const monthlyOverrides = {};
+		for (const [month, minor] of Object.entries(group.months).sort()) monthlyOverrides[month] = {
+			price: minor / 100,
+			dates: dates.filter((date) => monthOf(date) === month)
+		};
+		return {
+			name: group.name,
+			price: group.priceMinor / 100,
+			currency: group.currency,
+			dates,
+			monthlyOverrides
+		};
+	});
+};
+var normalGroup = (group) => ({
+	name: group.name,
+	price: group.price,
+	currency: group.currency,
+	dates: [...group.dates].sort(),
+	months: Object.entries(group.monthlyOverrides ?? {}).map(([month, row]) => ({
+		month,
+		price: row.price,
+		dates: [...row.dates].sort()
+	})).sort((a, b) => a.month < b.month ? -1 : a.month > b.month ? 1 : 0)
+});
+var documentDifference = (original, rebuilt) => {
+	if (original.length !== rebuilt.length) return `The number of groups is ${String(rebuilt.length)}, not ${String(original.length)}.`;
+	for (const [index, group] of original.entries()) {
+		const before = normalGroup(group);
+		const after = normalGroup(rebuilt[index] ?? group);
+		const where = `In group ${String(index + 1)} (${shown(group.name)})`;
+		for (const field of [
+			"name",
+			"price",
+			"currency",
+			"dates"
+		]) if (JSON.stringify(before[field]) !== JSON.stringify(after[field])) return `${where}, the ${field} differ.`;
+		if (JSON.stringify(before.months) !== JSON.stringify(after.months)) return `${where}, the month rows differ.`;
+	}
+	return null;
+};
+// shared/planner/changes.ts
+var CHANGES_MAX_BYTES = 262144;
+var REPLACE_MAX_BYTES = 2097152;
+var KINDS = [
+	"group",
+	"lesson",
+	"settings",
+	"template",
+	"timeZone"
+];
+var STATUSES = [
+	"planned",
+	"completed",
+	"cancelled",
+	"postponed",
+	"moved"
+];
+var INT_MAX = 0x7fffffff;
+var PRICE_MINOR_MAX = 1e8;
+var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+var MONTH$1 = /^\d{4}-(0[1-9]|1[0-2])$/;
+var TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+var MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+var ZONE_NAME = /^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)*$/;
+var LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 var isRecord$1 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isWhole = (value, min, max) => typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
+var isStorableText = (value) => !value.includes("\0") && !LONE_SURROGATE.test(value);
+var MAX_DEPTH = 8;
+var holdsUnstorableText$1 = (value, depth = 0) => {
+	if (depth > MAX_DEPTH) return true;
+	if (typeof value === "string") return !isStorableText(value);
+	if (Array.isArray(value)) return value.some((item) => holdsUnstorableText$1(item, depth + 1));
+	if (isRecord$1(value)) return Object.entries(value).some(([key, item]) => !isStorableText(key) || holdsUnstorableText$1(item, depth + 1));
+	return false;
+};
+var isMoment = (value) => typeof value === "string" && MOMENT.test(value) && !value.startsWith("0000") && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString() === value;
+var isTimeZone = (value) => {
+	if (typeof value !== "string" || value.length > 64) return false;
+	if (!ZONE_NAME.test(value)) return false;
+	try {
+		new Intl.DateTimeFormat("en", { timeZone: value });
+		return true;
+	} catch {
+		return false;
+	}
+};
+var fieldProblem = (value, fields) => {
+	const missing = fields.filter((field) => !(field in value));
+	if (missing.length > 0) return `${missing.join(", ")} is missing`;
+	const extra = Object.keys(value).filter((key) => !fields.includes(key));
+	if (extra.length > 0) return `${extra.join(", ")} is not a field the planner holds`;
+	return null;
+};
+var GROUP_FIELDS = [
+	"id",
+	"name",
+	"priceMinor",
+	"currency",
+	"participants",
+	"usualTimes",
+	"usualMinutes",
+	"position",
+	"months"
+];
+var usualTimesProblem = (value) => {
+	if (!isRecord$1(value)) return "usualTimes must be an object";
+	for (const [day, time] of Object.entries(value)) {
+		if (!/^[1-7]$/.test(day)) return "usualTimes has a day that is not 1 to 7";
+		if (typeof time !== "string" || !TIME.test(time)) return "usualTimes has a time that is not 00:00 to 23:59";
+	}
+	return null;
+};
+var monthsProblem = (value) => {
+	if (!isRecord$1(value)) return "months must be an object";
+	for (const [month, price] of Object.entries(value)) {
+		if (!MONTH$1.test(month)) return `the month ${month} is not YYYY-MM`;
+		if (!isWhole(price, 0, PRICE_MINOR_MAX)) return `the price of ${month} is not 0 to 100,000,000 minor units`;
+	}
+	return null;
+};
+var groupProblem = (value) => {
+	if (!isRecord$1(value)) return "a group must be an object";
+	if (holdsUnstorableText$1(value)) return "a group holds text the database cannot store, or is nested too deeply";
+	const fields = fieldProblem(value, GROUP_FIELDS);
+	if (fields !== null) return fields;
+	const { id, name, priceMinor, currency, participants } = value;
+	if (typeof id !== "string" || !UUID.test(id)) return "a group id must be a UUID in lower case";
+	if (typeof name !== "string" || name.trim() === "") return "a group name must not be blank";
+	if (!isWhole(priceMinor, 0, PRICE_MINOR_MAX)) return "priceMinor must be 0 to 100,000,000";
+	if (!isCurrencyCode(currency)) return "currency must be three capital letters";
+	if (participants !== null && !isWhole(participants, 1, 500)) return "participants must be empty or 1 to 500";
+	if (!isWhole(value["usualMinutes"], 5, 1440)) return "usualMinutes must be 5 to 1440";
+	if (!isWhole(value["position"], 0, INT_MAX)) return "position must be 0 to 2,147,483,647";
+	return usualTimesProblem(value["usualTimes"]) ?? monthsProblem(value["months"]);
+};
+var LESSON_FIELDS = [
+	"id",
+	"groupId",
+	"localDate",
+	"startTime",
+	"minutes",
+	"timeZone",
+	"status",
+	"movedTo",
+	"chargedMonth",
+	"stillPaid",
+	"closedAt",
+	"earned"
+];
+var earnedProblem = (value) => {
+	if (!isRecord$1(value)) return "earned must be empty or an object";
+	const fields = fieldProblem(value, [
+		"priceMinor",
+		"participants",
+		"currency"
+	]);
+	if (fields !== null) return `earned: ${fields}`;
+	if (!isWhole(value["priceMinor"], 0, PRICE_MINOR_MAX)) return "earned.priceMinor must be 0 to 100,000,000";
+	if (!isWhole(value["participants"], 1, 500)) return "earned.participants must be 1 to 500";
+	if (!isCurrencyCode(value["currency"])) return "earned.currency must be three capital letters";
+	return null;
+};
+var lessonRuleProblem = (value) => {
+	const { id, status, stillPaid, closedAt, earned, movedTo } = value;
+	if (stillPaid === true && status !== "cancelled") return "only a cancelled lesson can still be paid";
+	const closes = status === "completed" || status === "cancelled" && stillPaid === true;
+	if (closes && (closedAt === null || earned === null)) return "a completed or late cancelled lesson needs closedAt and earned";
+	if (!closes && (closedAt !== null || earned !== null)) return "only a completed or late cancelled lesson has closedAt and earned";
+	if (movedTo !== null !== (status === "moved")) return "movedTo is set exactly when the lesson is moved";
+	if (movedTo !== null && movedTo === id) return "a lesson cannot move to itself";
+	return null;
+};
+var lessonProblem = (value) => {
+	if (!isRecord$1(value)) return "a lesson must be an object";
+	if (holdsUnstorableText$1(value)) return "a lesson holds text the database cannot store, or is nested too deeply";
+	const fields = fieldProblem(value, LESSON_FIELDS);
+	if (fields !== null) return fields;
+	const { id, groupId, localDate, startTime, movedTo, closedAt, earned } = value;
+	if (typeof id !== "string" || !UUID.test(id)) return "a lesson id must be a UUID in lower case";
+	if (typeof groupId !== "string" || !UUID.test(groupId)) return "groupId must be a UUID in lower case";
+	if (typeof localDate !== "string" || !isRealDate(localDate)) return "localDate must be a date that exists, such as 2027-01-12";
+	if (startTime !== null && (typeof startTime !== "string" || !TIME.test(startTime))) return "startTime must be empty or 00:00 to 23:59";
+	if (!isWhole(value["minutes"], 5, 1440)) return "minutes must be 5 to 1440";
+	if (!isTimeZone(value["timeZone"])) return "timeZone must be a time zone name, such as Europe/Warsaw";
+	if (!STATUSES.includes(value["status"])) return `status must be one of ${STATUSES.join(", ")}`;
+	if (movedTo !== null && (typeof movedTo !== "string" || !UUID.test(movedTo))) return "movedTo must be empty or a UUID in lower case";
+	const chargedMonth = value["chargedMonth"];
+	if (typeof chargedMonth !== "string" || !MONTH$1.test(chargedMonth)) return "chargedMonth must be YYYY-MM";
+	if (typeof value["stillPaid"] !== "boolean") return "stillPaid must be true or false";
+	if (closedAt !== null && !isMoment(closedAt)) return "closedAt must be empty or a moment such as 2027-01-12T18:00:00.000Z";
+	if (earned !== null) {
+		const problem = earnedProblem(earned);
+		if (problem !== null) return problem;
+	}
+	return lessonRuleProblem(value);
+};
+var settingsProblem = (value) => isRecord$1(value) && typeof value["defaultCurrency"] === "string" && value["defaultCurrency"] !== "" && !holdsUnstorableText$1(value) ? null : "the settings need a defaultCurrency";
+var templateProblem = (value) => value === null || typeof value === "string" && isStorableText(value) ? null : "the template must be empty or text the database can store";
+var valueProblem = (kind, value) => {
+	switch (kind) {
+		case "group": return groupProblem(value);
+		case "lesson": return lessonProblem(value);
+		case "settings": return settingsProblem(value);
+		case "template": return templateProblem(value);
+		case "timeZone": return isTimeZone(value) ? null : "timeZone must be a time zone name, such as Europe/Warsaw";
+	}
+};
+var knownLessons = (value) => {
+	if (!Array.isArray(value)) return "lessons must be a list";
+	const ids = new Set();
+	for (const [index, entry] of value.entries()) {
+		const name = `lessons ${String(index + 1)}`;
+		if (!isRecord$1(entry)) return `${name} is not an object`;
+		const fields = fieldProblem(entry, ["id", "base"]);
+		if (fields !== null) return `${name}: ${fields}`;
+		const { id, base } = entry;
+		if (typeof id !== "string" || !UUID.test(id)) return `${name}: the id must be a UUID in lower case`;
+		if (!isMoment(base)) return `${name}: base must be a version the server gave`;
+		if (ids.has(id)) return `${name}: the lesson is listed twice`;
+		ids.add(id);
+	}
+	return value.map(({ id, base }) => ({
+		id,
+		base
+	}));
+};
+var parseChange = (raw) => {
+	if (!isRecord$1(raw)) return "it is not an object";
+	const { kind, id, base } = raw;
+	if (!KINDS.includes(kind)) return `kind must be one of ${KINDS.join(", ")}`;
+	const itemKind = kind;
+	const deleting = "deleted" in raw;
+	const listsLessons = deleting && itemKind === "group";
+	const fields = fieldProblem(raw, [
+		"kind",
+		"id",
+		"base",
+		deleting ? "deleted" : "value",
+		...listsLessons ? ["lessons"] : []
+	]);
+	if (fields !== null) return fields;
+	const single = itemKind !== "group" && itemKind !== "lesson";
+	if (single ? id !== itemKind : typeof id !== "string" || !UUID.test(id)) return single ? `the id of ${itemKind} must be "${itemKind}"` : "the id must be a UUID in lower case";
+	if (base !== null && !isMoment(base)) return "base must be null or a version the server gave";
+	if (deleting) {
+		if (raw["deleted"] !== true) return "deleted must be true";
+		if (single) return `${itemKind} cannot be deleted`;
+		if (!listsLessons) return {
+			kind: itemKind,
+			id,
+			base,
+			deleted: true
+		};
+		const lessons = knownLessons(raw["lessons"]);
+		if (typeof lessons === "string") return lessons;
+		return {
+			kind: itemKind,
+			id,
+			base,
+			deleted: true,
+			lessons
+		};
+	}
+	const value = raw["value"];
+	const problem = valueProblem(itemKind, value);
+	if (problem !== null) return problem;
+	if (!single && isRecord$1(value) && value["id"] !== id) return "the id must be the id of the value";
+	return {
+		kind: itemKind,
+		id,
+		base,
+		value
+	};
+};
+var parseChanges = (body) => {
+	if (!isRecord$1(body)) return { error: "the request is not an object" };
+	const fields = fieldProblem(body, ["changes"]);
+	if (fields !== null) return { error: fields };
+	const list = body["changes"];
+	if (!Array.isArray(list)) return { error: "changes must be a list" };
+	if (list.length > 500) return { error: `a request holds at most ${String(500)} changes` };
+	const changes = [];
+	const seen = new Set();
+	for (const [index, raw] of list.entries()) {
+		const change = parseChange(raw);
+		const name = `change ${String(index + 1)}`;
+		if (typeof change === "string") return { error: `${name}: ${change}` };
+		const key = `${change.kind}/${change.id}`;
+		if (seen.has(key)) return { error: `${name}: the same item is changed twice` };
+		seen.add(key);
+		changes.push(change);
+	}
+	return { request: { changes } };
+};
+var movesProblem = (lessons) => {
+	const byId = new Map(lessons.map((lesson) => [lesson.id, lesson]));
+	const targets = new Set();
+	for (const lesson of lessons) {
+		if (lesson.movedTo === null) continue;
+		if (byId.get(lesson.movedTo)?.groupId !== lesson.groupId) return "a lesson moves to a lesson that is not in its group";
+		if (targets.has(lesson.movedTo)) return "two lessons move to the same lesson";
+		targets.add(lesson.movedTo);
+	}
+	return null;
+};
+var lessonSetProblem = (lessons) => {
+	const days = new Set();
+	for (const lesson of lessons) {
+		if (lesson.status !== "planned" && lesson.status !== "completed") continue;
+		const day = `${lesson.groupId}/${lesson.localDate}`;
+		if (days.has(day)) return `two active lessons of one group on ${lesson.localDate}`;
+		days.add(day);
+	}
+	return movesProblem(lessons);
+};
+var REPLACE_FIELDS = [
+	"revision",
+	"timeZone",
+	"groups",
+	"lessons",
+	"settings",
+	"template"
+];
+var checkedList = (name, items, problemOf) => {
+	const ids = new Set();
+	for (const [index, item] of items.entries()) {
+		const problem = problemOf(item);
+		if (problem !== null) return `${name} ${String(index + 1)}: ${problem}`;
+		const { id } = item;
+		if (ids.has(id)) return `the ${name} id ${id} is there twice`;
+		ids.add(id);
+	}
+	return null;
+};
+var parseReplace = (body) => {
+	if (!isRecord$1(body)) return { error: "the request is not an object" };
+	const fields = fieldProblem(body, REPLACE_FIELDS);
+	if (fields !== null) return { error: fields };
+	const { revision, timeZone, groups, lessons, settings, template } = body;
+	if (!isWhole(revision, 0, INT_MAX)) return { error: "revision must be a whole number, 0 or more" };
+	if (!isTimeZone(timeZone)) return { error: "timeZone must be a time zone name, such as Europe/Warsaw" };
+	if (!Array.isArray(groups) || !Array.isArray(lessons)) return { error: "groups and lessons must be lists" };
+	const problem = settingsProblem(settings) ?? templateProblem(template) ?? checkedList("group", groups, groupProblem) ?? checkedList("lesson", lessons, lessonProblem);
+	if (problem !== null) return { error: problem };
+	const request = {
+		revision,
+		timeZone,
+		groups,
+		lessons,
+		settings,
+		template
+	};
+	const groupIds = new Set(request.groups.map((group) => group.id));
+	if (request.lessons.some((lesson) => !groupIds.has(lesson.groupId))) return { error: "a lesson is in a group that is not in the body" };
+	const setProblem = lessonSetProblem(request.lessons);
+	return setProblem === null ? { request } : { error: setProblem };
+};
+var normalForm = (value) => {
+	if (Array.isArray(value)) return value.map(normalForm);
+	if (isRecord$1(value)) return Object.fromEntries(Object.keys(value).sort().map((key) => [key, normalForm(value[key])]));
+	return value;
+};
+var sameValue = (a, b) => JSON.stringify(normalForm(a)) === JSON.stringify(normalForm(b));
+// server/documents/validate.ts
+var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var isFiniteNumber = (value) => typeof value === "number" && Number.isFinite(value);
 var DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
-var MONTH$2 = /^\d{4}-(0[1-9]|1[0-2])$/;
+var MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 var isDateList = (value) => Array.isArray(value) && value.every((date) => typeof date === "string" && DATE.test(date));
-var isMonthRow = (value) => isRecord$1(value) && isFiniteNumber(value["price"]) && isDateList(value["dates"]);
+var isMonthRow = (value) => isRecord(value) && isFiniteNumber(value["price"]) && isDateList(value["dates"]);
 var isGroup = (value) => {
-	if (!isRecord$1(value)) return false;
+	if (!isRecord(value)) return false;
 	const { name, price, currency, dates, monthlyOverrides } = value;
 	if (typeof name !== "string" || name.trim() === "") return false;
 	if (!isFiniteNumber(price) || !isDateList(dates)) return false;
 	if (currency !== void 0 && typeof currency !== "string") return false;
 	if (monthlyOverrides === void 0) return true;
-	return isRecord$1(monthlyOverrides) && Object.entries(monthlyOverrides).every(([month, row]) => MONTH$2.test(month) && isMonthRow(row));
+	return isRecord(monthlyOverrides) && Object.entries(monthlyOverrides).every(([month, row]) => MONTH.test(month) && isMonthRow(row));
 };
-var holdsNul = (value) => {
-	if (typeof value === "string") return value.includes("\0");
-	if (Array.isArray(value)) return value.some(holdsNul);
-	if (isRecord$1(value)) return Object.entries(value).some(([name, item]) => name.includes("\0") || holdsNul(item));
+var holdsUnstorableText = (value) => {
+	if (typeof value === "string") return !isStorableText(value);
+	if (Array.isArray(value)) return value.some(holdsUnstorableText);
+	if (isRecord(value)) return Object.entries(value).some(([name, item]) => !isStorableText(name) || holdsUnstorableText(item));
 	return false;
 };
 var validateDocument = (key, body) => {
-	if (holdsNul(body)) return false;
+	if (holdsUnstorableText(body)) return false;
 	switch (key) {
 		case "data": return Array.isArray(body) && body.every(isGroup);
-		case "settings": return isRecord$1(body) && typeof body["defaultCurrency"] === "string" && body["defaultCurrency"] !== "";
+		case "settings": return isRecord(body) && typeof body["defaultCurrency"] === "string" && body["defaultCurrency"] !== "";
 		case "template": return body === null || typeof body === "string";
 	}
 };
@@ -272,7 +768,7 @@ var limitRefusal = (key, body, stored) => {
 var VERSION_CAP = 50;
 var UPDATED_AT_ISO = sql.raw(`to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`);
 var rowsOf = (result) => result.rows;
-var toDocument$1 = (row) => ({
+var toDocument = (row) => ({
 	body: row.body === null ? null : JSON.parse(row.body),
 	schemaVersion: row.schema_version,
 	updatedAt: row.updated_at
@@ -282,7 +778,7 @@ var selectDocument = async (db, userId, key, lock) => {
           from documents
           where user_id = ${userId} and key = ${key}
           ${lock ? sql`for update` : sql``}`));
-	return row ? toDocument$1(row) : null;
+	return row ? toDocument(row) : null;
 };
 var refusalFor = async (tx, userId, key, body, current) => {
 	const refused = limitRefusal(key, body, current?.body ?? null);
@@ -371,7 +867,7 @@ documentRoutes.get("/documents", async (c) => {
 		settings: null,
 		template: null
 	};
-	for (const row of rows) if (isDocumentKey(row.key)) documents[row.key] = toDocument$1(row);
+	for (const row of rows) if (isDocumentKey(row.key)) documents[row.key] = toDocument(row);
 	return c.json({ documents });
 });
 var readLimitedBody = async (request) => {
@@ -388,7 +884,7 @@ var parseSave = (key, raw) => {
 	} catch {
 		return { error: "the request is not JSON" };
 	}
-	if (!isRecord$1(payload) || !("body" in payload)) return { error: "the request has no body field" };
+	if (!isRecord(payload) || !("body" in payload)) return { error: "the request has no body field" };
 	if (payload["schemaVersion"] !== 1) return { error: `schemaVersion must be ${String(1)}` };
 	const base = payload["baseUpdatedAt"];
 	if (base !== null && (typeof base !== "string" || Number.isNaN(Date.parse(base)))) return { error: "baseUpdatedAt must be a timestamp or null" };
@@ -443,502 +939,6 @@ healthRoutes.get("/health", async (c) => {
 		auth
 	});
 });
-// shared/planner/convert.ts
-var USUAL_MINUTES = 60;
-var GROUP_FIELDS$1 = new Set([
-	"name",
-	"price",
-	"currency",
-	"dates",
-	"monthlyOverrides"
-]);
-var ROW_FIELDS = new Set(["price", "dates"]);
-var MONTH$1 = /^\d{4}-(0[1-9]|1[0-2])$/;
-var isRealDate = (date) => {
-	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-	if (!match) return false;
-	const [year, month, day] = match.slice(1).map(Number);
-	if (year < 1 || month < 1 || month > 12 || day < 1) return false;
-	return day <= ([
-		31,
-		year % 4 === 0 && year % 100 !== 0 || year % 400 === 0 ? 29 : 28,
-		31,
-		30,
-		31,
-		30,
-		31,
-		31,
-		30,
-		31,
-		30,
-		31
-	][month - 1] ?? 0);
-};
-var monthOf = (date) => date.slice(0, 7);
-var shown = (value) => typeof value === "string" ? `"${value}"` : value === void 0 ? "nothing" : JSON.stringify(value);
-var listOf = (value) => Array.isArray(value) ? value : [];
-var repeated = (dates) => {
-	const seen = new Set();
-	const again = new Set();
-	for (const date of dates) {
-		if (seen.has(date)) again.add(date);
-		seen.add(date);
-	}
-	return [...again];
-};
-var groupRefusals = (group) => {
-	const reasons = new Set();
-	const record = group;
-	for (const field of Object.keys(record)) if (!GROUP_FIELDS$1.has(field)) reasons.add(`the field ${shown(field)} would be lost`);
-	if (typeof group.name !== "string" || group.name.trim() === "") reasons.add("the name is blank");
-	if (!isPrice(group.price)) reasons.add(`the price ${shown(group.price)} is not allowed`);
-	if (group.currency === void 0) reasons.add("it has no currency");
-	else if (!isCurrencyCode(group.currency)) reasons.add(`the currency ${shown(group.currency)} is not allowed`);
-	const dates = listOf(group.dates);
-	if (!Array.isArray(group.dates)) reasons.add("the dates are not a list");
-	const known = new Set(dates);
-	const checkDate = (date) => {
-		if (typeof date !== "string" || !isRealDate(date)) reasons.add(`the date ${shown(date)} does not exist`);
-	};
-	dates.forEach(checkDate);
-	for (const date of repeated(dates)) reasons.add(`the date ${shown(date)} is listed twice`);
-	const rows = Object.entries(group.monthlyOverrides ?? {});
-	const rowMonths = new Set(rows.map(([month]) => month));
-	for (const [month, row] of rows) {
-		const rowRecord = row;
-		if (!MONTH$1.test(month)) reasons.add(`the month ${shown(month)} does not exist`);
-		for (const field of Object.keys(rowRecord)) if (!ROW_FIELDS.has(field)) reasons.add(`the field ${shown(field)} of ${month} would be lost`);
-		if (!isPrice(row.price)) reasons.add(`the price ${shown(row.price)} of ${month} is not allowed`);
-		const rowDates = listOf(row.dates);
-		rowDates.forEach(checkDate);
-		for (const date of repeated(rowDates)) reasons.add(`the date ${shown(date)} is listed twice in ${month}`);
-		for (const date of rowDates) {
-			if (typeof date !== "string") continue;
-			if (monthOf(date) !== month) reasons.add(`the date ${shown(date)} is in the row of ${month}`);
-			else if (!known.has(date)) reasons.add(`the date ${shown(date)} of ${month} is not in its dates`);
-		}
-	}
-	for (const date of dates) {
-		if (typeof date !== "string") continue;
-		const month = monthOf(date);
-		const row = group.monthlyOverrides?.[month];
-		if (rowMonths.has(month) && row && !listOf(row.dates).includes(date)) reasons.add(`the date ${shown(date)} is missing from the row of ${month}`);
-	}
-	return [...reasons];
-};
-var refusalsOf = (data) => data.flatMap((group, index) => groupRefusals(group).map((reason) => `In group ${String(index + 1)} (${shown(group.name)}), ${reason}.`));
-var withCurrencies = (data, defaultCurrency) => data.map((group) => group.currency === void 0 ? {
-	...group,
-	currency: defaultCurrency
-} : group);
-var toMinor = (price) => Math.round(price * 100);
-var fromDocument = (data, timeZone, newId) => {
-	const reasons = refusalsOf(data);
-	if (reasons.length > 0) throw new Error(`The planner cannot be moved. ${reasons.join(" ")}`);
-	const groups = [];
-	const lessons = [];
-	data.forEach((group, position) => {
-		const item = {
-			id: newId(),
-			name: group.name,
-			priceMinor: toMinor(group.price),
-			currency: group.currency ?? "",
-			participants: null,
-			usualTimes: {},
-			usualMinutes: USUAL_MINUTES,
-			position,
-			months: Object.fromEntries(Object.entries(group.monthlyOverrides ?? {}).map(([month, row]) => [month, toMinor(row.price)]))
-		};
-		groups.push(item);
-		for (const date of [...group.dates].sort()) lessons.push({
-			id: newId(),
-			groupId: item.id,
-			localDate: date,
-			startTime: null,
-			minutes: USUAL_MINUTES,
-			timeZone,
-			status: "planned",
-			movedTo: null,
-			chargedMonth: monthOf(date),
-			stillPaid: false,
-			closedAt: null,
-			earned: null
-		});
-	});
-	return {
-		groups,
-		lessons
-	};
-};
-var toDocument = (groups, lessons) => {
-	const held = lessons.filter((lesson) => lesson.status === "planned" || lesson.status === "completed");
-	return [...groups].sort((a, b) => a.position - b.position).map((group) => {
-		const dates = held.filter((lesson) => lesson.groupId === group.id).map((lesson) => lesson.localDate).sort();
-		const monthlyOverrides = {};
-		for (const [month, minor] of Object.entries(group.months).sort()) monthlyOverrides[month] = {
-			price: minor / 100,
-			dates: dates.filter((date) => monthOf(date) === month)
-		};
-		return {
-			name: group.name,
-			price: group.priceMinor / 100,
-			currency: group.currency,
-			dates,
-			monthlyOverrides
-		};
-	});
-};
-var normalGroup = (group) => ({
-	name: group.name,
-	price: group.price,
-	currency: group.currency,
-	dates: [...group.dates].sort(),
-	months: Object.entries(group.monthlyOverrides ?? {}).map(([month, row]) => ({
-		month,
-		price: row.price,
-		dates: [...row.dates].sort()
-	})).sort((a, b) => a.month < b.month ? -1 : a.month > b.month ? 1 : 0)
-});
-var documentDifference = (original, rebuilt) => {
-	if (original.length !== rebuilt.length) return `The number of groups is ${String(rebuilt.length)}, not ${String(original.length)}.`;
-	for (const [index, group] of original.entries()) {
-		const before = normalGroup(group);
-		const after = normalGroup(rebuilt[index] ?? group);
-		const where = `In group ${String(index + 1)} (${shown(group.name)})`;
-		for (const field of [
-			"name",
-			"price",
-			"currency",
-			"dates"
-		]) if (JSON.stringify(before[field]) !== JSON.stringify(after[field])) return `${where}, the ${field} differ.`;
-		if (JSON.stringify(before.months) !== JSON.stringify(after.months)) return `${where}, the month rows differ.`;
-	}
-	return null;
-};
-// shared/planner/changes.ts
-var CHANGES_MAX_BYTES = 262144;
-var REPLACE_MAX_BYTES = 2097152;
-var KINDS = [
-	"group",
-	"lesson",
-	"settings",
-	"template",
-	"timeZone"
-];
-var STATUSES = [
-	"planned",
-	"completed",
-	"cancelled",
-	"postponed",
-	"moved"
-];
-var INT_MAX = 0x7fffffff;
-var PRICE_MINOR_MAX = 1e8;
-var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-var MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
-var TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
-var MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
-var ZONE_NAME = /^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)*$/;
-var LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
-var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-var isWhole = (value, min, max) => typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
-var isStorableText = (value) => !value.includes("\0") && !LONE_SURROGATE.test(value);
-var MAX_DEPTH = 8;
-var holdsUnstorableText = (value, depth = 0) => {
-	if (depth > MAX_DEPTH) return true;
-	if (typeof value === "string") return !isStorableText(value);
-	if (Array.isArray(value)) return value.some((item) => holdsUnstorableText(item, depth + 1));
-	if (isRecord(value)) return Object.entries(value).some(([key, item]) => !isStorableText(key) || holdsUnstorableText(item, depth + 1));
-	return false;
-};
-var isMoment = (value) => typeof value === "string" && MOMENT.test(value) && !value.startsWith("0000") && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString() === value;
-var isTimeZone = (value) => {
-	if (typeof value !== "string" || value.length > 64) return false;
-	if (!ZONE_NAME.test(value)) return false;
-	try {
-		new Intl.DateTimeFormat("en", { timeZone: value });
-		return true;
-	} catch {
-		return false;
-	}
-};
-var fieldProblem = (value, fields) => {
-	const missing = fields.filter((field) => !(field in value));
-	if (missing.length > 0) return `${missing.join(", ")} is missing`;
-	const extra = Object.keys(value).filter((key) => !fields.includes(key));
-	if (extra.length > 0) return `${extra.join(", ")} is not a field the planner holds`;
-	return null;
-};
-var GROUP_FIELDS = [
-	"id",
-	"name",
-	"priceMinor",
-	"currency",
-	"participants",
-	"usualTimes",
-	"usualMinutes",
-	"position",
-	"months"
-];
-var usualTimesProblem = (value) => {
-	if (!isRecord(value)) return "usualTimes must be an object";
-	for (const [day, time] of Object.entries(value)) {
-		if (!/^[1-7]$/.test(day)) return "usualTimes has a day that is not 1 to 7";
-		if (typeof time !== "string" || !TIME.test(time)) return "usualTimes has a time that is not 00:00 to 23:59";
-	}
-	return null;
-};
-var monthsProblem = (value) => {
-	if (!isRecord(value)) return "months must be an object";
-	for (const [month, price] of Object.entries(value)) {
-		if (!MONTH.test(month)) return `the month ${month} is not YYYY-MM`;
-		if (!isWhole(price, 0, PRICE_MINOR_MAX)) return `the price of ${month} is not 0 to 100,000,000 minor units`;
-	}
-	return null;
-};
-var groupProblem = (value) => {
-	if (!isRecord(value)) return "a group must be an object";
-	if (holdsUnstorableText(value)) return "a group holds text the database cannot store, or is nested too deeply";
-	const fields = fieldProblem(value, GROUP_FIELDS);
-	if (fields !== null) return fields;
-	const { id, name, priceMinor, currency, participants } = value;
-	if (typeof id !== "string" || !UUID.test(id)) return "a group id must be a UUID in lower case";
-	if (typeof name !== "string" || name.trim() === "") return "a group name must not be blank";
-	if (!isWhole(priceMinor, 0, PRICE_MINOR_MAX)) return "priceMinor must be 0 to 100,000,000";
-	if (!isCurrencyCode(currency)) return "currency must be three capital letters";
-	if (participants !== null && !isWhole(participants, 1, 500)) return "participants must be empty or 1 to 500";
-	if (!isWhole(value["usualMinutes"], 5, 1440)) return "usualMinutes must be 5 to 1440";
-	if (!isWhole(value["position"], 0, INT_MAX)) return "position must be 0 to 2,147,483,647";
-	return usualTimesProblem(value["usualTimes"]) ?? monthsProblem(value["months"]);
-};
-var LESSON_FIELDS = [
-	"id",
-	"groupId",
-	"localDate",
-	"startTime",
-	"minutes",
-	"timeZone",
-	"status",
-	"movedTo",
-	"chargedMonth",
-	"stillPaid",
-	"closedAt",
-	"earned"
-];
-var earnedProblem = (value) => {
-	if (!isRecord(value)) return "earned must be empty or an object";
-	const fields = fieldProblem(value, [
-		"priceMinor",
-		"participants",
-		"currency"
-	]);
-	if (fields !== null) return `earned: ${fields}`;
-	if (!isWhole(value["priceMinor"], 0, PRICE_MINOR_MAX)) return "earned.priceMinor must be 0 to 100,000,000";
-	if (!isWhole(value["participants"], 1, 500)) return "earned.participants must be 1 to 500";
-	if (!isCurrencyCode(value["currency"])) return "earned.currency must be three capital letters";
-	return null;
-};
-var lessonRuleProblem = (value) => {
-	const { id, status, stillPaid, closedAt, earned, movedTo } = value;
-	if (stillPaid === true && status !== "cancelled") return "only a cancelled lesson can still be paid";
-	const closes = status === "completed" || status === "cancelled" && stillPaid === true;
-	if (closes && (closedAt === null || earned === null)) return "a completed or late cancelled lesson needs closedAt and earned";
-	if (!closes && (closedAt !== null || earned !== null)) return "only a completed or late cancelled lesson has closedAt and earned";
-	if (movedTo !== null !== (status === "moved")) return "movedTo is set exactly when the lesson is moved";
-	if (movedTo !== null && movedTo === id) return "a lesson cannot move to itself";
-	return null;
-};
-var lessonProblem = (value) => {
-	if (!isRecord(value)) return "a lesson must be an object";
-	if (holdsUnstorableText(value)) return "a lesson holds text the database cannot store, or is nested too deeply";
-	const fields = fieldProblem(value, LESSON_FIELDS);
-	if (fields !== null) return fields;
-	const { id, groupId, localDate, startTime, movedTo, closedAt, earned } = value;
-	if (typeof id !== "string" || !UUID.test(id)) return "a lesson id must be a UUID in lower case";
-	if (typeof groupId !== "string" || !UUID.test(groupId)) return "groupId must be a UUID in lower case";
-	if (typeof localDate !== "string" || !isRealDate(localDate)) return "localDate must be a date that exists, such as 2027-01-12";
-	if (startTime !== null && (typeof startTime !== "string" || !TIME.test(startTime))) return "startTime must be empty or 00:00 to 23:59";
-	if (!isWhole(value["minutes"], 5, 1440)) return "minutes must be 5 to 1440";
-	if (!isTimeZone(value["timeZone"])) return "timeZone must be a time zone name, such as Europe/Warsaw";
-	if (!STATUSES.includes(value["status"])) return `status must be one of ${STATUSES.join(", ")}`;
-	if (movedTo !== null && (typeof movedTo !== "string" || !UUID.test(movedTo))) return "movedTo must be empty or a UUID in lower case";
-	const chargedMonth = value["chargedMonth"];
-	if (typeof chargedMonth !== "string" || !MONTH.test(chargedMonth)) return "chargedMonth must be YYYY-MM";
-	if (typeof value["stillPaid"] !== "boolean") return "stillPaid must be true or false";
-	if (closedAt !== null && !isMoment(closedAt)) return "closedAt must be empty or a moment such as 2027-01-12T18:00:00.000Z";
-	if (earned !== null) {
-		const problem = earnedProblem(earned);
-		if (problem !== null) return problem;
-	}
-	return lessonRuleProblem(value);
-};
-var settingsProblem = (value) => isRecord(value) && typeof value["defaultCurrency"] === "string" && value["defaultCurrency"] !== "" && !holdsUnstorableText(value) ? null : "the settings need a defaultCurrency";
-var templateProblem = (value) => value === null || typeof value === "string" && isStorableText(value) ? null : "the template must be empty or text the database can store";
-var valueProblem = (kind, value) => {
-	switch (kind) {
-		case "group": return groupProblem(value);
-		case "lesson": return lessonProblem(value);
-		case "settings": return settingsProblem(value);
-		case "template": return templateProblem(value);
-		case "timeZone": return isTimeZone(value) ? null : "timeZone must be a time zone name, such as Europe/Warsaw";
-	}
-};
-var knownLessons = (value) => {
-	if (!Array.isArray(value)) return "lessons must be a list";
-	const ids = new Set();
-	for (const [index, entry] of value.entries()) {
-		const name = `lessons ${String(index + 1)}`;
-		if (!isRecord(entry)) return `${name} is not an object`;
-		const fields = fieldProblem(entry, ["id", "base"]);
-		if (fields !== null) return `${name}: ${fields}`;
-		const { id, base } = entry;
-		if (typeof id !== "string" || !UUID.test(id)) return `${name}: the id must be a UUID in lower case`;
-		if (!isMoment(base)) return `${name}: base must be a version the server gave`;
-		if (ids.has(id)) return `${name}: the lesson is listed twice`;
-		ids.add(id);
-	}
-	return value.map(({ id, base }) => ({
-		id,
-		base
-	}));
-};
-var parseChange = (raw) => {
-	if (!isRecord(raw)) return "it is not an object";
-	const { kind, id, base } = raw;
-	if (!KINDS.includes(kind)) return `kind must be one of ${KINDS.join(", ")}`;
-	const itemKind = kind;
-	const deleting = "deleted" in raw;
-	const listsLessons = deleting && itemKind === "group";
-	const fields = fieldProblem(raw, [
-		"kind",
-		"id",
-		"base",
-		deleting ? "deleted" : "value",
-		...listsLessons ? ["lessons"] : []
-	]);
-	if (fields !== null) return fields;
-	const single = itemKind !== "group" && itemKind !== "lesson";
-	if (single ? id !== itemKind : typeof id !== "string" || !UUID.test(id)) return single ? `the id of ${itemKind} must be "${itemKind}"` : "the id must be a UUID in lower case";
-	if (base !== null && !isMoment(base)) return "base must be null or a version the server gave";
-	if (deleting) {
-		if (raw["deleted"] !== true) return "deleted must be true";
-		if (single) return `${itemKind} cannot be deleted`;
-		if (!listsLessons) return {
-			kind: itemKind,
-			id,
-			base,
-			deleted: true
-		};
-		const lessons = knownLessons(raw["lessons"]);
-		if (typeof lessons === "string") return lessons;
-		return {
-			kind: itemKind,
-			id,
-			base,
-			deleted: true,
-			lessons
-		};
-	}
-	const value = raw["value"];
-	const problem = valueProblem(itemKind, value);
-	if (problem !== null) return problem;
-	if (!single && isRecord(value) && value["id"] !== id) return "the id must be the id of the value";
-	return {
-		kind: itemKind,
-		id,
-		base,
-		value
-	};
-};
-var parseChanges = (body) => {
-	if (!isRecord(body)) return { error: "the request is not an object" };
-	const fields = fieldProblem(body, ["changes"]);
-	if (fields !== null) return { error: fields };
-	const list = body["changes"];
-	if (!Array.isArray(list)) return { error: "changes must be a list" };
-	if (list.length > 500) return { error: `a request holds at most ${String(500)} changes` };
-	const changes = [];
-	const seen = new Set();
-	for (const [index, raw] of list.entries()) {
-		const change = parseChange(raw);
-		const name = `change ${String(index + 1)}`;
-		if (typeof change === "string") return { error: `${name}: ${change}` };
-		const key = `${change.kind}/${change.id}`;
-		if (seen.has(key)) return { error: `${name}: the same item is changed twice` };
-		seen.add(key);
-		changes.push(change);
-	}
-	return { request: { changes } };
-};
-var movesProblem = (lessons) => {
-	const byId = new Map(lessons.map((lesson) => [lesson.id, lesson]));
-	const targets = new Set();
-	for (const lesson of lessons) {
-		if (lesson.movedTo === null) continue;
-		if (byId.get(lesson.movedTo)?.groupId !== lesson.groupId) return "a lesson moves to a lesson that is not in its group";
-		if (targets.has(lesson.movedTo)) return "two lessons move to the same lesson";
-		targets.add(lesson.movedTo);
-	}
-	return null;
-};
-var lessonSetProblem = (lessons) => {
-	const days = new Set();
-	for (const lesson of lessons) {
-		if (lesson.status !== "planned" && lesson.status !== "completed") continue;
-		const day = `${lesson.groupId}/${lesson.localDate}`;
-		if (days.has(day)) return `two active lessons of one group on ${lesson.localDate}`;
-		days.add(day);
-	}
-	return movesProblem(lessons);
-};
-var REPLACE_FIELDS = [
-	"revision",
-	"timeZone",
-	"groups",
-	"lessons",
-	"settings",
-	"template"
-];
-var checkedList = (name, items, problemOf) => {
-	const ids = new Set();
-	for (const [index, item] of items.entries()) {
-		const problem = problemOf(item);
-		if (problem !== null) return `${name} ${String(index + 1)}: ${problem}`;
-		const { id } = item;
-		if (ids.has(id)) return `the ${name} id ${id} is there twice`;
-		ids.add(id);
-	}
-	return null;
-};
-var parseReplace = (body) => {
-	if (!isRecord(body)) return { error: "the request is not an object" };
-	const fields = fieldProblem(body, REPLACE_FIELDS);
-	if (fields !== null) return { error: fields };
-	const { revision, timeZone, groups, lessons, settings, template } = body;
-	if (!isWhole(revision, 0, INT_MAX)) return { error: "revision must be a whole number, 0 or more" };
-	if (!isTimeZone(timeZone)) return { error: "timeZone must be a time zone name, such as Europe/Warsaw" };
-	if (!Array.isArray(groups) || !Array.isArray(lessons)) return { error: "groups and lessons must be lists" };
-	const problem = settingsProblem(settings) ?? templateProblem(template) ?? checkedList("group", groups, groupProblem) ?? checkedList("lesson", lessons, lessonProblem);
-	if (problem !== null) return { error: problem };
-	const request = {
-		revision,
-		timeZone,
-		groups,
-		lessons,
-		settings,
-		template
-	};
-	const groupIds = new Set(request.groups.map((group) => group.id));
-	if (request.lessons.some((lesson) => !groupIds.has(lesson.groupId))) return { error: "a lesson is in a group that is not in the body" };
-	const setProblem = lessonSetProblem(request.lessons);
-	return setProblem === null ? { request } : { error: setProblem };
-};
-var normalForm = (value) => {
-	if (Array.isArray(value)) return value.map(normalForm);
-	if (isRecord(value)) return Object.fromEntries(Object.keys(value).sort().map((key) => [key, normalForm(value[key])]));
-	return value;
-};
-var sameValue = (a, b) => JSON.stringify(normalForm(a)) === JSON.stringify(normalForm(b));
 // server/planner/store.ts
 var isoText = (column) => `to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 var iso = (column) => sql.raw(isoText(column));
@@ -1054,7 +1054,7 @@ var MoveRefused = class extends Error {
 var PlannerClosed = class extends Error {};
 var refusedRule = (error) => {
 	let current = error;
-	for (let depth = 0; depth < 5 && isRecord$1(current); depth += 1) {
+	for (let depth = 0; depth < 5 && isRecord(current); depth += 1) {
 		const { code, constraint, message, cause } = current;
 		if (typeof code === "string" && code.startsWith("23")) {
 			if (typeof constraint === "string") return constraint;
@@ -1073,7 +1073,7 @@ var oldDocument = async (tx, userId) => {
 	const settings = parsed(rows.find((row) => row.key === "settings")?.body);
 	const body = data === void 0 ? [] : parsed(data.body);
 	if (!validateDocument("data", body)) throw new MoveRefused(["The stored planner has a shape the app cannot read."]);
-	return withCurrencies(body, isRecord$1(settings) && typeof settings["defaultCurrency"] === "string" ? settings["defaultCurrency"] : "UAH");
+	return withCurrencies(body, isRecord(settings) && typeof settings["defaultCurrency"] === "string" ? settings["defaultCurrency"] : "UAH");
 };
 var move = async (tx, userId, timeZone) => {
 	const original = await oldDocument(tx, userId);
@@ -1126,7 +1126,7 @@ var move = async (tx, userId, timeZone) => {
           group_id uuid, local_date date, start_time text, minutes integer,
           time_zone text, status text, charged_month text)`);
 	const stored = await readPlanner(tx, userId);
-	const difference = documentDifference(original, toDocument(stored.groups.map((group) => group.value), stored.lessons.map((lesson) => lesson.value)));
+	const difference = documentDifference(original, toDocument$1(stored.groups.map((group) => group.value), stored.lessons.map((lesson) => lesson.value)));
 	if (difference !== null) throw new MoveRefused([difference]);
 	await tx.execute(sql`update planners set moved_at = ${NOW$1}, updated_at = ${NOW$1}
         where user_id = ${userId}`);
@@ -1702,7 +1702,7 @@ var parseOpen = async (request) => {
 	} catch {
 		return { error: "the request is not JSON" };
 	}
-	if (!isRecord$1(body)) return { error: "the request is not an object" };
+	if (!isRecord(body)) return { error: "the request is not an object" };
 	const { timeZone, confirmFrom } = body;
 	if (!isTimeZone(timeZone)) return { error: "timeZone must be a time zone name, such as Europe/Warsaw" };
 	if (confirmFrom === void 0) return { request: { timeZone } };
@@ -1745,7 +1745,7 @@ plannerRoutes.post("/planner/changes", limit(CHANGES_MAX_BYTES), async (c) => {
 	if (!caller.ok) return c.json({ error: caller.error }, caller.status);
 	const body = await jsonOf(c);
 	if (body === void 0) return c.json({ error: "the request is not JSON" }, 400);
-	if (isRecord$1(body) && Array.isArray(body["changes"]) && body["changes"].length > 500) return c.json({ error: TOO_LARGE }, 413);
+	if (isRecord(body) && Array.isArray(body["changes"]) && body["changes"].length > 500) return c.json({ error: TOO_LARGE }, 413);
 	const parsed = parseChanges(body);
 	if ("error" in parsed) return c.json({ error: parsed.error }, 400);
 	const outcome = await saveChanges(getDb(), caller.userId, parsed.request, new Date());

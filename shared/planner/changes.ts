@@ -124,7 +124,7 @@ const isWhole = (value: unknown, min: number, max: number): boolean =>
   value <= max;
 
 /** Text Postgres can store: no U+0000 and no lone surrogate. */
-const isStorableText = (value: string): boolean =>
+export const isStorableText = (value: string): boolean =>
   !value.includes("\u0000") && !LONE_SURROGATE.test(value);
 
 /**

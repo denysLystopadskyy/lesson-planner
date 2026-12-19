@@ -6,6 +6,7 @@ import {
   settingsLimitBreaks,
   type LimitBreak,
 } from "../../shared/limits.ts";
+import { isStorableText } from "../../shared/planner/changes.ts";
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -42,19 +43,20 @@ const isGroup = (value: unknown): boolean => {
 };
 
 /**
- * Does any string in this value, or any property name, hold U+0000?
+ * Does any string in this value, or any property name, hold text Postgres
+ * cannot store: U+0000 or a lone surrogate (DEF-049)?
  *
- * Postgres `jsonb` refuses that character, so a body holding one would fail
- * in the database and answer 500. Refusing it here makes it a 400 that names
- * the problem (batch 6.1 review). The app's own loader keeps such strings;
- * batch 6.3's upload has to handle them (storage-data-contract.md).
+ * Postgres `jsonb` refuses both, so a body holding one would fail in the
+ * database and answer 500, which the app repeats without end. Refusing it here
+ * makes it a 400 (batch 6.1 review). The app's own loader keeps such strings
+ * (storage-data-contract.md).
  */
-const holdsNul = (value: unknown): boolean => {
-  if (typeof value === "string") return value.includes("\u0000");
-  if (Array.isArray(value)) return value.some(holdsNul);
+const holdsUnstorableText = (value: unknown): boolean => {
+  if (typeof value === "string") return !isStorableText(value);
+  if (Array.isArray(value)) return value.some(holdsUnstorableText);
   if (isRecord(value)) {
     return Object.entries(value).some(
-      ([name, item]) => name.includes("\u0000") || holdsNul(item),
+      ([name, item]) => !isStorableText(name) || holdsUnstorableText(item),
     );
   }
   return false;
@@ -73,7 +75,7 @@ const holdsNul = (value: unknown): boolean => {
  * and the app's loader, which is what keeps the two from drifting.
  */
 export const validateDocument = (key: DocumentKey, body: unknown): boolean => {
-  if (holdsNul(body)) return false;
+  if (holdsUnstorableText(body)) return false;
   switch (key) {
     case "data":
       return Array.isArray(body) && body.every(isGroup);
