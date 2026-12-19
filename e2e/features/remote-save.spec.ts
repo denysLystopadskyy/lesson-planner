@@ -7,6 +7,7 @@ import { buildGroup } from "../ui/support/test-data";
 import {
   addGroup,
   closeModalWithEscape,
+  deleteGroup,
   editGroupInfo,
   openGroupCard,
 } from "../ui/screenplay/tasks/group-tasks";
@@ -45,9 +46,21 @@ const plannerKeys = (page: Page, prefix: string): Promise<string[]> =>
     { names: PLANNER_KEYS, prefix },
   );
 
-const isDocumentPut = (request: Request) =>
-  request.method() === "PUT" &&
-  new URL(request.url()).pathname.startsWith("/api/documents/");
+/**
+ * A save of the planner since batch 8.6b: the changed items
+ * (`POST /api/planner/changes`) or a replacement (`PUT /api/planner`).
+ */
+const isPlannerSave = (request: Request) => {
+  const { pathname } = new URL(request.url());
+  return (
+    (request.method() === "POST" && pathname === "/api/planner/changes") ||
+    (request.method() === "PUT" && pathname === "/api/planner")
+  );
+};
+
+/** The routes of a save, for `page.route` (not `open`, not the delete). */
+const SAVE_ROUTES = (url: URL) =>
+  url.pathname === "/api/planner/changes" || url.pathname === "/api/planner";
 
 const indicator = (page: Page) => page.locator("#syncIndicator");
 
@@ -159,7 +172,9 @@ signedIn.describe(
           void dialog.accept();
         });
         await actor.attemptsTo(clearAllData());
-        await expect.poll(async () => (await server()).data?.body).toEqual([]);
+        await expect
+          .poll(async () => (await server()).data?.body ?? [])
+          .toEqual([]);
         await expect
           .poll(async () => (await server()).template?.body)
           .toBeNull();
@@ -182,7 +197,7 @@ signedIn.describe(
         const requestOut = new Promise<void>((resolve) => {
           arrived = resolve;
         });
-        await page.route("**/api/documents/*", async (route) => {
+        await page.route(SAVE_ROUTES, async (route) => {
           arrived();
           await held;
           await route.continue();
@@ -209,14 +224,12 @@ signedIn.describe(
     signedIn(
       "From the moment her edit is on screen, the indicator does not say Saved",
       async ({ actor, page }) => {
-        signedIn.fixme(
-          true,
-          "DEF-043: the indicator still reads Saved for one render after an edit is on screen",
-        );
+        // DEF-043, confirmation testing (batch 8.6b): this test was a
+        // `fixme` until the store worked out "unsaved" during the render.
         await expect(indicator(page)).toHaveText(SAVED);
         // Given the next save never gets an answer, so "Saved" cannot be true
         // once her edit is on screen,
-        await page.route("**/api/documents/*", () => undefined);
+        await page.route(SAVE_ROUTES, () => undefined);
         // and every state the page renders from now on is recorded,
         await recordRenderedStates(page);
 
@@ -253,7 +266,7 @@ signedIn.describe(
         await context.setOffline(true);
         let failedPuts = 0;
         page.on("requestfailed", (failed) => {
-          if (isDocumentPut(failed)) failedPuts += 1;
+          if (isPlannerSave(failed)) failedPuts += 1;
         });
 
         // When she adds a group,
@@ -302,7 +315,7 @@ signedIn.describe(
         let refusals = 1;
         // What the page asks for, in order: a document save, or a session read.
         const sent: string[] = [];
-        await page.route("**/api/documents/*", async (route) => {
+        await page.route(SAVE_ROUTES, async (route) => {
           if (refusals > 0) {
             refusals -= 1;
             await route.fulfill({
@@ -315,7 +328,7 @@ signedIn.describe(
           await route.continue();
         });
         page.on("request", (request) => {
-          if (isDocumentPut(request)) sent.push("PUT");
+          if (isPlannerSave(request)) sent.push("PUT");
           if (/\/get-session$/.test(new URL(request.url()).pathname)) {
             sent.push("get-session");
           }
@@ -351,7 +364,7 @@ signedIn.describe(
         // Given the session has ended elsewhere, so every token is refused,
         let refusing = true;
         let refusedPuts = 0;
-        await page.route("**/api/documents/*", async (route) => {
+        await page.route(SAVE_ROUTES, async (route) => {
           if (!refusing) {
             await route.continue();
             return;
@@ -395,33 +408,38 @@ signedIn.describe(
 );
 
 signedIn.describe("C7 Review focus 2 — two devices — error guessing", () => {
-  /** Another device saves a second group, with the right base. */
+  /**
+   * Another device saves the account's groups, changed by `change`. Since
+   * batch 8.6b a save sends the changed items, each on its own version, so
+   * two devices that change different items do not conflict; the same item
+   * does.
+   */
   const otherDeviceSaves = async (
     request: Parameters<typeof readServer>[0],
     token: string,
+    change: (groups: ReturnType<typeof buildGroup>[]) => unknown[],
   ) => {
     const before = await readServer(request, token);
-    if (before.data === null) throw new Error("the account has no data row");
+    if (before.data === null) throw new Error("the account has no groups");
     await putServerDocument(
       request,
       token,
       "data",
-      [
-        ...(before.data.body as unknown[]),
-        buildGroup({ name: "Added Elsewhere", dates: [] }),
-      ],
-      before.data.updatedAt,
+      change(before.data.body as ReturnType<typeof buildGroup>[]),
     );
   };
 
   signedIn(
-    "A 409 opens a dialog naming both sides; Keep this screen saves hers",
+    "Another device added a group: both are kept, and this screen loads it",
     async ({ actor, page, request, sessionToken }) => {
       if (sessionToken === null) throw new Error("signed in without a token");
       await expect(indicator(page)).toHaveText(SAVED);
 
-      // Given the planner changed on another device after this one loaded,
-      await otherDeviceSaves(request, sessionToken);
+      // Given another device added a group after this one loaded,
+      await otherDeviceSaves(request, sessionToken, (groups) => [
+        ...groups,
+        buildGroup({ name: "Added Elsewhere", dates: [] }),
+      ]);
 
       // When she adds a group here,
       await actor.attemptsTo(
@@ -429,42 +447,96 @@ signedIn.describe("C7 Review focus 2 — two devices — error guessing", () => 
         closeModalWithEscape(),
       );
 
-      // Then a dialog names both sides, and nothing is overwritten yet.
+      // Then both are saved, no dialog asks her anything, and the screen
+      // loads the planner again (the revision rose by more than her save).
+      await expect(page.getByTestId("group-card-name")).toHaveText([
+        "Added Elsewhere",
+        "Friday Juniors",
+        "Monday Beginners",
+      ]);
+      await expect(indicator(page)).toHaveText(SAVED);
+      await expect(
+        page.getByRole("dialog", { name: "Changed on another device" }),
+      ).toHaveCount(0);
+      const after = await readServer(request, sessionToken);
+      // Her group stays first. The two new ones both took the next place,
+      // each on its own device, so their order is the order of their ids.
+      const names = (after.data?.body as { name: string }[]).map(
+        (group) => group.name,
+      );
+      expect(names[0]).toBe("Monday Beginners");
+      expect([...names].sort()).toEqual([
+        "Added Elsewhere",
+        "Friday Juniors",
+        "Monday Beginners",
+      ]);
+    },
+  );
+
+  signedIn(
+    "Both devices changed the same group: a dialog names it; Keep this screen saves hers",
+    async ({ actor, page, request, sessionToken }) => {
+      if (sessionToken === null) throw new Error("signed in without a token");
+      await expect(indicator(page)).toHaveText(SAVED);
+
+      // Given another device changed the price of her group,
+      await otherDeviceSaves(request, sessionToken, (groups) =>
+        groups.map((group) => ({ ...group, price: 410 })),
+      );
+
+      // When she changes the same group here,
+      await actor.attemptsTo(
+        openGroupCard("Monday Beginners"),
+        editGroupInfo({
+          name: "Monday Beginners",
+          price: 320,
+          currency: "UAH",
+        }),
+        closeModalWithEscape(),
+      );
+
+      // Then a dialog names the group, and nothing is overwritten yet.
       const dialog = page.getByRole("dialog", {
         name: "Changed on another device",
       });
       await expect(dialog).toBeVisible();
       await expect(indicator(page)).toHaveText("Changed on another device");
-      await expect(dialog).toContainText("This screen: 2 groups");
       await expect(dialog).toContainText(
-        /Saved in your account at \d\d:\d\d: 2 groups/,
+        "The group “Monday Beginners” was changed on another device.",
       );
       const during = await readServer(request, sessionToken);
-      expect(
-        (during.data?.body as { name: string }[]).map((group) => group.name),
-      ).toEqual(["Monday Beginners", "Added Elsewhere"]);
+      expect((during.data?.body as { price: number }[])[0]?.price).toBe(410);
 
       // When she keeps this screen,
       await dialog.getByRole("button", { name: "Keep this screen" }).click();
 
       // Then her version is saved over the other one, knowingly.
       await expect(indicator(page)).toHaveText(SAVED);
-      const after = await readServer(request, sessionToken);
-      expect(
-        (after.data?.body as { name: string }[]).map((group) => group.name),
-      ).toEqual(["Monday Beginners", "Friday Juniors"]);
+      await expect
+        .poll(
+          async () =>
+            (
+              (await readServer(request, sessionToken)).data?.body as {
+                price: number;
+              }[]
+            )[0]?.price,
+        )
+        .toBe(320);
     },
   );
 
   signedIn(
-    "Use the saved version shows the other device's planner and saves nothing over it",
+    "Use the saved version shows the other device's value and saves nothing over it",
     async ({ actor, page, request, sessionToken }) => {
       if (sessionToken === null) throw new Error("signed in without a token");
       await expect(indicator(page)).toHaveText(SAVED);
-      await otherDeviceSaves(request, sessionToken);
+      await otherDeviceSaves(request, sessionToken, (groups) =>
+        groups.map((group) => ({ ...group, name: "Renamed Elsewhere" })),
+      );
 
       await actor.attemptsTo(
-        addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
+        openGroupCard("Monday Beginners"),
+        editGroupInfo({ name: "Renamed Here", price: 300, currency: "UAH" }),
         closeModalWithEscape(),
       );
       const dialog = page.getByRole("dialog", {
@@ -476,17 +548,70 @@ signedIn.describe("C7 Review focus 2 — two devices — error guessing", () => 
         .getByRole("button", { name: "Use the saved version" })
         .click();
 
-      // Then the screen shows the account's planner,
+      // Then the screen shows the account's group,
       await expect(page.getByTestId("group-card-name")).toHaveText([
-        "Added Elsewhere",
-        "Monday Beginners",
+        "Renamed Elsewhere",
       ]);
       await expect(indicator(page)).toHaveText(SAVED);
       // and the server still holds the other device's version.
       const after = await readServer(request, sessionToken);
       expect(
         (after.data?.body as { name: string }[]).map((group) => group.name),
-      ).toEqual(["Monday Beginners", "Added Elsewhere"]);
+      ).toEqual(["Renamed Elsewhere"]);
+    },
+  );
+
+  signedIn(
+    "She deletes a group whose lessons another device changed: the fifth conflict, and Use the saved version keeps it",
+    async ({ actor, page, request, sessionToken }) => {
+      if (sessionToken === null) throw new Error("signed in without a token");
+      await expect(indicator(page)).toHaveText(SAVED);
+
+      // Given another device added a lesson to her group (the owner's
+      // decision of 2026-12-19: a delete over it is a conflict),
+      await otherDeviceSaves(request, sessionToken, (groups) =>
+        groups.map((group) => ({
+          ...group,
+          dates: [...group.dates, "2026-06-30"],
+          monthlyOverrides: {
+            ...group.monthlyOverrides,
+            "2026-06": {
+              price: group.price,
+              dates: [
+                ...(group.monthlyOverrides["2026-06"]?.dates ?? []),
+                "2026-06-30",
+              ],
+            },
+          },
+        })),
+      );
+
+      // When she deletes the group here,
+      page.once("dialog", (confirm) => {
+        void confirm.accept();
+      });
+      await actor.attemptsTo(openGroupCard("Monday Beginners"), deleteGroup());
+
+      // Then the dialog says that its lessons changed elsewhere,
+      const dialog = page.getByRole("dialog", {
+        name: "Changed on another device",
+      });
+      await expect(dialog).toContainText(
+        "You deleted the group “Monday Beginners”, but another device added or changed its lessons.",
+      );
+
+      // and Use the saved version brings the group back, with its lessons.
+      await dialog
+        .getByRole("button", { name: "Use the saved version" })
+        .click();
+      await expect(page.getByTestId("group-card-name")).toHaveText([
+        "Monday Beginners",
+      ]);
+      await expect(indicator(page)).toHaveText(SAVED);
+      const after = await readServer(request, sessionToken);
+      expect((after.data?.body as { dates: string[] }[])[0]?.dates).toContain(
+        "2026-06-30",
+      );
     },
   );
 });
@@ -512,7 +637,7 @@ signedIn.describe(
       async ({ actor, page }) => {
         await expect(indicator(page)).toHaveText(SAVED);
         // Given the next save never gets an answer,
-        await page.route("**/api/documents/*", () => undefined);
+        await page.route(SAVE_ROUTES, () => undefined);
 
         // When she adds a group and closes the tab,
         await actor.attemptsTo(
@@ -530,7 +655,7 @@ signedIn.describe(
       "While retrying, closing the tab warns",
       async ({ actor, page }) => {
         await expect(indicator(page)).toHaveText(SAVED);
-        await page.route("**/api/documents/*", (route) => route.abort());
+        await page.route(SAVE_ROUTES, (route) => route.abort());
 
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),

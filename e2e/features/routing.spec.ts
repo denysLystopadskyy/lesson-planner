@@ -1,5 +1,7 @@
+import type { APIRequestContext } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
+import { openServer, tokenOf } from "../ui/support/server-state";
 import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
@@ -18,7 +20,27 @@ import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
  * The routes are in the **hash**: chosen for the GitHub Pages site, which had
  * no server to rewrite paths, and kept after Pages retired (batch 4.4) so her
  * bookmarks keep working.
+ *
+ * **A group is `#/group/<id>` since batch 8.6b** (the design, "Links"): the
+ * id is the group's own, a lower-case UUID made at the move. An old link with
+ * a number opens the main page.
  */
+
+/** A lower-case UUID, as a group id is written in the hash. */
+const GROUP_HASH =
+  /^#\/group\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** The id of a group of the account, by its name (read from the server). */
+const groupIdOf = async (
+  request: APIRequestContext,
+  token: string | null,
+  name: string,
+): Promise<string> => {
+  const planner = await openServer(request, tokenOf(token));
+  const group = planner.groups.find((item) => item.value.name === name);
+  if (group === undefined) throw new Error(`no group "${name}"`);
+  return group.value.id;
+};
 
 const twoGroups = () =>
   plannerState({
@@ -31,18 +53,21 @@ const twoGroups = () =>
 const opening = configureTest({ serverState: twoGroups() });
 
 opening.describe("Routes — state transition testing", () => {
-  opening("Opening a group puts it in the URL", async ({ actor, page }) => {
-    const { groupModal } = actor.abilityTo(BrowseTheWeb);
-    expect(new URL(page.url()).hash).toBe("");
+  opening(
+    "Opening a group puts its id in the URL",
+    async ({ actor, page, request, sessionToken }) => {
+      const { groupModal } = actor.abilityTo(BrowseTheWeb);
+      expect(new URL(page.url()).hash).toBe("");
 
-    await actor.attemptsTo(openGroupCard("Wednesday Advanced"));
+      await actor.attemptsTo(openGroupCard("Wednesday Advanced"));
 
-    await expect(groupModal.modal).toBeVisible();
-    // Sorted display order is Monday, Wednesday; the index is the position in
-    // the STORED array, which is insertion order — so Wednesday is 1 either
-    // way here, and `group-name-partitions.spec.ts` pins the distinction.
-    expect(new URL(page.url()).hash).toBe("#/group/1");
-  });
+      await expect(groupModal.modal).toBeVisible();
+      expect(new URL(page.url()).hash).toMatch(GROUP_HASH);
+      expect(new URL(page.url()).hash).toBe(
+        `#/group/${await groupIdOf(request, sessionToken, "Wednesday Advanced")}`,
+      );
+    },
+  );
 });
 
 const deepLink = configureTest({ serverState: twoGroups() });
@@ -50,15 +75,37 @@ const deepLink = configureTest({ serverState: twoGroups() });
 deepLink.describe("Routes — state transition testing", () => {
   deepLink(
     "A link straight to a group opens it",
-    async ({ page, basePath, resolvedBaseURL, actor }) => {
+    async ({
+      page,
+      basePath,
+      resolvedBaseURL,
+      actor,
+      request,
+      sessionToken,
+    }) => {
       const { groupModal } = actor.abilityTo(BrowseTheWeb);
+      const id = await groupIdOf(request, sessionToken, "Monday Beginners");
+
+      await page.goto(
+        new URL(`${basePath}#/group/${id}`, resolvedBaseURL).toString(),
+      );
+
+      await expect(groupModal.modal).toBeVisible();
+      await expect(groupModal.nameDisplay).toHaveText("Monday Beginners");
+    },
+  );
+
+  deepLink(
+    "An old link with a number opens the main page",
+    async ({ page, basePath, resolvedBaseURL, actor }) => {
+      const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
 
       await page.goto(
         new URL(`${basePath}#/group/0`, resolvedBaseURL).toString(),
       );
 
-      await expect(groupModal.modal).toBeVisible();
-      await expect(groupModal.nameDisplay).toHaveText("Monday Beginners");
+      await expect(planner.groupCard("Monday Beginners")).toBeVisible();
+      await expect(groupModal.modal).toBeHidden();
     },
   );
 });
@@ -155,10 +202,18 @@ const deepLinkClose = configureTest({
 deepLinkClose.describe("Routes — state transition testing", () => {
   deepLinkClose(
     "Closing a deep-linked dialog stays in the app",
-    async ({ page, basePath, resolvedBaseURL, actor }) => {
+    async ({
+      page,
+      basePath,
+      resolvedBaseURL,
+      actor,
+      request,
+      sessionToken,
+    }) => {
       const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+      const id = await groupIdOf(request, sessionToken, "Monday Beginners");
       await page.goto(
-        new URL(`${basePath}#/group/0`, resolvedBaseURL).toString(),
+        new URL(`${basePath}#/group/${id}`, resolvedBaseURL).toString(),
       );
       await expect(groupModal.modal).toBeVisible();
 
@@ -190,7 +245,7 @@ addFlow.describe("Routes — state transition testing", () => {
       // The dialog stays open on the saved group, and the add route is gone
       // rather than sitting behind it: Back should return to the list, not to an
       // empty form for a group that now exists.
-      expect(new URL(page.url()).hash).toBe("#/group/0");
+      expect(new URL(page.url()).hash).toMatch(GROUP_HASH);
       await page.goBack();
       await expect(groupModal.modal).toBeHidden();
       await expect(planner.groupCard("First Group")).toBeVisible();

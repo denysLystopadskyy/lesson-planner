@@ -1,10 +1,14 @@
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
+import { replaceServer, tokenOf } from "../ui/support/server-state";
 import { buildGroup } from "../ui/support/test-data";
 
 /**
  * Remote mode loads before the first paint — plan batch 6.2, test condition C4
- * (RP-09 acceptance criterion 18).
+ * (RP-09 acceptance criterion 18). Since batch 8.6b the planner is opened
+ * with `POST /api/planner/open`, which moves the seeded old documents at the
+ * first start; batch 8.6b's C23 adds the two other answers of `open`: the
+ * move failed (`422`) and the planner closed for a few minutes (`503`).
  *
  * Signed in, the planner comes from her account, not from this browser. The
  * session is stubbed with a token the local server minted, and the account is
@@ -53,14 +57,14 @@ slowServer.describe(
   "Before the server answers — state transition testing",
   () => {
     slowServer(
-      "Nothing of the planner is shown until the documents arrive",
+      "Nothing of the planner is shown until the planner arrives",
       async ({ page }) => {
         // Given the server is slow to answer,
         let release: () => void = () => undefined;
         const held = new Promise<void>((resolve) => {
           release = resolve;
         });
-        await page.route("**/api/documents", async (route) => {
+        await page.route("**/api/planner/open", async (route) => {
           await held;
           await route.continue();
         });
@@ -85,12 +89,12 @@ slowServer.describe(
     slowServer(
       "A failed load says so, and Try again loads the planner",
       async ({ page }) => {
-        // Given the first request for her documents fails,
+        // Given the first request for her planner fails,
         let failures = 1;
-        await page.route("**/api/documents", async (route) => {
+        await page.route("**/api/planner/open", async (route) => {
           if (failures > 0) {
             failures -= 1;
-            await route.fulfill({ status: 503, body: "Service Unavailable" });
+            await route.fulfill({ status: 500, body: "Internal Server Error" });
             return;
           }
           await route.continue();
@@ -142,6 +146,103 @@ bothSides.describe(
         ]);
         await expect(page.getByText("Only In This Browser")).toHaveCount(0);
         await expect(page.locator("#moveDataModal")).toHaveCount(0);
+      },
+    );
+  },
+);
+
+const failedOpen = configureTest({
+  serverState: serverPlanner(),
+});
+
+failedOpen.describe(
+  "C23 When open does not give her planner — equivalence partitioning",
+  () => {
+    failedOpen(
+      "The move failed (422): nothing was changed, Try again, and a backup of her planner",
+      async ({ page, request, sessionToken }) => {
+        // Given an account that has not moved (the fixture's first page load
+        // moved it, so it is set back to old documents),
+        await replaceServer(request, tokenOf(sessionToken), serverPlanner());
+        // and the move of her old document fails once,
+        let failures = 1;
+        await page.route("**/api/planner/open", async (route) => {
+          if (failures > 0) {
+            failures -= 1;
+            await route.fulfill({
+              status: 422,
+              contentType: "application/json",
+              body: JSON.stringify({
+                error: "The planner cannot be moved.",
+              }),
+            });
+            return;
+          }
+          await route.continue();
+        });
+
+        // When she opens the app,
+        await page.reload();
+
+        // Then she is told that nothing was changed, with no planner to edit,
+        await expect(page.getByRole("alert")).toContainText(
+          "Your planner could not be opened in the new version. Nothing was changed.",
+        );
+        await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+
+        // and Download a backup saves her old planner, which she can load,
+        const download = page.waitForEvent("download");
+        await page.getByRole("button", { name: "Download a backup" }).click();
+        const file = await download;
+        const stream = await file.createReadStream();
+        const chunks: Buffer[] = [];
+        for await (const chunk of stream) chunks.push(chunk as Buffer);
+        const backup = JSON.parse(Buffer.concat(chunks).toString("utf8")) as {
+          schemaVersion: number;
+          data: { groupLessonPlannerData: { name: string }[] };
+        };
+        expect(backup.schemaVersion).toBe(1);
+        expect(
+          backup.data.groupLessonPlannerData.map((group) => group.name),
+        ).toEqual(["Monday Beginners", "Thursday Advanced"]);
+
+        // and Try again opens it once the move succeeds.
+        await page.getByRole("button", { name: "Try again" }).click();
+        await expect(page.getByTestId("group-card-name")).toHaveText([
+          "Monday Beginners",
+          "Thursday Advanced",
+        ]);
+      },
+    );
+
+    failedOpen(
+      "Closed for a few minutes (503): she is told, and Try again opens it",
+      async ({ page }) => {
+        let failures = 1;
+        await page.route("**/api/planner/open", async (route) => {
+          if (failures > 0) {
+            failures -= 1;
+            await route.fulfill({
+              status: 503,
+              contentType: "application/json",
+              body: JSON.stringify({ error: "The planner is closed." }),
+            });
+            return;
+          }
+          await route.continue();
+        });
+
+        await page.reload();
+
+        await expect(page.getByRole("alert")).toContainText(
+          "Your planner is closed for a few minutes.",
+        );
+        await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+        await page.getByRole("button", { name: "Try again" }).click();
+        await expect(page.getByTestId("group-card-name")).toHaveText([
+          "Monday Beginners",
+          "Thursday Advanced",
+        ]);
       },
     );
   },

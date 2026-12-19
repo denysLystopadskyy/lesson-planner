@@ -211,7 +211,7 @@ nonEmpty.describe(
   "C6 Undo cannot overwrite newer data — state transition testing",
   () => {
     nonEmpty(
-      "An import, a conflict, then 'Use the saved version': the undo is gone, and the newer data stays",
+      "An import, a conflict, then Reload: the undo is gone, and the newer data stays",
       async ({ actor, page, request, sessionToken }, testInfo) => {
         const token = tokenOf(sessionToken);
         const read = () => readServer(request, token);
@@ -220,35 +220,30 @@ nonEmpty.describe(
         await expect(indicator(page)).toHaveText(SAVED);
 
         // Given another device saves a newer planner to her account,
-        const stamp = (await read()).data?.updatedAt ?? null;
-        await putServerDocument(
-          request,
-          token,
-          "data",
-          [
-            {
-              name: "From Another Device",
-              price: 100,
-              currency: "UAH",
-              dates: [],
-              monthlyOverrides: {},
-            },
-          ],
-          stamp,
-        );
+        await putServerDocument(request, token, "data", [
+          {
+            name: "From Another Device",
+            price: 100,
+            currency: "UAH",
+            dates: [],
+            monthlyOverrides: {},
+          },
+        ]);
         answerConfirms(page);
 
-        // When she loads a backup, and her save meets the newer version,
+        // When she loads a backup, and its replacement meets the newer
+        // revision (batch 8.6b: a replacement names the revision it replaces),
         await actor.attemptsTo(importBackup(file));
         await expect(page.locator("#conflictModal")).toBeVisible();
+        await expect(page.locator("#conflictModal")).toContainText(
+          "nothing was replaced",
+        );
 
-        // and she chooses the saved version,
-        await page
-          .getByRole("button", { name: "Use the saved version" })
-          .click();
+        // and she reloads,
+        await page.getByRole("button", { name: "Reload" }).click();
 
         // Then there is nothing left to undo: an undo would send the planner
-        // from before the import over the newer data she just chose to keep.
+        // from before the import over the newer data she has just been shown.
         await expect(page.locator("#undoImportBtn")).toHaveCount(0);
         await expect(page.getByTestId("group-card-name")).toHaveText([
           "From Another Device",
