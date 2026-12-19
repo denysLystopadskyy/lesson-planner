@@ -1,23 +1,41 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- the stubs of the Red commit; Green replaces them */
-import type {
-  Change,
-  ChangesAnswer,
-  ChangesRequest,
-  Conflict,
-  ConflictAnswer,
-  ReplaceRequest,
-} from "../../shared/planner/changes";
-import type {
-  GroupItem,
-  LessonItem,
-  Planner,
-  Settings,
-  Versioned,
+import {
+  CHANGES_MAX_BYTES,
+  CHANGES_MAX_ITEMS,
+  sameValue,
+  type Change,
+  type ChangesAnswer,
+  type ChangesRequest,
+  type Conflict,
+  type ConflictAnswer,
+  type KnownLesson,
+  type ReplaceRequest,
+} from "../../shared/planner/changes.ts";
+import {
+  DEFAULT_CURRENCY,
+  type GroupItem,
+  type LessonItem,
+  type Planner,
+  type Settings,
+  type Versioned,
 } from "../../shared/planner/types";
 
 /**
- * The pure half of saving the planner (batch 8.5). Not switched on: only
- * tests import it until batch 8.6.
+ * The pure half of saving the planner (batch 8.5): what to send, how to split
+ * it, what an answer means, and when to load again. The design and the
+ * decision tables are on docs/plan/p8-05-browser-side-of-saving.md.
+ *
+ * **Not switched on.** Only tests import this module until batch 8.6
+ * (`planner-switched-off.test.ts`).
+ *
+ * Every function is a plain function of its arguments: no `fetch`, no clock,
+ * no `document`. The caller passes the time a tab was hidden and whether it
+ * has unsent edits. So the same functions run in the component tests and
+ * against the real server (`api/planner-sync.test.ts`).
+ *
+ * **Two pictures of the planner.** `PlannerItems` is what the screen holds.
+ * `SavedView` is the last version of each item that the server gave. What
+ * differs between them is what is waiting to be sent, worked out from the
+ * state and never kept in a flag (the fix of DEF-043, used from 8.6 on).
  */
 
 /** What the screen holds. */
@@ -44,6 +62,10 @@ export type Choice = "mine" | "saved";
 
 export type SyncPhase = "current" | "behind" | "behind-with-edits";
 
+/**
+ * `base`: the revision of the last complete load plus this tab's own saves
+ * that wrote; `PUT` sends it. `seen`: the newest revision any answer showed.
+ */
 export type RevisionState = { phase: SyncPhase; base: number; seen: number };
 
 export type RevisionEvent =
@@ -57,41 +79,552 @@ export type RevisionEvent =
 /** A tab hidden longer than this loads the planner again (the design). */
 export const STALE_AFTER_MS = 60_000;
 
-const notYet = (): never => {
-  throw new Error("not implemented");
+const DEFAULT_SETTINGS: Settings = { defaultCurrency: DEFAULT_CURRENCY };
+
+// --- The two pictures -------------------------------------------------------
+
+/** The view of an opened planner (its revision is the state machine's). */
+export const viewOf = (planner: Planner): SavedView => ({
+  timeZone: planner.timeZone,
+  groups: planner.groups,
+  lessons: planner.lessons,
+  settings: planner.settings,
+  template: planner.template,
+});
+
+/**
+ * The screen as the view shows it. No settings row means the default
+ * currency, and no template row means the default template (`null`), as the
+ * documents API has always read them.
+ */
+export const itemsOf = (view: SavedView): PlannerItems => ({
+  timeZone: view.timeZone.value,
+  groups: view.groups.map((item) => item.value),
+  lessons: view.lessons.map((item) => item.value),
+  settings: view.settings?.value ?? DEFAULT_SETTINGS,
+  template: view.template?.value ?? null,
+});
+
+/** The whole screen as the body of `PUT`, on the tab's `base` revision. */
+export const replaceRequestOf = (
+  items: PlannerItems,
+  revision: number,
+): ReplaceRequest => ({ revision, ...items });
+
+// --- Which items changed ----------------------------------------------------
+
+const byId = <T extends { id: string }>(
+  list: readonly Versioned<T>[],
+): Map<string, Versioned<T>> =>
+  new Map(list.map((item) => [item.value.id, item]));
+
+/** One kind of listed item: new, changed and removed, in screen order. */
+const listChanges = <T extends { id: string }>(
+  kind: "group" | "lesson",
+  items: readonly T[],
+  saved: readonly Versioned<T>[],
+  removal: (item: Versioned<T>) => Change | null,
+): Change[] => {
+  const stored = byId(saved);
+  const here = new Set(items.map((item) => item.id));
+  const sent: Change[] = [];
+  for (const item of items) {
+    const was = stored.get(item.id);
+    if (was === undefined) {
+      sent.push({ kind, id: item.id, base: null, value: item });
+    } else if (!sameValue(was.value, item)) {
+      sent.push({ kind, id: item.id, base: was.updatedAt, value: item });
+    }
+  }
+  for (const item of saved) {
+    if (here.has(item.value.id)) continue;
+    const change = removal(item);
+    if (change !== null) sent.push(change);
+  }
+  return sent;
 };
 
-export const viewOf = (_planner: Planner): SavedView => notYet();
-export const itemsOf = (_view: SavedView): PlannerItems => notYet();
-export const changesOf = (_items: PlannerItems, _view: SavedView): Change[] =>
-  notYet();
-export const hasUnsaved = (_items: PlannerItems, _view: SavedView): boolean =>
-  notYet();
-export const bytesOf = (_request: ChangesRequest): number => notYet();
+/** A single item (settings, template, time zone), when it changed. */
+const singleChange = (
+  kind: "settings" | "template" | "timeZone",
+  value: unknown,
+  saved: Versioned<unknown> | null,
+  missing: unknown,
+): Change[] =>
+  sameValue(value, saved === null ? missing : saved.value)
+    ? []
+    : [{ kind, id: kind, base: saved?.updatedAt ?? null, value }];
+
+/**
+ * Every item that differs from the view, as the changes to send: groups,
+ * then the settings, template and time zone, then lessons. Values are
+ * compared with `sameValue`, the server's own "already saved" rule.
+ *
+ * **A removed group is one deletion with the lessons it knows** (the fifth
+ * case of "Two devices"), each at the version the view holds. Its lessons
+ * are not deleted one by one: the server deletes them with the group, and a
+ * lesson the view does not know makes the deletion a conflict.
+ */
+export const changesOf = (items: PlannerItems, view: SavedView): Change[] => {
+  const kept = new Set(items.groups.map((group) => group.id));
+  const knownOf = (groupId: string): KnownLesson[] =>
+    view.lessons
+      .filter((lesson) => lesson.value.groupId === groupId)
+      .map((lesson) => ({ id: lesson.value.id, base: lesson.updatedAt }));
+  return [
+    ...listChanges("group", items.groups, view.groups, (group) => ({
+      kind: "group",
+      id: group.value.id,
+      base: group.updatedAt,
+      deleted: true,
+      lessons: knownOf(group.value.id),
+    })),
+    ...singleChange(
+      "settings",
+      items.settings,
+      view.settings,
+      DEFAULT_SETTINGS,
+    ),
+    ...singleChange("template", items.template, view.template, null),
+    ...singleChange("timeZone", items.timeZone, view.timeZone, null),
+    ...listChanges("lesson", items.lessons, view.lessons, (lesson) =>
+      kept.has(lesson.value.groupId)
+        ? {
+            kind: "lesson",
+            id: lesson.value.id,
+            base: lesson.updatedAt,
+            deleted: true,
+          }
+        : null,
+    ),
+  ];
+};
+
+/** Is anything waiting to be sent? Worked out from the state (DEF-043). */
+export const hasUnsaved = (items: PlannerItems, view: SavedView): boolean =>
+  changesOf(items, view).length > 0;
+
+// --- Splitting a save -------------------------------------------------------
+
+const encoder = new TextEncoder();
+
+/** The bytes of a request's JSON body, as the server's limit counts them. */
+export const bytesOf = (request: ChangesRequest): number =>
+  encoder.encode(JSON.stringify(request)).length;
+
+const ACTIVE = new Set(["planned", "completed"]);
+
+/**
+ * What a lesson change touches: its id, the lessons it moves to (before and
+ * after), and the group and day it holds while active (before and after).
+ * Two changes that share one of these must be decided together by the
+ * server, which checks the final state of each request.
+ */
+const touchedBy = (
+  change: Change,
+  saved: Map<string, Versioned<LessonItem>>,
+): string[] => {
+  const keys = [`id:${change.id}`];
+  const before = saved.get(change.id)?.value;
+  const after = "value" in change ? (change.value as LessonItem) : undefined;
+  for (const lesson of [before, after]) {
+    if (lesson === undefined) continue;
+    if (lesson.movedTo !== null) keys.push(`id:${lesson.movedTo}`);
+    if (ACTIVE.has(lesson.status)) {
+      keys.push(`day:${lesson.groupId}/${lesson.localDate}`);
+    }
+  }
+  return keys;
+};
+
+/**
+ * The changes in units that must travel in one request. Groups and the
+ * single items each make a unit of their own and come first, so a lesson
+ * never arrives before its new group. Lesson changes that share an id, a
+ * move target, or an active group and day are one unit (union-find), in the
+ * order of their first change.
+ */
+const unitsOf = (changes: readonly Change[], view: SavedView): Change[][] => {
+  const saved = byId(view.lessons);
+  const lessons = changes.filter((change) => change.kind === "lesson");
+  const parent = lessons.map((_, index) => index);
+  const root = (index: number): number => {
+    let at = index;
+    while (parent[at] !== at) at = parent[at] ?? at;
+    parent[index] = at;
+    return at;
+  };
+  const owner = new Map<string, number>();
+  lessons.forEach((change, index) => {
+    for (const key of touchedBy(change, saved)) {
+      const other = owner.get(key);
+      if (other === undefined) owner.set(key, index);
+      else parent[root(index)] = root(other);
+    }
+  });
+  const byRoot = new Map<number, Change[]>();
+  lessons.forEach((change, index) => {
+    const top = root(index);
+    byRoot.set(top, [...(byRoot.get(top) ?? []), change]);
+  });
+  return [
+    ...changes
+      .filter((change) => change.kind !== "lesson")
+      .map((change) => [change]),
+    ...byRoot.values(),
+  ];
+};
+
+/**
+ * A save split into requests of at most `maxItems` changes and `maxBytes`
+ * bytes (500 and 256 KB), each complete in itself (the design, "Limits").
+ * Units are packed in order; a request is sent only after the one before it
+ * was saved. A unit larger than one request is sent alone and never broken:
+ * the server then answers `413`, which is better than a half-saved move.
+ */
 export const requestsOf = (
-  _changes: Change[],
-  _view: SavedView,
-  _limits?: RequestLimits,
-): ChangesRequest[] => notYet();
+  changes: Change[],
+  view: SavedView,
+  limits: RequestLimits = {
+    maxItems: CHANGES_MAX_ITEMS,
+    maxBytes: CHANGES_MAX_BYTES,
+  },
+): ChangesRequest[] => {
+  // `{"changes":[` and `]}`, and one comma between two changes.
+  const frame = bytesOf({ changes: [] });
+  const requests: ChangesRequest[] = [];
+  let current: Change[] = [];
+  let bytes = frame;
+  for (const unit of unitsOf(changes, view)) {
+    const unitBytes = unit.reduce(
+      (sum, change) => sum + encoder.encode(JSON.stringify(change)).length + 1,
+      0,
+    );
+    const fits =
+      current.length + unit.length <= limits.maxItems &&
+      bytes + unitBytes - (current.length === 0 ? 1 : 0) <= limits.maxBytes;
+    if (!fits && current.length > 0) {
+      requests.push({ changes: current });
+      current = [];
+      bytes = frame;
+    }
+    bytes += unitBytes - (current.length === 0 ? 1 : 0);
+    current = [...current, ...unit];
+  }
+  if (current.length > 0) requests.push({ changes: current });
+  return requests;
+};
+
+// --- What an answer means ---------------------------------------------------
+
+/** The view after a saved answer: each item at the version the server gave. */
 export const afterSave = (
-  _view: SavedView,
-  _sent: Change[],
-  _answer: ChangesAnswer,
-): SavedView => notYet();
-export const needsDialog = (_answer: ConflictAnswer): boolean => notYet();
+  view: SavedView,
+  sent: Change[],
+  answer: ChangesAnswer,
+): SavedView => {
+  let next = view;
+  for (const entry of answer.saved) {
+    const change = sent.find(
+      (item) => item.kind === entry.kind && item.id === entry.id,
+    );
+    if (change === undefined) continue;
+    next =
+      "deleted" in change || entry.updatedAt === null
+        ? withoutItem(next, change.kind, change.id)
+        : withItem(next, change.kind, {
+            value: change.value,
+            updatedAt: entry.updatedAt,
+          });
+  }
+  return next;
+};
+
+/** An item put into the view, in its place or at the end. */
+const withItem = (
+  view: SavedView,
+  kind: Change["kind"],
+  item: Versioned<unknown>,
+): SavedView => {
+  const replace = <T extends { id: string }>(list: Versioned<T>[]) => {
+    const value = item.value as T;
+    const at = list.findIndex((entry) => entry.value.id === value.id);
+    const next = { value, updatedAt: item.updatedAt };
+    return at === -1
+      ? [...list, next]
+      : list.map((entry, index) => (index === at ? next : entry));
+  };
+  switch (kind) {
+    case "group":
+      return { ...view, groups: replace(view.groups) };
+    case "lesson":
+      return { ...view, lessons: replace(view.lessons) };
+    case "settings":
+      return { ...view, settings: item as Versioned<Settings> };
+    case "template":
+      return { ...view, template: item as Versioned<string | null> };
+    case "timeZone":
+      return { ...view, timeZone: item as Versioned<string> };
+  }
+};
+
+/** An item taken out of the view; a group goes with its lessons. */
+const withoutItem = (
+  view: SavedView,
+  kind: Change["kind"],
+  id: string,
+): SavedView => {
+  if (kind === "group") {
+    return {
+      ...view,
+      groups: view.groups.filter((group) => group.value.id !== id),
+      lessons: view.lessons.filter((lesson) => lesson.value.groupId !== id),
+    };
+  }
+  if (kind === "lesson") {
+    return {
+      ...view,
+      lessons: view.lessons.filter((lesson) => lesson.value.id !== id),
+    };
+  }
+  return view;
+};
+
+/**
+ * Does this `409` need her choice? Conflicts do. An answer with no conflicts
+ * and an `error` (not opened yet, an old revision, a rule of the database) is
+ * a reload, not a dialog.
+ */
+export const needsDialog = (answer: ConflictAnswer): boolean =>
+  answer.conflicts.length > 0;
+
+// --- Keep mine or use the saved one -----------------------------------------
+
+type Pictures = { items: PlannerItems; view: SavedView };
+
+/** The screen with a group and lessons put back, each in place or at the end. */
+const shown = (
+  items: PlannerItems,
+  groups: GroupItem[],
+  lessons: LessonItem[],
+): PlannerItems => {
+  const put = <T extends { id: string }>(list: T[], more: T[]): T[] => {
+    const next = [...list];
+    for (const item of more) {
+      const at = next.findIndex((entry) => entry.id === item.id);
+      if (at === -1) next.push(item);
+      else next[at] = item;
+    }
+    return next;
+  };
+  return {
+    ...items,
+    groups: put(items.groups, groups),
+    lessons: put(items.lessons, lessons),
+  };
+};
+
+/** The screen without a group and its lessons. */
+const hidden = (items: PlannerItems, groupId: string): PlannerItems => ({
+  ...items,
+  groups: items.groups.filter((group) => group.id !== groupId),
+  lessons: items.lessons.filter((lesson) => lesson.groupId !== groupId),
+});
+
+const lessonsOfGroup = (view: SavedView, groupId: string): LessonItem[] =>
+  view.lessons
+    .filter((lesson) => lesson.value.groupId === groupId)
+    .map((lesson) => lesson.value);
+
+/** One conflict answered; the decision table on the batch page. */
+const resolveOne = (
+  { items, view }: Pictures,
+  conflict: Conflict,
+  choice: Choice,
+): Pictures => {
+  const mine = choice === "mine";
+  switch (conflict.reason) {
+    case "newer": {
+      const current = conflict.current;
+      if (current === null) return { items, view };
+      const nextView = withItem(view, conflict.kind, current);
+      if (mine) return { items, view: nextView };
+      if (conflict.kind === "group") {
+        // A group deleted here comes back with the lessons the view holds.
+        const group = current.value as GroupItem;
+        const lessons = items.groups.some((item) => item.id === group.id)
+          ? []
+          : lessonsOfGroup(view, group.id);
+        return { items: shown(items, [group], lessons), view: nextView };
+      }
+      if (conflict.kind === "lesson") {
+        return {
+          items: shown(items, [], [current.value as LessonItem]),
+          view: nextView,
+        };
+      }
+      return {
+        items: { ...items, [conflict.kind]: current.value },
+        view: nextView,
+      };
+    }
+    case "deleted": {
+      const nextView = withoutItem(view, conflict.kind, conflict.id);
+      if (mine) return { items, view: nextView };
+      return {
+        items:
+          conflict.kind === "group"
+            ? hidden(items, conflict.id)
+            : {
+                ...items,
+                lessons: items.lessons.filter((l) => l.id !== conflict.id),
+              },
+        view: nextView,
+      };
+    }
+    case "day-taken": {
+      const holder = conflict.current as Versioned<LessonItem> | null;
+      if (holder === null) return { items, view };
+      const nextView = withItem(view, "lesson", holder);
+      const myLesson = items.lessons.find((l) => l.id === conflict.id);
+      const others = items.lessons.filter((l) => l.id !== conflict.id);
+      if (mine && myLesson) {
+        // The saved lesson takes my values and keeps its id; a move to
+        // my lesson now points to it.
+        const taken = { ...myLesson, id: holder.value.id };
+        return {
+          items: {
+            ...items,
+            lessons: others
+              .filter((l) => l.id !== holder.value.id)
+              .map((l) =>
+                l.movedTo === conflict.id ? { ...l, movedTo: taken.id } : l,
+              )
+              .concat(taken),
+          },
+          view: nextView,
+        };
+      }
+      // My lesson goes; a move to it goes back to what the view holds.
+      const saved = byId(view.lessons);
+      const back = others.map((l) =>
+        l.movedTo === conflict.id ? (saved.get(l.id)?.value ?? l) : l,
+      );
+      return {
+        items: shown({ ...items, lessons: back }, [], [holder.value]),
+        view: nextView,
+      };
+    }
+    case "group-deleted": {
+      const groupId = items.lessons.find((l) => l.id === conflict.id)?.groupId;
+      if (groupId === undefined) return { items, view };
+      const nextView = withoutItem(view, "group", groupId);
+      return {
+        items: mine ? items : hidden(items, groupId),
+        view: nextView,
+      };
+    }
+    case "lessons-changed": {
+      const nextView = withItem(
+        {
+          ...view,
+          lessons: view.lessons
+            .filter((lesson) => lesson.value.groupId !== conflict.id)
+            .concat(conflict.lessons),
+        },
+        "group",
+        conflict.current,
+      );
+      if (mine) return { items, view: nextView };
+      return {
+        items: shown(
+          hidden(items, conflict.id),
+          [conflict.current.value],
+          conflict.lessons.map((lesson) => lesson.value),
+        ),
+        view: nextView,
+      };
+    }
+  }
+};
+
+/**
+ * Her answer to a `409`, the same choice for every conflict of the answer
+ * (the design). The result is what to show and what the server holds; the
+ * next `changesOf` is what to send: for "keep mine" her version on the
+ * stored one, for "use the saved one" nothing of those items.
+ */
 export const resolve = (
-  _items: PlannerItems,
-  _view: SavedView,
-  _conflicts: Conflict[],
-  _choice: Choice,
-): { items: PlannerItems; view: SavedView } => notYet();
-export const replaceRequestOf = (
-  _items: PlannerItems,
-  _revision: number,
-): ReplaceRequest => notYet();
-export const startRevision = (_revision: number): RevisionState => notYet();
+  items: PlannerItems,
+  view: SavedView,
+  conflicts: Conflict[],
+  choice: Choice,
+): Pictures =>
+  conflicts.reduce<Pictures>(
+    (pictures, conflict) => resolveOne(pictures, conflict, choice),
+    { items, view },
+  );
+
+// --- The revision rule ------------------------------------------------------
+
+export const startRevision = (revision: number): RevisionState => ({
+  phase: "current",
+  base: revision,
+  seen: revision,
+});
+
+/**
+ * The revision rule as a state machine (the batch page has its table).
+ *
+ * An answer **fits** when the tab is current and its revision is `base`
+ * (nothing was written: a retry after a lost answer) or `base + 1` (this
+ * save wrote). Any other answer means another device saved: the tab is then
+ * behind, and stays behind until it loads. Behind with unsent edits waits
+ * for them; behind with nothing unsent loads at once (`mustLoad`). `base`
+ * moves only with a fitting answer or a load, so a replacement from a tab
+ * that is behind always meets `409`.
+ */
 export const nextRevision = (
-  _state: RevisionState,
-  _event: RevisionEvent,
-): RevisionState => notYet();
-export const mustLoad = (_state: RevisionState): boolean => notYet();
+  state: RevisionState,
+  event: RevisionEvent,
+): RevisionState => {
+  if (event.type === "loaded") return startRevision(event.revision);
+  const behindNow = state.phase !== "current";
+  const phase = (behind: boolean, unsaved: boolean): SyncPhase =>
+    !behind ? "current" : unsaved ? "behind-with-edits" : "behind";
+  switch (event.type) {
+    case "answered": {
+      const fits =
+        !behindNow &&
+        (event.revision === state.base || event.revision === state.base + 1);
+      if (fits) return startRevision(event.revision);
+      return {
+        phase: phase(true, event.unsaved),
+        base: state.base,
+        seen: Math.max(state.seen, event.revision),
+      };
+    }
+    case "conflicted":
+      return {
+        phase: "behind-with-edits",
+        base: state.base,
+        seen: Math.max(state.seen, event.revision ?? state.seen),
+      };
+    case "visible":
+      return {
+        ...state,
+        phase: phase(
+          behindNow || event.hiddenMs > STALE_AFTER_MS,
+          event.unsaved,
+        ),
+      };
+    case "edited":
+      return { ...state, phase: phase(behindNow, true) };
+    case "sent":
+      return { ...state, phase: phase(behindNow, false) };
+  }
+};
+
+/** Load the planner now: another device saved, and nothing is unsent. */
+export const mustLoad = (state: RevisionState): boolean =>
+  state.phase === "behind";

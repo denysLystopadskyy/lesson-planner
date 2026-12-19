@@ -240,7 +240,8 @@ describe("C9 the canonical time zone (DEF-048, the browser's half) — equivalen
     ["Europe/Warsaw", "Europe/Warsaw"],
     ["europe/warsaw", "Europe/Warsaw"],
     ["UTC", "UTC"],
-    ["America/Argentina/Buenos_Aires", "America/Argentina/Buenos_Aires"],
+    // Intl's own canonical name for this zone is the shorter, older one.
+    ["America/Argentina/Buenos_Aires", "America/Buenos_Aires"],
   ])("%s is %s", (name, canonical) => {
     expect(canonicalTimeZone(name)).toBe(canonical);
   });
