@@ -194,6 +194,94 @@ describe("C8 an account with no planners row gets today's answers — equivalenc
     expect(await planners(sub)).toBe(0);
   });
 
+  it("DELETE of an empty account: 200 with zero counts", async () => {
+    const sub = randomUUID();
+    const token = await mint(sub);
+
+    const response = await ask("DELETE", "/api/documents", token);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      deleted: { documents: 0, versions: 0 },
+    });
+    expect(await planners(sub)).toBe(0);
+  });
+
+  it("PUT with a base and no row: 409 with a null document", async () => {
+    const sub = randomUUID();
+    const token = await mint(sub);
+
+    const response = await save(
+      token,
+      "template",
+      "x",
+      "2026-01-01T00:00:00.000Z",
+    );
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ document: null });
+    expect(await planners(sub)).toBe(0);
+  });
+
+  it("PUT of a price out of limits: 400 that names the group", async () => {
+    const sub = randomUUID();
+    const token = await mint(sub);
+
+    const response = await save(
+      token,
+      "data",
+      [{ name: "Tuesday Group", price: -5, currency: "UAH", dates: [] }],
+      null,
+    );
+
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as { error: string }).error).toContain(
+      "Tuesday Group",
+    );
+    expect(await planners(sub)).toBe(0);
+  });
+
+  it("PUT with a declared length above 256 KB: 413 before the body is read", async () => {
+    const sub = randomUUID();
+    const token = await mint(sub);
+
+    const response = await Promise.resolve(
+      app.request("/api/documents/template", {
+        method: "PUT",
+        headers: {
+          "content-type": "application/json",
+          "content-length": "300000",
+          authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          body: "x",
+          schemaVersion: 1,
+          baseUpdatedAt: null,
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(413);
+    expect(await planners(sub)).toBe(0);
+  });
+
+  it("no token: 401 on every route", async () => {
+    for (const [method, path] of [
+      ["GET", "/api/documents"],
+      ["PUT", "/api/documents/data"],
+      ["DELETE", "/api/documents"],
+    ] as const) {
+      const response = await Promise.resolve(
+        app.request(path, {
+          method,
+          headers: { "content-type": "application/json" },
+          body: method === "PUT" ? "{}" : null,
+        }),
+      );
+      expect(response.status, `${method} ${path}`).toBe(401);
+    }
+  });
+
   it("the deployed application has no route that moves an account: open is 404", async () => {
     const sub = randomUUID();
     const token = await mint(sub);
