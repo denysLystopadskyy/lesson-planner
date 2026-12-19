@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { AccountView } from "./AccountView";
 import { ConflictDialog } from "./ConflictDialog";
 import { EraseAccountDialog } from "./EraseAccountDialog";
-import { deleteAllDocuments, withToken } from "./documents-api";
+import { withToken } from "./documents-api";
 import { eraseAccount } from "./erase-account";
 import {
   deleteAuthUser,
@@ -13,23 +13,29 @@ import {
 import { CalendarIcon } from "./icons";
 import { GroupList } from "./GroupList";
 import { GroupModal, type GroupDraft } from "./GroupModal";
-import {
-  ImportUndo,
-  StorageError,
-  StorageRepairs,
-  WriteError,
-} from "./StorageError";
+import { ImportUndo } from "./StorageError";
 import { SyncIndicator, SyncNotice } from "./SyncIndicator";
 import { Toolbar } from "./Toolbar";
 import { ReviewModal } from "./ReviewModal";
 import { TemplateModal } from "./TemplateModal";
+import { countsLine, type BackupData } from "./backup";
 import {
-  countsLine,
-  createBackup,
-  parseBackup,
-  serializeBackup,
-  type BackupData,
-} from "./backup";
+  fromDocument,
+  refusalsOf,
+  withCurrencies,
+} from "../../shared/planner/convert.ts";
+import { deletePlanner } from "./planner-api";
+import {
+  createPlannerBackup,
+  parsePlannerBackup,
+  serializePlannerBackup,
+} from "./planner-backup";
+import {
+  screenGroupsOf,
+  withScreenGroups,
+  type ScreenGroup,
+} from "./planner-screen";
+import type { PlannerItems } from "./planner-sync";
 import { deserializeCsv, serializeCsv } from "./csv";
 import {
   importedDefaultCurrency,
@@ -42,20 +48,34 @@ import { cascadeDefaultPrice, overridesOf, pad } from "./schedule";
 import { currencyOf } from "./storage";
 import {
   useGroups,
-  useLoadError,
-  useLoadRepairs,
-  useWriteError,
+  useItems,
   usePlannerDispatch,
   useRemoteControls,
   useSettings,
   useSync,
   useTemplate,
+  useUnsaved,
 } from "./StoreProvider";
 import { useHashRoute } from "./useHashRoute";
 import { WeekView } from "./WeekView";
 import { dateKeyOf, mondayOf } from "./week";
 import { MAIN } from "./route";
-import type { DateKey, MonthKey } from "./types";
+import {
+  DEFAULT_CURRENCY,
+  type DateKey,
+  type MonthKey,
+  type Settings,
+} from "./types";
+
+/** A new id for a group or a lesson: a lower-case UUID (DM-7). */
+const newId = (): string => crypto.randomUUID();
+
+/** The planner as the counts line and the limit checks read it. */
+const backupDataOf = (items: PlannerItems): BackupData => ({
+  groupLessonPlannerData: screenGroupsOf(items),
+  groupLessonPlannerSettings: items.settings,
+  paymentTemplate: items.template,
+});
 
 /**
  * The application shell: the state, the handlers, and the three dialogs.
@@ -76,11 +96,10 @@ import type { DateKey, MonthKey } from "./types";
 
 export const App = () => {
   const groups = useGroups();
+  const items = useItems();
   const settings = useSettings();
   const template = useTemplate();
-  const loadError = useLoadError();
-  const loadRepairs = useLoadRepairs();
-  const writeError = useWriteError();
+  const unsaved = useUnsaved();
   const dispatch = usePlannerDispatch();
   // The planner lives in her account (batch 6.2), and nothing of it is
   // written to `localStorage`. Since batch 7.5 there is no other mode: the
@@ -92,8 +111,9 @@ export const App = () => {
   // The undo of the last import (batch 6.3): the planner as it was before it,
   // **in memory** for this page's life. Nothing of it reaches `localStorage`,
   // and an empty planner is a planner like any other, so Undo works on one
-  // (DEF-029).
-  const [undoMemory, setUndoMemory] = useState<BackupData | null>(null);
+  // (DEF-029). Since batch 8.6b it holds the items, ids included, and the
+  // undo is a replacement like the import.
+  const [undoMemory, setUndoMemory] = useState<PlannerItems | null>(null);
   // Which dialog is open is a route now, so a view has a URL and the Back
   // button closes what it opened — see `route.ts` for why the routes are in
   // the hash and what the index-based group link cannot promise.
@@ -145,19 +165,68 @@ export const App = () => {
     route.view === "account" && session.isSignedIn && session.email !== null;
 
   const isAdding = route.view === "newGroup";
-  const openIndex = route.view === "group" ? route.index : null;
-  const dialogOpen = isAdding || openIndex !== null;
-  // `?? null` because noUncheckedIndexedAccess makes an index access
-  // `Group | undefined`, and an out-of-range index is a real possibility while
-  // group identity is still the array position.
-  const openGroup = openIndex !== null ? (groups[openIndex] ?? null) : null;
+  const openId = route.view === "group" ? route.id : null;
+  const dialogOpen = isAdding || openId !== null;
+  // A link to a group that is not there (deleted on another device, say)
+  // opens the dialog with no group, as an out-of-range index did before.
+  const openGroup =
+    openId !== null
+      ? (groups.find((group) => group.id === openId) ?? null)
+      : null;
+
+  /**
+   * An edit of the groups on screen, as the items to save (batch 8.6b): a
+   * lesson is matched by its group and day, so a kept day keeps its lesson
+   * (`withScreenGroups`). The settings go first, so a new group without a
+   * currency would take the new default.
+   */
+  const commitGroups = (next: ScreenGroup[], nextSettings?: Settings) => {
+    dispatch({
+      type: "items/edit",
+      items: withScreenGroups(
+        nextSettings === undefined
+          ? items
+          : { ...items, settings: nextSettings },
+        next,
+        newId,
+      ),
+    });
+  };
+
+  /** A replacement of the whole planner: sent with `PUT /api/planner`. */
+  const replaceItems = (next: PlannerItems) => {
+    dispatch({ type: "items/replace", items: next });
+  };
+
+  /** The old document of a file (CSV, backup version 1) as items. */
+  const itemsOfDocument = (
+    data: BackupData["groupLessonPlannerData"],
+    nextSettings: Settings,
+    nextTemplate: string | null,
+  ): PlannerItems => {
+    const document = withCurrencies(data, nextSettings.defaultCurrency);
+    const reasons = refusalsOf(document);
+    if (reasons.length > 0) {
+      throw new Error(`${reasons.join(" ")} Nothing has been changed.`);
+    }
+    const converted = fromDocument(document, items.timeZone, newId);
+    return {
+      timeZone: items.timeZone,
+      groups: converted.groups,
+      lessons: converted.lessons,
+      settings: nextSettings,
+      template: nextTemplate,
+    };
+  };
 
   const saveDraft = (draft: GroupDraft) => {
     const price = Number(draft.price) || 0;
     const next = [...groups];
 
     if (isAdding) {
+      const id = newId();
       next.push({
+        id,
         // Blank falls back to "Untitled Group" on create and to "Untitled" on
         // edit. The two differ in the legacy app and the port keeps both; which
         // one is right is an open question for the owner, listed on the batch
@@ -171,8 +240,9 @@ export const App = () => {
       // Stay open on the new group, as the legacy app does — and replace the
       // history entry rather than pushing, so Back returns to the list instead
       // of to the add form the group was just created from.
-      replace({ view: "group", index: next.length - 1 });
-    } else if (openIndex !== null) {
+      replace({ view: "group", id });
+    } else if (openGroup !== null) {
+      const openIndex = next.findIndex((group) => group.id === openGroup.id);
       const existing = next[openIndex];
       if (existing !== undefined) {
         const now = new Date();
@@ -210,13 +280,12 @@ export const App = () => {
       ? settings.defaultCurrency
       : (openGroup?.currency ?? settings.defaultCurrency);
 
-    dispatch({
-      type: "groups/commit",
-      groups: next,
-      ...(draft.currency === previousCurrency
-        ? {}
-        : { settings: { defaultCurrency: draft.currency } }),
-    });
+    commitGroups(
+      next,
+      draft.currency === previousCurrency
+        ? undefined
+        : { defaultCurrency: draft.currency },
+    );
   };
 
   const exportCsv = () => {
@@ -239,24 +308,19 @@ export const App = () => {
     URL.revokeObjectURL(url);
   };
 
-  const currentBackupData = (): BackupData => ({
-    groupLessonPlannerData: groups,
-    groupLessonPlannerSettings: settings,
-    paymentTemplate: template,
-  });
+  const currentBackupData = (): BackupData => backupDataOf(items);
 
   const exportBackup = () => {
     // No "nothing to export" guard, unlike the CSV. An empty planner is a
     // legitimate thing to back up — it is exactly the state after a mistaken
     // "Clear all data", and the moment she most wants a file.
+    //
+    // Version 2 since batch 8.6b: the items with their ids, statuses and the
+    // time zone (`planner-backup.ts`). The app still reads version 1.
     const now = new Date();
-    const backup = createBackup(
-      currentBackupData(),
-      now,
-      window.location.origin,
-    );
+    const backup = createPlannerBackup(items, now, window.location.origin);
     downloadFile(
-      serializeBackup(backup),
+      serializePlannerBackup(backup),
       backupFilename(now),
       "application/json",
     );
@@ -282,26 +346,25 @@ export const App = () => {
     reader.onload = () => {
       try {
         const text = typeof reader.result === "string" ? reader.result : "";
-        const backup = parseBackup(text);
+        const restored = parsePlannerBackup(text, {
+          timeZone: items.timeZone,
+          newId,
+        });
+        const incoming = backupDataOf(restored);
         const refused = importRefusal(
           { groups, settings },
           {
-            groups: backup.data.groupLessonPlannerData,
-            settings: backup.data.groupLessonPlannerSettings,
+            groups: incoming.groupLessonPlannerData,
+            settings: incoming.groupLessonPlannerSettings,
           },
         );
         if (refused !== null) throw new Error(refused);
         // The dry run: nothing has been written at this point, and saying no
         // leaves the planner exactly as it was.
-        if (!window.confirm(importPreview(backup.data))) return;
+        if (!window.confirm(importPreview(incoming))) return;
         // The undo is the previous state, in memory.
-        setUndoMemory(currentBackupData());
-        dispatch({
-          type: "backup/restore",
-          groups: backup.data.groupLessonPlannerData,
-          settings: backup.data.groupLessonPlannerSettings,
-          template: backup.data.paymentTemplate,
-        });
+        setUndoMemory(items);
+        replaceItems(restored);
         close();
       } catch (error) {
         window.alert(error instanceof Error ? error.message : String(error));
@@ -314,12 +377,7 @@ export const App = () => {
 
   const undoImport = () => {
     if (undoMemory === null) return;
-    dispatch({
-      type: "backup/restore",
-      groups: undoMemory.groupLessonPlannerData,
-      settings: undoMemory.groupLessonPlannerSettings,
-      template: undoMemory.paymentTemplate,
-    });
+    replaceItems(undoMemory);
     setUndoMemory(null);
   };
 
@@ -338,6 +396,11 @@ export const App = () => {
           { groups: parsed.groups, settings: { defaultCurrency } },
         );
         if (refused !== null) throw new Error(refused);
+        const imported = itemsOfDocument(
+          parsed.groups,
+          { defaultCurrency },
+          template,
+        );
         // DEF-004. The file picker used to be the only step between a mis-click
         // and losing every group. The same three steps the backup import uses —
         // preview both sides, ask, snapshot — apply here, because the
@@ -358,18 +421,15 @@ export const App = () => {
               })}`,
               "",
               "A CSV never carries the payment template, so yours is kept.",
+              "A CSV holds no lesson times, statuses or participants: they will be lost.",
               "This replaces the planner in your account. You can undo it straight afterwards, until you close this page.",
             ].join("\n"),
           )
         ) {
           return;
         }
-        setUndoMemory(currentBackupData());
-        dispatch({
-          type: "groups/commit",
-          groups: parsed.groups,
-          settings: { defaultCurrency },
-        });
+        setUndoMemory(items);
+        replaceItems(imported);
         close();
       } catch (error) {
         window.alert(
@@ -394,7 +454,13 @@ export const App = () => {
       )
     )
       return;
-    dispatch({ type: "data/clear" });
+    replaceItems({
+      timeZone: items.timeZone,
+      groups: [],
+      lessons: [],
+      settings: { defaultCurrency: DEFAULT_CURRENCY },
+      template: null,
+    });
     close();
   };
 
@@ -455,12 +521,9 @@ export const App = () => {
   };
 
   const deleteOpenGroup = () => {
-    if (openIndex === null || openGroup === null) return;
+    if (openGroup === null) return;
     if (!window.confirm(`Delete group "${openGroup.name}"?`)) return;
-    dispatch({
-      type: "groups/commit",
-      groups: groups.filter((_, index) => index !== openIndex),
-    });
+    commitGroups(groups.filter((group) => group.id !== openGroup.id));
     close();
   };
 
@@ -485,7 +548,7 @@ export const App = () => {
           onExportBackup={exportBackup}
           onImportBackup={importBackup}
           onClearAll={clearAllData}
-          syncIndicator={<SyncIndicator sync={sync} />}
+          syncIndicator={<SyncIndicator sync={sync} unsaved={unsaved} />}
         />
         {/* The account lives in the banner, beside the toolbar rather than in
             it: the toolbar is about the planner's data, and this is about who
@@ -506,14 +569,7 @@ export const App = () => {
         )}
       </header>
 
-      {loadError !== null && <StorageError message={loadError} />}
-
-      {/* Both of these sit above the list rather than replacing it: the data
-          loaded, so hiding it would be a worse answer than showing it with a
-          note attached. */}
-      <StorageRepairs repairs={loadRepairs} />
       {undoMemory !== null && <ImportUndo onUndo={undoImport} />}
-      {writeError !== null && <WriteError message={writeError} />}
       <SyncNotice sync={sync} />
 
       {/* The account view replaces the list rather than floating over it: it is
@@ -540,7 +596,7 @@ export const App = () => {
           onBackup={exportBackup}
           onErase={() =>
             eraseAccount({
-              deleteRows: () => withToken(getAccessToken, deleteAllDocuments),
+              deleteRows: () => withToken(getAccessToken, deletePlanner),
               deleteAuthUser,
               signOut,
             })
@@ -556,7 +612,7 @@ export const App = () => {
         />
       )}
 
-      {loadError === null && !showAccount && groups.length > 0 && (
+      {!showAccount && groups.length > 0 && (
         <WeekView
           groups={groups}
           monday={shownMonday}
@@ -570,12 +626,13 @@ export const App = () => {
         />
       )}
 
-      {loadError === null && !showAccount && (
+      {!showAccount && (
         <GroupList
           groups={groups}
           settings={settings}
           onOpen={(index) => {
-            go({ view: "group", index });
+            const group = groups[index];
+            if (group !== undefined) go({ view: "group", id: group.id });
           }}
         />
       )}
@@ -589,10 +646,12 @@ export const App = () => {
           onDelete={deleteOpenGroup}
           onClose={close}
           onScheduleSave={(next) => {
-            if (openIndex === null) return;
-            const updated = [...groups];
-            updated[openIndex] = next;
-            dispatch({ type: "groups/commit", groups: updated });
+            if (openGroup === null) return;
+            commitGroups(
+              groups.map((group) =>
+                group.id === openGroup.id ? { ...next, id: group.id } : group,
+              ),
+            );
           }}
           onCopyMessage={copyMessageFor}
           escapeCloses={reviewMessage === null}
@@ -603,7 +662,10 @@ export const App = () => {
         <TemplateModal
           template={template ?? DEFAULT_TEMPLATE}
           onSave={(next) => {
-            dispatch({ type: "template/save", template: next });
+            dispatch({
+              type: "items/edit",
+              items: { ...items, template: next },
+            });
             close();
           }}
           onClose={close}
@@ -613,14 +675,18 @@ export const App = () => {
       {remote !== null && sync.conflict !== null && (
         <ConflictDialog
           conflict={sync.conflict}
-          screen={currentBackupData()}
-          onKeep={remote.keepThisScreen}
+          items={items}
+          onKeep={remote.keepMine}
           onUseSaved={() => {
             // The undo would send the planner from before the import over the
             // newer version she has just chosen to keep (review of batch 6.3,
             // I4). Taking the account's version ends the offer.
             setUndoMemory(null);
-            remote.useSavedVersion();
+            remote.useSaved();
+          }}
+          onReload={() => {
+            setUndoMemory(null);
+            remote.reload();
           }}
         />
       )}

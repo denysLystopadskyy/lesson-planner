@@ -29,12 +29,14 @@ const timeOf = (at: string): string => {
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 
-export const syncText = (sync: SyncState): string => {
+export const syncText = (sync: SyncState, unsaved = false): string => {
   const saved = sync.savedAt === null ? "" : `Saved ${timeOf(sync.savedAt)}`;
   switch (sync.status) {
     case "off":
     case "saved":
-      return saved;
+      // DEF-043: the render that shows an edit says it is not saved yet,
+      // before the save loop has seen it.
+      return unsaved ? "Saving…" : saved;
     case "saving":
       return sync.problem === null ? "Saving…" : "Not saved — retrying";
     case "retrying":
@@ -46,7 +48,14 @@ export const syncText = (sync: SyncState): string => {
   }
 };
 
-export const SyncIndicator = ({ sync }: { sync: SyncState }) => (
+export const SyncIndicator = ({
+  sync,
+  unsaved = false,
+}: {
+  sync: SyncState;
+  /** Something on screen is not saved yet (`isUnsaved`). */
+  unsaved?: boolean;
+}) => (
   <span
     id="syncIndicator"
     className={cx(
@@ -54,7 +63,7 @@ export const SyncIndicator = ({ sync }: { sync: SyncState }) => (
       (sync.problem !== null || sync.status === "conflict") && styles.problem,
     )}
   >
-    {syncText(sync)}
+    {syncText(sync, unsaved)}
   </span>
 );
 

@@ -51,7 +51,7 @@ describe("parseRoute — equivalence partitioning", () => {
       "#/group/",
       "#/group/one",
       "#/group/00000000-0000-4000-8000-000000000001/extra",
-      "#/group/00000000-0000-4000-8000-000000000001",
+      "#/group/ABCDEF00-0000-4000-8000-000000000001",
       "#/group/00000000-0000-4000-8000-00000000000",
       "#/group",
     ]) {
