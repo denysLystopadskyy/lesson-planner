@@ -991,14 +991,22 @@ describe("C12 deleting a group deletes its lessons and month prices — equivale
       localDate: "2027-05-11",
       chargedMonth: "2027-05",
     });
-    await saved(start.token, [
+    const first = await saved(start.token, [
       put("lesson", b),
       put("lesson", { ...a, status: "moved", movedTo: b.id }),
       put("lesson", c),
     ]);
 
     const answer = await saved(start.token, [
-      drop("group", start.group.id, start.version),
+      drop(
+        "group",
+        start.group.id,
+        start.version,
+        [a, b, c].map((item) => ({
+          id: item.id,
+          base: versionOf(first, item.id),
+        })),
+      ),
     ]);
 
     expect(answer.saved).toEqual([
@@ -1010,6 +1018,205 @@ describe("C12 deleting a group deletes its lessons and month prices — equivale
       counts?.["months"],
       counts?.["lessons"],
     ]).toEqual([0, 0, 0]);
+  });
+});
+
+/**
+ * Batch 8.5, test condition C2: the fifth case of "Two devices", decided by
+ * the owner on 2026-12-19 ("Make it a conflict"). A group deletion lists the
+ * lessons it knows with their versions; a stored lesson that is not in the
+ * list, or is there with another version, makes the deletion a conflict.
+ */
+describe("8.5 C2 a group deletion meets lessons it did not know — decision table testing", () => {
+  /** A group with one saved lesson; what the deleting device knows. */
+  const withLesson = async (groupOverrides: Partial<GroupItem> = {}) => {
+    const start = await withGroup(groupOverrides);
+    const known = lesson(start.group.id, { localDate: "2027-03-02" });
+    const first = await saved(start.token, [put("lesson", known)]);
+    return {
+      ...start,
+      known,
+      knownList: [{ id: known.id, base: versionOf(first, known.id) }],
+    };
+  };
+
+  /** The other device adds a lesson; the older screen deletes the group. */
+  const addedElsewhere = async () => {
+    const start = await withLesson();
+    const added = lesson(start.group.id, { localDate: "2027-03-09" });
+    const other = await saved(start.token, [put("lesson", added)]);
+    const revision = await revisionOf(db, start.sub);
+    const answer = await refused(start.token, [
+      drop("group", start.group.id, start.version, start.knownList),
+    ]);
+    return {
+      ...start,
+      added,
+      addedVersion: versionOf(other, added.id),
+      revision,
+      answer,
+    };
+  };
+
+  it("R1 every stored lesson known at its version: the group and its lessons are deleted", async () => {
+    const start = await withLesson();
+    await saved(start.token, [
+      drop("group", start.group.id, start.version, start.knownList),
+    ]);
+    const after = await readOpen(start.token);
+    expect(groupIn(after, start.group.id)).toBeUndefined();
+    expect(lessonIn(after, start.known.id)).toBeUndefined();
+  });
+
+  it("R2 a lesson added elsewhere: 409 lessons-changed with the group and every stored lesson", async () => {
+    const {
+      answer,
+      group: item,
+      version,
+      known,
+      knownList,
+      added,
+      addedVersion,
+    } = await addedElsewhere();
+    expect(answer.conflicts).toEqual([
+      {
+        kind: "group",
+        id: item.id,
+        reason: "lessons-changed",
+        current: { value: item, updatedAt: version },
+        lessons: expect.arrayContaining([
+          { value: known, updatedAt: knownList[0]?.base },
+          { value: added, updatedAt: addedVersion },
+        ]) as unknown,
+      },
+    ]);
+    const [conflict] = answer.conflicts;
+    expect(
+      conflict && "lessons" in conflict ? conflict.lessons : [],
+    ).toHaveLength(2);
+  });
+
+  it("R2 nothing is deleted, and the revision does not rise", async () => {
+    const {
+      token,
+      sub,
+      group: item,
+      known,
+      added,
+      revision,
+    } = await addedElsewhere();
+    const after = await readOpen(token);
+    expect(groupIn(after, item.id)?.value).toEqual(item);
+    expect(lessonIn(after, known.id)?.value).toEqual(known);
+    expect(lessonIn(after, added.id)?.value).toEqual(added);
+    expect(await revisionOf(db, sub)).toBe(revision);
+  });
+
+  it("R3 keep mine: sent again with the stored versions, the group goes with every lesson", async () => {
+    const { token, sub, answer, group: item } = await addedElsewhere();
+    const [conflict] = answer.conflicts;
+    if (!conflict || conflict.reason !== "lessons-changed") {
+      throw new Error("expected a lessons-changed conflict");
+    }
+    await saved(token, [
+      drop(
+        "group",
+        item.id,
+        conflict.current.updatedAt,
+        conflict.lessons.map((entry) => ({
+          id: entry.value.id,
+          base: entry.updatedAt,
+        })),
+      ),
+    ]);
+    const counts = await countsOf(db, sub);
+    expect([counts?.["groups"], counts?.["lessons"]]).toEqual([0, 0]);
+  });
+
+  it("R4 use saved: nothing is sent, and the group stays with the new lesson", async () => {
+    const { token, group: item, added } = await addedElsewhere();
+    const after = await readOpen(token);
+    expect(groupIn(after, item.id)).toBeDefined();
+    expect(lessonIn(after, added.id)?.value).toEqual(added);
+  });
+
+  it("R5 a known lesson changed elsewhere (completed) counts like an added one", async () => {
+    const start = await withLesson();
+    await saved(start.token, [
+      put(
+        "lesson",
+        completed(start.group.id, {
+          id: start.known.id,
+          localDate: start.known.localDate,
+          chargedMonth: start.known.chargedMonth,
+        }),
+        start.knownList[0]?.base ?? null,
+      ),
+    ]);
+    const answer = await refused(start.token, [
+      drop("group", start.group.id, start.version, start.knownList),
+    ]);
+    expect(answer.conflicts.map((conflict) => conflict.reason)).toEqual([
+      "lessons-changed",
+    ]);
+  });
+
+  it("R6 a known lesson deleted elsewhere is not a conflict: both want it gone", async () => {
+    const start = await withLesson();
+    await saved(start.token, [
+      drop("lesson", start.known.id, start.knownList[0]?.base ?? null),
+    ]);
+    await saved(start.token, [
+      drop("group", start.group.id, start.version, start.knownList),
+    ]);
+    const after = await readOpen(start.token);
+    expect(groupIn(after, start.group.id)).toBeUndefined();
+  });
+
+  it("R7 the group renamed and a lesson added elsewhere: one conflict, lessons-changed, with the new name", async () => {
+    const start = await withLesson({ name: "Before" });
+    const renamed = { ...start.group, name: "Theirs" };
+    await saved(start.token, [
+      put("group", renamed, start.version),
+      put("lesson", lesson(start.group.id, { localDate: "2027-03-16" })),
+    ]);
+    const answer = await refused(start.token, [
+      drop("group", start.group.id, start.version, start.knownList),
+    ]);
+    expect(answer.conflicts).toEqual([
+      expect.objectContaining({
+        reason: "lessons-changed",
+        current: expect.objectContaining({ value: renamed }) as unknown,
+      }),
+    ]);
+  });
+
+  it("R8 the group renamed elsewhere, every lesson known: newer, as in 8.4", async () => {
+    const start = await withLesson();
+    await saved(start.token, [
+      put("group", { ...start.group, name: "Theirs" }, start.version),
+    ]);
+    const answer = await refused(start.token, [
+      drop("group", start.group.id, start.version, start.knownList),
+    ]);
+    expect(answer.conflicts.map((conflict) => conflict.reason)).toEqual([
+      "newer",
+    ]);
+  });
+
+  it("R9 a deletion of a group that is already gone is saved, whatever it lists", async () => {
+    const start = await withLesson();
+    await saved(start.token, [
+      drop("group", start.group.id, start.version, start.knownList),
+    ]);
+    const answer = await saved(start.token, [
+      drop("group", start.group.id, start.version, [
+        { id: randomUUID(), base: start.version },
+      ]),
+    ]);
+    expect(answer.saved).toEqual([
+      { kind: "group", id: start.group.id, updatedAt: null },
+    ]);
   });
 });
 

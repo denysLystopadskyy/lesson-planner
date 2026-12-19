@@ -76,6 +76,7 @@ describe("C1 the form of a changes body — equivalence partitioning", () => {
         id: GID,
         base: "2026-12-18T10:00:00.000Z",
         deleted: true,
+        lessons: [],
       },
     ],
   ] as const;
@@ -683,5 +684,94 @@ describe("sameValue — equivalence partitioning", () => {
   it("tells a different value", () => {
     expect(sameValue(G, { ...G, priceMinor: G.priceMinor + 1 })).toBe(false);
     expect(sameValue(G, { ...G })).toBe(true);
+  });
+});
+
+/**
+ * Batch 8.5, test condition C1: a group deletion lists every lesson of the
+ * group that the browser knows, with the version it knows. The server's rule
+ * that uses the list is in `planner-save.test.ts` (8.5 C2).
+ */
+describe("8.5 C1 the lessons of a group deletion — equivalence partitioning", () => {
+  const AT = "2026-12-19T10:00:00.000Z";
+  const deletion = (extra: Record<string, unknown>) => ({
+    changes: [{ kind: "group", id: GID, base: AT, deleted: true, ...extra }],
+  });
+  const known = () => ({ id: randomUUID(), base: AT });
+
+  const valid: [string, unknown[]][] = [
+    ["an empty list", []],
+    ["one known lesson", [known()]],
+    ["three known lessons", [known(), known(), known()]],
+  ];
+
+  it.each(valid)("accepts %s", (_title, lessons) => {
+    const body = deletion({ lessons });
+    expect(parseChanges(body)).toEqual({ request: body });
+  });
+
+  const invalid: [string, unknown][] = [
+    ["no lessons on a group deletion", deletion({})],
+    ["lessons that is not a list", deletion({ lessons: {} })],
+    ["an entry that is not an object", deletion({ lessons: ["x"] })],
+    [
+      "an id that is not a UUID",
+      deletion({ lessons: [{ id: "lesson-1", base: AT }] }),
+    ],
+    [
+      "an id in capitals",
+      deletion({ lessons: [{ id: randomUUID().toUpperCase(), base: AT }] }),
+    ],
+    [
+      "a base of null",
+      deletion({ lessons: [{ id: randomUUID(), base: null }] }),
+    ],
+    [
+      "a base that is not the server's form",
+      deletion({ lessons: [{ id: randomUUID(), base: "2026-12-19T10:00Z" }] }),
+    ],
+    [
+      "an entry without its base",
+      deletion({ lessons: [{ id: randomUUID() }] }),
+    ],
+    [
+      "an entry with a field more",
+      deletion({ lessons: [{ ...known(), status: "completed" }] }),
+    ],
+    [
+      "the same lesson twice",
+      (() => {
+        const twice = known();
+        return deletion({ lessons: [twice, { ...twice }] });
+      })(),
+    ],
+    [
+      "lessons on a lesson deletion",
+      {
+        changes: [
+          {
+            kind: "lesson",
+            id: randomUUID(),
+            base: AT,
+            deleted: true,
+            lessons: [],
+          },
+        ],
+      },
+    ],
+    [
+      "lessons on a group value",
+      {
+        changes: [
+          { kind: "group", id: GID, base: null, value: G, lessons: [] },
+        ],
+      },
+    ],
+  ];
+
+  it.each(invalid)("refuses %s", (_title, body) => {
+    const parsed = parseChanges(body);
+    expect(parsed).toHaveProperty("error");
+    expect((parsed as { error: string }).error).toMatch(/^change 1: /);
   });
 });

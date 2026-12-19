@@ -488,7 +488,7 @@ const alreadySaved = (change: Change, current: Current): boolean =>
 const versionConflict = (
   change: Change,
   current: Current,
-): Conflict["reason"] | null => {
+): "deleted" | "newer" | null => {
   if (change.base !== null && current === null) return "deleted";
   if (current !== null && change.base !== current.updatedAt) return "newer";
   return null;

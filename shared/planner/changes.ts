@@ -21,9 +21,17 @@ import type { GroupItem, LessonItem, Settings, Versioned } from "./types.ts";
 export type ItemKind =
   "group" | "lesson" | "settings" | "template" | "timeZone";
 
-/** One changed item. A template of `null` is a value, not a deletion. */
+/** A lesson the sender of a group deletion knows, at the version it knows. */
+export type KnownLesson = { id: string; base: string };
+
+/**
+ * One changed item. A template of `null` is a value, not a deletion. A group
+ * deletion lists every lesson of the group that the sender knows (batch 8.5):
+ * a stored lesson it does not list, or lists at another version, makes the
+ * deletion a conflict `lessons-changed`.
+ */
 export type Change = { kind: ItemKind; id: string; base: string | null } & (
-  { value: unknown } | { deleted: true }
+  { value: unknown } | { deleted: true; lessons?: KnownLesson[] }
 );
 
 /** The body of `POST /api/planner/changes`. */
@@ -44,12 +52,25 @@ export type ChangesAnswer = {
   saved: { kind: ItemKind; id: string; updatedAt: string | null }[];
 };
 
-export type Conflict = {
-  kind: ItemKind;
-  id: string;
-  reason: "newer" | "deleted" | "day-taken" | "group-deleted";
-  current: Versioned<unknown> | null;
-};
+export type Conflict =
+  | {
+      kind: ItemKind;
+      id: string;
+      reason: "newer" | "deleted" | "day-taken" | "group-deleted";
+      current: Versioned<unknown> | null;
+    }
+  | {
+      /**
+       * Batch 8.5: a group deletion met a stored lesson it did not list, or
+       * listed at another version. `current` is the group as stored, and
+       * `lessons` every stored lesson of the group.
+       */
+      kind: "group";
+      id: string;
+      reason: "lessons-changed";
+      current: Versioned<GroupItem>;
+      lessons: Versioned<LessonItem>[];
+    };
 
 /** The body of every `409` of the saving routes. */
 export type ConflictAnswer = {
