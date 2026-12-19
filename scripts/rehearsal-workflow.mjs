@@ -756,7 +756,7 @@ export async function takeSnapshot({ api, asked, today, sleep, print }) {
  * @param {{ cwd?: string, env: Record<string, string>, input?: string }} options
  * @returns {Promise<ProcessResult>}
  */
-function runProcess(command, args, { cwd, env, input }) {
+export function runProcess(command, args, { cwd, env, input }) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
       cwd,
@@ -772,6 +772,29 @@ function runProcess(command, args, { cwd, env, input }) {
     child.stdin.end(input ?? "");
   });
 }
+
+/**
+ * The arguments of psql: no `.psqlrc`, quiet, unaligned rows without
+ * headers, stop at the first error, and an error printed as its SQLSTATE
+ * only, never with the statement, its context or a row (`VERBOSITY=sqlstate`).
+ *
+ * @param {string} uri
+ * @returns {string[]}
+ */
+export const psqlArgs = (uri) => [
+  "-X",
+  "-q",
+  "-A",
+  "-t",
+  "-v",
+  "ON_ERROR_STOP=1",
+  "-v",
+  "VERBOSITY=sqlstate",
+  "-v",
+  "SHOW_CONTEXT=never",
+  "-d",
+  uri,
+];
 
 /** The files the rehearsal reads from the chosen ref. */
 const RUNBOOKS = new Set([
@@ -823,24 +846,7 @@ async function main() {
           },
         ),
       psql: (uri, sql) =>
-        runProcess(
-          "psql",
-          [
-            "-X",
-            "-q",
-            "-A",
-            "-t",
-            "-v",
-            "ON_ERROR_STOP=1",
-            "-v",
-            "VERBOSITY=sqlstate",
-            "-v",
-            "SHOW_CONTEXT=never",
-            "-d",
-            uri,
-          ],
-          { env: baseEnv, input: sql },
-        ),
+        runProcess("psql", psqlArgs(uri), { env: baseEnv, input: sql }),
       readRunbook: async (name) => {
         if (!RUNBOOKS.has(name))
           throw new Stop("an unknown runbook was asked for");
