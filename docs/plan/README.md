@@ -108,6 +108,7 @@ record that holds the detail.
 - **From batch 8.4** ([page](p8-04-saving-routes.md)): not verified are a signed-in save on production after
   #154 and two `open` calls at the same time. The Neon preview branch of #154 still existed on
   2026-12-19; deleting it needs the owner's yes. DEF-047 (8.6) and DEF-048 stay open.
+  DEF-056 (a very deep body is a `500`, found by the review of DEF-049) is open.
 - **From batch 8.5** ([page](p8-05-browser-side-of-saving.md)): for 8.6, wire in DEF-043's fix
   (`hasUnsaved`) and remove the unused `store.ts` state; switch the three modules on; show a `413`
   and a `400` of a save, never retry them; 8.6 and 8.7 confirm that no action of theirs writes

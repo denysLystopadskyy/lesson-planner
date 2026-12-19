@@ -42,8 +42,9 @@ Looked at on 2026-12-19, before the repair:
   routes have used it since batch 8.4 for U+0000 and lone surrogates, and its
   fault seeding is on the [8.4 page](p8-04-saving-routes.md). This batch only
   exports it. The planner routes answer as before.
-- Not used from the planner code: its depth limit of 8. The documents routes
-  accept extra properties of any depth, and that stays as it is.
+- Not used from the planner code: its depth limit of 8. It would refuse some
+  bodies that the documents routes accept now. So a very deep body still
+  answers `500`, as before this batch: [DEF-056](def-registry.md).
 
 ## Product risks
 
@@ -70,7 +71,7 @@ app with a PGlite database.
 | C3  | A lone surrogate anywhere in a document is a `400`, nothing written | CIT        | functional | equivalence partitioning | 8 places and forms: template with a lone low one, and with a pair in the wrong order; a group name; an extra property name; a value and a property name deep inside `monthlyOverrides`; an extra setting; after a correct pair | `api/documents-unstorable-text.test.ts` |
 | C4  | A refused save leaves the stored document as it was                 | CIT        | functional | error guessing           | 1: the body, the version stamp and the number of kept versions                                                                                                                                                                 | `api/documents-unstorable-text.test.ts` |
 | C5  | A well-formed text is saved and read back unchanged                 | CIT        | functional | boundary value analysis  | 8: U+D7FF, U+E000, U+10000, U+10FFFF, an emoji in the template; an emoji in a group name and in a property name; an emoji in an extra setting                                                                                  | `api/documents-unstorable-text.test.ts` |
-| C6  | The app keeps a text with a lone surrogate, the server refuses it   | CT         | functional | equivalence partitioning | 1: a group name and the template, a known difference                                                                                                                                                                           | `api/validation-parity.test.ts`         |
+| C6  | The app keeps a text with a lone surrogate, the server refuses it   | CT         | functional | checklist-based testing  | 1: a known difference, a group name (both sides) and the template (server side)                                                                                                                                                | `api/validation-parity.test.ts`         |
 | C7  | A `400` is not retried on a timer                                   | CIT        | functional | state transition testing | 1: covered by the existing test "a 400 is not retried on a timer, and the next edit sends it again"; no new test                                                                                                               | `app/src/remote-save-loop.test.ts`      |
 
 ## Tasks
@@ -109,7 +110,7 @@ fail.
 - [x] Coverage: C1 1/1, C2 399/399, C3 8/8, C4 1/1, C5 8/8, C6 1/1, C7 1/1.
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
-- [x] Counts: `test:unit` 1,577 passed, 9 skipped. `test:e2e` see CI.
+- [x] Counts: `test:unit` 1,577 passed, 10 skipped. `test:e2e` see CI.
 
 ## Confirmation and regression testing
 
@@ -124,7 +125,7 @@ fail.
 
 ## Fault seeding
 
-Each fault was put in, `api/documents-unstorable-text.test.ts` (19 tests) was
+Each fault was put in, `api/documents-unstorable-text.test.ts` (19 tests then) was
 run, and the file was restored.
 
 | Defect put in on purpose              | Result       |
@@ -154,6 +155,12 @@ document"}` and writes nothing. That is the same answer as for U+0000. The
   `document_versions` goes through a `jsonb` column, and `jsonb` refuses a lone
   surrogate. So the "compare with what is stored" rule of batch 8.2 is not
   needed here.
+- **Two answers changed with the fix**, both for a body with a lone surrogate.
+  With a stale `baseUpdatedAt` it is now a `400`, not a `409`. If it also
+  breaks a limit, the message is the general one, not the limit message.
+- **Review** (a second model, no blocker). It compared the check with what
+  PGlite's `jsonb` accepts in 7,240 cases and found no difference. It found
+  [DEF-056](def-registry.md), an older `500` for a very deep body.
 - **Not verified:** the answer on a preview or on production, and the message
   on screen in a browser.
 

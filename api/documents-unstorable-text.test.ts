@@ -217,3 +217,21 @@ describe("DEF-049 well-formed text is kept — boundary value analysis", () => {
     expect((await stored(token, key))?.body).toEqual(body);
   });
 });
+
+/**
+ * DEF-056, pinned: found by the review of the DEF-049 fix, and older than it.
+ * The checks of a body recurse once for each level, so a very deep body
+ * overflows the stack and the route answers `500`. Skipped until a fix
+ * (Vitest has no `fixme`; testing.md §2.8).
+ */
+describe("DEF-056 a very deep body — boundary value analysis", () => {
+  it.skip("DEF-056: PUT /api/documents/template with 30,000 nested arrays answers 400", async () => {
+    const { token } = await newUser();
+    const deep = "[".repeat(30_000) + "]".repeat(30_000);
+    const raw = `{"body":${deep},"schemaVersion":1,"baseUpdatedAt":null}`;
+
+    const response = await call("PUT", "/api/documents/template", token, raw);
+
+    expect(response.status).toBe(400);
+  });
+});
