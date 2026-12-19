@@ -82,7 +82,8 @@ let job;
 /** @type {Step[]} */
 let steps;
 
-const HELPER = /^node trusted\/scripts\/rehearsal-workflow\.mjs ([a-z-]+)$/;
+const HELPER =
+  /^(?:exec )?node trusted\/scripts\/rehearsal-workflow\.mjs ([a-z-]+)$/;
 
 /** @param {Step} step */
 const commandOf = (step) => HELPER.exec((step.run ?? "").trim())?.[1];
@@ -211,6 +212,12 @@ describe("C16 the workflow file, parsed — static testing (review of the parsed
     const own = steps[indexOfCommand("rehearse")]?.["timeout-minutes"];
     expect(typeof own).toBe("number");
     expect(own).toBeLessThan(Number(job["timeout-minutes"]));
+  });
+
+  it("W10 the rehearse step runs the helper with exec, so a cancel's SIGINT reaches node, not bash", () => {
+    expect(steps[indexOfCommand("rehearse")]?.run?.trim()).toBe(
+      "exec node trusted/scripts/rehearsal-workflow.mjs rehearse",
+    );
   });
 
   it("W9 the helper comes from the workflow's own commit; the chosen branch by name", () => {

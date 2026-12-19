@@ -366,6 +366,8 @@ async function run(options = {}) {
   const childEnvs = [];
   /** @type {(() => Promise<void>)[]} */
   const stops = [];
+  /** @type {number[]} */
+  const sleeps = [];
   let printedBeforeRehearsal = -1;
   /** @type {string[] | null} */
   let branchesDuringStop = null;
@@ -375,7 +377,9 @@ async function run(options = {}) {
     runAttempt: "2",
     chosen: options.chosen ?? { ref: "main", sha: SHA },
     now: () => NOW,
-    sleep: async () => {},
+    sleep: async (ms) => {
+      sleeps.push(ms);
+    },
     parentEnv: {
       PATH: "/usr/bin",
       HOME: "/home/runner",
@@ -412,6 +416,7 @@ async function run(options = {}) {
     summaries,
     childEnvs,
     stops,
+    sleeps,
     branchesDuringStop,
     printedBeforeRehearsal,
   };
@@ -516,6 +521,12 @@ describe("C2 the branch of the run is always deleted — state transition testin
     expect(result.code).toBe(1);
     expect(result.childEnvs).toEqual([]);
     expect(rehearsalBranches(result.neon.branches)).toEqual([]);
+  });
+
+  it("on a signal a 423 is tried again at once: GitHub kills the step about 10 s after the signal", async () => {
+    const result = await run({ signal: true, neon: { locked: 1 } });
+    expect(result.branchesDuringStop).toEqual([]);
+    expect(result.sleeps.filter((ms) => ms >= 1000)).toEqual([]);
   });
 
   it("a cancel or a time-out (SIGINT, SIGTERM) during the rehearsal deletes the branch at once", async () => {
@@ -1169,6 +1180,7 @@ describe("C13 the chosen branch and commit — equivalence partitioning", () => 
 
 describe("C14 the chosen code runs only in containers the helper starts — equivalence partitioning", () => {
   const DIR = "/home/runner/work/repo/repo/chosen";
+  const WORK = "/home/runner/work/_temp/rehearsal-work";
   /** @type {Record<string, string | undefined>} */
   const PARENT = {
     PATH: "/usr/bin",
@@ -1184,6 +1196,7 @@ describe("C14 the chosen code runs only in containers the helper starts — equi
     const deps = systemDeps({
       env: PARENT,
       dir: DIR,
+      work: WORK,
       runId: "77",
       runAttempt: "2",
       user: "1001:118",
@@ -1201,8 +1214,7 @@ describe("C14 the chosen code runs only in containers the helper starts — equi
     const args = containerArgs({
       name: "rehearsal-77-2-x",
       image: IMAGES.node,
-      mount: DIR,
-      readOnly: false,
+      mounts: [{ host: WORK, path: "/work", readOnly: false }],
       user: "1001:118",
       envNames: ["REHEARSAL_DATABASE_URL"],
       command: ["node", "--version"],
@@ -1215,7 +1227,7 @@ describe("C14 the chosen code runs only in containers the helper starts — equi
       expect.arrayContaining(["--security-opt", "no-new-privileges"]),
     );
     expect(args.filter((arg) => arg === "-v")).toHaveLength(1);
-    expect(args[args.indexOf("-v") + 1]).toBe(`${DIR}:/work`);
+    expect(args[args.indexOf("-v") + 1]).toBe(`${WORK}:/work`);
     expect(args).toEqual(
       expect.arrayContaining(["-e", "REHEARSAL_DATABASE_URL"]),
     );
@@ -1229,7 +1241,14 @@ describe("C14 the chosen code runs only in containers the helper starts — equi
   });
 
   it.each([
-    ["a relative mount", { mount: "chosen" }],
+    [
+      "a relative mount",
+      { mounts: [{ host: "chosen", path: "/work", readOnly: true }] },
+    ],
+    [
+      "a path in the container other than /src or /work",
+      { mounts: [{ host: DIR, path: "/var/run", readOnly: true }] },
+    ],
     ["a user that is root", { user: "0:0" }],
     ["a name with a space", { name: "a b" }],
     ["an env value in a name", { envNames: ["A=1"] }],
@@ -1238,8 +1257,7 @@ describe("C14 the chosen code runs only in containers the helper starts — equi
       containerArgs({
         name: "rehearsal-77-2-x",
         image: IMAGES.node,
-        mount: DIR,
-        readOnly: false,
+        mounts: [{ host: DIR, path: "/work", readOnly: true }],
         user: "1001:118",
         envNames: [],
         command: ["true"],
@@ -1253,19 +1271,60 @@ describe("C14 the chosen code runs only in containers the helper starts — equi
       expect(image).toMatch(/@sha256:[0-9a-f]{64}$/);
   });
 
-  it("install: npm ci in the node image, with PATH and HOME only", async () => {
+  it("install: the checkout is copied read-only into a work folder, then npm ci runs there, with PATH and HOME only", async () => {
     const { deps, calls } = fakeSystem();
     await deps.install();
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.command).toBe("docker");
-    expect(calls[0]?.args.slice(-5)).toEqual([
+    expect(calls).toHaveLength(2);
+    const [copy, install] = calls;
+    expect(copy?.command).toBe("docker");
+    expect(copy?.args).toEqual(
+      expect.arrayContaining([
+        "-v",
+        `${DIR}:/src:ro`,
+        "-v",
+        `${WORK}:/work`,
+        IMAGES.postgres,
+        "cp",
+        "-a",
+        "/src/.",
+        "/work/",
+      ]),
+    );
+    expect(install?.args).toEqual(
+      expect.arrayContaining(["-v", `${WORK}:/work`]),
+    );
+    expect(install?.args.slice(-5)).toEqual([
       IMAGES.node,
       "npm",
       "ci",
       "--no-audit",
       "--no-fund",
     ]);
-    expect(Object.keys(calls[0]?.env ?? {}).sort()).toEqual(["HOME", "PATH"]);
+    for (const call of calls) {
+      expect(Object.keys(call.env).sort()).toEqual(["HOME", "PATH"]);
+    }
+  });
+
+  it("no container can write the checkout: every mount of it is read-only", async () => {
+    const { deps, calls } = fakeSystem();
+    await deps.install();
+    await deps.runRehearsal(
+      childEnv(PARENT, {
+        url: URI,
+        productionEndpoint: PROD_EP,
+        branchEndpoint: NEW_EP,
+      }),
+    );
+    await deps.psql(URI, "select 1;");
+    await deps.readRunbook("return-to-documents.sql");
+    const mounts = calls.flatMap((call) =>
+      call.args.flatMap((arg, index) =>
+        call.args[index - 1] === "-v" ? [arg] : [],
+      ),
+    );
+    const ofCheckout = mounts.filter((mount) => mount.startsWith(`${DIR}:`));
+    expect(ofCheckout.length).toBeGreaterThan(0);
+    for (const mount of ofCheckout) expect(mount).toMatch(/:ro$/);
   });
 
   it("runRehearsal: tsx in the node image; the three values by name; Docker gets PATH, HOME and them only", async () => {
@@ -1278,6 +1337,8 @@ describe("C14 the chosen code runs only in containers the helper starts — equi
       }),
     );
     const call = calls[0];
+    expect(call?.args).toEqual(expect.arrayContaining(["-v", `${WORK}:/work`]));
+    expect(call?.args).not.toContain(`${DIR}:/work`);
     expect(call?.args).toEqual(
       expect.arrayContaining([
         IMAGES.node,
@@ -1373,10 +1434,10 @@ describe("C14 the chosen code runs only in containers the helper starts — equi
     const { deps, calls } = fakeSystem();
     await deps.install();
     await deps.removeContainers();
-    const name = calls[0]?.args[calls[0].args.indexOf("--name") + 1];
+    const name = calls[1]?.args[calls[1].args.indexOf("--name") + 1];
     expect(name).toMatch(/^rehearsal-77-2-/);
-    expect(calls[1]?.args.slice(0, 2)).toEqual(["rm", "-f"]);
-    expect(calls[1]?.args).toContain(name);
+    expect(calls[2]?.args.slice(0, 2)).toEqual(["rm", "-f"]);
+    expect(calls[2]?.args).toContain(name);
   });
 });
 
