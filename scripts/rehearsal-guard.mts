@@ -18,6 +18,9 @@
 /** A Neon endpoint id, such as `ep-cool-darkness-123456`. */
 const ENDPOINT_ID = /^ep-[a-z0-9-]+$/;
 
+/** An endpoint id written with the pooled suffix (DEF-058). */
+const POOLED = /-pooler$/;
+
 /**
  * A Neon endpoint host: the endpoint id, `-pooler` for the pooled
  * connection, then the region's domain under `neon.tech`, in which no label
@@ -42,6 +45,12 @@ export const targetRefusal = (
   if (url === undefined || url === "") {
     return "Set REHEARSAL_DATABASE_URL to the branch's connection string.";
   }
+  // DEF-057 (batch 8.6b): `new URL` trims spaces around the string and drops
+  // tabs and new lines inside it; the driver does not. So the guard and the
+  // driver would read different hosts. A string with any of them is refused.
+  if (/\s/.test(url)) {
+    return "REHEARSAL_DATABASE_URL holds a space, a tab or a new line. Paste the connection string alone, with nothing before or after it.";
+  }
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -58,15 +67,23 @@ export const targetRefusal = (
   }
   if (
     productionEndpoint === undefined ||
-    !ENDPOINT_ID.test(productionEndpoint)
+    !ENDPOINT_ID.test(productionEndpoint) ||
+    POOLED.test(productionEndpoint)
   ) {
     return "Set REHEARSAL_PRODUCTION_ENDPOINT to the endpoint id of production (ep-…), without -pooler.";
   }
   // `localhost` is the one name besides an endpoint id: a local container,
-  // for trying the script (C6). Production is never on localhost.
+  // for trying the script (C6). Production is never on localhost, but an SSH
+  // tunnel to it can be: so localhost needs its own flag (below), and the
+  // script asks the server whether it is Neon (`serverRefusal`). An id with
+  // `-pooler` is refused (DEF-058): the host is matched without it, so a
+  // production id written with it would never match production's host.
   if (
     branchEndpoint === undefined ||
-    !(ENDPOINT_ID.test(branchEndpoint) || branchEndpoint === "localhost")
+    !(
+      (ENDPOINT_ID.test(branchEndpoint) && !POOLED.test(branchEndpoint)) ||
+      branchEndpoint === "localhost"
+    )
   ) {
     return "Set REHEARSAL_BRANCH_ENDPOINT to the endpoint id of the branch (ep-…), without -pooler: the rehearsal runs only there.";
   }
@@ -82,6 +99,11 @@ export const targetRefusal = (
       : (NEON_HOST.exec(host)?.[1] ?? null);
   if (endpoint !== branchEndpoint) {
     return "Refused: the connection string is not for the branch named in REHEARSAL_BRANCH_ENDPOINT.";
+  }
+  if (branchEndpoint === "localhost") {
+    return args.includes("--on-a-local-container")
+      ? null
+      : "Refused: localhost runs only with --on-a-local-container, never on release day. A rehearsal of production runs on a Neon branch.";
   }
   if (!args.includes("--on-a-branch")) {
     return "Refused: add --on-a-branch to say that the database is a Neon branch. The script moves the data.";
@@ -140,10 +162,24 @@ export const verdict = (
     : { line: "Result: NOT all equal", code: 1 };
 };
 
-/** Stub (batch 8.6b, Red). */
+/**
+ * Why the server reached must not be rehearsed on, or `null` (batch 8.6b).
+ * The script asks the server `current_setting('neon.timeline_id', true)`:
+ * every Neon compute has it (read on production, 2026-12-19), a plain
+ * Postgres does not. So `localhost` that answers as Neon is a tunnel to a
+ * Neon database, maybe production, and a branch that does not answer as Neon
+ * is not the branch named.
+ */
 export const serverRefusal = (
-  _isNeon: boolean,
-  _branchEndpoint: string,
+  isNeon: boolean,
+  branchEndpoint: string,
 ): string | null => {
-  throw new Error("not implemented");
+  if (branchEndpoint === "localhost") {
+    return isNeon
+      ? "Refused: localhost answers as a Neon database (a tunnel?). The rehearsal runs on a local container or on a Neon branch named by its endpoint."
+      : null;
+  }
+  return isNeon
+    ? null
+    : "Refused: the server does not answer as a Neon database, so it is not the branch named.";
 };

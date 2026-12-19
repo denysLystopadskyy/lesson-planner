@@ -20,6 +20,9 @@
 // REHEARSAL_PRODUCTION_ENDPOINT (both endpoint ids read from Neon, never
 // written into the repository), and needs `--on-a-branch`
 // (scripts/rehearsal-guard.mts). A run that compares no account fails.
+// Before it moves anything it asks the server whether it is Neon: a branch
+// must be, a local container (`localhost`, with `--on-a-local-container`
+// instead of `--on-a-branch`) must not, so a tunnel to production is refused.
 //
 // For each account with old documents that has not moved:
 //
@@ -57,7 +60,12 @@ import {
 } from "../shared/planner/convert.ts";
 import { DEFAULT_CURRENCY, type Group } from "../shared/planner/types.ts";
 
-import { safeErrorText, targetRefusal, verdict } from "./rehearsal-guard.mts";
+import {
+  safeErrorText,
+  serverRefusal,
+  targetRefusal,
+  verdict,
+} from "./rehearsal-guard.mts";
 
 // Every failure prints only the kind of error and its SQLSTATE: a driver's
 // message can hold the connection string or the parameters of a query, which
@@ -87,6 +95,22 @@ pool.on("error", fail);
 const db = drizzle(pool) as unknown as Db;
 const endpoint = new globalThis.URL(URL).hostname.split(".")[0] ?? "?";
 console.log(`Endpoint: ${endpoint} (check that it is the branch's)`);
+
+// Batch 8.6b: the server itself must agree with the name (`serverRefusal`).
+const [identity] = (
+  await pool.query<{ neon: boolean }>(
+    "select current_setting('neon.timeline_id', true) is not null as neon",
+  )
+).rows;
+const wrongServer = serverRefusal(
+  identity?.neon === true,
+  process.env["REHEARSAL_BRANCH_ENDPOINT"] ?? "",
+);
+if (wrongServer !== null) {
+  console.error(wrongServer);
+  await pool.end();
+  process.exit(2);
+}
 
 const runbook = (name: string): string =>
   readFileSync(
