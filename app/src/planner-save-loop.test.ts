@@ -174,6 +174,11 @@ const startLoop = (planner: Planner = plannerOf()) => {
     loop,
     render,
     setPrice,
+    /** Any edit of the items; React draws it. */
+    edit: (items: PlannerState["items"]) => {
+      screen = plannerReducer(screen, { type: "items/edit", items });
+      render();
+    },
     replace: (groups: GroupItem[]) => {
       screen = plannerReducer(screen, {
         type: "items/replace",
@@ -507,6 +512,28 @@ describe("C21 a replacement — state transition testing", () => {
   });
 });
 
+describe("C21 Reload after a refused replacement — state transition testing", () => {
+  it("shows the saved planner even when an edit was made while it loaded", async () => {
+    const h = startLoop(plannerOf(4));
+    h.replace([]);
+    await advance(1000);
+    request(0).answer(409, { revision: 6, conflicts: [] });
+    await settle();
+    h.render();
+
+    h.loop.controls.reload();
+    await settle();
+    h.setPrice(99_900); // while the load is out
+    request(1).answer(200, plannerOf(6, 30000));
+    await settle();
+    h.render();
+
+    // She asked to see the saved planner: the load is not dropped.
+    expect(h.screen.items.groups[0]?.priceMinor).toBe(30000);
+    expect(h.screen.sync.conflict).toBeNull();
+  });
+});
+
 describe("C21 the warning before the page closes — equivalence partitioning", () => {
   const closing = () => {
     const event = new Event("beforeunload", { cancelable: true });
@@ -524,5 +551,142 @@ describe("C21 the warning before the page closes — equivalence partitioning", 
     await settle();
     h.render();
     expect(closing()).toBe(false);
+  });
+});
+
+/**
+ * The cases of the loop of batch 6.2 that the new loop keeps, ported when
+ * the old loop went (batch 8.6b, the comparison of test titles): React's
+ * render lag, an edit undone at each point of a save, and a save that fails
+ * half way.
+ */
+describe("C21 kept from the loop of batch 6.2 — state transition testing", () => {
+  it("a retry that starts before React has drawn the failure still ends at saved", async () => {
+    const h = startLoop();
+    h.setPrice(11000);
+    await advance(1000);
+    request(0).fail();
+    await settle();
+    // The reducer says retrying; the loop has not seen that state yet.
+    expect(h.screen.sync.status).toBe("retrying");
+
+    window.dispatchEvent(new Event("online"));
+    await settle();
+    request(1).answer(200, savedAnswer(1, 2, T1));
+    await settle();
+
+    expect(h.screen.sync).toMatchObject({
+      status: "saved",
+      savedAt: T1,
+      problem: null,
+    });
+  });
+
+  it("an edit drawn after the reducer has already moved to saved still shows saving", async () => {
+    const h = startLoop();
+    h.setPrice(11000);
+    await advance(1000);
+
+    // The next edit reaches the reducer, React has drawn it, and its effect
+    // has not run yet.
+    const drawn = plannerReducer(h.screen, {
+      type: "items/edit",
+      items: { ...h.screen.items, groups: [groupOf(12000)] },
+    });
+    request(0).answer(200, savedAnswer(0, 2, T1));
+    await settle();
+    h.loop.observe(drawn);
+
+    expect(isUnsaved(drawn)).toBe(true);
+    expect(h.screen.sync.status).toBe("saving");
+  });
+
+  it("an edit undone while its request is out, and the request fails: the retry settles at saved", async () => {
+    const h = startLoop();
+    h.setPrice(11000);
+    await advance(1000);
+    h.setPrice(10000); // a request is out, so this is left to the loop
+
+    request(0).fail();
+    await settle();
+    h.render();
+    expect(h.screen.sync.status).toBe("retrying");
+
+    await advance(1000); // the retry finds nothing left to send
+
+    expect(sent).toHaveLength(1);
+    expect(h.screen.sync).toMatchObject({ status: "saved", problem: null });
+  });
+
+  it("a refused save whose edit is undone settles at saved, with no timer left", async () => {
+    const h = startLoop();
+    h.setPrice(11000);
+    await advance(1000);
+    request(0).answer(400, { error: "The value is not a planner." });
+    await settle();
+    h.render();
+    expect(h.screen.sync).toMatchObject({
+      status: "retrying",
+      problem: { kind: "refused" },
+    });
+
+    h.setPrice(10000); // back to what the server holds
+
+    expect(h.screen.sync).toMatchObject({ status: "saved", problem: null });
+    await advance(120_000);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("a failed save whose edit is undone settles at saved when the retry runs", async () => {
+    const h = startLoop();
+    h.setPrice(11000);
+    await advance(1000);
+    request(0).answer(500, { error: "boom" });
+    await settle();
+    h.render();
+    expect(h.screen.sync).toMatchObject({
+      status: "retrying",
+      problem: { kind: "network" },
+    });
+
+    h.setPrice(10000);
+    await advance(1000);
+
+    expect(sent).toHaveLength(1);
+    expect(h.screen.sync).toMatchObject({ status: "saved", problem: null });
+  });
+
+  it("a save split in two, the first saved and the second failed: only the second is sent again", async () => {
+    const h = startLoop();
+    const day = (n: number) =>
+      new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10);
+    const lessons = Array.from({ length: 600 }, (_, n) => ({
+      id: `aaaaaaaa-0000-4000-8000-${String(n).padStart(3, "0")}aaaaaaaaa`,
+      groupId: G1,
+      localDate: day(n),
+      startTime: null,
+      minutes: 60,
+      timeZone: "Europe/Warsaw",
+      status: "planned" as const,
+      movedTo: null,
+      chargedMonth: day(n).slice(0, 7),
+      stillPaid: false,
+      closedAt: null,
+      earned: null,
+    }));
+    h.edit({ ...h.screen.items, lessons });
+    await advance(1000);
+
+    expect(changesOf(0)).toHaveLength(500);
+    request(0).answer(200, savedAnswer(0, 2, T1));
+    await settle();
+    expect(changesOf(1)).toHaveLength(100);
+    const second = changesOf(1).map((change) => change.id);
+    request(1).answer(500, { error: "boom" });
+    await settle();
+
+    await advance(1000); // the first retry delay
+
+    expect(changesOf(2).map((change) => change.id)).toEqual(second);
   });
 });
