@@ -724,6 +724,21 @@ describe("C6 the delete touches only this run's branch — equivalence partition
   });
 });
 
+describe("C6 the delete refuses a default branch whatever its name — equivalence partitioning (fault F5)", () => {
+  it("refuses a default branch even when it is named rehearsal/…", async () => {
+    const neon = fakeNeon();
+    neon.branches.push({
+      id: "br-odd-000004",
+      name: "rehearsal/run-9-9",
+      default: true,
+    });
+    await expect(deleteBranch(neon.api, "br-odd-000004")).rejects.toThrow(
+      /Refused/,
+    );
+    expect(neon.calls.some((call) => call.method === "DELETE")).toBe(false);
+  });
+});
+
 describe("C7 the snapshot of production — decision table testing", () => {
   /** @param {string | undefined} asked @param {string[]} [existing] */
   const snapshot = async (asked, existing = []) => {
