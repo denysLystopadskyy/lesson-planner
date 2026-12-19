@@ -407,6 +407,44 @@ nonEmpty.describe(
     );
 
     nonEmpty(
+      "A load from another device before her import does not end its Undo",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        await expect(indicator(page)).toHaveText(SAVED);
+
+        // Given the tab loaded another device's save before the import,
+        const before = await readServer(request, token);
+        await putServerDocument(request, token, "data", [
+          ...((before.data?.body as unknown[] | undefined) ?? []),
+          buildGroup({ name: "From Another Device", dates: [] }),
+        ]);
+        await actor.attemptsTo(
+          addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
+          closeModalWithEscape(),
+        );
+        await expect(page.getByTestId("group-card-name")).toContainText([
+          "From Another Device",
+        ]);
+        await expect(indicator(page)).toHaveText(SAVED);
+
+        // when she imports a file and edits on,
+        const file = testInfo.outputPath("her-backup.json");
+        await writeBackup(file);
+        answerConfirms(page);
+        await actor.attemptsTo(importBackup(file));
+        await expect(indicator(page)).toHaveText(SAVED);
+        await actor.attemptsTo(
+          addGroup({ name: "Saturday Seniors", price: 250, currency: "UAH" }),
+          closeModalWithEscape(),
+        );
+        await expect(indicator(page)).toHaveText(SAVED);
+
+        // then Undo is still offered.
+        await expect(page.locator("#undoImportBtn")).toBeVisible();
+      },
+    );
+
+    nonEmpty(
       "Only she edits after her import: Undo is still offered",
       async ({ actor, page }, testInfo) => {
         const file = testInfo.outputPath("her-backup.json");
