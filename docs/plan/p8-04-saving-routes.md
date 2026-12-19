@@ -206,10 +206,10 @@ final head, 2 belong to code that was replaced, and 1 is an equivalent change.
 - **The row lock on Postgres 18.7** (owner's yes, "Yes, local Docker (Recommended)", batch 8.4 session record, 21:29 UTC).
   With the lock, a second save waits and answers `409 newer`. Without `for update` (fault 17), the second save
   answers `200` and the first is lost without a conflict. The script is in the planning session's notes, for batch 8.6.
-- **Neon:** preview branch `br-mute-scene-b1k94duf` of #154 was not deleted.
-  It still existed on 2026-12-19 (the planning session listed the branches:
-  `production` and this one). The owner was asked on 2026-12-18 and had not
-  answered by 2026-12-19. A Neon write needs the owner's yes.
+- **Neon:** preview branch `br-mute-scene-b1k94duf` of #154 was deleted on
+  2026-12-19 with the owner's yes. The owner was asked on 2026-12-18. The
+  planning session had listed the branches before the deletion: `production`
+  and this one. A Neon write needs the owner's yes.
 - **No Neon or Vercel write.**
 
 ## Final review

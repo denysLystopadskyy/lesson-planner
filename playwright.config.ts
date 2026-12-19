@@ -27,7 +27,11 @@ export default defineConfig<TestOptions>({
   // telling you the two renders differ. The suite fails on flaky.
   failOnFlakyTests: true,
   forbidOnly: !!process.env.CI,
-  workers: process.env.CI ? 2 : undefined,
+  // One worker per core in CI (issue #153). Playwright's default is half of the
+  // cores, and its CI guide recommends 1. This suite already ran on 2, and each
+  // test signs in as its own user, so no two tests share rows on the server.
+  // A percentage keeps this right if the runner gets fewer cores.
+  workers: process.env.CI ? "100%" : undefined,
   reporter: process.env.CI
     ? [["list"], ["junit", { outputFile: "test-results/junit.xml" }], ["html"]]
     : [["list"], ["html"]],
