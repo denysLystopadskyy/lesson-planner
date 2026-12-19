@@ -1,7 +1,11 @@
 import type { Dialog, Page, Request } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
-import { putServerDocument, readServer } from "../ui/support/server-state";
+import {
+  openServer,
+  putServerDocument,
+  readServer,
+} from "../ui/support/server-state";
 import { nextSaveAnswer } from "../ui/support/save-signal";
 import { buildGroup } from "../ui/support/test-data";
 import {
@@ -686,6 +690,61 @@ signedIn.describe(
         const dialog = await closeTab(page);
 
         expect(dialog).toBeNull();
+      },
+    );
+  },
+);
+
+const datedGroupOnServer = configureTest({
+  serverState: plannerState({
+    groups: [
+      buildGroup({
+        name: "Monday Beginners",
+        price: 300,
+        currency: "UAH",
+        dates: ["2026-06-01", "2026-06-08", "2026-06-15"],
+      }),
+    ],
+    defaultCurrency: "UAH",
+  }),
+});
+
+datedGroupOnServer.describe(
+  "C19 What an edit leaves alone, on the server — checklist",
+  () => {
+    // Final review of 8.6b, finding 11: `readServer` shows the server through
+    // the screen adapter, so it cannot see a lesson that lost its id. This
+    // reads the raw items.
+    datedGroupOnServer(
+      "A price edit keeps the id of every lesson",
+      async ({ actor, page, request, sessionToken }) => {
+        if (sessionToken === null) throw new Error("signed in without a token");
+        await expect(indicator(page)).toHaveText(SAVED);
+        const lessonIds = async () =>
+          (await openServer(request, sessionToken)).lessons
+            .map((lesson) => lesson.value.id)
+            .sort();
+        const before = await lessonIds();
+        expect(before).toHaveLength(3);
+
+        await actor.attemptsTo(
+          openGroupCard("Monday Beginners"),
+          editGroupInfo({
+            name: "Monday Beginners",
+            price: 320,
+            currency: "UAH",
+          }),
+          closeModalWithEscape(),
+        );
+        await expect
+          .poll(
+            async () =>
+              (await openServer(request, sessionToken)).groups[0]?.value
+                .priceMinor,
+          )
+          .toBe(32000);
+
+        expect(await lessonIds()).toEqual(before);
       },
     );
   },

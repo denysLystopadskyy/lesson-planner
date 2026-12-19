@@ -296,20 +296,3 @@ const userIdOf = (token: string): string => {
   ) as { sub: string };
   return sub;
 };
-
-/**
- * Marks the account as moved, as `open` leaves it (batch 8.6b), through the
- * test route in `scripts/test-seed.mjs`. The old documents routes then answer
- * `410`. No deployment has the route.
- */
-export const markMoved = async (
-  request: APIRequestContext,
-  token: string,
-): Promise<void> => {
-  const response = await request.post("/__test/moved", {
-    data: { userId: userIdOf(token) },
-  });
-  if (!response.ok()) {
-    throw new Error(`POST /__test/moved answered ${String(response.status())}`);
-  }
-};
