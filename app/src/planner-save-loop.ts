@@ -1,3 +1,4 @@
+import { CLOSED } from "../../shared/planner/messages.ts";
 import type { ActionDispatch } from "react";
 import {
   ApiError,
@@ -75,8 +76,14 @@ const problemOf = (error: unknown): SyncProblem => {
   if (error instanceof ApiError && error.status === 401) {
     return { kind: "sign-in" };
   }
-  // A locked planner (the way back): retried, but she must hear why.
-  if (error instanceof ApiError && error.status === 503) {
+  // A locked planner (the way back): retried, but she must hear why. The
+  // platform answers 503 too, for an ordinary outage: only the lock's own
+  // words mean "closed".
+  if (
+    error instanceof ApiError &&
+    error.status === 503 &&
+    error.message === CLOSED
+  ) {
     return { kind: "closed" };
   }
   if (error instanceof ApiError && !isRetryable(error)) {
@@ -100,8 +107,11 @@ export type PlannerControls = {
   keepMine: () => void;
   /** Her answer to a conflict of items: show what the server holds. */
   useSaved: () => void;
-  /** After a replacement met a newer revision: show the saved planner. */
-  reload: () => void;
+  /**
+   * After a replacement met a newer revision: show the saved planner. True
+   * when the load succeeded; false when it failed, and the dialog stays.
+   */
+  reload: () => Promise<boolean>;
   /**
    * An editor (a group dialog, the template editor) holds a copy of what it
    * edits. While it is open no load runs (final review of 8.6b, finding 1):
@@ -151,8 +161,8 @@ export const createPlannerSync = ({
   let editing = false;
   /** A load dispatched and not yet drawn, or ignored, by the reducer. */
   let pending: PendingLoad | null = null;
-  /** Reload is out: a second click does nothing. */
-  let reloading = false;
+  /** Reload is out: a second click waits for the same answer. */
+  let reloading: Promise<boolean> | null = null;
 
   const stillRunning = () => running;
   const unsentEdits = () => hasUnsaved(state.items, view);
@@ -207,7 +217,11 @@ export const createPlannerSync = ({
     const planner = await withToken(getToken, (token) =>
       openPlanner(token, timeZone),
     );
-    if (!force && (state.items !== before || conflict !== null)) return;
+    // An editor opened while the load was out holds a copy of the old
+    // planner: the load waits until it closes (`setEditing`).
+    if (!force && (state.items !== before || conflict !== null || editing)) {
+      return;
+    }
     const loadedView = viewOf(planner);
     pending = {
       view: loadedView,
@@ -361,7 +375,12 @@ export const createPlannerSync = ({
     if (!unsent()) {
       clearTimers();
       failures = 0;
+      // Nothing is unsent, so the tab is no longer "behind with edits": an
+      // edit undone while it was behind lets it load (scoped review 1,
+      // finding 5).
+      step({ type: "sent" });
       dispatch({ type: "remote/idle" });
+      if (loadDue()) void flush();
       return;
     }
     if (debounce !== null) clearTimeout(debounce);
@@ -446,23 +465,34 @@ export const createPlannerSync = ({
       },
       setEditing(next: boolean) {
         editing = next;
-        if (!editing && mustLoad(revision)) void flush();
+        // Later, not now: App's effect runs before the provider's, so the
+        // render that closes an editor may hold its Done, which `observe`
+        // has not seen yet. Sent first, it needs no load to be thrown away
+        // (scoped review 1, finding 6).
+        if (!editing) {
+          queueMicrotask(() => {
+            if (!editing && mustLoad(revision)) void flush();
+          });
+        }
       },
       reload() {
         // The dialog stays until the load succeeds (finding 6): a failed
-        // load leaves it, so she can try again, and nothing is sent.
-        if (conflict?.kind !== "replaced" || reloading) return;
-        reloading = true;
+        // load leaves it, so she can try again, and nothing is sent. The
+        // answer tells the dialog which (scoped review 1, finding 4).
+        if (conflict?.kind !== "replaced") return Promise.resolve(false);
+        if (reloading !== null) return reloading;
         inFlight = true;
-        load(true)
+        reloading = load(true)
           .then(() => {
             conflict = null;
+            return true;
           })
-          .catch(() => undefined)
+          .catch(() => false)
           .finally(() => {
-            reloading = false;
+            reloading = null;
             inFlight = false;
           });
+        return reloading;
       },
     } satisfies PlannerControls,
   };

@@ -527,7 +527,7 @@ describe("C21 Reload after a refused replacement — state transition testing", 
     await settle();
     h.render();
 
-    h.loop.controls.reload();
+    void h.loop.controls.reload();
     await settle();
     h.setPrice(99_900); // while the load is out
     request(1).answer(200, plannerOf(6, 30000));
@@ -778,7 +778,7 @@ describe("C21 an editor that opens or closes around a load — state transition 
     }); // Done, not drawn yet
     h.loop.controls.setEditing(false); // App's effect
     h.render(); // the provider's effect: observe
-    await settle();
+    await advance(1000); // the edit's wait
 
     expect(request(1).path).toBe("/api/planner/changes");
   });
@@ -885,7 +885,7 @@ describe("C21 a Reload whose load fails — state transition testing", () => {
     expect(sent).toHaveLength(2);
     expect(h.screen.sync.conflict).toEqual({ kind: "replaced" });
 
-    h.loop.controls.reload();
+    void h.loop.controls.reload();
     await settle();
     expect(request(2).path).toBe("/api/planner/open");
   });

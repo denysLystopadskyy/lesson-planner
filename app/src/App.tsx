@@ -694,7 +694,7 @@ export const App = () => {
           }}
           onReload={() => {
             setUndoMemory(null);
-            remote.reload();
+            return remote.reload();
           }}
         />
       )}
