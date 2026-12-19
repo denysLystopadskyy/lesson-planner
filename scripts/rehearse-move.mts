@@ -8,16 +8,18 @@
 //
 //   read -rs REHEARSAL_DATABASE_URL     # paste the branch's string, Enter
 //   export REHEARSAL_DATABASE_URL
-//   REHEARSAL_PRODUCTION_ENDPOINT=ep-… npx tsx scripts/rehearse-move.mts --on-a-branch
+//   REHEARSAL_PRODUCTION_ENDPOINT=ep-… REHEARSAL_BRANCH_ENDPOINT=ep-… \
+//     npx tsx scripts/rehearse-move.mts --on-a-branch
 //
 // `read -s` keeps the connection string off the screen and out of the shell
 // history. Copy it from the Neon console of the branch, not of production,
 // and paste it alone (not Neon's "psql '…'" line). **The script moves the
 // data it is given** (it runs the server's `open`), and on production that is
-// the real move: it refuses the endpoint named in
-// REHEARSAL_PRODUCTION_ENDPOINT (production's endpoint id, read from Neon, never
-// written into the repository), and it needs `--on-a-branch`
-// (scripts/rehearsal-guard.mts).
+// the real move: it runs only on the endpoint named in
+// REHEARSAL_BRANCH_ENDPOINT, refuses the one named in
+// REHEARSAL_PRODUCTION_ENDPOINT (both endpoint ids read from Neon, never
+// written into the repository), and needs `--on-a-branch`
+// (scripts/rehearsal-guard.mts). A run that compares no account fails.
 //
 // For each account with old documents that has not moved:
 //
@@ -55,7 +57,7 @@ import {
 } from "../shared/planner/convert.ts";
 import { DEFAULT_CURRENCY, type Group } from "../shared/planner/types.ts";
 
-import { safeErrorText, targetRefusal } from "./rehearsal-guard.mts";
+import { safeErrorText, targetRefusal, verdict } from "./rehearsal-guard.mts";
 
 // Every failure prints only the kind of error and its SQLSTATE: a driver's
 // message can hold the connection string or the parameters of a query, which
@@ -230,5 +232,6 @@ for (const [index, { user_id: user }] of accounts.entries()) {
 }
 
 await pool.end();
-console.log(allEqual ? "Result: all equal" : "Result: NOT all equal");
-process.exit(allEqual ? 0 : 1);
+const result = verdict(accounts.length, allEqual);
+console.log(result.line);
+process.exit(result.code);

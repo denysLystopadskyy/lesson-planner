@@ -45,6 +45,17 @@ describe("C9 the rehearsal runs only on the named branch — equivalence partiti
     ).toBeNull();
   });
 
+  it("a local container, named as localhost: allowed (for trying it)", () => {
+    expect(
+      targetRefusal(
+        "postgres://postgres:test@localhost:55432/postgres",
+        PROD,
+        "localhost",
+        FLAG,
+      ),
+    ).toBeNull();
+  });
+
   it.each([
     ["no connection string", undefined, PROD, MINE, FLAG],
     ["an empty connection string", "", PROD, MINE, FLAG],
