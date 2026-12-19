@@ -918,8 +918,8 @@ Closed in batch 3.7; neither was an open question.
   Phase 3, which added about 35 tests, an axe dependency and seven
   accessibility scans. Locally the suite then took about 25 s. Investigate if a CI
   job takes more than **5 minutes**.
-- **Measured on 2026-12-18 and 2026-12-19, with 2 Playwright workers:** the
-  `checks` job took 3 min 57 s to 5 min 12 s. Some runs were over the limit
+- **With 2 Playwright workers** the `checks` job was over the limit on some
+  runs: the seven runs compared on the 7.6a page took 3 min 57 s to 5 min 12 s
   ([#153](https://github.com/denysLystopadskyy/lesson-planner/issues/153)).
 - **Since 2026-12-19 (batch 7.6a), CI runs one Playwright worker per core**
   (`workers: "100%"`), which is 4 on the runner of a public repository. Three

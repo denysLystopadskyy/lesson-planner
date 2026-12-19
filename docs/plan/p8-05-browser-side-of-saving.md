@@ -28,18 +28,14 @@ another device added or changed. The planner the teacher sees does not change.
   converted). Only tests import them (C13).
 - **The built app is the same**, byte for byte, at `141a906` and at
   `origin/main` (Results). `app/tsconfig.json` changed, for the typecheck only.
+- **Decisions:** the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md)
+  (section 8.5), the
+  [design](../superpowers/specs/2026-12-17-lessons-and-week-view-design.md),
+  the owner's decision of 2026-12-19, **"Make it a conflict"**
+  ([#123](https://github.com/denysLystopadskyy/lesson-planner/issues/123)), and
+  [state-management.md](../../.claude/context/state-management.md).
 - **DEF ids:** DEF-043 and DEF-047 to DEF-055 stay open (Still open).
   **Lesson numbers:** none on this page.
-
-## Test basis
-
-- The [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) ("Global Constraints",
-  "Names that several batches share", section 8.5) and the [design](../superpowers/specs/2026-12-17-lessons-and-week-view-design.md)
-  ("How it is saved", "Two devices", "Backup, CSV and deleting", "App state";
-  risks R13 and R10).
-- The [8.4 page](p8-04-saving-routes.md), and issue [#123](https://github.com/denysLystopadskyy/lesson-planner/issues/123)
-  with the owner's decision of 2026-12-19, **"Make it a conflict"**.
-- [DEF-043 and DEF-048](def-registry.md), and [state-management.md](../../.claude/context/state-management.md).
 
 ## Existing solutions
 
@@ -180,24 +176,6 @@ review (finding 4) showed the limit was wider than recorded, and `written` close
   `writeError`, two save actions) move to batch 8.6, which rebuilds the save loop.
   `state-management.md` gets trigger 4 and the answer for trigger 2.
 
-## Product risks
-
-| Risk                                                                                  | Likelihood | Impact | Risk level                  | Effect on testing                                                       |
-| ------------------------------------------------------------------------------------- | ---------- | ------ | --------------------------- | ----------------------------------------------------------------------- |
-| R13 (design): two devices — a change is lost, or a screen stays old                   | TBD        | 3      | proposed high in the design | Decision tables C2 and C7; state transitions C6; through the server C11 |
-| New, this page: a group deleted from an older screen deletes lessons she has not seen | 2          | 3      | high                        | C2 (the fifth case), C7 (both choices), C11 (end to end); fault seeding |
-| New, this page: a split save sends half of a move, so the server refuses the request  | 2          | 2      | medium                      | C4 scenarios; C11 a save of more than 500 items through the server      |
-| R10 (design): a backup of version 1 loses data on the way to version 2                | 2          | 3      | high                        | C10 round trip and conversion; the conversion's own tests (8.3)         |
-| The new modules reach the teacher's app before 8.6                                    | 1          | 3      | low likelihood, high impact | C13 static check; the same built file names                             |
-
-## Entry criteria
-
-- [x] Batch 8.4 is merged (#154, `8a5da41`).
-- [x] The test basis above is written down, with the owner's decision of
-      2026-12-19 on issue #123.
-- [x] This batch can pass its own exit criteria with only what it ships: no
-      migration, no production route, no screen.
-
 ## Test conditions
 
 Levels: CT is component testing (a pure module, or the HTTP client with a
@@ -222,16 +200,6 @@ black-box unless the row says otherwise.
 | C12 | Every query stays scoped, and no new one is needed               | static     | white-box  | checklist-based testing                | 48 (unchanged)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `api/documents-scope.test.ts`          |
 | C13 | No file of the app imports the new modules                       | static     | white-box  | checklist-based testing                | 5: the files are found; an import is found; one per module (3). Fault F24 found a gap (a bare `import`), fixed in `8b1c677`                                                                                                                                                                                                                                                                                                                                                                                    | `app/src/planner-switched-off.test.ts` |
 | C14 | The saving routes and the app answer as before                   | CIT        | functional | regression testing                     | existing files                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | existing files                         |
-
-## Tasks
-
-- [x] Commit this page, the plan's names and the design's fifth row first (`b11d586`).
-- [x] Red, then Green: the fifth case on the server, C1 and C2 (`78090f3`, `b95e29a`).
-- [x] `Test:` C13, then Red and Green: the three browser modules, C3 to C11 (`bccabdd`, `8e2ca1e`, `89d354e`).
-- [x] The records, the DEF registry and the hub (`6131a97`); close batch 8.4 (`cc409b5`).
-- [x] The full local checks, the end-to-end suite, the built app, and fault seeding (`8b1c677` widens C13).
-- [x] The final review on the strongest model; findings 1, 2b, 3, 4 and 9 fixed in a second TDD cycle (`19d3fea`, `141a906`); 2a and 5 pinned as DEF-050 and DEF-051 for 8.8; 6, 7 and 8 recorded.
-- [x] Open the pull request with `Closes #123` (#155; issue #123 closed with the merge).
 
 ## TDD log
 
@@ -276,47 +244,6 @@ seeded fault is F24 below.
   already there. In Green
   `141a906` one 8.4 oracle changed: C9 of 8.4 compared the repeated answer
   with the first in full; the repeat now says `written: false`.
-
-## Acceptance criteria
-
-- [ ] **Given** the teacher's planner on production, **when** this batch is
-      deployed, **then** she opens, edits and saves it exactly as before.
-- [x] **Given** a group that her phone added a lesson to (in the tests),
-      **when** the laptop deletes the group from an older screen, **then** the
-      delete is a conflict, and nothing is deleted until she chooses.
-- [x] **Given** a save of more than 500 items (in the tests), **when** it is
-      sent, **then** every request is accepted and the two halves of a move
-      arrive together.
-- [x] **Given** a backup file of version 1, **when** it is read, **then** it
-      gives the same groups, prices and dates as planned lessons.
-
-## Exit criteria
-
-- [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
-      `check:pii`, `test:unit`, `test:e2e` exit 0 locally (at `141a906`). CI on
-      `14fff42` is green (After the merge).
-- [x] Coverage: 234 / 234 (C1 15, C2 9, C3 16, C4 15, C5 5, C6 48, C7 18,
-      C8 20, C9 9, C10 16, C11 7, C12 48, C13 5, C15 3); C14 is the
-      regression suites. DEF-050 to DEF-055 are pinned, not counted.
-- [x] The TDD log is complete, with the fault seeding table.
-- [x] Every new anomaly has a DEF row or an explanation on this page:
-      DEF-050 to DEF-055; findings 6 to 8 of the final review are explained
-      there.
-- [x] Counts: `test:unit` 1557 passed and 10 skipped (at `da67458`);
-      `test:e2e` 291 passed and 5 skipped (at `141a906`; only tests changed
-      after it).
-
-## Confirmation and regression testing
-
-- **Impact analysis.** The server's `parseChanges` and `decide` change; every
-  group deletion in the 8.4 tests now sends its lessons, and the answer has
-  `written`. No source file of the built app changes; `app/tsconfig.json`
-  changes, which affects the typecheck only (the built app is the same, byte
-  for byte).
-- **Regression suites:** `api/planner-save.test.ts`,
-  `api/planner-history.test.ts`, `api/planner-changes.test.ts`,
-  `api/deployed-entry.test.ts` (C16 of 8.4: the routes stay `404` in
-  production), the whole unit suite and the end-to-end suite.
 
 ## Fault seeding
 
@@ -363,6 +290,12 @@ needed a second seed and F24 a wider test, recorded in their rows.
 
 ## Results
 
+- **Coverage:** 234 / 234 (C1 15, C2 9, C3 16, C4 15, C5 5, C6 48, C7 18,
+  C8 20, C9 9, C10 16, C11 7, C12 48, C13 5, C15 3); C14 is the regression
+  suites. DEF-050 to DEF-055 are pinned, not counted.
+- **Counts at the final head:** `test:unit` 1557 passed and 10 skipped (at
+  `da67458`); `test:e2e` 291 passed and 5 skipped (at `141a906`; only tests
+  changed after it).
 - **Local, at `141a906`:** `test:unit` 47 files passed and 1 skipped; 1555
   tests passed and 3 skipped (the pins of DEF-049, DEF-050 and DEF-051).
   `test:e2e` 291 passed and 5 skipped, the same counts as 8.4 in CI; no
@@ -440,7 +373,8 @@ new code. Its fixes are the second TDD cycle (`19d3fea`, `141a906`).
 ## Still open
 
 - **Not verified:** a signed-in load and save of the planner on production after
-  #155. Acceptance criterion 1 is therefore not verified.
+  #155. So it is not proven on production that the teacher opens, edits and saves
+  her planner exactly as before.
 - **Not verified:** the state machine of the new modules in a real browser (batch 8.6).
 - **For 8.6:** DEF-043 (wire `hasUnsaved` into the indicator), DEF-047 (`open` reads
   without a lock), DEF-048 (`open` sends the canonical zone) and DEF-049 (the old
