@@ -61,7 +61,13 @@ export type SyncStatus = "off" | "saving" | "saved" | "retrying" | "conflict";
 export type SyncProblem =
   | { kind: "network" }
   | { kind: "sign-in" }
-  | { kind: "refused"; message: string };
+  | { kind: "refused"; message: string }
+  /**
+   * The planner is closed (`503`): the owner took it back to the old
+   * version (the return runbook sets `locked`). Retried on a timer; she is
+   * told to stop editing and reload later (final review of 8.6b, finding 8).
+   */
+  | { kind: "closed" };
 
 /**
  * An open conflict: the items the server holds in another version (she
@@ -109,10 +115,20 @@ export type Action =
       view: SavedView;
     }
   /**
-   * The planner loaded again: the screen shows the server's planner. Sent
-   * only when nothing on screen is unsent; ends replacements up to `upTo`.
+   * The planner loaded again: the screen shows the server's planner (`items`,
+   * made from `view` by the loop, so that the loop knows them by reference).
+   * Ends replacements up to `upTo`. `basedOn` is the screen the load was
+   * asked for: **when the items or the replacements changed since, the load
+   * is ignored** (final review of 8.6b, finding 2), because an edit reached
+   * the reducer before React drew it. `null` forces it (Reload).
    */
-  | { type: "remote/loaded"; upTo: number; view: SavedView }
+  | {
+      type: "remote/loaded";
+      upTo: number;
+      view: SavedView;
+      items: PlannerItems;
+      basedOn: PlannerItems | null;
+    }
   /** A save found nothing left to send. */
   | { type: "remote/idle" }
   | { type: "remote/failed"; problem: SyncProblem }
@@ -203,10 +219,17 @@ const syncReducer = (sync: SyncState, action: Action): SyncState => {
   }
 };
 
+/** A load that an edit or a replacement made since has overtaken. */
+const overtaken = (state: PlannerState, action: Action): boolean =>
+  action.type === "remote/loaded" &&
+  action.basedOn !== null &&
+  (action.basedOn !== state.items || action.upTo !== state.replace.wanted);
+
 export const plannerReducer = (
   state: PlannerState,
   action: Action,
 ): PlannerState => {
+  if (overtaken(state, action)) return state;
   const sync = syncReducer(state.sync, action);
   const next = sync === state.sync ? state : { ...state, sync };
   switch (action.type) {
@@ -230,7 +253,7 @@ export const plannerReducer = (
       };
     case "remote/loaded":
       return {
-        ...withItems(next, itemsOf(action.view)),
+        ...withItems(next, action.items),
         view: action.view,
         replace: {
           ...state.replace,

@@ -10,6 +10,7 @@ import {
   afterSave,
   changesOf,
   hasUnsaved,
+  itemsOf,
   mustLoad,
   needsDialog,
   nextRevision,
@@ -74,6 +75,10 @@ const problemOf = (error: unknown): SyncProblem => {
   if (error instanceof ApiError && error.status === 401) {
     return { kind: "sign-in" };
   }
+  // A locked planner (the way back): retried, but she must hear why.
+  if (error instanceof ApiError && error.status === 503) {
+    return { kind: "closed" };
+  }
   if (error instanceof ApiError && !isRetryable(error)) {
     return { kind: "refused", message: error.message };
   }
@@ -97,8 +102,22 @@ export type PlannerControls = {
   useSaved: () => void;
   /** After a replacement met a newer revision: show the saved planner. */
   reload: () => void;
-  /** An editor holds a draft (stub, Red). */
+  /**
+   * An editor (a group dialog, the template editor) holds a copy of what it
+   * edits. While it is open no load runs (final review of 8.6b, finding 1):
+   * Done must meet the versions its copy was made from, so a change made on
+   * another device meanwhile is a conflict, never a silent overwrite.
+   */
   setEditing: (editing: boolean) => void;
+};
+
+/** A load that reached the reducer and waits for React to draw it. */
+type PendingLoad = {
+  view: SavedView;
+  items: PlannerState["items"];
+  revision: number;
+  upTo: number;
+  basedOn: PlannerState["items"] | null;
 };
 
 export const createPlannerSync = ({
@@ -128,6 +147,14 @@ export const createPlannerSync = ({
   let debounce: ReturnType<typeof setTimeout> | null = null;
   let retry: ReturnType<typeof setTimeout> | null = null;
   let hiddenSince: number | null = null;
+  /** An editor is open: loads wait (finding 1). */
+  let editing = false;
+  /** A load dispatched and not yet drawn, or ignored, by the reducer. */
+  let pending: PendingLoad | null = null;
+  /** The items the loop itself put on screen (a load, her choice). */
+  let ownItems: PlannerState["items"] | null = null;
+  /** Reload is out: a second click does nothing. */
+  let reloading = false;
 
   const stillRunning = () => running;
   const unsentEdits = () => hasUnsaved(state.items, view);
@@ -137,6 +164,15 @@ export const createPlannerSync = ({
   const step = (event: RevisionEvent) => {
     revision = nextRevision(revision, event);
   };
+
+  /**
+   * A load is dispatched and not yet drawn. A function, not a test of
+   * `pending` in place: TypeScript would keep a narrowing across `await`.
+   */
+  const loadWaits = () => pending !== null;
+
+  /** Load now? Another device saved, nothing is unsent, no editor is open. */
+  const loadDue = () => mustLoad(revision) && !editing;
 
   const clearTimers = () => {
     if (debounce !== null) clearTimeout(debounce);
@@ -160,9 +196,13 @@ export const createPlannerSync = ({
   };
 
   /**
-   * Loads the planner and shows it, unless she edited while it was out, or
-   * a conflict opened. `force`: the reload after a refused replacement,
-   * which drops what the screen holds on purpose.
+   * Loads the planner and asks the reducer to show it, unless she edited
+   * while it was out, or a conflict opened. `force`: the reload after a
+   * refused replacement, which drops what the screen holds on purpose.
+   *
+   * The loop takes the loaded view as its own only when React has drawn it
+   * (`observe`): the reducer ignores a load that an edit overtook, which the
+   * loop's copy of the state, one render behind, cannot see (finding 2).
    */
   const load = async (force: boolean): Promise<void> => {
     const before = state.items;
@@ -170,10 +210,46 @@ export const createPlannerSync = ({
       openPlanner(token, timeZone),
     );
     if (!force && (state.items !== before || conflict !== null)) return;
-    view = viewOf(planner);
-    revision = startRevision(planner.revision);
-    replaced = state.replace.wanted;
-    dispatch({ type: "remote/loaded", upTo: replaced, view });
+    const loadedView = viewOf(planner);
+    pending = {
+      view: loadedView,
+      items: itemsOf(loadedView),
+      revision: planner.revision,
+      upTo: state.replace.wanted,
+      basedOn: force ? null : state.items,
+    };
+    dispatch({
+      type: "remote/loaded",
+      upTo: pending.upTo,
+      view: pending.view,
+      items: pending.items,
+      basedOn: pending.basedOn,
+    });
+  };
+
+  /**
+   * What React drew of a pending load: taken (the loop adopts its view and
+   * revision), ignored (an edit overtook it; the edit is sent, and a later
+   * load follows), or not drawn yet.
+   */
+  const settleLoad = (next: PlannerState): "taken" | "ignored" | null => {
+    if (pending === null) return null;
+    if (next.view === pending.view) {
+      view = pending.view;
+      revision = startRevision(pending.revision);
+      replaced = Math.max(replaced, pending.upTo);
+      ownItems = pending.items;
+      pending = null;
+      return "taken";
+    }
+    if (
+      pending.basedOn !== null &&
+      (next.items !== pending.basedOn || next.replace.wanted !== pending.upTo)
+    ) {
+      pending = null;
+      return "ignored";
+    }
+    return null;
   };
 
   /** Sends the wanted replacement; false when it met a newer revision. */
@@ -241,12 +317,12 @@ export const createPlannerSync = ({
   };
 
   const flush = async (): Promise<void> => {
-    if (!running || inFlight || conflict !== null) return;
+    if (!running || inFlight || conflict !== null || pending !== null) return;
     clearTimers();
     if (!unsent()) {
       failures = 0;
       step({ type: "sent" });
-      if (mustLoad(revision)) {
+      if (loadDue()) {
         inFlight = true;
         try {
           await load(false);
@@ -272,7 +348,7 @@ export const createPlannerSync = ({
       if (!(await sendChangesNow())) return;
       failures = 0;
       step({ type: "sent" });
-      if (mustLoad(revision)) await load(false);
+      if (loadDue()) await load(false);
       finished = true;
     } catch (error) {
       failed(error);
@@ -281,7 +357,8 @@ export const createPlannerSync = ({
     }
     // An edit made during the load: the load was dropped, and the edit was
     // not scheduled while the request was out. Send it now, after its wait.
-    if (finished && unsent()) schedule();
+    // A load still waiting to be drawn decides in `observe` instead.
+    if (finished && !loadWaits() && unsent()) schedule();
   };
 
   /** An edit the server has not taken: wait for the next one, then send. */
@@ -320,18 +397,24 @@ export const createPlannerSync = ({
     const hiddenMs = Date.now() - hiddenSince;
     hiddenSince = null;
     step({ type: "visible", hiddenMs, unsaved: unsent() });
-    if (mustLoad(revision)) void flush();
+    if (loadDue()) void flush();
   };
 
   return {
     observe(next: PlannerState) {
+      const load = settleLoad(next);
+      // An edit is new items the loop did not put there itself, or a new
+      // replacement. Known by reference, so a render that holds both the
+      // loop's load and her edit still sends the edit (finding 3).
       const edited =
-        next.items !== state.items ||
+        (next.items !== state.items && next.items !== ownItems) ||
         next.replace.wanted !== state.replace.wanted;
-      const fromLoop = next.view !== state.view;
       state = next;
-      if (edited && !fromLoop) {
+      if (edited) {
         step({ type: "edited" });
+        schedule();
+      } else if (load === "ignored" && unsent()) {
+        // A load that an edit overtook was ignored: send the edit.
         schedule();
       }
     },
@@ -355,6 +438,7 @@ export const createPlannerSync = ({
         const chosen = resolve(state.items, view, conflict.conflicts, "mine");
         conflict = null;
         view = chosen.view;
+        ownItems = chosen.items;
         dispatch({ type: "remote/resolved", items: chosen.items, view });
         state = { ...state, items: chosen.items, view };
         void flush();
@@ -364,20 +448,28 @@ export const createPlannerSync = ({
         const chosen = resolve(state.items, view, conflict.conflicts, "saved");
         conflict = null;
         view = chosen.view;
+        ownItems = chosen.items;
         dispatch({ type: "remote/resolved", items: chosen.items, view });
         state = { ...state, items: chosen.items, view };
         void flush();
       },
-      setEditing() {
-        throw new Error("not implemented");
+      setEditing(next: boolean) {
+        editing = next;
+        if (!editing && mustLoad(revision)) void flush();
       },
       reload() {
-        if (conflict?.kind !== "replaced") return;
-        conflict = null;
+        // The dialog stays until the load succeeds (finding 6): a failed
+        // load leaves it, so she can try again, and nothing is sent.
+        if (conflict?.kind !== "replaced" || reloading) return;
+        reloading = true;
         inFlight = true;
         load(true)
-          .catch(failed)
+          .then(() => {
+            conflict = null;
+          })
+          .catch(() => undefined)
           .finally(() => {
+            reloading = false;
             inFlight = false;
           });
       },

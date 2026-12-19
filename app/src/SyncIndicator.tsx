@@ -107,5 +107,19 @@ export const SyncNotice = ({ sync }: { sync: SyncState }) => {
       </div>
     );
   }
+  if (sync.problem?.kind === "closed") {
+    // The way back locks the planner (`503`, batch 8.6b, finding 8). The
+    // timer keeps trying, but an edit made now may be lost when the way back
+    // ends, so she is told to wait.
+    return (
+      <div role="alert" className="storage-error">
+        <p>
+          <strong>Your planner is closed for a few minutes,</strong> so your
+          last change is not saved.
+        </p>
+        <p>Do not make more changes: reload the page in a few minutes.</p>
+      </div>
+    );
+  }
   return null;
 };

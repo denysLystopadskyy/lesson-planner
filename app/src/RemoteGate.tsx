@@ -1,14 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Planner } from "../../shared/planner/types";
 import { getAccessToken, useSession } from "./auth-client";
-import { createBackup, serializeBackup } from "./backup";
 import { ApiError, fetchDocuments, withToken } from "./documents-api";
-import { backupFilename, downloadFile } from "./download";
+import { downloadFile } from "./download";
+import { failedMoveBackup } from "./move-failed-backup";
 import { browserTimeZone, openPlanner } from "./planner-api";
-import { loadedFromServer } from "./remote-sync";
 import { CannotReachSignIn, SignInScreen } from "./SignInScreen";
 import { startMode } from "./start-mode";
-import { DEFAULT_CURRENCY } from "./types";
 import { StoreProvider } from "./StoreProvider";
 
 /**
@@ -150,33 +148,24 @@ export const RemoteGate = ({ children }: { children: ReactNode }) => {
 /**
  * The move of her old document failed (`open` answered `422`): the design,
  * "Moving her data". The account is as it was, so the backup reads the old
- * documents and is a version 1 file, which this version reads back too.
+ * documents: a version 1 file when the old loader reads them cleanly, else
+ * the documents as stored (`failedMoveBackup`), and the screen says so.
  */
 const MoveFailed = ({ onTryAgain }: { onTryAgain: () => void }) => {
   const [backupProblem, setBackupProblem] = useState<string | null>(null);
+  const [asStored, setAsStored] = useState(false);
 
   const downloadBackup = () => {
     setBackupProblem(null);
     withToken(getAccessToken, fetchDocuments).then(
       (documents) => {
-        const loaded = loadedFromServer(documents);
-        const now = new Date();
-        const backup = createBackup(
-          {
-            groupLessonPlannerData: loaded.groups.ok ? loaded.groups.value : [],
-            groupLessonPlannerSettings: loaded.settings.ok
-              ? loaded.settings.value
-              : { defaultCurrency: DEFAULT_CURRENCY },
-            paymentTemplate: loaded.template,
-          },
-          now,
+        const backup = failedMoveBackup(
+          documents,
+          new Date(),
           window.location.origin,
         );
-        downloadFile(
-          serializeBackup(backup),
-          backupFilename(now),
-          "application/json",
-        );
+        setAsStored(backup.asStored);
+        downloadFile(backup.contents, backup.filename, "application/json");
       },
       (error: unknown) => {
         setBackupProblem(
@@ -201,6 +190,12 @@ const MoveFailed = ({ onTryAgain }: { onTryAgain: () => void }) => {
             Download a backup
           </button>
         </div>
+        {asStored && (
+          <p>
+            The file holds your planner exactly as it was stored. The planner
+            cannot import it: keep it safe and ask for help.
+          </p>
+        )}
         {backupProblem !== null && (
           <p>The backup could not be made. ({backupProblem})</p>
         )}

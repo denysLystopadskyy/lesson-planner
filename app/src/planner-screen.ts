@@ -86,8 +86,13 @@ const groupItemOf = (
  * order; what the screen does not show (participants, usual times) stays.
  * Lessons are matched by group and day, as the file comment says; a lesson
  * the old document cannot show (cancelled, postponed, moved) is kept as it
- * is. An item that did not change stays the same object, so an unchanged
- * screen gives back equal items.
+ * is. An item that did not change stays the same object, and an unchanged
+ * screen gives back the same items (final review of 8.6b, finding 5).
+ *
+ * A group keeps its position while the screen's order allows it; only a
+ * group that must move gets the next number. So deleting a group changes no
+ * other group, and another device's edit of those groups is no conflict
+ * (finding 4).
  */
 export const withScreenGroups = (
   items: PlannerItems,
@@ -95,17 +100,19 @@ export const withScreenGroups = (
   newId: () => Id,
 ): PlannerItems => {
   const wasGroup = new Map(items.groups.map((group) => [group.id, group]));
-  const nextGroups = groups.map((group, position) => {
+  let last = -1;
+  const nextGroups = groups.map((group) => {
     const was = wasGroup.get(group.id);
+    const position =
+      was !== undefined && was.position > last ? was.position : last + 1;
+    last = position;
     const next = groupItemOf(
       group,
       position,
       was,
       items.settings.defaultCurrency,
     );
-    return was !== undefined && JSON.stringify(was) === JSON.stringify(next)
-      ? was
-      : next;
+    return was !== undefined && sameGroup(was, next) ? was : next;
   });
   const lessons: LessonItem[] = [];
   for (const group of groups) {
@@ -135,5 +142,42 @@ export const withScreenGroups = (
       });
     }
   }
-  return { ...items, groups: nextGroups, lessons };
+  return sameItems(items.groups, nextGroups) &&
+    sameItems(items.lessons, lessons)
+    ? items
+    : { ...items, groups: nextGroups, lessons };
+};
+
+/** Equal records, whatever the order of their keys. */
+const sameRecord = (
+  a: Readonly<Record<string, unknown>>,
+  b: Readonly<Record<string, unknown>>,
+): boolean => {
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => Object.hasOwn(b, key) && a[key] === b[key])
+  );
+};
+
+/**
+ * Equal groups, field by field. Not by `JSON.stringify`: a group read from
+ * the server may hold its keys, or its months, in another order.
+ */
+const sameGroup = (a: GroupItem, b: GroupItem): boolean =>
+  a.id === b.id &&
+  a.name === b.name &&
+  a.priceMinor === b.priceMinor &&
+  a.currency === b.currency &&
+  a.participants === b.participants &&
+  sameRecord(a.usualTimes, b.usualTimes) &&
+  a.usualMinutes === b.usualMinutes &&
+  a.position === b.position &&
+  sameRecord(a.months, b.months);
+
+/** The same objects, in any order. */
+const sameItems = <T>(was: readonly T[], next: readonly T[]): boolean => {
+  if (was.length !== next.length) return false;
+  const kept = new Set(was);
+  return next.every((item) => kept.has(item));
 };

@@ -167,6 +167,14 @@ export const App = () => {
   const isAdding = route.view === "newGroup";
   const openId = route.view === "group" ? route.id : null;
   const dialogOpen = isAdding || openId !== null;
+  // An open editor holds a copy of what it edits, so no load may replace the
+  // screen under it (final review of 8.6b, finding 1): its Done is sent on
+  // the versions it was opened on, and a change made on another device
+  // meanwhile comes back as a conflict, never as a silent overwrite.
+  const editing = dialogOpen || route.view === "template";
+  useEffect(() => {
+    remote?.setEditing(editing);
+  }, [remote, editing]);
   // A link to a group that is not there (deleted on another device, say)
   // opens the dialog with no group, as an out-of-range index did before.
   const openGroup =
