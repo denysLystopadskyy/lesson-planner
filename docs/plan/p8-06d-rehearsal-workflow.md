@@ -51,6 +51,115 @@ in one process and masks each value before anything could print it. The
 workflow pins `actions/checkout` v7.0.1 and `actions/setup-node` v7.2.0 to
 commit SHAs. No new dependency.
 
+## Fix round 1 — the design (written before its Red commit)
+
+An independent security review of head `9fd808d` (relayed by the planning
+session on 2026-12-19) found two high findings. This section records the
+design chosen for them, before any code of the round.
+
+### HIGH 1: the key and the chosen code on one machine
+
+At `9fd808d`, `npm ci` of the chosen branch, `tsx`, the rehearsal script and
+psql ran on the runner itself, as the same user as the helper that holds the
+key. Code of the branch or of any package in its lockfile could put a program
+first on the path, write the runner's command files (`$GITHUB_ENV`,
+`$GITHUB_PATH`), read the helper's environment from `/proc`, or change the
+helper's file. "The chosen code never gets the key" was not true.
+
+Two designs were weighed:
+
+|                                             | (a) Three jobs on three machines                                                                                                                                                                                        | (b) One job; the chosen code only in containers the helper starts                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| How                                         | Job 1 (key, trusted code): branch, new password, hand-over. Job 2 (no key): install and rehearse. Job 3 (key, always): delete, snapshot.                                                                                | Every piece of chosen code (`npm ci`, the rehearsal, psql on the runbooks, even reading the runbook files) runs in a `docker run` that the helper issues: one mount (the checkout), no Docker socket, a non-root user, `--cap-drop ALL`, `no-new-privileges`, and an environment passed by name. The host never opens or runs a file of the checkout. |
+| Hand-over of the branch's connection string | Needed. GitHub drops masked values from job outputs, and artifacts of a public repository can be downloaded by anyone, so the string must travel encrypted: one more secret shared by jobs 1 and 2.                     | Not needed: one process.                                                                                                                                                                                                                                                                                                                              |
+| Approvals                                   | Each job that names an environment with a required reviewer waits for its own approval, so job 3 (the delete) would wait for a person a second time; or job 3 needs the key in a second environment without a reviewer. | One approval per run, as before.                                                                                                                                                                                                                                                                                                                      |
+| Owner's setup                               | Two environments, three secrets, and a 32-byte key made by the owner.                                                                                                                                                   | As before: one environment, two secrets (plus one tick, below).                                                                                                                                                                                                                                                                                       |
+| The key and the chosen code                 | **Never on one machine.**                                                                                                                                                                                               | **On one machine, in separate containers, with a shared kernel.** The boundary is the container: a kernel or Docker escape, or a defect in the pinned images, would cross it. Step order protects nothing: a secret named in a job is in the runner's memory from the job's start.                                                                    |
+| Threats left                                | The hand-over key, if it leaked, opens only short-lived branches with their own passwords.                                                                                                                              | A container escape.                                                                                                                                                                                                                                                                                                                                   |
+
+**Chosen: (b).** It removes every path the review found (the command files,
+the path, `/proc`, the helper's file, the tool cache) with no new secret and
+no second approval. A run is one approval, and the delete never waits for a
+person. The price is that the boundary is a container and not a machine;
+this page says so, and (a) stays the way to a machine boundary if the owner
+wants it.
+
+What makes (b) hold, each with a test:
+
+- **No GitHub `container:`, `services:` or `uses: docker://`.** GitHub mounts
+  the Docker socket, `_temp` (the command files) and the tool cache into such
+  containers (read in the log of CI run `50540424721` of this pull request,
+  job `checks`). The helper issues `docker run` itself.
+- **The host never opens a path of the checkout and never runs code from it.**
+  The runbook files are read with `cat` inside a container, so a committed
+  symlink resolves inside the container only. The rehearsal's `tsx` runs inside
+  the container. The only host-side use of the checkout is `git rev-parse
+HEAD` for the commit check, before anything of the branch has run.
+- **Every `run:` step of the workflow calls the helper and nothing else.**
+- **The Docker command line holds no secret:** values are passed with
+  `-e NAME`, and the Docker command gets PATH, HOME and those values only.
+- **Images pinned by digest:** `node:24-bookworm-slim` and `postgres:18`.
+- **Containers are named** for the run, and the clean-up step removes them.
+
+**True in every design, said plainly:** the chosen code holds a connection to
+a copy of her data and has network access, so it can always send that copy
+away. The container protects the key and production. Only the rule "run
+`main` or a reviewed branch of this repository" protects the copy.
+
+### HIGH 2: the branch's connection string carried production's password
+
+Neon's documentation (Protected branches, read 2026-12-19): "By default,
+Postgres roles on the child branch will have the same passwords as on the
+parent branch", unless the parent is protected, and protected branches are a
+paid feature. This project is on the Free plan. So the branch's connection
+string, next to production's endpoint id, opened production, and deleting the
+branch did not end that.
+
+**Fix:** before it reads the connection string, the helper checks the branch
+as the delete does (not the default branch, named `rehearsal/run-<id>-<attempt>`,
+not production's id), calls `POST /projects/{id}/branches/{branch}/roles/neondb_owner/reset_password`,
+masks the returned password at once, waits for the reset's operations (the
+old password works until they finish), reads the connection string, and stops
+unless it carries exactly the new password. Neon's "Manage roles" page says:
+"Resets are branch-scoped". That the reset leaves production's password alone
+is documented, not run; the first real run is followed by a check that
+`/api/health` still says `db: ok`.
+
+**The same is true of every preview branch today:** each Vercel preview's Neon
+branch holds production's password. It belongs to DEF-035 (#102); the
+planning session notes it there.
+
+### The medium and low findings
+
+- **M1:** a `sha` input. The workflow checks out the branch by name, then
+  compares its head with `sha` and stops if they differ; the log and the
+  summary print the branch and the commit. A re-run therefore fails if the
+  branch moved. A checkout by SHA alone is not used: GitHub serves a fork's
+  commit by SHA too.
+- **M2:** GitHub runs a hand-started workflow only if the file **exists** on
+  the default branch; a run can then be started on any branch and uses that
+  branch's file. So the environment's "Selected branches: main" rule is what
+  keeps an edited workflow away from the key, and the owner's setup unticks
+  "Allow administrators to bypass configured protection rules".
+- **M3:** the clean-up step finds the branch by its name
+  (`rehearsal/run-<id>-<attempt>`), not by a value passed between steps. The
+  helper deletes the branch on SIGINT and SIGTERM (a cancel or a time-out).
+  The delete tries again once after a `423`. The rehearse step has its own
+  time-out, shorter than the job's. What code cannot fix stays in words: a
+  kill with no signal (or a second `423`) leaves the branch until its expiry,
+  at most two hours.
+- **L1:** psql gets the password in `PGPASSWORD`, by name, and a connection
+  string without it.
+- **L2:** the allowlist holds the rehearsal's own check names, refusal lines,
+  error kinds and result lines as fixed lists, from both versions of the
+  script (`main` and #159). Every user id of the branch is masked before the
+  rehearsal starts.
+- **L3:** `runProcess` handles an error of the child's input.
+- **L4:** the branch name and the commit are checked as whole strings, by the
+  helper.
+- **L5:** `security-auth.md` no longer says the key cannot delete
+  production; "not production" is not a limit of the key.
+
 ## Product risks
 
 | Risk                                                                                           | Likelihood | Impact | Risk level | Effect on testing                                                                         |
