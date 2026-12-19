@@ -46,7 +46,12 @@ const toMinor = (price: number): number => Math.round(price * 100);
 export const screenGroupsOf = (
   items: Pick<PlannerItems, "groups" | "lessons">,
 ): ScreenGroup[] => {
-  const ordered = [...items.groups].sort((a, b) => a.position - b.position);
+  // By position, then by id: two devices that add a group at the same time
+  // give both one position, and every read must show them in one order.
+  const ordered = [...items.groups].sort(
+    (a, b) =>
+      a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
   return toDocument(ordered, items.lessons).map((group, index) => ({
     ...group,
     id: ordered[index]?.id ?? "",
