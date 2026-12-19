@@ -216,11 +216,11 @@ in the full hub at `39106ad`.
 | [7.2](p7-02-records-and-issues.md)                                | The records are right, and issues are the task list                                       | Merged 2026-12-17, #130         |
 | [7.3](p7-03-vite-and-neon-auth.md)                                | Vite and the Neon sign-in package are up to date                                          | Merged 2026-12-18, #143         |
 | [DEF-040](def-040-wait-for-the-save.md)                           | Specs wait for the save they made                                                         | Merged 2026-12-18, #146         |
-| [DEF-049](def-049-broken-character.md)                            | A broken character is refused, not saved forever                                          | In progress                     |
+| [DEF-049](def-049-broken-character.md)                            | A broken character is refused, not saved forever                                          | Merged 2026-12-19, #157         |
 | [7.4](p7-04-server-in-several-files.md)                           | The server code lives in several files, and one built file deploys                        | Merged 2026-12-18, #149         |
 | [7.5](p7-05-signed-out-planner-goes.md)                           | The signed-out planner goes, and local runs get a test sign-in                            | Merged 2026-12-18, #148         |
 | [7.6](p7-06-tests-start-signed-in.md)                             | Browser tests start signed in and can choose a time zone                                  | Merged 2026-12-18, #152         |
-| [7.6a](p7-06a-ci-time.md)                                         | The `checks` job runs within its 5-minute limit                                           | In progress, #153               |
+| [7.6a](p7-06a-ci-time.md)                                         | The `checks` job runs within its 5-minute limit                                           | Merged 2026-12-19, #156         |
 | 7.7                                                               | Backups that reach back at least one day                                                  | Post step after 8.10            |
 | [8.1](p8-01-week-schedule.md)                                     | The week schedule, read only                                                              | Merged 2026-12-18, #134         |
 | [8.2](p8-02-limits-for-stored-values.md)                          | Limits for prices, currencies and repeated dates                                          | Merged 2026-12-18, #150         |
