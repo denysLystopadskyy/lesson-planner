@@ -1,0 +1,479 @@
+# Batch 8.6b — The switch: her planner moves into the tables
+
+Phase 8 · [Plan home](README.md) · Prev: [8.6a](p8-06a-server-ready-for-the-move.md) ·
+Next: 8.7 (not written yet) · Issue:
+[#124](https://github.com/denysLystopadskyy/lesson-planner/issues/124)
+
+## Goal
+
+The app opens and saves her planner through the planner routes, and the
+deployed entry mounts them (`planner: true`). At her first start after the
+merge, `POST /api/planner/open` moves her old `data` document into the tables;
+from then on every edit is saved item by item, two devices that change
+different items no longer conflict, and the old documents routes answer `410`
+for her account. Every payment message stays the same, byte for byte.
+
+**What changes for the teacher at the first start:** the page loads as before
+and shows the same groups, dates, month prices and messages. Behind it, her
+planner moves into the tables once. She notices four things later: a group
+link in the address bar is `#/group/<id>`; a backup file is version 2; two
+devices that change different things both keep their changes (a tab loads the
+other device's changes after its own save); and a group that had no currency
+of its own now keeps the currency it had at the move (DEF-003, the owner:
+"Accepted", 2026-12-19). If the move fails, she sees "Your planner could not
+be opened in the new version. Nothing was changed." with **Try again** and
+**Download a backup**.
+
+## Test basis
+
+- The [plan](../superpowers/plans/2026-12-17-lesson-tracking.md), section
+  8.6, "Global Constraints" and "Names that several batches share"; the
+  [design](../superpowers/specs/2026-12-17-lessons-and-week-view-design.md):
+  "How it is saved", "Two devices", "Outdated open tabs", "Moving her data",
+  "Going back", "Backup, CSV and deleting", "Links", "App state".
+- The [8.6a page](p8-06a-server-ready-for-the-move.md): "For batch 8.6b" and
+  the release-day list (its final form is below); the
+  [8.5 page](p8-05-browser-side-of-saving.md): the decision tables of
+  `planner-sync.ts` and the revision rule; the 8.3 and 8.4 pages.
+- [Issue #124](https://github.com/denysLystopadskyy/lesson-planner/issues/124)
+  and its comments, with the six conditions of the 8.6a check (below, "The
+  conditions of the 8.6a check").
+- The [DEF registry](def-registry.md): DEF-043, DEF-048, DEF-050 to DEF-058.
+- The code that exists: `app/src/planner-api.ts`, `planner-sync.ts`,
+  `planner-backup.ts` (8.5), the old save loop (6.2), the screens and their
+  edit functions (`schedule.ts`), `scripts/rehearsal-guard.mts` (8.6a).
+- **Owner decisions used:** "Split in two" and "Later, on release day" (the
+  Neon rehearsal branch), both 2026-12-19; the default-currency notice
+  ("Accepted"); a group deleted from an older screen is a conflict
+  (`lessons-changed`); backups (7.7) are a post step, not a condition.
+
+## Existing solutions
+
+Looked at on 2026-12-19, before writing our own code.
+
+- **Switching a client between two storage paths.** The expand and contract
+  pattern ([Martin Fowler, parallel change](https://martinfowler.com/bliki/ParallelChange.html))
+  and feature toggles ([Pete Hodgson, Feature Toggles](https://martinfowler.com/articles/feature-toggles.html))
+  keep the old path readable until the new one is proven. A run-time toggle
+  (a flag read at start) was rejected: both paths would have to keep working
+  in one build, and the old path is closed for a moved account anyway (`410`,
+  8.6a). **Chosen: one build-time switch** (`createApp({ planner: true })`)
+  and the app rewired in the same release; the way back is the return runbook
+  plus `git revert` (8.6a), which is the "contract later" half of the pattern.
+- **Keeping the screens while the model changes.** An adapter between a new
+  model and an old view ([the Adapter pattern](https://refactoring.guru/design-patterns/adapter))
+  lets the screens keep the `Group` shape. **Chosen:** `screenGroupsOf` shows
+  the items through `toDocument` (the conversion the move compares with, so
+  the messages are the proven ones), and `withScreenGroups` maps an edited
+  list back, matching a lesson by group and day. No screen, and none of
+  `schedule.ts`, `message.ts` or `csv.ts`, changed: the plan's file list named
+  them, and this batch records why they stayed (the adapter carries the ids).
+- **A conflict with one choice for all items.** Git's merge conflicts and
+  most sync tools (for example [PouchDB conflicts](https://pouchdb.com/guides/conflicts.html))
+  list each conflicting item; one "keep mine" or "use theirs" for the whole
+  set is the owner's design ("She chooses once for all items of one answer").
+  **Chosen: our dialog**, one sentence per conflict from `conflict-lines.ts`,
+  two buttons; `resolve` (8.5) applies the choice.
+- **Following another device.** Batch 8.5 compared Replicache's global
+  version and TanStack Query's focus refetch and chose its own state machine;
+  this batch only wires it (`planner-save-loop.ts`). No new dependency.
+
+## Product risks
+
+The risk levels are the design's proposals; the owner has not rated them.
+
+| Risk                                        | Likelihood | Impact | Risk level | Effect on testing                                                                                                   |
+| ------------------------------------------- | ---------- | ------ | ---------- | ------------------------------------------------------------------------------------------------------------------- |
+| R10 The move changes or loses data          | low        | high   | high       | Every seeded browser spec runs the move; every message compared (C24); the rehearsal on a branch (release day)      |
+| R1 A payment message is wrong               | low        | high   | high       | C19 (differential, every edit), C24 (byte for byte through the screen), 8.6a's C4                                   |
+| R4 A refused or broken save is not shown    | low        | high   | high       | C21 (each answer of a save), the browser save specs, DEF-043 confirmed                                              |
+| R11 An outdated tab writes old data         | medium     | high   | high       | C18 at the base (today's app); the revision rule in C21 and C25 (two tabs)                                          |
+| R13 A tab stays old                         | medium     | medium | medium     | C21 (load after a jump, after more than a minute hidden), C25                                                       |
+| R14 The way back loses a change             | low        | high   | high       | 8.6a's C3 on PGlite; both runbooks on a Neon branch on release day (condition 2)                                    |
+| New: a stored value over a limit blocks her | low        | high   | high       | The move fails and says so (`stored-limit-values.spec.ts`); release-day step 2 counts such values on production (0) |
+
+## Entry criteria
+
+- [x] 8.6a is merged (#158, `c2eb144`); 8.5, 8.4, 8.3 and 7.6 are merged.
+- [x] The test basis above is written down.
+- [x] The batch can pass its own exit criteria with only what it ships. The
+      release-day steps are conditions of the merge, not of the exit criteria.
+- [ ] #101 (a required CI check) is set. **Read on 2026-12-19: not set**
+      (`gh api …/branches/main/protection` answered "Branch not protected";
+      `…/rulesets` answered `[]`; the issue is open). A condition before the
+      merge; only the owner can set it.
+
+## Test conditions
+
+Levels: CT is component testing, CIT component integration testing (the Hono
+app on PGlite), ST system testing (Playwright against the built app and the
+local API). All tests are functional and black-box unless the row says
+otherwise.
+
+| ID  | Test condition                                                                            | Test level | Test type  | Technique                                                          | Coverage items                                                                                                                                                                                                                                                                                                                                   | File                                                     |
+| --- | ----------------------------------------------------------------------------------------- | ---------- | ---------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| C9  | The rehearsal guard (8.6a), with DEF-057, DEF-058 and the `localhost` tunnel closed       | CT         | functional | equivalence partitioning                                           | 11 new: a leading space, a trailing space, a new line, a tab; production and the branch with `-pooler`; `localhost` with the branch flag; a branch with the local flag; the server check (Neon or not) × (branch, localhost), 4                                                                                                                  | `api/rehearsal-guard.test.ts`                            |
+| C13 | The app saves through the planner routes only (changed on purpose)                        | static     | white-box  | checklist-based testing                                            | 7: files found; the users of `planner-api`, `planner-sync`, `planner-backup`; no import of `putDocument`, of `deleteAllDocuments`; a named import is found                                                                                                                                                                                       | `app/src/planner-switched-off.test.ts`                   |
+| C16 | The deployed entry has the planner routes (changed on purpose)                            | CIT        | functional | equivalence partitioning                                           | 4: `open`, `changes`, `PUT`, `DELETE`, each `401` with no token                                                                                                                                                                                                                                                                                  | `api/deployed-entry.test.ts`                             |
+| C17 | A test route marks an account as moved (local server only)                                | CIT        | functional | equivalence partitioning                                           | 3: marked; no user id `400`; `DATABASE_URL` set `403`                                                                                                                                                                                                                                                                                            | `scripts/test-seed.test.mjs`                             |
+| C18 | An old tab with today's app after the move (condition 4)                                  | ST         | functional | state transition testing                                           | 1: the refusal shown with "Reload the page", the edit kept, no second save in 4 s. Ran at `748b47e` (the app of `main`); removed at the switch (below)                                                                                                                                                                                           | `e2e/features/old-tab-after-move.spec.ts` (at `748b47e`) |
+| C19 | The screen shows the items as today's groups, and every edit of today's app maps back     | CT         | functional | differential testing, with property tests                          | 6: the screen is the moved document; an unchanged screen changes nothing; after 1 to 4 edits (rename, price with the cascade, calendar dates with a month price, a weekday, a deletion, an addition) the document and every message; two groups with one position                                                                                | `api/planner-screen.test.ts`                             |
+| C20 | No edit writes a move or gives a kept lesson another day (DEF-050 to DEF-055's condition) | CT         | functional | checklist-based testing, with property tests                       | 2: every lesson after random edits (no `movedTo`, its group exists, one active lesson per day, a kept lesson equal, a new one planned with no time); a date changed in the calendar is one deletion and one creation                                                                                                                             | `api/planner-screen.test.ts`                             |
+| C3  | The sync status and the store (rewritten)                                                 | CT         | functional | state transition testing                                           | 30 cells of the status table and 7 transitions; the start (4); an edit, a save, a replacement, an older replacement, a load, a resolution, no mutation (7)                                                                                                                                                                                       | `app/src/store.test.ts`                                  |
+| C21 | The save loop sends changes, a replacement and loads by the revision rule                 | CT         | functional | state transition testing, equivalence partitioning, decision table | 19: the debounce; an edit during a request; an undone edit; `400`, `413`; no answer; a `409` with no conflicts; a `409` with conflicts; keep mine; use the saved one; a jump; a fit; a lost answer; a load answered after an edit; visible after more than and exactly 60 s; a replacement; a replacement's `409` and Reload; the unload warning | `app/src/planner-save-loop.test.ts`                      |
+| C22 | The conflict dialog names each conflict                                                   | CT         | functional | equivalence partitioning                                           | 9: `newer` × group, lesson, settings, template; `deleted`; `day-taken`; `group-deleted`; `lessons-changed`; a group gone from the screen                                                                                                                                                                                                         | `app/src/conflict-lines.test.ts`                         |
+| C23 | What the gate shows for each answer of `open`, and the time zone it sends                 | ST         | functional | equivalence partitioning                                           | 4: `422` (nothing changed, backup of the old documents, Try again); `503`; another failure (`500`); `Europe/Warsaw` sent and kept (DEF-048)                                                                                                                                                                                                      | `e2e/features/remote-load.spec.ts`                       |
+| C24 | Every payment message is the same after the move, byte for byte                           | ST         | functional | metamorphic testing, with the old code as the oracle               | 1 test, 5 messages: every group and month with lessons of `realistic.json` and a group with no currency                                                                                                                                                                                                                                          | `e2e/features/payment-messages-after-move.spec.ts`       |
+| C25 | Two tabs of one planner                                                                   | ST         | functional | state transition testing                                           | 2: a group added in one tab appears in the other after its save; both change one group, the second is asked and keeps its version                                                                                                                                                                                                                | `e2e/features/two-tabs.spec.ts`                          |
+| C8  | An unmoved account gets today's answers from the deployed app (8.6a; last case changed)   | CIT        | functional | equivalence partitioning                                           | 13; the last now: the first signed-in `open` moves the account, and only then do the old routes answer `410`                                                                                                                                                                                                                                     | `api/documents-unmoved.test.ts`                          |
+| C7  | Everything else answers as before, through the move                                       | CIT, ST    | functional | regression testing                                                 | the existing suites; every browser spec that seeds runs the move at its first `open`                                                                                                                                                                                                                                                             | existing files                                           |
+
+**Move, change, go back, compare, move again** (the plan's test focus) is
+8.6a's C3 (`api/return-runbook.test.ts`, on PGlite): this batch does not change
+the runbooks. Condition 2 runs both files on a Neon branch on release day.
+
+## Tasks
+
+- [x] C17 and C18 first, while the app is still today's (condition 4).
+- [x] The rehearsal guard: DEF-057, DEF-058 and the `localhost` tunnel.
+- [x] The screen adapter (C19, C20), with today's edit functions as the oracle.
+- [x] The store and the save loop (C3, C21); the route by id; C13 and C22;
+      the wiring of the gate, App, the dialog, the indicator, backup v2 and
+      erasure.
+- [x] The switch: C16 and `planner: true`, `api/[...all].js` rebuilt.
+- [x] The browser specs: the helpers and every spec that read or wrote
+      `/api/documents`; C23, C24, C25.
+- [x] The records: the context files, the DEF rows, the hub, the plan; batch
+      8.6a closed (a subagent).
+- [x] Fault seeding; the final review and the scoped reviews.
+
+## TDD log
+
+| Step     | Commit    | Command                                                                                              | Result                                                                                                          |
+| -------- | --------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Red      | `7ee0744` | `npx vitest run scripts/test-seed.test.mjs`                                                          | fails with: `expected 404 to be 200`                                                                            |
+| Green    | `e558997` | `npx vitest run scripts/test-seed.test.mjs`                                                          | passes                                                                                                          |
+| Test     | `748b47e` | `npx playwright test e2e/features/old-tab-after-move.spec.ts`                                        | passes (characterization of today's app, C18)                                                                   |
+| Red      | `d84f764` | `npx vitest run api/rehearsal-guard.test.ts`                                                         | fails with: `expected null to deeply equal Any<String>`                                                         |
+| Green    | `22b6c29` | `npx vitest run api/rehearsal-guard.test.ts`                                                         | passes                                                                                                          |
+| Red      | `2bf8029` | `npx vitest run api/planner-screen.test.ts`                                                          | fails with: `Error: not implemented`                                                                            |
+| Green    | `2a6b2ba` | `npx vitest run api/planner-screen.test.ts`                                                          | passes                                                                                                          |
+| Refactor | `215fe10` | `npm run typecheck:api`                                                                              | passes (types of the test only)                                                                                 |
+| Red      | `274056d` | `npx vitest run app/src/store.test.ts`                                                               | fails with: `expected { key: undefined, document: undefined } to deeply equal { kind: 'items', conflicts: [] }` |
+| Red      | `274056d` | `npx vitest run app/src/planner-save-loop.test.ts`                                                   | fails with: `Error: not implemented`                                                                            |
+| Red      | `bdf3aff` | `npx vitest run app/src/route.test.ts`                                                               | fails with: `expected { view: 'group', index: +0 } to deeply equal { view: 'main' }`                            |
+| Red      | `2a9cf72` | `npx vitest run app/src/planner-switched-off.test.ts`                                                | fails with: `expected [ 'StoreProvider.tsx' ] to deeply equal []`                                               |
+| Red      | `2a9cf72` | `npx vitest run app/src/conflict-lines.test.ts`                                                      | fails with: `Cannot find module './conflict-lines'`                                                             |
+| Green    | `2c3efe3` | `npx vitest run app`                                                                                 | passes                                                                                                          |
+| Red      | `f2125e5` | `npx vitest run api/deployed-entry.test.ts`                                                          | fails with: `expected 404 to be 401`                                                                            |
+| Green    | `5b9e615` | `npm run test:unit`                                                                                  | passes                                                                                                          |
+| Refactor | `096be8e` | `npm run format:check`                                                                               | passes                                                                                                          |
+| Red      | `bb50d71` | `npx vitest run app/src/store.test.ts`                                                               | fails with: `expected '2026-06-15T09:00:00.000Z' to be null`                                                    |
+| Green    | `1e7f980` | `npx vitest run app/src/store.test.ts`                                                               | passes                                                                                                          |
+| Red      | `cc33179` | `npx vitest run api/planner-screen.test.ts`                                                          | fails with: `expected [ 'B', 'A' ] to deeply equal [ 'A', 'B' ]`                                                |
+| Green    | `04b5c50` | `npx vitest run api/planner-screen.test.ts`                                                          | passes                                                                                                          |
+| Test     | `d49c4ff` | `npm run test:e2e`                                                                                   | passes (the browser specs moved to the planner routes)                                                          |
+| Test     | `fce748d` | `npx playwright test e2e/features/payment-messages-after-move.spec.ts e2e/features/two-tabs.spec.ts` | passes (C24, C25)                                                                                               |
+| Test     | `1f41bbc` | `npx playwright test e2e/features/remote-load.spec.ts`                                               | passes (C23's time zone, DEF-048)                                                                               |
+| Refactor | `803d588` | `npm run check:pii`                                                                                  | passes (test ids without long digit runs)                                                                       |
+| Test     | `0d17c5d` | `npx vitest run app/src/planner-save-loop.test.ts`                                                   | passes (the old loop's cases ported; Reload during a load, after F10)                                           |
+| Test     | `3cc5414` | `npx playwright test e2e/features/group-regressions.spec.ts`                                         | passes (DEF-026's rule, F29)                                                                                    |
+
+Notes on the evidence, so that nothing reads stronger than it is:
+
+- **Red by a stub.** At `2bf8029` all 5 tests of C19 and C20, and at
+  `274056d` all 19 of C21, fail by the stub's "not implemented", not on an
+  assertion. At `d84f764` 2 of the 11 failing tests of C9 fail by the stub of
+  `serverRefusal`. At `2a9cf72` C22 fails because its module is missing.
+  Fault seeding (below) shows that each of these tests fails on its
+  assertion when the code is wrong.
+- **Code drafted before its Red commit.** The screen of a failed move, the
+  conflict dialog and the provider were written in the working tree before
+  the Red commits `2a9cf72` (C13, C22) and before the browser tests that
+  cover them (C23, C25); the Red commits were made against the commit
+  before, where they fail. Recorded; no §1.5 exception fits.
+- **At `274056d`**, 36 of the 49 store tests pass against the old store: the
+  C3 cells of the status table did not change meaning.
+- **A test fixed in a Green commit:** `2c3efe3` fixed one case of the route
+  test of `bdf3aff` ("a value that is not a lower-case UUID"): its capital
+  variant was an id with no letters, so it could not be in capitals.
+  Recorded.
+- **Tests changed on purpose with the switch:** C13 (`2a9cf72`), C16
+  (`f2125e5`), C8's last case (`5b9e615`), and the browser specs (`d49c4ff`,
+  each reason in "The comparison of test titles").
+- **`Test:` commits** hold tests of behaviour that the commits before them
+  built (the browser specs, C24, C25, C23's time zone), and C18, the
+  characterization of today's app. Their fault seeding is below.
+
+## The conditions of the 8.6a check
+
+1. **DEF-057, DEF-058 and the open port for `localhost`: fixed** (C9;
+   `22b6c29`). A string with a space, a tab or a new line is refused; an id
+   with `-pooler` is refused; `localhost` runs only with
+   `--on-a-local-container`, never with `--on-a-branch`, and the script asks
+   the server `current_setting('neon.timeline_id', true)` before it moves
+   anything: a branch must answer as Neon, `localhost` must not (a tunnel to
+   production would). Read on production on 2026-12-19 (Neon `run_sql`,
+   read only): a Neon compute has the setting. Tried by hand on a local
+   `postgres:18` container (the image was already on this machine; no
+   download): `--on-a-branch` on `localhost` refused (exit 2); the local
+   flag ran the move on a made-up account, all equal (exit 0); with
+   `neon.timeline_id` set on the container, refused as a tunnel (exit 2); a
+   leading space refused (exit 2).
+2. **Both return runbooks on a Neon branch before the switch:** a release-day
+   step (step 3 below), with the owner's yes, as the owner answered "Later, on
+   release day".
+3. **A read-only check that no `planners` row has `moved_at`:** release-day
+   step 2. Read on production on 2026-12-19, after 8.6a was live: `planners`
+   0 rows, 0 moved.
+4. **An old tab on release day runs today's app: confirmed** (C18, at
+   `748b47e`). A save of a moved account gets `410`; the indicator says "Not
+   saved", the alert shows "…Reload the page", the edit stays in the dialog,
+   and no timer repeats the save (one `PUT` in 4 s). Two things still send
+   it again: her next edit, and the browser's `online` event (each gets `410`
+   again). Nothing needs to be live before the switch.
+5. **DEF-050 to DEF-055: confirmed that none can happen** for every action
+   this batch switches on. Every edit of the screen goes through
+   `withScreenGroups`, which writes no `movedTo` and never gives a kept
+   lesson another day (C20, with random edits; a date changed in the
+   calendar is one lesson deleted and one created). A replacement writes
+   lessons from `fromDocument` (no `movedTo`), from the undo memory (her own
+   earlier items), or from a version 2 file (items this version wrote, and
+   checked by `parseReplace`). `resolve` changes `movedTo` only of a lesson
+   that has one, and no lesson has one. So the paths of DEF-052 to DEF-055
+   have nothing to act on until batch 8.8 writes moves.
+6. **DEF-056 stays open, not closed on purpose.** From this batch on no file
+   of the app sends to `PUT /api/documents/:key` (C13); only an old tab of the
+   app before the switch can, and for her account that answers `410` after
+   the body checks (a deep body still `500`). Both fixes named on the 8.6a
+   page would add a statement to the old route; neither is worth it now.
+
+## Acceptance criteria
+
+- [x] **Given** her account with old documents, **when** she opens the app
+      after the merge, **then** her groups, dates, month prices and every
+      payment message are the same, and from then on her edits are saved
+      item by item.
+- [x] **Given** a move that fails, **when** she opens the app, **then** she
+      reads "Your planner could not be opened in the new version. Nothing was
+      changed.", can try again, and can download a backup of her planner.
+- [x] **Given** two tabs or devices, **when** they change different items,
+      **then** both changes are kept and each tab shows them after its next
+      save; **when** they change the same item, **then** the second is asked,
+      once for all items, with each conflict named.
+- [x] **Given** an old tab of the app before the switch, **when** it saves
+      after her account moved, **then** it says the save was refused and to
+      reload, and keeps her text.
+- [x] **Given** an edit on screen, **when** it is not saved yet, **then** the
+      indicator never says "Saved" beside it (DEF-043).
+
+## Exit criteria
+
+- [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
+      `check:pii`, `test:unit`, `test:e2e` exit 0 in CI. (Local results in
+      Results; CI not waited for.)
+- [x] Coverage: every coverage item in the table has a passing test; C18 ran
+      at `748b47e` (its app is not in this branch's build).
+- [x] The TDD log is complete, with its notes.
+- [x] Every new anomaly has a DEF row or an explanation on this page.
+- [x] Counts (local, `803d588`): `test:unit` 1677 passed and 10 skipped (55
+      files); `test:e2e` 295 passed and 4 skipped.
+
+## The comparison of test titles
+
+Lists of every title at `c2eb144` and at the head (`npx playwright test --list`,
+`npx vitest list`) were saved in the batch's notes folder outside the
+repository and compared by a script. Browser titles: 296 at the base, 299 at
+the head (15 gone, 18 new). Unit titles (one per `it`, a table counts once):
+978 at the base, about 990 at the head. Every title that is gone, with its
+reason; the new titles are the rows of the test conditions above.
+
+**Browser specs, gone (15):**
+
+| Title at the base                                                                                                                                                                                                                                                                                                                      | Reason                                                                                                                                                                                                          |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backup-round-trip` "Carries all three stored keys"                                                                                                                                                                                                                                                                                    | Renamed: the file is version 2 ("Carries the whole planner: groups, lessons, settings, template and time zone")                                                                                                 |
+| `import-limits` "A file that holds only the stored value is loaded"; "Her own CSV loads when the first group holds a stored bad currency"                                                                                                                                                                                              | Removed: both start from an account that holds a value over a limit. The move refuses such a value, so after the switch no planner holds one; a file with it is refused like any new break                      |
+| `remote-import` "An import, a conflict, then 'Use the saved version': …"                                                                                                                                                                                                                                                               | Renamed: a replacement that meets a newer revision offers Reload ("An import, a conflict, then Reload: …"); the assertions about the undo and the newer data stay                                               |
+| `remote-load` "Nothing of the planner is shown until the documents arrive"                                                                                                                                                                                                                                                             | Renamed: "… until the planner arrives" (`open`, not `GET /api/documents`)                                                                                                                                       |
+| `remote-save` "A 409 opens a dialog naming both sides; Keep this screen saves hers"                                                                                                                                                                                                                                                    | Changed on purpose: two devices that add different groups no longer conflict ("Another device added a group: both are kept, …"); the conflict is now about one group ("Both devices changed the same group: …") |
+| `remote-save` "Use the saved version shows the other device's planner and saves nothing over it"                                                                                                                                                                                                                                       | Renamed for the same reason: "… shows the other device's value …"                                                                                                                                               |
+| `routing` "Opening a group puts it in the URL"                                                                                                                                                                                                                                                                                         | Renamed: "Opening a group puts its id in the URL"; and a new case, "An old link with a number opens the main page"                                                                                              |
+| `stored-limit-values`, all 7 ("Another group can be changed and saved; the value stays", "The group itself can be renamed; …", "Editing the price refuses …", "A new month would copy the bad price: …", "A bad currency still opens, …", "Copying a message with a bad currency says why, …", "A date stored twice does not block …") | Replaced by 3 (one per kind of stored value: a price, a currency, a date twice): the move refuses such a value, so she sees the failed move, and the backup holds her planner. The 8.6a page foresaw it         |
+
+The old-tab spec of C18 (`old-tab-after-move.spec.ts`) was added in this
+batch (`748b47e`) and removed at the head (`d49c4ff`): it runs the app before
+the switch, which the head no longer builds. It is not in the base list.
+
+**Unit tests, gone:**
+
+| Title at the base                                                                                                                                                                                                                                                                                         | Reason                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `deployed-entry` "answers POST /api/planner/open %s with 404", "answers %s %s %s with 404"                                                                                                                                                                                                                | C16 changed on purpose: "has %s %s, and answers it with no token with 401"                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `documents-unmoved` "the deployed application has no route that moves an account: open is 404"                                                                                                                                                                                                            | C8's last case changed on purpose: "the deployed application moves an account at its first open, and only then do the old routes answer 410"                                                                                                                                                                                                                                                                                                                                            |
+| `rehearsal-guard` "a local container, named as localhost: allowed (for trying it)"                                                                                                                                                                                                                        | Renamed: "… with its own flag …" (`--on-a-local-container`)                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `planner-switched-off` (C13), 3 titles                                                                                                                                                                                                                                                                    | C13 changed on purpose: the modules are switched on; 7 new titles                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `remote-save-loop.test.ts`, 15 titles                                                                                                                                                                                                                                                                     | The file went with the old loop (`createRemoteSync`). Ported to `planner-save-loop.test.ts`: the render lag (2), an undone edit (4, one of them "an edit undone before the timer fires …"), a `400` not retried, a partial failure (now a save split in two requests). Not ported: the 6 cases of a `409` whose body equals the one sent (`reconcile`): the server now decides "already saved, exactly as sent" (8.4's decision table, row 2), and `api/planner-save.test.ts` covers it |
+| `remote-sync.test.ts`: C2 `changedKeys` (6), `documentsOf` (1), `reconcile` (4), `sameBody` (6), `savedAtOf` (2)                                                                                                                                                                                          | The functions went with the old loop; the app no longer calls them. `changesOf` and `sameValue` (8.5, 8.4) do the same work for items, with their own tests                                                                                                                                                                                                                                                                                                                             |
+| `route` "A group route carries its index", "A large index parses, …", "An index that is not a whole number is not a group route"                                                                                                                                                                          | Renamed for ids: "… carries its id", "Any well-formed id parses, …", "A value that is not a lower-case UUID is not a group route"; new: "An old link with a number opens the main page"                                                                                                                                                                                                                                                                                                 |
+| `store`: 4 of `initialState` on stored values; 9 of `plannerReducer` (a commit, the settings rule, the template, Clear All asking for a clear, a load error, the `pending` table, no mutation); 3 of C3 ("No local action …", "No remote action … or the local directive", "The initial state is off, …") | The store was rebuilt: no `localStorage` directive (`pending`), no load error, no commit actions. New titles cover the start (4), an edit, a save, a replacement, a load, a resolution, no mutation (7) and C3 (3 renamed: "No edit …", "No status action …", "A save that wrote nothing …"). The settings rule of a group edit (DEF-026) lives at App's call site alone now; a new browser case pins it ("Renaming a group in another currency keeps the default currency", F29)       |
+
+## Confirmation and regression testing
+
+- **DEF-043, confirmation:** the browser test "From the moment her edit is on
+  screen, the indicator does not say Saved" was a `fixme`; it now runs and
+  passes (`remote-save.spec.ts`), and `store.test.ts` covers the rule.
+- **DEF-048, confirmation:** C23 sends `Europe/Warsaw` from a browser set to
+  Warsaw, and the account keeps it.
+- **DEF-057 and DEF-058, confirmation:** their pinned `it.skip` tests run
+  and pass (C9).
+- **Impact analysis.** The server changed one line (`planner: true`); every
+  route it mounts was built and tested in 8.3, 8.4 and 8.6a. The app's store,
+  save loop, gate, dialog, routes, backup and erasure changed; the screens did
+  not. Every browser spec that seeds an account now runs the move at its first
+  `open`, so the whole suite is a regression test of the move as well.
+
+## Fault seeding
+
+Each defect was put into the code by a script (kept outside the repository,
+in the batch's notes folder), the named tests ran, and the file was restored.
+Run on 2026-12-19 at `803d588` (F1 to F27) and at `0d17c5d` (F4 again with
+its pattern after Prettier, F10 again with its new case, F28). Unit faults
+ran their test files; browser faults rebuilt the app and ran their specs.
+29 faults: all caught in the end, F25 by another test; F10 was caught only
+after its case was added. F29 ran by hand at `0d17c5d` with its new case.
+
+| #   | Defect put in on purpose                                                                 | Tests run                               | Result                                                                                                                    |
+| --- | ---------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| F1  | A price taken back from the screen is one minor unit too high                            | C19, C3                                 | caught: 2 fail                                                                                                            |
+| F2  | A kept day loses its lesson (every day becomes a new lesson)                             | C19, C20                                | caught: 2 fail                                                                                                            |
+| F3  | A new day reuses the id of a removed day (a kept id with a new day: DEF-050's condition) | C19, C20                                | caught: 2 fail                                                                                                            |
+| F4  | Groups with one position are not ordered by id                                           | C19                                     | caught: 1 fails (first run: pattern not found after Prettier, run again)                                                  |
+| F5  | A replacement does not count as unsaved                                                  | C3, C21                                 | caught: 2 fail                                                                                                            |
+| F6  | An edit also moves the view (DEF-043 back)                                               | C3, C21                                 | caught: 16 fail                                                                                                           |
+| F7  | No load after an answer that jumps                                                       | C21                                     | caught: 3 fail                                                                                                            |
+| F8  | A refusal (`400`, `413`) is retried on a timer                                           | C21                                     | caught: 2 fail                                                                                                            |
+| F9  | A replacement sends revision 0, not the base                                             | C21                                     | caught: 1 fails                                                                                                           |
+| F10 | Reload does not force the load                                                           | C21                                     | **not caught at first**: no case edited during the load. Case added (`0d17c5d`); run again: caught, 1 fails               |
+| F11 | A load answered after an edit replaces the edit                                          | C21                                     | caught: 1 fails                                                                                                           |
+| F12 | A `409` with no conflicts is a server error (retried), not a refusal                     | C21                                     | caught: 1 fails                                                                                                           |
+| F13 | The fifth reason's sentence is wrong                                                     | C22                                     | caught: 2 fail                                                                                                            |
+| F14 | A group link accepts any text of digits and dashes                                       | route tests                             | caught: 2 fail                                                                                                            |
+| F15 | The guard accepts a space in the string (DEF-057 back)                                   | C9                                      | caught: 4 fail                                                                                                            |
+| F16 | The guard accepts production's id with `-pooler` (DEF-058 back)                          | C9                                      | caught: 1 fails                                                                                                           |
+| F17 | The server check accepts `localhost` that answers as Neon (a tunnel)                     | C9                                      | caught: 1 fails                                                                                                           |
+| F18 | `localhost` runs with `--on-a-branch`                                                    | C9                                      | caught: 2 fail                                                                                                            |
+| F19 | The deployed entry is built with `planner: false`                                        | C16, C8                                 | caught: 5 fail                                                                                                            |
+| F20 | App imports `putDocument`                                                                | C13                                     | caught: 1 fails                                                                                                           |
+| F21 | The indicator ignores "unsaved" (DEF-043 back)                                           | `remote-save.spec.ts`                   | caught: 1 fails (the former `fixme`)                                                                                      |
+| F22 | A failed move (`422`) is shown as any failure                                            | C23, `stored-limit-values.spec.ts`      | caught: 4 fail                                                                                                            |
+| F23 | `open` sends `UTC`, not the browser's zone (DEF-048 back)                                | C23                                     | caught: 1 fails                                                                                                           |
+| F24 | A restore, an import, an undo and Clear All are sent as changes, not `PUT`               | the import, reset, backup and CSV specs | caught: 1 fails (the replacement's conflict case)                                                                         |
+| F25 | As F1, run against C24                                                                   | C24                                     | **not caught**: C24 makes no edit, and only an edit runs that code. F1 shows C19 catches it; F28 is a fault on C24's path |
+| F26 | No load after an answer that jumps, in the browser                                       | C25, `remote-save.spec.ts`              | caught: 2 fail                                                                                                            |
+| F27 | Erasure deletes no rows                                                                  | `account-erasure.spec.ts`               | caught: 4 fail                                                                                                            |
+| F28 | The screen shows every group in `UAH`                                                    | C24                                     | caught: 1 fails                                                                                                           |
+| F29 | A group edit always sends the settings (DEF-026 back)                                    | `group-regressions.spec.ts`             | caught: 1 fails (the case added in this batch)                                                                            |
+
+**A limit of C24, recorded.** Its oracle is the app's own `message.ts`, which
+the old and the new version share. A fault inside `message.ts` changes both
+sides alike, so C24 cannot see it; `app/src/message.test.ts` covers that
+module. C24 sees everything between the stored document and the message:
+the move, the store, the screen adapter and the dialog.
+
+## Results
+
+- **Local checks at `803d588`:** `format:check`, `lint`, `typecheck`,
+  `typecheck:app`, `typecheck:api` and `check:pii` exit 0; `test:unit` 55
+  files, 1677 passed and 10 skipped; `test:e2e` 295 passed and 4 skipped (at
+  `c2eb144`: 291 passed and 5 skipped).
+- **Pictures:** no screenshot baseline changed; the visual specs pass with
+  the baselines of `main`. The new screens (a failed move, a closed planner,
+  the conflict dialog's new text) have no screenshot test, so there is no new
+  picture for the owner to approve.
+- **The built app** calls `/api/planner/open`, `/api/planner/changes` and
+  `PUT`/`DELETE /api/planner`; no file of it saves to `/api/documents` (C13).
+- **Found and fixed in this batch:** two devices that add a group at the
+  same time give both the same position, and the order of the two then
+  followed the server's answer. The screen now orders by position, then by id
+  (`cc33179`, `04b5c50`). Not a DEF row: found and fixed before any release.
+
+## Reviews
+
+REVIEWS-BELOW
+
+## Release-day list
+
+In this order, on the day 8.6b merges. Every Neon write needs the owner's yes
+in the chat, asked for that write.
+
+1. **#101 is set** by the owner (CI is a required check). Read it with
+   `gh api repos/denysLystopadskyy/lesson-planner/branches/main/protection`.
+   Read on 2026-12-19: not set.
+2. **Two read-only checks on production** (Neon `run_sql`):
+   - the limit count, `db/runbooks/count-limit-breaks.sql`: all six rows
+     must be 0 (a value over a limit makes her move fail);
+   - **no account counts as moved:**
+     `select count(*) from planners where moved_at is not null` must be 0
+     (read on 2026-12-19: 0 rows in `planners`). A `moved_at` set before the
+     switch would shut her out of the live app.
+3. **A Neon branch of production** (owner's yes), then on it, in this order:
+   - **the rehearsal.** Read production's endpoint id first (Neon
+     `list_branch_computes`, a read). The owner runs, in a terminal where
+     `env | grep ^PG` shows nothing: `read -rs REHEARSAL_DATABASE_URL` (paste
+     the branch's connection string alone, then Enter),
+     `export REHEARSAL_DATABASE_URL`, then
+     `REHEARSAL_PRODUCTION_ENDPOINT=ep-… REHEARSAL_BRANCH_ENDPOINT=ep-… npx tsx scripts/rehearse-move.mts --on-a-branch`,
+     with the endpoint ids of production and of the branch, written without
+     `-pooler`. The guard refuses a space, `-pooler`, and a server that does
+     not answer as Neon. Run it once per branch. Every line must say "equal".
+     The rehearsal itself runs `return-to-documents.sql` and
+     `reopen-after-return.sql` on each account (8.6a), compared by hash.
+   - **both return runbooks once more, by hand, in the Neon SQL editor of the
+     branch** (condition 2): `db/runbooks/return-to-documents.sql` for one
+     account that the rehearsal moved again, then `reopen-after-return.sql`;
+     read back `moved_at` and `locked` after each. This shows that the files
+     run in the editor the way-back step 10 uses.
+   - Then delete the branch (owner's yes).
+4. **One Neon snapshot of production** (owner's yes; the Free plan allows one
+   manual snapshot).
+5. **The teacher's backup file:** the owner saves it from the Backup menu. It
+   never enters the repository. Ask her not to edit her planner until step 9,
+   so that the comparison with the file is fair.
+6. **The owner's go, and the merge** of 8.6b, on green CI. Nobody merges
+   without the owner's explicit go.
+7. **The deployment:** `/api/health` reports the merge commit.
+8. **The first `open`:** the owner (or the teacher) opens the app once,
+   signed in. Neon read: `select count(*) from planners where moved_at is not null`
+   (1 for her account). If the app shows "could not be opened in the new
+   version", go to step 10.
+9. **A person compares** on production the number of groups and lessons and
+   two payment messages with the backup file. Nothing of them is written into
+   the repository, an issue or a pull request.
+10. **If anything is wrong: the way back.** `db/runbooks/return-to-documents.sql`
+    for each moved account (`select user_id from planners where moved_at is not null`;
+    a Neon write, owner's yes), then `git revert` of 8.6b, merged and
+    deployed (not Vercel's Instant Rollback). The old version works on the
+    old document at once. **Once the revert is live, read the list again:**
+    it must be empty; an account that opened the app in between has moved
+    since, so run the return for it too. **Then she reloads every open tab:**
+    a tab of the new version retries its saves against the locked planner
+    (`503`) until it is reloaded. Later, after a repaired release is
+    deployed, `db/runbooks/reopen-after-return.sql` opens each planner again.
+11. **Batch 8.7 merges only after step 9 passed.** After 8.7 there is no way
+    back: the return runbook refuses lessons with a time and groups with
+    participants.
+12. **After the merge:** delete the Neon preview branch of this pull request
+    (owner's yes), and close the records of this batch.
+
+## Merge order and dependencies
+
+Depends on 8.6a (merged), 8.5 and 7.6 (merged), and #101 (owner, not set).
+Deployable: **only on release day, after steps 1 to 5.** This merge switches
+her data: the first signed-in `open` moves it. No migration: the tables are on
+production since batch 8.3. No Vercel write. This pull request builds a
+preview, so Vercel's Neon integration makes one branch with a copy of
+production (DEF-035); **opening that preview signed in moves the copy's
+account on the branch, not on production.**
+
+The pull request description ends with `Closes #124`.

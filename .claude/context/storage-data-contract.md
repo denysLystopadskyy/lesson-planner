@@ -152,11 +152,39 @@ through the app's loaders.
   Batch 6.3's upload must normalise such values or report them in the move
   dialog. It must never send them and fail halfway (review focus item 4).
 
+## Built in batch 8.6b (2026-12-19) — the switch: the planner is stored in the tables
+
+Batch [8.6b](../../docs/plan/p8-06b-the-switch.md). **From the merge of 8.6b
+on, this section replaces "one row per key" and "no group ids" above for the
+planner.**
+
+- **Her planner is stored in the tables** (`planners`, `groups`,
+  `group_months`, `lessons`), item by item, each with its own version. The
+  first signed-in `POST /api/planner/open` of an account moves its `data`
+  document into them (batch 8.3) and sets `moved_at`; from then on the old
+  documents routes answer `410` for that account (batch 8.6a). The `data`,
+  `settings` and `template` documents stay in `documents`, unchanged, as the
+  design asks; deleting them later needs the owner's yes. Since the switch
+  the settings and the template are saved by the planner routes into the
+  same `documents` rows (`saveDocumentIn`).
+- **Every group has a stable id**, a lower-case UUID, and a group link is
+  `#/group/<id>`. An old link with a number opens the main page.
+- **A group with no currency of its own** takes the default currency of the
+  settings at the move (DEF-003); after that, changing the default no longer
+  changes it (the owner: "Accepted", 2026-12-19).
+- **A stored value that breaks a limit** (batch 8.2) makes the move fail:
+  `open` answers `422`, nothing is changed, and the app shows "Your planner
+  could not be opened in the new version. Nothing was changed." with **Try
+  again** and **Download a backup** (a version 1 file of the old documents).
+- **Backup files are version 2** (the items, with ids, statuses and the time
+  zone); the app still reads version 1, converted as the move converts.
+- **The browser keeps no planner key**, as since batch 6.2.
+
 ## Built in batch 8.6a (2026-12-19) — the old documents close for a moved account
 
 Batch [8.6a](../../docs/plan/p8-06a-server-ready-for-the-move.md). Production
-mounts no planner route until batch 8.6b, so no account has moved and **this
-section changes nothing above it yet.**
+mounted no planner route until batch 8.6b; since 8.6b the first `open` moves
+an account, and this section holds for it.
 
 - **A moved account has no old document to read or write.** Once
   `planners.moved_at` is set, `GET`, `PUT` and `DELETE` on `/api/documents`
