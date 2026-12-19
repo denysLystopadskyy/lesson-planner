@@ -526,7 +526,8 @@ describe("C2 the branch of the run is always deleted — state transition testin
   it("on a signal a 423 is tried again at once: GitHub kills the step about 10 s after the signal", async () => {
     const result = await run({ signal: true, neon: { locked: 1 } });
     expect(result.branchesDuringStop).toEqual([]);
-    expect(result.sleeps.filter((ms) => ms >= 1000)).toEqual([]);
+    // 1000 ms is the poll of the branch's creation; 5000 ms the wait after a 423.
+    expect(result.sleeps).not.toContain(5000);
   });
 
   it("a cancel or a time-out (SIGINT, SIGTERM) during the rehearsal deletes the branch at once", async () => {

@@ -37,7 +37,7 @@
  * a psql error prints its SQLSTATE only.
  */
 import { spawn } from "node:child_process";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, mkdirSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -838,11 +838,18 @@ export async function rehearse(deps) {
   }
 
   let deleted = false;
-  const remove = async () => {
+  /** @param {boolean} fast  on a signal: GitHub kills the step about 10 s later */
+  const remove = async (fast) => {
     if (deleted) return;
     deleted = true;
     try {
-      say(await deleteBranch(api, branchId, deps.sleep));
+      say(
+        await deleteBranch(
+          api,
+          branchId,
+          fast ? () => Promise.resolve() : deps.sleep,
+        ),
+      );
     } catch (error) {
       say(stopText(error));
       throw error;
@@ -850,7 +857,7 @@ export async function rehearse(deps) {
   };
   deps.onStop(async () => {
     say("Stopped by a signal: deleting the branch of this run.");
-    await remove().catch(() => undefined);
+    await remove(true).catch(() => undefined);
   });
 
   let passed = false;
@@ -958,7 +965,7 @@ export async function rehearse(deps) {
     passed = false;
   } finally {
     try {
-      await remove();
+      await remove(false);
     } catch {
       passed = false;
     }
@@ -1072,19 +1079,20 @@ export const psqlArgs = (uri) => [
 /**
  * The arguments of one `docker run` for code of the chosen branch: removed
  * when it ends, a non-root user, no capabilities, no new privileges, HOME in
- * the container's /tmp, at most one mount (the checkout, at /work), values
- * passed by name only (`-e NAME`: Docker reads them from its own environment,
- * so no value is on a command line), then the image and the command.
+ * the container's /tmp, only the mounts given (at /src or /work; the work
+ * directory is /work), values passed by name only (`-e NAME`: Docker reads
+ * them from its own environment, so no value is on a command line), then the
+ * image and the command.
  *
- * @param {{ name: string, image: string, mount: string | null, readOnly: boolean,
+ * @param {{ name: string, image: string,
+ *   mounts: { host: string, path: string, readOnly: boolean }[],
  *   user: string, envNames: string[], command: string[] }} options
  * @returns {string[]}
  */
 export function containerArgs({
   name,
   image,
-  mount,
-  readOnly,
+  mounts,
   user,
   envNames,
   command,
@@ -1095,8 +1103,13 @@ export function containerArgs({
   if (!/^[0-9]{1,10}:[0-9]{1,10}$/.test(user) || user.startsWith("0:")) {
     throw new Stop("Refused: the container's user must be a non-root uid:gid");
   }
-  if (mount !== null && (!isAbsolute(mount) || /[:,\s]/.test(mount))) {
-    throw new Stop("Refused: the mount must be one absolute path");
+  for (const mount of mounts) {
+    if (!isAbsolute(mount.host) || /[:,\s]/.test(mount.host)) {
+      throw new Stop("Refused: a mount must be one absolute path");
+    }
+    if (mount.path !== "/src" && mount.path !== "/work") {
+      throw new Stop("Refused: a mount goes to /src or /work only");
+    }
   }
   if (!envNames.every((envName) => /^[A-Z][A-Z0-9_]{0,63}$/.test(envName))) {
     throw new Stop("Refused: an environment value is passed by name only");
@@ -1115,9 +1128,11 @@ export function containerArgs({
     "no-new-privileges",
     "-e",
     "HOME=/tmp",
-    ...(mount === null
-      ? []
-      : ["-v", `${mount}:/work${readOnly ? ":ro" : ""}`, "-w", "/work"]),
+    ...mounts.flatMap((mount) => [
+      "-v",
+      `${mount.host}:${mount.path}${mount.readOnly ? ":ro" : ""}`,
+    ]),
+    ...(mounts.some((mount) => mount.path === "/work") ? ["-w", "/work"] : []),
     ...envNames.flatMap((envName) => ["-e", envName]),
     image,
     ...command,
@@ -1142,15 +1157,20 @@ const REHEARSAL_NAMES = [
  * `containerArgs`, and Docker itself gets PATH, HOME and the values it passes
  * on by name, never the helper's environment.
  *
- * @param {{ env: Record<string, string | undefined>, dir: string, runId: string,
- *   runAttempt: string, user: string, run: Run }} options
+ * No container ever writes the checkout (`dir`): `actions/checkout` runs git
+ * in it at the end of the job, on this runner. `install` first copies it,
+ * read-only, into `work`, and `npm ci` and the rehearsal run there. The
+ * runbooks are read from the checkout itself, read-only: the named commit's.
+ *
+ * @param {{ env: Record<string, string | undefined>, dir: string, work: string,
+ *   runId: string, runAttempt: string, user: string, run: Run }} options
  * @returns {{ install: () => Promise<ProcessResult>,
  *   runRehearsal: (env: Record<string, string>) => Promise<ProcessResult>,
  *   psql: (uri: string, sql: string) => Promise<ProcessResult>,
  *   readRunbook: (name: string) => Promise<string>,
  *   removeContainers: () => Promise<void> }}
  */
-export function systemDeps({ env, dir, runId, runAttempt, user, run }) {
+export function systemDeps({ env, dir, work, runId, runAttempt, user, run }) {
   const base = `rehearsal-${branchName(runId, runAttempt).slice("rehearsal/run-".length)}`;
   const plain = basicEnv(env);
   /** @type {string[]} */
@@ -1164,7 +1184,8 @@ export function systemDeps({ env, dir, runId, runAttempt, user, run }) {
     return name;
   };
   /**
-   * @param {{ kind: string, image: string, mount: string | null, readOnly: boolean,
+   * @param {{ kind: string, image: string,
+   *   mounts: { host: string, path: string, readOnly: boolean }[],
    *   envNames: string[], command: string[] }} spec
    * @param {Record<string, string>} values
    * @param {string} [input]
@@ -1175,8 +1196,7 @@ export function systemDeps({ env, dir, runId, runAttempt, user, run }) {
       containerArgs({
         name: nameFor(spec.kind),
         image: spec.image,
-        mount: spec.mount,
-        readOnly: spec.readOnly,
+        mounts: spec.mounts,
         user,
         envNames: spec.envNames,
         command: spec.command,
@@ -1188,18 +1208,32 @@ export function systemDeps({ env, dir, runId, runAttempt, user, run }) {
     );
 
   return {
-    install: () =>
-      docker(
+    install: async () => {
+      const copied = await docker(
+        {
+          kind: "copy",
+          image: IMAGES.postgres,
+          mounts: [
+            { host: dir, path: "/src", readOnly: true },
+            { host: work, path: "/work", readOnly: false },
+          ],
+          envNames: [],
+          command: ["cp", "-a", "/src/.", "/work/"],
+        },
+        {},
+      );
+      if (copied.code !== 0) return copied;
+      return docker(
         {
           kind: "install",
           image: IMAGES.node,
-          mount: dir,
-          readOnly: false,
+          mounts: [{ host: work, path: "/work", readOnly: false }],
           envNames: [],
           command: ["npm", "ci", "--no-audit", "--no-fund"],
         },
         {},
-      ),
+      );
+    },
     runRehearsal: (given) => {
       /** @type {Record<string, string>} */
       const values = {};
@@ -1208,8 +1242,7 @@ export function systemDeps({ env, dir, runId, runAttempt, user, run }) {
         {
           kind: "rehearsal",
           image: IMAGES.node,
-          mount: dir,
-          readOnly: false,
+          mounts: [{ host: work, path: "/work", readOnly: false }],
           envNames: REHEARSAL_NAMES,
           command: [
             "node_modules/.bin/tsx",
@@ -1226,8 +1259,7 @@ export function systemDeps({ env, dir, runId, runAttempt, user, run }) {
         {
           kind: "psql",
           image: IMAGES.postgres,
-          mount: null,
-          readOnly: true,
+          mounts: [],
           envNames: ["PGPASSWORD"],
           command: ["psql", ...psqlArgs(bare)],
         },
@@ -1243,8 +1275,7 @@ export function systemDeps({ env, dir, runId, runAttempt, user, run }) {
         {
           kind: "runbook",
           image: IMAGES.postgres,
-          mount: dir,
-          readOnly: true,
+          mounts: [{ host: dir, path: "/work", readOnly: true }],
           envNames: [],
           command: ["cat", `/work/db/runbooks/${name}`],
         },
@@ -1298,6 +1329,8 @@ async function main() {
     );
   };
   const dir = env("REHEARSAL_DIR");
+  // The copy of the checkout that npm ci and the rehearsal may write.
+  const work = `${env("RUNNER_TEMP") || "/tmp"}/rehearsal-work`;
   const user = `${String(process.getuid?.() ?? 1001)}:${String(process.getgid?.() ?? 1001)}`;
 
   if (command === "check-inputs") {
@@ -1327,6 +1360,7 @@ async function main() {
   const system = systemDeps({
     env: process.env,
     dir: dir === "" ? "/nonexistent" : dir,
+    work,
     runId: env("GITHUB_RUN_ID"),
     runAttempt: env("GITHUB_RUN_ATTEMPT"),
     user,
@@ -1334,14 +1368,17 @@ async function main() {
   });
 
   if (command === "install") {
-    // No key, no value of the run: this container gets nothing to leak.
+    // No key, no value of the run: these containers get nothing to leak.
+    // Their output is not printed: it is text the chosen code controls.
+    mkdirSync(work, { recursive: true });
     const result = await system.install();
-    print(`npm ci in a container exited with code ${String(result.code)}.`);
+    print(
+      `The copy of the checkout and npm ci, in containers, exited with code ${String(result.code)}.`,
+    );
     if (result.code !== 0) {
-      print("Its last lines (no key or value of the run was in reach):");
-      for (const line of result.stderr.trim().split("\n").slice(-20)) {
-        print(`  ${line}`);
-      }
+      print(
+        "Their output is not shown here; run npm ci on the branch locally.",
+      );
     }
     process.exit(result.code === 0 ? 0 : 1);
   }

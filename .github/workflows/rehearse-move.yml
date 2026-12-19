@@ -110,7 +110,10 @@ jobs:
           REHEARSAL_DIR: ${{ github.workspace }}/chosen
         run: node trusted/scripts/rehearsal-workflow.mjs check-commit
 
-      # In a container, with no key and no value of the run in reach.
+      # In containers, with no key and no value of the run in reach: a
+      # read-only copy of the checkout into $RUNNER_TEMP, then npm ci there.
+      # No container ever writes chosen/: actions/checkout runs git in it at
+      # the end of the job, on this runner.
       - name: Install the chosen branch's packages, in a container
         env:
           REHEARSAL_DIR: ${{ github.workspace }}/chosen
@@ -124,7 +127,9 @@ jobs:
           REF: ${{ inputs.ref }}
           SHA: ${{ inputs.sha }}
           REHEARSAL_DIR: ${{ github.workspace }}/chosen
-        run: node trusted/scripts/rehearsal-workflow.mjs rehearse
+        # exec: GitHub signals a run step's bash on a cancel or a time-out;
+        # with exec, node is that process and deletes the branch.
+        run: exec node trusted/scripts/rehearsal-workflow.mjs rehearse
 
       # The helper deletes the branch in a `finally` block and on SIGINT or
       # SIGTERM. This step does it again, by the branch's name, for a step that
