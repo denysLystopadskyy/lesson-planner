@@ -1,6 +1,7 @@
 import type { Conflict } from "../../shared/planner/changes.ts";
 import type { GroupItem, LessonItem } from "../../shared/planner/types";
 import type { PlannerItems } from "./planner-sync";
+import type { SyncProblem } from "./store";
 
 /**
  * The sentences of the conflict dialog (batch 8.6b): one for each conflict
@@ -93,3 +94,17 @@ export const conflictLine = (
 
 const capital = (text: string): string =>
   text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Why Reload did not show the saved planner, in her words. */
+export const reloadProblemText = (problem: SyncProblem): string => {
+  switch (problem.kind) {
+    case "sign-in":
+      return "The saved planner could not be loaded: your session has ended. Sign in again in a new tab, then press Reload again.";
+    case "closed":
+      return "The saved planner could not be loaded: your planner is closed for a few minutes. Press Reload again later.";
+    case "refused":
+      return `The saved planner could not be loaded: ${problem.message}`;
+    case "network":
+      return "The saved planner could not be loaded. Check the connection, then press Reload again.";
+  }
+};

@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { conflictLine } from "./conflict-lines";
+import { conflictLine, reloadProblemText } from "./conflict-lines";
 import { Dialog } from "./Dialog";
 import type { PlannerItems } from "./planner-sync";
-import type { SyncConflict } from "./store";
+import type { SyncConflict, SyncProblem } from "./store";
 
 /**
  * The planner changed on another device — plan batch 6.2, and since batch
@@ -33,8 +33,8 @@ type Props = {
   items: PlannerItems;
   onKeep: () => void;
   onUseSaved: () => void;
-  /** True when the saved planner was loaded; false when the load failed. */
-  onReload: () => Promise<boolean>;
+  /** `null` when the saved planner was loaded; else why the load failed. */
+  onReload: () => Promise<SyncProblem | null>;
 };
 
 export const ConflictDialog = ({
@@ -44,12 +44,10 @@ export const ConflictDialog = ({
   onUseSaved,
   onReload,
 }: Props) => {
-  const [reloadFailed, setReloadFailed] = useState(false);
+  const [reloadProblem, setReloadProblem] = useState<SyncProblem | null>(null);
   const reload = () => {
-    setReloadFailed(false);
-    void onReload().then((loaded) => {
-      setReloadFailed(!loaded);
-    });
+    setReloadProblem(null);
+    void onReload().then(setReloadProblem);
   };
   return (
     <Dialog
@@ -71,11 +69,8 @@ export const ConflictDialog = ({
                 Reload
               </button>
             </div>
-            {reloadFailed && (
-              <p role="status">
-                The saved planner could not be loaded. Check the connection,
-                then press Reload again.
-              </p>
+            {reloadProblem !== null && (
+              <p role="status">{reloadProblemText(reloadProblem)}</p>
             )}
           </>
         ) : (

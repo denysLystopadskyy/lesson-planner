@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { AccountView } from "./AccountView";
 import { ConflictDialog } from "./ConflictDialog";
 import { EraseAccountDialog } from "./EraseAccountDialog";
@@ -172,7 +172,11 @@ export const App = () => {
   // the versions it was opened on, and a change made on another device
   // meanwhile comes back as a conflict, never as a silent overwrite.
   const editing = dialogOpen || route.view === "template";
-  useEffect(() => {
+  // A layout effect runs before any answer of the network can: a passive
+  // one left a few milliseconds in which a load could still reach the
+  // screen under the editor that had just opened (scoped review 2,
+  // finding 2).
+  useLayoutEffect(() => {
     remote?.setEditing(editing);
   }, [remote, editing]);
   // A link to a group that is not there (deleted on another device, say)

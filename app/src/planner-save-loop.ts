@@ -108,10 +108,10 @@ export type PlannerControls = {
   /** Her answer to a conflict of items: show what the server holds. */
   useSaved: () => void;
   /**
-   * After a replacement met a newer revision: show the saved planner. True
-   * when the load succeeded; false when it failed, and the dialog stays.
+   * After a replacement met a newer revision: show the saved planner. `null`
+   * when the load succeeded; else why it failed, and the dialog stays.
    */
-  reload: () => Promise<boolean>;
+  reload: () => Promise<SyncProblem | null>;
   /**
    * An editor (a group dialog, the template editor) holds a copy of what it
    * edits. While it is open no load runs (final review of 8.6b, finding 1):
@@ -162,7 +162,7 @@ export const createPlannerSync = ({
   /** A load dispatched and not yet drawn, or ignored, by the reducer. */
   let pending: PendingLoad | null = null;
   /** Reload is out: a second click waits for the same answer. */
-  let reloading: Promise<boolean> | null = null;
+  let reloading: Promise<SyncProblem | null> | null = null;
 
   const stillRunning = () => running;
   const unsentEdits = () => hasUnsaved(state.items, view);
@@ -479,15 +479,19 @@ export const createPlannerSync = ({
         // The dialog stays until the load succeeds (finding 6): a failed
         // load leaves it, so she can try again, and nothing is sent. The
         // answer tells the dialog which (scoped review 1, finding 4).
-        if (conflict?.kind !== "replaced") return Promise.resolve(false);
+        if (conflict?.kind !== "replaced") {
+          return Promise.resolve({ kind: "network" });
+        }
         if (reloading !== null) return reloading;
         inFlight = true;
         reloading = load(true)
           .then(() => {
             conflict = null;
-            return true;
+            return null;
           })
-          .catch(() => false)
+          // Its reason, so the dialog does not send her to the connection
+          // when the session has ended (scoped review 2, finding 4).
+          .catch((error: unknown) => problemOf(error))
           .finally(() => {
             reloading = null;
             inFlight = false;

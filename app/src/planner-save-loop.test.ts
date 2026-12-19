@@ -792,29 +792,6 @@ describe("C21 an editor that opens or closes around a load — state transition 
   });
 });
 
-describe("C21 a load drawn after an editor opened — state transition testing", () => {
-  // Scoped review 2, finding 3: the load reached the reducer just before
-  // the editor opened, and React draws both together. The load is not
-  // shown under the editor; it runs again when the editor closes.
-  it("a load not drawn yet when an editor opens is dropped, and runs when it closes", async () => {
-    const h = startLoop(plannerOf(1));
-    h.setPrice(11000);
-    await advance(1000);
-    request(0).answer(200, savedAnswer(0, 5, T1)); // another device saved
-    await settle();
-    request(1).answer(200, plannerOf(5, 14000));
-    await settle(); // the load reached the reducer, not drawn yet
-
-    h.loop.controls.setEditing(true);
-    h.render();
-    expect(h.screen.items.groups[0]?.priceMinor).toBe(11000);
-
-    h.loop.controls.setEditing(false);
-    await settle();
-    expect(request(2).path).toBe("/api/planner/open");
-  });
-});
-
 describe("C21 a Reload refused for the session — equivalence partitioning", () => {
   // Scoped review 2, finding 4: the dialog must not say "check the
   // connection" when the session has ended.

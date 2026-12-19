@@ -32,9 +32,12 @@ export const failedMoveBackup = (
 ): FailedMoveBackup => {
   const { groups, settings, template } = loadedFromServer(documents);
   // The loader turns a template that is not text into the default one,
-  // with no repair to say so (scoped review 1, finding 3).
+  // with no repair to say so (scoped review 1, finding 3). Read with `?.`:
+  // this screen must not fail when an answer leaves the template out
+  // (scoped review 2, finding 1).
+  const templateBody = documents.template?.body;
   const templateKept =
-    documents.template === null || typeof documents.template.body === "string";
+    templateBody === undefined || typeof templateBody === "string";
   if (
     templateKept &&
     groups.ok &&
