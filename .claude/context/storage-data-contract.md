@@ -145,6 +145,29 @@ through the app's loaders.
   Batch 6.3's upload must normalise such values or report them in the move
   dialog. It must never send them and fail halfway (review focus item 4).
 
+## Built in batch 8.5 (2026-12-19) — backup version 2 and the save body, not switched on
+
+Batch [8.5](../../docs/plan/p8-05-browser-side-of-saving.md). Only tests use
+these until batch 8.6, so **this section changes nothing above it**: the app
+still writes backup files of version 1 (`app/src/backup.ts`, unchanged) and
+saves the `data` document.
+
+- **Backup version 2** (`app/src/planner-backup.ts`) keeps the envelope of
+  version 1 (`format`, `schemaVersion`, `exportedAt`, `source`, `counts`,
+  `fingerprint`, `data`). `data` holds `timeZone`, `groups`, `lessons`,
+  `settings` and `template`, in the shapes of `shared/planner/types.ts`.
+  `counts` are groups, lessons, month prices and template characters. A file
+  is checked with the server's `parseReplace`, so a file the server would
+  refuse is refused before anything changes. A file of version 3 or higher is
+  refused as newer.
+- **Version 1 is still read**, through `parseBackup`, then converted as the
+  move does: `withCurrencies` with the file's default currency (DEF-003),
+  `refusalsOf`, and `fromDocument` with the account's time zone. Every date
+  becomes a planned lesson with no time.
+- **A group deletion in a save names its known lessons**
+  (`lessons: [{ id, base }]`), see [backend.md](backend.md), "Built in batch
+  8.5".
+
 ## Built in batch 8.4 (2026-12-18) — routes that save the tables, switched off
 
 `POST /api/planner/changes`, `PUT /api/planner` and `DELETE /api/planner`

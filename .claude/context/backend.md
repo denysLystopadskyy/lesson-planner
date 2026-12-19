@@ -85,6 +85,35 @@ research and the options that were rejected are on the batch page.
   until a Vitest project for `shared/` exists (none collects
   `shared/**/*.test.ts` yet).
 
+## Built in batch 8.5 (2026-12-19) — the fifth conflict, and the browser's client
+
+Batch [8.5](../../docs/plan/p8-05-browser-side-of-saving.md). The routes stay
+off in production: `server/app.ts` and C16 of `api/deployed-entry.test.ts` do
+not change.
+
+- **A group deletion lists the lessons it knows** (the owner's decision of
+  2026-12-19, "Make it a conflict"). The change is
+  `{ kind: "group", id, base, deleted: true, lessons: [{ id, base }] }`;
+  `lessons` is required on a group deletion and refused on every other
+  change. A stored lesson of the group that is not in the list, or is there
+  with another version, makes the deletion a `409` conflict
+  `lessons-changed`, which carries the group as stored and every stored
+  lesson of the group. A lesson another device changed counts like an added
+  one; a listed lesson that is already gone is not a conflict. The rule is
+  row 4 of the decision table, after "already saved" and "deleted" and before
+  "newer", so one conflict carries a renamed group and its new lesson.
+- **No new query and no migration.** `readStored` already read every lesson
+  of a group the request names; the pinned count of 48 in
+  `api/documents-scope.test.ts` stays.
+- **The browser's client is `app/src/planner-api.ts`**, with the same
+  `ApiError` as the documents API. It sends the canonical time zone name
+  (DEF-048, the browser's half), checked with the server's `isTimeZone`,
+  because `Intl` also accepts an offset such as `+01:00`. Its tests run it
+  against the Hono app on PGlite (`api/planner-sync.test.ts`).
+- **The app's TypeScript project accepts `.ts` import names**
+  (`allowImportingTsExtensions` in `app/tsconfig.json`), as foreseen in the
+  7.4 decision above: the browser modules import `shared/planner/changes.ts`.
+
 ## Built in batch 8.4 (2026-12-18) — the saving routes, switched off
 
 Batch [8.4](../../docs/plan/p8-04-saving-routes.md). Mounted only by
