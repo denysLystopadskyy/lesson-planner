@@ -81,7 +81,7 @@ and no log holds `flaky` or `retry #`):
 - **CI on `main` for `33e4988`** (run `50481177226`): passed.
 - **Production**, asked before and after the merge: fifteen requests gave the
   same answers.
-- **Neon:** the preview branches of #156 (`br-silent-credit-b143w8v4`) and #157 (`br-young-darkness-b1fba9ic`): both still existed when batch 8.6a read the branch list on 2026-12-19 (`list_branches`, about 13:40 UTC). Deleting them is a Neon write and needs the owner's yes.
+- **Neon:** the preview branches of #156 (`br-silent-credit-b143w8v4`) and #157 (`br-young-darkness-b1fba9ic`): both still existed on 2026-12-19 (the planning session listed the branches at about 11:40 UTC, and batch 8.6a again at about 13:40 UTC). The owner was asked about deleting them that day and had not answered. They are not deleted.
 
 ## Still open
 

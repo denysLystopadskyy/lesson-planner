@@ -88,7 +88,7 @@ this batch does not fix. It is not a characterization test.
 - **Production**, asked before and after the merge: fifteen requests gave the
   same answers. `/api/health` reported `d89a6c2` five times in a row, with the
   database working.
-- **Neon:** the preview branches of #156 (`br-silent-credit-b143w8v4`) and #157 (`br-young-darkness-b1fba9ic`): both still existed when batch 8.6a read the branch list on 2026-12-19 (`list_branches`, about 13:40 UTC). Deleting them is a Neon write and needs the owner's yes.
+- **Neon:** the preview branches of #156 (`br-silent-credit-b143w8v4`) and #157 (`br-young-darkness-b1fba9ic`): both still existed on 2026-12-19 (the planning session listed the branches at about 11:40 UTC, and batch 8.6a again at about 13:40 UTC). The owner was asked about deleting them that day and had not answered. They are not deleted.
 
 ## Still open
 
