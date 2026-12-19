@@ -1,0 +1,374 @@
+import fc from "fast-check";
+import { describe, expect, it } from "vitest";
+
+import {
+  DEFAULT_TEMPLATE,
+  generateMonthlyPaymentMessage,
+} from "../app/src/message.ts";
+import {
+  screenGroupsOf,
+  withScreenGroups,
+  type ScreenGroup,
+} from "../app/src/planner-screen.ts";
+import type { PlannerItems } from "../app/src/planner-sync.ts";
+import {
+  cascadeDefaultPrice,
+  commitSelection,
+  toggleWeekday,
+} from "../app/src/schedule.ts";
+import {
+  documentDifference,
+  fromDocument,
+  toDocument,
+  withCurrencies,
+} from "../shared/planner/convert.ts";
+import type { Group, LessonItem } from "../shared/planner/types.ts";
+
+import { normal, plannerArb } from "./planner-arbitraries.ts";
+
+/**
+ * The screen of the switched-on app (batch 8.6b, test conditions C19 and
+ * C20). The store holds the planner's items, with ids; the screens keep the
+ * old group shape (`Group`), each with its group's id. `screenGroupsOf` shows
+ * the items as groups; `withScreenGroups` takes an edited list back into the
+ * items, keeping every id it can.
+ *
+ * C19, differential testing with today's code as the test oracle: the edit
+ * functions of the app (`commitSelection`, `toggleWeekday`,
+ * `cascadeDefaultPrice`, a rename, an added and a deleted group) run on the
+ * screen; the items made from the result must show exactly the document the
+ * edit made, and every payment message must be the same.
+ *
+ * C20, the conditions DEF-050 to DEF-055 rest on (8.5's independent review):
+ * no edit of this batch writes `movedTo` or gives a kept lesson another day.
+ * A date that is removed is a lesson that is deleted; a date that is added
+ * is a new lesson with a new id.
+ */
+
+const ZONE = "Europe/Warsaw";
+
+/** Ids that the tests can read: 1, 2, 3 … as lower-case UUIDs. */
+const counter = (start = 0) => {
+  let id = start;
+  return () => {
+    id += 1;
+    return `00000000-0000-4000-8000-${String(id).padStart(12, "0")}`;
+  };
+};
+
+/** The planner right after the move of `data`. */
+const movedItems = (data: Group[]): PlannerItems => {
+  const { groups, lessons } = fromDocument(
+    withCurrencies(data, "UAH"),
+    ZONE,
+    counter(),
+  );
+  return {
+    timeZone: ZONE,
+    groups,
+    lessons,
+    settings: { defaultCurrency: "UAH" },
+    template: null,
+  };
+};
+
+/** The screen without its ids: what today's code works on. */
+const withoutIds = (screen: readonly ScreenGroup[]): Group[] =>
+  screen.map(({ id: _id, ...group }) => group);
+
+/** Every month a group can be asked about: its month rows and its dates. */
+const monthsOf = (group: Group): string[] =>
+  [
+    ...new Set([
+      ...Object.keys(group.monthlyOverrides ?? {}),
+      ...group.dates.map((date) => date.slice(0, 7)),
+    ]),
+  ].sort();
+
+const messagesOf = (data: readonly Group[]): string[] =>
+  data.flatMap((group) =>
+    monthsOf(group).map((month) =>
+      generateMonthlyPaymentMessage(
+        DEFAULT_TEMPLATE,
+        group.monthlyOverrides ?? {},
+        month,
+        group.currency ?? "UAH",
+      ),
+    ),
+  );
+
+/** One edit as today's app makes it, on a list of groups (ids kept by `...`). */
+type Edit = <T extends Group>(groups: T[], newGroup: () => T) => T[];
+
+const two = (n: number) => String(n).padStart(2, "0");
+
+const editArb: fc.Arbitrary<{ title: string; edit: Edit }> = fc.oneof(
+  fc
+    .record({ at: fc.nat(), name: fc.string({ minLength: 1 }) })
+    .map(({ at, name }) => ({
+      title: "rename",
+      edit: (groups) =>
+        groups.map((group, index) =>
+          index === at % Math.max(groups.length, 1)
+            ? { ...group, name }
+            : group,
+        ),
+    })),
+  fc
+    .record({
+      at: fc.nat(),
+      price: fc.integer({ min: 0, max: 100_000 }).map((minor) => minor / 100),
+      month: fc
+        .integer({ min: 2020, max: 2031 })
+        .chain((year) =>
+          fc
+            .integer({ min: 1, max: 12 })
+            .map((m) => `${String(year)}-${two(m)}`),
+        ),
+    })
+    .map(({ at, price, month }) => ({
+      title: "price with the cascade",
+      edit: (groups) =>
+        groups.map((group, index) =>
+          index === at % Math.max(groups.length, 1)
+            ? {
+                ...group,
+                price,
+                monthlyOverrides: cascadeDefaultPrice(
+                  group.monthlyOverrides ?? {},
+                  group.price,
+                  price,
+                  month,
+                ),
+              }
+            : group,
+        ),
+    })),
+  fc
+    .record({
+      at: fc.nat(),
+      keep: fc.array(fc.boolean(), { minLength: 30, maxLength: 30 }),
+      added: fc.uniqueArray(
+        fc
+          .record({
+            year: fc.integer({ min: 2024, max: 2027 }),
+            month: fc.integer({ min: 1, max: 12 }),
+            day: fc.integer({ min: 1, max: 28 }),
+          })
+          .map(
+            ({ year, month, day }) =>
+              `${String(year)}-${two(month)}-${two(day)}`,
+          ),
+        { maxLength: 6 },
+      ),
+      repriced: fc.option(
+        fc.integer({ min: 0, max: 100_000 }).map((minor) => minor / 100),
+        { nil: undefined },
+      ),
+    })
+    .map(({ at, keep, added, repriced }) => ({
+      title: "dates chosen in the calendar",
+      edit: (groups) =>
+        groups.map((group, index) => {
+          if (index !== at % Math.max(groups.length, 1)) return group;
+          const selected = new Set([
+            ...group.dates.filter((_date, i) => keep[i % keep.length]),
+            ...added,
+          ]);
+          const overrides = { ...(group.monthlyOverrides ?? {}) };
+          const first = added[0];
+          if (repriced !== undefined && first !== undefined) {
+            overrides[first.slice(0, 7)] = {
+              price: repriced,
+              dates: overrides[first.slice(0, 7)]?.dates ?? [],
+            };
+          }
+          return commitSelection(group, selected, overrides);
+        }),
+    })),
+  fc
+    .record({
+      at: fc.nat(),
+      year: fc.integer({ min: 2024, max: 2027 }),
+      month: fc.integer({ min: 0, max: 11 }),
+      weekday: fc.integer({ min: 0, max: 6 }),
+    })
+    .map(({ at, year, month, weekday }) => ({
+      title: "a weekday chosen",
+      edit: (groups) =>
+        groups.map((group, index) =>
+          index === at % Math.max(groups.length, 1)
+            ? commitSelection(
+                group,
+                toggleWeekday(new Set(group.dates), year, month, weekday),
+                group.monthlyOverrides ?? {},
+              )
+            : group,
+        ),
+    })),
+  fc.nat().map((at) => ({
+    title: "a group deleted",
+    edit: (groups) =>
+      groups.filter((_group, index) => index !== at % groups.length),
+  })),
+  fc.constant({
+    title: "a group added",
+    edit: <T extends Group>(groups: T[], newGroup: () => T) => [
+      ...groups,
+      newGroup(),
+    ],
+  }),
+);
+
+describe("C19 the screen shows the items as today's groups — differential testing", () => {
+  it("the screen of a moved planner is the moved document, with the groups' ids", () => {
+    fc.assert(
+      fc.property(plannerArb, (data) => {
+        const items = movedItems(data);
+        const screen = screenGroupsOf(items);
+        expect(normal(withoutIds(screen))).toEqual(
+          normal(toDocument(items.groups, items.lessons)),
+        );
+        expect(screen.map((group) => group.id)).toEqual(
+          items.groups.map((group) => group.id),
+        );
+      }),
+    );
+  });
+
+  it("taking the unchanged screen back changes no item", () => {
+    fc.assert(
+      fc.property(plannerArb, (data) => {
+        const items = movedItems(data);
+        expect(
+          withScreenGroups(items, screenGroupsOf(items), counter(9e6)),
+        ).toEqual(items);
+      }),
+    );
+  });
+
+  it("after any edit of today's app, the items show the document the edit made, and every message", () => {
+    fc.assert(
+      fc.property(
+        plannerArb,
+        fc.array(editArb, { minLength: 1, maxLength: 4 }),
+        (data, edits) => {
+          let items = movedItems(data);
+          const newId = counter(1e6);
+          for (const { edit } of edits) {
+            const screen = screenGroupsOf(items);
+            const expected = edit(withoutIds(screen), () => ({
+              name: "Added",
+              price: 10,
+              currency: "PLN",
+              dates: [],
+              monthlyOverrides: {},
+            }));
+            let addedId = "";
+            const edited = edit(screen, () => {
+              addedId = newId();
+              return {
+                id: addedId,
+                name: "Added",
+                price: 10,
+                currency: "PLN",
+                dates: [],
+                monthlyOverrides: {},
+              };
+            });
+            items = withScreenGroups(items, edited, newId);
+            const shown = toDocument(items.groups, items.lessons);
+            expect(documentDifference(expected, shown)).toBeNull();
+            expect(messagesOf(shown)).toEqual(messagesOf(expected));
+            expect(normal(withoutIds(screenGroupsOf(items)))).toEqual(
+              normal(expected),
+            );
+          }
+        },
+      ),
+    );
+  });
+});
+
+describe("C20 no edit writes a move or gives a kept lesson another day — checklist-based testing", () => {
+  const lessonsById = (lessons: readonly LessonItem[]) =>
+    new Map(lessons.map((lesson) => [lesson.id, lesson]));
+
+  it("a kept lesson keeps every value; a new one is planned, with no time and no move; a group's lessons go with it", () => {
+    fc.assert(
+      fc.property(
+        plannerArb,
+        fc.array(editArb, { minLength: 1, maxLength: 4 }),
+        (data, edits) => {
+          let items = movedItems(data);
+          const newId = counter(1e6);
+          for (const { edit } of edits) {
+            const before = lessonsById(items.lessons);
+            const screen = screenGroupsOf(items);
+            const next = withScreenGroups(
+              items,
+              edit(screen, () => ({
+                id: newId(),
+                name: "Added",
+                price: 10,
+                currency: "PLN",
+                dates: [],
+                monthlyOverrides: {},
+              })),
+              newId,
+            );
+            const groupIds = new Set(next.groups.map((group) => group.id));
+            const days = new Set<string>();
+            for (const lesson of next.lessons) {
+              expect(lesson.movedTo).toBeNull();
+              expect(groupIds.has(lesson.groupId)).toBe(true);
+              const day = `${lesson.groupId}/${lesson.localDate}`;
+              expect(days.has(day)).toBe(false);
+              days.add(day);
+              const was = before.get(lesson.id);
+              if (was === undefined) {
+                expect(lesson).toMatchObject({
+                  status: "planned",
+                  startTime: null,
+                  minutes: 60,
+                  timeZone: ZONE,
+                  chargedMonth: lesson.localDate.slice(0, 7),
+                  stillPaid: false,
+                  closedAt: null,
+                  earned: null,
+                });
+              } else {
+                expect(lesson).toEqual(was);
+              }
+            }
+            items = next;
+          }
+        },
+      ),
+    );
+  });
+
+  it("a date moved to another day is one lesson deleted and one created, never a new day on a kept id", () => {
+    const items = movedItems([
+      { name: "A", price: 10, currency: "PLN", dates: ["2026-12-01"] },
+    ]);
+    const [group] = screenGroupsOf(items);
+    if (group === undefined) throw new Error("no group");
+    const next = withScreenGroups(
+      items,
+      [
+        commitSelection(
+          group,
+          new Set(["2026-12-02"]),
+          group.monthlyOverrides ?? {},
+        ),
+      ],
+      counter(500),
+    );
+    const [before] = items.lessons;
+    const [after] = next.lessons;
+    expect(after?.localDate).toBe("2026-12-02");
+    expect(after?.id).not.toBe(before?.id);
+    expect(next.lessons).toHaveLength(1);
+  });
+});
