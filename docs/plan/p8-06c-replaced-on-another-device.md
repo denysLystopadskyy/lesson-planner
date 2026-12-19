@@ -196,13 +196,15 @@ Notes on the evidence:
 
 ## Exit criteria
 
-- [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
-      `check:pii`, `test:unit`, `test:e2e` exit 0 locally. CI has no run: no
-      pull request yet.
-- [ ] Coverage: every coverage item in the table has a passing test.
-- [ ] The TDD log is complete.
-- [ ] Every new anomaly has a DEF row or an explanation on this page.
-- [ ] Counts: `test:unit` _N_, `test:e2e` _N_.
+- [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
+      `check:pii`, `test:unit`, `test:e2e` exit 0 locally (DEF-062). CI has
+      no run: no pull request yet.
+- [x] Coverage (DEF-062): 8 / 8 coverage items have a passing test.
+- [x] The TDD log is complete for DEF-062. DEF-059 waits for the owner.
+- [x] Every new anomaly has a DEF row or an explanation on this page (the
+      one failed unit run is in the TDD log notes).
+- [x] Counts (DEF-062 done): `test:unit` 1721 passed, 12 skipped (57 files);
+      `test:e2e` 304 passed, 4 skipped.
 
 ## Confirmation and regression testing
 
@@ -221,6 +223,18 @@ the save loop suites, and the browser specs of import and two devices.
 | G5: App offers Undo only while the count is 0                            | **not caught at first**: no case had a load from elsewhere before the import. Case added (`e331f2c`); run again: caught, 1 fails |
 
 ## Results
+
+- **DEF-062, local checks** (code at `8b75980`, the browser case `e331f2c`):
+  `format:check`, `lint`, the three typechecks and `check:pii` exit 0;
+  `test:unit` 57 files, 1721 passed, 12 skipped; `test:e2e` 304 passed, 4
+  skipped. At `a8c3d69`: unit 1716 passed and 12 skipped, browser 301 passed
+  and 4 skipped.
+- **The TDD evidence check** (`scripts/check-tdd-evidence.mjs`,
+  `BASE_SHA=a8c3d69`, at `0619055`): exit 0, both Red rows fail at `89a3ff4`
+  with their messages and pass at the head.
+- **Pictures:** no screenshot baseline changed.
+- **No pull request and no CI:** the branch opens into `main` only after
+  #159 has merged.
 
 ## Merge order and dependencies
 
