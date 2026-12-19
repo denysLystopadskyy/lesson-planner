@@ -84,11 +84,11 @@ Production runs the old documents routes today. This batch adds these
 statements to them, and nothing else (the planning session reads this path
 line by line before the merge):
 
-| Route                     | Added, in this order                                                                                                                                                                                                                                                                                                                                                          | Where                                   |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `GET /api/documents`      | 1. `select moved_at is not null as moved from planners where user_id = $1` (a plain read, no transaction, no lock), before the read of the documents. If true: `410`                                                                                                                                                                                                          | `routes.ts`, `moved.ts`                 |
-| `PUT /api/documents/:key` | Inside the save's transaction, before the unchanged `saveDocumentIn`: 1. `select pg_advisory_xact_lock(hashtextextended('planner-move:' \|\| $1, 0))`; 2. the document's own `select … for update` (the same statement `saveDocumentIn` runs first, run once more so that the row lock is held before step 3); 3. the read of `moved_at` as for GET. If true: no write, `410` | `store.ts` (`saveDocument`), `moved.ts` |
-| `DELETE /api/documents`   | Inside its transaction, before the two deletes: 1. the advisory lock; 2. the read of `moved_at`. If true: nothing deleted, `410`                                                                                                                                                                                                                                              | `routes.ts`, `moved.ts`                 |
+| Route                                                                     | Added, in this order                                                                                                                                                                                                                                                                                                                                                          | Where                                   |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `GET /api/documents`                                                      | 1. `select moved_at is not null as moved from planners where user_id = $1` (a plain read, no transaction, no lock), before the read of the documents. If true: `410`                                                                                                                                                                                                          | `routes.ts`, `moved.ts`                 |
+| `PUT /api/documents/:key` (the body is read and checked first, as before) | Inside the save's transaction, before the unchanged `saveDocumentIn`: 1. `select pg_advisory_xact_lock(hashtextextended('planner-move:' \|\| $1, 0))`; 2. the document's own `select … for update` (the same statement `saveDocumentIn` runs first, run once more so that the row lock is held before step 3); 3. the read of `moved_at` as for GET. If true: no write, `410` | `store.ts` (`saveDocument`), `moved.ts` |
+| `DELETE /api/documents`                                                   | Inside its transaction, before the two deletes: 1. the advisory lock; 2. the read of `moved_at`. If true: nothing deleted, `410`                                                                                                                                                                                                                                              | `routes.ts`, `moved.ts`                 |
 
 The lock is `pg_advisory_xact_lock`, the transaction kind: it is released
 when the transaction ends, so it is safe behind Neon's pooled connection
@@ -216,9 +216,8 @@ other side (an account with no `planners` row must never get `410`). C2 and C6 a
 - [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 in CI. (Local results below;
       CI not waited for.)
-- [x] Coverage: 64 / 64 coverage items of C1, C3, C4, C8, C9 and C2's
-      scenarios (11 + 18 + 6 + 8 + 16 + 7 = 66, of which C2's 7 are run by
-      hand); C5 49 / 49; C6 2 / 2.
+- [x] Coverage: 66 / 66 coverage items: C1 11, C3 18, C4 6, C8 8, C9 16,
+      and C2's 7 scenarios (run by hand); C5 49 / 49; C6 2 / 2.
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
 - [ ] Counts: see Results.
@@ -333,7 +332,40 @@ rehearsal's faults are in Results.
 
 ## Reviews
 
-Filled in after the reviews ran (below).
+### Final review of the whole branch
+
+On the strongest model available to this session (Opus 5.5), 2026-12-19, at
+`ca0ef17`. It read the code, ran the batch's tests (111 passed) and its own
+probes on PGlite and on the local Postgres 18.7, and repeated the proof's
+seeded runs. It found sound: no old route leaks after the move; a save at
+the moment of the move is never left behind (S2 to S5 reproduced); the lock
+order has no cycle; one more plain read and one transaction lock per write
+are safe behind PgBouncer; the old app's erasure stops at a `410` before it
+deletes the sign-in user; the return file's document matches `toDocument`
+and its history rows have the shape `restore-planner.sql` reads; the
+oracles of C1 and C4 are independent; the context files are accurate.
+
+| #   | Finding                                                                                                                                                                                         | Level  | What was done                                                                                                                                       |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | One flag was the only guard of the rehearsal against production. There it would move every account, and the live app (`planner: false`) would get `410`                                         | high   | Fixed: production's endpoint id must be named and is refused (C9; F26, F27)                                                                         |
+| 2   | Error paths printed the connection string (a bad URL), her groups (a driver error with its parameters) and the user id (a refusal)                                                              | medium | Fixed: the string is checked without being echoed; every error prints its kind and SQLSTATE only; refusals name no user (C9, C3; F24, F28)          |
+| 3   | The page and DEF-056 said the old `PUT` answers `410` before it reads the body; it checks the body first, so the deep body is still a `500` after the move                                      | medium | Records corrected; DEF-056 stays open, with both fixes named. The live path keeps its one added read                                                |
+| 4   | Pasting the whole runbook ran part B right after part A and cleared the lock, so the still-running new version would move the data again                                                        | medium | Fixed: part B is its own file, `reopen-after-return.sql`; the return file run whole leaves the planner locked (C3; F25)                             |
+| 5   | The return did not refuse a planned lesson charged in another month than its date                                                                                                               | low    | Fixed: refused (C3; F19)                                                                                                                            |
+| 6   | Release-day step 10 had no second read after the revert, for an account that moves in between                                                                                                   | low    | Fixed: in the list and in the runbook's order                                                                                                       |
+| 7   | The refusal tests covered 2 of 7 clauses                                                                                                                                                        | low    | Fixed: one case per clause (C3; F19 to F23). The `moved_to` clause was removed: a lesson that moves is not planned, so the status clause refuses it |
+| 8   | The proof's wording was not exact: `--without=update` removes every `for update`; the row locks guard S2 and S3 only together; the no-deadlock claim for the planner routes was argued, not run | low    | Fixed: Results say so; S6 and S7 now run the planner's save against an old save, in both orders                                                     |
+| 9   | Stale names: `.mjs`, `rehearse-move.ts`, "batch 8.6" in the runbook, 8.7's dependency, the hub's 8.4 line                                                                                       | low    | Fixed                                                                                                                                               |
+| 10  | The page had unfinished parts (the review, the local checks)                                                                                                                                    | low    | Filled in here and in Results                                                                                                                       |
+| 11  | The rehearsal command put the string into the shell history; edits between the backup file and the comparison would give a false mismatch                                                       | low    | Fixed: `read -rs` in the script and in the list; step 5 asks her not to edit until step 9                                                           |
+
+Not verified by the reviewer: the fault seeding table, whether `do $$`,
+`begin`/`commit` and `rollback;` behave as described in the Neon SQL editor,
+and the production reads.
+
+### Scoped review of the fixes
+
+Filled in when it has run.
 
 ## DEF rows
 
