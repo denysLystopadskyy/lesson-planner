@@ -45,12 +45,15 @@ export const retryDelayMs = (attempt: number): number =>
  * checks the local loader uses, so a mended value is reported the same way.
  */
 export const loadedFromServer = (docs: ServerDocuments): LoadedData => ({
+  // `== null`: a key the answer left out reads as a key with no row, so
+  // the screen of a failed first start never throws (batch 8.6b, scoped
+  // review 3, finding 1).
   groups:
-    docs.data === null
+    docs.data == null
       ? { ok: true, value: [] }
       : groupsFromValue(docs.data.body),
   settings:
-    docs.settings === null
+    docs.settings == null
       ? { ok: true, value: { defaultCurrency: DEFAULT_CURRENCY } }
       : settingsFromValue(docs.settings.body),
   template: typeof docs.template?.body === "string" ? docs.template.body : null,

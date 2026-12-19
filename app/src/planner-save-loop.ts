@@ -465,10 +465,14 @@ export const createPlannerSync = ({
       },
       setEditing(next: boolean) {
         editing = next;
-        // Later, not now: App's effect runs before the provider's, so the
-        // render that closes an editor may hold its Done, which `observe`
-        // has not seen yet. Sent first, it needs no load to be thrown away
-        // (scoped review 1, finding 6).
+        // Later, not now: App's layout effect runs before the provider's
+        // `observe`, so the render that closes an editor may hold its Done,
+        // which the loop has not seen yet (scoped review 1, finding 6).
+        // After a click the provider's effect runs before this microtask.
+        // After a render that is not from a click (the Back button), it can
+        // run later: then a load starts, is thrown away when Done is seen,
+        // and Done is sent. One request wasted, nothing lost (scoped review
+        // 3, finding 4).
         if (!editing) {
           queueMicrotask(() => {
             if (!editing && mustLoad(revision)) void flush();

@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import {
   createContext,
   useContext,
@@ -69,7 +70,21 @@ export const StoreProvider = ({
   const [remote] = useState(() =>
     createPlannerSync({
       getToken: persistence.getToken,
-      dispatch,
+      // A load is drawn in the task it arrives in. A click is drawn at once,
+      // and a load dispatched from async code is not: without this, a
+      // click between the two drew an editor from the planner before the
+      // load, and the load came after, under it (batch 8.6b, scoped review
+      // 3, finding 2). Only loads: they come from async code, never from a
+      // render or an effect, where `flushSync` is not allowed.
+      dispatch: (action) => {
+        if (action.type === "remote/loaded") {
+          flushSync(() => {
+            dispatch(action);
+          });
+        } else {
+          dispatch(action);
+        }
+      },
       revision: persistence.initial.revision,
       first: state,
       timeZone: persistence.timeZone,

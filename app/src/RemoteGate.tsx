@@ -157,8 +157,10 @@ const MoveFailed = ({ onTryAgain }: { onTryAgain: () => void }) => {
 
   const downloadBackup = () => {
     setBackupProblem(null);
-    withToken(getAccessToken, fetchDocuments).then(
-      (documents) => {
+    // One `catch` for the request and for making the file: an error in
+    // either says so on screen, never nothing (scoped review 3, finding 1).
+    withToken(getAccessToken, fetchDocuments)
+      .then((documents) => {
         const backup = failedMoveBackup(
           documents,
           new Date(),
@@ -166,13 +168,12 @@ const MoveFailed = ({ onTryAgain }: { onTryAgain: () => void }) => {
         );
         setAsStored(backup.asStored);
         downloadFile(backup.contents, backup.filename, "application/json");
-      },
-      (error: unknown) => {
+      })
+      .catch((error: unknown) => {
         setBackupProblem(
           error instanceof Error ? error.message : String(error),
         );
-      },
-    );
+      });
   };
 
   return (
