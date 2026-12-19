@@ -75,8 +75,8 @@ says `flaky` or `retry #`.
 
 - [x] Read the runner and Playwright documentation.
 - [x] Set `workers` to `"100%"` in CI and print the cores in the job.
-- [ ] Measure three runs of the final configuration.
-- [ ] Record the result in testing.md §2.11.
+- [x] Measure three runs of the final configuration.
+- [x] Record the result in testing.md §2.11.
 
 ## TDD log
 
@@ -85,18 +85,22 @@ change is `playwright.config.ts`, `.github/workflows/ci.yml` and documents.
 
 ## Acceptance criteria
 
-- [ ] **Given** a pull request, **when** CI runs, **then** the `checks` job
-      finishes within 5 minutes.
-- [ ] **Given** a CI run, **when** someone reads its log, **then** it shows the
+- [x] **Given** a pull request, **when** CI runs, **then** the `checks` job
+      finishes within 5 minutes. True in the three measured runs.
+- [x] **Given** a CI run, **when** someone reads its log, **then** it shows the
       number of cores and of workers.
 
 ## Exit criteria
 
-- [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
-      `check:pii`, `test:unit`, `test:e2e` exit 0 in CI.
-- [ ] Coverage: covered coverage items ÷ identified coverage items.
+- [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
+      `check:pii`, `test:unit`, `test:e2e` exit 0 in CI (runs `50478417028`,
+      `50478921584` and `50479326320`), and locally.
+- [x] Coverage: 3 / 3 measured runs read for C1 and for C2.
 - [x] The TDD log is complete.
-- [ ] Every new anomaly has a DEF row or an explanation on this page.
+- [x] Every new anomaly has a DEF row or an explanation on this page. No test
+      was retried and none was flaky, so there is no new anomaly.
+- [x] Counts in each measured run: `test:unit` 1557 passed and 10 skipped;
+      `test:e2e` 291 passed and 5 skipped. The same as before the change.
 
 ## Confirmation and regression testing
 
@@ -125,8 +129,9 @@ Times from the GitHub API for runs of 2026-12-18 and 2026-12-19.
 | `50470957645` | `14fff42` | 4 min 2 s              | 2 min 1 s        | 42 s     |
 | `50471439140` | `40adafb` | 4 min 33 s             | 2 min 12 s       | 48 s     |
 
-The same code base can differ by more than 30 seconds between two runs, mostly
-in `npm ci` and the browser step.
+The same code can differ by more than a minute between two runs. `a97ff11` and
+`227958c` hold the same files (a pull request head and its squash commit). The
+job took 5 min 4 s on the first and 3 min 57 s on the second.
 
 ### With 4 workers
 
@@ -136,6 +141,24 @@ Each run printed `4` for `nproc` and `Running 296 tests using 4 workers`.
 | ------------- | --------- | ---------------------- | ---------------- | -------- | ---------------- |
 | `50478417028` | `76464fd` | **3 min 20 s**         | 1 min 17 s       | 43 s     | none             |
 | `50478921584` | `dbceb22` | **3 min 48 s**         | 1 min 26 s       | 48 s     | none             |
+| `50479326320` | `64c527d` | **3 min 44 s**         | 1 min 25 s       | 48 s     | none             |
+
+- **The job:** 3 min 20 s to 3 min 48 s. The slowest run is 72 s under the
+  limit.
+- **The browser step:** 1 min 17 s to 1 min 26 s, against 2 min 1 s to
+  2 min 32 s with 2 workers.
+- **Retries:** none. No log holds `flaky` or `retry #`. A retried test would
+  also have made the run red (`failOnFlakyTests`).
+- **The second step is not needed now.** The job is not split, so the names of
+  the checks did not change.
+
+### Not verified
+
+- **A rare intermittent test.** Three runs cannot rule one out. A test that
+  fails once and passes on a retry turns the job red and names the test.
+- **3 workers** was not measured. 4 met the limit with no retry.
+- **`baselines.yml`** was not run with the new worker count. It reads the same
+  config.
 
 ## Merge order and dependencies
 

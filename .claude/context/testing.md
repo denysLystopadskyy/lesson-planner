@@ -916,13 +916,21 @@ Closed in batch 3.7; neither was an open question.
 - **Suite runtime is a budget, and it is met.** The CI job took about **58 s** on
   a cold cache when first measured (batch 1.7), and about **2 min** at the end of
   Phase 3, which added about 35 tests, an axe dependency and seven
-  accessibility scans. Locally the suite takes about 25 s. Investigate if a CI
+  accessibility scans. Locally the suite then took about 25 s. Investigate if a CI
   job takes more than **5 minutes**.
-- **Measured on 2026-12-18 (batch 7.6):** the `checks` job took 5 min 2 s on
-  `7849a7b` and 5 min 4 s on batch 7.6; the browser step took about 2 min 30 s
-  in both. The job is a few seconds over the limit. **What to do is TBD** (owner:
-  owner; a proposal is on the
-  [7.6 page](../../docs/plan/p7-06-tests-start-signed-in.md)). The limit stands.
+- **Measured on 2026-12-18 and 2026-12-19, with 2 Playwright workers:** the
+  `checks` job took 3 min 57 s to 5 min 12 s. Some runs were over the limit
+  ([#153](https://github.com/denysLystopadskyy/lesson-planner/issues/153)).
+- **Since 2026-12-19 (batch 7.6a), CI runs one Playwright worker per core**
+  (`workers: "100%"`), which is 4 on the runner of a public repository. Three
+  measured runs took 3 min 20 s to 3 min 48 s, with no retried test
+  ([7.6a page](../../docs/plan/p7-06a-ci-time.md)). Playwright's CI guide
+  advises 1 worker for stability. This project uses more because each browser
+  test signs in as its own user, and a retried test fails the job.
+- **If the job takes more than 5 minutes again,** the next step is to split it
+  into two parallel jobs. A split changes the names of the checks, so change the
+  required check of
+  [#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101) with it.
 - **The list of testids is the frozen contract in §2.2**, not a second list.
 
 ## History — rules that no longer apply
