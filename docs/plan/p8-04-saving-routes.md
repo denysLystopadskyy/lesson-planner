@@ -198,10 +198,11 @@ final head, 2 belong to code that was replaced, and 1 is an equivalent change.
 
 ## Results
 
+- **CI on `02efbaf`** (run `50398073858`): `checks` and `tdd-evidence` green; `checks` took 4 min 21 s.
 - **CI on `main` for `8a5da41`** (run `50399546211`): passed.
 - **Production**, just before and after the merge (planning session; fifteen requests, the same answers): documents `401`
   with and without a made-up token; `404` for an unknown API path, the test sign-in path, the test-only route and the
-  four planner routes; the page `200`. `/api/health` reported `8a5da41` five times, database working.
+  four planner routes, each with and without a token header; the page `200` with the same script name. `/api/health` reported `8a5da41` five times, database working.
 - **The row lock on Postgres 18.7** (owner's yes, "Yes, local Docker (Recommended)", batch 8.4 session record, 21:29 UTC).
   With the lock, a second save waits and answers `409 newer`. Without `for update` (fault 17), the second save
   answers `200` and the first is lost without a conflict. The script is in the planning session's notes, for batch 8.6.

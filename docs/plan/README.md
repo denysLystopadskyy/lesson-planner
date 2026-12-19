@@ -105,6 +105,9 @@ record that holds the detail.
   the browser's half is built in 8.5, and 8.6 sends it). Batch 8.6 must also name the default-currency change of legacy groups to the owner
   before the move (DEF-003), and cover an account with no `data` row. Not verified: the row lock with two
   parallel connections, and a signed-in load on production after #151. Risks R10 and R2 are not rated.
+- **From batch 8.4** ([page](p8-04-saving-routes.md)): not verified are a signed-in save on production after
+  #154 and two `open` calls at the same time. The Neon preview branch of #154 still existed on
+  2026-12-19; deleting it needs the owner's yes. DEF-047 (8.6), DEF-048 and DEF-049 stay open.
 - **From batch 8.5** ([page](p8-05-browser-side-of-saving.md)): for 8.6, wire in DEF-043's fix
   (`hasUnsaved`) and remove the unused `store.ts` state; switch the three modules on; show a `413`
   and a `400` of a save, never retry them. For 8.8: DEF-050 and DEF-051 (moves meet a `400` after

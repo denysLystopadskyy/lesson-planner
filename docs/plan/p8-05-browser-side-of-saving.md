@@ -391,8 +391,10 @@ seeded fault is F24 below.
 ## Confirmation and regression testing
 
 - **Impact analysis.** The server's `parseChanges` and `decide` change; every
-  group deletion in the 8.4 tests now sends its lessons. No file that the
-  built app uses changes.
+  group deletion in the 8.4 tests now sends its lessons, and the answer has
+  `written`. No source file of the built app changes; `app/tsconfig.json`
+  changes, which affects the typecheck only (the built app is the same, byte
+  for byte).
 - **Regression suites:** `api/planner-save.test.ts`,
   `api/planner-history.test.ts`, `api/planner-changes.test.ts`,
   `api/deployed-entry.test.ts` (C16 of 8.4: the routes stay `404` in
@@ -401,9 +403,11 @@ seeded fault is F24 below.
 ## Fault seeding
 
 Each defect was put into the code by a script, the named test files ran, and
-the code was restored (2026-12-19, at `6131a97`; F24 again at `8b1c677`;
-F26 to F31 at `141a906`). 31 faults: all 31 caught.
-Two needed a second look, recorded in their rows.
+the code was restored. First runs on 2026-12-19 at `6131a97` (F1 to F24) and
+`141a906` (F26 to F31); **all were run again at the final code, `19bc0c9`**.
+30 faults are counted: at the final code 29 are caught and 1 (F14) belongs
+to code that the second cycle replaced; its successor F27 is caught. F5
+needed a second seed and F24 a wider test, recorded in their rows.
 
 | #   | Defect put in on purpose                                                | Result                                                                                                                                                                                     |
 | --- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -420,7 +424,7 @@ Two needed a second look, recorded in their rows.
 | F11 | The split ignores moves                                                 | caught: 3 fail (C4, C11)                                                                                                                                                                   |
 | F12 | Groups are not put first                                                | caught: 1 fails (C4)                                                                                                                                                                       |
 | F13 | The byte limit is off by one (`<` for `<=`)                             | caught: 1 fails (C4)                                                                                                                                                                       |
-| F14 | Any later revision fits                                                 | caught: 4 fail (C6, C11)                                                                                                                                                                   |
+| F14 | Any later revision fits                                                 | caught at `6131a97`: 4 fail (C6, C11). The line was replaced in `141a906` by the rule with `written`; F27 seeds the new rule                                                               |
 | F15 | A jump moves `base`, so `PUT` sends the newest revision                 | caught: 2 fail (C6, C11: the old replacement is no longer refused)                                                                                                                         |
 | F16 | Visible after exactly one minute loads again (`>=` for `>`)             | caught: 1 fails (C6)                                                                                                                                                                       |
 | F17 | Keep mine on `lessons-changed` keeps the old lesson versions            | caught: 4 fail (C7, C11)                                                                                                                                                                   |
