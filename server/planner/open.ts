@@ -14,6 +14,7 @@ import {
   type Planner,
 } from "../../shared/planner/types.ts";
 import type { Db, DbExecutor } from "../db.ts";
+import { moveLock } from "../documents/moved.ts";
 import { isRecord, validateDocument } from "../documents/validate.ts";
 import { rowsOf } from "../documents/store.ts";
 import { readPlanner } from "./store.ts";
@@ -31,6 +32,12 @@ import { readPlanner } from "./store.ts";
  * `moved_at` and moves nothing. Without the `moved_at` check a second move
  * would write every group again, because each move makes new ids. The same
  * pattern as `saveDocument` in `server/documents/store.ts`.
+ *
+ * **A document save at the moment of the move (DEF-047, batch 8.6).** The move
+ * takes the user's move lock and reads the old documents `for share`, and an
+ * old document save takes the same move lock and checks `moved_at` after its
+ * row lock. So a save is either in the move or refused with `410`, never left
+ * behind (`server/documents/moved.ts`).
  */
 
 export const MOVE_FAILED =
@@ -84,7 +91,8 @@ const oldDocument = async (
     await tx.execute(
       sql`select key, body::text as body
           from documents
-          where user_id = ${userId} and key in ('data', 'settings')`,
+          where user_id = ${userId} and key in ('data', 'settings')
+          for share`,
     ),
   );
   const data = rows.find((row) => row.key === "data");
@@ -218,7 +226,12 @@ export const openPlanner = async (
       );
       if (!state) throw new Error("the planner row disappeared");
       if (state.locked) throw new PlannerClosed();
-      if (!state.moved) await move(tx, userId, state.time_zone);
+      if (!state.moved) {
+        // DEF-047 (batch 8.6): wait for an old document save that is under
+        // way, also when the account has no `data` row (`moved.ts`).
+        await moveLock(tx, userId);
+        await move(tx, userId, state.time_zone);
+      }
       if (request.confirmFrom !== undefined) {
         await tx.execute(
           sql`update planners set confirm_from = ${request.confirmFrom}::date

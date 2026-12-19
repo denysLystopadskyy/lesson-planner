@@ -38,7 +38,7 @@
   // only extends this file, so that ESLint's `projectService`, which walks up
   // from a file, finds a project for it. `shared/` is in the root project, and
   // this one checks it again through the server's imports.
-  "include": [".", "../scripts/**/*.mjs", "../server"],
+  "include": [".", "../scripts/**/*.mjs", "../scripts/**/*.mts", "../server"],
   // The built entry is generated JavaScript. Its source is checked instead.
   "exclude": ["[...all].js"]
 }

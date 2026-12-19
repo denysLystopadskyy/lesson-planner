@@ -8,6 +8,7 @@ import {
 } from "../../shared/documents.ts";
 import { getDb } from "../db.ts";
 import { identify } from "../identify.ts";
+import { MOVED, hasMoved, moveLock } from "./moved.ts";
 import {
   UPDATED_AT_ISO,
   rowsOf,
@@ -39,6 +40,11 @@ import { isRecord, validateDocument } from "./validate.ts";
  * - **A write adds no value that breaks a limit** (batch 8.2): 400 with the
  *   group and the value, and nothing is written. A value already stored is
  *   kept as sent (`store.ts`).
+ * - **After the move, every route answers `410`** (batch 8.6a): an account
+ *   whose planner moved into the tables reads, saves and deletes through
+ *   `/api/planner`. No document is read, written or deleted for it here
+ *   (`moved.ts`). A `PUT` body is still read and checked first, as before,
+ *   so a body the checks refuse answers `400` (or `413`) before the `410`.
  *
  * The queries are drizzle `sql` templates and do not import `db/schema.ts`.
  * They were written that way while the deployed entry could import published
@@ -59,6 +65,11 @@ export const documentRoutes = new Hono();
 documentRoutes.get("/documents", async (c) => {
   const caller = await identify(c.req.header("authorization"));
   if (!caller.ok) return c.json({ error: caller.error }, caller.status);
+
+  // Batch 8.6: a moved account reads its planner through `open`.
+  if (await hasMoved(getDb(), caller.userId)) {
+    return c.json({ error: MOVED }, 410);
+  }
 
   const rows = rowsOf<DocumentRow>(
     await getDb().execute(
@@ -155,6 +166,7 @@ documentRoutes.put("/documents/:key", async (c) => {
     save.base,
   );
   if (outcome.saved) return c.json({ updatedAt: outcome.updatedAt });
+  if ("gone" in outcome) return c.json({ error: MOVED }, 410);
   if ("refused" in outcome) return c.json({ error: outcome.refused }, 400);
   return c.json({ document: outcome.document }, 409);
 });
@@ -182,6 +194,11 @@ documentRoutes.delete("/documents", async (c) => {
   if (!caller.ok) return c.json({ error: caller.error }, caller.status);
 
   const deleted = await getDb().transaction(async (tx) => {
+    // Batch 8.6: a moved account deletes through `DELETE /api/planner`. An
+    // old tab's "Delete my account" then says that nothing was deleted,
+    // which is true. The move lock first, as for a save (DEF-047).
+    await moveLock(tx, caller.userId);
+    if (await hasMoved(tx, caller.userId)) return null;
     const versions = rowsOf<{ id: unknown }>(
       await tx.execute(
         sql`delete from document_versions
@@ -198,5 +215,6 @@ documentRoutes.delete("/documents", async (c) => {
     );
     return { documents: documents.length, versions: versions.length };
   });
+  if (deleted === null) return c.json({ error: MOVED }, 410);
   return c.json({ deleted });
 });

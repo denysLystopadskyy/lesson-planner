@@ -85,6 +85,51 @@ research and the options that were rejected are on the batch page.
   until a Vitest project for `shared/` exists (none collects
   `shared/**/*.test.ts` yet).
 
+## Built in batch 8.6a (2026-12-19) — the old routes close after the move, and the way back
+
+Batch [8.6a](../../docs/plan/p8-06a-server-ready-for-the-move.md), the server
+half of the switch. The deployed entry still uses `planner: false`, so no
+account can move yet, and for an account that has not moved nothing below
+changes an answer.
+
+- **`410` on the old routes after the move.** For an account whose
+  `planners.moved_at` is set, `GET /api/documents`, `PUT /api/documents/:key`
+  and `DELETE /api/documents` answer `410` with "Your planner has moved to the
+  new version of the app. Reload the page." Nothing is read, written or
+  deleted (`server/documents/moved.ts`). The planner's own saves of the
+  settings and the template go through `saveDocumentIn`, which has no such
+  check, on purpose.
+- **The move lock (DEF-047).** `open` takes a per-user advisory lock,
+  `pg_advisory_xact_lock(hashtextextended('planner-move:' || user_id, 0))`,
+  before it moves, and reads the old documents `for share`. Every old route
+  that writes takes the same lock first, then its row lock, then reads
+  `moved_at` with a plain `select`. The advisory lock is the part that covers
+  an account with no `data` row: there is no row to lock, and another
+  transaction's insert is invisible until it commits. Proven on Postgres 18.7
+  with two connections (`scripts/proofs/move-lock-proof.mts`); the page
+  records which lock guards which case.
+- **The way back: `db/runbooks/return-to-documents.sql`**, one transaction
+  for one user. It writes the old `data` document from the tables (the
+  previous one becomes a version), keeps every lesson, group and the planner
+  row in `row_history`, removes the rows, clears `moved_at` and sets
+  `locked`. It refuses what the old document cannot hold: a lesson that is not
+  planned, has a time, is not 60 minutes or is charged in another month than
+  its date, or a group with participants, usual times or another usual
+  length (so it works only until batch 8.7). **`db/runbooks/reopen-after-return.sql`**
+  clears `locked` after a release that moves again; it is a file of its own,
+  so that running the return file whole can never clear the lock.
+  `api/return-runbook.test.ts` runs both files on PGlite. After the return
+  comes `git revert` of the switch, not Vercel's Instant Rollback
+  ([deployment.md](deployment.md)).
+- **The rehearsal: `scripts/rehearse-move.mts`.** Run by the owner on a Neon
+  branch of production. The connection string is read with `read -s` into
+  `REHEARSAL_DATABASE_URL` (never printed, not in the shell history);
+  it runs only on the endpoint named in `REHEARSAL_BRANCH_ENDPOINT`, refuses
+  the one named in `REHEARSAL_PRODUCTION_ENDPOINT`, and needs `--on-a-branch`
+  (`scripts/rehearsal-guard.mts`). A run that compares no account fails. It runs the move, the way back and the
+  move again, and prints only "equal" or "not equal" with one hash per
+  account; an error prints its kind and SQLSTATE only.
+
 ## Built in batch 8.5 (2026-12-19) — the fifth conflict, and the browser's client
 
 Batch [8.5](../../docs/plan/p8-05-browser-side-of-saving.md). The routes stay
@@ -828,6 +873,17 @@ error`, tested with `to_regclass`, which returns null for a missing table
 
 Each open item names its owner and the date it was raised (batch 6.6 rule,
 2026-12-08).
+
+- **Backups that reach back further than 6 hours** (batch 7.7, #103): the
+  mechanism is `TBD`. Owner: owner. Raised 2026-12-17. **Postponed by the owner
+  on 2026-12-19, in chat: "Postpone backups as post steps in our plan".** It
+  runs after batch 8.10 and is no longer a condition of the switch (batch 8.6).
+  Until then, three steps cover the switch: the move rehearsed on a Neon branch
+  of `production` on the day of the merge, one Neon snapshot before the merge
+  (the Free plan allows one manual snapshot), and the teacher's backup file.
+  **The cost:** a mistake noticed later than 6 hours after it happened rests
+  only on that snapshot, on her backup file, and on `row_history`, which lives
+  in the same database as the rows it protects.
 
 - The measured cold start on production (first request after five idle
   minutes) — batch 5.1. Owner: the maintainer; it is a read-only measurement.
