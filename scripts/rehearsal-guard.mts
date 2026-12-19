@@ -139,3 +139,11 @@ export const verdict = (
     ? { line: "Result: all equal", code: 0 }
     : { line: "Result: NOT all equal", code: 1 };
 };
+
+/** Stub (batch 8.6b, Red). */
+export const serverRefusal = (
+  _isNeon: boolean,
+  _branchEndpoint: string,
+): string | null => {
+  throw new Error("not implemented");
+};
