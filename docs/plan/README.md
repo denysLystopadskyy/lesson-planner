@@ -89,7 +89,7 @@ record that holds the detail.
   proven; see "Open" on the [7.3 page](p7-03-vite-and-neon-auth.md).
 - **From batch 7.5:** [#133](https://github.com/denysLystopadskyy/lesson-planner/issues/133) also holds two leads (`scripts/serve.mjs`
   listens on every interface; a possible cause of DEF-032), and
-  [#123](https://github.com/denysLystopadskyy/lesson-planner/issues/123) (batch 8.5) holds the unused `store.ts` state and DEF-043.
+  [#123](https://github.com/denysLystopadskyy/lesson-planner/issues/123) (batch 8.5) held the unused `store.ts` state and DEF-043; [8.5](p8-05-browser-side-of-saving.md) moved both to batch 8.6, which rebuilds the save loop.
   [#147](https://github.com/denysLystopadskyy/lesson-planner/issues/147) has a first answer: signed in, the planner opens on the live site
   (owner, 2026-12-18); the two-browser test is not reported yet.
 - **From batch 7.4:** two items with no issue yet, both on the
@@ -102,9 +102,12 @@ record that holds the detail.
   [#141](https://github.com/denysLystopadskyy/lesson-planner/issues/141) (the owner shows the week page to the teacher).
 - **From batch 8.3** ([page](p8-03-tables-and-conversion.md)): DEF-046 (`moved_to` is not tied to one group;
   for 8.4 or 8.8), DEF-047 (`open` reads without a lock; for 8.6), DEF-048 (`timeZone` is stored as sent;
-  for 8.5 or 8.6). Batch 8.6 must also name the default-currency change of legacy groups to the owner
+  the browser's half is built in 8.5, and 8.6 sends it). Batch 8.6 must also name the default-currency change of legacy groups to the owner
   before the move (DEF-003), and cover an account with no `data` row. Not verified: the row lock with two
   parallel connections, and a signed-in load on production after #151. Risks R10 and R2 are not rated.
+- **From batch 8.5** ([page](p8-05-browser-side-of-saving.md)): for 8.6, wire in DEF-043's fix
+  (`hasUnsaved`) and remove the unused `store.ts` state; switch the three modules on. The revision
+  rule has one recorded limit (an answer that fits by one can hide one save of another device).
 - **Housekeeping and friends:** [#116](https://github.com/denysLystopadskyy/lesson-planner/issues/116) (old branches and preview
   databases; the preview branches of #116 itself were deleted on 2026-12-18),
   [#144](https://github.com/denysLystopadskyy/lesson-planner/issues/144) (delete the Neon preview branch when a pull request closes),
@@ -211,7 +214,7 @@ in the full hub at `39106ad`.
 | [8.1](p8-01-week-schedule.md)                                     | The week schedule, read only                                                              | Merged 2026-12-18, #134         |
 | [8.2](p8-02-limits-for-stored-values.md)                          | Limits for prices, currencies and repeated dates                                          | Merged 2026-12-18, #150         |
 | [8.3](p8-03-tables-and-conversion.md)                             | Tables for groups and lessons, the conversion, and `open`                                 | Merged 2026-12-18, #151         |
-| [8.4](p8-04-saving-routes.md)                                     | The server saves changes, replaces and deletes the planner                                | In progress, #122               |
+| [8.4](p8-04-saving-routes.md)                                     | The server saves changes, replaces and deletes the planner                                | Merged 2026-12-18, #154         |
 | [8.5](p8-05-browser-side-of-saving.md)                            | The browser side of saving, not switched on                                               | In progress, #123               |
 | 8.6 – 8.10                                                        | Lessons and week view: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned                         |
 
