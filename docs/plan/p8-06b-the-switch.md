@@ -700,12 +700,19 @@ in the chat, asked for that write.
    - Then delete the branch (owner's yes).
 5. **One Neon snapshot of production** (owner's yes; the Free plan allows one
    manual snapshot).
-6. **The teacher's backup file, from her, before the merge.** The owner
-   cannot sign in as the teacher, so she saves it from the Backup menu and
-   gives it to the owner. It never enters the repository. Production holds
-   documents of 2 accounts (read 2026-12-19 17:57 UTC): the owner's and
-   hers. The owner also saves a backup of the owner's own account. Ask her not to
-   open the app from step 7 until the owner says so (step 9).
+6. **Each account's backup file and a private note, before the merge.** The
+   owner cannot sign in as the teacher, so she saves her backup file from the
+   Backup menu and gives it to the owner; the owner saves one of the owner's
+   own account. Production holds documents of 2 accounts (read 2026-12-19
+   17:57 UTC): the owner's and hers. A backup file never enters the
+   repository; it is the way to get the data back, not what step 10 compares
+   with (it is JSON, and a person cannot count in it). **Each person also
+   writes a private note** of their own planner, from the screen: the number
+   of group cards, the "N planned lessons" of each card, and the two payment
+   messages of step 10 (each from "Copy Payment Message", which opens "Review
+   Payment Message"). The note is never written into the repository, an
+   issue, a pull request or the chat. Ask her not to open the app from step 7
+   until the owner says so (step 9).
 7. **The owner's go, and the merge** of 8.6b, on green CI. Nobody merges
    without the owner's explicit go.
 8. **The deployment:** `/api/health` reports the merge commit.
@@ -722,11 +729,18 @@ in the chat, asked for that write.
      owner compares the ids with the accounts' ids **in the chat only** (a
      count cannot tell whose account moved; no id is written anywhere).
    - If the app shows "could not be opened in the new version", go to step 11.
-10. **A person compares, for each account,** on production the number of
-    groups and lessons and three payment messages with that account's backup
-    file: a month with its own price, a month without one, and a group that
-    had no currency of its own. Then one calendar edit in a month that has
-    dates and one in a new month, with Neon reads: the first adds one
+10. **A person compares, for each account,** the screen on production with
+    that person's note of step 6: the number of group cards, the "N planned
+    lessons" of each card, and two payment messages: a month with its own
+    price, and a month at the group's price. The card counts the group's
+    dates; after the switch they are its planned lessons, and the move
+    succeeds only when they equal the old dates, so the number must be the
+    same. A third kind, a group with no currency of its own, is **not in the
+    real data today** (read 2026-12-19 20:10 UTC: neither account has a group
+    without a `currency` key; both have a month with its own price); C24
+    covers it in the tests. Read both facts again on the day. Then one
+    calendar edit in a month that has dates and one in a new month, with Neon
+    reads: the first adds one
     `lessons` row and no `row_history` row; the second also adds one
     `group_months` row, and `row_history` gains one `groups` row (the group's
     version before). Nothing else changes in `row_history`. Measured on
