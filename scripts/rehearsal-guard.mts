@@ -10,9 +10,10 @@
 // connection string, a user id or her data, also when something fails.
 //
 // The connection string is checked by an allowlist, not a list of tricks:
-// the host must be exactly `localhost` or a Neon endpoint host, it may hold
-// no percent sign (so the guard and the driver cannot read it differently),
-// and only the query parameters that Neon's console writes are allowed.
+// the host must be exactly `localhost` or a Neon endpoint host, whose
+// pattern allows letters, digits, `-` and `.` only (so no percent sign, and
+// the guard and the driver cannot read the host differently), and only the
+// query parameters that Neon's console writes are allowed.
 
 /** A Neon endpoint id, such as `ep-cool-darkness-123456`. */
 const ENDPOINT_ID = /^ep-[a-z0-9-]+$/;
@@ -79,7 +80,7 @@ export const targetRefusal = (
         ? "localhost"
         : null
       : (NEON_HOST.exec(host)?.[1] ?? null);
-  if (host.includes("%") || endpoint !== branchEndpoint) {
+  if (endpoint !== branchEndpoint) {
     return "Refused: the connection string is not for the branch named in REHEARSAL_BRANCH_ENDPOINT.";
   }
   if (!args.includes("--on-a-branch")) {
