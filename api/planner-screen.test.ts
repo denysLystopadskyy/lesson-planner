@@ -409,3 +409,38 @@ describe("C19 two groups with one position — equivalence partitioning", () => 
     ).toEqual(["A", "B"]);
   });
 });
+
+describe("C19 what an edit leaves alone — equivalence partitioning (second cycle)", () => {
+  // Final review, finding 4: a deletion renumbered every later group, so a
+  // deletion sent changes of groups she did not touch, and met conflicts
+  // about them.
+  it("deleting a group changes no other group", () => {
+    const items = movedItems([
+      { name: "A", price: 1, currency: "PLN", dates: [] },
+      { name: "B", price: 2, currency: "PLN", dates: [] },
+      { name: "C", price: 3, currency: "PLN", dates: [] },
+    ]);
+    const next = withScreenGroups(
+      items,
+      screenGroupsOf(items).slice(1),
+      counter(700),
+    );
+
+    expect(next.groups).toHaveLength(2);
+    expect(next.groups[0]).toBe(items.groups[1]);
+    expect(next.groups[1]).toBe(items.groups[2]);
+  });
+
+  // Final review, finding 5: a Save with nothing changed gave new items, so
+  // the save loop took it for an edit and dropped a load.
+  it("an unchanged screen gives back the same items", () => {
+    fc.assert(
+      fc.property(plannerArb, (data) => {
+        const items = movedItems(data);
+        expect(
+          withScreenGroups(items, screenGroupsOf(items), counter(9e6)),
+        ).toBe(items);
+      }),
+    );
+  });
+});

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Planner } from "../../shared/planner/types";
-import { viewOf } from "./planner-sync";
+import { itemsOf, viewOf } from "./planner-sync";
 import {
   initialState,
   isUnsaved,
@@ -223,11 +223,80 @@ describe("plannerReducer — state transition testing of an edit and a replaceme
       type: "remote/loaded",
       upTo: state.replace.wanted,
       view,
+      items: itemsOf(view),
+      basedOn: state.items,
     });
 
     expect(state.items.groups).toHaveLength(1);
     expect(state.view).toBe(view);
     expect(isUnsaved(state)).toBe(false);
+  });
+
+  // Second cycle (final review, finding 2): a load answered after an edit
+  // reached the reducer, but before React drew it, must not replace it.
+  it("A load based on items that changed since is ignored", () => {
+    const before = stateOf();
+    const based = before.items;
+    const edited = plannerReducer(before, {
+      type: "items/edit",
+      items: { ...before.items, template: "Mine" },
+    });
+    const view = viewOf(plannerOf({ revision: 9 }));
+    const after = plannerReducer(edited, {
+      type: "remote/loaded",
+      upTo: 0,
+      view,
+      items: itemsOf(view),
+      basedOn: based,
+    });
+
+    expect(after.items.template).toBe("Mine");
+    expect(after.view).toBe(edited.view);
+  });
+
+  it("A load is ignored when a replacement was asked for since", () => {
+    const before = stateOf();
+    const replaced = plannerReducer(before, {
+      type: "items/replace",
+      items: before.items,
+    });
+    const view = viewOf(plannerOf({ revision: 9 }));
+    const after = plannerReducer(replaced, {
+      type: "remote/loaded",
+      upTo: 0,
+      view,
+      items: itemsOf(view),
+      basedOn: replaced.items,
+    });
+
+    expect(after.view).toBe(replaced.view);
+    expect(isUnsaved(after)).toBe(true);
+  });
+
+  it("A forced load (Reload) replaces what the screen holds", () => {
+    const before = plannerReducer(stateOf(), {
+      type: "items/edit",
+      items: { ...stateOf().items, template: "Mine" },
+    });
+    const view = viewOf(plannerOf({ revision: 9 }));
+    const after = plannerReducer(before, {
+      type: "remote/loaded",
+      upTo: 0,
+      view,
+      items: itemsOf(view),
+      basedOn: null,
+    });
+
+    expect(after.view).toBe(view);
+    expect(after.items.template).toBe("Lessons for {{month}}.");
+  });
+
+  // Second cycle (final review, finding 5).
+  it("An edit with the same items changes nothing", () => {
+    const before = stateOf();
+    expect(
+      plannerReducer(before, { type: "items/edit", items: before.items }),
+    ).toBe(before);
   });
 
   it("Resolving a conflict puts the chosen screen and view in place", () => {

@@ -174,6 +174,10 @@ const startLoop = (planner: Planner = plannerOf()) => {
     loop,
     render,
     setPrice,
+    /** An action reaches the reducer, and React has not drawn it yet. */
+    reduce: (action: Action) => {
+      screen = plannerReducer(screen, action);
+    },
     /** Any edit of the items; React draws it. */
     edit: (items: PlannerState["items"]) => {
       screen = plannerReducer(screen, { type: "items/edit", items });
@@ -688,5 +692,147 @@ describe("C21 kept from the loop of batch 6.2 — state transition testing", () 
     await advance(1000); // the first retry delay
 
     expect(changesOf(2).map((change) => change.id)).toEqual(second);
+  });
+});
+
+/**
+ * The second cycle (final review of batch 8.6b): findings 1, 2, 3, 6 and 8.
+ */
+describe("C21 an editor open during a load — state transition testing", () => {
+  // Finding 1: an editor copies the group when it opens. A load while it is
+  // open would let Done write that old copy over the loaded data on a fresh
+  // version, with no conflict. So the load waits for the editor to close.
+  it("while an editor is open, a load waits, and runs when it closes", async () => {
+    const h = startLoop(plannerOf(1));
+    h.loop.controls.setEditing(true);
+    h.setPrice(11000);
+    await advance(1000);
+    request(0).answer(200, savedAnswer(0, 5, T1)); // another device saved
+    await settle();
+    await advance(60_000);
+    expect(sent).toHaveLength(1);
+
+    h.loop.controls.setEditing(false);
+    await settle();
+    expect(request(1).path).toBe("/api/planner/open");
+  });
+
+  it("an edit made in an editor opened before the other device's save is sent on the old version, so the server can refuse it", async () => {
+    const h = startLoop(plannerOf(1));
+    h.loop.controls.setEditing(true);
+    // The other device changed the group (version T2) and saved; this tab's
+    // save of the template shows the jump.
+    h.edit({ ...h.screen.items, template: "Mine" });
+    await advance(1000);
+    request(0).answer(200, savedAnswer(0, 5, T1));
+    await settle();
+
+    h.setPrice(11000); // Done in the editor that was open all along
+    await advance(1000);
+
+    expect(changesOf(1)).toEqual([
+      { kind: "group", id: G1, base: T0, value: groupOf(11000) },
+    ]);
+  });
+});
+
+describe("C21 a load and an edit in one render — state transition testing", () => {
+  // Finding 2: the load answers after an edit reached the reducer but before
+  // React drew it. The edit stays, and it is sent.
+  it("an edit dispatched before the load's answer, and not drawn yet, stays and is sent", async () => {
+    const h = startLoop(plannerOf(1));
+    h.setPrice(11000);
+    await advance(1000);
+    request(0).answer(200, savedAnswer(0, 5, T1));
+    await settle();
+    expect(request(1).path).toBe("/api/planner/open");
+
+    h.reduce({
+      type: "items/edit",
+      items: { ...h.screen.items, groups: [groupOf(12000)] },
+    }); // dispatched, not drawn
+    request(1).answer(200, plannerOf(5, 14000));
+    await settle();
+    h.render();
+
+    expect(h.screen.items.groups[0]?.priceMinor).toBe(12000);
+    await advance(1000);
+    expect(request(2).path).toBe("/api/planner/changes");
+  });
+
+  // Finding 3: a render that holds both the loop's load and her edit still
+  // sends the edit.
+  it("a load drawn together with an edit made after it still sends the edit", async () => {
+    const h = startLoop(plannerOf(1));
+    Object.assign(document, { visibilityState: "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await advance(60_001);
+    Object.assign(document, { visibilityState: "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await settle();
+    request(0).answer(200, plannerOf(1)); // nothing changed elsewhere
+    await settle(); // the load reached the reducer, not drawn yet
+    h.reduce({
+      type: "items/edit",
+      items: { ...h.screen.items, template: "After the load" },
+    });
+    h.render();
+    await advance(1000);
+
+    expect(request(1).path).toBe("/api/planner/changes");
+    expect(changesOf(1)).toEqual([
+      {
+        kind: "template",
+        id: "template",
+        base: T0,
+        value: "After the load",
+      },
+    ]);
+  });
+});
+
+describe("C21 a Reload whose load fails — state transition testing", () => {
+  // Finding 6.
+  it("keeps the dialog, sends nothing, and Reload works again", async () => {
+    const h = startLoop(plannerOf(4));
+    h.replace([]);
+    await advance(1000);
+    request(0).answer(409, { revision: 6, conflicts: [] });
+    await settle();
+    h.render();
+
+    h.loop.controls.reload();
+    await settle();
+    request(1).fail();
+    await settle();
+    h.render();
+    await advance(60_000);
+
+    expect(sent).toHaveLength(2);
+    expect(h.screen.sync.conflict).toEqual({ kind: "replaced" });
+
+    h.loop.controls.reload();
+    await settle();
+    expect(request(2).path).toBe("/api/planner/open");
+  });
+});
+
+describe("C21 a locked planner — equivalence partitioning of the answer", () => {
+  // Finding 8: after the way back the planner is locked (503). The tab says
+  // so, keeps the edit and tries again later.
+  it("a 503 says the planner is closed, keeps the edit and is retried", async () => {
+    const h = startLoop();
+    h.setPrice(11000);
+    await advance(1000);
+    request(0).answer(503, { error: "The planner is closed." });
+    await settle();
+    h.render();
+
+    expect(h.screen.sync).toMatchObject({
+      status: "retrying",
+      problem: { kind: "closed" },
+    });
+    await advance(1000);
+    expect(request(1).path).toBe("/api/planner/changes");
   });
 });

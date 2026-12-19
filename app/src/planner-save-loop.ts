@@ -97,6 +97,8 @@ export type PlannerControls = {
   useSaved: () => void;
   /** After a replacement met a newer revision: show the saved planner. */
   reload: () => void;
+  /** An editor holds a draft (stub, Red). */
+  setEditing: (editing: boolean) => void;
 };
 
 export const createPlannerSync = ({
@@ -365,6 +367,9 @@ export const createPlannerSync = ({
         dispatch({ type: "remote/resolved", items: chosen.items, view });
         state = { ...state, items: chosen.items, view };
         void flush();
+      },
+      setEditing() {
+        throw new Error("not implemented");
       },
       reload() {
         if (conflict?.kind !== "replaced") return;
