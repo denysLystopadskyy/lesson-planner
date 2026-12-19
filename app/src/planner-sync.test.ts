@@ -615,6 +615,53 @@ describe("C5 the view takes each saved version — equivalence partitioning", ()
   });
 });
 
+/**
+ * A known defect of moves, pinned with the screen it should give
+ * (testing.md: a known defect gets a DEF row and a pinned test). Vitest has no
+ * `fixme`, so it is skipped. The app first writes moves in batch 8.8.
+ */
+describe("Known defect of moves, pinned — error guessing", () => {
+  const g = group();
+  const l = lesson(g.id, { localDate: "2027-04-02" });
+  const view = viewWith([g], [l]);
+  const theirs = lesson(g.id, { localDate: "2027-04-09" });
+  const conflicts: Conflict[] = [
+    {
+      kind: "lesson",
+      id: l.id,
+      reason: "day-taken",
+      current: at(theirs, V2),
+    },
+  ];
+  /** L moved to the taken day, and a new or saved M moved to L. */
+  const resolved = (m: LessonItem, saved: SavedView) =>
+    resolve(
+      itemsFrom(saved, {
+        lessons: [{ ...l, localDate: "2027-04-09" }, m],
+      }),
+      saved,
+      conflicts,
+      "saved",
+    );
+
+  it.skip("DEF-054: use the saved one keeps a new lesson's move to a lesson that stays", () => {
+    const m = lesson(g.id, {
+      localDate: "2027-04-05",
+      status: "moved",
+      movedTo: l.id,
+    });
+    expect(resolved(m, view).items.lessons).toContainEqual(m);
+  });
+
+  it.skip("DEF-054: use the saved one keeps a saved lesson's new move to a lesson that stays", () => {
+    const planned = lesson(g.id, { localDate: "2027-04-05" });
+    const m = { ...planned, status: "moved" as const, movedTo: l.id };
+    expect(
+      resolved(m, viewWith([g], [l, planned])).items.lessons,
+    ).toContainEqual(m);
+  });
+});
+
 describe("C6 the revision rule — state transition testing", () => {
   const CURRENT: RevisionState = { phase: "current", base: 5, seen: 5 };
   const BEHIND: RevisionState = { phase: "behind", base: 5, seen: 7 };
@@ -716,6 +763,21 @@ describe("C6 the revision rule — state transition testing", () => {
       false,
     ]);
   });
+
+  it.each([
+    ["at the base", 5, "current"],
+    ["at base + 1", 6, "behind"],
+  ] as const)(
+    "an answer with no written field, %s, is safe (independent review)",
+    (_title, revision, phase) => {
+      const event = {
+        type: "answered",
+        revision,
+        unsaved: false,
+      } as unknown as RevisionEvent;
+      expect(nextRevision(CURRENT, event).phase).toBe(phase);
+    },
+  );
 
   it("an answer that fits moves both numbers to it", () => {
     expect(
