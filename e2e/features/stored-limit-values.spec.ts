@@ -104,3 +104,43 @@ failedMove.describe(
     }
   },
 );
+
+failedMove.describe(
+  "A planner the old app cannot read — equivalence partitioning",
+  () => {
+    // Scoped review 1 of 8.6b, finding 8: the screen of a failed move says
+    // when the file holds the documents as stored, not a backup.
+    failedMove(
+      "The file holds the planner as stored, and the screen says so",
+      async ({ page, request, sessionToken }) => {
+        const token = tokenOf(sessionToken);
+        const deleted = await request.delete("/api/planner", {
+          headers: auth(token),
+        });
+        expect(deleted.ok()).toBe(true);
+        await seedStored(request, token, "data", { not: "a list" });
+        await page.reload();
+
+        await expect(page.getByRole("alert")).toContainText(
+          "Your planner could not be opened in the new version.",
+        );
+        const download = page.waitForEvent("download");
+        await page.getByRole("button", { name: "Download a backup" }).click();
+        const file = await download;
+        expect(file.suggestedFilename()).toMatch(
+          /^lesson-planner-stored-documents-/,
+        );
+        const stream = await file.createReadStream();
+        const chunks: Buffer[] = [];
+        for await (const chunk of stream) chunks.push(chunk as Buffer);
+        const contents = JSON.parse(Buffer.concat(chunks).toString("utf8")) as {
+          documents: { data: unknown };
+        };
+        expect(contents.documents.data).toEqual({ not: "a list" });
+        await expect(page.getByRole("alert")).toContainText(
+          "The file holds your planner exactly as it was stored.",
+        );
+      },
+    );
+  },
+);
