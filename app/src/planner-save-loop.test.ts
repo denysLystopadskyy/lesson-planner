@@ -511,7 +511,7 @@ describe("C21 a replacement — state transition testing", () => {
     request(1).answer(200, plannerOf(6, 30000));
     await settle();
     h.render();
-    expect(await done).toBe(true);
+    expect(await done).toBeNull(); // loaded: no problem to show
     expect(h.screen.items.groups[0]?.priceMinor).toBe(30000);
     expect(h.screen.sync).toMatchObject({ status: "saved", conflict: null });
     expect(isUnsaved(h.screen)).toBe(false);
@@ -781,6 +781,93 @@ describe("C21 an editor that opens or closes around a load — state transition 
     await advance(1000); // the edit's wait
 
     expect(request(1).path).toBe("/api/planner/changes");
+    // Scoped review 2: the other device's save is loaded after hers.
+    request(1).answer(200, savedAnswer(1, 6, T1));
+    await settle();
+    expect(sent.map((one) => one.path)).toEqual([
+      "/api/planner/changes",
+      "/api/planner/changes",
+      "/api/planner/open",
+    ]);
+  });
+});
+
+describe("C21 a load drawn after an editor opened — state transition testing", () => {
+  // Scoped review 2, finding 3: the load reached the reducer just before
+  // the editor opened, and React draws both together. The load is not
+  // shown under the editor; it runs again when the editor closes.
+  it("a load not drawn yet when an editor opens is dropped, and runs when it closes", async () => {
+    const h = startLoop(plannerOf(1));
+    h.setPrice(11000);
+    await advance(1000);
+    request(0).answer(200, savedAnswer(0, 5, T1)); // another device saved
+    await settle();
+    request(1).answer(200, plannerOf(5, 14000));
+    await settle(); // the load reached the reducer, not drawn yet
+
+    h.loop.controls.setEditing(true);
+    h.render();
+    expect(h.screen.items.groups[0]?.priceMinor).toBe(11000);
+
+    h.loop.controls.setEditing(false);
+    await settle();
+    expect(request(2).path).toBe("/api/planner/open");
+  });
+});
+
+describe("C21 a Reload refused for the session — equivalence partitioning", () => {
+  // Scoped review 2, finding 4: the dialog must not say "check the
+  // connection" when the session has ended.
+  it("a Reload that meets a 401 answers sign-in", async () => {
+    const h = startLoop(plannerOf(4));
+    h.replace([]);
+    await advance(1000);
+    request(0).answer(409, { revision: 6, conflicts: [] });
+    await settle();
+    h.render();
+
+    const first = h.loop.controls.reload();
+    await settle();
+    request(1).answer(401, { error: "no token" });
+    await settle();
+    sent[2]?.answer(401, { error: "no token" }); // the retry with a new token
+    await settle();
+
+    expect(await first).toEqual({ kind: "sign-in" });
+    expect(h.screen.sync.conflict).toEqual({ kind: "replaced" });
+  });
+});
+
+describe("C21 an undo after a lost answer — state transition testing", () => {
+  // Scoped review 2, finding 5: the server wrote her edit, but its answer
+  // was lost. She undoes the edit before the retry. The tab then loads and
+  // shows what the server holds, her edit, rather than a screen that
+  // differs from the server without a word.
+  it("shows what the server holds", async () => {
+    const h = startLoop(plannerOf(1));
+    h.setPrice(11000);
+    await advance(1000);
+    request(0).fail(); // written, but the answer was lost
+    await settle();
+    h.render();
+    Object.assign(document, { visibilityState: "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await advance(60_001);
+    request(1).fail();
+    await settle();
+    h.render();
+    Object.assign(document, { visibilityState: "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await settle();
+
+    h.setPrice(10000); // her undo
+    await settle();
+    request(2).answer(200, plannerOf(2, 11000)); // the server holds the edit
+    await settle();
+    h.render();
+
+    expect(h.screen.items.groups[0]?.priceMinor).toBe(11000);
+    expect(isUnsaved(h.screen)).toBe(false);
   });
 });
 
@@ -912,7 +999,7 @@ describe("C21 a Reload whose load fails — state transition testing", () => {
     h.render();
     await advance(60_000);
 
-    expect(await first).toBe(false); // the dialog says the load failed
+    expect(await first).toEqual({ kind: "network" }); // the dialog says why
     expect(sent).toHaveLength(2);
     expect(h.screen.sync.conflict).toEqual({ kind: "replaced" });
 

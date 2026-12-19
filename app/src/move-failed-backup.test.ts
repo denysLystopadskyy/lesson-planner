@@ -78,4 +78,18 @@ describe("C26 the backup of a failed move — equivalence partitioning", () => {
       documents: { template: { not: "text" } },
     });
   });
+
+  // Scoped review 2, finding 1: the screen of a failed move must not fail
+  // when an answer leaves the template out.
+  it("documents with no template key: a version 1 backup, no error", () => {
+    const groups = [{ name: "Kunze", price: 100, currency: "UAH", dates: [] }];
+    const { template: _left, ...withoutTemplate } = docs(groups);
+    const backup = failedMoveBackup(
+      withoutTemplate as unknown as ServerDocuments,
+      NOW,
+      ORIGIN,
+    );
+
+    expect(backup.asStored).toBe(false);
+  });
 });
