@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Change, Conflict } from "../../shared/planner/changes.ts";
+import { CLOSED } from "../../shared/planner/messages.ts";
 import type { GroupItem, Planner } from "../../shared/planner/types";
 import { createPlannerSync } from "./planner-save-loop";
 import {
@@ -504,12 +505,13 @@ describe("C21 a replacement — state transition testing", () => {
       conflict: { kind: "replaced" },
     });
 
-    h.loop.controls.reload();
+    const done = h.loop.controls.reload();
     await settle();
     expect(request(1).path).toBe("/api/planner/open");
     request(1).answer(200, plannerOf(6, 30000));
     await settle();
     h.render();
+    expect(await done).toBe(true);
     expect(h.screen.items.groups[0]?.priceMinor).toBe(30000);
     expect(h.screen.sync).toMatchObject({ status: "saved", conflict: null });
     expect(isUnsaved(h.screen)).toBe(false);
@@ -717,7 +719,7 @@ describe("C21 an editor open during a load — state transition testing", () => 
     expect(request(1).path).toBe("/api/planner/open");
   });
 
-  it("an edit made in an editor opened before the other device's save is sent on the old version, so the server can refuse it", async () => {
+  it("an edit made in an editor opened before the other device's save is sent on the old version", async () => {
     const h = startLoop(plannerOf(1));
     h.loop.controls.setEditing(true);
     // The other device changed the group (version T2) and saved; this tab's
@@ -732,6 +734,77 @@ describe("C21 an editor open during a load — state transition testing", () => 
 
     expect(changesOf(1)).toEqual([
       { kind: "group", id: G1, base: T0, value: groupOf(11000) },
+    ]);
+  });
+});
+
+describe("C21 an editor that opens or closes around a load — state transition testing", () => {
+  // Scoped review 1, finding 1: the load was already out when the editor
+  // opened. Its answer must not reach the screen under the editor.
+  it("an editor opened while a load is out keeps that load off the screen, and loads again when it closes", async () => {
+    const h = startLoop(plannerOf(1));
+    h.setPrice(11000);
+    await advance(1000);
+    request(0).answer(200, savedAnswer(0, 5, T1)); // another device saved
+    await settle();
+    expect(request(1).path).toBe("/api/planner/open");
+
+    h.loop.controls.setEditing(true);
+    request(1).answer(200, plannerOf(5, 14000));
+    await settle();
+    h.render();
+    expect(h.screen.items.groups[0]?.priceMinor).toBe(11000);
+
+    h.loop.controls.setEditing(false);
+    await settle();
+    expect(request(2).path).toBe("/api/planner/open");
+  });
+
+  // Scoped review 1, finding 6: Done and the close of the editor arrive in
+  // one render, and App's effect runs before the provider's. The edit is
+  // sent first, with no load that is thrown away.
+  it("an editor's Done and its close in one render send the edit before any load", async () => {
+    const h = startLoop(plannerOf(1));
+    h.loop.controls.setEditing(true);
+    h.edit({ ...h.screen.items, template: "Mine" });
+    await advance(1000);
+    request(0).answer(200, savedAnswer(0, 5, T1)); // another device saved
+    await settle();
+    h.render();
+
+    h.reduce({
+      type: "items/edit",
+      items: { ...h.screen.items, groups: [groupOf(11000)] },
+    }); // Done, not drawn yet
+    h.loop.controls.setEditing(false); // App's effect
+    h.render(); // the provider's effect: observe
+    await settle();
+
+    expect(request(1).path).toBe("/api/planner/changes");
+  });
+});
+
+describe("C21 an edit undone while the tab is behind — state transition testing", () => {
+  // Scoped review 1, finding 5: while an editor was open, an answer showed
+  // that another device saved; she then made an edit and undid it. Nothing
+  // is unsent, so the load runs as soon as the editor closes.
+  it("an undone edit does not keep the tab from loading when the editor closes", async () => {
+    const h = startLoop(plannerOf(1));
+    h.loop.controls.setEditing(true);
+    h.edit({ ...h.screen.items, template: "Mine" });
+    await advance(1000);
+    request(0).answer(200, savedAnswer(0, 5, T1)); // another device saved
+    await settle();
+    h.render();
+
+    h.setPrice(11000);
+    h.setPrice(10000); // undone: the server holds this
+    h.loop.controls.setEditing(false);
+    await settle();
+
+    expect(sent.map((one) => one.path)).toEqual([
+      "/api/planner/changes",
+      "/api/planner/open",
     ]);
   });
 });
@@ -801,13 +874,14 @@ describe("C21 a Reload whose load fails — state transition testing", () => {
     await settle();
     h.render();
 
-    h.loop.controls.reload();
+    const first = h.loop.controls.reload();
     await settle();
     request(1).fail();
     await settle();
     h.render();
     await advance(60_000);
 
+    expect(await first).toBe(false); // the dialog says the load failed
     expect(sent).toHaveLength(2);
     expect(h.screen.sync.conflict).toEqual({ kind: "replaced" });
 
@@ -824,7 +898,7 @@ describe("C21 a locked planner — equivalence partitioning of the answer", () =
     const h = startLoop();
     h.setPrice(11000);
     await advance(1000);
-    request(0).answer(503, { error: "The planner is closed." });
+    request(0).answer(503, { error: CLOSED });
     await settle();
     h.render();
 
@@ -834,5 +908,21 @@ describe("C21 a locked planner — equivalence partitioning of the answer", () =
     });
     await advance(1000);
     expect(request(1).path).toBe("/api/planner/changes");
+  });
+
+  // Scoped review 1, finding 2: the platform answers 503 too, for an
+  // ordinary outage. Only the lock's own words mean "closed".
+  it("a 503 without the lock's words is a network fault", async () => {
+    const h = startLoop();
+    h.setPrice(11000);
+    await advance(1000);
+    request(0).answer(503, { error: "Service Unavailable" });
+    await settle();
+    h.render();
+
+    expect(h.screen.sync).toMatchObject({
+      status: "retrying",
+      problem: { kind: "network" },
+    });
   });
 });

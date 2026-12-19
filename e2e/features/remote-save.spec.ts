@@ -1,4 +1,5 @@
 import type { Dialog, Page, Request } from "@playwright/test";
+import { CLOSED } from "../../shared/planner/messages.ts";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import { plannerState } from "../ui/support/planner-state";
@@ -814,7 +815,7 @@ signedIn.describe(
           route.fulfill({
             status: 503,
             contentType: "application/json",
-            body: JSON.stringify({ error: "The planner is closed." }),
+            body: JSON.stringify({ error: CLOSED }),
           }),
         );
 

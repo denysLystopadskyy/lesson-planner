@@ -251,6 +251,51 @@ nonEmpty.describe(
         expect(await namesOnServer(read)).toEqual(["From Another Device"]);
       },
     );
+
+    // Scoped review 1 of 8.6b, finding 4: a Reload whose load fails keeps
+    // the dialog, and says why nothing changed.
+    nonEmpty(
+      "A Reload whose load fails says so, and a second Reload shows the newer data",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const file = testInfo.outputPath("her-backup.json");
+        await writeBackup(file);
+        await expect(indicator(page)).toHaveText(SAVED);
+        await putServerDocument(request, token, "data", [
+          {
+            name: "From Another Device",
+            price: 100,
+            currency: "UAH",
+            dates: [],
+            monthlyOverrides: {},
+          },
+        ]);
+        answerConfirms(page);
+        await actor.attemptsTo(importBackup(file));
+        const dialog = page.locator("#conflictModal");
+        await expect(dialog).toContainText("nothing was replaced");
+
+        // When her first Reload gets no answer,
+        await page.route(
+          "**/api/planner/open",
+          (route) => route.abort("internetdisconnected"),
+          { times: 1 },
+        );
+        await dialog.getByRole("button", { name: "Reload" }).click();
+
+        // then the dialog stays and says the planner could not be loaded,
+        await expect(dialog).toContainText(
+          "The saved planner could not be loaded.",
+        );
+
+        // and a second Reload shows the newer data.
+        await dialog.getByRole("button", { name: "Reload" }).click();
+        await expect(dialog).toHaveCount(0);
+        await expect(page.getByTestId("group-card-name")).toHaveText([
+          "From Another Device",
+        ]);
+      },
+    );
   },
 );
 

@@ -55,4 +55,27 @@ describe("C26 the backup of a failed move — equivalence partitioning", () => {
       documents: { data: { not: "a list" } },
     });
   });
+
+  // Scoped review 1, finding 3: the loader turns a template that is not
+  // text into the default one, with no word about it.
+  it("a stored template that is not text: the file holds the documents as stored, and says so", () => {
+    const groups = [{ name: "Kunze", price: 100, currency: "UAH", dates: [] }];
+    const backup = failedMoveBackup(
+      {
+        ...docs(groups),
+        template: {
+          body: { not: "text" },
+          schemaVersion: 1,
+          updatedAt: "2026-12-18T10:00:00.000Z",
+        },
+      },
+      NOW,
+      ORIGIN,
+    );
+
+    expect(backup.asStored).toBe(true);
+    expect(JSON.parse(backup.contents)).toMatchObject({
+      documents: { template: { not: "text" } },
+    });
+  });
 });
