@@ -30,8 +30,8 @@ import {
  */
 
 const T0 = "2026-06-15T09:00:00.000Z";
-const G1 = "00000000-0000-4000-8000-000000000001";
-const L1 = "00000000-0000-4000-8000-000000000002";
+const G1 = "aaaaaaaa-0000-4000-8000-aaaaaaaaaaa1";
+const L1 = "aaaaaaaa-0000-4000-8000-aaaaaaaaaaa2";
 
 const plannerOf = (over: Partial<Planner> = {}): Planner => ({
   revision: 3,

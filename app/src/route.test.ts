@@ -21,9 +21,9 @@ describe("parseRoute — equivalence partitioning", () => {
   // Batch 8.6b: a group is `#/group/<id>`, its id a lower-case UUID (the
   // design, "Links").
   it("A group route carries its id", () => {
-    expect(parseRoute("#/group/00000000-0000-4000-8000-000000000001")).toEqual({
+    expect(parseRoute("#/group/aaaaaaaa-0000-4000-8000-aaaaaaaaaaa1")).toEqual({
       view: "group",
-      id: "00000000-0000-4000-8000-000000000001",
+      id: "aaaaaaaa-0000-4000-8000-aaaaaaaaaaa1",
     });
   });
 
@@ -50,9 +50,9 @@ describe("parseRoute — equivalence partitioning", () => {
       "#/group/1.5",
       "#/group/",
       "#/group/one",
-      "#/group/00000000-0000-4000-8000-000000000001/extra",
-      "#/group/ABCDEF00-0000-4000-8000-000000000001",
-      "#/group/00000000-0000-4000-8000-00000000000",
+      "#/group/aaaaaaaa-0000-4000-8000-aaaaaaaaaaa1/extra",
+      "#/group/AAAAAAAA-0000-4000-8000-AAAAAAAAAAA1",
+      "#/group/aaaaaaaa-0000-4000-8000-aaaaaaaaaaa",
       "#/group",
     ]) {
       expect(parseRoute(hash), hash).toEqual(MAIN);
@@ -107,7 +107,7 @@ describe("formatRoute — equivalence partitioning", () => {
       { view: "newGroup" },
       { view: "template" },
       { view: "account" },
-      { view: "group", id: "00000000-0000-4000-8000-000000000001" },
+      { view: "group", id: "aaaaaaaa-0000-4000-8000-aaaaaaaaaaa1" },
       { view: "week", monday: "2026-06-15" },
     ];
     for (const route of routes) {

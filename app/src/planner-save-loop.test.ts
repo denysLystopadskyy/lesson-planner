@@ -32,7 +32,7 @@ import {
 const T0 = "2026-06-15T09:00:00.000Z";
 const T1 = "2026-06-15T09:00:01.000Z";
 const T2 = "2026-06-15T09:00:02.000Z";
-const G1 = "00000000-0000-4000-8000-000000000001";
+const G1 = "aaaaaaaa-0000-4000-8000-aaaaaaaaaaa1";
 
 const groupOf = (priceMinor: number): GroupItem => ({
   id: G1,
