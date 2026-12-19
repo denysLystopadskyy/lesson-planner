@@ -134,6 +134,16 @@ var identify = async (header) => {
 		userId: user.sub
 	};
 };
+// server/documents/moved.ts
+var MOVED = "Your planner has moved to the new version of the app. Reload the page.";
+var moveLock = async (tx, userId) => {
+	await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`planner-move:${userId}`}, 0))`);
+};
+var hasMoved = async (tx, userId) => {
+	const [row] = (await tx.execute(sql`select moved_at is not null as moved
+        from planners where user_id = ${userId}`)).rows;
+	return row?.moved === true;
+};
 // shared/limits.ts
 var PRICE_MAX = 1e6;
 var PRICE_RULE = "Prices are from 0 to 1,000,000 with at most two decimals.";
@@ -790,7 +800,15 @@ var refusalFor = async (tx, userId, key, body, current) => {
           limit 1`));
 	return limitRefusal(key, body, before?.body == null ? null : JSON.parse(before.body)) === null ? null : refused;
 };
-var saveDocument = (db, userId, key, body, base) => db.transaction((tx) => saveDocumentIn(tx, userId, key, body, base));
+var saveDocument = (db, userId, key, body, base) => db.transaction(async (tx) => {
+	await moveLock(tx, userId);
+	await selectDocument(tx, userId, key, true);
+	if (await hasMoved(tx, userId)) return {
+		saved: false,
+		gone: true
+	};
+	return saveDocumentIn(tx, userId, key, body, base);
+});
 var saveDocumentIn = async (tx, userId, key, body, base) => {
 	const json = JSON.stringify(body);
 	const current = await selectDocument(tx, userId, key, true);
@@ -859,6 +877,7 @@ var documentRoutes = new Hono();
 documentRoutes.get("/documents", async (c) => {
 	const caller = await identify(c.req.header("authorization"));
 	if (!caller.ok) return c.json({ error: caller.error }, caller.status);
+	if (await hasMoved(getDb(), caller.userId)) return c.json({ error: MOVED }, 410);
 	const rows = rowsOf(await getDb().execute(sql`select key, body::text as body, schema_version, ${UPDATED_AT_ISO} as updated_at
           from documents
           where user_id = ${caller.userId}`));
@@ -905,6 +924,7 @@ documentRoutes.put("/documents/:key", async (c) => {
 	if ("error" in save) return c.json({ error: save.error }, 400);
 	const outcome = await saveDocument(getDb(), caller.userId, key, save.body, save.base);
 	if (outcome.saved) return c.json({ updatedAt: outcome.updatedAt });
+	if ("gone" in outcome) return c.json({ error: MOVED }, 410);
 	if ("refused" in outcome) return c.json({ error: outcome.refused }, 400);
 	return c.json({ document: outcome.document }, 409);
 });
@@ -912,6 +932,8 @@ documentRoutes.delete("/documents", async (c) => {
 	const caller = await identify(c.req.header("authorization"));
 	if (!caller.ok) return c.json({ error: caller.error }, caller.status);
 	const deleted = await getDb().transaction(async (tx) => {
+		await moveLock(tx, caller.userId);
+		if (await hasMoved(tx, caller.userId)) return null;
 		const versions = rowsOf(await tx.execute(sql`delete from document_versions
             where user_id = ${caller.userId}
             returning id`));
@@ -922,6 +944,7 @@ documentRoutes.delete("/documents", async (c) => {
 			versions: versions.length
 		};
 	});
+	if (deleted === null) return c.json({ error: MOVED }, 410);
 	return c.json({ deleted });
 });
 // server/health.ts
@@ -1068,7 +1091,8 @@ var parsed = (body) => body == null ? null : JSON.parse(body);
 var oldDocument = async (tx, userId) => {
 	const rows = rowsOf(await tx.execute(sql`select key, body::text as body
           from documents
-          where user_id = ${userId} and key in ('data', 'settings')`));
+          where user_id = ${userId} and key in ('data', 'settings')
+          for share`));
 	const data = rows.find((row) => row.key === "data");
 	const settings = parsed(rows.find((row) => row.key === "settings")?.body);
 	const body = data === void 0 ? [] : parsed(data.body);
@@ -1145,7 +1169,10 @@ var openPlanner = async (db, userId, request) => {
               for update`));
 				if (!state) throw new Error("the planner row disappeared");
 				if (state.locked) throw new PlannerClosed();
-				if (!state.moved) await move(tx, userId, state.time_zone);
+				if (!state.moved) {
+					await moveLock(tx, userId);
+					await move(tx, userId, state.time_zone);
+				}
 				if (request.confirmFrom !== void 0) await tx.execute(sql`update planners set confirm_from = ${request.confirmFrom}::date
               where user_id = ${userId} and confirm_from is null`);
 				return readPlanner(tx, userId);

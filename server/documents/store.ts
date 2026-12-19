@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 
 import { SCHEMA_VERSION, type DocumentKey } from "../../shared/documents.ts";
 import type { Db, DbExecutor } from "../db.ts";
+import { hasMoved, moveLock } from "./moved.ts";
 import { limitRefusal } from "./validate.ts";
 
 /** How many previous bodies each user and key keeps. */
@@ -67,6 +68,9 @@ export type SaveOutcome =
   /** The body adds a value that breaks a limit (batch 8.2). */
   | { saved: false; refused: string };
 
+/** An old route's save: also `gone` when the planner has moved (batch 8.6). */
+export type OldSaveOutcome = SaveOutcome | { saved: false; gone: true };
+
 /**
  * The limits for a body that replaces `current`. It may add no break to the
  * stored document, **or** none to the version before it: Undo after an import
@@ -107,6 +111,10 @@ const refusalFor = async (
  * covers the race where two first saves arrive together: the second inserts
  * nothing, reads the winner's row, and gets the 409 it would have got had it
  * arrived a moment later.
+ *
+ * **Only the old route calls this** (`PUT /api/documents/:key`). For an
+ * account whose planner has moved it writes nothing and answers `gone`
+ * (batch 8.6, DEF-047; see `moved.ts`).
  */
 export const saveDocument = (
   db: Db,
@@ -114,11 +122,19 @@ export const saveDocument = (
   key: DocumentKey,
   body: unknown,
   base: string | null,
-): Promise<SaveOutcome> =>
-  db.transaction((tx) => saveDocumentIn(tx, userId, key, body, base));
+): Promise<OldSaveOutcome> =>
+  db.transaction(async (tx): Promise<OldSaveOutcome> => {
+    // DEF-047 (batch 8.6), in this order: the user's move lock, then the
+    // row lock, then a plain read of `moved_at`. See `moved.ts`.
+    await moveLock(tx, userId);
+    await selectDocument(tx, userId, key, true);
+    if (await hasMoved(tx, userId)) return { saved: false, gone: true };
+    return saveDocumentIn(tx, userId, key, body, base);
+  });
 
 /**
- * The steps of `saveDocument` inside a transaction that the caller holds.
+ * The steps of `saveDocument` inside a transaction that the caller holds,
+ * without the move check: the planner's own saves use it after the move.
  * Batch 8.4 saves the settings and the template this way, inside the
  * transaction of a planner save, so that they keep `document_versions` and
  * the limit rule of batch 8.2.

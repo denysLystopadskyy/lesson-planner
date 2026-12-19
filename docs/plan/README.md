@@ -76,7 +76,8 @@ record that holds the detail.
 - **Security and data:** [#102](https://github.com/denysLystopadskyy/lesson-planner/issues/102) (DEF-035, a preview copies her data),
   [#106](https://github.com/denysLystopadskyy/lesson-planner/issues/106) (the preview guard does not stop the Neon copy),
   [#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101) (CI is not a required check), [#103](https://github.com/denysLystopadskyy/lesson-planner/issues/103) (backups reach
-  back 6 hours; the retention period and Neon's 90-day rule).
+  back 6 hours; the retention period and Neon's 90-day rule). #103 (batch 7.7) is a post step after batch 8.10
+  (owner, 2026-12-19: "Postpone backups as post steps in our plan"); it is no longer a condition of batch 8.6.
 - **Leftovers:** [#105](https://github.com/denysLystopadskyy/lesson-planner/issues/105) (the 5.4 checklist rows, the 6.6 carry-overs, the
   checks never recorded, the records and the owner confirmations).
 - **Owner decisions:** [#131](https://github.com/denysLystopadskyy/lesson-planner/issues/131) (the `TBD`s in the test strategy),
@@ -103,12 +104,13 @@ record that holds the detail.
   [#140](https://github.com/denysLystopadskyy/lesson-planner/issues/140) (DEF-040, the intermittent test),
   [#141](https://github.com/denysLystopadskyy/lesson-planner/issues/141) (the owner shows the week page to the teacher).
 - **From batch 8.3** ([page](p8-03-tables-and-conversion.md)): DEF-046 (`moved_to` is not tied to one group;
-  for 8.4 or 8.8), DEF-047 (`open` reads without a lock; for 8.6), DEF-048 (`timeZone` is stored as sent;
+  for 8.4 or 8.8), DEF-047 (`open` reads without a lock; fixed in 8.6a, proven on Postgres 18.7), DEF-048 (`timeZone` is stored as sent;
   the browser's half is built in 8.5, and 8.6 sends it). Batch 8.6 must also name the default-currency change of legacy groups to the owner
-  before the move (DEF-003), and cover an account with no `data` row. Not verified: the row lock with two
-  parallel connections, and a signed-in load on production after #151. Risks R10 and R2 are not rated.
+  before the move (DEF-003; the owner answered "Accepted" on 2026-12-19, recorded on the 8.6a page), and cover
+  an account with no `data` row (done in 8.6a). Two `open` calls on two connections were proven in 8.6a.
+  Not verified: a signed-in load on production after #151. Risks R10 and R2 are not rated.
 - **From batch 8.4** ([page](p8-04-saving-routes.md)): not verified are a signed-in save on production after
-  #154 and two `open` calls at the same time. The Neon preview branch of #154 was deleted on
+  #154 (two `open` calls at the same time were proven in 8.6a). The Neon preview branch of #154 was deleted on
   2026-12-19 with the owner's yes. DEF-047 (8.6), DEF-048 and DEF-049 stay open.
 - **From batch 8.5** ([page](p8-05-browser-side-of-saving.md)): for 8.6, wire in DEF-043's fix
   (`hasUnsaved`) and remove the unused `store.ts` state; switch the three modules on; show a `413`
@@ -215,18 +217,19 @@ in the full hub at `39106ad`.
 | [7.2](p7-02-records-and-issues.md)                                | The records are right, and issues are the task list                                       | Merged 2026-12-17, #130         |
 | [7.3](p7-03-vite-and-neon-auth.md)                                | Vite and the Neon sign-in package are up to date                                          | Merged 2026-12-18, #143         |
 | [DEF-040](def-040-wait-for-the-save.md)                           | Specs wait for the save they made                                                         | Merged 2026-12-18, #146         |
-| [DEF-049](def-049-broken-character.md)                            | A broken character is refused, not saved forever                                          | In progress                     |
+| [DEF-049](def-049-broken-character.md)                            | A broken character is refused, not saved forever                                          | Merged 2026-12-19, #157         |
 | [7.4](p7-04-server-in-several-files.md)                           | The server code lives in several files, and one built file deploys                        | Merged 2026-12-18, #149         |
 | [7.5](p7-05-signed-out-planner-goes.md)                           | The signed-out planner goes, and local runs get a test sign-in                            | Merged 2026-12-18, #148         |
 | [7.6](p7-06-tests-start-signed-in.md)                             | Browser tests start signed in and can choose a time zone                                  | Merged 2026-12-18, #152         |
-| [7.6a](p7-06a-ci-time.md)                                         | The `checks` job runs within its 5-minute limit                                           | In progress, #153               |
-| 7.7                                                               | Backups that reach back at least one day                                                  | Planned                         |
+| [7.6a](p7-06a-ci-time.md)                                         | The `checks` job runs within its 5-minute limit                                           | Merged 2026-12-19, #156         |
+| 7.7                                                               | Backups that reach back at least one day                                                  | Post step after 8.10            |
 | [8.1](p8-01-week-schedule.md)                                     | The week schedule, read only                                                              | Merged 2026-12-18, #134         |
 | [8.2](p8-02-limits-for-stored-values.md)                          | Limits for prices, currencies and repeated dates                                          | Merged 2026-12-18, #150         |
 | [8.3](p8-03-tables-and-conversion.md)                             | Tables for groups and lessons, the conversion, and `open`                                 | Merged 2026-12-18, #151         |
 | [8.4](p8-04-saving-routes.md)                                     | The server saves changes, replaces and deletes the planner                                | Merged 2026-12-18, #154         |
 | [8.5](p8-05-browser-side-of-saving.md)                            | The browser side of saving, not switched on                                               | Merged 2026-12-19, #155         |
-| 8.6 – 8.10                                                        | Lessons and week view: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned                         |
+| [8.6a](p8-06a-server-ready-for-the-move.md)                       | The server is ready for the move, not switched on                                         | In progress, #124               |
+| 8.6b – 8.10                                                       | Lessons and week view: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned                         |
 
 ## Phase gates
 
