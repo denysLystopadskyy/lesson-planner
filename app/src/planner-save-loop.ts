@@ -151,8 +151,6 @@ export const createPlannerSync = ({
   let editing = false;
   /** A load dispatched and not yet drawn, or ignored, by the reducer. */
   let pending: PendingLoad | null = null;
-  /** The items the loop itself put on screen (a load, her choice). */
-  let ownItems: PlannerState["items"] | null = null;
   /** Reload is out: a second click does nothing. */
   let reloading = false;
 
@@ -229,27 +227,23 @@ export const createPlannerSync = ({
 
   /**
    * What React drew of a pending load: taken (the loop adopts its view and
-   * revision), ignored (an edit overtook it; the edit is sent, and a later
-   * load follows), or not drawn yet.
+   * revision), ignored (an edit overtook it: that edit is in the same
+   * render, so `observe` sends it, and a later load follows), or not drawn
+   * yet.
    */
-  const settleLoad = (next: PlannerState): "taken" | "ignored" | null => {
-    if (pending === null) return null;
+  const settleLoad = (next: PlannerState) => {
+    if (pending === null) return;
     if (next.view === pending.view) {
       view = pending.view;
       revision = startRevision(pending.revision);
       replaced = Math.max(replaced, pending.upTo);
-      ownItems = pending.items;
       pending = null;
-      return "taken";
-    }
-    if (
+    } else if (
       pending.basedOn !== null &&
       (next.items !== pending.basedOn || next.replace.wanted !== pending.upTo)
     ) {
       pending = null;
-      return "ignored";
     }
-    return null;
   };
 
   /** Sends the wanted replacement; false when it met a newer revision. */
@@ -402,19 +396,18 @@ export const createPlannerSync = ({
 
   return {
     observe(next: PlannerState) {
-      const load = settleLoad(next);
-      // An edit is new items the loop did not put there itself, or a new
-      // replacement. Known by reference, so a render that holds both the
-      // loop's load and her edit still sends the edit (finding 3).
+      settleLoad(next);
+      // Any new items, or a new replacement, count as an edit, so a render
+      // that holds both the loop's load and her edit still sends the edit
+      // (finding 3). A drawn load counts too; `schedule` then finds nothing
+      // unsent and only says so. Her choice in a conflict does not: the loop
+      // sets its own `state` to it at once.
       const edited =
-        (next.items !== state.items && next.items !== ownItems) ||
+        next.items !== state.items ||
         next.replace.wanted !== state.replace.wanted;
       state = next;
       if (edited) {
         step({ type: "edited" });
-        schedule();
-      } else if (load === "ignored" && unsent()) {
-        // A load that an edit overtook was ignored: send the edit.
         schedule();
       }
     },
@@ -438,7 +431,6 @@ export const createPlannerSync = ({
         const chosen = resolve(state.items, view, conflict.conflicts, "mine");
         conflict = null;
         view = chosen.view;
-        ownItems = chosen.items;
         dispatch({ type: "remote/resolved", items: chosen.items, view });
         state = { ...state, items: chosen.items, view };
         void flush();
@@ -448,7 +440,6 @@ export const createPlannerSync = ({
         const chosen = resolve(state.items, view, conflict.conflicts, "saved");
         conflict = null;
         view = chosen.view;
-        ownItems = chosen.items;
         dispatch({ type: "remote/resolved", items: chosen.items, view });
         state = { ...state, items: chosen.items, view };
         void flush();
