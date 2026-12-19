@@ -156,16 +156,38 @@ export const seedStored = async (
   key: DocumentKey,
   body: unknown,
 ): Promise<void> => {
-  const payload = token.split(".")[1] ?? "";
-  const { sub } = JSON.parse(
-    Buffer.from(payload, "base64url").toString("utf8"),
-  ) as { sub: string };
   const response = await request.post("/__test/documents", {
-    data: { userId: sub, key, body },
+    data: { userId: userIdOf(token), key, body },
   });
   if (!response.ok()) {
     throw new Error(
       `POST /__test/documents answered ${String(response.status())}`,
     );
+  }
+};
+
+/** The user id (`sub`) of a minted token. */
+const userIdOf = (token: string): string => {
+  const payload = token.split(".")[1] ?? "";
+  const { sub } = JSON.parse(
+    Buffer.from(payload, "base64url").toString("utf8"),
+  ) as { sub: string };
+  return sub;
+};
+
+/**
+ * Marks the account as moved, as `open` leaves it (batch 8.6b), through the
+ * test route in `scripts/test-seed.mjs`. The old documents routes then answer
+ * `410`. No deployment has the route.
+ */
+export const markMoved = async (
+  request: APIRequestContext,
+  token: string,
+): Promise<void> => {
+  const response = await request.post("/__test/moved", {
+    data: { userId: userIdOf(token) },
+  });
+  if (!response.ok()) {
+    throw new Error(`POST /__test/moved answered ${String(response.status())}`);
   }
 };
