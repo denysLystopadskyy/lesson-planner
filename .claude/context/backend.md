@@ -124,9 +124,9 @@ changes an answer.
 - **The rehearsal: `scripts/rehearse-move.mts`.** Run by the owner on a Neon
   branch of production. The connection string is read with `read -s` into
   `REHEARSAL_DATABASE_URL` (never printed, not in the shell history);
-  `REHEARSAL_PRODUCTION_ENDPOINT` names production's endpoint id, which the
-  script refuses, and `--on-a-branch` is required
-  (`scripts/rehearsal-guard.mts`). It runs the move, the way back and the
+  it runs only on the endpoint named in `REHEARSAL_BRANCH_ENDPOINT`, refuses
+  the one named in `REHEARSAL_PRODUCTION_ENDPOINT`, and needs `--on-a-branch`
+  (`scripts/rehearsal-guard.mts`). A run that compares no account fails. It runs the move, the way back and the
   move again, and prints only "equal" or "not equal" with one hash per
   account; an error prints its kind and SQLSTATE only.
 
