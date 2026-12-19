@@ -40,8 +40,14 @@ Toolkit when any of these happens:
    **Answered on 2026-11-16: it did not fire** (see "Built in batch 6.2").
 3. **Debugging misses an action log.** Time-travel or an action history is
    missed in real debugging sessions, more than once.
-4. **The model outgrows three domains.** New entities join groups, settings,
-   and template.
+4. **An edit changes three or more kinds of data at once** (changed on
+   2026-12-19, batch 8.5; the owner approved the change with the design of
+   2026-12-17). An edit by the user must change three or more kinds of data
+   in one step. Loading, restoring a backup and Clear All do not count. The
+   old trigger, "the model outgrows three domains", would have fired with
+   lessons; the design chose to change the rule, not the library, because
+   saving is already outside React and a new library in the step that moves
+   her data adds risk.
 
 When a trigger fires, migrate to **Redux Toolkit specifically**, not another
 library — the earlier comparison stays valid, and a `useReducer` reducer has
@@ -49,6 +55,31 @@ the same `(state, action) => state` shape as an RTK slice reducer, so the
 reducers written now port into `createSlice` almost verbatim. The migration
 is mechanical, not a rewrite. Record the trigger and the date here when it
 happens.
+
+## Built in batch 8.5 (2026-12-19) — the browser side of saving, not switched on
+
+Batch [8.5](../../docs/plan/p8-05-browser-side-of-saving.md). Only tests use
+these modules until batch 8.6.
+
+- **Trigger 2 (middleware) did not fire, answered again (2026-12-19).** The
+  new save loop splits requests, follows a revision and loads again, as the
+  design asked to check. `app/src/planner-sync.ts` does all of it as pure
+  functions of the state: `changesOf` compares what the screen holds with
+  the last version the server gave, `requestsOf` splits, `nextRevision` is
+  the revision rule, and `resolve` turns "keep mine" or "use the saved one"
+  into a new screen and view. None of them changes an action before the
+  reducer sees it. Batch 8.6 dispatches their results as plain actions.
+- **Trigger 4 has its new text** (above): an edit that changes three or more
+  kinds of data at once. Groups and lessons are two kinds; deleting a group
+  changes both, in one action. It has not fired.
+- **"Unsent" is worked out from the state, never kept in a flag.**
+  `hasUnsaved(items, view)` is the fix of DEF-043: the indicator can work it
+  out during rendering, as React's documentation advises, instead of an
+  effect that runs one render late. Batch 8.6 wires it in; DEF-043 stays open
+  until then.
+- **Moved to batch 8.6:** the unused state of `store.ts` (`pending`,
+  `writeError` and two save actions; issue #123). Both items change code that
+  runs today, and 8.6 rebuilds `store.ts` and `StoreProvider.tsx` anyway.
 
 ## Settled in batch 2b.10
 

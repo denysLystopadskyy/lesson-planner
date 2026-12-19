@@ -173,7 +173,14 @@ describe("C13 every update and deletion keeps the old row — equivalence partit
       put("group", item),
       ...lessons.map((l) => put("lesson", l)),
     ]);
-    await saved(token, [drop("group", item.id, versionOf(first, item.id))]);
+    await saved(token, [
+      drop(
+        "group",
+        item.id,
+        versionOf(first, item.id),
+        lessons.map((l) => ({ id: l.id, base: versionOf(first, l.id) })),
+      ),
+    ]);
     const entries = await historyOf(sub);
     expect(
       entries.map((entry) => [
@@ -576,7 +583,17 @@ describe("C24 the runbook restores everything at a moment — state transition t
     ]);
     const then = await readOpen(token);
     const at = await moment();
-    await saved(token, [drop("group", item.id, versionOf(first, item.id))]);
+    await saved(token, [
+      drop(
+        "group",
+        item.id,
+        versionOf(first, item.id),
+        [target, moved].map((l) => ({
+          id: l.id,
+          base: versionOf(first, l.id),
+        })),
+      ),
+    ]);
 
     await restoreAt(sub, at);
 

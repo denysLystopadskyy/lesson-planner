@@ -783,17 +783,38 @@ var valueProblem = (kind, value) => {
 		case "timeZone": return isTimeZone(value) ? null : "timeZone must be a time zone name, such as Europe/Warsaw";
 	}
 };
+var knownLessons = (value) => {
+	if (!Array.isArray(value)) return "lessons must be a list";
+	const ids = new Set();
+	for (const [index, entry] of value.entries()) {
+		const name = `lessons ${String(index + 1)}`;
+		if (!isRecord(entry)) return `${name} is not an object`;
+		const fields = fieldProblem(entry, ["id", "base"]);
+		if (fields !== null) return `${name}: ${fields}`;
+		const { id, base } = entry;
+		if (typeof id !== "string" || !UUID.test(id)) return `${name}: the id must be a UUID in lower case`;
+		if (!isMoment(base)) return `${name}: base must be a version the server gave`;
+		if (ids.has(id)) return `${name}: the lesson is listed twice`;
+		ids.add(id);
+	}
+	return value.map(({ id, base }) => ({
+		id,
+		base
+	}));
+};
 var parseChange = (raw) => {
 	if (!isRecord(raw)) return "it is not an object";
 	const { kind, id, base } = raw;
 	if (!KINDS.includes(kind)) return `kind must be one of ${KINDS.join(", ")}`;
 	const itemKind = kind;
 	const deleting = "deleted" in raw;
+	const listsLessons = deleting && itemKind === "group";
 	const fields = fieldProblem(raw, [
 		"kind",
 		"id",
 		"base",
-		deleting ? "deleted" : "value"
+		deleting ? "deleted" : "value",
+		...listsLessons ? ["lessons"] : []
 	]);
 	if (fields !== null) return fields;
 	const single = itemKind !== "group" && itemKind !== "lesson";
@@ -802,11 +823,20 @@ var parseChange = (raw) => {
 	if (deleting) {
 		if (raw["deleted"] !== true) return "deleted must be true";
 		if (single) return `${itemKind} cannot be deleted`;
-		return {
+		if (!listsLessons) return {
 			kind: itemKind,
 			id,
 			base,
 			deleted: true
+		};
+		const lessons = knownLessons(raw["lessons"]);
+		if (typeof lessons === "string") return lessons;
+		return {
+			kind: itemKind,
+			id,
+			base,
+			deleted: true,
+			lessons
 		};
 	}
 	const value = raw["value"];
@@ -1349,6 +1379,21 @@ var versionConflict = (change, current) => {
 	if (current !== null && change.base !== current.updatedAt) return "newer";
 	return null;
 };
+var unseenLessons = (stored, change) => {
+	if (change.kind !== "group" || !("deleted" in change)) return null;
+	const group = stored.groups.get(change.id);
+	if (!group) return null;
+	const known = new Map((change.lessons ?? []).map((entry) => [entry.id, entry.base]));
+	const lessons = [...stored.lessons.values()].filter((lesson) => lesson.value.groupId === change.id);
+	if (!lessons.some((lesson) => known.get(lesson.value.id) !== lesson.updatedAt)) return null;
+	return {
+		kind: "group",
+		id: change.id,
+		reason: "lessons-changed",
+		current: group,
+		lessons
+	};
+};
 var readStored = async (tx, userId, changes, planner) => {
 	const lessonIds = changes.filter((change) => change.kind === "lesson").map((change) => change.id);
 	const groupIds = new Set(changes.flatMap((change) => {
@@ -1455,6 +1500,11 @@ var decide = (stored, changes) => {
 			kind: "saved",
 			updatedAt: current?.updatedAt ?? null
 		};
+		const unseen = unseenLessons(stored, change);
+		if (unseen !== null) return {
+			kind: "conflict",
+			conflict: unseen
+		};
 		const reason = versionConflict(change, current);
 		if (reason !== null) return {
 			kind: "conflict",
@@ -1558,19 +1608,22 @@ var saveChanges = async (db, userId, request, now) => {
 			};
 			const writes = changes.filter((_, index) => decisions[index]?.kind === "write");
 			const versions = await writeChanges(tx, userId, stored, writes);
+			const revision = writes.length > 0 ? await finishSave(tx, userId, now) : planner.revision;
+			const saved = changes.map((change, index) => {
+				const decision = decisions[index];
+				const updatedAt = decision?.kind === "saved" ? decision.updatedAt : "deleted" in change ? null : versions.get(`${change.kind}/${change.id}`) ?? null;
+				return {
+					kind: change.kind,
+					id: change.id,
+					updatedAt
+				};
+			});
 			return {
 				status: 200,
 				answer: {
-					revision: writes.length > 0 ? await finishSave(tx, userId, now) : planner.revision,
-					saved: changes.map((change, index) => {
-						const decision = decisions[index];
-						const updatedAt = decision?.kind === "saved" ? decision.updatedAt : "deleted" in change ? null : versions.get(`${change.kind}/${change.id}`) ?? null;
-						return {
-							kind: change.kind,
-							id: change.id,
-							updatedAt
-						};
-					})
+					revision,
+					written: writes.length > 0,
+					saved
 				}
 			};
 		});

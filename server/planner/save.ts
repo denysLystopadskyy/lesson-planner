@@ -488,10 +488,42 @@ const alreadySaved = (change: Change, current: Current): boolean =>
 const versionConflict = (
   change: Change,
   current: Current,
-): Conflict["reason"] | null => {
+): "deleted" | "newer" | null => {
   if (change.base !== null && current === null) return "deleted";
   if (current !== null && change.base !== current.updatedAt) return "newer";
   return null;
+};
+
+/**
+ * The fifth case of "Two devices" (batch 8.5, the owner's decision of
+ * 2026-12-19): a group deletion that meets a stored lesson of the group it
+ * does not list, or lists at another version, is a conflict. A lesson another
+ * device changed counts like an added one. A listed lesson that is gone is
+ * not a conflict: both devices want it gone. The conflict carries the group
+ * as stored and every stored lesson of the group, so that "keep mine" can
+ * send the deletion again and "use the saved one" can show them.
+ */
+const unseenLessons = (stored: Stored, change: Change): Conflict | null => {
+  if (change.kind !== "group" || !("deleted" in change)) return null;
+  const group = stored.groups.get(change.id);
+  if (!group) return null;
+  const known = new Map(
+    (change.lessons ?? []).map((entry) => [entry.id, entry.base]),
+  );
+  const lessons = [...stored.lessons.values()].filter(
+    (lesson) => lesson.value.groupId === change.id,
+  );
+  const changed = lessons.some(
+    (lesson) => known.get(lesson.value.id) !== lesson.updatedAt,
+  );
+  if (!changed) return null;
+  return {
+    kind: "group",
+    id: change.id,
+    reason: "lessons-changed",
+    current: group,
+    lessons,
+  };
 };
 
 type Decision =
@@ -674,6 +706,8 @@ const decide = (stored: Stored, changes: readonly Change[]): Decision[] => {
     if (alreadySaved(change, current)) {
       return { kind: "saved", updatedAt: current?.updatedAt ?? null };
     }
+    const unseen = unseenLessons(stored, change);
+    if (unseen !== null) return { kind: "conflict", conflict: unseen };
     const reason = versionConflict(change, current);
     if (reason !== null) {
       return {
@@ -879,7 +913,13 @@ export const saveChanges = async (
               : (versions.get(`${change.kind}/${change.id}`) ?? null);
         return { kind: change.kind, id: change.id, updatedAt };
       });
-      return { status: 200, answer: { revision, saved } };
+      // `written` (batch 8.5): the revision rose for this request exactly
+      // when it wrote, so the browser can tell its own save from another
+      // device's.
+      return {
+        status: 200,
+        answer: { revision, written: writes.length > 0, saved },
+      };
     });
   } catch (error) {
     const answer = await refusal(db, userId, error);

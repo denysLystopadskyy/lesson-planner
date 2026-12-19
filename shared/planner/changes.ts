@@ -21,9 +21,17 @@ import type { GroupItem, LessonItem, Settings, Versioned } from "./types.ts";
 export type ItemKind =
   "group" | "lesson" | "settings" | "template" | "timeZone";
 
-/** One changed item. A template of `null` is a value, not a deletion. */
+/** A lesson the sender of a group deletion knows, at the version it knows. */
+export type KnownLesson = { id: string; base: string };
+
+/**
+ * One changed item. A template of `null` is a value, not a deletion. A group
+ * deletion lists every lesson of the group that the sender knows (batch 8.5):
+ * a stored lesson it does not list, or lists at another version, makes the
+ * deletion a conflict `lessons-changed`.
+ */
 export type Change = { kind: ItemKind; id: string; base: string | null } & (
-  { value: unknown } | { deleted: true }
+  { value: unknown } | { deleted: true; lessons?: KnownLesson[] }
 );
 
 /** The body of `POST /api/planner/changes`. */
@@ -39,17 +47,36 @@ export type ReplaceRequest = {
   template: string | null;
 };
 
+/**
+ * `written` says whether this request wrote anything (batch 8.5). The revision
+ * rises by one exactly when it did. Without it the browser cannot tell "this
+ * request wrote" from "nothing written, and another device saved once".
+ */
 export type ChangesAnswer = {
   revision: number;
+  written: boolean;
   saved: { kind: ItemKind; id: string; updatedAt: string | null }[];
 };
 
-export type Conflict = {
-  kind: ItemKind;
-  id: string;
-  reason: "newer" | "deleted" | "day-taken" | "group-deleted";
-  current: Versioned<unknown> | null;
-};
+export type Conflict =
+  | {
+      kind: ItemKind;
+      id: string;
+      reason: "newer" | "deleted" | "day-taken" | "group-deleted";
+      current: Versioned<unknown> | null;
+    }
+  | {
+      /**
+       * Batch 8.5: a group deletion met a stored lesson it did not list, or
+       * listed at another version. `current` is the group as stored, and
+       * `lessons` every stored lesson of the group.
+       */
+      kind: "group";
+      id: string;
+      reason: "lessons-changed";
+      current: Versioned<GroupItem>;
+      lessons: Versioned<LessonItem>[];
+    };
 
 /** The body of every `409` of the saving routes. */
 export type ConflictAnswer = {
@@ -373,6 +400,30 @@ const valueProblem = (kind: ItemKind, value: unknown): string | null => {
   }
 };
 
+/**
+ * The lessons a group deletion lists, or why they were refused: each with
+ * exactly a lower-case UUID `id` and a `base` the server gave, no id twice.
+ */
+const knownLessons = (value: unknown): KnownLesson[] | string => {
+  if (!Array.isArray(value)) return "lessons must be a list";
+  const ids = new Set<string>();
+  for (const [index, entry] of value.entries()) {
+    const name = `lessons ${String(index + 1)}`;
+    if (!isRecord(entry)) return `${name} is not an object`;
+    const fields = fieldProblem(entry, ["id", "base"]);
+    if (fields !== null) return `${name}: ${fields}`;
+    const { id, base } = entry;
+    if (typeof id !== "string" || !UUID.test(id)) {
+      return `${name}: the id must be a UUID in lower case`;
+    }
+    if (!isMoment(base))
+      return `${name}: base must be a version the server gave`;
+    if (ids.has(id)) return `${name}: the lesson is listed twice`;
+    ids.add(id);
+  }
+  return (value as KnownLesson[]).map(({ id, base }) => ({ id, base }));
+};
+
 /** One change, or why it was refused. */
 const parseChange = (raw: unknown): Change | string => {
   if (!isRecord(raw)) return "it is not an object";
@@ -382,11 +433,14 @@ const parseChange = (raw: unknown): Change | string => {
   }
   const itemKind = kind as ItemKind;
   const deleting = "deleted" in raw;
+  // A group deletion lists the lessons it knows (batch 8.5).
+  const listsLessons = deleting && itemKind === "group";
   const fields = fieldProblem(raw, [
     "kind",
     "id",
     "base",
     deleting ? "deleted" : "value",
+    ...(listsLessons ? ["lessons"] : []),
   ]);
   if (fields !== null) return fields;
   const single = itemKind !== "group" && itemKind !== "lesson";
@@ -401,7 +455,12 @@ const parseChange = (raw: unknown): Change | string => {
   if (deleting) {
     if (raw["deleted"] !== true) return "deleted must be true";
     if (single) return `${itemKind} cannot be deleted`;
-    return { kind: itemKind, id: id as string, base, deleted: true };
+    if (!listsLessons) {
+      return { kind: itemKind, id: id as string, base, deleted: true };
+    }
+    const lessons = knownLessons(raw["lessons"]);
+    if (typeof lessons === "string") return lessons;
+    return { kind: itemKind, id: id as string, base, deleted: true, lessons };
   }
   const value = raw["value"];
   const problem = valueProblem(itemKind, value);

@@ -135,7 +135,9 @@ const toDocument: (groups: GroupItem[], lessons: LessonItem[]) => Group[];
 // shared/planner/changes.ts — batch 8.4
 type ItemKind = "group" | "lesson" | "settings" | "template" | "timeZone";
 type Change = { kind: ItemKind; id: string; base: string | null } & (
-  { value: unknown } | { deleted: true }
+  | { value: unknown }
+  // a group deletion lists every lesson of the group it knows (batch 8.5)
+  | { deleted: true; lessons?: { id: Id; base: string }[] }
 ); // a template of null is a value, not a deletion
 // the body of PUT /api/planner; the server gives every item a new version
 type ReplaceRequest = {
@@ -148,14 +150,24 @@ type ReplaceRequest = {
 };
 type ChangesAnswer = {
   revision: number;
+  written: boolean; // batch 8.5: the revision rose for this request
   saved: { kind: ItemKind; id: string; updatedAt: string | null }[];
 };
-type Conflict = {
-  kind: ItemKind;
-  id: string;
-  reason: "newer" | "deleted" | "day-taken" | "group-deleted";
-  current: Versioned<unknown> | null;
-};
+type Conflict =
+  | {
+      kind: ItemKind;
+      id: string;
+      reason: "newer" | "deleted" | "day-taken" | "group-deleted";
+      current: Versioned<unknown> | null;
+    }
+  // batch 8.5: a group deletion meets a lesson it did not know, or knew older
+  | {
+      kind: "group";
+      id: Id;
+      reason: "lessons-changed";
+      current: Versioned<GroupItem>;
+      lessons: Versioned<LessonItem>[]; // every lesson of the group, as stored
+    };
 
 // shared/planner/lesson-life.ts — batch 8.8
 type LessonAction =

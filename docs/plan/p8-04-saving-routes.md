@@ -1,8 +1,12 @@
 # Batch 8.4 — The server saves changes, replaces and deletes the planner
 
 Phase 8 · [Plan home](README.md) · Prev: [8.3](p8-03-tables-and-conversion.md) ·
-Next: 8.5 (not written yet)
-· Issue: [#122](https://github.com/denysLystopadskyy/lesson-planner/issues/122)
+Next: [8.5](p8-05-browser-side-of-saving.md) · Issue: [#122](https://github.com/denysLystopadskyy/lesson-planner/issues/122) (closed)
+
+**Merged** on 2026-12-18 in [#154](https://github.com/denysLystopadskyy/lesson-planner/pull/154)
+at 22:14 UTC as squash commit `8a5da41` (final pull request head `02efbaf`). Issue #122
+closed with the merge. Shortened on 2026-12-19; the full page is
+`02efbaf:docs/plan/p8-04-saving-routes.md`.
 
 ## Goal
 
@@ -13,273 +17,65 @@ saves changed items, `PUT /api/planner` replaces everything, and
 Production does not use any of it yet: every `/api/planner` route answers
 `404` there until batch 8.6.
 
-## Test basis
+## What landed
 
-- The [plan](../superpowers/plans/2026-12-17-lesson-tracking.md): "Global
-  Constraints" (the limits 256 KB and 500 items, 2 MB), "Names that several
-  batches share" (`Change`, `ReplaceRequest`, `ChangesAnswer`, `Conflict`),
-  and section 8.4.
-- The [design](../superpowers/specs/2026-12-17-lessons-and-week-view-design.md):
-  "Data" (history, 90 days), "How it is saved", "Two devices" (the table of
-  four cases), "Moving her data" and "Going back" (the planner row and
-  `locked`); risks R13, R14, R15 and R6.
-- The data rules in [data-modeling.md](../../.claude/context/data-modeling.md):
-  DM-8, DM-10, DM-12, DM-17, DM-18 to DM-21, DM-23, DM-24 and DM-31.
-- The [8.3 page](p8-03-tables-and-conversion.md): the tables, `open`, the row
-  lock, and the final review (findings 3, 4 and 6).
-- Issue [#122](https://github.com/denysLystopadskyy/lesson-planner/issues/122)
-  and its comment: `restrict` links, DEF-046, the row lock, the name check, the
-  scope checklist, and "a database refusal is never a `500`".
-- [DEF-046](def-registry.md) (`moved_to` not tied to one group, not unique).
+- **Three routes**, mounted only by `createApp({ planner: true })`: `POST /api/planner/changes`,
+  `PUT /api/planner`, `DELETE /api/planner`. Production answers `404` for them until batch 8.6.
+- **Code:** `shared/planner/changes.ts` (checks, limits), `server/planner/save.ts` (store),
+  `db/runbooks/restore-planner.sql` (runbook). The only edit to live code is `server/documents/store.ts`:
+  `saveDocument` now calls `saveDocumentIn`. With white space ignored, only the wrapper lines differ.
+- **No migration.** Production's schema is not changed.
+- **Tests:** `test:unit` 1370 passed and 1 skipped, in 42 files and 1 skipped (CI run `50398073858`
+  on `02efbaf`); `test:e2e` 291 passed and 5 skipped (same run).
+- **Decisions:** [backend.md](../../.claude/context/backend.md) ("Built in batch 8.4"),
+  [data-modeling.md](../../.claude/context/data-modeling.md),
+  [storage-data-contract.md](../../.claude/context/storage-data-contract.md), [CLAUDE.md](../../CLAUDE.md).
+- **DEF ids:** DEF-046 fixed by the server's check; DEF-047, DEF-048 and DEF-049 stay open.
+  DEF-049 is pinned by a skipped test (`api/documents-unstorable-text.test.ts`). **Lesson numbers:** none.
 
 ## Existing solutions
 
-Looked at before writing our own code, on 2026-12-18.
+Looked at on 2026-12-18. Full list: `02efbaf:docs/plan/p8-04-saving-routes.md`.
 
-- **A change that names the version it replaces (optimistic concurrency).**
-  HTTP has it as a conditional request: `If-Match` with an entity tag, and
-  `409 Conflict` when the request conflicts with the state of the resource
-  ([RFC 9110](https://www.rfc-editor.org/rfc/rfc9110)). The project already
-  does the same per document with `baseUpdatedAt` (`saveDocument`, DM-19).
-  **Chosen: the same rule per item.** Each change carries `base`, the
-  `updatedAt` it replaces. One request holds many items, so one header cannot
-  carry the versions; they go in the body. A version is the database clock to
-  the millisecond and always at least one millisecond after the old one
-  (`greatest(clock_timestamp(), updated_at + 1 ms)`, as `saveDocument` does),
-  so a transaction that waited for the lock never writes an older stamp.
-- **The same request sent twice is saved once (idempotency).** The known
-  patterns are an `Idempotency-Key` header with a stored answer
-  ([IETF draft](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/),
-  still a draft; [Stripe](https://docs.stripe.com/api/idempotent_requests)
-  keeps the first answer for 24 hours). That needs a table of keys and answers
-  and a rule for when they expire. **Chosen: the design's rule, "an item that
-  is already on the server exactly as sent counts as saved"** (today's
-  `reconcile` rule). It needs no new table: the item itself is the record. A
-  repeated request writes nothing, raises nothing and answers the stored
-  `updatedAt`. Two values are compared in a normal form (keys sorted, times as
-  ISO 8601 with milliseconds).
-- **Many rows in one statement, insert or update.** `insert … on conflict do
-update` gives an atomic insert or update
-  ([INSERT, "ON CONFLICT"](https://www.postgresql.org/docs/current/sql-insert.html#SQL-ON-CONFLICT)),
-  fed by `jsonb_to_recordset` as `open` does.
-- **When Postgres checks a rule.** A `unique` index that is not deferrable is
-  checked at once for each row; a foreign key that is not deferrable is checked
-  after each statement
-  ([CREATE TABLE](https://www.postgresql.org/docs/current/sql-createtable.html)).
-  The partial unique index "one active lesson per group and day" cannot be
-  deferred, and Drizzle cannot write a deferrable foreign key (8.3). So **the
-  server orders its writes** (see "The order of the writes" below) and checks
-  the final state in JavaScript first. A data-modifying `WITH` would run
-  several statements as one, but its parts run in an order that cannot be
-  predicted
-  ([WITH queries](https://www.postgresql.org/docs/current/queries-with.html#QUERIES-WITH-MODIFYING));
-  rejected.
-- **The body size limit.** Hono has a `bodyLimit` middleware
-  ([Body Limit](https://hono.dev/docs/middleware/builtin/body-limit)); it is
-  part of `hono`, a production dependency, so it adds nothing to the bundle's
-  imports. **Chosen for the two new routes**, with `413`. The older routes keep
-  their own reader.
-- **Checking the shape of a body.** Libraries such as Zod or Valibot would be a
-  new production dependency, and batch 8.5 must run the same checks in the
-  browser. **Chosen: plain functions in `shared/planner/changes.ts`**, in the
-  style of `server/documents/validate.ts` and `shared/limits.ts`.
-- **History and its clean-up.** 8.3 chose one `row_history` table that the
-  application writes. For the clean-up, `pg_cron` on Neon runs only while the
-  compute is active ([pg_cron](https://neon.com/docs/extensions/pg_cron)), and
-  partitions by time are far too much for one teacher. **Chosen: the design's
-  rule, removed on a save**, in the same transaction.
-- **Going back to a moment.** Neon can restore a whole branch to an earlier
-  moment within its history window
-  ([Instant restore](https://neon.com/docs/introduction/branch-restore)). That
-  restores every user and only inside the window. **Chosen: a runbook that
-  rebuilds one user's rows from `row_history`**, as
-  `restore-document-version.sql` does for one document. A month price has no
-  time stamps (8.3), so **a group's history row holds its month prices** under
-  `months`; `group_months` gets no history row of its own.
+- **Version per item:** like HTTP [conditional requests](https://www.rfc-editor.org/rfc/rfc9110) and `baseUpdatedAt`. Chosen.
+- **Repeated save:** "already on the server exactly as sent counts as saved". Rejected: an [`Idempotency-Key`](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/) table.
+- **Many rows in one statement:** [`insert … on conflict`](https://www.postgresql.org/docs/current/sql-insert.html#SQL-ON-CONFLICT). Rejected: a data-modifying [`WITH`](https://www.postgresql.org/docs/current/queries-with.html#QUERIES-WITH-MODIFYING).
+- **Body size limit:** Hono [`bodyLimit`](https://hono.dev/docs/middleware/builtin/body-limit). Chosen, `413`.
+- **Body shape checks:** plain functions. Rejected: [Zod](https://zod.dev) and Valibot (a new dependency; batch 8.5 must run the same checks in the browser).
+- **History clean-up:** the design's rule, on each save. Rejected: [`pg_cron`](https://neon.com/docs/extensions/pg_cron), which runs only while the compute is active.
+- **Going back to a moment:** a runbook for one user's rows. Rejected: [Neon instant restore](https://neon.com/docs/introduction/branch-restore), which restores every user.
 
 ## Design
 
-### Names — `shared/planner/changes.ts`
+- **Names:** `ChangesRequest`, `ConflictAnswer`, the checks and the limits are in `shared/planner/changes.ts`.
+- **`POST /api/planner/changes`:** `401`, `403`, `500` as for the documents; over 256 KB or 500 changes `413`;
+  a bad form `400`; no planner or not opened `409` ("Open the planner first."); `locked` `503`.
+  Each change is decided against the **final state** of the request:
 
-The plan fixes `ItemKind`, `Change`, `ReplaceRequest`, `ChangesAnswer` and
-`Conflict`. This batch adds:
+| Order | Question                                                                    | Answer                                                         |
+| ----- | --------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| 1     | A lesson (not a deletion) whose group is gone and not created here?         | conflict `group-deleted`, `current: null`                      |
+| 2     | The item is on the server exactly as sent (a deletion: the item is absent)? | saved, nothing written; `updatedAt` as stored (`null` if gone) |
+| 3     | `base` is set and the item is gone?                                         | conflict `deleted`, `current: null`                            |
+| 4     | The item exists and `base` is not its `updatedAt` (or `base` is `null`)?    | conflict `newer`, `current` as stored                          |
+| 5     | An active lesson whose group and day another active lesson holds?           | conflict `day-taken`, `current` is that other lesson           |
+| 6     | Otherwise                                                                   | written                                                        |
 
-- `ChangesRequest = { changes: Change[] }`, the body of `changes`.
-- `ConflictAnswer = { revision: number | null; conflicts: Conflict[]; error?: string }`,
-  the body of every `409`.
-- The checks `parseChanges`, `parseReplace`, `groupProblem`, `lessonProblem`
-  and `isTimeZone`, and `sameValue`, the normal-form comparison. They are pure,
-  so batch 8.5 can run them in the browser.
-- The limits `CHANGES_MAX_BYTES` (262,144), `CHANGES_MAX_ITEMS` (500) and
-  `REPLACE_MAX_BYTES` (2,097,152).
+A conflict gives `409` with every conflict, and nothing is written. A database
+rule that refuses gives `409` that names the rule, never `500`.
 
-**The form of a change.** `kind` is one of the five. A group or a lesson has a
-lower-case UUID as `id`, and its `value.id` is the same. `settings`,
-`template` and `timeZone` use their kind as `id`. `base` is `null` or a time
-exactly as the server hands it out (`2026-12-18T10:00:00.000Z`). A change has
-either `value` or `deleted: true`, never both; only a group or a lesson can be
-deleted. An item appears once in a request.
-
-**The form of a value** mirrors every `check` of the tables, and also what the
-database refuses before any check: a string with U+0000 or a lone surrogate,
-an integer above 2,147,483,647, a date that does not exist, a year 0000. A
-field the tables do not hold is refused, because it would be lost. The group
-name check is the JavaScript one (`trim()`), which also refuses a tab-only name
-that the `btrim` check lets through (8.3, finding 3). The settings use
-`validateDocument` and the 8.2 limit rule (DM-31) through `saveDocument`.
-
-### `POST /api/planner/changes`
-
-1. Sign-in and the allowlist: `401`, `403`, `500` as for the documents.
-2. Body above 256 KB or more than 500 changes: `413`. Not JSON or a bad form:
-   `400`, and the message names the change.
-3. **One transaction.** First `select … for update` on the `planners` row: from
-   this batch on, that lock is what orders two saves. No row, or `moved_at`
-   empty: `409` "Open the planner first." `locked`: `503`.
-4. Read only what the request touches: the groups it names (and the groups of
-   its lessons), their month prices, every lesson of those groups, and the
-   `settings` and `template` documents it names (`for update`).
-5. Decide each change against the **final state** of the request:
-
-   | Order | Question                                                                    | Answer                                                         |
-   | ----- | --------------------------------------------------------------------------- | -------------------------------------------------------------- |
-   | 1     | A lesson (not a deletion) whose group is gone and not created here?         | conflict `group-deleted`, `current: null`                      |
-   | 2     | The item is on the server exactly as sent (a deletion: the item is absent)? | saved, nothing written; `updatedAt` as stored (`null` if gone) |
-   | 3     | `base` is set and the item is gone?                                         | conflict `deleted`, `current: null`                            |
-   | 4     | The item exists and `base` is not its `updatedAt` (or `base` is `null`)?    | conflict `newer`, `current` as stored                          |
-   | 5     | An active lesson whose group and day another active lesson holds?           | conflict `day-taken`, `current` is that other lesson           |
-   | 6     | Otherwise                                                                   | written                                                        |
-
-   A request that contradicts itself is `400`: two active lessons on one day,
-   a lesson in a group the same request deletes, a lesson that moves to another
-   group, a `movedTo` that is not a lesson of the same group, or two lessons
-   that move to one lesson (DEF-046).
-
-6. **Any conflict: `409` with every conflict, and nothing is written** (DM-20).
-7. Otherwise write in the order below, then raise `revision` by one if
-   anything was written, remove history older than 90 days, and answer `200`
-   `ChangesAnswer`.
-8. A rule of the database that still refuses (SQLSTATE class 23): `409` with
-   no conflicts and an `error` that names the rule. Never a `500`, because the
-   app repeats a `500` without end.
-
-**The order of the writes.** The partial unique index is checked for each row,
-and `moved_to` after each statement. So the writes go in this order (changed
-after the final review, finding 1):
-
-1. the old rows go to `row_history`;
-2. groups (insert or update), then their month prices;
-3. every **stored** lesson that the request changes or deletes becomes a
-   neutral row: cancelled, with no link and nothing closed. That frees its day
-   and its link. Its version is not touched;
-4. the deleted lessons, in one statement;
-5. every sent lesson, in one statement. No row can meet the unique index on
-   the way, because the final state was checked and every other lesson of the
-   request is neutral; `moved_to` is checked at the end of the statement;
-6. deletions of groups: their lessons, then their month prices, then the group;
-7. settings and template (`saveDocument`'s steps inside this transaction, with
-   `document_versions`), then the time zone.
-
-A rule of the database can still refuse when the request deletes a lesson that
-an unchanged lesson moves to; the DEF-046 check refuses that first with `400`,
-so C10 reaches it only with a fault put into that check.
-
-### `PUT /api/planner`
-
-The body is `ReplaceRequest`, at most 2 MB. It must be complete in itself: ids
-are unique, every lesson's group is in the body, and the rules of the request
-above hold. In one transaction, after the `planners` lock: no planner `409`,
-`locked` `503`. **A `revision` that is not the stored one is `409`, and nothing
-is replaced** (design, "Two devices"). Otherwise every group (with its month
-prices) and every lesson goes to `row_history` as `delete`, all of them are
-deleted, and the body is written as new rows: every item gets a new version.
-Settings, template and time zone are saved as changes. The revision rises by
-one, old history is removed, and the answer is the whole `Planner`.
-
-### `DELETE /api/planner`
-
-Deletes every row of the caller in all seven tables: `row_history`,
-`lessons`, `group_months`, `groups`, `planners`, `document_versions` and
-`documents`. **The documents go too:** without the `data` document and
-`moved_at`, the next `open` would move the old document again. It takes the
-`planners` lock first and works when the planner is `locked`. An account with
-no planner row gets one (`insert … on conflict do nothing`) so that there is a
-row to lock: a first `open` that starts at the same time waits, and then finds
-no documents (final review, finding 9). The counts leave that row out. With
-nothing to delete it answers `200` with zero counts, so a repeat is safe.
-
-### History
-
-- Every update or deletion of a group, a lesson or the time zone writes the
-  old row to `row_history` in the same transaction: `change` is `update` or
-  `delete`, `body` is the row as JSON. A creation writes none.
-- **A group's body holds its month prices** under `months`, because a month
-  price shares the version of its group and has no time stamps.
-- **The planner row** gets a history row only when the time zone changes. The
-  revision is a counter, not her data.
-- **Raising the revision does not change `planners.updated_at`**, because that
-  column is the version of the time zone (`readPlanner`).
-- Settings and template keep `document_versions` (50 per key), as today.
-- **Clean-up:** on every save that writes, `delete … where changed_at <
-cutoff`, with `cutoff` = the server's clock minus exactly 90 days. A version
-  exactly 90 days old stays; one a millisecond older goes. The cut-off comes
-  from the server's clock (JavaScript), so a test can name the boundary; the
-  stamps come from the database clock. They differ by the clock skew between
-  Vercel and Neon, which is far below a day.
-
-### The runbook — `db/runbooks/restore-planner.sql`
-
-Two parts; a maintainer runs **one** of them, each one transaction. Each
-part first locks the `planners` row, as every route does, so no save commits
-between keeping a row and replacing it (final review, finding 2).
-
-- **Part A, one row:** `{{SUB}}` and `{{HISTORY_ID}}`. The row as it is now
-  goes to `row_history`, then the body of that history row is written back (a
-  group with its month prices). A history id of another user changes nothing.
-- **Part B, everything at a moment:** `{{SUB}}` and `{{AT}}`. For each group
-  and lesson, the state at `{{AT}}` is the body of its first history row after
-  `{{AT}}`, or the row as it is now when it has none; a row created after
-  `{{AT}}` (its `created_at`) is left out. Every row as it is now goes to
-  `row_history`, all are deleted, and the state at `{{AT}}` is written. The
-  time zone goes back too.
-- A row that a part **inserts** gets a new `created_at`, as after a `PUT`. So
-  part B can undo a restore: at a moment before the restore, the row did not
-  exist (final review, finding 3).
-- Part B refuses a moment without an offset, and one older than 90 days,
-  which the history no longer reaches (finding 6).
-- Both move `updated_at` forward and raise `revision`, so an open tab meets a
-  conflict or reloads. Settings and template are not touched; they have
-  `restore-document-version.sql`. Part A does not check the moves of the
-  lesson it puts back (DEF-046); the header says what to check after it.
-
-### DEF-046 is enforced by the server
-
-`changes` and `PUT` are the only writers of `moved_to` (`open` writes none,
-and the runbook writes back states that were valid). Both refuse a `movedTo`
-that is not a lesson of the same group, and two lessons that move to one
-lesson (`400`). **No migration in this batch:** a database rule would need a
-new unique key on `(user_id, group_id, id)` and a production migration, and
-batch 8.8 is the first to write moves from the app. The DEF row is closed as
-fixed by the server's check; batch 8.8 may add a database rule.
-
-## Product risks
-
-| Risk                                                                              | Likelihood | Impact | Risk level                  | Effect on testing                                                                        |
-| --------------------------------------------------------------------------------- | ---------- | ------ | --------------------------- | ---------------------------------------------------------------------------------------- |
-| R13 (design): two devices — a change is lost, or a screen stays old               | TBD        | 3      | proposed high in the design | Decision table: the four cases × keep mine or use saved; versions and revision; C7 to C9 |
-| R6: another account can read or change her data                                   | 2–3        | 3      | high (owner, 2026-11-15)    | Isolation tests through the routes (C18); the scope checklist (C17); fault seeding       |
-| R15 (design): a stored value blocks every save                                    | TBD        | 3      | proposed high               | Every refusal is `400` or `409`, never `500`: BVA, error guessing, random bodies (C2–C5) |
-| R14 (design): the way back loses a change                                         | TBD        | 3      | proposed high               | The runbook runs on PGlite as state transitions (C23, C24); history for every change     |
-| New, this page: a `500` makes the app repeat the save without end                 | 2          | 2      | medium                      | C5 random bodies; C10 a database rule is a `409`                                         |
-| New, this page: a delete leaves the old `data` document, and `open` moves it back | 2          | 3      | treated high                | C20: delete, then `open` gives an empty planner                                          |
-| The planner routes reach production before 8.6                                    | 1          | 3      | low likelihood, high impact | C16: the built entry answers `404` for every new route (characterization, seeded fault)  |
-
-## Entry criteria
-
-- [x] Batch 8.3 is merged (#151): the tables, `open`, `createApp`.
-- [x] The test basis above is written down.
-- [x] This batch can pass its own exit criteria with only what it ships. It
-      needs no migration (DEF-046 above), so nothing waits for production.
+- **Write order:** old rows to `row_history`; groups and month prices; changed stored lessons become neutral;
+  deleted lessons; sent lessons; group deletions; settings and template, then time zone.
+- **`PUT /api/planner`:** a `ReplaceRequest` up to 2 MB. A `revision` that is not the stored one gives `409`;
+  otherwise every old row goes to `row_history` as `delete` and the body is written as new rows.
+- **`DELETE /api/planner`:** deletes every row of the caller in all seven tables, documents included,
+  so `open` cannot move the old data again. Takes the lock first; a repeat answers `200` with zero counts.
+- **History:** every update or deletion of a group, a lesson or the time zone writes the old row to
+  `row_history` in the same transaction. Rows older than 90 days go on each save.
+- **Runbook, `db/runbooks/restore-planner.sql`:** part A restores one row; part B restores everything at
+  a moment (not older than 90 days). Each part locks the planner row first.
+- **DEF-046:** `changes` and `PUT` refuse a `moved_to` to another group, and two lessons that move to one (`400`).
+  No database rule, because that needs a migration; batch 8.8 may add one.
 
 ## Test conditions
 
@@ -325,28 +121,6 @@ another (C14, a clock ahead; C24, rows made and changed after the moment).
 The final review added C4, C11, C22 and C24 cases and changed C10 to fault
 injection (see "Final review").
 
-## Tasks
-
-- [x] Commit this page and the hub row first (`0cf9643`).
-- [x] `Test:` C16 on the built entry (`9a4fe2d`, typed in `11d629a`).
-- [x] Red: stubs for `shared/planner/changes.ts`, `server/planner/save.ts` and
-      the runbook; the tests C1 to C15 and C17 to C25 (`e49475c`).
-- [x] Green: the checks, the store, the routes, the runbook,
-      `npm run build:api` (`bd684e0`).
-- [x] The full local checks (not the end-to-end suite).
-- [x] Fault seeding: 31 faults; 28 caught at the final head, 2 for replaced
-      code, 1 equivalent (see the table).
-- [x] The row lock on Postgres 18.7 in local Docker (owner's yes).
-- [x] The records: `backend.md`, `data-modeling.md`,
-      `storage-data-contract.md`, `CLAUDE.md`, the DEF registry (DEF-046,
-      DEF-049), the hub (`5b04c41`).
-- [x] Final review on the strongest model; findings 1 to 4, 6, 8, 9 and 11
-      fixed in a second TDD cycle (`2e4b975`, `2d5ca57`); 5 and 7 kept; 10 is
-      a question for the owner.
-- [x] Merge `main` (batch 7.6, `4b63b54`) and close the 7.6 page and its hub
-      row (a subagent on a cheap model; its edits read).
-- [ ] Open the pull request with `Closes #122`.
-
 ## TDD log
 
 C16 is a characterization test (testing.md §1.5): it passes before the code,
@@ -380,41 +154,6 @@ seeded fault is row 18 of the fault seeding table.
   between the two cycles.
 - `api/documents-unstorable-text.test.ts` pins DEF-049 with `it.skip`. With
   the flag removed it fails with `expected 500 to be 400`.
-
-## Acceptance criteria
-
-- [ ] **Given** her account on production, **when** this batch is deployed,
-      **then** she opens, edits and saves her planner exactly as before, and
-      every `/api/planner` route answers `404`.
-- [ ] **Given** two devices that changed the same item (in the tests, with
-      `planner: true`), **when** the second one saves, **then** it gets a `409`
-      that names the item and what the server holds, and nothing of its request
-      is saved.
-- [ ] **Given** a save whose answer was lost, **when** the app sends it again,
-      **then** it is saved once and answered as saved.
-- [ ] **Given** a change she regrets, **when** the maintainer runs the
-      runbook, **then** the row is back as it was.
-
-## Exit criteria
-
-- [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
-      `check:pii`, `test:unit`, `test:e2e` exit 0 in CI.
-- [ ] Coverage: covered coverage items ÷ identified coverage items = _N / N_.
-- [ ] The TDD log is complete, with the fault seeding table.
-- [ ] Every new anomaly has a DEF row or an explanation on this page.
-- [ ] Counts: `test:unit` _N_, `test:e2e` _N_.
-
-## Confirmation and regression testing
-
-- **Impact analysis.** `saveDocument` is split so that its body runs inside
-  another transaction; the documents route calls it exactly as before. `open`
-  moves its database-refusal helper to a shared file. No other existing code
-  changes.
-- **Regression suites:** `api/documents.test.ts`, `api/validation-parity.test.ts`,
-  `api/limit-count.test.ts`, `api/planner-open.test.ts`,
-  `api/deployed-entry.test.ts`, the whole unit suite, and the end-to-end suite
-  in CI.
-- **Confirmation testing:** C25 is the test of DEF-046's code fix.
 
 ## Fault seeding
 
@@ -459,29 +198,18 @@ final head, 2 belong to code that was replaced, and 1 is an equivalent change.
 
 ## Results
 
-- **Local, at `2d5ca57`:** `test:unit` 42 files passed and 1 skipped; 1370
-  tests passed and 1 skipped (DEF-049's pin). At `5b04c41`, before the final
-  review: 1358 passed and 1 skipped. The three typechecks, `lint`,
-  `format:check` (tracked files) and `check:pii` exit 0. The end-to-end suite
-  is not run locally (port 4173 is shared with batch 7.6); CI runs it.
-- **The row lock on Postgres 18.7** (owner's yes in chat, 2026-12-18: "Yes,
-  local Docker"). A throwaway container of the official `postgres:18` image,
-  the real migrations, and `saveChanges` on two `pg` connections. Save A and
-  save B change one group with the same base; A waits 1.5 s after deciding and
-  before writing; B starts 300 ms after A.
-  - **With the lock:** B passes its first statement at 1535 ms, when A has
-    committed, and answers `409 newer`. The stored name is A's; one history
-    row.
-  - **Without `for update`** (fault 17): B passes its first statement at
-    334 ms and answers `200` at 343 ms; A answers `200` at 1538 ms and its
-    name is stored. B's change is lost without a conflict.
-  - The container and the image were deleted afterwards. The script is in the
-    planning session's notes folder (`batch-8-4-lock-proof.mjs`), for batch
-    8.6. The DEF-047 case (a document save during the move) is not part of it.
-- **`scripts/check-tdd-evidence.mjs`, run locally** on the final branch
-  (base: the merge base with `main`): all seven Red rows, at `e49475c` and
-  `2e4b975`, fail with their stated messages and pass at the head.
-- **No migration.** Production's schema is not changed by this batch.
+- **CI on `02efbaf`** (run `50398073858`): `checks` and `tdd-evidence` green; `checks` took 4 min 21 s.
+- **CI on `main` for `8a5da41`** (run `50399546211`): passed.
+- **Production**, just before and after the merge (planning session; fifteen requests, the same answers): documents `401`
+  with and without a made-up token; `404` for an unknown API path, the test sign-in path, the test-only route and the
+  four planner routes, each with and without a token header; the page `200` with the same script name. `/api/health` reported `8a5da41` five times, database working.
+- **The row lock on Postgres 18.7** (owner's yes, "Yes, local Docker (Recommended)", batch 8.4 session record, 21:29 UTC).
+  With the lock, a second save waits and answers `409 newer`. Without `for update` (fault 17), the second save
+  answers `200` and the first is lost without a conflict. The script is in the planning session's notes, for batch 8.6.
+- **Neon:** preview branch `br-mute-scene-b1k94duf` of #154 was not deleted.
+  It still existed on 2026-12-19 (the planning session listed the branches:
+  `production` and this one). The owner was asked on 2026-12-18 and had not
+  answered by 2026-12-19. A Neon write needs the owner's yes.
 - **No Neon or Vercel write.**
 
 ## Final review
@@ -514,6 +242,15 @@ with it (into `row_history`). The runbook can bring it back. A stricter rule
 would make a delete a conflict when the group has a lesson the deleting device
 has not seen. That needs the browser to send what it knows (batch 8.5) and a
 fifth row in the design's table.
+
+**Decided 2026-12-19:** the owner chose "Make it a conflict". Batch 8.5 builds it
+(see the [8.5 page](p8-05-browser-side-of-saving.md)).
+
+## Still open
+
+- **Not verified:** a signed-in save on production after this merge, so acceptance criterion 1 ("she opens, edits and saves exactly as before") is not verified. Also two `open` calls at the same time.
+- **DEF-047** (`open` reads without a lock) for batch 8.6; **DEF-048** and **DEF-049** stay open.
+- **Finding 10** (the owner decided "Make it a conflict" on 2026-12-19): batch 8.5 builds it, see the [8.5 page](p8-05-browser-side-of-saving.md).
 
 ## Merge order and dependencies
 

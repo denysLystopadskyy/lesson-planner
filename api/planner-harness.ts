@@ -170,11 +170,19 @@ export const put = (
   value,
 });
 
+/**
+ * A deletion. A group deletion lists the lessons of the group that the
+ * sender knows, each with its version (batch 8.5); none by default.
+ */
 export const drop = (
   kind: "group" | "lesson",
   id: string,
   base: string | null,
-): Change => ({ kind, id, base, deleted: true });
+  lessons: { id: string; base: string }[] = [],
+): Change =>
+  kind === "group"
+    ? { kind, id, base, deleted: true, lessons }
+    : { kind, id, base, deleted: true };
 
 type Executes = {
   execute: (query: ReturnType<typeof sql>) => Promise<unknown>;

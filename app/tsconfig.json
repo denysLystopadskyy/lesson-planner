@@ -10,7 +10,12 @@
     "noUncheckedIndexedAccess": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    // `shared/` imports its own files by their real `.ts` names, because Node
+    // runs the server from source in the tests (batch 7.4). The browser
+    // modules of batch 8.5 import `shared/planner/changes.ts`, so this
+    // project must accept that spelling too. Vite resolves it either way.
+    "allowImportingTsExtensions": true
   },
   "include": ["src", "vite.config.ts"]
 }
