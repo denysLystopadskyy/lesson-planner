@@ -515,9 +515,26 @@ all 52 tests let pass.
 
 ## Results
 
-Local, 2026-12-19, at the head of the branch: see the report of fix round 1
-below. First round: `npm run test:unit` 1717 passed and 12 skipped, CI green
-at `9fd808d` (run `50540424721`).
+**Fix round 1**, local, 2026-12-19, at the head of the branch:
+
+- `npx vitest run scripts/rehearsal-workflow.test.mjs scripts/rehearse-move-workflow.test.mjs`:
+  119 passed (110 and 9).
+- `npm run test:unit`: 55 files, 1784 passed and 12 skipped.
+- `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api` and
+  `check:pii` exit 0.
+- `BASE_SHA=c2eb144 node scripts/check-tdd-evidence.mjs`: the Red rows of
+  `cfb8178` and `592be8e` (both commands) fail at their red commit with the
+  stated message and pass at the head.
+- `test:e2e` was not run locally: no file it covers changed. CI runs it on the
+  pull request.
+- The local checks are under "How the workflow file was checked".
+
+**First round:** `npm run test:unit` 1717 passed and 12 skipped; CI green at
+`9fd808d` (run `50540424721`).
+
+**Not in the plan hub's table.** Pull request #159 rewrites the rows around
+8.6a and 8.6b, so a row here would conflict with it. The row is added when the
+planning session next updates the hub.
 
 ## Merge order and dependencies
 
