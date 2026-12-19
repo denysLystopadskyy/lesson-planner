@@ -107,7 +107,7 @@ record that holds the detail.
   parallel connections, and a signed-in load on production after #151. Risks R10 and R2 are not rated.
 - **From batch 8.4** ([page](p8-04-saving-routes.md)): not verified are a signed-in save on production after
   #154 and two `open` calls at the same time. The Neon preview branch of #154 still existed on
-  2026-12-19; deleting it needs the owner's yes. DEF-047 (8.6), DEF-048 and DEF-049 stay open.
+  2026-12-19; deleting it needs the owner's yes. DEF-047 (8.6) and DEF-048 stay open.
 - **From batch 8.5** ([page](p8-05-browser-side-of-saving.md)): for 8.6, wire in DEF-043's fix
   (`hasUnsaved`) and remove the unused `store.ts` state; switch the three modules on; show a `413`
   and a `400` of a save, never retry them; 8.6 and 8.7 confirm that no action of theirs writes
@@ -221,6 +221,7 @@ in the full hub at `39106ad`.
 | [8.3](p8-03-tables-and-conversion.md)                             | Tables for groups and lessons, the conversion, and `open`                                 | Merged 2026-12-18, #151         |
 | [8.4](p8-04-saving-routes.md)                                     | The server saves changes, replaces and deletes the planner                                | Merged 2026-12-18, #154         |
 | [8.5](p8-05-browser-side-of-saving.md)                            | The browser side of saving, not switched on                                               | In progress, #123               |
+| [DEF-049](def-049-broken-character.md)                            | A broken character is refused, not saved forever                                          | In progress                     |
 | 8.6 – 8.10                                                        | Lessons and week view: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned                         |
 
 ## Phase gates
