@@ -1,6 +1,6 @@
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
-import { replaceServer, tokenOf } from "../ui/support/server-state";
+import { openServer, replaceServer, tokenOf } from "../ui/support/server-state";
 import { buildGroup } from "../ui/support/test-data";
 
 /**
@@ -243,6 +243,41 @@ failedOpen.describe(
           "Monday Beginners",
           "Thursday Advanced",
         ]);
+      },
+    );
+  },
+);
+
+const warsaw = configureTest({
+  serverState: serverPlanner(),
+  timezoneId: "Europe/Warsaw",
+});
+
+warsaw.describe(
+  "C23 open sends the browser's time zone (DEF-048) — equivalence partitioning",
+  () => {
+    warsaw(
+      "The first open sends Europe/Warsaw, and the account keeps it",
+      async ({ page, request, sessionToken }) => {
+        // Given an account that has not moved (the fixture's page load moved
+        // it, so it is set back to old documents),
+        await replaceServer(request, tokenOf(sessionToken), serverPlanner());
+        const sent = page.waitForRequest(
+          (request) =>
+            new URL(request.url()).pathname === "/api/planner/open" &&
+            request.method() === "POST",
+        );
+
+        // When she opens the app in a browser set to Warsaw,
+        await page.reload();
+
+        // Then open sends the canonical name, and the account keeps it.
+        expect((await sent).postDataJSON()).toEqual({
+          timeZone: "Europe/Warsaw",
+        });
+        await expect(page.getByTestId("group-card-name")).toHaveCount(2);
+        const planner = await openServer(request, tokenOf(sessionToken));
+        expect(planner.timeZone.value).toBe("Europe/Warsaw");
       },
     );
   },
