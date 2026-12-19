@@ -126,13 +126,13 @@ export const RemoteGate = ({ children }: { children: ReactNode }) => {
             <p>
               {committed.status === 503 ? (
                 <>
-                  <strong>Your planner is closed for a few minutes.</strong>{" "}
-                  It is being looked after. Nothing has been changed.
+                  <strong>Your planner is closed for a few minutes.</strong> It
+                  is being looked after. Nothing has been changed.
                 </>
               ) : (
                 <>
-                  <strong>Your planner could not be loaded.</strong> Nothing
-                  has been changed. ({committed.message})
+                  <strong>Your planner could not be loaded.</strong> Nothing has
+                  been changed. ({committed.message})
                 </>
               )}
             </p>
@@ -179,7 +179,9 @@ const MoveFailed = ({ onTryAgain }: { onTryAgain: () => void }) => {
         );
       },
       (error: unknown) => {
-        setBackupProblem(error instanceof Error ? error.message : String(error));
+        setBackupProblem(
+          error instanceof Error ? error.message : String(error),
+        );
       },
     );
   };
@@ -188,9 +190,7 @@ const MoveFailed = ({ onTryAgain }: { onTryAgain: () => void }) => {
     <main>
       <div role="alert">
         <p>
-          <strong>
-            Your planner could not be opened in the new version.
-          </strong>{" "}
+          <strong>Your planner could not be opened in the new version.</strong>{" "}
           Nothing was changed.
         </p>
         <div className="dialog-actions no-rule">

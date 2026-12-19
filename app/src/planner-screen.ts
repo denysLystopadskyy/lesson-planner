@@ -111,9 +111,7 @@ export const withScreenGroups = (
     for (const lesson of own) {
       if (!isHeld(lesson) || wanted.has(lesson.localDate)) lessons.push(lesson);
     }
-    const held = new Set(
-      own.filter(isHeld).map((lesson) => lesson.localDate),
-    );
+    const held = new Set(own.filter(isHeld).map((lesson) => lesson.localDate));
     for (const date of [...wanted].sort()) {
       if (held.has(date)) continue;
       lessons.push({
