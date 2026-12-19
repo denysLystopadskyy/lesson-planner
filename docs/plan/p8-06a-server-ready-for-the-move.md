@@ -240,7 +240,8 @@ other side (an account with no `planners` row must never get `410`). C2 and C6 a
       and C2's 7 scenarios (run by hand); C5 49 / 49; C6 2 / 2.
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
-- [ ] Counts: see Results.
+- [x] Counts (local, `10294d4`): `test:unit` 1665 passed and 12 skipped,
+      `test:e2e` 291 passed and 5 skipped.
 
 ## Confirmation and regression testing
 
@@ -365,12 +366,11 @@ rehearsal's faults are in Results.
   `gh api repos/denysLystopadskyy/lesson-planner/branches/main/protection`
   answered "Branch not protected", and the repository has no rulesets. It is a
   condition before 8.6b merges, not before this batch.
-- **Local checks.** At `1e29852`: `format:check`, `lint`, the three
-  typechecks and `check:pii` exit 0; `test:unit` 53 files, 1665 passed and
-  10 skipped. `test:e2e` at `6dfddb5`: 291 passed and 5 skipped, the same
-  counts as on `main`; after it only `scripts/`, one test file and the
-  records changed, not the server or the app. The final head adds two
-  skipped tests and the records; its checks are in the pull request. The TDD
+- **Local checks at `10294d4`** (the last code and test change; only this
+  line follows): `format:check`, `lint`, `typecheck`, `typecheck:app`,
+  `typecheck:api` and `check:pii` exit 0; `test:unit` 53 files, 1665 passed
+  and 12 skipped (the 10 of `main` and the pins of DEF-057 and DEF-058);
+  `test:e2e` 291 passed and 5 skipped, the same counts as on `main`. The TDD
   evidence check (`scripts/check-tdd-evidence.mjs`) passes locally for all
   six Red rows.
 
