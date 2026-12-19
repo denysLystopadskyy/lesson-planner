@@ -124,9 +124,15 @@ through the app's loaders.
   template", as an absent key does.
 - **Properties the contract does not name are allowed**, so that nothing the
   legacy app wrote is refused for an extra field.
-- **No string or property name may hold U+0000** (batch 6.1 review). Postgres
-  `jsonb` refuses that character, so the API refuses it first, with `400`,
-  instead of failing in the database with `500`.
+- **No string or property name may hold U+0000 or a lone surrogate** (batch
+  6.1 review; the lone surrogate since
+  [DEF-049](../../docs/plan/def-049-broken-character.md), 2026-12-19). A lone
+  surrogate is half of a two-part character, such as half of an emoji. Postgres
+  `jsonb` refuses both, so the API refuses them first, with `400`, instead of
+  failing in the database with `500`. The check is `isStorableText` in
+  `shared/planner/changes.ts`, the one the planner routes use. A stored
+  document holds neither, because the database never took one. So no stored
+  value can block a later save.
 - **The move uploads what the app loaded, after its repairs (owner decision,
   2026-11-16; built in batch 6.3).** The server refuses shapes the app only
   mends — for example an override with no `dates` (DEF-021) — so the raw
@@ -140,7 +146,8 @@ through the app's loaders.
   shapes, not strings, so it keeps values the server refuses:
   - **dates that are not `YYYY-MM-DD`**: the app keeps any string as a date;
     the server needs `YYYY-MM-DD`;
-  - **U+0000 inside a string** (a group name, the template, a currency).
+  - **U+0000 or a lone surrogate inside a string** (a group name, the
+    template, a currency).
 
   Batch 6.3's upload must normalise such values or report them in the move
   dialog. It must never send them and fail halfway (review focus item 4).

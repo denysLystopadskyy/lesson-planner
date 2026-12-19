@@ -405,7 +405,8 @@ updated_at)` with primary key `(user_id, key)`, and `document_versions`
   "`shared/` holds validation code used by both `app/` and `api/` (batch
   6.2)" above. The parity test that runs the app's fixtures
   (`e2e/fixtures/storage/*.json`) through both validators stays.
-- **Status codes:** `400` for an unknown key, a bad shape or `schemaVersion`
+- **Status codes:** `400` for an unknown key, a bad shape, text that Postgres
+  cannot store (U+0000 or a lone surrogate, DEF-049) or `schemaVersion`
   other than 1; `401` for no or an invalid token; `403` for a user who is not
   allowlisted; `409` with the server copy when `baseUpdatedAt` does not match;
   `413` above 262 144 bytes.
