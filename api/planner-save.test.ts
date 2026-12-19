@@ -576,7 +576,11 @@ describe("C7 two devices: the four cases × keep mine or use saved — decision 
     const start = await withGroup();
     const item = lesson(start.group.id);
     const first = await saved(start.token, [put("lesson", item)]);
-    await saved(start.token, [drop("group", start.group.id, start.version)]);
+    await saved(start.token, [
+      drop("group", start.group.id, start.version, [
+        { id: item.id, base: versionOf(first, item.id) },
+      ]),
+    ]);
     const answer = await refused(start.token, [
       put("lesson", { ...item, startTime: "18:00" }, versionOf(first, item.id)),
     ]);

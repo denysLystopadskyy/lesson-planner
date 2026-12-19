@@ -394,6 +394,30 @@ const valueProblem = (kind: ItemKind, value: unknown): string | null => {
   }
 };
 
+/**
+ * The lessons a group deletion lists, or why they were refused: each with
+ * exactly a lower-case UUID `id` and a `base` the server gave, no id twice.
+ */
+const knownLessons = (value: unknown): KnownLesson[] | string => {
+  if (!Array.isArray(value)) return "lessons must be a list";
+  const ids = new Set<string>();
+  for (const [index, entry] of value.entries()) {
+    const name = `lessons ${String(index + 1)}`;
+    if (!isRecord(entry)) return `${name} is not an object`;
+    const fields = fieldProblem(entry, ["id", "base"]);
+    if (fields !== null) return `${name}: ${fields}`;
+    const { id, base } = entry;
+    if (typeof id !== "string" || !UUID.test(id)) {
+      return `${name}: the id must be a UUID in lower case`;
+    }
+    if (!isMoment(base))
+      return `${name}: base must be a version the server gave`;
+    if (ids.has(id)) return `${name}: the lesson is listed twice`;
+    ids.add(id);
+  }
+  return (value as KnownLesson[]).map(({ id, base }) => ({ id, base }));
+};
+
 /** One change, or why it was refused. */
 const parseChange = (raw: unknown): Change | string => {
   if (!isRecord(raw)) return "it is not an object";
@@ -403,11 +427,14 @@ const parseChange = (raw: unknown): Change | string => {
   }
   const itemKind = kind as ItemKind;
   const deleting = "deleted" in raw;
+  // A group deletion lists the lessons it knows (batch 8.5).
+  const listsLessons = deleting && itemKind === "group";
   const fields = fieldProblem(raw, [
     "kind",
     "id",
     "base",
     deleting ? "deleted" : "value",
+    ...(listsLessons ? ["lessons"] : []),
   ]);
   if (fields !== null) return fields;
   const single = itemKind !== "group" && itemKind !== "lesson";
@@ -422,7 +449,12 @@ const parseChange = (raw: unknown): Change | string => {
   if (deleting) {
     if (raw["deleted"] !== true) return "deleted must be true";
     if (single) return `${itemKind} cannot be deleted`;
-    return { kind: itemKind, id: id as string, base, deleted: true };
+    if (!listsLessons) {
+      return { kind: itemKind, id: id as string, base, deleted: true };
+    }
+    const lessons = knownLessons(raw["lessons"]);
+    if (typeof lessons === "string") return lessons;
+    return { kind: itemKind, id: id as string, base, deleted: true, lessons };
   }
   const value = raw["value"];
   const problem = valueProblem(itemKind, value);
