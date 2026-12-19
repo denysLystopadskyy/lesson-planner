@@ -51,13 +51,13 @@ Cases the spec implies and a person will meet. Each has a test in the batch name
 | 7.4   | Server code in several files, shared code in one place      | #111             | —                           | local |
 | 7.5   | The signed-out planner goes; a local test sign-in           | #104             | 7.3                         | local |
 | 7.6   | Browser tests start signed in and can choose a time zone    | #112, #113       | 7.5                         | cloud |
-| 7.7   | Backups that reach back at least one day                    | #103             | owner's decision            | local |
+| 7.7   | Backups that reach back at least one day: **a post step**   | #103             | 8.10 (owner, 2026-12-19)    | local |
 | —     | CI is a required check (a GitHub setting)                   | #101             | owner                       | owner |
 | 8.2   | Limits for prices, currencies and repeated dates            | #120             | 7.5                         | cloud |
 | 8.3   | Tables, history, the conversion, and `open`                 | #121             | 7.4, 8.2                    | cloud |
 | 8.4   | Saving routes: `changes`, replace, delete, conflicts        | #122             | 8.3                         | cloud |
 | 8.5   | The browser side of saving, not yet switched on             | #123             | 8.4                         | cloud |
-| 8.6   | **The switch:** her data moves                              | #124             | 8.5, 7.6, 7.7, #101         | local |
+| 8.6   | **The switch:** her data moves                              | #124             | 8.5, 7.6, #101              | local |
 | 8.7   | Participants, usual times, lesson times, time zone          | #125             | 8.6                         | local |
 | 8.8   | Confirm, cancel, postpone, move and undo                    | #126             | 8.7, a mock-up she has seen | local |
 | 8.9   | The amounts of the week; earlier lessons                    | #127             | 8.8                         | local |
@@ -240,6 +240,7 @@ Each issue has the problem and the "done when". This section adds only what the 
 
 ### 7.7 — Backups (#103)
 
+- **Postponed by the owner on 2026-12-19, in chat: "Postpone backups as post steps in our plan".** This batch is no longer a condition of 8.6. It runs after batch 8.10, as a post step (see "After Phase 8").
 - The owner chooses the mechanism. One restore drill from at least one day back is recorded in `backend.md`.
 
 ## Phase 8 — Lessons and week view
@@ -279,7 +280,8 @@ The full page: [p8-01](../../plan/p8-01-week-schedule.md).
 ### 8.6 — The switch
 
 - **Files:** the server entry with `planner: true`, `StoreProvider.tsx`, `RemoteGate.tsx`, `store.ts`, `App.tsx`, `ConflictDialog.tsx`, `route.ts` (`#/group/<id>`), `schedule.ts`, `message.ts`, `csv.ts`, `erase-account.ts`; `410` on the old routes; the runbook `db/runbooks/return-to-documents.sql`.
-- **Before the merge:** #101 and 7.7 are done; the move ran on a Neon branch of production on the same day; a Neon snapshot exists; the teacher has a backup file.
+- **Before the merge:** #101 is done; the move ran on a Neon branch of production on the same day; a Neon snapshot exists; the teacher has a backup file.
+- **Without 7.7 (owner, 2026-12-19: "Postpone backups as post steps in our plan").** The three safety steps above cover the switch: the rehearsal on a branch of production on the same day, one Neon snapshot before the merge (the Free plan allows one manual snapshot), and the teacher's backup file. **What it costs:** after the switch, a mistake that is noticed later than 6 hours (Neon's restore window on the Free plan) rests only on that snapshot, on the backup file, and on the history of rows, which lives in the same database.
 - **Test focus:** every payment message of every group and month is the same before and after, byte for byte; move, change, go back, compare, move again; an old tab gets `410`; the browser test with two tabs.
 - **After the merge, on production:** a person compares the number of groups and lessons and two payment messages. Batch 8.7 merges only after that, because then there is no way back.
 
@@ -306,5 +308,7 @@ The full page: [p8-01](../../plan/p8-01-week-schedule.md).
 - **Test focus:** a template that a user has written stays as it is; the golden message changes on purpose in one place.
 
 ## After Phase 8
+
+- **Post step: batch 7.7, backups (#103).** Moved here by the owner on 2026-12-19 ("Postpone backups as post steps in our plan"). It needs the owner's choice of mechanism and one restore drill from at least one day back.
 
 Google Calendar, payments, and Classroom with Miro each get their own design and plan ([the whole direction](../specs/2026-12-17-lesson-tracking-overview.md)). Before the Calendar design, the owner looks up in the Google Cloud Console how the calendar permission is classified.

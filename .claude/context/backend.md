@@ -829,6 +829,17 @@ error`, tested with `to_regclass`, which returns null for a missing table
 Each open item names its owner and the date it was raised (batch 6.6 rule,
 2026-12-08).
 
+- **Backups that reach back further than 6 hours** (batch 7.7, #103): the
+  mechanism is `TBD`. Owner: owner. Raised 2026-12-17. **Postponed by the owner
+  on 2026-12-19, in chat: "Postpone backups as post steps in our plan".** It
+  runs after batch 8.10 and is no longer a condition of the switch (batch 8.6).
+  Until then, three steps cover the switch: the move rehearsed on a Neon branch
+  of `production` on the day of the merge, one Neon snapshot before the merge
+  (the Free plan allows one manual snapshot), and the teacher's backup file.
+  **The cost:** a mistake noticed later than 6 hours after it happened rests
+  only on that snapshot, on her backup file, and on `row_history`, which lives
+  in the same database as the rows it protects.
+
 - The measured cold start on production (first request after five idle
   minutes) — batch 5.1. Owner: the maintainer; it is a read-only measurement.
   Raised 2026-09-09. No due date recorded.

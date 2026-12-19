@@ -76,7 +76,8 @@ record that holds the detail.
 - **Security and data:** [#102](https://github.com/denysLystopadskyy/lesson-planner/issues/102) (DEF-035, a preview copies her data),
   [#106](https://github.com/denysLystopadskyy/lesson-planner/issues/106) (the preview guard does not stop the Neon copy),
   [#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101) (CI is not a required check), [#103](https://github.com/denysLystopadskyy/lesson-planner/issues/103) (backups reach
-  back 6 hours; the retention period and Neon's 90-day rule).
+  back 6 hours; the retention period and Neon's 90-day rule). #103 (batch 7.7) is a post step after batch 8.10
+  (owner, 2026-12-19: "Postpone backups as post steps in our plan"); it is no longer a condition of batch 8.6.
 - **Leftovers:** [#105](https://github.com/denysLystopadskyy/lesson-planner/issues/105) (the 5.4 checklist rows, the 6.6 carry-overs, the
   checks never recorded, the records and the owner confirmations).
 - **Owner decisions:** [#131](https://github.com/denysLystopadskyy/lesson-planner/issues/131) (the `TBD`s in the test strategy),
@@ -220,7 +221,7 @@ in the full hub at `39106ad`.
 | [7.5](p7-05-signed-out-planner-goes.md)                           | The signed-out planner goes, and local runs get a test sign-in                            | Merged 2026-12-18, #148         |
 | [7.6](p7-06-tests-start-signed-in.md)                             | Browser tests start signed in and can choose a time zone                                  | Merged 2026-12-18, #152         |
 | [7.6a](p7-06a-ci-time.md)                                         | The `checks` job runs within its 5-minute limit                                           | In progress, #153               |
-| 7.7                                                               | Backups that reach back at least one day                                                  | Planned                         |
+| 7.7                                                               | Backups that reach back at least one day                                                  | Post step after 8.10            |
 | [8.1](p8-01-week-schedule.md)                                     | The week schedule, read only                                                              | Merged 2026-12-18, #134         |
 | [8.2](p8-02-limits-for-stored-values.md)                          | Limits for prices, currencies and repeated dates                                          | Merged 2026-12-18, #150         |
 | [8.3](p8-03-tables-and-conversion.md)                             | Tables for groups and lessons, the conversion, and `open`                                 | Merged 2026-12-18, #151         |
