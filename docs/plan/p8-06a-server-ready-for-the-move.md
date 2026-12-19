@@ -204,6 +204,7 @@ In this order, on the day 8.6b merges:
   the `checks` and `tdd-evidence` jobs are green, and the Vercel build is green.
   Counts read from that run: Vitest "Test Files 53 passed (53)" and "Tests 1665 passed |
   12 skipped (1677)"; Playwright "291 passed" and "5 skipped".
+- **CI on `main` for `c2eb144`** (run [50507449746](https://github.com/denysLystopadskyy/lesson-planner/actions/runs/50507449746)): `checks` passed; `tdd-evidence` was skipped (it runs on pull requests). Read on 2026-12-19.
 - **The planning session** read the change to the live documents routes line by line.
   The statements it counted are the ones in "What changes on the live path": GET 1,
   PUT 3, DELETE 2.
@@ -213,6 +214,6 @@ In this order, on the day 8.6b merges:
 - **Production after the deployment:** `/api/health` reported `c2eb144` five times with
   the database working. Fifteen read-only requests gave the same answers as before.
   Those requests stop at the token check, so they do not show the new code.
-- **A signed-in load and one saved edit by the owner on production:** PENDING-SIGNED-IN-CHECK
+- **A signed-in load and one saved edit by the owner on production:** not verified. The owner was asked at about 15:56 UTC on 2026-12-19 and had not answered by 16:42 UTC. The planning session read production at 16:42 UTC, read only: no document changed since the merge (the last change is from 2026-12-18 16:15 UTC; 3 documents, 4 versions, 0 rows in `planners`), so nobody has saved through the new code on production. It is a condition before the switch (the [8.6b](p8-06b-the-switch.md) release-day list, step 2).
 - **Neon preview branches of #156, #157 and #158** (`br-silent-credit-b143w8v4`,
-  `br-young-darkness-b1fba9ic`, `br-withered-sun-b1mtjpg4`): PENDING-NEON-BRANCHES
+  `br-young-darkness-b1fba9ic`, `br-withered-sun-b1mtjpg4`): they still existed on 2026-12-19 at 16:42 UTC. The owner was asked that day and has not answered; they are not deleted without that answer.

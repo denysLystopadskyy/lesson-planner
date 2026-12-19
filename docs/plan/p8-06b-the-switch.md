@@ -90,7 +90,7 @@ The risk levels are the design's proposals; the owner has not rated them.
 | R11 An outdated tab writes old data         | medium     | high   | high       | C18 at the base (today's app); the revision rule in C21 and C25 (two tabs)                                          |
 | R13 A tab stays old                         | medium     | medium | medium     | C21 (load after a jump, after more than a minute hidden), C25                                                       |
 | R14 The way back loses a change             | low        | high   | high       | 8.6a's C3 on PGlite; both runbooks on a Neon branch on release day (condition 2)                                    |
-| New: a stored value over a limit blocks her | low        | high   | high       | The move fails and says so (`stored-limit-values.spec.ts`); release-day step 2 counts such values on production (0) |
+| New: a stored value over a limit blocks her | low        | high   | high       | The move fails and says so (`stored-limit-values.spec.ts`); release-day step 3 counts such values on production (0) |
 
 ## Entry criteria
 
@@ -221,10 +221,10 @@ Notes on the evidence, so that nothing reads stronger than it is:
    `neon.timeline_id` set on the container, refused as a tunnel (exit 2); a
    leading space refused (exit 2).
 2. **Both return runbooks on a Neon branch before the switch:** a release-day
-   step (step 3 below), with the owner's yes, as the owner answered "Later, on
+   step (step 4 below), with the owner's yes, as the owner answered "Later, on
    release day".
 3. **A read-only check that no `planners` row has `moved_at`:** release-day
-   step 2. Read on production on 2026-12-19, after 8.6a was live: `planners`
+   step 3. Read on production on 2026-12-19, after 8.6a was live: `planners`
    0 rows, 0 moved.
 4. **An old tab on release day runs today's app: confirmed** (C18, at
    `748b47e`). A save of a moved account gets `410`; the indicator says "Not
@@ -410,14 +410,20 @@ in the chat, asked for that write.
 1. **#101 is set** by the owner (CI is a required check). Read it with
    `gh api repos/denysLystopadskyy/lesson-planner/branches/main/protection`.
    Read on 2026-12-19: not set.
-2. **Two read-only checks on production** (Neon `run_sql`):
+2. **8.6a works on production with a signed-in save:** the owner opens the
+   live app signed in, loads the planner and saves one edit, and confirms it
+   in the chat. With 8.6a live, this is the only evidence that the changed
+   old routes save; the planning session's reads stop at the token check.
+   Read on 2026-12-19 at 16:42 UTC: not done yet (no document changed since
+   the merge of 8.6a).
+3. **Two read-only checks on production** (Neon `run_sql`):
    - the limit count, `db/runbooks/count-limit-breaks.sql`: all six rows
      must be 0 (a value over a limit makes her move fail);
    - **no account counts as moved:**
      `select count(*) from planners where moved_at is not null` must be 0
      (read on 2026-12-19: 0 rows in `planners`). A `moved_at` set before the
      switch would shut her out of the live app.
-3. **A Neon branch of production** (owner's yes), then on it, in this order:
+4. **A Neon branch of production** (owner's yes), then on it, in this order:
    - **the rehearsal.** Read production's endpoint id first (Neon
      `list_branch_computes`, a read). The owner runs, in a terminal where
      `env | grep ^PG` shows nothing: `read -rs REHEARSAL_DATABASE_URL` (paste
@@ -433,24 +439,24 @@ in the chat, asked for that write.
      branch** (condition 2): `db/runbooks/return-to-documents.sql` for one
      account that the rehearsal moved again, then `reopen-after-return.sql`;
      read back `moved_at` and `locked` after each. This shows that the files
-     run in the editor the way-back step 10 uses.
+     run in the editor the way-back step 11 uses.
    - Then delete the branch (owner's yes).
-4. **One Neon snapshot of production** (owner's yes; the Free plan allows one
+5. **One Neon snapshot of production** (owner's yes; the Free plan allows one
    manual snapshot).
-5. **The teacher's backup file:** the owner saves it from the Backup menu. It
-   never enters the repository. Ask her not to edit her planner until step 9,
+6. **The teacher's backup file:** the owner saves it from the Backup menu. It
+   never enters the repository. Ask her not to edit her planner until step 10,
    so that the comparison with the file is fair.
-6. **The owner's go, and the merge** of 8.6b, on green CI. Nobody merges
+7. **The owner's go, and the merge** of 8.6b, on green CI. Nobody merges
    without the owner's explicit go.
-7. **The deployment:** `/api/health` reports the merge commit.
-8. **The first `open`:** the owner (or the teacher) opens the app once,
+8. **The deployment:** `/api/health` reports the merge commit.
+9. **The first `open`:** the owner (or the teacher) opens the app once,
    signed in. Neon read: `select count(*) from planners where moved_at is not null`
    (1 for her account). If the app shows "could not be opened in the new
-   version", go to step 10.
-9. **A person compares** on production the number of groups and lessons and
-   two payment messages with the backup file. Nothing of them is written into
-   the repository, an issue or a pull request.
-10. **If anything is wrong: the way back.** `db/runbooks/return-to-documents.sql`
+   version", go to step 11.
+10. **A person compares** on production the number of groups and lessons and
+    two payment messages with the backup file. Nothing of them is written into
+    the repository, an issue or a pull request.
+11. **If anything is wrong: the way back.** `db/runbooks/return-to-documents.sql`
     for each moved account (`select user_id from planners where moved_at is not null`;
     a Neon write, owner's yes), then `git revert` of 8.6b, merged and
     deployed (not Vercel's Instant Rollback). The old version works on the
@@ -460,16 +466,16 @@ in the chat, asked for that write.
     a tab of the new version retries its saves against the locked planner
     (`503`) until it is reloaded. Later, after a repaired release is
     deployed, `db/runbooks/reopen-after-return.sql` opens each planner again.
-11. **Batch 8.7 merges only after step 9 passed.** After 8.7 there is no way
+12. **Batch 8.7 merges only after step 10 passed.** After 8.7 there is no way
     back: the return runbook refuses lessons with a time and groups with
     participants.
-12. **After the merge:** delete the Neon preview branch of this pull request
+13. **After the merge:** delete the Neon preview branch of this pull request
     (owner's yes), and close the records of this batch.
 
 ## Merge order and dependencies
 
 Depends on 8.6a (merged), 8.5 and 7.6 (merged), and #101 (owner, not set).
-Deployable: **only on release day, after steps 1 to 5.** This merge switches
+Deployable: **only on release day, after steps 1 to 6.** This merge switches
 her data: the first signed-in `open` moves it. No migration: the tables are on
 production since batch 8.3. No Vercel write. This pull request builds a
 preview, so Vercel's Neon integration makes one branch with a copy of
