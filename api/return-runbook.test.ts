@@ -21,11 +21,17 @@ import {
 import { setDb } from "../server/index.ts";
 import type { ChangesAnswer } from "../shared/planner/changes.ts";
 import { toDocument } from "../shared/planner/convert.ts";
-import type { Group, Planner } from "../shared/planner/types.ts";
+import type {
+  Group,
+  GroupItem,
+  LessonItem,
+  Planner,
+} from "../shared/planner/types.ts";
 
 import { normal } from "./planner-arbitraries.ts";
 import {
   call,
+  completed,
   countsOf,
   drop,
   group,
@@ -62,13 +68,20 @@ const RUNBOOK = readFileSync(
   "utf8",
 );
 
-/** One part of the runbook: from its marker to the next one. */
-const part = (name: "A" | "B"): string => {
-  const start = RUNBOOK.indexOf(`-- PART ${name}`);
-  if (start < 0) throw new Error(`the runbook has no part ${name}`);
-  const next = RUNBOOK.indexOf("-- PART ", start + 1);
-  return RUNBOOK.slice(start, next < 0 ? undefined : next);
-};
+/** Part B: the lock is cleared by its own file, never by the return. */
+const REOPEN = readFileSync(
+  path.join(
+    import.meta.dirname,
+    "..",
+    "db",
+    "runbooks",
+    "reopen-after-return.sql",
+  ),
+  "utf8",
+);
+
+/** Part A is the return file; part B is the reopen file (review finding 4). */
+const part = (name: "A" | "B"): string => (name === "A" ? RUNBOOK : REOPEN);
 
 let db: Awaited<ReturnType<typeof createPgliteDb>>;
 const rows = (query: ReturnType<typeof sql>) => rowsIn(db, query);
@@ -235,13 +248,26 @@ const asDocument = (planner: Planner): Group[] =>
   );
 
 describe("C3 move, change, go back, compare, move again — scenario-based testing", () => {
-  it("the runbook has two parts, and one placeholder", () => {
-    expect(part("A")).toContain("begin;");
-    expect(part("A")).toContain("commit;");
-    expect(part("B")).toContain("locked = false");
-    expect(new Set(RUNBOOK.match(/\{\{[A-Z_]+\}\}/g))).toEqual(
-      new Set(["{{SUB}}"]),
-    );
+  it("two files, one transaction each, and one placeholder", () => {
+    for (const text of [RUNBOOK, REOPEN]) {
+      expect(text.match(/^begin;$/gm)).toHaveLength(1);
+      expect(text.match(/^commit;$/gm)).toHaveLength(1);
+      expect(new Set(text.match(/\{\{[A-Z_]+\}\}/g))).toEqual(
+        new Set(["{{SUB}}"]),
+      );
+    }
+    expect(REOPEN).toContain("locked = false");
+    expect(RUNBOOK).not.toContain("locked = false");
+  });
+
+  it("the whole return file, run at once, leaves the planner locked", async () => {
+    const { sub, token, planner } = await movedUser();
+    await changeEverything(token, planner);
+
+    await exec(RUNBOOK.replaceAll("{{SUB}}", sub));
+
+    expect(await plannerRow(sub)).toEqual({ moved: false, locked: true });
+    expect((await open(token)).status).toBe(503);
   });
 
   it("going back writes the old document from the tables, byte for byte in its messages", async () => {
@@ -373,33 +399,77 @@ describe("C3 the runbook refuses what the old document cannot hold — equivalen
     return message;
   };
 
-  it("a lesson with a start time: refused, nothing changed", async () => {
-    const { sub, token, planner } = await movedUser();
-    const first = planner.lessons[0];
-    if (!first) throw new Error("no lesson");
-    const response = await send(token, [
-      put("lesson", { ...first.value, startTime: "17:00" }, first.updatedAt),
-    ]);
-    expect(response.status).toBe(200);
-    const before = await countsOf(db, sub);
+  /** Every lesson field the old document cannot hold, one at a time. */
+  const LESSON_CASES: [string, (value: LessonItem) => LessonItem][] = [
+    ["a start time", (value) => ({ ...value, startTime: "17:00" })],
+    [
+      "completed",
+      (value) => ({
+        ...completed(value.groupId),
+        id: value.id,
+        localDate: value.localDate,
+        chargedMonth: value.chargedMonth,
+      }),
+    ],
+    ["90 minutes", (value) => ({ ...value, minutes: 90 })],
+    [
+      "charged in another month than its date",
+      (value) => ({
+        ...value,
+        chargedMonth: value.chargedMonth === "2027-01" ? "2027-02" : "2027-01",
+      }),
+    ],
+  ];
 
-    expect(await refused(sub)).toMatch(/cannot hold/);
-    expect(await countsOf(db, sub)).toEqual(before);
-    expect(await plannerRow(sub)).toEqual({ moved: true, locked: false });
-  });
+  it.each(LESSON_CASES)(
+    "a lesson with %s: refused, nothing changed",
+    async (_title, change) => {
+      const { sub, token, planner } = await movedUser();
+      const first = planner.lessons[0];
+      if (!first) throw new Error("no lesson");
+      const response = await send(token, [
+        put("lesson", change(first.value), first.updatedAt),
+      ]);
+      expect(response.status, await response.clone().text()).toBe(200);
+      const before = await countsOf(db, sub);
 
-  it("a group with a number of participants: refused, nothing changed", async () => {
-    const { sub, token, planner } = await movedUser();
-    const first = planner.groups[0];
-    if (!first) throw new Error("no group");
-    const response = await send(token, [
-      put("group", { ...first.value, participants: 4 }, first.updatedAt),
-    ]);
-    expect(response.status).toBe(200);
-    const before = await countsOf(db, sub);
+      expect(await refused(sub)).toMatch(/cannot hold/);
+      expect(await countsOf(db, sub)).toEqual(before);
+      expect(await plannerRow(sub)).toEqual({ moved: true, locked: false });
+    },
+  );
 
-    expect(await refused(sub)).toMatch(/cannot hold/);
-    expect(await countsOf(db, sub)).toEqual(before);
+  /** Every group field the old document cannot hold, one at a time. */
+  const GROUP_CASES: [string, (value: GroupItem) => GroupItem][] = [
+    ["a number of participants", (value) => ({ ...value, participants: 4 })],
+    ["a usual time", (value) => ({ ...value, usualTimes: { "1": "17:00" } })],
+    ["a usual length of 90", (value) => ({ ...value, usualMinutes: 90 })],
+  ];
+
+  it.each(GROUP_CASES)(
+    "a group with %s: refused, nothing changed",
+    async (_title, change) => {
+      const { sub, token, planner } = await movedUser();
+      const first = planner.groups[0];
+      if (!first) throw new Error("no group");
+      const response = await send(token, [
+        put("group", change(first.value), first.updatedAt),
+      ]);
+      expect(response.status, await response.clone().text()).toBe(200);
+      const before = await countsOf(db, sub);
+
+      expect(await refused(sub)).toMatch(/cannot hold/);
+      expect(await countsOf(db, sub)).toEqual(before);
+      expect(await plannerRow(sub)).toEqual({ moved: true, locked: false });
+    },
+  );
+
+  it("a refusal does not name the user", async () => {
+    const sub = randomUUID();
+    const token = await mint(sub);
+    await putDocument(token, "data", OLD);
+
+    expect(await refused(sub)).not.toContain(sub);
   });
 
   it("a planner that has not moved: refused, nothing changed", async () => {
