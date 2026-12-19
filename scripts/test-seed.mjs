@@ -46,5 +46,31 @@ export const createTestSeedRoutes = (db, env = process.env) => {
     return c.json({ written: true });
   });
 
+  /**
+   * `POST /__test/moved` with `{userId}` (batch 8.6b): the account's planner
+   * counts as moved, as `open` leaves it, so the old documents routes answer
+   * `410`. For the browser test of an old tab, which runs while no planner
+   * route is mounted.
+   */
+  routes.post("/__test/moved", async (c) => {
+    if (env.DATABASE_URL) {
+      return c.json({ error: "DATABASE_URL is set: no test seed." }, 403);
+    }
+    const input = /** @type {unknown} */ (await c.req.json().catch(() => null));
+    const { userId } =
+      typeof input === "object" && input !== null
+        ? /** @type {{ userId?: unknown }} */ (input)
+        : {};
+    if (typeof userId !== "string" || userId === "") {
+      return c.json({ error: "Send {userId}." }, 400);
+    }
+    await db.execute(
+      sql`insert into planners (user_id, time_zone, moved_at, updated_at)
+          values (${userId}, 'UTC', clock_timestamp(), clock_timestamp())
+          on conflict (user_id) do update set moved_at = excluded.moved_at`,
+    );
+    return c.json({ moved: true });
+  });
+
   return routes;
 };
