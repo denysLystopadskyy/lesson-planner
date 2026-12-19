@@ -120,10 +120,13 @@ export type Action =
   /** Her choice: what the screen shows and what the server holds. */
   | { type: "remote/resolved"; items: PlannerItems; view: SavedView };
 
-/** The newest version of any item of a view, or `null` when it has none. */
+/**
+ * The newest version of her data in a view, or `null` when it holds none.
+ * The time zone is left out: the first `open` writes it, not her, and an
+ * empty account must say that nothing is saved yet.
+ */
 export const newestOf = (view: SavedView): string | null =>
   [
-    view.timeZone,
     ...view.groups,
     ...view.lessons,
     ...(view.settings === null ? [] : [view.settings]),
