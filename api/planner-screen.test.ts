@@ -74,7 +74,11 @@ const movedItems = (data: Group[]): PlannerItems => {
 
 /** The screen without its ids: what today's code works on. */
 const withoutIds = (screen: readonly ScreenGroup[]): Group[] =>
-  screen.map(({ id: _id, ...group }) => group);
+  screen.map((group) => {
+    const copy: Partial<ScreenGroup> & Group = { ...group };
+    delete copy.id;
+    return copy;
+  });
 
 /** Every month a group can be asked about: its month rows and its dates. */
 const monthsOf = (group: Group): string[] =>
@@ -107,7 +111,7 @@ const editArb: fc.Arbitrary<{ title: string; edit: Edit }> = fc.oneof(
     .record({ at: fc.nat(), name: fc.string({ minLength: 1 }) })
     .map(({ at, name }) => ({
       title: "rename",
-      edit: (groups) =>
+      edit: <T extends Group>(groups: T[]) =>
         groups.map((group, index) =>
           index === at % Math.max(groups.length, 1)
             ? { ...group, name }
@@ -128,7 +132,7 @@ const editArb: fc.Arbitrary<{ title: string; edit: Edit }> = fc.oneof(
     })
     .map(({ at, price, month }) => ({
       title: "price with the cascade",
-      edit: (groups) =>
+      edit: <T extends Group>(groups: T[]) =>
         groups.map((group, index) =>
           index === at % Math.max(groups.length, 1)
             ? {
@@ -168,7 +172,7 @@ const editArb: fc.Arbitrary<{ title: string; edit: Edit }> = fc.oneof(
     })
     .map(({ at, keep, added, repriced }) => ({
       title: "dates chosen in the calendar",
-      edit: (groups) =>
+      edit: <T extends Group>(groups: T[]) =>
         groups.map((group, index) => {
           if (index !== at % Math.max(groups.length, 1)) return group;
           const selected = new Set([
@@ -183,7 +187,7 @@ const editArb: fc.Arbitrary<{ title: string; edit: Edit }> = fc.oneof(
               dates: overrides[first.slice(0, 7)]?.dates ?? [],
             };
           }
-          return commitSelection(group, selected, overrides);
+          return { ...group, ...commitSelection(group, selected, overrides) };
         }),
     })),
   fc
@@ -195,20 +199,23 @@ const editArb: fc.Arbitrary<{ title: string; edit: Edit }> = fc.oneof(
     })
     .map(({ at, year, month, weekday }) => ({
       title: "a weekday chosen",
-      edit: (groups) =>
+      edit: <T extends Group>(groups: T[]) =>
         groups.map((group, index) =>
           index === at % Math.max(groups.length, 1)
-            ? commitSelection(
-                group,
-                toggleWeekday(new Set(group.dates), year, month, weekday),
-                group.monthlyOverrides ?? {},
-              )
+            ? {
+                ...group,
+                ...commitSelection(
+                  group,
+                  toggleWeekday(new Set(group.dates), year, month, weekday),
+                  group.monthlyOverrides ?? {},
+                ),
+              }
             : group,
         ),
     })),
   fc.nat().map((at) => ({
     title: "a group deleted",
-    edit: (groups) =>
+    edit: <T extends Group>(groups: T[]) =>
       groups.filter((_group, index) => index !== at % groups.length),
   })),
   fc.constant({
@@ -357,11 +364,14 @@ describe("C20 no edit writes a move or gives a kept lesson another day — check
     const next = withScreenGroups(
       items,
       [
-        commitSelection(
-          group,
-          new Set(["2026-12-02"]),
-          group.monthlyOverrides ?? {},
-        ),
+        {
+          ...group,
+          ...commitSelection(
+            group,
+            new Set(["2026-12-02"]),
+            group.monthlyOverrides ?? {},
+          ),
+        },
       ],
       counter(500),
     );
