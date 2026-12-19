@@ -158,7 +158,8 @@ All tests are functional and black-box unless the row says otherwise.
 - [x] Fault seeding, the records, the two closed pages (7.6a and DEF-049).
 - [x] C8, the characterization of the live routes (planning session's condition).
 - [x] The final review (below), and its fixes as a second TDD cycle.
-- [ ] The scoped review of the fixes (below).
+- [x] The scoped reviews of the fixes (below), four rounds; the fourth was
+      the last by the planning session's stop rule.
 
 ## TDD log
 
@@ -364,8 +365,14 @@ rehearsal's faults are in Results.
   `gh api repos/denysLystopadskyy/lesson-planner/branches/main/protection`
   answered "Branch not protected", and the repository has no rulesets. It is a
   condition before 8.6b merges, not before this batch.
-- **Local checks at the final head:** see the pull request; recorded below
-  after the last run.
+- **Local checks.** At `1e29852`: `format:check`, `lint`, the three
+  typechecks and `check:pii` exit 0; `test:unit` 53 files, 1665 passed and
+  10 skipped. `test:e2e` at `6dfddb5`: 291 passed and 5 skipped, the same
+  counts as on `main`; after it only `scripts/`, one test file and the
+  records changed, not the server or the app. The final head adds two
+  skipped tests and the records; its checks are in the pull request. The TDD
+  evidence check (`scripts/check-tdd-evidence.mjs`) passes locally for all
+  six Red rows.
 
 ## Reviews
 
@@ -414,14 +421,14 @@ complete against `toDocument` and the item types; C8 passes at `bebdd2d`;
 the live-path table and the lock-order argument match the code; S6 and S7
 do overlap (one waited about 1.2 s for the other in its timing log).
 
-| #   | Finding                                                                                                                                                                                      | Level      | What was done                                                                                                                                                                                                                             |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | The guard compared the host as written: production in capitals, percent-encoded, or behind a `host=` query parameter got through; a typo in the production id would too                      | medium     | Fixed: the host is decoded and compared in one case; `host`, `hostaddr` and an empty host are refused; the script runs only on the endpoint named in `REHEARSAL_BRANCH_ENDPOINT` (or `localhost`, for a local container) (C9; F29 to F31) |
-| 2   | A rehearsal that compared no account said "all equal" and exited 0                                                                                                                           | low-medium | Fixed: "NOTHING COMPARED" and exit 1 (C9; F32); tried on the local Postgres                                                                                                                                                               |
-| 3   | S6 and S7 pass without any lock: they show the lock order, not a lock                                                                                                                        | low        | Recorded in the C2 row and in Results                                                                                                                                                                                                     |
-| 4   | Stale records: DEF-047 said five scenarios; an acceptance criterion said "part A"; this section and the local checks were empty; the Red of `40c2da4` fails C9 by a thrown "not implemented" | low        | Fixed (the TDD log says so); `CLAUDE.md` already said 8.6b                                                                                                                                                                                |
-| 5   | A refusal of the return file shows only `SQLSTATE P0001` in the rehearsal, so "not moved" and "cannot hold" look the same                                                                    | low        | Kept: the price of printing no message. The maintainer reads the refusal in the Neon SQL editor, where the runbook runs                                                                                                                   |
-| 6   | C8 did not cover five answers: DELETE of an empty account, a base with no row, the limit refusal, a declared length above 256 KB, no token                                                   | low        | Added (`5052ad6`); 13 cases, passing at `bebdd2d` and at the head                                                                                                                                                                         |
+| #   | Finding                                                                                                                                                                                      | Level      | What was done                                                                                                                                                                                                                                                           |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | The guard compared the host as written: production in capitals, percent-encoded, or behind a `host=` query parameter got through; a typo in the production id would too                      | medium     | Fixed: the host is decoded (later removed, fourth cycle) and compared in one case; `host`, `hostaddr` and an empty host are refused; the script runs only on the endpoint named in `REHEARSAL_BRANCH_ENDPOINT` (or `localhost`, for a local container) (C9; F29 to F31) |
+| 2   | A rehearsal that compared no account said "all equal" and exited 0                                                                                                                           | low-medium | Fixed: "NOTHING COMPARED" and exit 1 (C9; F32); tried on the local Postgres                                                                                                                                                                                             |
+| 3   | S6 and S7 pass without any lock: they show the lock order, not a lock                                                                                                                        | low        | Recorded in the C2 row and in Results                                                                                                                                                                                                                                   |
+| 4   | Stale records: DEF-047 said five scenarios; an acceptance criterion said "part A"; this section and the local checks were empty; the Red of `40c2da4` fails C9 by a thrown "not implemented" | low        | Fixed (the TDD log says so); `CLAUDE.md` already said 8.6b                                                                                                                                                                                                              |
+| 5   | A refusal of the return file shows only `SQLSTATE P0001` in the rehearsal, so "not moved" and "cannot hold" look the same                                                                    | low        | Kept: the price of printing no message. The maintainer reads the refusal in the Neon SQL editor, where the runbook runs                                                                                                                                                 |
+| 6   | C8 did not cover five answers: DELETE of an empty account, a base with no row, the limit refusal, a declared length above 256 KB, no token                                                   | low        | Added (`5052ad6`); 13 cases, passing at `bebdd2d` and at the head                                                                                                                                                                                                       |
 
 The third TDD cycle (`8f2f8d3`, `afac2c7`) answers findings 1 and 2. Its
 own scoped review is below.
@@ -450,12 +457,37 @@ and 7. Its own scoped review is below.
 
 ### Scoped review of the fourth cycle
 
-Filled in when it has run.
+By a reader that had not seen it (Sonnet 5.5), 2026-12-19, of
+`08a15ba^..1e29852`. Nothing high, and nothing in the server code. No
+string the guard allows reaches another Neon endpoint or another host,
+except by the leading space of finding 1. No real Neon connection string
+(direct, pooled, `c-2`, an Azure region, with `sslmode=require&channel_binding=require`)
+is refused. It reproduced F33 to F37, the Red of `08a15ba` (9 of 39 fail,
+all on assertions) and the counts.
+
+**The planning session's stop rule (2026-12-19):** this was the last round
+before the pull request. A high finding, or one in the server code her saves
+run through, would have been fixed and read again; there was none. A
+one-line record correction was made; every other finding is recorded here
+and **not fixed**. The planning session judges them before the merge.
+
+| #   | Finding                                                                                                                                                                                                                                                       | Level      | What it could cause                                                                                                                     | Done, or who looks at it on release day                                                                                                                                                               |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | A connection string with a leading space passes the guard: `new URL` trims it, `pg-connection-string` does not, and `pg` then connects to a host named `base`. The script's `Endpoint:` line shows the guard's host, not the driver's                         | medium-low | Usually `ENOTFOUND`, so the rehearsal stops with nothing moved. It runs elsewhere only if a host called `base` resolves on that machine | **DEF-057**, pinned with a skipped test in C9. On release day the owner pastes the string with `read -rs` and nothing before it; the person who runs step 3 checks that no space or Enter comes first |
+| 2   | Any port is allowed; an empty port takes `PGPORT`. For `localhost`, an SSH tunnel to production looks like a local container                                                                                                                                  | low        | The guard cannot tell a tunnel from a container. Not reachable with a Neon branch string as the console gives it                        | Recorded. Step 3 runs on a Neon branch, never on `localhost`; `localhost` is for trying the script only                                                                                               |
+| 3   | `pg` still reads `PGUSER`, `PGPASSWORD`, `PGDATABASE`, `PGPORT`, `PGSSLMODE`, `PGOPTIONS` and a few more when the string leaves them out; `sslmode=disable` or `no-verify` are allowed values                                                                 | low        | None of them changes the host. `PGOPTIONS` reaches the startup packet; how Neon treats `endpoint=` there with SNI is not tested         | Recorded. On release day the owner runs step 3 in a terminal where no `PG…` variable is set (`env \| grep ^PG` shows nothing) and pastes the string as Neon gives it                                  |
+| 4   | `ENDPOINT_ID` accepts an id ending in `-pooler`. A branch id with `-pooler` always refuses (safe); a production id with `-pooler` is never matched against the host, so with the branch variable also set to production's own id, production would be allowed | low        | Needs two mistakes by the person: both variables wrong in the same way                                                                  | **DEF-058**, pinned with a skipped test in C9. Step 3 says: ids without `-pooler`; the person checks both ids against Neon's `list_branch_computes` before the run                                    |
+| 5   | `127.0.0.1` and `[::1]` are refused when the branch is `localhost`                                                                                                                                                                                            | low        | Fails closed; a Docker user must write `localhost`                                                                                      | Recorded, as intended ("exactly `localhost`")                                                                                                                                                         |
+| 6a  | The second review's finding 1 above says "the host is decoded"; the decoding was removed in the fourth cycle                                                                                                                                                  | low        | A wrong reading of the record                                                                                                           | **Fixed** (one line: "later removed")                                                                                                                                                                 |
+| 6b  | `npm run lint` does not lint `scripts/`, so the guard is checked by `typecheck:api` and its tests only                                                                                                                                                        | low        | A lint rule would not see the guard                                                                                                     | Recorded; older than this batch (`eslint.config.mjs` ignores `scripts/`)                                                                                                                              |
+| 7   | If every account's move answers non-200, the last line says "no payment message", not the real cause; the per-account lines and exit code 1 still show it                                                                                                     | low        | A confusing last line on a failed rehearsal                                                                                             | Recorded. The person who runs step 3 reads every line, not only the last one                                                                                                                          |
 
 ## DEF rows
 
 - **DEF-047: fixed in 8.6a.** Confirmation: C2, on Postgres 18.7. The move
   lock also covers an account with no `data` row, which the issue asked for.
+- **DEF-057 and DEF-058 are new** (the rehearsal guard, fourth scoped
+  review), pinned with skipped tests in C9, not fixed by the stop rule.
 - **DEF-056 stays open.** This batch does not retire it. `PUT` reads and
   checks the body before it checks the move, so the deep body answers `500`
   for a moved account too (final review, finding 3; the first version of

@@ -245,3 +245,22 @@ describe("C9 the verdict: nothing compared is not a pass — equivalence partiti
     });
   });
 });
+
+describe("C9 known defects of the guard, pinned (fourth scoped review) — error guessing", () => {
+  // DEF-057: `new URL` trims a leading space, `pg-connection-string` does not,
+  // so the guard and the driver read different hosts. Desired: refused.
+  it.skip("DEF-057: a connection string with a leading space is refused", () => {
+    expect(targetRefusal(` ${BRANCH}`, PROD, MINE, FLAG)).toEqual(
+      expect.any(String),
+    );
+  });
+
+  // DEF-058: an endpoint id written with `-pooler` is accepted, and a
+  // production id with `-pooler` is never matched against the host.
+  // Desired: refused.
+  it.skip("DEF-058: an endpoint id with -pooler is refused", () => {
+    expect(targetRefusal(PRODUCTION, `${PROD}-pooler`, PROD, FLAG)).toEqual(
+      expect.any(String),
+    );
+  });
+});
