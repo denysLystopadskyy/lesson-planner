@@ -1021,3 +1021,51 @@ describe("C21 a locked planner — equivalence partitioning of the answer", () =
     });
   });
 });
+
+/**
+ * Known defects of the save loop, recorded in the round after the reviews
+ * (batch 8.6b) and not fixed there. Each test holds the wanted result and is
+ * skipped, as the registry asks: a test never asserts a defect as expected.
+ */
+describe("Known defects of the replacement, pinned — error guessing", () => {
+  // DEF-060: after a replacement's answer, `flush` goes on to send changes
+  // without asking again whether a newer replacement is wanted. An Undo made
+  // while the import is out is then sent as item changes, perhaps in more
+  // than one request.
+  it.skip("DEF-060: an Undo made while the import is out is sent as one replacement", async () => {
+    const h = startLoop(plannerOf(4));
+    h.replace([groupOf(20000)]); // the import
+    await advance(1000);
+    expect(request(0).method).toBe("PUT");
+    h.replace([groupOf(10000)]); // her Undo, while the import is out
+    request(0).answer(200, plannerOf(5, 20000));
+    await settle();
+    h.render();
+    await advance(1000);
+
+    expect(request(1).method).toBe("PUT");
+  });
+
+  // DEF-061: every `409` of `PUT` is read as "another device saved". A rule
+  // of the database is a refusal with its reason, as it is for changes.
+  it.skip("DEF-061: a replacement refused by a rule of the database shows that rule, not a reload", async () => {
+    const h = startLoop(plannerOf(4));
+    h.replace([]);
+    await advance(1000);
+    request(0).answer(409, {
+      revision: 4,
+      conflicts: [],
+      error: "A rule of the database refused the change: x.",
+    });
+    await settle();
+    h.render();
+
+    expect(h.screen.sync).toMatchObject({
+      conflict: null,
+      problem: {
+        kind: "refused",
+        message: "A rule of the database refused the change: x.",
+      },
+    });
+  });
+});
