@@ -236,6 +236,9 @@ export const createPlannerSync = ({
       view: pending.view,
       items: pending.items,
       basedOn: pending.basedOn,
+      // Another device saved since this tab's last load and its own saves:
+      // the revision rises only when something is saved (DEF-062).
+      elsewhere: planner.revision > revision.base,
     });
   };
 

@@ -50,6 +50,7 @@ import {
   useGroups,
   useItems,
   usePlannerDispatch,
+  useLoadsFromElsewhere,
   useRemoteControls,
   useSettings,
   useSync,
@@ -112,8 +113,19 @@ export const App = () => {
   // **in memory** for this page's life. Nothing of it reaches `localStorage`,
   // and an empty planner is a planner like any other, so Undo works on one
   // (DEF-029). Since batch 8.6b it holds the items, ids included, and the
-  // undo is a replacement like the import.
-  const [undoMemory, setUndoMemory] = useState<PlannerItems | null>(null);
+  // undo is a replacement like the import. Since batch 8.6c it also holds
+  // how many loads from another device the tab had taken then: once another
+  // load from elsewhere arrives, Undo would replace that device's changes,
+  // so it is no longer offered (DEF-062).
+  const elsewhere = useLoadsFromElsewhere();
+  const [undoMemory, setUndoMemory] = useState<{
+    items: PlannerItems;
+    elsewhere: number;
+  } | null>(null);
+  const undoItems =
+    undoMemory !== null && undoMemory.elsewhere === elsewhere
+      ? undoMemory.items
+      : null;
   // Which dialog is open is a route now, so a view has a URL and the Back
   // button closes what it opened — see `route.ts` for why the routes are in
   // the hash and what the index-based group link cannot promise.
@@ -375,7 +387,7 @@ export const App = () => {
         // leaves the planner exactly as it was.
         if (!window.confirm(importPreview(incoming))) return;
         // The undo is the previous state, in memory.
-        setUndoMemory(items);
+        setUndoMemory({ items, elsewhere });
         replaceItems(restored);
         close();
       } catch (error) {
@@ -388,8 +400,8 @@ export const App = () => {
   };
 
   const undoImport = () => {
-    if (undoMemory === null) return;
-    replaceItems(undoMemory);
+    if (undoItems === null) return;
+    replaceItems(undoItems);
     setUndoMemory(null);
   };
 
@@ -440,7 +452,7 @@ export const App = () => {
         ) {
           return;
         }
-        setUndoMemory(items);
+        setUndoMemory({ items, elsewhere });
         replaceItems(imported);
         close();
       } catch (error) {
@@ -581,7 +593,7 @@ export const App = () => {
         )}
       </header>
 
-      {undoMemory !== null && <ImportUndo onUndo={undoImport} />}
+      {undoItems !== null && <ImportUndo onUndo={undoImport} />}
       <SyncNotice sync={sync} />
 
       {/* The account view replaces the list rather than floating over it: it is

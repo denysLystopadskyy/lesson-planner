@@ -93,6 +93,11 @@ export type PlannerState = {
   groups: ScreenGroup[];
   replace: { wanted: number; saved: number };
   sync: SyncState;
+  /**
+   * How many loads that brought another device's changes this tab has taken
+   * (batch 8.6c, DEF-062). The Undo of an import ends when it changes.
+   */
+  elsewhere: number;
 };
 
 export type Action =
@@ -128,6 +133,8 @@ export type Action =
       view: SavedView;
       items: PlannerItems;
       basedOn: PlannerItems | null;
+      /** The load brought another device's changes (DEF-062). */
+      elsewhere: boolean;
     }
   /** A save found nothing left to send. */
   | { type: "remote/idle" }
@@ -255,6 +262,7 @@ export const plannerReducer = (
       return {
         ...withItems(next, action.items),
         view: action.view,
+        elsewhere: state.elsewhere + (action.elsewhere ? 1 : 0),
         replace: {
           ...state.replace,
           saved: Math.max(state.replace.saved, action.upTo),
@@ -279,6 +287,7 @@ export const initialState = (planner: Planner): PlannerState => {
     view,
     groups: screenGroupsOf(items),
     replace: { wanted: 0, saved: 0 },
+    elsewhere: 0,
     sync: {
       status: "off",
       savedAt: newestOf(view),
