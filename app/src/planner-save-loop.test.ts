@@ -809,6 +809,37 @@ describe("C21 an edit undone while the tab is behind — state transition testin
   });
 });
 
+describe("C21 an edit undone while the tab is stale — state transition testing", () => {
+  // Scoped review 1, finding 5, with no editor: the tab came back after more
+  // than a minute while an edit could not be sent; she then undid it.
+  it("an undone edit lets the tab load at once", async () => {
+    const h = startLoop(plannerOf(1));
+    h.setPrice(11000);
+    await advance(1000);
+    request(0).fail(); // offline: the edit stays unsent
+    await settle();
+    h.render();
+    Object.assign(document, { visibilityState: "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await advance(60_001);
+    request(1).fail(); // the retry fails too
+    await settle();
+    h.render();
+    Object.assign(document, { visibilityState: "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await settle();
+
+    h.setPrice(10000); // undone: the server holds this
+    await settle();
+
+    expect(sent.map((one) => one.path)).toEqual([
+      "/api/planner/changes",
+      "/api/planner/changes", // the retry after 1 s, out while hidden
+      "/api/planner/open",
+    ]);
+  });
+});
+
 describe("C21 a load and an edit in one render — state transition testing", () => {
   // Finding 2: the load answers after an edit reached the reducer but before
   // React drew it. The edit stays, and it is sent.
