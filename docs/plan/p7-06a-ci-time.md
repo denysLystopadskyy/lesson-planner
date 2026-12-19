@@ -128,9 +128,13 @@ Times from the GitHub API for runs of 2026-12-18 and 2026-12-19.
 The same code base can differ by more than 30 seconds between two runs, mostly
 in `npm ci` and the browser step.
 
-### With more workers
+### With 4 workers
 
-Not measured yet.
+Each run printed `4` for `nproc` and `Running 296 tests using 4 workers`.
+
+| Run           | Commit    | The whole `checks` job | The browser step | `npm ci` | Flaky or retried |
+| ------------- | --------- | ---------------------- | ---------------- | -------- | ---------------- |
+| `50478417028` | `76464fd` | **3 min 20 s**         | 1 min 17 s       | 43 s     | none             |
 
 ## Merge order and dependencies
 

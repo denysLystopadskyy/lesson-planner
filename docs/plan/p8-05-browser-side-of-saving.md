@@ -1,8 +1,12 @@
 # Batch 8.5 — The browser side of saving, not switched on
 
 Phase 8 · [Plan home](README.md) · Prev: [8.4](p8-04-saving-routes.md) ·
-Next: 8.6 (not written yet)
-· Issue: [#123](https://github.com/denysLystopadskyy/lesson-planner/issues/123)
+Next: 8.6 (not written yet) · Issue: [#123](https://github.com/denysLystopadskyy/lesson-planner/issues/123) (closed)
+
+**Merged** on 2026-12-19 in [#155](https://github.com/denysLystopadskyy/lesson-planner/pull/155)
+at 09:34 UTC as squash commit `40adafb` (final pull request head `14fff42`). Issue #123
+closed with the merge. Shortened on 2026-12-19; the full page is
+`14fff42:docs/plan/p8-05-browser-side-of-saving.md`.
 
 ## Goal
 
@@ -13,106 +17,74 @@ writes backup files of version 2. The server gets one new conflict, decided by
 the owner: a group deleted from an older screen no longer deletes lessons that
 another device added or changed. The planner the teacher sees does not change.
 
+## What landed
+
+- **Server:** the fifth conflict, `lessons-changed`, for a group deletion.
+  `lessons` is required on a group deletion. No migration, no new query, no
+  route change. The answer says whether the request wrote (`written`).
+- **Browser, three modules, not imported by the app:** `app/src/planner-sync.ts`,
+  `app/src/planner-api.ts` (the HTTP client, and the canonical time zone of
+  DEF-048) and `app/src/planner-backup.ts` (backup version 2, and version 1
+  converted). Only tests import them (C13).
+- **The built app is the same**, byte for byte, at `141a906` and at
+  `origin/main` (Results). `app/tsconfig.json` changed, for the typecheck only.
+- **DEF ids:** DEF-043 and DEF-047 to DEF-055 stay open (Still open).
+  **Lesson numbers:** none on this page.
+
 ## Test basis
 
-- The [plan](../superpowers/plans/2026-12-17-lesson-tracking.md): "Global
-  Constraints" (256 KB and 500 items), "Names that several batches share"
-  (`Change`, `Conflict`, changed in this batch), and section 8.5.
-- The [design](../superpowers/specs/2026-12-17-lessons-and-week-view-design.md):
-  "How it is saved", "Two devices" (now five rows), "Backup, CSV and
-  deleting", "App state"; risks R13 and R10.
-- The [8.4 page](p8-04-saving-routes.md): the routes, the status codes, the
-  decision table, and finding 10 of its final review.
-- Issue [#123](https://github.com/denysLystopadskyy/lesson-planner/issues/123)
-  and its four comments: DEF-043, the unused `store.ts` state, DEF-048, the
-  names from 8.4, and the owner's decision of 2026-12-19, **"Make it a
-  conflict"**.
-- [DEF-043](def-registry.md) and [DEF-048](def-registry.md).
-- [state-management.md](../../.claude/context/state-management.md): the
-  triggers to Redux Toolkit.
+- The [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) ("Global Constraints",
+  "Names that several batches share", section 8.5) and the [design](../superpowers/specs/2026-12-17-lessons-and-week-view-design.md)
+  ("How it is saved", "Two devices", "Backup, CSV and deleting", "App state";
+  risks R13 and R10).
+- The [8.4 page](p8-04-saving-routes.md), and issue [#123](https://github.com/denysLystopadskyy/lesson-planner/issues/123)
+  with the owner's decision of 2026-12-19, **"Make it a conflict"**.
+- [DEF-043 and DEF-048](def-registry.md), and [state-management.md](../../.claude/context/state-management.md).
 
 ## Existing solutions
 
 Looked at on 2026-12-19, before writing our own code.
 
-- **Finding what changed.** WatermelonDB marks each record `created`,
-  `updated` or `deleted` and pushes those lists
-  ([Sync, frontend](https://watermelondb.dev/docs/Sync/Frontend),
-  [backend](https://watermelondb.dev/docs/Sync/Backend)). Small diff
-  libraries such as [microdiff](https://github.com/AsyncBanana/microdiff)
-  report changes by path. **Chosen: compare each item with the last version
-  the server gave, with `sameValue` from `shared/planner/changes.ts`.** It is
-  the server's own "already saved" rule, so the browser and the server cannot
-  disagree about "the same". A field-level diff is not needed: an item is the
-  unit the server versions. No new dependency.
-- **Queueing and splitting a save.** PowerSync keeps a first-in, first-out
-  upload queue; its batches do not follow transactions, and one entry that
-  the server refuses blocks the queue
-  ([Writing client changes](https://docs.powersync.com/handling-writes/writing-client-changes)).
-  That is the risk this batch must avoid: our server checks every request
-  against its final state (8.4), so two changes that depend on each other
-  must travel together. **Chosen: our own grouping.** Changes that share a
-  lesson id, a move target, or a group and day (old or new) form one unit
-  (union-find); groups and the three single items go first; units are packed
-  in order into requests of at most 500 items and 256 KB.
-- **Following another device.** Replicache returns a version as a "cookie" on
-  every pull and sends it back on the next one
-  ([global version](https://doc.replicache.dev/strategies/global-version)).
-  TanStack Query loads again when a tab becomes visible and its data is stale
-  ([window focus refetching](https://tanstack.com/query/latest/docs/framework/react/guides/window-focus-refetching)).
-  The design asks for both: the planner's `revision`, and a load when the tab
-  is visible again after one minute. **Chosen: a small state machine of our
-  own** (below), because neither library fits a server we already have, and
-  either would be a new production dependency.
-- **The version of a write.** HTTP's `If-Match` and `409`
-  ([RFC 9110](https://www.rfc-editor.org/rfc/rfc9110)), as in 8.4: the browser
-  sends each item's `base`.
+- **Finding what changed.** WatermelonDB marks records `created`, `updated` or
+  `deleted` ([frontend](https://watermelondb.dev/docs/Sync/Frontend),
+  [backend](https://watermelondb.dev/docs/Sync/Backend)); [microdiff](https://github.com/AsyncBanana/microdiff)
+  reports changes by path. **Chosen: compare each item with the last version the
+  server gave, with `sameValue` from `shared/planner/changes.ts`.** It is the
+  server's own "already saved" rule. No new dependency.
+- **Queueing and splitting a save.** PowerSync's upload queue is first-in,
+  first-out, and one refused entry blocks it ([Writing client changes](https://docs.powersync.com/handling-writes/writing-client-changes)).
+  **Chosen: our own grouping.** Changes that share a lesson id, a move target, or
+  a group and day form one unit. Groups and single items go first; units are
+  packed in order into requests of at most 500 items and 256 KB.
+- **Following another device.** Replicache's global version ([docs](https://doc.replicache.dev/strategies/global-version))
+  and TanStack Query's focus refetching ([docs](https://tanstack.com/query/latest/docs/framework/react/guides/window-focus-refetching))
+  neither fits a server we already have, and either would be a new production
+  dependency. **Chosen: a small state machine of our own.**
+- **The version of a write.** HTTP's `If-Match` and `409` ([RFC 9110](https://www.rfc-editor.org/rfc/rfc9110)), as in 8.4.
 
 ## Design
 
 ### The fifth conflict — the server
 
-**The request.** A group deletion carries `lessons`: every lesson of the group
-that the browser knows, with the version it knows.
+A group deletion carries `lessons`: every lesson of the group that the browser
+knows, with the version it knows. Example: `{ "kind": "group", "id": "…",
+"base": "…", "deleted": true, "lessons": [{ "id": "…", "base": "…" }] }`.
 
-```json
-{
-  "kind": "group",
-  "id": "…",
-  "base": "2026-12-19T10:00:00.000Z",
-  "deleted": true,
-  "lessons": [{ "id": "…", "base": "2026-12-19T10:00:00.000Z" }]
-}
-```
-
-- `lessons` is **required** on a group deletion, and refused on any other
-  change. Without it a caller could still delete unseen lessons silently.
-- Each entry has exactly `id` (a lower-case UUID) and `base` (a version the
-  server gave). No id twice.
-- It needs **no migration** and **no new query**: `readStored` already reads
-  every lesson of a group that the request names. The pinned count of 48 in
-  `api/documents-scope.test.ts` stays.
-
-**The rule.** A group deletion is a conflict `lessons-changed` when a stored
-lesson of the group is not in `lessons`, or is there with another version.
-
-- **A lesson another device changed counts like an added one (my call).** The
-  owner's intent, read by the planning session: the question before a delete
-  names the number of completed lessons, and an older screen shows an older
-  number. A lesson that the other device confirmed has a newer version, so
-  one rule covers both. The owner can narrow it later to status changes only.
-- **A known lesson that is gone from the server is not a conflict (my call).**
-  The other device deleted it; both want it gone.
-- The conflict carries the group as stored (`current`) and **every** stored
-  lesson of the group (`lessons`), each with its version. "Keep mine" sends the
-  deletion again with those versions; "use the saved one" puts them back on
-  the screen.
+- `lessons` is required on a group deletion and refused on any other change.
+  Each entry has exactly `id` (a lower-case UUID) and `base`; no id twice.
+- **The rule:** a group deletion is a conflict `lessons-changed` when a stored
+  lesson of the group is not in `lessons`, or is there with another version.
+  A lesson that another device changed counts like an added one (my call; the
+  planning session read this as the owner's intent, and the owner can narrow it
+  later to status changes only). A known lesson that is gone from the server is
+  not a conflict (my call).
+- The conflict carries the group as stored and every stored lesson, with versions.
+  No migration, no new query; the pinned count of 48 in `api/documents-scope.test.ts` stays.
 
 **The decision table of `changes`, now with seven rows.** Rows 2 and 3 come
 before the new row 4, so a repeated delete of a group that is already gone is
-still "saved". Row 4 comes before row 5: when the other device renamed the
-group **and** added a lesson, one conflict carries both, so she meets one
-question, not two in a row.
+still "saved". Row 4 comes before row 5, so a rename and an added lesson from
+the other device make one conflict, not two.
 
 | Order | Question                                                                                        | Answer                                                         |
 | ----- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -127,7 +99,7 @@ question, not two in a row.
 ### `app/src/planner-api.ts` — HTTP only
 
 Like `documents-api.ts`: it knows the paths and what each status means, and
-throws `ApiError` (the same class) for anything else.
+throws `ApiError` for anything else.
 
 | Function         | Route                       | Answers                                                                  |
 | ---------------- | --------------------------- | ------------------------------------------------------------------------ |
@@ -136,41 +108,25 @@ throws `ApiError` (the same class) for anything else.
 | `replacePlanner` | `PUT /api/planner`          | `200` the planner; `409` conflict; others `ApiError`                     |
 | `deletePlanner`  | `DELETE /api/planner`       | `200` with the seven counts; an answer without them is an `ApiError`     |
 
-**DEF-048, the browser's half.** `browserTimeZone()` sends the canonical
-name: `Intl.DateTimeFormat().resolvedOptions().timeZone`, made canonical once
-more through `canonicalTimeZone`, so `europe/warsaw` becomes `Europe/Warsaw`.
-A name that `Intl` does not know becomes `UTC` (the design: a wrong first
-value does no harm before step 5). The row stays open until 8.6 sends it.
+**DEF-048, the browser's half.** `browserTimeZone()` sends the canonical name
+(`europe/warsaw` becomes `Europe/Warsaw`); a name that `Intl` does not know
+becomes `UTC`. The row stays open until 8.6 sends it.
 
 ### `app/src/planner-sync.ts` — what to send, and what an answer means
 
-Pure functions; no DOM global. The clock and the visibility are inputs.
+Pure functions; the clock and the visibility are inputs.
 
-- **`PlannerItems`** is what the screen holds: the time zone, groups,
-  lessons, settings and template. **`SavedView`** is the last version of each
-  item that the server gave.
-- **`changesOf(items, view)`** lists the changed items. A group or lesson that
-  is new has `base: null`; a changed one has its version; a removed one is a
-  deletion. **A removed group is one deletion with its known lessons** (the
-  fifth case); its lessons are not sent one by one. Settings and template
-  compare with the default when the server has none, so a first save sends
-  nothing that did not change.
-- **`requestsOf(changes, view)`** splits a save. Groups and the three single
-  items first, then the lessons. Lessons that share an id, a move target, or a
-  group and day where they are active (before or after) are one unit and
-  travel together: a move and its new lesson, a day freed and taken, two
-  lessons that trade days, the undo of a move with the deletion of its target.
-  Units are packed in order into requests of at most 500 changes and 256 KB
-  (the bytes of the JSON body). A unit larger than one request is sent alone,
-  never broken; the server then answers `413`.
-- **`afterSave(view, sent, answer)`** takes each saved version into the view.
-- **`resolve(items, view, conflicts, choice)`** answers a conflict, the same
-  choice for every conflict of one answer (the design). It is the decision
-  table below. An answer with no conflicts and an `error` is a reload, not a
-  dialog (`needsDialog`).
-- **`hasUnsaved(items, view)`** says whether anything is waiting to be sent.
-  It is worked out from the state, not set in an effect: this is the fix of
-  DEF-043, used once 8.6 switches the module on.
+- `changesOf(items, view)` lists the changed items. A removed group is one
+  deletion with its known lessons.
+- `requestsOf(changes, view)` splits a save. Groups and single items go first.
+  Lessons that share an id, a move target, or a group and day (before or after)
+  travel together. A unit larger than one request is sent alone; the server then
+  answers `413`.
+- `afterSave` takes each saved version into the view. `resolve` answers conflicts
+  with one choice for all of them; an answer with no conflicts and an `error` is
+  a reload, not a dialog (`needsDialog`).
+- `hasUnsaved(items, view)` is worked out from the state, not set in an effect:
+  the fix of DEF-043, used once 8.6 switches the module on.
 
 **Keep mine or use the saved one (5 reasons × 2 choices).**
 
@@ -184,22 +140,13 @@ Pure functions; no DOM global. The clock and the visibility are inputs.
 
 ### The revision rule — a state machine
 
-The tab keeps two numbers (design, "A screen must not stay old"):
-
-- `base`: the revision of the last complete load plus the tab's own saves
-  that wrote. `PUT` sends it, so a tab that missed another device's save gets
-  `409` and replaces nothing.
-- `seen`: the newest revision any answer showed.
-
-Three states: **current**, **behind** (another device saved; load as soon as
-possible), **behind with edits** (another device saved, but the tab has
-unsent edits; load once they are sent). The server's answer says whether the
-request **wrote** (`written`, added after the final review, finding 4). An
-answer **fits** when the tab is current and the revision is `base + 1` for a
-request that wrote, or `base` for one that wrote nothing. Any other answer
-**jumps**. After every event the tab is current, or behind: "behind" when
-nothing is unsent, "behind with edits" otherwise. `mustLoad` is true exactly
-in **behind**. `base` moves only with a fitting answer or a load.
+The tab keeps `base` (the revision of the last complete load plus its own saves
+that wrote; `PUT` sends it) and `seen` (the newest revision any answer showed).
+The states are **current**, **behind** (load as soon as possible) and **behind
+with edits** (load once the edits are sent). The answer's `written` says whether
+the request wrote. An answer **fits** when the tab is current and the revision is
+`base + 1` for a request that wrote, or `base` for one that wrote nothing; any
+other answer **jumps**. `mustLoad` is true exactly in **behind**.
 
 | Event                                                  | From current      | From behind       | From behind with edits |
 | ------------------------------------------------------ | ----------------- | ----------------- | ---------------------- |
@@ -216,47 +163,22 @@ in **behind**. `base` moves only with a fitting answer or a load.
 | an edit                                                | current           | behind with edits | behind with edits      |
 | all sent                                               | current           | behind            | behind                 |
 
-**One load too many, on purpose.** A retry after a lost answer writes
-nothing, and its answer is `base + 1` (the lost attempt wrote). The tab
-cannot tell that from "nothing written, and another device saved once", so
-it is behind and loads once. A load is safe; staying old is not (R13). The
-first version of this page accepted `base + 1` for any answer, and recorded
-a limit for it; the final review (finding 4) showed that the limit was wider
-than written: a deletion of something another device had already deleted
-wrote nothing, the tab stayed current, and its `PUT` brought back the group
-the other device deleted. `written` closes it.
+One load too many, on purpose: a retry after a lost answer writes nothing, but
+its answer is `base + 1`, so the tab loads once. A load is safe; staying old is
+not (R13). The first version accepted `base + 1` for any answer; the final
+review (finding 4) showed the limit was wider than recorded, and `written` closes it.
 
-### `app/src/planner-backup.ts` — backup version 2
+### `app/src/planner-backup.ts` and the app
 
-- **Version 2** holds `timeZone`, `groups`, `lessons`, `settings` and
-  `template`, in the same envelope as version 1 (`format`, `schemaVersion`,
-  `exportedAt`, `source`, `counts`, `fingerprint`, `data`). It is checked with
-  the shared checks (`parseReplace`), so a file the server would refuse is
-  refused before anything changes.
-- **Version 1** is read by `parseBackup` of `backup.ts`, unchanged, then
-  converted as the move does: `withCurrencies` with the file's default
-  currency (DEF-003), `refusalsOf` (a refusal names the group and the value),
-  then `fromDocument` with the account's time zone. Every lesson is planned,
-  with no time. The result then passes the server's checks too
-  (`parseReplace`; final review, finding 9), because the settings and the
-  template are not part of `refusalsOf`.
-- A file of version 3 or higher is refused as newer. `backup.ts` is not
-  changed: the app's live backup stays exactly as it is.
-
-### Not switched on
-
-- **No file of the app imports the three modules**; only tests do
-  (C13, a static test).
-- **The built app is the same.** The app built at `origin/main` and at the
-  head of this branch is the same, byte for byte (Results).
-- **Moved to batch 8.6, which rebuilds the save loop:** the wiring of
-  DEF-043's fix (the row stays open), and the unused state of `store.ts`
-  (`pending`, `writeError` and two save actions). Both change code that runs
-  today, so they would break the proof above; 8.6 changes `store.ts` and
-  `StoreProvider.tsx` anyway.
-- **App state.** `state-management.md` gets the new trigger 4 and the answer
-  for trigger 2: the sync needs no middleware. It reads the state and answers
-  with plain actions.
+- **Backup version 2** holds `timeZone`, `groups`, `lessons`, `settings` and
+  `template` in the version 1 envelope, checked with `parseReplace`. **Version 1**
+  is read by the unchanged `parseBackup` and converted as the move does (DEF-003,
+  `refusalsOf`, `fromDocument`); its result must also pass `parseReplace` (finding 9).
+  A file of version 3 or higher is refused as newer. `backup.ts` is not changed.
+- **Not switched on.** No file of the app imports the three modules (C13). The
+  wiring of DEF-043's fix and the unused state of `store.ts` (`pending`,
+  `writeError`, two save actions) move to batch 8.6, which rebuilds the save loop.
+  `state-management.md` gets trigger 4 and the answer for trigger 2.
 
 ## Product risks
 
@@ -303,22 +225,13 @@ black-box unless the row says otherwise.
 
 ## Tasks
 
-- [x] Commit this page, the plan's names and the design's fifth row first
-      (`b11d586`).
-- [x] Red, then Green: the fifth case on the server (C1, C2),
-      `npm run build:api` (`78090f3`, `b95e29a`).
-- [x] `Test:` C13, then Red and Green: the three browser modules (C3 to C11)
-      (`bccabdd`, `8e2ca1e`, `89d354e`).
-- [x] The records: `state-management.md`, `backend.md`,
-      `storage-data-contract.md`, the DEF registry, the hub (`6131a97`).
-- [x] Close batch 8.4 in the records (a subagent on Haiku; its edits read)
-      (`cc409b5`).
-- [x] The full local checks, the end-to-end suite and the built app.
-- [x] Fault seeding (`8b1c677` widens C13).
-- [x] The final review on the strongest model; findings 1, 2b, 3, 4 and 9
-      fixed in a second TDD cycle (`19d3fea`, `141a906`); 2a and 5 pinned as
-      DEF-050 and DEF-051 for 8.8; 6, 7 and 8 recorded.
-- [ ] Open the pull request with `Closes #123`.
+- [x] Commit this page, the plan's names and the design's fifth row first (`b11d586`).
+- [x] Red, then Green: the fifth case on the server, C1 and C2 (`78090f3`, `b95e29a`).
+- [x] `Test:` C13, then Red and Green: the three browser modules, C3 to C11 (`bccabdd`, `8e2ca1e`, `89d354e`).
+- [x] The records, the DEF registry and the hub (`6131a97`); close batch 8.4 (`cc409b5`).
+- [x] The full local checks, the end-to-end suite, the built app, and fault seeding (`8b1c677` widens C13).
+- [x] The final review on the strongest model; findings 1, 2b, 3, 4 and 9 fixed in a second TDD cycle (`19d3fea`, `141a906`); 2a and 5 pinned as DEF-050 and DEF-051 for 8.8; 6, 7 and 8 recorded.
+- [x] Open the pull request with `Closes #123` (#155; issue #123 closed with the merge).
 
 ## TDD log
 
@@ -380,7 +293,8 @@ seeded fault is F24 below.
 ## Exit criteria
 
 - [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
-      `check:pii`, `test:unit`, `test:e2e` exit 0 locally. CI not yet run.
+      `check:pii`, `test:unit`, `test:e2e` exit 0 locally (at `141a906`). CI on
+      `14fff42` is green (After the merge).
 - [x] Coverage: 234 / 234 (C1 15, C2 9, C3 16, C4 15, C5 5, C6 48, C7 18,
       C8 20, C9 9, C10 16, C11 7, C12 48, C13 5, C15 3); C14 is the
       regression suites. DEF-050 to DEF-055 are pinned, not counted.
@@ -491,43 +405,54 @@ new code. Its fixes are the second TDD cycle (`19d3fea`, `141a906`).
 | 8   | A unit that cannot be split answers `413`, which cannot be retried (about 3,400 lessons in one deleted group)                             | low    | Recorded. `isRetryable` already refuses a `413`; 8.6 must show it, not loop                                           |
 | 9   | A version 1 backup did not pass the server's checks after the conversion                                                                  | low    | Fixed: it passes `parseReplace` too (C10, two new cases; F31)                                                         |
 
-## Independent review of the second cycle
+## After the merge
 
-The planning session had an independent review of `19d3fea` and `141a906`
-(2026-12-19).
+- **Merged** on 2026-12-19 at 09:34 UTC as squash commit `40adafb`, pull
+  request [#155](https://github.com/denysLystopadskyy/lesson-planner/pull/155)
+  (final head `14fff42`). Issue #123 closed with the merge.
+- **CI on `14fff42`** (run `50470957645`): `checks` and `tdd-evidence` were
+  green. The `checks` job took 4 min 2 s (5 min 12 s on the earlier head
+  `ac3f666`). From its logs: unit tests 1557 passed and 10 skipped (48 test
+  files: 47 passed, 1 skipped); browser tests 296, of which 291 passed and 5
+  skipped, with 2 workers.
+- **CI on `main` for `40adafb`** (run `50471439140`): passed.
+- **Pull request text.** Before the merge, the planning session corrected three
+  lines: the test counts, the defect numbers and the review status.
+- **Review of the second cycle.** An independent reviewer, started by the
+  planning session, read `19d3fea` and `141a906` on 2026-12-19. All five fixes
+  hold. It found DEF-052 to DEF-055 (moved lessons: "use the saved one" puts a
+  lesson back without its move target; a put-back lesson can share a day; a reset
+  also runs when the target stays; a `deleted` lesson leaves a move pointing at
+  it). The batch session reproduced each one and pinned it with a skipped test
+  (`da67458`). Batches 8.6 and 8.7 must confirm that no action of theirs writes
+  `movedTo` or changes the day of a lesson that keeps its id. Three notes on the
+  evidence: the "keep mine" test of finding 1 passes on the old code too; Red put
+  a constant `written: false` in `save.ts`, so two of the three C15 cases could not
+  fail at Red; two C6 tests now cover an answer with no `written` field.
+- **Production**, asked just before and just after the merge: fifteen requests
+  gave the same answers, and every planner route answers `404`. The page loads
+  the same script file (`assets/index-BcfaacXf.js`) as before, so the app bundle
+  did not change (Vite names the file after its content). `/api/health` reported `40adafb`.
+- **Neon:** the preview branches of #154 (`br-mute-scene-b1k94duf`) and #155
+  (`br-royal-mouse-b1jhm9z7`) were deleted on 2026-12-19 with the owner's yes.
+  Neon then held `production` only.
 
-- **Confirmed closed:** all five fixes of the second cycle (findings 1, 2b, 3,
-  4 and 9). The data loss of finding 1 is gone. `written` is set on the only
-  `200` path, is in the shared type and the bundle, and the client is safe
-  when it is missing.
-- **Four new defects around moved lessons**, recorded and not fixed here, as
-  on #134 ("DEF rows first"). Each needs a `moved` lesson, an unsaved move or
-  a lesson that changes its day and keeps its id, which no screen writes
-  before 8.8:
-  - **DEF-052:** use the saved one puts my lesson back without its move
-    target; the next save is a `400`.
-  - **DEF-053:** a lesson put back or reset can share a day with a new one.
-  - **DEF-054:** the reset of finding 2b also runs when the target stays.
-  - **DEF-055:** a `deleted` lesson leaves a move pointing at it.
-  - **Batches 8.6 and 8.7 must confirm** that no action of theirs writes
-    `movedTo` or changes the day of a lesson that keeps its id.
-- **Each trace was run here** (`da67458`): every test got the expected `409`
-  first (or the expected screen), and failed as the review said.
-- **Three notes on the evidence of the second cycle**, checked against the TDD
-  log:
-  - The "keep mine" test of finding 1 passes on the old code too. It is a
-    characterization test, not a test of the fix. It was committed in the Red
-    commit, not in a `Test:` commit.
-  - Red put a constant `written: false` in `save.ts`, so two of the three C15
-    cases ("the same request again", "a deletion of an item already gone")
-    could not fail at Red. Only "a request that writes" did.
-  - No test covered an answer with no `written` field. Two now do (C6); they
-    pass on the code as it is (`da67458`).
+## Still open
+
+- **Not verified:** a signed-in load and save of the planner on production after
+  #155. Acceptance criterion 1 is therefore not verified.
+- **Not verified:** the state machine of the new modules in a real browser (batch 8.6).
+- **For 8.6:** DEF-043 (wire `hasUnsaved` into the indicator), DEF-047 (`open` reads
+  without a lock), DEF-048 (`open` sends the canonical zone) and DEF-049 (the old
+  routes: retired, or a fix in `server/documents/validate.ts`). Show a `413` and a
+  `400` of a save; never retry them. All stay open.
+- **For 8.8:** DEF-050 to DEF-055 (conflicts around moved lessons), pinned by
+  skipped tests. All stay open.
+- **Final review, finding 6:** a lost answer, then a group deletion, gives a
+  `lessons-changed` conflict about her own edit. Kept and recorded above.
 
 ## Merge order and dependencies
 
 Depends on 8.4, merged. Deployable: yes. The deployed entry still mounts no
 planner route, and no file of the built app changes, so the live site serves
-exactly as before. No migration.
-
-The pull request description ends with `Closes #123`.
+exactly as before. No migration. The pull request description ends with `Closes #123`.
