@@ -86,7 +86,7 @@ change is `playwright.config.ts`, `.github/workflows/ci.yml` and documents.
 ## Acceptance criteria
 
 - [x] **Given** a pull request, **when** CI runs, **then** the `checks` job
-      finishes within 5 minutes. True in the three measured runs.
+      finishes within 5 minutes. True in the four measured runs.
 - [x] **Given** a CI run, **when** someone reads its log, **then** it shows the
       number of cores and of workers.
 
@@ -94,8 +94,8 @@ change is `playwright.config.ts`, `.github/workflows/ci.yml` and documents.
 
 - [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 in CI (runs `50478417028`,
-      `50478921584` and `50479326320`), and locally.
-- [x] Coverage: 3 / 3 measured runs read for C1 and for C2.
+      `50478921584`, `50479326320` and `50479996491`), and locally.
+- [x] Coverage: 4 / 4 measured runs read for C1 and for C2 (three were planned).
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page. No test
       was retried and none was flaky, so there is no new anomaly.
@@ -142,10 +142,12 @@ Each run printed `4` for `nproc` and `Running 296 tests using 4 workers`.
 | `50478417028` | `76464fd` | **3 min 20 s**         | 1 min 17 s       | 43 s     | none             |
 | `50478921584` | `dbceb22` | **3 min 48 s**         | 1 min 26 s       | 48 s     | none             |
 | `50479326320` | `64c527d` | **3 min 44 s**         | 1 min 25 s       | 48 s     | none             |
+| `50479996491` | `dc5bc8c` | **4 min 24 s**         | 1 min 43 s       | 59 s     | none             |
 
-- **The job:** 3 min 20 s to 3 min 48 s. The slowest run is 72 s under the
-  limit.
-- **The browser step:** 1 min 17 s to 1 min 26 s, against 2 min 1 s to
+- **The job:** 3 min 20 s to 4 min 24 s. The slowest run is 36 s under the
+  limit. That run also had the slowest `npm ci`, which the workers do not
+  change.
+- **The browser step:** 1 min 17 s to 1 min 43 s, against 2 min 1 s to
   2 min 32 s with 2 workers.
 - **Retries:** none. No log holds `flaky` or `retry #`. A retried test would
   also have made the run red (`failOnFlakyTests`).
@@ -154,7 +156,7 @@ Each run printed `4` for `nproc` and `Running 296 tests using 4 workers`.
 
 ### Not verified
 
-- **A rare intermittent test.** Three runs cannot rule one out. A test that
+- **A rare intermittent test.** Four runs cannot rule one out. A test that
   fails once and passes on a retry turns the job red and names the test.
 - **3 workers** was not measured. 4 met the limit with no retry.
 - **`baselines.yml`** was not run with the new worker count. It reads the same

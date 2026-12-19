@@ -922,8 +922,8 @@ Closed in batch 3.7; neither was an open question.
   runs: the seven runs compared on the 7.6a page took 3 min 57 s to 5 min 12 s
   ([#153](https://github.com/denysLystopadskyy/lesson-planner/issues/153)).
 - **Since 2026-12-19 (batch 7.6a), CI runs one Playwright worker per core**
-  (`workers: "100%"`), which is 4 on the runner of a public repository. Three
-  measured runs took 3 min 20 s to 3 min 48 s, with no retried test
+  (`workers: "100%"`), which is 4 on the runner of a public repository. Four
+  measured runs took 3 min 20 s to 4 min 24 s, with no retried test
   ([7.6a page](../../docs/plan/p7-06a-ci-time.md)). Playwright's CI guide
   advises 1 worker for stability. This project uses more because each browser
   test signs in as its own user, and a retried test fails the job.
