@@ -45,6 +45,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Playwright starts one worker per core here (playwright.config.ts), so
+      # the log records how many cores this run had.
+      - name: Cores of this runner
+        run: nproc
+
       # No actions/setup-node and no browser cache: the image ships both the
       # pinned Node and the matching browsers, already installed.
       - run: npm ci
