@@ -92,5 +92,26 @@ describe("C26 the backup of a failed move — equivalence partitioning", () => {
     );
 
     expect(backup.asStored).toBe(false);
+    expect(JSON.parse(backup.contents)).toMatchObject({
+      data: { paymentTemplate: null },
+    });
+  });
+
+  // Scoped review 3, finding 1: the same for the other two keys. The screen
+  // of a failed first start must make a file, never throw.
+  it("documents with no data or settings key: an empty version 1 backup, no error", () => {
+    const backup = failedMoveBackup(
+      { template: null } as unknown as ServerDocuments,
+      NOW,
+      ORIGIN,
+    );
+
+    expect(backup.asStored).toBe(false);
+    expect(JSON.parse(backup.contents)).toMatchObject({
+      data: {
+        groupLessonPlannerData: [],
+        groupLessonPlannerSettings: { defaultCurrency: "UAH" },
+      },
+    });
   });
 });
