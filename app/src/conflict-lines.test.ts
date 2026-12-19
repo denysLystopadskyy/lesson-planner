@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Conflict } from "../../shared/planner/changes.ts";
 import type { GroupItem, LessonItem } from "../../shared/planner/types";
-import { conflictLine } from "./conflict-lines";
+import { conflictLine, reloadProblemText } from "./conflict-lines";
 import type { PlannerItems } from "./planner-sync";
 
 /**
@@ -128,5 +128,24 @@ describe("C22 the conflict dialog names each conflict — equivalence partitioni
     ).toBe(
       "You deleted the group “Monday Beginners”, but another device added or changed its lessons.",
     );
+  });
+});
+
+// Scoped review 2 of 8.6b, finding 4: a Reload that fails says why, in a
+// sentence for each kind of problem. Equivalence partitioning: one case per
+// kind.
+describe("C22 why a Reload failed — equivalence partitioning", () => {
+  it.each([
+    [{ kind: "network" } as const, "Check the connection"],
+    [{ kind: "sign-in" } as const, "your session has ended"],
+    [{ kind: "closed" } as const, "closed for a few minutes"],
+    [
+      { kind: "refused", message: "The value is not a planner." } as const,
+      "The value is not a planner.",
+    ],
+  ])("%o names its reason", (problem, words) => {
+    const text = reloadProblemText(problem);
+    expect(text).toMatch(/^The saved planner could not be loaded/);
+    expect(text).toContain(words);
   });
 });
