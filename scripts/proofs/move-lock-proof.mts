@@ -27,10 +27,18 @@
 //       takes the save
 //   S5  no `data` row; an open under way, then an old first save: the save is
 //       refused (410)
+//   S6  a moved account: the planner's own save of the settings under way,
+//       then an old save of the settings: no deadlock; the old one gets 410
+//   S7  a moved account: an old save of the settings under way (it holds the
+//       move lock and the row), then the planner's own save: no deadlock;
+//       the old one gets 410 and the planner's save is saved
 //
 // `--without-locks` removes `for update`, `for share` and the move lock from
 // every statement, to show that the scenarios fail without them;
-// `--without=advisory`, `--without=share` or `--without=update` removes one.
+// `--without=advisory`, `--without=share` or `--without=update` removes one
+// kind everywhere (`update` also removes `open`'s lock of the planners row).
+// Give each flag as its own argument: in zsh, an unquoted variable that holds
+// two flags is one argument, and then nothing is removed.
 
 import { randomUUID } from "node:crypto";
 import { sql, type SQL } from "drizzle-orm";
@@ -42,6 +50,7 @@ import pg from "pg";
 import type { Db } from "../../server/db.ts";
 import { saveDocument } from "../../server/documents/store.ts";
 import { openPlanner } from "../../server/planner/open.ts";
+import { saveChanges } from "../../server/planner/save.ts";
 import type { Group } from "../../shared/planner/types.ts";
 
 const URL =
@@ -341,6 +350,117 @@ await scenario(
         "gone" in save &&
         f.document_name === null &&
         f.groups === 0,
+    };
+  },
+);
+
+/** A moved account with a settings document, and that document's version. */
+const movedWithSettings = async () => {
+  const user = randomUUID();
+  await saveDocument(base as unknown as Db, user, "data", GROUPS, null);
+  await saveDocument(
+    base as unknown as Db,
+    user,
+    "settings",
+    { defaultCurrency: "UAH" },
+    null,
+  );
+  await open(base as unknown as Db, user);
+  const [row] = (
+    await base.execute(
+      sql`select to_char(updated_at at time zone 'UTC',
+            'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as at
+          from documents where user_id = ${user} and key = 'settings'`,
+    )
+  ).rows as { at: string }[];
+  return { user, version: row!.at };
+};
+
+const currencyOf = async (user: string): Promise<string | null> => {
+  const [row] = (
+    await base.execute(
+      sql`select body->>'defaultCurrency' as currency from documents
+          where user_id = ${user} and key = 'settings'`,
+    )
+  ).rows as { currency: string | null }[];
+  return row?.currency ?? null;
+};
+
+const settingsChange = (version: string, currency: string) => ({
+  changes: [
+    {
+      kind: "settings" as const,
+      id: "settings",
+      base: version,
+      value: { defaultCurrency: currency },
+    },
+  ],
+});
+
+await scenario(
+  "S6 a moved account: the planner's save, then an old save",
+  "no deadlock; planner 200, old 410; the planner's value stays",
+  async () => {
+    const { user, version } = await movedWithSettings();
+    const [planner, old] = await Promise.all([
+      saveChanges(
+        database("A planner save", "insert into document_versions"),
+        user,
+        settingsChange(version, "PLN"),
+        new Date(),
+      ),
+      later(() =>
+        saveDocument(
+          database("B old save", null),
+          user,
+          "settings",
+          { defaultCurrency: "EUR" },
+          version,
+        ),
+      ),
+    ]);
+    const currency = await currencyOf(user);
+    return {
+      seen: `planner ${String(planner.status)}, old ${describeSave(old)}; stored ${String(currency)}`,
+      ok:
+        planner.status === 200 &&
+        !old.saved &&
+        "gone" in old &&
+        currency === "PLN",
+    };
+  },
+);
+
+await scenario(
+  "S7 a moved account: an old save, then the planner's save",
+  "no deadlock; old 410, planner 200; the planner's value stays",
+  async () => {
+    const { user, version } = await movedWithSettings();
+    const [old, planner] = await Promise.all([
+      saveDocument(
+        database("A old save", "select moved_at"),
+        user,
+        "settings",
+        { defaultCurrency: "EUR" },
+        version,
+      ),
+      later(() =>
+        saveChanges(
+          database("B planner save", null),
+          user,
+          settingsChange(version, "PLN"),
+          new Date(),
+        ),
+      ),
+    ]);
+    const currency = await currencyOf(user);
+    return {
+      seen: `old ${describeSave(old)}, planner ${String(planner.status)}; stored ${String(currency)}`,
+      ok:
+        planner.status === 200 &&
+        !old.saved &&
+        "gone" in old &&
+        currency === "PLN",
     };
   },
 );

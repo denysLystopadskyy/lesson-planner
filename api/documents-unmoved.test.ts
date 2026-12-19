@@ -58,19 +58,21 @@ const ask = (
   token: string,
   body?: unknown,
 ): Promise<Response> =>
-  app.request(path, {
-    method,
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${token}`,
-    },
-    body:
-      body === undefined
-        ? null
-        : typeof body === "string"
-          ? body
-          : JSON.stringify(body),
-  });
+  Promise.resolve(
+    app.request(path, {
+      method,
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${token}`,
+      },
+      body:
+        body === undefined
+          ? null
+          : typeof body === "string"
+            ? body
+            : JSON.stringify(body),
+    }),
+  );
 
 const save = (token: string, key: string, body: unknown, base: string | null) =>
   ask("PUT", `/api/documents/${key}`, token, {

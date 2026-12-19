@@ -40,9 +40,11 @@ import { isRecord, validateDocument } from "./validate.ts";
  * - **A write adds no value that breaks a limit** (batch 8.2): 400 with the
  *   group and the value, and nothing is written. A value already stored is
  *   kept as sent (`store.ts`).
- * - **After the move, every route answers `410`** (batch 8.6): an account
+ * - **After the move, every route answers `410`** (batch 8.6a): an account
  *   whose planner moved into the tables reads, saves and deletes through
- *   `/api/planner`. Nothing is read, written or deleted here (`moved.ts`).
+ *   `/api/planner`. No document is read, written or deleted for it here
+ *   (`moved.ts`). A `PUT` body is still read and checked first, as before,
+ *   so a body the checks refuse answers `400` (or `413`) before the `410`.
  *
  * The queries are drizzle `sql` templates and do not import `db/schema.ts`.
  * They were written that way while the deployed entry could import published

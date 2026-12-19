@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import type { DbExecutor } from "../db.ts";
 
 /**
- * The old documents routes after the move (batch 8.6; design, "Outdated open
+ * The old documents routes after the move (batch 8.6a; design, "Outdated open
  * tabs").
  *
  * Once `open` has moved an account's `data` document into the tables
@@ -27,7 +27,7 @@ import type { DbExecutor } from "../db.ts";
  *    (`moveLock`): the two wait for each other whether a row exists or not.
  *
  * Proven on a real Postgres with two connections by
- * `scripts/proofs/move-lock-proof.mjs` (PGlite runs one transaction at a time).
+ * `scripts/proofs/move-lock-proof.mts` (PGlite runs one transaction at a time).
  */
 
 export const MOVED =

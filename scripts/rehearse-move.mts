@@ -6,14 +6,18 @@
 // planner. It prints, for each account, only "equal" or "not equal" and
 // hashes. The accounts are numbered; their ids are not printed.
 //
-//   REHEARSAL_DATABASE_URL='<the branch's connection string>' \
-//     npx tsx scripts/rehearse-move.mts --on-a-branch
+//   read -rs REHEARSAL_DATABASE_URL     # paste the branch's string, Enter
+//   export REHEARSAL_DATABASE_URL
+//   REHEARSAL_PRODUCTION_ENDPOINT=ep-… npx tsx scripts/rehearse-move.mts --on-a-branch
 //
-// The connection string never appears in the output. Read it from the Neon
-// console of the branch (not of production) and paste it only into the
-// command. `--on-a-branch` is the person's statement that it is a branch:
-// **the script moves the data it is given** (it runs the server's `open`), and
-// on production that is the real move.
+// `read -s` keeps the connection string off the screen and out of the shell
+// history. Copy it from the Neon console of the branch, not of production,
+// and paste it alone (not Neon's "psql '…'" line). **The script moves the
+// data it is given** (it runs the server's `open`), and on production that is
+// the real move: it refuses the endpoint named in
+// REHEARSAL_PRODUCTION_ENDPOINT (production's endpoint id, read from Neon, never
+// written into the repository), and it needs `--on-a-branch`
+// (scripts/rehearsal-guard.mts).
 //
 // For each account with old documents that has not moved:
 //
@@ -22,9 +26,10 @@
 //      document (groups, dates, month rows) in the normal form of the move;
 //   2. the move: the server's `openPlanner`, exactly as the first page load;
 //   3. after: the same messages and shape, made from the rows the move wrote;
-//   4. the way back: part A of db/runbooks/return-to-documents.sql, then the
-//      document it wrote compared with the original; then part B and the move
-//      again, compared once more.
+//   4. the way back: db/runbooks/return-to-documents.sql, then the document
+//      it wrote compared with the original; then
+//      db/runbooks/reopen-after-return.sql and the move again, compared once
+//      more.
 //
 // It also checks that the old documents were not changed by the move. Each
 // line says "equal" or "not equal"; the hashes are SHA-256, the first 16 hex
@@ -50,35 +55,44 @@ import {
 } from "../shared/planner/convert.ts";
 import { DEFAULT_CURRENCY, type Group } from "../shared/planner/types.ts";
 
+import { safeErrorText, targetRefusal } from "./rehearsal-guard.mts";
+
+// Every failure prints only the kind of error and its SQLSTATE: a driver's
+// message can hold the connection string or the parameters of a query, which
+// are her groups (final review, finding 2).
+const fail = (error: unknown): never => {
+  console.error(`The rehearsal stopped: ${safeErrorText(error)}.`);
+  process.exit(1);
+};
+process.on("uncaughtException", fail);
+process.on("unhandledRejection", fail);
+
 const URL = process.env["REHEARSAL_DATABASE_URL"];
-if (URL === undefined || URL === "") {
-  console.error(
-    "Set REHEARSAL_DATABASE_URL to the branch's connection string.",
-  );
-  process.exit(2);
-}
-if (!process.argv.includes("--on-a-branch")) {
-  console.error(
-    "Refused: add --on-a-branch to say that the database is a Neon branch, not production. The script moves the data.",
-  );
+const refusal = targetRefusal(
+  URL,
+  process.env["REHEARSAL_PRODUCTION_ENDPOINT"],
+  process.argv.slice(2),
+);
+if (refusal !== null || URL === undefined) {
+  console.error(refusal ?? "Set REHEARSAL_DATABASE_URL.");
   process.exit(2);
 }
 const ZONE = process.env["REHEARSAL_TIME_ZONE"] ?? "Europe/Warsaw";
 
 const pool = new pg.Pool({ connectionString: URL, max: 2 });
+pool.on("error", fail);
 const db = drizzle(pool) as unknown as Db;
 const endpoint = new globalThis.URL(URL).hostname.split(".")[0] ?? "?";
 console.log(`Endpoint: ${endpoint} (check that it is the branch's)`);
 
-const RUNBOOK = readFileSync(
-  new globalThis.URL("../db/runbooks/return-to-documents.sql", import.meta.url),
-  "utf8",
-);
-const part = (name: "A" | "B"): string => {
-  const start = RUNBOOK.indexOf(`-- PART ${name}`);
-  const next = RUNBOOK.indexOf("-- PART ", start + 1);
-  return RUNBOOK.slice(start, next < 0 ? undefined : next);
-};
+const runbook = (name: string): string =>
+  readFileSync(
+    new globalThis.URL(`../db/runbooks/${name}`, import.meta.url),
+    "utf8",
+  );
+/** Part A goes back; part B (its own file) opens the planner again. */
+const part = (name: "A" | "B"): string =>
+  runbook(name === "A" ? "return-to-documents.sql" : "reopen-after-return.sql");
 
 const dialect = new PgDialect();
 const rows = async <T,>(query: SQL): Promise<T[]> => {

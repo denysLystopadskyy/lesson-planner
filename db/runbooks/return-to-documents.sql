@@ -1,39 +1,50 @@
 -- Return ONE user's planner from the tables to the old data document
--- (batch 8.6; design, "Going back"). Run by a maintainer, on a Neon branch of
--- production first, then on production. api/return-runbook.test.ts runs this
+-- (batch 8.6a, for the switch of batch 8.6b; design, "Going back"). Run by a
+-- maintainer, on a Neon branch of production first, then on production. api/return-runbook.test.ts runs this
 -- file on PGlite (test condition C3): move, change, go back, compare, move
 -- again.
 --
--- WHEN: the switch (batch 8.6) went wrong, and batch 8.7 is NOT merged yet.
+-- WHEN: the switch (batch 8.6b) went wrong, and batch 8.7 is NOT merged yet.
 -- Until 8.7 the tables hold nothing that the old document cannot hold: every
 -- lesson is planned and has no time, and no group has participants or usual
--- times. PART A refuses to run when that is no longer true.
+-- times. This file refuses to run when that is no longer true.
 --
 -- THE ORDER (design, "Going back"):
---   1. PART A below, once for each user whose planner moved.
---   2. `git revert` of the pull request of batch 8.6, merged and deployed.
+--   1. This file, once for each user whose planner moved.
+--   2. `git revert` of the pull request of batch 8.6b, merged and deployed.
 --      Not Vercel's Instant Rollback: it reaches only the deployment directly
 --      before, and every merge to main makes a new one.
---   3. Later, when a release that moves again is deployed: PART B.
+--   3. Once the revert is live, read again:
+--        select user_id from planners where moved_at is not null;
+--      It must be empty. An account that opened the app between 1 and the
+--      revert moved after the first list was made: run this file for it too
+--      (review finding 6 of batch 8.6a).
+--   4. Later, when a release that moves again is deployed:
+--      db/runbooks/reopen-after-return.sql. It is a file of its own, so that
+--      running this whole file can never clear the lock again (review
+--      finding 4 of batch 8.6a).
 --
--- Between 1 and 2 the new version still runs. PART A sets `locked`, so its
+-- Between 1 and the revert the new version still runs. This file sets `locked`, so its
 -- `open` answers 503 ("closed for a few minutes") and does not move the old
--- document again. The old version does not read `locked`. PART A clears
+-- document again. The old version does not read `locked`. This file clears
 -- `moved_at`, so the old routes (/api/documents) work again at once.
 --
--- Run ONE part, not the whole file. Each part is one transaction.
+-- The whole file is one transaction: run it whole, once for each user.
 --
 --   {{SUB}}  the user's id: neon_auth."user".id, the token's sub
 --
 -- To find the users whose planner moved:
 --   select user_id from planners where moved_at is not null;
 --
--- What PART A does, step by step:
+-- What it does, step by step:
 --   A0 locks the planner row, as every saving route does: no save commits in
 --      between;
 --   A1 refuses (and changes nothing) when the planner has not moved, or holds
---      what the old document cannot hold. A refusal aborts the transaction:
---      run `rollback;` after it;
+--      what the old document cannot hold: a lesson that is not planned, has a
+--      time, is not 60 minutes or is charged in another month than its date,
+--      or a group with participants, usual times or another usual length. A
+--      lesson that moves is not planned. A refusal aborts the transaction:
+--      run `rollback;` after it. The refusal does not name the user;
 --   A2 keeps the data document as it is now in document_versions, then
 --      writes the old document from the tables: the groups in their order,
 --      each with its price, currency, dates and month rows. Its updated_at
@@ -43,12 +54,10 @@
 --   A4 clears moved_at, sets locked, and raises the revision.
 -- The settings and the template stay where they always were: in documents.
 --
--- Check after PART A: `select body from documents where user_id = '{{SUB}}'
+-- Check after it: `select body from documents where user_id = '{{SUB}}'
 -- and key = 'data';` holds her groups; the app's old version shows them. The
--- rehearsal script (scripts/rehearse-move.ts) compares the payment messages by
+-- rehearsal script (scripts/rehearse-move.mts) compares the payment messages by
 -- hash.
-
--- PART A — go back to the old document
 
 begin;
 
@@ -62,15 +71,15 @@ begin
     select 1 from planners
     where user_id = '{{SUB}}' and moved_at is not null
   ) then
-    raise exception 'return refused: the planner of {{SUB}} has not moved';
+    raise exception 'return refused: this planner has not moved';
   end if;
   if exists (
     select 1 from lessons
     where user_id = '{{SUB}}'
-      and (status <> 'planned' or start_time is not null
-           or moved_to is not null or minutes <> 60)
+      and (status <> 'planned' or start_time is not null or minutes <> 60
+           or charged_month <> to_char(local_date, 'YYYY-MM'))
   ) then
-    raise exception 'return refused: the old document cannot hold a lesson that is not planned, has a time, moves or is not 60 minutes';
+    raise exception 'return refused: the old document cannot hold a lesson that is not planned, has a time, is not 60 minutes, or is charged in another month than its date';
   end if;
   if exists (
     select 1 from groups
@@ -156,25 +165,12 @@ delete from lessons where user_id = '{{SUB}}';
 delete from group_months where user_id = '{{SUB}}';
 delete from groups where user_id = '{{SUB}}';
 
--- A4. Not moved, and closed until PART B.
+-- A4. Not moved, and closed until reopen-after-return.sql.
 update planners
 set moved_at = null,
     locked = true,
     revision = revision + 1,
     updated_at = date_trunc('milliseconds', clock_timestamp())
 where user_id = '{{SUB}}';
-
-commit;
-
--- PART B — open the planner again, after a release that moves again is
--- deployed. The next `open` of this user moves the old document again, as on
--- the first day. Check that it says "UPDATE 1".
-
-begin;
-
-update planners
-set locked = false,
-    updated_at = date_trunc('milliseconds', clock_timestamp())
-where user_id = '{{SUB}}' and moved_at is null and locked;
 
 commit;

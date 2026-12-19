@@ -29,7 +29,7 @@ import { plannerArb } from "./planner-arbitraries.ts";
  * with two templates: the default one, and one that uses every placeholder
  * twice. Component testing of pure modules.
  *
- * The rehearsal on a Neon branch (`scripts/rehearse-move.ts`) compares the
+ * The rehearsal on a Neon branch (`scripts/rehearse-move.mts`) compares the
  * same messages on a copy of production, by hash.
  */
 
