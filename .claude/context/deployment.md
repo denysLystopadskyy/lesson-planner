@@ -37,7 +37,9 @@ Decided by the batch, for the owner's review in its pull request. Page:
   rule is what keeps an edited copy away from the key.
 - **The branch of a run is deleted with the run, or at most two hours
   later:** the helper deletes it in a `finally` block and on SIGINT or
-  SIGTERM (a cancel or a time-out), a clean-up step with `if: always()` finds
+  SIGTERM (a cancel or a time-out; the step runs `exec node`, because GitHub
+  signals a `run:` step's bash, and no run on GitHub has shown it yet), a
+  clean-up step with `if: always()` finds
   it by its name and deletes it again, and a delete that meets a `423` is
   tried once more. A kill with no signal, or a second `423` in both places,
   leaves it until its two-hour expiry. It is not a Vercel preview branch, so

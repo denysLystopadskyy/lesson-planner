@@ -472,12 +472,14 @@ in [deployment.md](deployment.md).
   and its API can approve a pending run. **Rule: a session never starts,
   approves or re-runs this workflow.** It may prepare the owner's steps.
 - **What the code of the chosen branch can reach (fix round 1, HIGH 1).**
-  It runs only in `docker run` containers that the helper starts: one mount
-  (the checkout), a non-root user, `--cap-drop ALL`, `no-new-privileges`, no
-  Docker socket, no runner command files, and the values it needs passed by
-  name. The host never opens a file of the checkout and never runs code from
-  it; every `run:` step of the workflow calls the helper of the workflow's own
-  commit. Never GitHub's `container:`, `services:` or `docker://` for that
+  It runs only in `docker run` containers that the helper starts: a non-root
+  user, `--cap-drop ALL`, `no-new-privileges`, no Docker socket, no runner
+  command files, and the values it needs passed by name. No container writes
+  the checkout, because `actions/checkout` runs `git` in it at the end of the
+  job on the runner: it is mounted read-only and copied into a work folder,
+  where `npm ci` and the rehearsal run. The host never opens a file of the
+  checkout and never runs code from it; every `run:` step of the workflow
+  calls the helper of the workflow's own commit. Never GitHub's `container:`, `services:` or `docker://` for that
   code: GitHub mounts the Docker socket and the command files into them. The
   key and that code are on one machine, in separate containers, with a shared
   kernel: a kernel or Docker escape would cross the boundary. Three jobs on
