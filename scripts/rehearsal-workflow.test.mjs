@@ -1043,12 +1043,16 @@ describe("C10 the branch gets its own password before anyone reads its connectio
     const result = await run();
     const index = result.printed.indexOf(`::add-mask::${PASSWORD}`);
     expect(index).toBeGreaterThan(-1);
-    expect(index).toBeLessThan(result.printedBeforeRehearsal);
+    // Before the connection string is even read (its mask comes after).
+    expect(index).toBeLessThan(result.printed.indexOf(`::add-mask::${URI}`));
   });
 
   it("a connection string with another password than the reset's: no rehearsal, exit 1, branch deleted", async () => {
     const result = await run({ neon: { uriPassword: PROD_PASSWORD } });
     expect(result.code).toBe(1);
+    expect(visible(result.printed)).toContain(
+      "Stopped: Refused: the branch's connection string does not carry the branch's new password.",
+    );
     expect(result.childEnvs).toEqual([]);
     expect(rehearsalBranches(result.neon.branches)).toEqual([]);
   });
