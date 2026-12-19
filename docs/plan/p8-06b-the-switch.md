@@ -152,7 +152,9 @@ the runbooks. Condition 2 runs both files on a Neon branch on release day.
       (C26, C27, C23's closed notice); the records findings 9 and 10.
 - [x] Scoped review 1 of the second cycle; its findings 1 to 6 and 8 as a
       third TDD cycle.
-- [ ] Scoped review 2 of the third cycle.
+- [x] Scoped review 2 of the third cycle; its findings 1, 2, 4 and 5 as a
+      fourth TDD cycle.
+- [ ] Scoped review 3 of the fourth cycle.
 
 ## TDD log
 
@@ -197,6 +199,10 @@ the runbooks. Condition 2 runs both files on a Neon branch on release day.
 | Green    | `fc3536e` | `npm run test:unit`                                                                                  | passes                                                                                                          |
 | Test     | `0b04313` | `npx playwright test e2e/features/stored-limit-values.spec.ts`                                       | passes (the failed-move note, scoped review 1)                                                                  |
 | Test     | `8bbf78e` | `npx vitest run app/src/planner-save-loop.test.ts`                                                   | passes (an undone edit in a stale tab, after F46)                                                               |
+| Red      | `9d9e8ce` | `npx vitest run app/src/planner-save-loop.test.ts`                                                   | fails with: `expected true to be null`                                                                          |
+| Red      | `9d9e8ce` | `npx vitest run app/src/move-failed-backup.test.ts`                                                  | fails with: `Cannot read properties of undefined`                                                               |
+| Green    | `80061cd` | `npm run test:unit`                                                                                  | passes                                                                                                          |
+| Test     | `b0307cd` | `npx vitest run app/src/conflict-lines.test.ts`                                                      | passes (why a Reload failed, one case per kind)                                                                 |
 
 Notes on the evidence, so that nothing reads stronger than it is:
 
@@ -241,6 +247,13 @@ Notes on the evidence, so that nothing reads stronger than it is:
   `aa23ffe`, it still fails (`expected '/api/planner/open' to be
 '/api/planner/changes'`). The failed-move note's browser case (`0b04313`)
   tests code of the second cycle's Green.
+- **The fourth cycle** (the second scoped review's findings): at `9d9e8ce`
+  the save loop fails 4 tests and C26 1. Two cases of that commit pass
+  there, because they describe what the third cycle's code already does:
+  the load after Done's save, and an undo after a lost answer. One case of
+  the Red commit, "a load not drawn yet when an editor opens is dropped, …",
+  was removed in the Green: finding 3 of that review is not a defect (see
+  Reviews), so the case asserted the wrong thing.
 - **`Test:` commits** hold tests of behaviour that the commits before them
   built (the browser specs, C24, C25, C23's time zone), and C18, the
   characterization of today's app. Their fault seeding is below.
@@ -393,7 +406,9 @@ after its case was added. F29 ran by hand at `0d17c5d` with its new case.
 The second cycle's code was seeded at `d8d8ca4` (F30 to F42): 11 caught;
 F33 and F34 were not, because no test could tell the code apart, and on
 reading it nothing could: that code was removed (`2489d6b`). The third cycle's code was seeded at `0b04313` (F43 to F50):
-all caught, F46 only after its case was added (`8bbf78e`).
+all caught, F46 only after its case was added (`8bbf78e`). The fourth cycle's code was seeded at
+`b0307cd` (F51 to F53): all caught. The layout effect of App (scoped review
+2, finding 2) has no fault here: no test can hold a window of milliseconds.
 
 | #   | Defect put in on purpose                                                                     | Tests run                               | Result                                                                                                                    |
 | --- | -------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -447,6 +462,9 @@ all caught, F46 only after its case was added (`8bbf78e`).
 | F48 | A failed Reload answers "loaded" (finding 4 back)                                            | C27 (loop)                              | caught: 1 fails                                                                                                           |
 | F49 | The backup ignores a template that is not text (finding 3 back)                              | C26                                     | caught: 1 fails                                                                                                           |
 | F50 | The dialog does not say that Reload failed                                                   | C27 (`remote-import.spec.ts`)           | caught: 1 fails                                                                                                           |
+| F51 | The backup reads the template without `?.` (scoped review 2, finding 1 back)                 | C26                                     | caught: 4 fail                                                                                                            |
+| F52 | A failed Reload is always a network fault (finding 4 back)                                   | C27 (loop)                              | caught: 1 fails                                                                                                           |
+| F53 | The sign-in sentence sends her to the connection                                             | C22                                     | caught: 1 fails                                                                                                           |
 
 **A limit of C24, recorded.** Its oracle is the app's own `message.ts`, which
 the old and the new version share. A fault inside `message.ts` changes both
@@ -514,7 +532,23 @@ the diff `bbe7d34..2489d6b` of `app/` and `e2e/`). No high finding.
 | 8   | low      | A unit title claims more than it checks; the failed-move note has no test                             | Fixed: the title renamed ("… is sent on the old version"); a browser case for the note                            |
 
 The fixes are a third TDD cycle: Red `aa23ffe`, Green `fc3536e`, the browser
-case `0b04313`.
+case `0b04313`; fault seeding added `8bbf78e`.
+
+**Scoped review 2** (a new reader on a mid model; the diff `2489d6b..bc5598e`
+of `app/`, `e2e/`, `server/` and `shared/`). No high or medium finding. All
+lie in the save path or the first start, so all were acted on:
+
+| #   | Severity | Finding                                                                                                               | Done                                                                                                                                                                         |
+| --- | -------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | low      | The failed-move backup throws when an answer leaves the template key out, and that screen must not fail               | Fixed: read with `?.`; C26                                                                                                                                                   |
+| 2   | low      | App tells the loop about an open editor in a passive effect: a load could land in the few milliseconds before it runs | Fixed: a layout effect, which runs before any network answer. No test can hold a window of milliseconds; recorded here                                                       |
+| 3   | low      | A load that reached the reducer just before an editor opened is still shown                                           | **Not a defect:** React draws the load and the editor in one render, and the editor makes its copy when it mounts, so its copy is the loaded group. Its Red case was removed |
+| 4   | low      | A Reload that fails for the session says "check the connection"                                                       | Fixed: `reload()` answers the problem; the dialog has a sentence for each kind                                                                                               |
+| 5   | low      | An undo after a lost answer now loads, and shows the edit she undid, because the server holds it                      | Kept, and pinned by a case: the screen shows what the server holds, rather than differing from it without a word                                                             |
+| —   | test     | "Done and close in one render" checked nothing after the save                                                         | The case now checks that the load follows her save                                                                                                                           |
+
+The fixes are a fourth TDD cycle: Red `9d9e8ce`, Green `80061cd`, and the
+sentences' test `b0307cd`.
 
 SCOPED-REVIEWS-BELOW
 
