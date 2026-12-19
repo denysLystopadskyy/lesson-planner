@@ -382,3 +382,30 @@ describe("C20 no edit writes a move or gives a kept lesson another day — check
     expect(next.lessons).toHaveLength(1);
   });
 });
+
+describe("C19 two groups with one position — equivalence partitioning", () => {
+  // Two devices that add a group at the same time give both the same
+  // position (each counts its own list). The screen shows them in the order
+  // of their ids, so every read gives the same order (found by the browser
+  // test of two devices, batch 8.6b).
+  it("are shown in the order of their ids, whatever order they come in", () => {
+    const items = movedItems([
+      { name: "A", price: 1, currency: "PLN", dates: [] },
+      { name: "B", price: 2, currency: "PLN", dates: [] },
+    ]);
+    const [first, second] = items.groups;
+    if (first === undefined || second === undefined) throw new Error("groups");
+    const tied = [
+      { ...second, position: 0 },
+      { ...first, position: 0 },
+    ];
+    expect(
+      screenGroupsOf({ groups: tied, lessons: [] }).map((group) => group.name),
+    ).toEqual(["A", "B"]);
+    expect(
+      screenGroupsOf({ groups: [...tied].reverse(), lessons: [] }).map(
+        (group) => group.name,
+      ),
+    ).toEqual(["A", "B"]);
+  });
+});
