@@ -108,20 +108,27 @@ changes an answer.
   transaction's insert is invisible until it commits. Proven on Postgres 18.7
   with two connections (`scripts/proofs/move-lock-proof.mts`); the page
   records which lock guards which case.
-- **The way back: `db/runbooks/return-to-documents.sql`.** Part A writes the
-  old `data` document from the tables (the previous one becomes a version),
-  keeps every lesson, group and the planner row in `row_history`, removes the
-  rows, clears `moved_at` and sets `locked`. It refuses what the old document
-  cannot hold: a lesson that is not planned or has a time, or a group with
-  participants or usual times (so it works only until batch 8.7). Part B
-  clears `locked` after a release that moves again. `api/return-runbook.test.ts`
-  runs the file on PGlite. After part A comes `git revert` of the switch, not
-  Vercel's Instant Rollback ([deployment.md](deployment.md)).
+- **The way back: `db/runbooks/return-to-documents.sql`**, one transaction
+  for one user. It writes the old `data` document from the tables (the
+  previous one becomes a version), keeps every lesson, group and the planner
+  row in `row_history`, removes the rows, clears `moved_at` and sets
+  `locked`. It refuses what the old document cannot hold: a lesson that is not
+  planned, has a time, is not 60 minutes or is charged in another month than
+  its date, or a group with participants, usual times or another usual
+  length (so it works only until batch 8.7). **`db/runbooks/reopen-after-return.sql`**
+  clears `locked` after a release that moves again; it is a file of its own,
+  so that running the return file whole can never clear the lock.
+  `api/return-runbook.test.ts` runs both files on PGlite. After the return
+  comes `git revert` of the switch, not Vercel's Instant Rollback
+  ([deployment.md](deployment.md)).
 - **The rehearsal: `scripts/rehearse-move.mts`.** Run by the owner on a Neon
-  branch of production, with the connection string in
-  `REHEARSAL_DATABASE_URL` (never printed) and `--on-a-branch`. It runs the
-  move, the way back and the move again, and prints only "equal" or "not
-  equal" with one hash per account.
+  branch of production. The connection string is read with `read -s` into
+  `REHEARSAL_DATABASE_URL` (never printed, not in the shell history);
+  `REHEARSAL_PRODUCTION_ENDPOINT` names production's endpoint id, which the
+  script refuses, and `--on-a-branch` is required
+  (`scripts/rehearsal-guard.mts`). It runs the move, the way back and the
+  move again, and prints only "equal" or "not equal" with one hash per
+  account; an error prints its kind and SQLSTATE only.
 
 ## Built in batch 8.5 (2026-12-19) — the fifth conflict, and the browser's client
 

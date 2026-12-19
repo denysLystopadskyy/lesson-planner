@@ -110,7 +110,7 @@ record that holds the detail.
   an account with no `data` row (done in 8.6a). Two `open` calls on two connections were proven in 8.6a.
   Not verified: a signed-in load on production after #151. Risks R10 and R2 are not rated.
 - **From batch 8.4** ([page](p8-04-saving-routes.md)): not verified are a signed-in save on production after
-  #154 and two `open` calls at the same time. The Neon preview branch of #154 was deleted on
+  #154 (two `open` calls at the same time were proven in 8.6a). The Neon preview branch of #154 was deleted on
   2026-12-19 with the owner's yes. DEF-047 (8.6), DEF-048 and DEF-049 stay open.
 - **From batch 8.5** ([page](p8-05-browser-side-of-saving.md)): for 8.6, wire in DEF-043's fix
   (`hasUnsaved`) and remove the unused `store.ts` state; switch the three modules on; show a `413`

@@ -135,16 +135,17 @@ Levels: CT is component testing (pure modules), CIT is component integration
 testing (the Hono app on PGlite, or the server code on a real Postgres).
 All tests are functional and black-box unless the row says otherwise.
 
-| ID  | Test condition                                                               | Test level  | Test type  | Technique                                   | Coverage items                                                                                                                                                                                                                                                                                                                                                | File                                                        |
-| --- | ---------------------------------------------------------------------------- | ----------- | ---------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| C1  | The old routes follow the account's state                                    | CIT         | functional | state transition testing                    | 11: not moved (GET, PUT, DELETE work); moved: GET 410, PUT of each of the three keys 410 and nothing written (3), a first PUT with no row 410, DELETE 410 and nothing deleted; moved with no `data` row; returned (the old routes work again); another user's move; the planner's own save of the settings and template still works                           | `api/documents-moved.test.ts`                               |
-| C2  | A save at the moment of the move, and two moves at once, on a real Postgres  | CIT         | functional | scenario-based testing, with seeded faults  | 5 scenarios (S1 to S5) × 2 (with the locks, all hold; without, the result names the lost save). Seeded runs without each lock: 3                                                                                                                                                                                                                              | `scripts/proofs/move-lock-proof.mts` (run by hand, Results) |
-| C3  | The way back: move, change, go back, compare, move again                     | CIT         | functional | scenario-based testing, state transitions   | 11: the file's parts and placeholder; the document written from the tables (messages equal); the old document kept as a version; rows removed and kept in history, the planner locked; locked: `open` 503, old routes 200; part B and the move again (new ids, equal); another user untouched; the default template; refused: a time, participants, not moved | `api/return-runbook.test.ts`                                |
-| C4  | Every payment message is the same after the move                             | CT          | functional | metamorphic testing                         | 6: the three fixtures; a group with no currency; 300 random planners × 2 currencies; that the fixtures hold messages. Two templates each                                                                                                                                                                                                                      | `api/move-messages.test.ts`                                 |
-| C5  | Every query stays scoped to the caller                                       | static      | white-box  | checklist-based testing                     | 49 (48 + `hasMoved`)                                                                                                                                                                                                                                                                                                                                          | `api/documents-scope.test.ts`                               |
-| C6  | The rehearsal says "not equal" when the move is wrong                        | CIT         | functional | scenario-based testing, with a seeded fault | 2 runs on a local Postgres 18.7: the stored fixtures (all equal); a wrong default currency seeded (not equal)                                                                                                                                                                                                                                                 | `scripts/rehearse-move.mts` (run by hand, Results)          |
-| C8  | An account with no `planners` row gets today's answers from the deployed app | CIT         | functional | equivalence partitioning                    | 8: GET empty; PUT 200 (first, right base); PUT 409; PUT 400 (body, key); PUT 413; GET with bodies; DELETE 200 with counts; `open` 404. Each also checks that no `planners` row is left                                                                                                                                                                        | `api/documents-unmoved.test.ts`                             |
-| C7  | Everything else answers as before                                            | CIT, system | functional | regression testing                          | the existing unit and browser suites                                                                                                                                                                                                                                                                                                                          | existing files                                              |
+| ID  | Test condition                                                                              | Test level  | Test type  | Technique                                                                            | Coverage items                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | File                                                        |
+| --- | ------------------------------------------------------------------------------------------- | ----------- | ---------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| C1  | The old routes follow the account's state                                                   | CIT         | functional | state transition testing                                                             | 11: not moved (GET, PUT, DELETE work); moved: GET 410, PUT of each of the three keys 410 and nothing written (3), a first PUT with no row 410, DELETE 410 and nothing deleted; moved with no `data` row; returned (the old routes work again); another user's move; the planner's own save of the settings and template still works                                                                                                                                                                                                                                                 | `api/documents-moved.test.ts`                               |
+| C2  | A save at the moment of the move, two moves at once, and the lock order, on a real Postgres | CIT         | functional | scenario-based testing, with seeded faults                                           | 7 scenarios (S1 to S7): with the locks, all hold. Seeded runs without each kind of lock (3) and without all (1)                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `scripts/proofs/move-lock-proof.mts` (run by hand, Results) |
+| C3  | The way back: move, change, go back, compare, move again, and what it refuses               | CIT         | functional | scenario-based testing, state transitions; equivalence partitioning for the refusals | 18: two files, one transaction each, one placeholder; the whole return file leaves the planner locked; the document written from the tables (messages equal); the old document kept as a version; rows removed and kept in history, the planner locked; locked: `open` 503, old routes 200; the reopen file and the move again (new ids, equal); another user untouched; the default template; refused, one case per clause: a time, completed, 90 minutes, charged in another month, participants, a usual time, a usual length of 90; not moved; a refusal does not name the user | `api/return-runbook.test.ts`                                |
+| C4  | Every payment message is the same after the move                                            | CT          | functional | metamorphic testing                                                                  | 6: the three fixtures; a group with no currency; 300 random planners × 2 currencies; that the fixtures hold messages. Two templates each                                                                                                                                                                                                                                                                                                                                                                                                                                            | `api/move-messages.test.ts`                                 |
+| C5  | Every query stays scoped to the caller                                                      | static      | white-box  | checklist-based testing                                                              | 49 (48 + `hasMoved`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `api/documents-scope.test.ts`                               |
+| C6  | The rehearsal says "not equal" when the move is wrong                                       | CIT         | functional | scenario-based testing, with a seeded fault                                          | 2 runs on a local Postgres 18.7: the stored fixtures (all equal); a wrong default currency seeded (not equal)                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `scripts/rehearse-move.mts` (run by hand, Results)          |
+| C9  | The rehearsal refuses every target but a named branch, and its errors show no data          | CT          | functional | equivalence partitioning                                                             | 16: allowed (a branch, pooled or direct); refused (no string, empty, production pooled and direct, production not named, not an endpoint id, no flag, a pasted psql command, not a postgres URL); a refusal never repeats the string; an error's name and SQLSTATE, also from its cause; no code; not an error                                                                                                                                                                                                                                                                      | `api/rehearsal-guard.test.ts`                               |
+| C8  | An account with no `planners` row gets today's answers from the deployed app                | CIT         | functional | equivalence partitioning                                                             | 8: GET empty; PUT 200 (first, right base); PUT 409; PUT 400 (body, key); PUT 413; GET with bodies; DELETE 200 with counts; `open` 404. Each also checks that no `planners` row is left                                                                                                                                                                                                                                                                                                                                                                                              | `api/documents-unmoved.test.ts`                             |
+| C7  | Everything else answers as before                                                           | CIT, system | functional | regression testing                                                                   | the existing unit and browser suites                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | existing files                                              |
 
 ## Tasks
 
@@ -156,7 +157,8 @@ All tests are functional and black-box unless the row says otherwise.
 - [x] C6: the rehearsal script, tried locally.
 - [x] Fault seeding, the records, the two closed pages (7.6a and DEF-049).
 - [x] C8, the characterization of the live routes (planning session's condition).
-- [x] Reviews (below).
+- [x] The final review (below), and its fixes as a second TDD cycle.
+- [ ] The scoped review of the fixes (below).
 
 ## TDD log
 
@@ -167,11 +169,14 @@ F16. C8 is one too, asked for by the planning session: it was run at
 passes at the head; its seeded faults are F1 to F3 and F5 seen from the
 other side (an account with no `planners` row must never get `410`). C2 and C6 are scripts a person runs; their evidence is in Results.
 
-| Step  | Commit    | Command                                      | Result                                                     |
-| ----- | --------- | -------------------------------------------- | ---------------------------------------------------------- |
-| Red   | `bebdd2d` | `npx vitest run api/documents-moved.test.ts` | fails with: `expected 200 to be 410`                       |
-| Red   | `bebdd2d` | `npx vitest run api/return-runbook.test.ts`  | fails with: `expected '-- PART A\n\n' to contain 'begin;'` |
-| Green | `20f672b` | `npm run test:unit`                          | passes                                                     |
+| Step  | Commit    | Command                                      | Result                                                                                                |
+| ----- | --------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Red   | `bebdd2d` | `npx vitest run api/documents-moved.test.ts` | fails with: `expected 200 to be 410`                                                                  |
+| Red   | `bebdd2d` | `npx vitest run api/return-runbook.test.ts`  | fails with: `expected '-- PART A\n\n' to contain 'begin;'`                                            |
+| Green | `20f672b` | `npm run test:unit`                          | passes                                                                                                |
+| Red   | `40c2da4` | `npx vitest run api/return-runbook.test.ts`  | fails with: `expected { moved: false, locked: false } to deeply equal { moved: false, locked: true }` |
+| Red   | `40c2da4` | `npx vitest run api/rehearsal-guard.test.ts` | fails with: `Error: not implemented`                                                                  |
+| Green | `3b93e3c` | `npm run test:unit`                          | passes                                                                                                |
 
 - At Red, 4 of the 11 tests of C1 pass: they describe what must stay true
   (an account that has not moved, a returned account, another user, the
@@ -179,6 +184,17 @@ other side (an account with no `planners` row must never get `410`). C2 and C6 a
   are not touched"), for the same reason. The Red commit holds an empty
   runbook (two part markers), so C3 fails on its assertions, not on a
   missing file.
+- **The second cycle** answers the final review (below). At Red `40c2da4`, 12
+  of the 18 tests of C3 pass: the refusal clauses that already worked, each
+  now with its own case (finding 7), and the round trip. The 6 that fail are
+  the new behaviour: the whole file leaves the planner locked, the reopen file
+  holds part B, the charged month is refused, and a refusal does not name the
+  user. The Red commit holds stubs (`reopen-after-return.sql` with a comment,
+  `rehearsal-guard.mts` that throws), so the tests fail on their assertions.
+- **A test fixed in a Green commit, recorded.** `api/documents-unmoved.test.ts`
+  (C8, `57caada`) did not pass `typecheck:api`: `app.request` may answer
+  without a promise. `3b93e3c` wraps it in `Promise.resolve`; the assertions
+  did not change.
 
 ## Acceptance criteria
 
@@ -200,8 +216,9 @@ other side (an account with no `planners` row must never get `410`). C2 and C6 a
 - [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 in CI. (Local results below;
       CI not waited for.)
-- [x] Coverage: 41 / 41 coverage items of C1, C3, C4, C8 and C2's scenarios
-      (11 + 11 + 6 + 8 + 5); C5 49 / 49; C6 2 / 2.
+- [x] Coverage: 64 / 64 coverage items of C1, C3, C4, C8, C9 and C2's
+      scenarios (11 + 18 + 6 + 8 + 16 + 7 = 66, of which C2's 7 are run by
+      hand); C5 49 / 49; C6 2 / 2.
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
 - [ ] Counts: see Results.
@@ -225,7 +242,9 @@ other side (an account with no `planners` row must never get `410`). C2 and C6 a
 Each defect was put into the code by a script, the named test files ran
 (`documents-moved`, `return-runbook`, `move-messages`, `documents`,
 `planner-open`, `planner-save`), and the code was restored. Run on
-2026-12-19 at `707433b` (F1 to F16) and `57caada` (F17, F18, with `documents-unmoved` in the run). 18 faults: 18 caught. The proof's and the
+2026-12-19 at `707433b` (F1 to F16), `57caada` (F17, F18, with
+`documents-unmoved` in the run) and `3b93e3c` (F19 to F28, with
+`return-runbook` and `rehearsal-guard`). 28 faults: 28 caught. The proof's and the
 rehearsal's faults are in Results.
 
 | #   | Defect put in on purpose                                                   | Result                                             |
@@ -248,29 +267,46 @@ rehearsal's faults are in Results.
 | F16 | The move writes the wrong default currency into a group that has none      | caught: 2 fail (C4)                                |
 | F17 | `hasMoved` treats an account with no `planners` row as moved               | caught: 65 fail (C8, C1, 6.1's `documents`)        |
 | F18 | The old save leaves a `planners` row behind                                | caught: 4 fail (C8)                                |
+| F19 | The return does not refuse a lesson charged in another month               | caught: 1 fails (C3)                               |
+| F20 | The return does not refuse a lesson that is not planned                    | caught: 1 fails (C3)                               |
+| F21 | The return does not refuse a lesson that is not 60 minutes                 | caught: 1 fails (C3)                               |
+| F22 | The return does not refuse a group with usual times                        | caught: 1 fails (C3)                               |
+| F23 | The return does not refuse a group with another usual length               | caught: 1 fails (C3)                               |
+| F24 | A refusal names the user                                                   | caught: 1 fails (C3)                               |
+| F25 | The return file clears the lock again at its end                           | caught: 4 fail (C3)                                |
+| F26 | The rehearsal does not refuse production's endpoint                        | caught: 3 fail (C9)                                |
+| F27 | Production's pooled host is not matched to its endpoint id                 | caught: 2 fail (C9)                                |
+| F28 | An error shows its message                                                 | caught: 3 fail (C9)                                |
 
 ## Results
 
-- **C2, the proof on a real Postgres** (2026-12-19, at `707433b`; a local
-  `postgres:18` container, server version 18.7; owner's yes for the image).
-  With the locks, all five scenarios hold:
+- **C2, the proof on a real Postgres** (2026-12-19, S1 to S5 at `707433b`,
+  S1 to S7 again at `3b93e3c`; a local `postgres:18` container, server
+  version 18.7; owner's yes for the image). With the locks, all seven hold:
 
-  | Scenario                                     | Seen                                                  |
-  | -------------------------------------------- | ----------------------------------------------------- |
-  | S1 two opens at once                         | 200 and 200; 1 group, 2 lessons (moved once)          |
-  | S2 a save under way, then an open            | save saved, open 200; the tables hold the saved group |
-  | S3 an open under way, then a save            | open 200, save 410; document and tables as before     |
-  | S4 no `data` row: a first save, then an open | save saved, open 200; the tables hold the saved group |
-  | S5 no `data` row: an open, then a first save | open 200, save 410; no document, no group             |
+  | Scenario                                       | Seen                                                         |
+  | ---------------------------------------------- | ------------------------------------------------------------ |
+  | S1 two opens at once                           | 200 and 200; 1 group, 2 lessons (moved once)                 |
+  | S2 a save under way, then an open              | save saved, open 200; the tables hold the saved group        |
+  | S3 an open under way, then a save              | open 200, save 410; document and tables as before            |
+  | S4 no `data` row: a first save, then an open   | save saved, open 200; the tables hold the saved group        |
+  | S5 no `data` row: an open, then a first save   | open 200, save 410; no document, no group                    |
+  | S6 moved: the planner's save, then an old save | no deadlock; planner 200, old 410; the planner's value stays |
+  | S7 moved: an old save, then the planner's save | no deadlock; old 410, planner 200; the planner's value stays |
 
   Seeded faults: **without all three locks**, S2 to S5 lose the save (it
   stays only in the old document, or the move misses it); S1 still holds,
   because the second `open` waits at its `insert into planners`, which meets
   the first one's uncommitted row on the unique key. **Without the move lock
   alone**, S4 and S5 lose the save. **Without `for share` alone, or without
-  the row lock's `for update` alone**, all five hold. So the move lock does
-  the work; the two row locks the issue asked for are kept, and they guard S2
-  and S3 on their own if the move lock is ever removed.
+  `for update` alone** (that run removes every `for update`, also `open`'s
+  lock of the `planners` row), all hold. The final reviewer also ran the move
+  lock removed together with either row lock: then S2 and S3 fail too. So
+  the move lock does the work; the two row locks the issue asked for are
+  kept, and **together** they guard S2 and S3 if the move lock is ever
+  removed. S6 and S7 hold in every run: they show that the planner's own
+  saves and the old routes do not deadlock, in either order (the lock order
+  above), not a lost save.
 
 - **C6, the rehearsal, tried locally** (not on Neon): the two stored fixtures
   as two accounts, all equal at every step; with F16 seeded on an account that
@@ -278,7 +314,9 @@ rehearsal's faults are in Results.
   after the move, after the way back and after the move again. The comparison
   of groups, dates and month rows cannot see that fault (both sides go through
   the same conversion); the messages can. A wrong month price (F14) is refused
-  by the move itself (`422`), which the script reports.
+  by the move itself (`422`), which the script reports. After the final
+  review the script refuses production's endpoint and prints no error
+  message (C9); it was not run on Neon.
 - **The default currency (DEF-003).** A group with no currency of its own
   takes the default currency of the settings at the move; after the move,
   changing the default no longer changes that group. The owner heard this and
@@ -301,11 +339,13 @@ Filled in after the reviews ran (below).
 
 - **DEF-047: fixed in 8.6a.** Confirmation: C2, on Postgres 18.7. The move
   lock also covers an account with no `data` row, which the issue asked for.
-- **DEF-056 stays open.** The deep body still answers `500` on
-  `PUT /api/documents/:key` for an account that has not moved. From 8.6b on,
-  every account that opens the app moves, and then the route answers `410`
-  before it reads the body. The row closes when production has no account
-  left that has not moved.
+- **DEF-056 stays open.** This batch does not retire it. `PUT` reads and
+  checks the body before it checks the move, so the deep body answers `500`
+  for a moved account too (final review, finding 3; the first version of
+  this page said otherwise). From 8.6b on no screen of the app sends to this
+  route; an old tab still can. A fix is a depth limit in
+  `server/documents/validate.ts`, or the move check before the body is read
+  (one more statement on the live path, left out here on purpose).
 - DEF-043, DEF-048 and DEF-050 to DEF-055 are 8.6b's (wiring and the check
   that no action writes `movedTo`); no change here.
 
@@ -337,24 +377,32 @@ In this order, on the day 8.6b merges:
    `gh api …/branches/main/protection`.
 2. **The limit count** on production, read only:
    `db/runbooks/count-limit-breaks.sql`. All six rows must be 0.
-3. **A Neon branch of production** (owner's yes), and the rehearsal:
-   the owner runs `REHEARSAL_DATABASE_URL='…' npx tsx scripts/rehearse-move.mts --on-a-branch`
-   with the branch's connection string. Every line must say "equal". Then
-   delete the branch (owner's yes).
+3. **A Neon branch of production** (owner's yes), and the rehearsal. Read
+   production's endpoint id first (Neon `list_branch_computes`, a read). The
+   owner runs, in a terminal: `read -rs REHEARSAL_DATABASE_URL` (paste the
+   branch's connection string alone, then Enter), `export REHEARSAL_DATABASE_URL`,
+   then `REHEARSAL_PRODUCTION_ENDPOINT=ep-… npx tsx scripts/rehearse-move.mts --on-a-branch`.
+   The string stays off the screen and out of the shell history. Every line
+   must say "equal". Then delete the branch (owner's yes).
 4. **One Neon snapshot of production** (owner's yes; the Free plan allows one
    manual snapshot).
 5. **The teacher's backup file:** the owner saves it from the Backup menu. It
-   never enters the repository.
+   never enters the repository. Ask her not to edit her planner until step 9,
+   so that the comparison with the file is fair.
 6. **The merge** of 8.6b, on green CI, with the owner's explicit go.
 7. **The deployment:** `/api/health` reports the merge commit.
 8. **The first `open`:** the owner (or the teacher) opens the app once,
    signed in. Neon read: `select count(*) from planners where moved_at is not null`.
 9. **A person compares** on production the number of groups and lessons and
    two payment messages with the backup file.
-10. **If anything is wrong:** the way back. Part A of
-    `db/runbooks/return-to-documents.sql` for each moved account (a Neon write,
-    owner's yes), then `git revert` of 8.6b, merged and deployed (not Vercel's
-    Instant Rollback). The old version works on the old document at once.
+10. **If anything is wrong:** the way back. `db/runbooks/return-to-documents.sql`
+    for each moved account (`select user_id from planners where moved_at is not null`;
+    a Neon write, owner's yes), then `git revert` of 8.6b, merged and deployed
+    (not Vercel's Instant Rollback). The old version works on the old document
+    at once. **Once the revert is live, read the list again:** it must be
+    empty. An account that opened the app in between has moved since; run the
+    return for it too. Later, after a repaired release is deployed,
+    `db/runbooks/reopen-after-return.sql` opens each planner again.
 11. **Batch 8.7 merges only after step 9 passed.** After 8.7 there is no way
     back: the runbook refuses lessons with a time and groups with participants.
 

@@ -59,7 +59,7 @@ Cases the spec implies and a person will meet. Each has a test in the batch name
 | 8.5   | The browser side of saving, not yet switched on             | #123             | 8.4                         | cloud |
 | 8.6a  | The server is ready for the move, not switched on           | #124             | 8.5                         | local |
 | 8.6b  | **The switch:** her data moves                              | #124             | 8.6a, 7.6, #101             | local |
-| 8.7   | Participants, usual times, lesson times, time zone          | #125             | 8.6                         | local |
+| 8.7   | Participants, usual times, lesson times, time zone          | #125             | 8.6b                        | local |
 | 8.8   | Confirm, cancel, postpone, move and undo                    | #126             | 8.7, a mock-up she has seen | local |
 | 8.9   | The amounts of the week; earlier lessons                    | #127             | 8.8                         | local |
 | 8.10  | Neutral words for other activities                          | #128             | 8.9                         | cloud |

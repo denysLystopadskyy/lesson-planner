@@ -50,7 +50,7 @@ Owner decisions, in chat, 2026-12-10.
   deployment, plus `git revert`.
 - **After the switch (batch 8.6b), rollback has a first step in the
   database** (batch [8.6a](../../docs/plan/p8-06a-server-ready-for-the-move.md),
-  2026-12-19). Part A of `db/runbooks/return-to-documents.sql` takes each
+  2026-12-19). `db/runbooks/return-to-documents.sql` takes each
   moved account back to its `data` document and locks it; then `git revert`
   of the switch, merged and deployed. **Not Instant Rollback**: it reaches
   only the deployment directly before, and every merge to `main` makes a new
