@@ -6,6 +6,37 @@ for the GitHub Pages era; the
 [RP-10 hosting page](../../docs/research/rp10-service-evaluation/hosting.md)
 for the move to Vercel.
 
+## Decided in batch 8.6d (2026-12-19) — the rehearsal of the move runs as a workflow
+
+Decided by the batch, for the owner's review in its pull request. Page:
+[8.6d](../../docs/plan/p8-06d-rehearsal-workflow.md). The key itself is in
+[security-auth.md](security-auth.md).
+
+- **Release-day steps 4 and 5 of batch 8.6b can run as one workflow,**
+  `.github/workflows/rehearse-move.yml` ("Rehearse the move"). It makes a Neon
+  branch of production (`rehearsal/run-<id>-<attempt>`), runs
+  `scripts/rehearse-move.mts --on-a-branch` of the chosen branch on it, runs
+  the two return runbooks through psql on one moved account and reads back
+  `moved_at` and `locked`, deletes the Neon branch, and, if asked, takes one
+  snapshot of production.
+- **Started by hand only:** `workflow_dispatch`, with the inputs `ref` (a
+  branch name, default `main`) and `snapshot` (`no` or `yes`). No
+  `pull_request` or `pull_request_target` trigger.
+- **Approved by the owner:** the job uses the environment `neon-rehearsal`,
+  whose required reviewer is the owner and whose only deployment branch is
+  `main`. That approval is the owner's yes for the Neon writes of the run (a
+  branch made and deleted, and the snapshot if asked).
+- **The branch of a run never outlives it:** the helper deletes it in a
+  `finally` block, a clean-up step with `if: always()` deletes it again, and
+  the branch is made with a two-hour expiry. It is not a Vercel preview
+  branch, so the rule "delete the preview branch after every merge" does not
+  apply to it.
+- **The snapshot runs only after a passing run and only when no manual
+  snapshot exists.** The Free plan allows one manual snapshot per project; the
+  workflow never deletes or replaces one.
+- **Limits of the Free plan:** 10 branches per project (6 on 2026-12-19); one
+  manual snapshot (none on 2026-12-19).
+
 ## Decided on 2026-12-10 — Phase 4 closes
 
 Owner decisions, in chat, 2026-12-10.

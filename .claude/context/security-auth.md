@@ -442,6 +442,52 @@ The results, by what they change in this record:
   after its pull request merges.** Previews stay as they are; the copy of her
   data lives only while the pull request is open. The fix itself stays `TBD`.
 
+## Decided in batch 8.6d (2026-12-19) — the Neon API key in GitHub Actions
+
+Decided by the batch, for the owner's review in its pull request. Page:
+[8.6d](../../docs/plan/p8-06d-rehearsal-workflow.md). The workflow itself is
+in [deployment.md](deployment.md).
+
+- **The secret:** `NEON_API_KEY`, stored as a secret of the GitHub environment
+  `neon-rehearsal`, **not** as a repository secret. Only a job of that
+  environment gets it, and only after the owner approved the run; the
+  environment allows the branch `main` only, so a workflow file changed on
+  another branch never gets it. `NEON_PROJECT_ID` is a repository variable,
+  not a secret.
+- **What the key can do — said plainly.** Take the narrowest key the Neon
+  console offers: a project-scoped key of the organization has Editor access
+  to this project and cannot delete it. Editor access is still a lot. The key
+  can make and delete branches (not production: the Vercel integration
+  restricts its delete), take, restore and delete snapshots, and **read the
+  connection string of production**, which reads and writes all of her data.
+  So the key is as strong as `DATABASE_URL`. The approval of each run is what
+  stands between the key and a use of it.
+- **Who can start the workflow:** anyone with write access to the repository
+  can start a run; today that is the owner, and sessions that use the owner's
+  GitHub login. **Who approves:** the owner, in GitHub's web interface.
+  GitHub cannot tell the owner from a session that uses the owner's login,
+  and its API can approve a pending run. **Rule: a session never starts,
+  approves or re-runs this workflow.** It may prepare the owner's steps.
+- **What the code of the chosen branch can reach:** the helper gives the
+  rehearsal process PATH, HOME, the branch's connection string and the two
+  endpoint ids, never the key. Code in the same job, as the same user, could
+  still read the helper's environment, so the owner runs only `main` or a
+  reviewed branch of this repository; the workflow refuses `refs/pull/…`.
+- **What the log shows** (the log is public): "N of N accounts equal", the
+  names of failed checks, the states of `moved_at` and `locked`, whether the
+  branch was deleted, and whether a snapshot was taken. Every Neon call is in
+  `scripts/rehearsal-workflow.mjs`, which masks the connection string, the
+  password, the host, the endpoint and branch ids and the user id before
+  anything could print them, prints none of them, reads the rehearsal's output
+  by an allowlist (its hashes are dropped), and prints a Neon API error as the
+  step and the status only. **Accepted:** the project id appears in the log
+  header, because it is a variable; it opens nothing without the key.
+- **Not used:** Neon's `create-branch-action` (its outputs are not masked)
+  and `delete-branch-action` (it installs `neonctl@v2` unpinned with the key
+  in its environment). Details on the batch page.
+- **Every action in the workflow is pinned to a commit SHA**, and its
+  permissions are `contents: read`.
+
 ## Decided on 2026-12-08 — the findings of batch 6.6
 
 The owner's answers, relayed by the orchestrator session and quoted on page
@@ -538,6 +584,8 @@ The owner's answers, relayed by the orchestrator session and quoted on page
   holds names only. **GitHub Actions holds no secret by default.** If a
   workflow ever needs one (for example the preview-bypass header), it is named
   here first. Values are never written into a document, a ticket or a chat.
+  **Named on 2026-12-19 (batch 8.6d):** `NEON_API_KEY`, a secret of the
+  environment `neon-rehearsal` only — see "Decided in batch 8.6d" below.
   **Corrected on 2026-10-17:** until then this list still named
   `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_CLIENT_ID` and
   `GOOGLE_CLIENT_SECRET`. They belonged to the self-run server that batch 5.7
