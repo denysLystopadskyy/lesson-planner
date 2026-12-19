@@ -22,6 +22,7 @@ const endpointOf = (host: string): string =>
 export const targetRefusal = (
   url: string | undefined,
   productionEndpoint: string | undefined,
+  _branchEndpoint: string | undefined,
   args: readonly string[],
 ): string | null => {
   if (url === undefined || url === "") {
@@ -73,4 +74,12 @@ export const safeErrorText = (error: unknown): string => {
   if (!(error instanceof Error)) return "an unknown error";
   const code = codeOf(error);
   return code === null ? error.name : `${error.name} (SQLSTATE ${code})`;
+};
+
+/** The last line of a rehearsal, and its exit code. Not written yet. */
+export const verdict = (
+  _compared: number,
+  _allEqual: boolean,
+): { line: string; code: number } => {
+  throw new Error("not implemented");
 };

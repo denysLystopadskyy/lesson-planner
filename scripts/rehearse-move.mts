@@ -71,6 +71,7 @@ const URL = process.env["REHEARSAL_DATABASE_URL"];
 const refusal = targetRefusal(
   URL,
   process.env["REHEARSAL_PRODUCTION_ENDPOINT"],
+  process.env["REHEARSAL_BRANCH_ENDPOINT"],
   process.argv.slice(2),
 );
 if (refusal !== null || URL === undefined) {
