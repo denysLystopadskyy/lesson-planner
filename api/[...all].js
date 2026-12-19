@@ -1857,7 +1857,7 @@ var createApp = ({ planner }) => {
 	built.route("/", healthRoutes);
 	return built;
 };
-var app = createApp({ planner: false });
+var app = createApp({ planner: true });
 // server/index.ts
 var server_default = app;
 export { app, authHealth, createApp, decideSignUp, server_default as default, getDb, isAllowed, parseAllowlist, pingDb, resetJwksCache, setDb, validateDocument, verifyNeonWebhook, verifyUserToken };

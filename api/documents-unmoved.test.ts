@@ -21,11 +21,13 @@ import { mint, rowsIn, stubSignIn } from "./planner-harness.ts";
  * the planning session).
  *
  * Batch 8.6a adds a read of `planners.moved_at` and a lock to the live
- * documents routes. On production no account has a `planners` row, and the
- * deployed application (`app`, built with `planner: false`) has no route that
- * makes one. This file asks the deployed application itself: every documents
- * route answers as it did before 8.6a, no answer is `410`, and no request
- * leaves a `planners` row behind.
+ * documents routes. On production no account had a `planners` row, and until
+ * batch 8.6b the deployed application (`app`) had no route that makes one.
+ * This file asks the deployed application itself: for an account that has
+ * not opened the planner, every documents route answers as it did before
+ * 8.6a, no answer is `410`, and no request leaves a `planners` row behind.
+ * Since 8.6b the deployed application has `open`, and the last case shows
+ * that the first signed-in `open` is what moves an account.
  *
  * A characterization test (testing.md §1.5): it passes on the code before
  * 8.6a (`bebdd2d`) and after it; the page records the run at both commits.
@@ -282,15 +284,31 @@ describe("C8 an account with no planners row gets today's answers — equivalenc
     }
   });
 
-  it("the deployed application has no route that moves an account: open is 404", async () => {
+  // Batch 8.6b, the switch, changed this case on purpose: until 8.6b the
+  // deployed application had no route that moves an account (`open` was
+  // `404`). Now it has one, and an account keeps today's answers only until
+  // its first signed-in `open`.
+  it("the deployed application moves an account at its first open, and only then do the old routes answer 410", async () => {
     const sub = randomUUID();
     const token = await mint(sub);
+    expect(
+      (
+        await ask("PUT", "/api/documents/data", token, {
+          body: [],
+          schemaVersion: 1,
+          baseUpdatedAt: null,
+        })
+      ).status,
+    ).toBe(200);
+    expect((await ask("GET", "/api/documents", token)).status).toBe(200);
+    expect(await planners(sub)).toBe(0);
 
     const response = await ask("POST", "/api/planner/open", token, {
       timeZone: "Europe/Warsaw",
     });
 
-    expect(response.status).toBe(404);
-    expect(await planners(sub)).toBe(0);
+    expect(response.status).toBe(200);
+    expect(await planners(sub)).toBe(1);
+    expect((await ask("GET", "/api/documents", token)).status).toBe(410);
   });
 });

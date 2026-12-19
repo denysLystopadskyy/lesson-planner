@@ -3,8 +3,8 @@
 // tested in api/rehearsal-guard.test.ts.
 //
 // The rehearsal moves the data it is given. On production that is the real
-// move, and the deployed app (planner: false) would then get 410 for every
-// old route. So the script runs only on the branch the person names, and
+// move: an account moved before the switch (batch 8.6b) would get 410 from
+// every old route of the app that was live then. So the script runs only on the branch the person names, and
 // never on the endpoint named as production; both ids come from outside the
 // repository. And the repository is public: nothing printed may hold the
 // connection string, a user id or her data, also when something fails.

@@ -12,9 +12,9 @@ import type { PlannerItems } from "./planner-sync";
  * Backup files of version 2, and version 1 through the conversion of the
  * move (batch 8.5; the design, "Backup, CSV and deleting").
  *
- * **Not switched on.** Only tests import this module until batch 8.6
- * (`planner-switched-off.test.ts`). The app's live backup is `backup.ts`,
- * which this module does not change: it reads version 1 files through it.
+ * **Switched on in batch 8.6b**: the app saves version 2 and reads both
+ * (`planner-switched-off.test.ts`, C13). Version 1 is read through
+ * `backup.ts`, which this module does not change.
  *
  * - **Version 2** keeps the envelope of version 1 (`format`,
  *   `schemaVersion`, `exportedAt`, `source`, `counts`, `fingerprint`,
