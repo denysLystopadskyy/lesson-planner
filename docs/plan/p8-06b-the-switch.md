@@ -154,7 +154,10 @@ the runbooks. Condition 2 runs both files on a Neon branch on release day.
       third TDD cycle.
 - [x] Scoped review 2 of the third cycle; its findings 1, 2, 4 and 5 as a
       fourth TDD cycle.
-- [ ] Scoped review 3 of the fourth cycle.
+- [x] Scoped review 3 of the fourth cycle; its findings 1, 2 and 4 fixed
+      in a fifth cycle, as the stop rule asks for code of her saves and her
+      first start.
+- [x] A last reading of the fifth cycle.
 
 ## TDD log
 
@@ -203,6 +206,8 @@ the runbooks. Condition 2 runs both files on a Neon branch on release day.
 | Red      | `9d9e8ce` | `npx vitest run app/src/move-failed-backup.test.ts`                                                  | fails with: `Cannot read properties of undefined`                                                               |
 | Green    | `80061cd` | `npm run test:unit`                                                                                  | passes                                                                                                          |
 | Test     | `b0307cd` | `npx vitest run app/src/conflict-lines.test.ts`                                                      | passes (why a Reload failed, one case per kind)                                                                 |
+| Red      | `1fe621a` | `npx vitest run app/src/move-failed-backup.test.ts`                                                  | fails with: `Cannot read properties of undefined`                                                               |
+| Green    | `0aefc2d` | `npm run test:unit`                                                                                  | passes                                                                                                          |
 
 Notes on the evidence, so that nothing reads stronger than it is:
 
@@ -408,7 +413,9 @@ F33 and F34 were not, because no test could tell the code apart, and on
 reading it nothing could: that code was removed (`2489d6b`). The third cycle's code was seeded at `0b04313` (F43 to F50):
 all caught, F46 only after its case was added (`8bbf78e`). The fourth cycle's code was seeded at
 `b0307cd` (F51 to F53): all caught. The layout effect of App (scoped review
-2, finding 2) has no fault here: no test can hold a window of milliseconds.
+2, finding 2) has no fault here: no test can hold a window of milliseconds. The
+fifth cycle's code was seeded at `0aefc2d` (F54): caught. `flushSync` has no
+fault here, for the same reason.
 
 | #   | Defect put in on purpose                                                                     | Tests run                               | Result                                                                                                                    |
 | --- | -------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -465,6 +472,7 @@ all caught, F46 only after its case was added (`8bbf78e`). The fourth cycle's co
 | F51 | The backup reads the template without `?.` (scoped review 2, finding 1 back)                 | C26                                     | caught: 4 fail                                                                                                            |
 | F52 | A failed Reload is always a network fault (finding 4 back)                                   | C27 (loop)                              | caught: 1 fails                                                                                                           |
 | F53 | The sign-in sentence sends her to the connection                                             | C22                                     | caught: 1 fails                                                                                                           |
+| F54 | The loader reads a missing `settings` key as present (scoped review 3, finding 1 back)       | C26                                     | caught: 1 fails                                                                                                           |
 
 **A limit of C24, recorded.** Its oracle is the app's own `message.ts`, which
 the old and the new version share. A fault inside `message.ts` changes both
@@ -549,6 +557,20 @@ lie in the save path or the first start, so all were acted on:
 
 The fixes are a fourth TDD cycle: Red `9d9e8ce`, Green `80061cd`, and the
 sentences' test `b0307cd`.
+
+**Scoped review 3** (a new reader on a mid model; the diff `bc5598e..4acec6c`
+of `app/`). This is the third scoped review, so the stop rule applies: a
+finding outside the code of her saves and her first start would only be
+recorded. All four are in that code.
+
+| #   | Severity      | Finding                                                                                                                                                                        | Done                                                                                                                                              |
+| --- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | medium        | The failed-move screen still throws when an answer leaves out `data` or `settings`, and the error escapes its handler: the download button does nothing, without a word        | Fixed: the loader reads a missing key as a key with no row; one `catch` covers the request and the file; C26                                      |
+| 2   | low to medium | Review 2's finding 3 is a defect after all: a click is drawn at once, and a load dispatched from async code is not, so an editor opened between the two copies the old planner | Fixed: a load is dispatched with `flushSync`, so it is drawn in the task it arrives in. The answer "not a defect" above was wrong; corrected here |
+| 3   | low           | The layout effect has no test                                                                                                                                                  | Recorded: this project has no React render tests, and neither the layout effect nor `flushSync` can be tested without one. Not verified by a test |
+| 4   | low           | The comment on `setEditing` assumes the provider's effect always runs before the microtask; after the Back button it may not                                                   | Fixed: the comment says what happens then: one load is started and thrown away, and Done is sent. One request wasted, nothing lost                |
+
+The fixes are a fifth cycle: Red `1fe621a`, Green `0aefc2d`.
 
 SCOPED-REVIEWS-BELOW
 
