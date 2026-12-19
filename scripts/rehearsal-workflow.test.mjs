@@ -48,7 +48,7 @@ const URI = uriWith(PASSWORD);
 const URI_NO_PASSWORD = `postgresql://neondb_owner@${HOST}/neondb?sslmode=require&channel_binding=require`;
 const USER_ID = "00000000-0000-4000-8000-00000000fa4e";
 const USER_ID_2 = "00000000-0000-4000-8000-00000000fa5f";
-const SHA = "0123456789abcdef0123456789abcdef01234567";
+const SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
 const HASH = "0123456789abcdef";
 const NOW = new Date("2026-12-20T10:00:00Z");
 
@@ -1315,7 +1315,7 @@ describe("C14 the chosen code runs only in containers the helper starts — equi
       PGPASSWORD: PASSWORD,
     });
     expect(call?.input).toBe("select 1;");
-    expect(call?.args).not.toContain("-v");
+    expect(call?.args.some((arg) => arg.includes(":/work"))).toBe(false);
   });
 
   it("readRunbook: cat inside a container that mounts the checkout read-only; the host opens no file of it", async () => {

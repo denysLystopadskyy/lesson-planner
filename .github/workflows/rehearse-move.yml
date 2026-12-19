@@ -1,27 +1,36 @@
 # Release-day steps 4 and 5 of batch 8.6b as one run (batch 8.6d,
 # docs/plan/p8-06d-rehearsal-workflow.md):
 #
-#   1. a Neon branch of production, named rehearsal/run-<id>-<attempt>;
-#   2. scripts/rehearse-move.mts --on-a-branch on it, with the endpoint ids of
-#      production and of the branch read from the Neon API;
+#   1. a Neon branch of production, named rehearsal/run-<id>-<attempt>, whose
+#      role gets a password of its own (a child branch on the Free plan keeps
+#      production's password);
+#   2. scripts/rehearse-move.mts --on-a-branch of the chosen branch on it, with
+#      the endpoint ids of production and of the branch read from the Neon API;
 #   3. db/runbooks/return-to-documents.sql, then reopen-after-return.sql, on
 #      one moved account, with moved_at and locked read back after each;
-#   4. the branch deleted, also when a step failed;
+#   4. the branch deleted, also when a step failed or the run was cancelled;
 #   5. if asked, one manual snapshot of production (the Free plan allows one).
 #
-# The owner starts it by hand (Actions -> Rehearse the move -> Run workflow),
-# and the environment `neon-rehearsal` asks the owner to approve the run
-# before any step gets the key. That approval is the owner's "yes" for the
-# Neon writes of this run. The decision is recorded in
-# .claude/context/deployment.md and .claude/context/security-auth.md.
+# The owner starts it by hand (Actions -> Rehearse the move -> Run workflow,
+# from main) with the branch, its commit and the snapshot choice, and the
+# environment `neon-rehearsal` asks the owner to approve the run before any
+# step gets the key. That approval is the owner's "yes" for the Neon writes of
+# this run. The decision is recorded in .claude/context/deployment.md and
+# .claude/context/security-auth.md.
 #
-# THE LOG IS PUBLIC. Every Neon call is in scripts/rehearsal-workflow.mjs,
-# which masks each value before anything could print it and prints only
-# "N of N accounts equal", the names of failed checks and the states of the
-# runbook check. Never add `set -x`, never echo an output or a variable of the
-# rehearsal, and never pass a value of the run between steps by `env:` or
-# `with:`: a step's log header prints both. The one value that crosses steps,
-# REHEARSAL_BRANCH_ID, goes through $GITHUB_ENV after the helper masked it.
+# THE CHOSEN BRANCH'S CODE NEVER RUNS ON THIS RUNNER. Every run step calls
+# scripts/rehearsal-workflow.mjs of this workflow's own commit, and that
+# helper runs the branch's code (npm ci, the rehearsal, psql on its runbooks)
+# only in `docker run` containers it starts itself: one mount, a non-root
+# user, no capabilities, no Docker socket, values by name. Never use the job's
+# `container:`, `services:` or a `docker://` step for that code: GitHub mounts
+# the Docker socket and the runner's command files into those.
+#
+# THE LOG IS PUBLIC. The helper masks each value before anything could print
+# it and prints only "N of N accounts equal", the names of failed checks and
+# the states of the runbook check. Never add `set -x`, never echo a value of
+# the run, and never pass one between steps by `env:` or `with:`: a step's log
+# header prints both. The clean-up step finds the branch by its name.
 name: Rehearse the move
 
 on:
@@ -32,6 +41,10 @@ on:
         type: string
         required: true
         default: main
+      sha:
+        description: The commit that branch must be at (all 40 hex digits)
+        type: string
+        required: true
       snapshot:
         description: After a passing rehearsal, take one snapshot of production
         type: choice
@@ -53,44 +66,15 @@ jobs:
     name: rehearse
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    # Required reviewer: the owner. Deployment branches: main only, so a
-    # workflow file changed on another branch never gets the key.
+    # Required reviewer: the owner, with "Allow administrators to bypass" off.
+    # Deployment branches: main only. GitHub starts a hand-started workflow on
+    # any branch once the file exists on main, and then uses that branch's
+    # file, so this rule is what keeps an edited copy away from the key.
     environment: neon-rehearsal
 
     steps:
-      # Only a branch of this repository: never refs/pull/…, which could be a
-      # fork's code, and never a tag or a SHA that nobody reviewed by name.
-      - name: The ref is a branch name
-        env:
-          REF: ${{ inputs.ref }}
-        run: |
-          if ! printf '%s' "$REF" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$' \
-            || printf '%s' "$REF" | grep -Eq '\.\.|//|^refs/|\.lock$|/$'; then
-            echo "::error::Give a branch name, such as main."
-            exit 1
-          fi
-
-      # The code that moves the data: the rehearsal script, its guard and the
-      # runbooks of the chosen branch. It never gets the key (see the helper).
-      - name: Check out the chosen branch
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: refs/heads/${{ inputs.ref }}
-          path: chosen
-          persist-credentials: false
-
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-          package-manager-cache: false
-
-      - name: Install the chosen branch's packages
-        working-directory: chosen
-        run: npm ci --no-audit --no-fund
-
-      # The helper that holds the key comes from this workflow's own commit
-      # (main), checked out after the install, never from the chosen branch.
+      # The helper that holds the key: this workflow's own commit, first,
+      # before anything of the chosen branch is on the runner.
       - name: Check out the helper of this workflow
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -98,21 +82,56 @@ jobs:
           persist-credentials: false
           sparse-checkout: scripts
 
-      - name: psql is installed
-        run: psql --version
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      # Only a branch of this repository by name (never refs/pull/…, which
+      # could be a fork's code), and its commit as 40 hex digits.
+      - name: The branch and the commit are well formed
+        env:
+          REF: ${{ inputs.ref }}
+          SHA: ${{ inputs.sha }}
+        run: node trusted/scripts/rehearsal-workflow.mjs check-inputs
+
+      - name: Check out the chosen branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/${{ inputs.ref }}
+          path: chosen
+          persist-credentials: false
+
+      # A re-run reads the branch again: it stops if the branch moved.
+      - name: The branch is at the commit named
+        env:
+          SHA: ${{ inputs.sha }}
+          REHEARSAL_DIR: ${{ github.workspace }}/chosen
+        run: node trusted/scripts/rehearsal-workflow.mjs check-commit
+
+      # In a container, with no key and no value of the run in reach.
+      - name: Install the chosen branch's packages, in a container
+        env:
+          REHEARSAL_DIR: ${{ github.workspace }}/chosen
+        run: node trusted/scripts/rehearsal-workflow.mjs install
 
       - name: Rehearse the move on a new Neon branch
+        timeout-minutes: 20
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
           NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
+          REF: ${{ inputs.ref }}
+          SHA: ${{ inputs.sha }}
           REHEARSAL_DIR: ${{ github.workspace }}/chosen
         run: node trusted/scripts/rehearsal-workflow.mjs rehearse
 
-      # The helper deletes the branch in a `finally` block. This step does it
-      # again for a run that was cancelled or killed; a branch already gone is
-      # fine. A branch no step could delete expires two hours after it was made.
+      # The helper deletes the branch in a `finally` block and on SIGINT or
+      # SIGTERM. This step does it again, by the branch's name, for a step that
+      # was killed; a branch already gone is fine. A branch no step could
+      # delete expires two hours after it was made.
       - name: Delete the Neon branch of this run
-        if: always() && env.REHEARSAL_BRANCH_ID != ''
+        if: always()
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
           NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
