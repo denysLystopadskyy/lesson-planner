@@ -675,12 +675,15 @@ describe("C8 all or nothing — equivalence partitioning", () => {
 });
 
 describe("C9 the same change sent twice is saved once — equivalence partitioning", () => {
-  /** Sends `changes` twice; the second answer must equal the first. */
+  /**
+   * Sends `changes` twice; the second answer must equal the first, except
+   * that it wrote nothing (`written`, batch 8.5).
+   */
   const twice = async (token: string, sub: string, changes: Change[]) => {
     const first = await saved(token, changes);
     const counts = await countsOf(db, sub);
     const second = await saved(token, changes);
-    expect(second).toEqual(first);
+    expect(second).toEqual({ ...first, written: false });
     expect(await countsOf(db, sub)).toEqual(counts);
     expect(await revisionOf(db, sub)).toBe(first.revision);
   };

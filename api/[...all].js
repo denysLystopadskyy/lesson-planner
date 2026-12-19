@@ -1608,19 +1608,22 @@ var saveChanges = async (db, userId, request, now) => {
 			};
 			const writes = changes.filter((_, index) => decisions[index]?.kind === "write");
 			const versions = await writeChanges(tx, userId, stored, writes);
+			const revision = writes.length > 0 ? await finishSave(tx, userId, now) : planner.revision;
+			const saved = changes.map((change, index) => {
+				const decision = decisions[index];
+				const updatedAt = decision?.kind === "saved" ? decision.updatedAt : "deleted" in change ? null : versions.get(`${change.kind}/${change.id}`) ?? null;
+				return {
+					kind: change.kind,
+					id: change.id,
+					updatedAt
+				};
+			});
 			return {
 				status: 200,
 				answer: {
-					revision: writes.length > 0 ? await finishSave(tx, userId, now) : planner.revision,
-					saved: changes.map((change, index) => {
-						const decision = decisions[index];
-						const updatedAt = decision?.kind === "saved" ? decision.updatedAt : "deleted" in change ? null : versions.get(`${change.kind}/${change.id}`) ?? null;
-						return {
-							kind: change.kind,
-							id: change.id,
-							updatedAt
-						};
-					})
+					revision,
+					written: writes.length > 0,
+					saved
 				}
 			};
 		});

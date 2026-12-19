@@ -913,8 +913,13 @@ export const saveChanges = async (
               : (versions.get(`${change.kind}/${change.id}`) ?? null);
         return { kind: change.kind, id: change.id, updatedAt };
       });
-      // Red (batch 8.5, finding 4): the field exists; Green fills it in.
-      return { status: 200, answer: { revision, written: false, saved } };
+      // `written` (batch 8.5): the revision rose for this request exactly
+      // when it wrote, so the browser can tell its own save from another
+      // device's.
+      return {
+        status: 200,
+        answer: { revision, written: writes.length > 0, saved },
+      };
     });
   } catch (error) {
     const answer = await refusal(db, userId, error);

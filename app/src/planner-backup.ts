@@ -124,18 +124,19 @@ const fromVersion1 = (
     );
   }
   const converted = fromDocument(groups, account.timeZone, account.newId);
-  return {
+  // The converted planner must also pass the server's checks (final review,
+  // finding 9): the settings and the template are not part of `refusalsOf`.
+  return checkedItems({
     timeZone: account.timeZone,
     groups: converted.groups,
     lessons: converted.lessons,
     settings,
     template: data.paymentTemplate,
-  };
+  });
 };
 
-/** A version 2 file, checked with the server's own checks. */
-const fromVersion2 = (parsed: Record<string, unknown>): PlannerItems => {
-  const data = parsed["data"];
+/** The items, checked with the server's checks for a replacement. */
+const checkedItems = (data: unknown): PlannerItems => {
   if (!isRecord(data)) throw new Error(NOT_A_BACKUP);
   const checked = parseReplace({ revision: 0, ...data });
   if ("error" in checked) {
@@ -144,7 +145,12 @@ const fromVersion2 = (parsed: Record<string, unknown>): PlannerItems => {
     );
   }
   const { timeZone, groups, lessons, settings, template } = checked.request;
-  const items: PlannerItems = { timeZone, groups, lessons, settings, template };
+  return { timeZone, groups, lessons, settings, template };
+};
+
+/** A version 2 file, checked with the server's own checks. */
+const fromVersion2 = (parsed: Record<string, unknown>): PlannerItems => {
+  const items = checkedItems(parsed["data"]);
   const fingerprint = parsed["fingerprint"];
   // Only checked when the file claims one, as in version 1.
   if (typeof fingerprint === "string" && fingerprint !== fingerprintOf(items)) {

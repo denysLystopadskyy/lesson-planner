@@ -387,6 +387,10 @@ const withoutItem = (
       lessons: view.lessons.filter((lesson) => lesson.value.id !== id),
     };
   }
+  // The settings or the template: no row on the server. The time zone is
+  // never deleted.
+  if (kind === "settings") return { ...view, settings: null };
+  if (kind === "template") return { ...view, template: null };
   return view;
 };
 
@@ -436,6 +440,29 @@ const lessonsOfGroup = (view: SavedView, groupId: string): LessonItem[] =>
     .filter((lesson) => lesson.value.groupId === groupId)
     .map((lesson) => lesson.value);
 
+/** The screen without an item that the server no longer holds. */
+const withoutOnScreen = (
+  items: PlannerItems,
+  conflict: Conflict,
+): PlannerItems => {
+  switch (conflict.kind) {
+    case "group":
+      return hidden(items, conflict.id);
+    case "lesson":
+      return {
+        ...items,
+        lessons: items.lessons.filter((l) => l.id !== conflict.id),
+      };
+    // No row means the default, as `itemsOf` reads it.
+    case "settings":
+      return { ...items, settings: DEFAULT_SETTINGS };
+    case "template":
+      return { ...items, template: null };
+    case "timeZone":
+      return items;
+  }
+};
+
 /** One conflict answered; the decision table on the batch page. */
 const resolveOne = (
   { items, view }: Pictures,
@@ -471,16 +498,7 @@ const resolveOne = (
     case "deleted": {
       const nextView = withoutItem(view, conflict.kind, conflict.id);
       if (mine) return { items, view: nextView };
-      return {
-        items:
-          conflict.kind === "group"
-            ? hidden(items, conflict.id)
-            : {
-                ...items,
-                lessons: items.lessons.filter((l) => l.id !== conflict.id),
-              },
-        view: nextView,
-      };
+      return { items: withoutOnScreen(items, conflict), view: nextView };
     }
     case "day-taken": {
       const holder = conflict.current as Versioned<LessonItem> | null;
@@ -505,13 +523,27 @@ const resolveOne = (
           view: nextView,
         };
       }
-      // My lesson goes; a move to it goes back to what the view holds.
+      // My lesson goes back to what the view holds (a saved lesson I moved
+      // to the taken day returns to its day), or goes when it was never
+      // saved. A move to it goes back to what the view holds, or, when it
+      // was never saved, becomes planned again.
       const saved = byId(view.lessons);
       const back = others.map((l) =>
-        l.movedTo === conflict.id ? (saved.get(l.id)?.value ?? l) : l,
+        l.movedTo === conflict.id
+          ? (saved.get(l.id)?.value ?? {
+              ...l,
+              status: "planned" as const,
+              movedTo: null,
+            })
+          : l,
       );
+      const mineSaved = saved.get(conflict.id)?.value;
       return {
-        items: shown({ ...items, lessons: back }, [], [holder.value]),
+        items: shown(
+          { ...items, lessons: back },
+          [],
+          mineSaved ? [mineSaved, holder.value] : [holder.value],
+        ),
         view: nextView,
       };
     }
@@ -576,10 +608,12 @@ export const startRevision = (revision: number): RevisionState => ({
 /**
  * The revision rule as a state machine (the batch page has its table).
  *
- * An answer **fits** when the tab is current and its revision is `base`
- * (nothing was written: a retry after a lost answer) or `base + 1` (this
- * save wrote). Any other answer means another device saved: the tab is then
- * behind, and stays behind until it loads. Behind with unsent edits waits
+ * An answer **fits** when the tab is current and its revision is `base + 1`
+ * for a request that wrote, or `base` for one that wrote nothing (the
+ * server's `written`). Any other answer means another device saved: the tab
+ * is then behind, and stays behind until it loads. A retry after a lost
+ * answer writes nothing at `base + 1`, so it loads once too: the tab cannot
+ * tell its own lost save from another device's, and a load is safe. Behind with unsent edits waits
  * for them; behind with nothing unsent loads at once (`mustLoad`). `base`
  * moves only with a fitting answer or a load, so a replacement from a tab
  * that is behind always meets `409`.
@@ -595,8 +629,7 @@ export const nextRevision = (
   switch (event.type) {
     case "answered": {
       const fits =
-        !behindNow &&
-        (event.revision === state.base || event.revision === state.base + 1);
+        !behindNow && event.revision === state.base + (event.written ? 1 : 0);
       if (fits) return startRevision(event.revision);
       return {
         phase: phase(true, event.unsaved),
