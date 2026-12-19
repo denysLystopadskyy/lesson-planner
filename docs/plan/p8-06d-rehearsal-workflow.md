@@ -36,20 +36,26 @@ snapshot of production.
 
 Looked at on 2026-12-19, before writing the helper.
 
-| Looked at                                                                                                                                                                                                                                    | What it does                                                                                                                                                                   | Used?                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`neondatabase/create-branch-action`](https://github.com/neondatabase/create-branch-action) 6.3.1 (commit `fb620d43d4c565abaf088b848a4e28e5c4ea4d9c`), its `action.yml` and `src/main.ts`                                                    | Makes a branch, returns `db_url`, `db_url_pooled`, `db_host`, `password`, `branch_id`. Supports `expires_at`.                                                                  | **No.** `src/main.ts` sets these outputs with `core.setOutput` and never calls `core.setSecret`. A later step can read an output only through `env:` or `with:`, and the runner prints both in the step's log header before the step can mask anything. GitHub's own pattern, ["Masking a generated output within a single job"](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands), says that the step that generates the value must mask it. If a branch of the same name exists, the action returns it and goes on (it logs "already exists, reusing"). |
-| [`neondatabase/delete-branch-action`](https://github.com/neondatabase/delete-branch-action) v3.2.1 (commit `4468d825d5a88ef4012f1705a82f02ec3072f776`), its `action.yaml`                                                                    | A composite action: `npm i -g neonctl@v2`, then `neonctl branches delete`.                                                                                                     | **No.** It installs `neonctl@v2` unpinned at run time with the key in its environment, so pinning the action's SHA pins nothing. Our delete is one API call.                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Reset branch and schema diff actions ([Neon's guide](https://neon.com/docs/guides/branching-github-actions))                                                                                                                                 | Not needed here.                                                                                                                                                               | No.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Neon API: [create a branch with `expires_at`](https://neon.com/docs/guides/branch-expiration) (up to 30 days; not on protected, default or parent branches; no plan limit named), operations, `GET /connection_uri`, `DELETE /branches/{id}` | What the helper calls.                                                                                                                                                         | **Yes**, through `fetch` (Node 24), no new dependency.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Neon API: [create snapshot](https://neon.com/docs/guides/backup-restore) `POST /projects/{id}/branches/{id}/snapshot?name=…`, list snapshots                                                                                                 | "The Snapshots feature is available to all users. Manual snapshot limits: 1 on the Free plan." Manual snapshots on root branches only; production is the root, default branch. | **Yes.** The API can take the snapshot on the Free plan. The Neon CLI (`neon snapshots create`) can too, but it would be one more tool installed at run time.                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| [GitHub environments](https://docs.github.com/actions/deployment/targeting-different-environments/using-environments-for-deployment) with required reviewers                                                                                 | "Environments, environment secrets, and deployment protection rules are available in public repositories for all current GitHub plans." The repository is public.              | **Yes:** the approval of a run is the owner's yes for its Neon writes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| [Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use)                                                                                                                                                     | A value generated from a secret is registered as a secret (masked).                                                                                                            | Followed: the helper masks every value it reads.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Looked at                                                                                                                                                                                                                                    | What it does                                                                                                                                                                            | Used?                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`neondatabase/create-branch-action`](https://github.com/neondatabase/create-branch-action) 6.3.1 (commit `fb620d43d4c565abaf088b848a4e28e5c4ea4d9c`), its `action.yml` and `src/main.ts`                                                    | Makes a branch, returns `db_url`, `db_url_pooled`, `db_host`, `password`, `branch_id`. Supports `expires_at`.                                                                           | **No.** `src/main.ts` sets these outputs with `core.setOutput` and never calls `core.setSecret`. A later step can read an output only through `env:` or `with:`, and the runner prints both in the step's log header before the step can mask anything. GitHub's own pattern, ["Masking a generated output within a single job"](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands), says that the step that generates the value must mask it. If a branch of the same name exists, the action returns it and goes on (it logs "already exists, reusing"). |
+| [`neondatabase/delete-branch-action`](https://github.com/neondatabase/delete-branch-action) v3.2.1 (commit `4468d825d5a88ef4012f1705a82f02ec3072f776`), its `action.yaml`                                                                    | A composite action: `npm i -g neonctl@v2`, then `neonctl branches delete`.                                                                                                              | **No.** It installs `neonctl@v2` unpinned at run time with the key in its environment, so pinning the action's SHA pins nothing. Our delete is one API call.                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Reset branch and schema diff actions ([Neon's guide](https://neon.com/docs/guides/branching-github-actions))                                                                                                                                 | Not needed here.                                                                                                                                                                        | No.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Neon API: [create a branch with `expires_at`](https://neon.com/docs/guides/branch-expiration) (up to 30 days; not on protected, default or parent branches; no plan limit named), operations, `GET /connection_uri`, `DELETE /branches/{id}` | What the helper calls.                                                                                                                                                                  | **Yes**, through `fetch` (Node 24), no new dependency.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Neon API: [create snapshot](https://neon.com/docs/guides/backup-restore) `POST /projects/{id}/branches/{id}/snapshot?name=…`, list snapshots                                                                                                 | "The Snapshots feature is available to all users. Manual snapshot limits: 1 on the Free plan." Manual snapshots on root branches only; production is the root, default branch.          | **Yes.** The API can take the snapshot on the Free plan. The Neon CLI (`neon snapshots create`) can too, but it would be one more tool installed at run time.                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| [GitHub environments](https://docs.github.com/actions/deployment/targeting-different-environments/using-environments-for-deployment) with required reviewers                                                                                 | "Environments, environment secrets, and deployment protection rules are available in public repositories for all current GitHub plans." The repository is public.                       | **Yes:** the approval of a run is the owner's yes for its Neon writes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| [Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use)                                                                                                                                                     | A value generated from a secret is registered as a secret (masked).                                                                                                                     | Followed: the helper masks every value it reads.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Fix round 1: Neon, [Protected branches](https://neon.com/docs/guides/protected-branches)                                                                                                                                                     | "By default, Postgres roles on the child branch will have the same passwords as on the parent branch", unless the parent is protected (a paid feature).                                 | Confirms HIGH 2.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Fix round 1: Neon API, [Reset role password](https://neon.com/docs/reference/api/branches/reset-project-branch-role-password), and [Manage roles](https://neon.com/docs/manage/roles)                                                        | `POST …/branches/{id}/roles/{role}/reset_password` returns the new password and operations; "The old password remains valid until last operation finishes"; "Resets are branch-scoped". | **Yes**, after the delete's guard, waited for.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Fix round 1: GitHub's `container:` jobs (the log of CI run `50540424721`)                                                                                                                                                                    | Mount `/var/run/docker.sock`, `_temp` (the command files) and the tool cache into the container.                                                                                        | **No**: the helper issues `docker run` itself.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Fix round 1: images `node:24-bookworm-slim` and `postgres:18` (Docker official images)                                                                                                                                                       | Read by digest with `docker buildx imagetools inspect`.                                                                                                                                 | **Yes**, pinned by index digest.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Fix round 1: a YAML parser for the workflow tests                                                                                                                                                                                            | Prettier's YAML plugin (`prettier/plugins/yaml`) exposes its parser; Prettier is already a dependency. A new package would change `package.json`, outside this batch's scope.           | **Yes**, for C16.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 **Chosen:** one helper, `scripts/rehearsal-workflow.mjs`, does every Neon call
 in one process and masks each value before anything could print it. The
 workflow pins `actions/checkout` v7.0.1 and `actions/setup-node` v7.2.0 to
-commit SHAs. No new dependency.
+commit SHAs. No new dependency. Fix round 1 adds the two pinned images and
+the password reset; its design is in the next section.
 
 ## Fix round 1 — the design (written before its Red commit)
 
@@ -162,15 +168,16 @@ planning session notes it there.
 
 ## Product risks
 
-| Risk                                                                                           | Likelihood | Impact | Risk level | Effect on testing                                                                         |
-| ---------------------------------------------------------------------------------------------- | ---------- | ------ | ---------- | ----------------------------------------------------------------------------------------- |
-| A secret or her data reaches the public log (connection string, endpoint id, user id, a group) | Medium     | High   | **High**   | C4 and C8; fault seeding F3, F4, F12                                                      |
-| The rehearsal runs against production, so her account moves before the switch                  | Low        | High   | **High**   | C1, C3 (endpoint ids from the API, refusal when equal); the script's own guard still runs |
-| A branch with a copy of her data is left behind                                                | Medium     | Medium | **High**   | C2 (deleted in every path), the clean-up step, a two-hour expiry; fault seeding F1        |
-| The helper deletes the wrong branch (production or a preview)                                  | Low        | High   | **High**   | C6; fault seeding F5                                                                      |
-| The snapshot is taken when not asked, or replaces the only one                                 | Low        | Medium | Medium     | C7; fault seeding F6                                                                      |
-| The run passes although an account differs or the runbooks leave a wrong state                 | Low        | High   | **High**   | C4 (decision table), C5; fault seeding F7, F10, F11                                       |
-| The code of the chosen branch reads the key                                                    | Low        | High   | Medium     | C3 (the child gets PATH and HOME only); the rest is a rule, see "Limits"                  |
+| Risk                                                                                           | Likelihood                      | Impact | Risk level | Effect on testing                                                                                                                           |
+| ---------------------------------------------------------------------------------------------- | ------------------------------- | ------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| A secret or her data reaches the public log (connection string, endpoint id, user id, a group) | Medium                          | High   | **High**   | C4 and C8; fault seeding F3, F4, F12                                                                                                        |
+| The rehearsal runs against production, so her account moves before the switch                  | Low                             | High   | **High**   | C1, C3 (endpoint ids from the API, refusal when equal); the script's own guard still runs                                                   |
+| A branch with a copy of her data is left behind                                                | Medium                          | Medium | **High**   | C2 (deleted in every path), the clean-up step, a two-hour expiry; fault seeding F1                                                          |
+| The helper deletes the wrong branch (production or a preview)                                  | Low                             | High   | **High**   | C6; fault seeding F5                                                                                                                        |
+| The snapshot is taken when not asked, or replaces the only one                                 | Low                             | Medium | Medium     | C7; fault seeding F6                                                                                                                        |
+| The run passes although an account differs or the runbooks leave a wrong state                 | Low                             | High   | **High**   | C4 (decision table), C5; fault seeding F7, F10, F11                                                                                         |
+| The code of the chosen branch or of its packages reads the key (fix round 1, HIGH 1)           | Medium                          | High   | **High**   | C14, C16 (containers only, every run step is the helper); fault seeding S3, F17 to F19; the remaining boundary is a container, see "Limits" |
+| The branch's connection string opens production (fix round 1, HIGH 2)                          | High (Free plan: same password) | High   | **High**   | C10; fault seeding F14 to F16, F26                                                                                                          |
 
 ## Entry criteria
 
@@ -182,102 +189,123 @@ planning session notes it there.
 
 ## Test conditions
 
-| ID  | Test condition                                                                                                  | Test level | Test type             | Technique                                                        | Coverage items                                                                                                                                                                                 | File                                  |
-| --- | --------------------------------------------------------------------------------------------------------------- | ---------- | --------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| C1  | Production is the default branch and its read-write endpoint, read from the API                                 | Component  | Functional, black-box | Equivalence partitioning                                         | 3 partitions: one default branch with a read-write endpoint; no default branch; an endpoint id of the wrong shape                                                                              | `scripts/rehearsal-workflow.test.mjs` |
-| C2  | The branch of the run is deleted in every path                                                                  | Component  | Functional, black-box | State transition testing                                         | 7 paths: pass; NOT EQUAL; process cannot start; operation fails; connection string unreadable; id exported before the wait; production unreadable (no branch made)                             | same                                  |
-| C3  | The rehearsal process gets PATH, HOME and the three REHEARSAL_ values only, with both endpoint ids from the API | Component  | Functional, black-box | Equivalence partitioning                                         | 5 items: `childEnv`; the env passed by `rehearse`; equal endpoints refused; valid run ids (2 values); invalid run ids (4 values)                                                               | same                                  |
-| C4  | The rehearsal's output is read by an allowlist                                                                  | Component  | Functional, black-box | Decision table testing                                           | 10 items: rules R1 to R8, and the two stderr partitions (a safe line, any other line)                                                                                                          | same                                  |
-| C5  | The two return runbooks on one moved account, with `moved_at` and `locked` read back                            | Component  | Functional, black-box | State transition testing                                         | 4 items: return then reopen; not locked after return; return refused; no moved account                                                                                                         | same                                  |
-| C6  | The delete touches only this run's branch                                                                       | Component  | Functional, black-box | Equivalence partitioning                                         | 5 partitions: a rehearsal branch; a branch already gone; the default branch; a preview branch; a default branch named `rehearsal/…`                                                            | same                                  |
-| C7  | The snapshot is taken only when asked, and never when one exists                                                | Component  | Functional, black-box | Decision table testing                                           | 3 rules: not asked (4 values); asked and none exists; asked and one exists                                                                                                                     | same                                  |
-| C8  | No printed line or summary holds a secret value                                                                 | Component  | Functional, black-box | Error guessing                                                   | 7 items: 4 runs (pass, failing rehearsal, failing return, API error), each checked for 11 values; the masks before the rehearsal; the user id masked; an API error prints step and status only | same                                  |
-| C9  | The workflow file: trigger, permissions, pinned actions, environment, order of steps, branch-name check         | Component  | Static testing        | Review, and the checks under "How the workflow file was checked" | 6 properties                                                                                                                                                                                   | `.github/workflows/rehearse-move.yml` |
+C1 to C8 are from the first round, C10 to C16 from fix round 1. C9 (the
+workflow file by review) is replaced by C16 (the workflow file, parsed).
+
+| ID  | Test condition                                                                                                                                | Test level | Test type             | Technique                              | Coverage items                                                                                                                                                                                                                                                             | File                                      |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| C1  | Production is the default branch and its read-write endpoint, read from the API                                                               | Component  | Functional, black-box | Equivalence partitioning               | 3 partitions: one default branch with a read-write endpoint; no default branch; an endpoint id of the wrong shape                                                                                                                                                          | `scripts/rehearsal-workflow.test.mjs`     |
+| C2  | The branch of the run is deleted in every path                                                                                                | Component  | Functional, black-box | State transition testing               | 7 paths: pass; NOT EQUAL; process cannot start; operation fails; connection string unreadable; a signal during the rehearsal; production unreadable (no branch made)                                                                                                       | same                                      |
+| C3  | The rehearsal process gets PATH, HOME and the three REHEARSAL_ values only, with both endpoint ids from the API and the branch's own password | Component  | Functional, black-box | Equivalence partitioning               | 6 items: `childEnv`; the env passed by `rehearse`; never production's password; equal endpoints refused; valid run ids (2 values); invalid run ids (4 values)                                                                                                              | same                                      |
+| C4  | The rehearsal's output is read by fixed lists of its own lines                                                                                | Component  | Functional, black-box | Decision table testing                 | 18 items: rules R1 to R10; stderr: three made-up lines withheld, four of the script's own lines printed (both versions), and the mixed case                                                                                                                                | same                                      |
+| C5  | The two return runbooks on one moved account, with `moved_at` and `locked` read back                                                          | Component  | Functional, black-box | State transition testing               | 4 items: return then reopen; not locked after return; return refused; no moved account                                                                                                                                                                                     | same                                      |
+| C6  | The delete touches only this run's branch, and tries once more after a 423                                                                    | Component  | Functional, black-box | Equivalence partitioning               | 11 partitions: a rehearsal branch; one already gone; the default branch; a preview; a default branch named `rehearsal/…`; four names that only look like `rehearsal/run-<id>-<attempt>`; one 423; two 423s                                                                 | same                                      |
+| C7  | The snapshot is taken only when asked, and never when one exists                                                                              | Component  | Functional, black-box | Decision table testing                 | 3 rules: not asked (4 values); asked and none exists; asked and one exists                                                                                                                                                                                                 | same                                      |
+| C8  | No printed line or summary holds a secret value                                                                                               | Component  | Functional, black-box | Error guessing                         | 7 items: 4 runs (pass, failing rehearsal, failing return, API error), each checked for 13 values; the masks before the rehearsal; the user id masked; an API error prints step and status only                                                                             | same                                      |
+| C10 | The branch's role gets its own password before its connection string is read (HIGH 2)                                                         | Component  | Functional, black-box | State transition testing               | 5 items: reset on the new branch, waited for, then read; password masked before the string; a string with another password refused; a branch not named `rehearsal/run-…` gets no reset; the reset fails                                                                    | same                                      |
+| C11 | The clean-up step finds the branch by its name (M3)                                                                                           | Component  | Functional, black-box | Equivalence partitioning               | 2 partitions: this run's branch is there (beside another attempt's); none is left                                                                                                                                                                                          | same                                      |
+| C12 | Every user id of the branch is masked before the rehearsal starts (L2)                                                                        | Component  | Functional, black-box | Error guessing                         | 1 item: both ids masked before the rehearsal                                                                                                                                                                                                                               | same                                      |
+| C13 | The branch and the commit, as whole strings (M1, L4)                                                                                          | Component  | Functional, black-box | Equivalence partitioning               | 21 items: 2 valid inputs; 15 invalid (with new lines, a short, upper-case or missing commit); `checkCommit` same and moved; the chosen line in the summary; refused inputs before any Neon call                                                                            | same                                      |
+| C14 | The chosen code runs only in containers the helper starts (HIGH 1, L1)                                                                        | Component  | Functional, black-box | Equivalence partitioning               | 13 items: `containerArgs` properties; 4 refusals (relative mount, root user, a name with a space, a value in a name); pinned images; install, rehearsal, psql and runbook commands; an unknown runbook; no key or GitHub file in any Docker call; named containers removed | same                                      |
+| C15 | A child that does not read its input (L3)                                                                                                     | Component  | Functional, black-box | Error guessing                         | 1 item: 2 MB of input to a child that exits at once                                                                                                                                                                                                                        | same                                      |
+| C16 | The workflow file, parsed as YAML: trigger, permissions, pins, steps, `if:` lines, where the secrets go                                       | Component  | Static testing        | Review of the parsed values (W1 to W9) | 9 properties                                                                                                                                                                                                                                                               | `scripts/rehearse-move-workflow.test.mjs` |
 
 ## Tasks
 
 - [x] Research: the Neon actions, the snapshot API on the Free plan, GitHub environments.
-- [x] Red: the tests C1 to C8 with a stub helper.
-- [x] Green: the helper.
-- [x] The workflow file.
+- [x] Red: the tests C1 to C8 with a stub helper. Green: the helper. The workflow file.
 - [x] Fault seeding; one test added for F5.
 - [x] Records: this page, the issue, `deployment.md`, `security-auth.md`. Not the plan hub (see "Results").
 - [x] A local check of the helper on Postgres 18, with the real script, runbooks and psql.
+- [x] Fix round 1: the design on this page first (`e00fa2a`), Red, Green, fault seeding, two tests tightened, a local check with the helper's real Docker commands and #159's script, the records.
 
 ## TDD log
 
-| Step     | Commit    | Command                                              | Result                               |
-| -------- | --------- | ---------------------------------------------------- | ------------------------------------ |
-| Red      | `cfb8178` | `npx vitest run scripts/rehearsal-workflow.test.mjs` | fails with: `Error: not implemented` |
-| Green    | `9aac905` | `npx vitest run scripts/rehearsal-workflow.test.mjs` | passes: 51 tests                     |
-| Refactor | `c8216f9` | `npx vitest run scripts/rehearsal-workflow.test.mjs` | passes: 52 tests                     |
+| Step     | Commit    | Command                                                                                      | Result                                                                                    |
+| -------- | --------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Red      | `cfb8178` | `npx vitest run scripts/rehearsal-workflow.test.mjs`                                         | fails with: `Error: not implemented`                                                      |
+| Green    | `9aac905` | `npx vitest run scripts/rehearsal-workflow.test.mjs`                                         | passes: 51 tests                                                                          |
+| Refactor | `c8216f9` | `npx vitest run scripts/rehearsal-workflow.test.mjs`                                         | passes: 52 tests                                                                          |
+| Red      | `592be8e` | `npx vitest run scripts/rehearsal-workflow.test.mjs`                                         | fails with: `Error: not implemented`                                                      |
+| Red      | `592be8e` | `npx vitest run scripts/rehearse-move-workflow.test.mjs`                                     | fails with: `expected [ 'ref', 'snapshot' ] to deeply equal [ 'ref', 'sha', 'snapshot' ]` |
+| Green    | `96007c0` | `npx vitest run scripts/rehearsal-workflow.test.mjs scripts/rehearse-move-workflow.test.mjs` | passes: 119 tests                                                                         |
 
-The refactor exports `runProcess` and `psqlArgs` for the local check below.
-One later change has no test: the wording of the message that `main()` prints
-when the key or the project id is missing.
+The first refactor exports `runProcess` and `psqlArgs` for the local check.
 
-The C6 test for a default branch named `rehearsal/…` is a characterization
-test (testing.md §1.5): it is in the `Test:` commit `d615353`, and its seeded
-fault is F5 below.
+**Two test assertions of Red `592be8e` were wrong and are corrected in Green
+`96007c0`:** the made-up commit id began with the 16 digits of the made-up
+hash, so a line that names the commit looked like a hash; and the psql test
+took psql's own `-v` flags for a mount. Neither changed what a test asks of
+the code.
 
-**The workflow file is configuration** (testing.md §1.5, "configuration only").
-No test can run it: it needs the owner's secret, and `workflow_dispatch` runs a
-workflow only from a file on the default branch. It was checked as below
-instead, and one real run is a release-day step, not an exit criterion of this
-batch.
+**Characterization tests** (testing.md §1.5, `Test:` commits, each with its
+seeded fault below): `d615353` (C6, a default branch named `rehearsal/…`, F5)
+and `70597eb` (C10, F16 and F26).
+
+**The workflow file is configuration** (testing.md §1.5, "configuration
+only"): no test can run it before the merge. Since fix round 1, C16 parses it
+and checks its values (W1 to W9); the rest is under "How the workflow file was
+checked". One real run is a release-day step, not an exit criterion.
 
 ### How the workflow file was checked
 
-- **It parses**, read with Ruby's YAML parser on 2026-12-19: the trigger is
-  `workflow_dispatch` only, `permissions` is `contents: read`, and the steps
-  are in the order below. `prettier --check` passes.
-- **Every `uses:` is a 40-character commit SHA**, read from the release tags
-  on 2026-12-19: `actions/checkout` v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1`,
-  `actions/setup-node` v7.2.0 `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`.
-- **The branch-name check**, run in bash with the step's own two `grep`
-  lines: `main` and `claude/p8-06b-the-switch-3daf34` pass; `refs/pull/1/head`,
-  `a..b`, `x/`, `-x`, `a b`, `a$(id)`, an empty name and `a.lock` are refused.
-- **The real rehearsal script through the helper's pieces:** `childEnv` and
-  `readRehearsal` with `scripts/rehearse-move.mts` of `main`, spawned with
-  only PATH, HOME and the three values. With the same endpoint named twice,
-  the log gets "Refused: the branch named is production's endpoint. …"; with
-  a connection string for another endpoint, "Refused: the connection string is
-  not for the branch named in REHEARSAL_BRANCH_ENDPOINT." Nothing else.
-- **The helper against a real Postgres 18** (2026-12-19, a local Docker
-  container of the cached image `postgres:18`, two made-up accounts, stopped
-  afterwards). `rehearse` ran with a fake Neon API, the real
-  `scripts/rehearse-move.mts` of `main` spawned by the helper's own
-  `runProcess` (the guard got `localhost` as the branch, the one change from a
-  real run), and the real runbooks through real psql with the helper's own
-  `psqlArgs`. The script's real output had exactly the shape of the test
-  fixture. The helper printed "Rehearsal: 2 of 2 accounts equal.",
-  "return-to-documents.sql on one moved account: moved_at is empty: yes;
-  locked: yes.", "reopen-after-return.sql on that account: moved_at is empty:
-  yes; locked: no." and "The Neon branch of this run was deleted.", and
-  returned 0. `return-to-documents.sql` run on an account that had not moved
-  gave psql exit 3 and the stderr `ERROR:  P0001` only, which the helper's
-  pattern reads.
-- **Never run:** the helper's `main()` with the real Neon API (it needs the
-  key), and the workflow on GitHub (it needs the file on `main`). GitHub does
-  not run or report a `workflow_dispatch`-only file on another branch, so the
-  push of this branch shows nothing about it.
-- **Not done:** actionlint and zizmor were not run. Neither is installed here,
-  and installing a tool was not part of this task.
+- **C16 parses it** with the YAML parser of Prettier's YAML plugin (Prettier
+  is already a dependency, so no package was added) and checks the parsed
+  values: the trigger, the inputs, the permissions, the environment, no
+  `container:` or `services:`, every `uses:` pinned to a 40-digit SHA, no
+  checkout that keeps a token, every `run:` calling the helper, the secrets
+  only in the rehearse, clean-up and snapshot steps, the order of the steps,
+  `always()` on the clean-up, `success() && inputs.snapshot == 'yes'` on the
+  snapshot, and the rehearse step's own time-out. Faults S4 and S5 below fail it.
+- **The pins**, read from the release tags on 2026-12-19: `actions/checkout`
+  v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1`, `actions/setup-node`
+  v7.2.0 `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`; the images by their
+  index digests, read with `docker buildx imagetools inspect` on 2026-12-19:
+  `node:24-bookworm-slim` `sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202`,
+  `postgres:18` `sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579`.
+- **GitHub's own containers mount the runner's files:** in the log of CI run
+  `50540424721` (job `checks`, which uses `container:`), the `docker create`
+  line mounts `/var/run/docker.sock`, `/home/runner/work/_temp` and
+  `/opt/hostedtoolcache`. So the workflow never runs chosen code that way.
+- **The helper's real Docker commands on a local Postgres 18** (fix round 1,
+  2026-12-19). A container of the pinned `postgres:18` digest (cached on this
+  machine, so nothing was downloaded) held two made-up accounts. `rehearse` ran
+  with a fake Neon API and the real `systemDeps`: psql ran in the pinned
+  postgres image with the password in `PGPASSWORD` by name, a non-root user,
+  `--cap-drop ALL` and `no-new-privileges`; the runbook files were read with
+  `cat` in a container that mounted the checkout read-only. The checkout was
+  #159's tree (`2f6814c`), and **#159's** `scripts/rehearse-move.mts` ran with
+  `--on-a-local-container` on the host, the one part not in a container here.
+  The helper printed "Chosen: claude/p8-06b-the-switch-3daf34 at 2f6814c…",
+  "Rehearsal: 2 of 2 accounts equal.", both runbook lines (locked: yes, then
+  no) and "The Neon branch of this run was deleted."; exit 0. Its real output
+  passed the fixed lists. A refused return through the psql container gave
+  exit 3 and stderr `ERROR:  P0001` only. No container was left afterwards.
+- **The first round's local check** (`main`'s script, psql on the host) gave
+  the same lines.
+- **Not run:** the node image (`npm ci` and the rehearsal in a container): it
+  is not on this machine, and pulling it is a download nobody approved here.
+  The helper's `main()` with the real Neon API (it needs the key), and the
+  workflow on GitHub (it needs the file on `main`). actionlint and zizmor were
+  not run.
 
 ## Acceptance criteria
 
 - [ ] **Given** the owner's setup is done and this batch is merged, **when** the
-      owner runs "Rehearse the move" with the ref `main` or the branch of #159
-      and approves it, **then** the log ends with "Rehearsal: N of N accounts
-      equal.", both runbook lines, and "The Neon branch of this run was
+      owner runs "Rehearse the move" with the branch of #159 (or `main`) and its
+      commit and approves it, **then** the log ends with "Rehearsal: N of N
+      accounts equal.", both runbook lines, and "The Neon branch of this run was
       deleted.", and the job is green.
 - [ ] **Given** an account differs, **when** the run ends, **then** the job is
       red, the log names the failed check without a hash, and the branch is
       deleted.
+- [ ] **Given** the branch moved after the run was asked for, **then** the run
+      stops before anything of the branch runs.
 - [ ] **Given** the owner chose `snapshot: yes` and the run passed, **then**
       production has one snapshot named `before-the-switch-<date>`.
 - [ ] **Given** any run, **then** its public log holds no connection string, no
-      endpoint, branch or user id and no planner data.
+      endpoint, branch or user id and no planner data, and the live app still
+      answers `/api/health` with `db: ok`.
 
 These are checked by the first real run (release-day step), not by this batch.
 
@@ -285,26 +313,31 @@ These are checked by the first real run (release-day step), not by this batch.
 
 - [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 in CI.
-- [x] Coverage: 44 of 44 coverage items of C1 to C8 have a test (C9 by review).
+- [x] Coverage: 102 of 102 coverage items of C1 to C8 and C10 to C15 have a
+      test; C16's 9 properties are checked on the parsed file.
 - [x] The TDD log is complete.
-- [x] Every new anomaly has a DEF row or an explanation on this page: none.
-- [x] Counts, local: `test:unit` 1717 passed and 12 skipped; `test:e2e` in CI only.
+- [x] Every new anomaly has a DEF row or an explanation on this page: HIGH 2 is
+      explained here and belongs to DEF-035 for the preview branches.
+- [x] Counts, local: see "Results".
 
 ## What the log shows
 
-| Step                            | The log shows                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The ref is a branch name        | Nothing, or "Give a branch name, such as main."                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Check out, set up Node, install | The usual lines of these actions and of `npm ci`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Rehearse the move               | "A Neon branch of production was made for this run. …", then "Rehearsal: N of N accounts equal." On a failure: each failed check as "Account k: <check>: NOT EQUAL", the result line, the exit code, the count of withheld lines, the script's own refusal lines. Then the two runbook lines ("moved_at is empty: yes; locked: yes/no") and "The Neon branch of this run was deleted." A Neon API error is "Stopped: <step>: the Neon API answered <status>." A psql error is "<file> failed (psql exit N, SQLSTATE XXXXX)." |
-| Delete the Neon branch          | "The Neon branch of this run was already deleted." (or "deleted", if the step above could not)                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| One snapshot                    | "A snapshot of production was taken: before-the-switch-<date>." or why none was taken                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| The job summary                 | The lines of the rehearse step, as a list.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Step                                      | The log shows                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The branch and the commit are well formed | "Chosen: <branch> at <commit>." or what is wrong with them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| The branch is at the commit named         | "The branch is at the commit named: <commit>." or that it moved.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Install, in a container                   | "npm ci in a container exited with code N." On a failure, its last 20 lines: that container had no key and no value of the run.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Rehearse the move                         | "Chosen: <branch> at <commit>.", "A Neon branch of production was made for this run, with a password of its own. …", then "Rehearsal: N of N accounts equal." On a failure: each failed check as "Account k: <check>: NOT EQUAL", the result line, the exit code, the count of withheld lines, and only the script's own refusal lines. Then the two runbook lines ("moved_at is empty: yes; locked: yes/no") and "The Neon branch of this run was deleted." A Neon API error is "Stopped: <step>: the Neon API answered <status>." A psql error is "<file> failed (psql exit N, SQLSTATE XXXXX)." A signal: "Stopped by a signal: deleting the branch of this run." |
+| Delete the Neon branch                    | "No Neon branch of this run is left." (or "deleted", if the step above could not)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| One snapshot                              | "A snapshot of production was taken: before-the-switch-<date>." or why none was taken                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| The job summary                           | The lines of the rehearse step, as a list, with the branch and the commit.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
-**Never in the log:** the connection string, the password, the host, an
+**Never in the log:** the connection string, a password, the host, an
 endpoint id, a branch id, a user id, a hash of her messages, a group, a price.
 The helper registers each of these values with `::add-mask::` before anything
-could print it, and prints none of them itself.
+could print it (every user id of the branch before the rehearsal starts), and
+prints none of them itself. The branch name and the commit are printed: they
+are not secret.
 
 **The project id is a secret too.** The runner prints a step's `env:` values
 in its log header and masks only secrets, so `NEON_PROJECT_ID` is a secret of
@@ -312,16 +345,23 @@ the environment, not a variable. The brief asked for a variable and for the
 value never to be echoed; both cannot hold, so the second won. The number of
 accounts (2 on 2026-12-19) is in the log: it is already in `CLAUDE.md`.
 
+**What stays a rule, not a check:** the fixed lists decide what words reach
+the log, but the chosen code holds a copy of her data and has network access,
+so it could send that copy elsewhere. Only "run `main` or a reviewed branch of
+this repository" protects the copy.
+
 ## The owner's setup before the first run
 
 Two steps, in GitHub's web interface, repository **Settings → Environments**:
 
 1. **New environment** `neon-rehearsal`. Tick **Required reviewers** and add
    yourself. Leave **Prevent self-review** unticked, or you cannot approve your
-   own run. Under **Deployment branches and tags**, choose **Selected branches
-   and tags** and add `main`. Make it before the first run: a workflow that
-   names an environment that does not exist makes it with no rules, and the
-   run would not wait for anyone.
+   own run. **Untick "Allow administrators to bypass configured protection
+   rules"**: you are an administrator, and it is on by default. Under
+   **Deployment branches and tags**, choose **Selected branches and tags** and
+   add `main`. Make it before the first run: a workflow that names an
+   environment that does not exist makes it with no rules, and the run would
+   not wait for anyone.
 2. In that environment, **Add environment secret** twice:
    - `NEON_API_KEY`: a new Neon API key, the narrowest the Neon console offers.
      A project-scoped key of the organization has Editor access to this
@@ -345,18 +385,22 @@ session or the owner may take this wording into it.
 
 > 4. **The rehearsal, by the workflow "Rehearse the move"** (batch 8.6d; owner's
 >    approval of the run). Actions → Rehearse the move → Run workflow, from
->    `main`, with **ref** = the branch of this pull request and **snapshot** =
->    `no`. Approve the run when GitHub asks. The run makes a Neon branch of
->    production, runs `scripts/rehearse-move.mts --on-a-branch` on it (the
->    endpoint ids of production and of the branch read from the Neon API),
->    then runs `return-to-documents.sql` and `reopen-after-return.sql` through
->    psql on one account the rehearsal moved and reads back `moved_at` and
->    `locked` after each, and deletes the branch, also when a step failed.
+>    `main`, with **ref** = the branch of this pull request, **sha** = its head
+>    commit (all 40 digits, from the pull request page) and **snapshot** = `no`.
+>    Approve the run when GitHub asks. The run checks that the branch is at that
+>    commit, makes a Neon branch of production with a password of its own, runs
+>    `scripts/rehearse-move.mts --on-a-branch` on it in a container (the
+>    endpoint ids of production and of the branch read from the Neon API), then
+>    runs `return-to-documents.sql` and `reopen-after-return.sql` through psql
+>    on one account the rehearsal moved and reads back `moved_at` and `locked`
+>    after each, and deletes the branch, also when a step failed.
 >    **It passes only when** the log says "Rehearsal: N of N accounts equal."
 >    (N = the accounts of step 6), the first runbook line says "moved_at is
 >    empty: yes; locked: yes", the second "moved_at is empty: yes; locked:
 >    no", and "The Neon branch of this run was deleted." Afterwards the Neon
->    branch list holds no `rehearsal/…` branch.
+>    branch list holds no `rehearsal/…` branch, and the live app's
+>    `/api/health` still says `db: ok` (the password reset touched the branch
+>    only).
 >    **The owner decides** whether this replaces the run of the two files in
 >    the Neon SQL editor. The workflow runs them whole, as text, through psql;
 >    it does not show that they run in the editor that step 11 would use. If
@@ -370,46 +414,64 @@ session or the owner may take this wording into it.
 
 Running step 4 with `snapshot: yes` makes one approval cover both steps. A
 second run makes a second rehearsal branch: Neon's Free plan allows 10
-branches per project, and the project had 6 on 2026-12-19.
+branches per project, and the project had 7 after this pull request's push.
 
 ## Limits
 
-- **The first real run comes after the merge.** GitHub runs a
-  `workflow_dispatch` workflow only from a file on the default branch, and the
-  environment allows `main` only.
-- **The code of the chosen branch runs in the job that holds the key.** The
-  helper gives the rehearsal process PATH, HOME and the three REHEARSAL_ values
-  only, so the key is not in its environment, and nothing the helper prints
-  holds it. But code in the same job, as the same user, could still read the
-  helper's environment from `/proc`. So run only a branch of this repository
-  whose code the owner trusts: `main` or the branch of a pull request that was
-  reviewed. The branch-name check refuses `refs/pull/…`.
+- **The first real run comes after the merge.** GitHub lets a hand-started
+  workflow run only when the file **exists** on the default branch. A run can
+  then be started on any branch and uses that branch's copy of the file, so
+  the environment's "Selected branches: main" rule (with the administrators'
+  bypass unticked) is what keeps an edited copy away from the key.
+- **The key and the chosen code share a machine** (HIGH 1, design (b)). They
+  are in separate containers with a shared kernel; a kernel or Docker escape,
+  or a defect in the pinned images, would cross that boundary. Design (a)
+  (three jobs on three machines) is the way to a machine boundary, at the cost
+  of one more secret and a second approval.
+- **The chosen code can always leak the copy of her data** it is given, through
+  the network. Run only `main` or a reviewed branch of this repository.
 - **The approval does not tell the owner from a session.** Sessions use the
   owner's GitHub login, and GitHub's API can approve a pending run. The rule
-  (in `security-auth.md`) is that a session never starts or approves this
-  workflow.
-- **A busy project.** The delete is one call with no retry. If Neon answers
-  `423` (another operation runs), the main step is red; the clean-up step
-  tries once more, and the two-hour expiry is the last line.
-- **The value that crosses steps.** `REHEARSAL_BRANCH_ID` goes through
-  `$GITHUB_ENV` after the helper masked it. GitHub's documentation says a
-  masked value cannot be set as an output; it does not say the same of
-  `$GITHUB_ENV`. If the clean-up step finds the variable empty, it does
-  nothing, the main step has deleted the branch already, and the two-hour
-  expiry is the last line. The first real run shows which it is.
+  (in `security-auth.md`) is that a session never starts, approves or re-runs
+  this workflow.
+- **A branch can outlive its run by up to two hours:** a kill with no signal
+  (`SIGKILL`), a second `423` in both the helper and the clean-up step, or a
+  failure between the branch's creation and its id. The expiry deletes it.
+
+## Not verified by anyone
+
+- The shapes of Neon's answers beyond its documentation: whether the delete
+  and the snapshot answer with a JSON body, whether the branch list is paginated
+  (the Free plan allows 10 branches), and whether the snapshot list holds only
+  manual snapshots.
+- That `reset_password` on the branch leaves production's password alone. Neon
+  documents it ("Resets are branch-scoped"); the release-day check of
+  `/api/health` after the first run shows it.
+- Whether GitHub's approval dialog shows the run's inputs (the branch and the
+  commit).
+- That the node image runs `npm ci` and the rehearsal on the runner: it was not
+  pulled here.
+- What GitHub does with a step that is killed with no signal: the clean-up
+  step finds the branch by name, so it no longer depends on files a killed
+  step wrote.
 
 ## Confirmation and regression testing
 
-- Impact analysis: the batch adds two files under `scripts/`, one workflow and
-  records. Nothing in `app/`, `api/`, `server/`, `shared/` or `db/` changed, so
-  the deployed app cannot change. `scripts/rehearse-move.mts` and the runbooks
-  are read, not changed.
+- Impact analysis: the batch adds two files under `scripts/`, a test file,
+  one workflow and records. Nothing in `app/`, `api/`, `server/`, `shared/` or
+  `db/` changed, so the deployed app cannot change. `scripts/rehearse-move.mts`
+  and the runbooks are read, not changed.
+- Confirmation testing of fix round 1: the review's five surviving faults
+  (S1 to S5 below) now fail tests.
 - Regression testing: the full `test:unit` and `test:e2e` suites in CI.
 
 ## Fault seeding
 
-Each fault was put into `scripts/rehearsal-workflow.mjs` on its own, the file
-ran, and then the fault was removed.
+Each fault was put into `scripts/rehearsal-workflow.mjs` (or, for S4 and S5,
+the workflow file) on its own, both test files ran, and then the fault was
+removed.
+
+**First round** (51 or 52 tests):
 
 | Defect put in on purpose                                | Result                                                                                                               |
 | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -426,23 +488,36 @@ ran, and then the fault was removed.
 | F12 the `Endpoint:` line passes through                 | 7 fail (C2, C4, C5, C8)                                                                                              |
 | F13 the status of an API error lost                     | 1 fails (C6)                                                                                                         |
 
+**Fix round 1** (119 tests). S1 to S5 are the faults the review found that
+all 52 tests let pass.
+
+| Defect put in on purpose                                           | Result                                                                                                      |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| S1 the "Refused:" line allowed whatever follows it                 | 1 fails (C4)                                                                                                |
+| S2 the delete accepts any name that holds "rehearsal"              | 4 fail (C6)                                                                                                 |
+| S3 Docker gets the helper's whole environment (the key)            | 5 fail (C14)                                                                                                |
+| S4 `always()` removed from the clean-up step                       | 1 fails (C16)                                                                                               |
+| S5 the snapshot's `success()` changed to `always()`                | 1 fails (C16)                                                                                               |
+| F8 a Neon API error prints the path                                | 4 fail (C6, C8)                                                                                             |
+| F14 no password reset                                              | 14 fail (C2, C3, C5, C8, C10, C12)                                                                          |
+| F15 no guard before the reset                                      | 1 fails (C10)                                                                                               |
+| F16 the connection string's password not compared with the reset's | **passed**: the fake database refused the string first. Test tightened (`70597eb`); with F16, 1 fails (C10) |
+| F17 the password on psql's command line                            | 1 fails (C14)                                                                                               |
+| F18 capabilities kept                                              | 1 fails (C14)                                                                                               |
+| F19 root allowed as the container's user                           | 1 fails (C14)                                                                                               |
+| F20 no signal handler registered                                   | 1 fails (C2)                                                                                                |
+| F21 the clean-up takes any rehearsal branch                        | 1 fails (C11)                                                                                               |
+| F22 the inputs checked line by line                                | 2 fail (C13)                                                                                                |
+| F23 the user ids not masked                                        | 2 fail (C8, C12)                                                                                            |
+| F24 no handler for the child's input                               | no assertion fails, but the run fails: an unhandled `EPIPE`, exit code 1                                    |
+| F25 no second try after a 423                                      | 1 fails (C6)                                                                                                |
+| F26 the new password not masked when the reset returns it          | **passed**: the string's mask covered it later. Test tightened (`70597eb`); with F26, 1 fails (C10)         |
+
 ## Results
 
-Local, 2026-12-19, at the head of the branch:
-
-- `npx vitest run scripts/rehearsal-workflow.test.mjs`: 52 passed.
-- `npm run test:unit`: 54 files, 1717 passed and 12 skipped.
-- `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api` and
-  `check:pii` exit 0.
-- `BASE_SHA=c2eb144 node scripts/check-tdd-evidence.mjs`: the Red row fails at
-  `cfb8178` with the stated message and passes at the head; exit 0.
-- `test:e2e` was not run locally: no file it covers changed. CI runs it on the
-  pull request.
-- The local check on Postgres 18 is under "How the workflow file was checked".
-
-**Not in the plan hub's table.** Pull request #159 rewrites the rows around
-8.6a and 8.6b, so a row here would conflict with it. The row is added when the
-planning session next updates the hub.
+Local, 2026-12-19, at the head of the branch: see the report of fix round 1
+below. First round: `npm run test:unit` 1717 passed and 12 skipped, CI green
+at `9fd808d` (run `50540424721`).
 
 ## Merge order and dependencies
 

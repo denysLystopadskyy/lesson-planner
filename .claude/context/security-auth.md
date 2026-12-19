@@ -458,35 +458,60 @@ in [deployment.md](deployment.md).
 - **What the key can do — said plainly.** Take the narrowest key the Neon
   console offers: a project-scoped key of the organization has Editor access
   to this project and cannot delete it. Editor access is still a lot. The key
-  can make and delete branches (not production: the Vercel integration
-  restricts its delete), take, restore and delete snapshots, and **read the
-  connection string of production**, which reads and writes all of her data.
-  So the key is as strong as `DATABASE_URL`. The approval of each run is what
-  stands between the key and a use of it.
+  can make and delete branches, make another branch the default, restore
+  production from a snapshot, reset a role's password, take and delete
+  snapshots, and **read the connection string of production**, which reads and
+  writes all of her data. The Vercel integration restricts the delete of the
+  production branch, but "not production" is not a limit of the key. So the
+  key is as strong as `DATABASE_URL`, and more. The approval of each run is
+  what stands between the key and a use of it.
 - **Who can start the workflow:** anyone with write access to the repository
   can start a run; today that is the owner, and sessions that use the owner's
   GitHub login. **Who approves:** the owner, in GitHub's web interface.
   GitHub cannot tell the owner from a session that uses the owner's login,
   and its API can approve a pending run. **Rule: a session never starts,
   approves or re-runs this workflow.** It may prepare the owner's steps.
-- **What the code of the chosen branch can reach:** the helper gives the
-  rehearsal process PATH, HOME, the branch's connection string and the two
-  endpoint ids, never the key. Code in the same job, as the same user, could
-  still read the helper's environment, so the owner runs only `main` or a
-  reviewed branch of this repository; the workflow refuses `refs/pull/…`.
+- **What the code of the chosen branch can reach (fix round 1, HIGH 1).**
+  It runs only in `docker run` containers that the helper starts: one mount
+  (the checkout), a non-root user, `--cap-drop ALL`, `no-new-privileges`, no
+  Docker socket, no runner command files, and the values it needs passed by
+  name. The host never opens a file of the checkout and never runs code from
+  it; every `run:` step of the workflow calls the helper of the workflow's own
+  commit. Never GitHub's `container:`, `services:` or `docker://` for that
+  code: GitHub mounts the Docker socket and the command files into them. The
+  key and that code are on one machine, in separate containers, with a shared
+  kernel: a kernel or Docker escape would cross the boundary. Three jobs on
+  three machines would not share a machine, at the cost of one more secret and
+  a second approval; the batch page compares the two.
+- **What the chosen code can always do:** it holds a connection to a copy of
+  her data and has network access, so it can send that copy away. Only the
+  rule "run `main` or a reviewed branch of this repository" protects the copy;
+  the workflow refuses `refs/pull/…` and checks that the branch is at the
+  commit the owner named.
+- **A branch of production carries production's password (fix round 1,
+  HIGH 2).** On Neon's Free plan a child branch's roles keep the parent's
+  passwords (protected branches, which change them, are a paid feature). So
+  the workflow resets the branch's role password (`reset_password`, which Neon
+  documents as branch-scoped) before it reads the connection string, and stops
+  unless the string carries the new password. **The same is true of every
+  Vercel preview branch today:** its connection string opens production. It
+  belongs to DEF-035 (#102).
 - **What the log shows** (the log is public): "N of N accounts equal", the
   names of failed checks, the states of `moved_at` and `locked`, whether the
   branch was deleted, and whether a snapshot was taken. Every Neon call is in
   `scripts/rehearsal-workflow.mjs`, which masks the connection string, the
-  password, the host, the endpoint and branch ids and the user id before
-  anything could print them, prints none of them, reads the rehearsal's output
-  by an allowlist (its hashes are dropped), and prints a Neon API error as the
-  step and the status only. The project id is masked as a secret.
+  passwords, the host, the endpoint and branch ids and every user id of the
+  branch before anything could print them, prints none of them, reads the
+  rehearsal's output by fixed lists of its own lines (its hashes are dropped;
+  a line not on the lists is withheld), and prints a Neon API error as the
+  step and the status only. psql gets its password in `PGPASSWORD`, never on a
+  command line. The project id is masked as a secret. The branch name and the
+  commit are printed.
 - **Not used:** Neon's `create-branch-action` (its outputs are not masked)
   and `delete-branch-action` (it installs `neonctl@v2` unpinned with the key
   in its environment). Details on the batch page.
-- **Every action in the workflow is pinned to a commit SHA**, and its
-  permissions are `contents: read`.
+- **Every action in the workflow is pinned to a commit SHA**, both container
+  images to a digest, and its permissions are `contents: read`.
 
 ## Decided on 2026-12-08 — the findings of batch 6.6
 

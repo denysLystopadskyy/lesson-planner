@@ -18,24 +18,36 @@ Decided by the batch, for the owner's review in its pull request. Page:
   `scripts/rehearse-move.mts --on-a-branch` of the chosen branch on it, runs
   the two return runbooks through psql on one moved account and reads back
   `moved_at` and `locked`, deletes the Neon branch, and, if asked, takes one
-  snapshot of production.
+  snapshot of production. Since fix round 1 the branch's role gets a password
+  of its own first, and the chosen branch's code (`npm ci`, the rehearsal,
+  psql) runs only in `docker run` containers that the helper starts; see
+  [security-auth.md](security-auth.md).
 - **Started by hand only:** `workflow_dispatch`, with the inputs `ref` (a
-  branch name, default `main`) and `snapshot` (`no` or `yes`). No
+  branch name, default `main`), `sha` (the commit that branch must be at; the
+  run stops if the branch moved) and `snapshot` (`no` or `yes`). No
   `pull_request` or `pull_request_target` trigger.
 - **Approved by the owner:** the job uses the environment `neon-rehearsal`,
-  whose required reviewer is the owner and whose only deployment branch is
+  whose required reviewer is the owner, with "Allow administrators to bypass
+  configured protection rules" unticked, and whose only deployment branch is
   `main`. That approval is the owner's yes for the Neon writes of the run (a
-  branch made and deleted, and the snapshot if asked).
-- **The branch of a run never outlives it:** the helper deletes it in a
-  `finally` block, a clean-up step with `if: always()` deletes it again, and
-  the branch is made with a two-hour expiry. It is not a Vercel preview
-  branch, so the rule "delete the preview branch after every merge" does not
-  apply to it.
+  branch made and deleted, its password reset, and the snapshot if asked).
+- **Why "main only" matters:** GitHub lets a hand-started workflow run once
+  the file exists on the default branch, and then a run can be started on any
+  branch and uses that branch's copy of the file. The environment's branch
+  rule is what keeps an edited copy away from the key.
+- **The branch of a run is deleted with the run, or at most two hours
+  later:** the helper deletes it in a `finally` block and on SIGINT or
+  SIGTERM (a cancel or a time-out), a clean-up step with `if: always()` finds
+  it by its name and deletes it again, and a delete that meets a `423` is
+  tried once more. A kill with no signal, or a second `423` in both places,
+  leaves it until its two-hour expiry. It is not a Vercel preview branch, so
+  the rule "delete the preview branch after every merge" does not apply to
+  it.
 - **The snapshot runs only after a passing run and only when no manual
   snapshot exists.** The Free plan allows one manual snapshot per project; the
   workflow never deletes or replaces one.
-- **Limits of the Free plan:** 10 branches per project (6 on 2026-12-19); one
-  manual snapshot (none on 2026-12-19).
+- **Limits of the Free plan:** 10 branches per project (7 on 2026-12-19, after
+  this batch's push); one manual snapshot (none on 2026-12-19).
 
 ## Decided on 2026-12-10 — Phase 4 closes
 
