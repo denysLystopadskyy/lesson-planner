@@ -40,6 +40,8 @@ import { pathToFileURL } from "node:url";
  *   api: NeonApi,
  *   runId: string | undefined,
  *   runAttempt: string | undefined,
+ *   chosen?: { ref: string, sha: string },
+ *   onStop?: (handler: () => Promise<void>) => void,
  *   now: () => Date,
  *   sleep: (ms: number) => Promise<void>,
  *   parentEnv: Record<string, string | undefined>,
@@ -47,7 +49,7 @@ import { pathToFileURL } from "node:url";
  *   psql: (uri: string, sql: string) => Promise<ProcessResult>,
  *   readRunbook: (name: string) => Promise<string>,
  *   print: (line: string) => void,
- *   exportEnv: (name: string, value: string) => void,
+ *   exportEnv?: (name: string, value: string) => void,
  *   summary: (lines: string[]) => void,
  * }} RehearseDeps
  */
@@ -424,9 +426,11 @@ async function waitForOperations(api, operations, sleep, step) {
  *
  * @param {NeonApi} api
  * @param {string} branchId
+ * @param {(ms: number) => Promise<void>} [sleep]
  * @returns {Promise<string>}
  */
-export async function deleteBranch(api, branchId) {
+export async function deleteBranch(api, branchId, sleep) {
+  void sleep;
   const gone = "The Neon branch of this run was already deleted.";
   if (!BRANCH_ID.test(branchId)) {
     throw new Stop("Refused to delete: the branch id has an unexpected shape");
@@ -628,7 +632,7 @@ export async function rehearse(deps) {
     }
     branchId = id;
     mask([branchId]);
-    deps.exportEnv("REHEARSAL_BRANCH_ID", branchId);
+    deps.exportEnv?.("REHEARSAL_BRANCH_ID", branchId);
   } catch (error) {
     say(stopText(error));
     deps.summary(summary);
@@ -795,6 +799,79 @@ export const psqlArgs = (uri) => [
   "-d",
   uri,
 ];
+
+/** The two images, pinned by digest (batch 8.6d, fix round 1). */
+export const IMAGES = {
+  node: "node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202",
+  postgres:
+    "postgres@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579",
+};
+
+/**
+ * @param {string | undefined} ref
+ * @param {string | undefined} sha
+ * @returns {string | null}
+ */
+export function checkInputs(ref, sha) {
+  void ref;
+  void sha;
+  throw new Error("not implemented");
+}
+
+/**
+ * @param {string} expected
+ * @param {string} actual
+ * @returns {string | null}
+ */
+export function checkCommit(expected, actual) {
+  void expected;
+  void actual;
+  throw new Error("not implemented");
+}
+
+/**
+ * @param {{ name: string, image: string, mount: string | null, readOnly: boolean,
+ *   user: string, envNames: string[], command: string[] }} options
+ * @returns {string[]}
+ */
+export function containerArgs(options) {
+  void options;
+  throw new Error("not implemented");
+}
+
+/**
+ * @typedef {(command: string, args: string[],
+ *   options: { cwd?: string, env: Record<string, string>, input?: string }) => Promise<ProcessResult>} Run
+ */
+
+/**
+ * @param {{ env: Record<string, string | undefined>, dir: string, runId: string,
+ *   runAttempt: string, user: string, run: Run }} options
+ * @returns {{ install: () => Promise<ProcessResult>,
+ *   runRehearsal: (env: Record<string, string>) => Promise<ProcessResult>,
+ *   psql: (uri: string, sql: string) => Promise<ProcessResult>,
+ *   readRunbook: (name: string) => Promise<string>,
+ *   removeContainers: () => Promise<void> }}
+ */
+export function systemDeps(options) {
+  void options;
+  throw new Error("not implemented");
+}
+
+/**
+ * @param {NeonApi} api
+ * @param {string | undefined} runId
+ * @param {string | undefined} runAttempt
+ * @param {(ms: number) => Promise<void>} sleep
+ * @returns {Promise<string>}
+ */
+export async function cleanup(api, runId, runAttempt, sleep) {
+  void api;
+  void runId;
+  void runAttempt;
+  void sleep;
+  throw new Error("not implemented");
+}
 
 /** The files the rehearsal reads from the chosen ref. */
 const RUNBOOKS = new Set([

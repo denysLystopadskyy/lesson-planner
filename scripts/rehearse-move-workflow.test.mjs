@@ -1,0 +1,222 @@
+/**
+ * Static tests of `.github/workflows/rehearse-move.yml` (batch 8.6d, test
+ * condition C16). The file is parsed as YAML (the parser of Prettier's YAML
+ * plugin, already a dependency) and its parsed values are checked: the
+ * trigger, the permissions, the pins, the order of the steps, their `if:`
+ * conditions, and that the key reaches only the helper. GitHub never runs this
+ * file before the merge, so these checks and the review are the evidence for
+ * the configuration (testing.md §1.5, "configuration only", for the rest).
+ */
+import { readFileSync } from "node:fs";
+
+import * as yamlPlugin from "prettier/plugins/yaml";
+import { beforeAll, describe, expect, it } from "vitest";
+
+/**
+ * A YAML node of Prettier's YAML syntax tree, as much as this file needs.
+ *
+ * @typedef {{ type: string, value?: unknown, children?: (YamlNode | null)[] }} YamlNode
+ */
+
+/**
+ * The plain value of a YAML node: mappings, sequences and scalars. Anchors,
+ * tags and flow collections are not used in the workflow, so they fail.
+ *
+ * @param {YamlNode | null | undefined} node
+ * @returns {unknown}
+ */
+function valueOf(node) {
+  if (node === null || node === undefined) return null;
+  const children = node.children ?? [];
+  switch (node.type) {
+    case "root":
+    case "document":
+    case "documentBody":
+    case "mappingKey":
+    case "mappingValue":
+    case "sequenceItem":
+      return valueOf(
+        children.find(
+          (child) => child !== null && child.type !== "documentHead",
+        ),
+      );
+    case "mapping": {
+      /** @type {Record<string, unknown>} */
+      const result = {};
+      for (const item of children) {
+        const [key, value] = item?.children ?? [];
+        result[String(valueOf(key))] = valueOf(value);
+      }
+      return result;
+    }
+    case "sequence":
+      return children.map((child) => valueOf(child));
+    case "plain":
+    case "quoteDouble":
+    case "quoteSingle":
+    case "blockLiteral":
+    case "blockFolded": {
+      const text = String(node.value);
+      if (node.type !== "plain") return text;
+      if (/^-?[0-9]+$/.test(text)) return Number(text);
+      if (text === "true" || text === "false") return text === "true";
+      return text;
+    }
+    default:
+      throw new Error(`a YAML node this test does not read: ${node.type}`);
+  }
+}
+
+/**
+ * @typedef {{ name?: string, uses?: string, run?: string, if?: string,
+ *   env?: Record<string, string>, with?: Record<string, unknown>,
+ *   "timeout-minutes"?: number }} Step
+ * @typedef {{ on: Record<string, any>, permissions: unknown,
+ *   jobs: Record<string, Record<string, any>> }} Workflow
+ */
+
+/** @type {Workflow} */
+let workflow;
+/** @type {Record<string, any>} */
+let job;
+/** @type {Step[]} */
+let steps;
+
+const HELPER = /^node trusted\/scripts\/rehearsal-workflow\.mjs ([a-z-]+)$/;
+
+/** @param {Step} step */
+const commandOf = (step) => HELPER.exec((step.run ?? "").trim())?.[1];
+
+/** @param {string} command */
+const indexOfCommand = (command) =>
+  steps.findIndex((step) => commandOf(step) === command);
+
+beforeAll(async () => {
+  const text = readFileSync(
+    new URL("../.github/workflows/rehearse-move.yml", import.meta.url),
+    "utf8",
+  );
+  const parser = yamlPlugin.parsers["yaml"];
+  if (parser === undefined) throw new Error("Prettier has no YAML parser");
+  workflow = /** @type {Workflow} */ (
+    valueOf(
+      await parser.parse(
+        text,
+        /** @type {import("prettier").ParserOptions} */ ({}),
+      ),
+    )
+  );
+  const jobs = Object.values(workflow.jobs);
+  expect(jobs).toHaveLength(1);
+  job = jobs[0] ?? {};
+  steps = /** @type {Step[]} */ (job["steps"]);
+});
+
+describe("C16 the workflow file, parsed — static testing (review of the parsed values)", () => {
+  it("W1 the only trigger is workflow_dispatch, with ref, sha and snapshot", () => {
+    expect(Object.keys(workflow.on)).toEqual(["workflow_dispatch"]);
+    const inputs = workflow.on["workflow_dispatch"].inputs;
+    expect(Object.keys(inputs).sort()).toEqual(["ref", "sha", "snapshot"]);
+    expect(inputs.ref).toMatchObject({ required: true, default: "main" });
+    expect(inputs.sha).toMatchObject({ required: true, type: "string" });
+    expect(inputs.sha.default).toBeUndefined();
+    expect(inputs.snapshot).toMatchObject({
+      type: "choice",
+      default: "no",
+      options: ["no", "yes"],
+    });
+  });
+
+  it("W2 read-only permissions, the environment, no GitHub-run container", () => {
+    expect(workflow.permissions).toEqual({ contents: "read" });
+    expect(job["permissions"]).toBeUndefined();
+    expect(job["environment"]).toBe("neon-rehearsal");
+    expect(job["container"]).toBeUndefined();
+    expect(job["services"]).toBeUndefined();
+  });
+
+  it("W3 every action is pinned to a commit SHA, never docker://, and no checkout keeps a token", () => {
+    const uses = steps.filter((step) => step.uses !== undefined);
+    expect(uses.length).toBeGreaterThan(0);
+    for (const step of uses) {
+      expect(step.uses).toMatch(/^[a-z-]+\/[a-z-]+@[0-9a-f]{40}$/);
+      if (step.uses?.startsWith("actions/checkout@")) {
+        expect(step.with?.["persist-credentials"]).toBe(false);
+      }
+    }
+  });
+
+  it("W4 every run step calls the helper and nothing else", () => {
+    for (const step of steps.filter((s) => s.run !== undefined)) {
+      expect(commandOf(step), step.name).toBeDefined();
+    }
+  });
+
+  it("W5 the two secrets reach only the rehearse, clean-up and snapshot steps, by env", () => {
+    for (const step of steps) {
+      const env = step.env ?? {};
+      const secretNames = Object.entries(env)
+        .filter(([, value]) => String(value).includes("secrets."))
+        .map(([name]) => name);
+      const command = commandOf(step);
+      if (
+        command === "rehearse" ||
+        command === "cleanup" ||
+        command === "snapshot"
+      ) {
+        expect(env["NEON_API_KEY"]).toBe("${{ secrets.NEON_API_KEY }}");
+        expect(env["NEON_PROJECT_ID"]).toBe("${{ secrets.NEON_PROJECT_ID }}");
+        expect(secretNames.sort()).toEqual(["NEON_API_KEY", "NEON_PROJECT_ID"]);
+      } else {
+        expect(secretNames, step.name).toEqual([]);
+      }
+      expect(JSON.stringify(step.with ?? {})).not.toContain("secrets.");
+      expect(JSON.stringify(step)).not.toContain("vars.");
+    }
+  });
+
+  it("W6 the order: helper, inputs, chosen branch, commit, install, rehearse, clean-up, snapshot", () => {
+    const helper = steps.findIndex((s) => s.with?.["path"] === "trusted");
+    const chosen = steps.findIndex((s) => s.with?.["path"] === "chosen");
+    const order = [
+      helper,
+      indexOfCommand("check-inputs"),
+      chosen,
+      indexOfCommand("check-commit"),
+      indexOfCommand("install"),
+      indexOfCommand("rehearse"),
+      indexOfCommand("cleanup"),
+      indexOfCommand("snapshot"),
+    ];
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it("W7 the clean-up runs always; the snapshot only after success and when asked", () => {
+    expect(steps[indexOfCommand("cleanup")]?.if).toBe("always()");
+    expect(steps[indexOfCommand("snapshot")]?.if).toBe(
+      "success() && inputs.snapshot == 'yes'",
+    );
+    for (const command of [
+      "check-inputs",
+      "check-commit",
+      "install",
+      "rehearse",
+    ]) {
+      expect(steps[indexOfCommand(command)]?.if, command).toBeUndefined();
+    }
+  });
+
+  it("W8 the rehearse step has its own time-out, shorter than the job's", () => {
+    const own = steps[indexOfCommand("rehearse")]?.["timeout-minutes"];
+    expect(typeof own).toBe("number");
+    expect(own).toBeLessThan(Number(job["timeout-minutes"]));
+  });
+
+  it("W9 the helper comes from the workflow's own commit; the chosen branch by name", () => {
+    const helper = steps.find((s) => s.with?.["path"] === "trusted");
+    const chosen = steps.find((s) => s.with?.["path"] === "chosen");
+    expect(helper?.with?.["ref"]).toBeUndefined();
+    expect(chosen?.with?.["ref"]).toBe("refs/heads/${{ inputs.ref }}");
+  });
+});

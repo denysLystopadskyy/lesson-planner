@@ -12,13 +12,20 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  IMAGES,
   branchName,
+  checkCommit,
+  checkInputs,
   childEnv,
+  cleanup,
+  containerArgs,
   deleteBranch,
   findProduction,
   neonClient,
   readRehearsal,
   rehearse,
+  runProcess,
+  systemDeps,
   takeSnapshot,
 } from "./rehearsal-workflow.mjs";
 
@@ -30,9 +37,18 @@ const PROD_EP = "ep-prod-000001";
 const NEW_BRANCH = "br-rehearsal-000002";
 const NEW_EP = "ep-branch-000002";
 const HOST = `${NEW_EP}.c-9.eu-central-1.aws.neon.tech`;
+/** Production's password: a child branch of an unprotected parent keeps it. */
+const PROD_PASSWORD = "FAKEPRODPASSWORD1";
+/** The password the reset gives the new branch's role. */
 const PASSWORD = "FAKEPASSWORD9x";
-const URI = `postgresql://neondb_owner:${PASSWORD}@${HOST}/neondb?sslmode=require&channel_binding=require`;
+/** @param {string} password */
+const uriWith = (password) =>
+  `postgresql://neondb_owner:${password}@${HOST}/neondb?sslmode=require&channel_binding=require`;
+const URI = uriWith(PASSWORD);
+const URI_NO_PASSWORD = `postgresql://neondb_owner@${HOST}/neondb?sslmode=require&channel_binding=require`;
 const USER_ID = "00000000-0000-4000-8000-00000000fa4e";
+const USER_ID_2 = "00000000-0000-4000-8000-00000000fa5f";
+const SHA = "0123456789abcdef0123456789abcdef01234567";
 const HASH = "0123456789abcdef";
 const NOW = new Date("2026-12-20T10:00:00Z");
 
@@ -46,13 +62,25 @@ const SECRETS = [
   NEW_EP,
   HOST,
   PASSWORD,
+  PROD_PASSWORD,
   URI,
   USER_ID,
+  USER_ID_2,
   HASH,
 ];
 
 /** The values that the helper must mask before any later step can print them. */
-const MASKED = [PROD_BRANCH, PROD_EP, NEW_BRANCH, NEW_EP, HOST, PASSWORD, URI];
+const MASKED = [
+  PROD_BRANCH,
+  PROD_EP,
+  NEW_BRANCH,
+  NEW_EP,
+  HOST,
+  PASSWORD,
+  URI,
+  USER_ID,
+  USER_ID_2,
+];
 
 /**
  * @typedef {{ origin: string, method: string, path: string, body: unknown }} Call
@@ -65,9 +93,14 @@ const MASKED = [PROD_BRANCH, PROD_EP, NEW_BRANCH, NEW_EP, HOST, PASSWORD, URI];
  * with a status; its body holds the connection string, so a test can see that
  * an error never prints a body.
  *
+ * The new branch's role starts with production's password, as Neon's Free
+ * plan does (protected branches are a paid feature); `reset_password` gives it
+ * a new one, and the connection string carries whichever is current.
+ *
  * @param {{ fail?: Record<string, number>, operationStatus?: string,
  *   snapshots?: string[], defaultBranch?: boolean,
- *   productionEndpoint?: string, newEndpoint?: string }} [options]
+ *   productionEndpoint?: string, newEndpoint?: string,
+ *   newName?: string, uriPassword?: string, locked?: number }} [options]
  */
 function fakeNeon(options = {}) {
   /** @type {Call[]} */
@@ -101,6 +134,8 @@ function fakeNeon(options = {}) {
     name,
   }));
   let operationPolls = 0;
+  let password = PROD_PASSWORD;
+  let locked = options.locked ?? 0;
 
   /**
    * @param {number} status
@@ -141,7 +176,7 @@ function fakeNeon(options = {}) {
       const request = /** @type {{ branch: { name: string } }} */ (body);
       const branch = {
         id: NEW_BRANCH,
-        name: request.branch.name,
+        name: options.newName ?? request.branch.name,
         default: false,
       };
       branches.push(branch);
@@ -165,17 +200,35 @@ function fakeNeon(options = {}) {
           : (options.operationStatus ?? "finished");
       return answer(200, { operation: { id: "op-create", status } });
     }
+    if (
+      route === `POST /branches/${NEW_BRANCH}/roles/neondb_owner/reset_password`
+    ) {
+      password = PASSWORD;
+      return answer(200, {
+        role: { branch_id: NEW_BRANCH, name: "neondb_owner", password },
+        operations: [{ id: "op-reset", status: "running" }],
+      });
+    }
+    if (route === "GET /operations/op-reset") {
+      return answer(200, { operation: { id: "op-reset", status: "finished" } });
+    }
     if (route === "GET /operations/op-snapshot") {
       return answer(200, {
         operation: { id: "op-snapshot", status: "finished" },
       });
     }
-    if (route === "GET /connection_uri") return answer(200, { uri: URI });
+    if (route === "GET /connection_uri") {
+      return answer(200, { uri: uriWith(options.uriPassword ?? password) });
+    }
     const one = /^(GET|DELETE) \/branches\/([^/]+)$/.exec(route);
     if (one) {
       const index = branches.findIndex((branch) => branch.id === one[2]);
       if (index === -1) return answer(404, { message: "not found" });
       const branch = branches[index];
+      if (one[1] === "DELETE" && locked > 0) {
+        locked -= 1;
+        return answer(423, { message: "locked" });
+      }
       if (one[1] === "DELETE") branches.splice(index, 1);
       return answer(200, { branch, operations: [] });
     }
@@ -244,6 +297,9 @@ function fakeDatabase(options = {}) {
   /** @type {(uri: string, sql: string) => Promise<import("./rehearsal-workflow.mjs").ProcessResult>} */
   const psql = async (uri, sql) => {
     expect(uri).toBe(URI);
+    if (sql.includes("select distinct user_id from documents")) {
+      return { code: 0, stdout: `${USER_ID}\n${USER_ID_2}\n`, stderr: "" };
+    }
     scripts.push(sql);
     if (sql.includes("{{SUB}}"))
       throw new Error("the runbook still holds {{SUB}}");
@@ -296,7 +352,8 @@ function fakeDatabase(options = {}) {
  *
  * @param {{ neon?: Parameters<typeof fakeNeon>[0],
  *   database?: Parameters<typeof fakeDatabase>[0],
- *   rehearsal?: import("./rehearsal-workflow.mjs").ProcessResult | Error }} [options]
+ *   rehearsal?: import("./rehearsal-workflow.mjs").ProcessResult | Error,
+ *   chosen?: { ref: string, sha: string }, signal?: boolean }} [options]
  */
 async function run(options = {}) {
   const neon = fakeNeon(options.neon);
@@ -305,15 +362,18 @@ async function run(options = {}) {
   const printed = [];
   /** @type {string[]} */
   const summaries = [];
-  /** @type {Record<string, string>} */
-  const exported = {};
   /** @type {Record<string, string>[]} */
   const childEnvs = [];
+  /** @type {(() => Promise<void>)[]} */
+  const stops = [];
   let printedBeforeRehearsal = -1;
+  /** @type {string[] | null} */
+  let branchesDuringStop = null;
   const code = await rehearse({
     api: neon.api,
     runId: "77",
     runAttempt: "2",
+    chosen: options.chosen ?? { ref: "main", sha: SHA },
     now: () => NOW,
     sleep: async () => {},
     parentEnv: {
@@ -326,6 +386,10 @@ async function run(options = {}) {
     runRehearsal: async (env) => {
       childEnvs.push(env);
       printedBeforeRehearsal = printed.length;
+      if (options.signal === true) {
+        for (const stop of stops) await stop();
+        branchesDuringStop = rehearsalBranches(neon.branches).map((b) => b.id);
+      }
       const result = options.rehearsal ?? {
         code: 0,
         stdout: rehearsalOutput(),
@@ -336,10 +400,8 @@ async function run(options = {}) {
     },
     psql: database.psql,
     readRunbook: database.readRunbook,
+    onStop: (handler) => stops.push(handler),
     print: (line) => printed.push(line),
-    exportEnv: (name, value) => {
-      exported[name] = value;
-    },
     summary: (lines) => summaries.push(...lines),
   });
   return {
@@ -348,8 +410,9 @@ async function run(options = {}) {
     database,
     printed,
     summaries,
-    exported,
     childEnvs,
+    stops,
+    branchesDuringStop,
     printedBeforeRehearsal,
   };
 }
@@ -405,7 +468,6 @@ describe("C2 the branch of the run is always deleted — state transition testin
       result.database.scripts.some((sql) => sql.includes("REOPEN-FILE")),
     ).toBe(true);
     expect(rehearsalBranches(result.neon.branches)).toEqual([]);
-    expect(result.exported).toEqual({ REHEARSAL_BRANCH_ID: NEW_BRANCH });
   });
 
   it("the rehearsal says NOT EQUAL: exit 1, the runbooks do not run, the branch is still deleted", async () => {
@@ -456,9 +518,10 @@ describe("C2 the branch of the run is always deleted — state transition testin
     expect(rehearsalBranches(result.neon.branches)).toEqual([]);
   });
 
-  it("the branch id is exported for the always-run clean-up step before anything else can fail", async () => {
-    const result = await run({ neon: { operationStatus: "failed" } });
-    expect(result.exported).toEqual({ REHEARSAL_BRANCH_ID: NEW_BRANCH });
+  it("a cancel or a time-out (SIGINT, SIGTERM) during the rehearsal deletes the branch at once", async () => {
+    const result = await run({ signal: true });
+    expect(result.stops).toHaveLength(1);
+    expect(result.branchesDuringStop).toEqual([]);
   });
 
   it("production cannot be read: no branch is made, exit 1", async () => {
@@ -500,6 +563,12 @@ describe("C3 the rehearsal process sees no API key and the two endpoint ids from
       REHEARSAL_PRODUCTION_ENDPOINT: PROD_EP,
       REHEARSAL_BRANCH_ENDPOINT: NEW_EP,
     });
+  });
+
+  it("the rehearsal's connection string carries the branch's new password, never production's", async () => {
+    const { childEnvs } = await run();
+    expect(childEnvs[0]?.["REHEARSAL_DATABASE_URL"]).toBe(URI);
+    expect(JSON.stringify(childEnvs)).not.toContain(PROD_PASSWORD);
   });
 
   it("refuses to rehearse when the new branch reports production's endpoint", async () => {
@@ -620,6 +689,52 @@ describe("C4 reading the rehearsal's output — decision table testing", () => {
     expect(read.passed).toBe(false);
   });
 
+  it("R9 a check name the script does not write → not passed, the line withheld", () => {
+    const stdout = rehearsalOutput().replace(
+      "old documents unchanged by the move: equal",
+      "Fake Group, the price: equal",
+    );
+    const read = readRehearsal({ code: 0, stdout, stderr: "" });
+    expect(read.passed).toBe(false);
+    expect(read.lines.join("\n")).not.toContain("Fake Group");
+  });
+
+  it("R10 a result line the script does not write → withheld", () => {
+    const read = readRehearsal({
+      code: 1,
+      stdout: rehearsalOutput({ result: "Result: Fake Group differs" }),
+      stderr: "",
+    });
+    expect(read.passed).toBe(false);
+    expect(read.lines.join("\n")).not.toContain("Fake Group");
+    expect(read.lines).toContain("Rehearsal result: withheld");
+  });
+
+  it.each([
+    "Refused: Fake Group is not a branch.",
+    "Set REHEARSAL_DATABASE_URL to Fake Group.",
+    "The rehearsal stopped: FakeGroup (SQLSTATE 22P02).",
+  ])(
+    "stderr: %s is not one of the script's own lines, so it is withheld",
+    (line) => {
+      const read = readRehearsal({ code: 2, stdout: "", stderr: line });
+      expect(read.lines.join("\n")).not.toContain("Fake");
+      expect(read.lines).toContain(
+        "1 line of the rehearsal's error output withheld.",
+      );
+    },
+  );
+
+  it.each([
+    "Refused: the branch named is production's endpoint. The rehearsal moves the data; run it on a branch.",
+    "Refused: the server does not answer as a Neon database, so it is not the branch named.",
+    "Set REHEARSAL_DATABASE_URL.",
+    "The rehearsal stopped: TypeError.",
+  ])("stderr: the script's own line %s is printed", (line) => {
+    const read = readRehearsal({ code: 2, stdout: "", stderr: line });
+    expect(read.lines).toContain(line);
+  });
+
   it("stderr: the script's own safe lines are printed, anything else is withheld", () => {
     const read = readRehearsal({
       code: 1,
@@ -721,6 +836,52 @@ describe("C6 the delete touches only this run's branch — equivalence partition
     const neon = fakeNeon();
     await expect(deleteBranch(neon.api, id)).rejects.toThrow(/Refused/);
     expect(neon.calls.some((call) => call.method === "DELETE")).toBe(false);
+  });
+});
+
+describe("C6 the delete: names and a busy project — equivalence partitioning", () => {
+  it.each([
+    ["preview/claude/rehearsal/run-1-1"],
+    ["rehearsal/run-1-1-extra"],
+    ["rehearsal-run-1-1"],
+    ["my-rehearsal/run-1-1"],
+  ])("refuses a branch named %s, with no DELETE sent", async (name) => {
+    const neon = fakeNeon();
+    neon.branches.push({ id: "br-odd-000005", name, default: false });
+    await expect(
+      deleteBranch(neon.api, "br-odd-000005", async () => {}),
+    ).rejects.toThrow(/Refused/);
+    expect(neon.calls.some((call) => call.method === "DELETE")).toBe(false);
+  });
+
+  it("a 423 (another operation runs) is tried once more", async () => {
+    const neon = fakeNeon({ locked: 1 });
+    neon.branches.push({
+      id: NEW_BRANCH,
+      name: "rehearsal/run-1-1",
+      default: false,
+    });
+    /** @type {number[]} */
+    const slept = [];
+    await expect(
+      deleteBranch(neon.api, NEW_BRANCH, async (ms) => {
+        slept.push(ms);
+      }),
+    ).resolves.toBe("The Neon branch of this run was deleted.");
+    expect(slept).toHaveLength(1);
+    expect(rehearsalBranches(neon.branches)).toEqual([]);
+  });
+
+  it("a second 423 stops the delete with the status", async () => {
+    const neon = fakeNeon({ locked: 2 });
+    neon.branches.push({
+      id: NEW_BRANCH,
+      name: "rehearsal/run-1-1",
+      default: false,
+    });
+    await expect(
+      deleteBranch(neon.api, NEW_BRANCH, async () => {}),
+    ).rejects.toThrow(/423/);
   });
 });
 
@@ -856,5 +1017,375 @@ describe("C8 no secret value is printed — error guessing", () => {
     expect(new Set(neon.calls.map((call) => call.origin))).toEqual(
       new Set([new URL(API).origin]),
     );
+  });
+});
+
+describe("C10 the branch gets its own password before anyone reads its connection string — state transition testing", () => {
+  it("the reset is called on the new branch, its operations are waited for, then the string is read", async () => {
+    const result = await run();
+    const paths = result.neon.calls.map(
+      (call) => `${call.method} ${call.path.split("?")[0] ?? ""}`,
+    );
+    const reset = paths.indexOf(
+      `POST /projects/${PROJECT}/branches/${NEW_BRANCH}/roles/neondb_owner/reset_password`,
+    );
+    const wait = paths.indexOf(`GET /projects/${PROJECT}/operations/op-reset`);
+    const read = paths.indexOf(`GET /projects/${PROJECT}/connection_uri`);
+    expect(reset).toBeGreaterThan(-1);
+    expect(wait).toBeGreaterThan(reset);
+    expect(read).toBeGreaterThan(wait);
+    expect(
+      paths.some((path) => path.includes(`branches/${PROD_BRANCH}/roles`)),
+    ).toBe(false);
+  });
+
+  it("the new password is masked as soon as the reset returns it", async () => {
+    const result = await run();
+    const index = result.printed.indexOf(`::add-mask::${PASSWORD}`);
+    expect(index).toBeGreaterThan(-1);
+    expect(index).toBeLessThan(result.printedBeforeRehearsal);
+  });
+
+  it("a connection string with another password than the reset's: no rehearsal, exit 1, branch deleted", async () => {
+    const result = await run({ neon: { uriPassword: PROD_PASSWORD } });
+    expect(result.code).toBe(1);
+    expect(result.childEnvs).toEqual([]);
+    expect(rehearsalBranches(result.neon.branches)).toEqual([]);
+  });
+
+  it("a new branch that is not named rehearsal/run-…: no reset, no rehearsal, exit 1", async () => {
+    const result = await run({ neon: { newName: "preview/claude/x2" } });
+    expect(result.code).toBe(1);
+    expect(
+      result.neon.calls.some((call) => call.path.includes("reset_password")),
+    ).toBe(false);
+    expect(result.childEnvs).toEqual([]);
+  });
+
+  it("the reset fails: no rehearsal, exit 1, branch deleted", async () => {
+    const result = await run({
+      neon: {
+        fail: {
+          [`POST /branches/${NEW_BRANCH}/roles/neondb_owner/reset_password`]: 500,
+        },
+      },
+    });
+    expect(result.code).toBe(1);
+    expect(result.childEnvs).toEqual([]);
+    expect(rehearsalBranches(result.neon.branches)).toEqual([]);
+  });
+});
+
+describe("C11 the clean-up step finds the branch by its name — equivalence partitioning", () => {
+  it("deletes rehearsal/run-<id>-<attempt> when it is still there", async () => {
+    const neon = fakeNeon();
+    neon.branches.push({
+      id: NEW_BRANCH,
+      name: "rehearsal/run-77-2",
+      default: false,
+    });
+    neon.branches.push({
+      id: "br-other-000006",
+      name: "rehearsal/run-77-1",
+      default: false,
+    });
+    await expect(cleanup(neon.api, "77", "2", async () => {})).resolves.toBe(
+      "The Neon branch of this run was deleted.",
+    );
+    expect(rehearsalBranches(neon.branches).map((b) => b.name)).toEqual([
+      "rehearsal/run-77-1",
+    ]);
+  });
+
+  it("says so when no branch of this run is left", async () => {
+    const neon = fakeNeon();
+    await expect(cleanup(neon.api, "77", "2", async () => {})).resolves.toBe(
+      "No Neon branch of this run is left.",
+    );
+    expect(neon.calls.some((call) => call.method === "DELETE")).toBe(false);
+  });
+});
+
+describe("C12 every user id of the branch is masked before the rehearsal starts — error guessing", () => {
+  it("both accounts' ids are masked before the rehearsal process starts", async () => {
+    const result = await run();
+    const before = masks(
+      result.printed.slice(0, result.printedBeforeRehearsal),
+    );
+    expect(before).toEqual(expect.arrayContaining([USER_ID, USER_ID_2]));
+  });
+});
+
+describe("C13 the chosen branch and commit — equivalence partitioning", () => {
+  it.each([
+    ["main", SHA],
+    ["claude/p8-06b-the-switch-3daf34", SHA],
+  ])("checkInputs accepts %s at a 40-digit commit", (ref, sha) => {
+    expect(checkInputs(ref, sha)).toBeNull();
+  });
+
+  it.each([
+    ["refs/pull/1/head", SHA],
+    ["a..b", SHA],
+    ["x/", SHA],
+    ["-x", SHA],
+    ["a b", SHA],
+    ["a$(id)", SHA],
+    ["", SHA],
+    ["a.lock", SHA],
+    ["main\nrefs/pull/1/head", SHA],
+    ["main\n", SHA],
+    [undefined, SHA],
+    ["main", SHA.slice(0, 39)],
+    ["main", SHA.toUpperCase()],
+    ["main", `${SHA}\n`],
+    ["main", undefined],
+  ])("checkInputs refuses ref %j and commit %j", (ref, sha) => {
+    expect(checkInputs(ref, sha)).toMatch(/branch name|commit/);
+  });
+
+  it("checkCommit: the branch's head must be the commit named", () => {
+    expect(checkCommit(SHA, `${SHA}\n`)).toBeNull();
+    expect(
+      checkCommit(SHA, "fedcba9876543210fedcba9876543210fedcba98\n"),
+    ).toMatch(/not at the commit/);
+  });
+
+  it("the log and the summary name the branch and the commit", async () => {
+    const result = await run({ chosen: { ref: "main", sha: SHA } });
+    expect(result.summaries).toContain(`Chosen: main at ${SHA}.`);
+  });
+
+  it("rehearse refuses inputs that checkInputs refuses, before any Neon call", async () => {
+    const result = await run({ chosen: { ref: "refs/pull/1/head", sha: SHA } });
+    expect(result.code).toBe(1);
+    expect(result.neon.calls).toEqual([]);
+  });
+});
+
+describe("C14 the chosen code runs only in containers the helper starts — equivalence partitioning", () => {
+  const DIR = "/home/runner/work/repo/repo/chosen";
+  /** @type {Record<string, string | undefined>} */
+  const PARENT = {
+    PATH: "/usr/bin",
+    HOME: "/home/runner",
+    NEON_API_KEY: API_KEY,
+    NEON_PROJECT_ID: PROJECT,
+    GITHUB_ENV: "/home/runner/work/_temp/_runner_file_commands/set_env_x",
+    GITHUB_TOKEN: "ghs_FAKE",
+  };
+  const fakeSystem = () => {
+    /** @type {{ command: string, args: string[], env: Record<string, string>, input?: string, cwd?: string }[]} */
+    const calls = [];
+    const deps = systemDeps({
+      env: PARENT,
+      dir: DIR,
+      runId: "77",
+      runAttempt: "2",
+      user: "1001:118",
+      run: async (command, args, options) => {
+        calls.push({ command, args, ...options });
+        if (args.includes("cat"))
+          return { code: 0, stdout: "-- a runbook\n", stderr: "" };
+        return { code: 0, stdout: "", stderr: "" };
+      },
+    });
+    return { deps, calls };
+  };
+
+  it("containerArgs: one mount, a non-root user, no capabilities, no new privileges, values by name", () => {
+    const args = containerArgs({
+      name: "rehearsal-77-2-x",
+      image: IMAGES.node,
+      mount: DIR,
+      readOnly: false,
+      user: "1001:118",
+      envNames: ["REHEARSAL_DATABASE_URL"],
+      command: ["node", "--version"],
+    });
+    expect(args.slice(0, 3)).toEqual(["run", "--rm", "-i"]);
+    expect(args).toEqual(
+      expect.arrayContaining(["--user", "1001:118", "--cap-drop", "ALL"]),
+    );
+    expect(args).toEqual(
+      expect.arrayContaining(["--security-opt", "no-new-privileges"]),
+    );
+    expect(args.filter((arg) => arg === "-v")).toHaveLength(1);
+    expect(args[args.indexOf("-v") + 1]).toBe(`${DIR}:/work`);
+    expect(args).toEqual(
+      expect.arrayContaining(["-e", "REHEARSAL_DATABASE_URL"]),
+    );
+    for (const arg of args) {
+      expect(arg).not.toMatch(
+        /docker\.sock|_runner_file_commands|^--privileged|^--pid|^--network=host/,
+      );
+      expect(arg).not.toMatch(/^REHEARSAL_[A-Z_]+=/);
+    }
+    expect(args.slice(-3)).toEqual([IMAGES.node, "node", "--version"]);
+  });
+
+  it.each([
+    ["a relative mount", { mount: "chosen" }],
+    ["a user that is root", { user: "0:0" }],
+    ["a name with a space", { name: "a b" }],
+    ["an env value in a name", { envNames: ["A=1"] }],
+  ])("containerArgs refuses %s", (_label, change) => {
+    expect(() =>
+      containerArgs({
+        name: "rehearsal-77-2-x",
+        image: IMAGES.node,
+        mount: DIR,
+        readOnly: false,
+        user: "1001:118",
+        envNames: [],
+        command: ["true"],
+        ...change,
+      }),
+    ).toThrow(/Refused/);
+  });
+
+  it("the images are pinned by digest", () => {
+    for (const image of Object.values(IMAGES))
+      expect(image).toMatch(/@sha256:[0-9a-f]{64}$/);
+  });
+
+  it("install: npm ci in the node image, with PATH and HOME only", async () => {
+    const { deps, calls } = fakeSystem();
+    await deps.install();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.command).toBe("docker");
+    expect(calls[0]?.args.slice(-5)).toEqual([
+      IMAGES.node,
+      "npm",
+      "ci",
+      "--no-audit",
+      "--no-fund",
+    ]);
+    expect(Object.keys(calls[0]?.env ?? {}).sort()).toEqual(["HOME", "PATH"]);
+  });
+
+  it("runRehearsal: tsx in the node image; the three values by name; Docker gets PATH, HOME and them only", async () => {
+    const { deps, calls } = fakeSystem();
+    await deps.runRehearsal(
+      childEnv(PARENT, {
+        url: URI,
+        productionEndpoint: PROD_EP,
+        branchEndpoint: NEW_EP,
+      }),
+    );
+    const call = calls[0];
+    expect(call?.args).toEqual(
+      expect.arrayContaining([
+        IMAGES.node,
+        "node_modules/.bin/tsx",
+        "scripts/rehearse-move.mts",
+        "--on-a-branch",
+        "REHEARSAL_DATABASE_URL",
+        "REHEARSAL_PRODUCTION_ENDPOINT",
+        "REHEARSAL_BRANCH_ENDPOINT",
+      ]),
+    );
+    expect(Object.keys(call?.env ?? {}).sort()).toEqual([
+      "HOME",
+      "PATH",
+      "REHEARSAL_BRANCH_ENDPOINT",
+      "REHEARSAL_DATABASE_URL",
+      "REHEARSAL_PRODUCTION_ENDPOINT",
+    ]);
+    expect(JSON.stringify(call?.args)).not.toContain(PASSWORD);
+  });
+
+  it("psql: in the postgres image, the password in PGPASSWORD by name, the string without it", async () => {
+    const { deps, calls } = fakeSystem();
+    await deps.psql(URI, "select 1;");
+    const call = calls[0];
+    expect(call?.args).toEqual(
+      expect.arrayContaining([
+        IMAGES.postgres,
+        "psql",
+        "-e",
+        "PGPASSWORD",
+        URI_NO_PASSWORD,
+      ]),
+    );
+    expect(JSON.stringify(call?.args)).not.toContain(PASSWORD);
+    expect(call?.env).toEqual({
+      PATH: "/usr/bin",
+      HOME: "/home/runner",
+      PGPASSWORD: PASSWORD,
+    });
+    expect(call?.input).toBe("select 1;");
+    expect(call?.args).not.toContain("-v");
+  });
+
+  it("readRunbook: cat inside a container that mounts the checkout read-only; the host opens no file of it", async () => {
+    const { deps, calls } = fakeSystem();
+    await expect(deps.readRunbook("return-to-documents.sql")).resolves.toBe(
+      "-- a runbook\n",
+    );
+    const call = calls[0];
+    expect(call?.args).toEqual(
+      expect.arrayContaining([
+        "-v",
+        `${DIR}:/work:ro`,
+        "cat",
+        "/work/db/runbooks/return-to-documents.sql",
+      ]),
+    );
+    expect(Object.keys(call?.env ?? {}).sort()).toEqual(["HOME", "PATH"]);
+  });
+
+  it("readRunbook refuses a name that is not one of the two runbooks", async () => {
+    const { deps, calls } = fakeSystem();
+    await expect(deps.readRunbook("../../etc/passwd")).rejects.toThrow(
+      /runbook/,
+    );
+    expect(calls).toEqual([]);
+  });
+
+  it("no call to Docker ever gets the API key, the project id or a GitHub file", async () => {
+    const { deps, calls } = fakeSystem();
+    await deps.install();
+    await deps.runRehearsal(
+      childEnv(PARENT, {
+        url: URI,
+        productionEndpoint: PROD_EP,
+        branchEndpoint: NEW_EP,
+      }),
+    );
+    await deps.psql(URI, "select 1;");
+    await deps.readRunbook("reopen-after-return.sql");
+    await deps.removeContainers();
+    for (const call of calls) {
+      const text = JSON.stringify(call);
+      expect(text).not.toContain(API_KEY);
+      expect(text).not.toContain(PROJECT);
+      expect(text).not.toContain("_runner_file_commands");
+      expect(text).not.toContain("ghs_FAKE");
+    }
+  });
+
+  it("the containers are named for the run, and removeContainers removes them", async () => {
+    const { deps, calls } = fakeSystem();
+    await deps.install();
+    await deps.removeContainers();
+    const name = calls[0]?.args[calls[0].args.indexOf("--name") + 1];
+    expect(name).toMatch(/^rehearsal-77-2-/);
+    expect(calls[1]?.args.slice(0, 2)).toEqual(["rm", "-f"]);
+    expect(calls[1]?.args).toContain(name);
+  });
+});
+
+describe("C15 a child that does not read its input — error guessing", () => {
+  it("runProcess survives a child that exits before reading 2 MB of input", async () => {
+    const result = await runProcess(
+      process.execPath,
+      ["-e", "process.exit(0)"],
+      {
+        env: { PATH: process.env["PATH"] ?? "" },
+        input: "x".repeat(2 * 1024 * 1024),
+      },
+    );
+    expect(result.code).toBe(0);
   });
 });
