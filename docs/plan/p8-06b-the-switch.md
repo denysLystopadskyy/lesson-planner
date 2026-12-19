@@ -337,16 +337,17 @@ Notes on the evidence, so that nothing reads stronger than it is:
       at `748b47e` (its app is not in this branch's build).
 - [x] The TDD log is complete, with its notes.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
-- [x] Counts (local, `803d588`): `test:unit` 1677 passed and 10 skipped (55
-      files); `test:e2e` 295 passed and 4 skipped.
+- [x] Counts (local, `99a786f`; the last code commit is `0aefc2d`):
+      `test:unit` 1713 passed and 10 skipped (56 files); `test:e2e` 301
+      passed and 4 skipped.
 
 ## The comparison of test titles
 
 Lists of every title at `c2eb144` and at the head (`npx playwright test --list`,
 `npx vitest list`) were saved in the batch's notes folder outside the
-repository and compared by a script. Browser titles: 296 at the base, 303 at
-the head (15 gone, 22 new). Unit titles (one per `it`, a table counts once):
-979 at the base, 1002 at the head. Every title that is gone, with its
+repository and compared by a script. Browser titles: 296 at the base, 305 at
+the head (15 gone, 24 new). Unit titles (one per `it`, a table counts once):
+979 at the base, 1013 at the head. Every title that is gone, with its
 reason; the new titles are the rows of the test conditions above. The second
 cycle (after the final review) only added titles: compared with the list made
 before it, none is gone. The third cycle renamed one unit title, "an edit made
@@ -482,10 +483,15 @@ the move, the store, the screen adapter and the dialog.
 
 ## Results
 
-- **Local checks at `803d588`:** `format:check`, `lint`, `typecheck`,
-  `typecheck:app`, `typecheck:api` and `check:pii` exit 0; `test:unit` 55
-  files, 1677 passed and 10 skipped; `test:e2e` 295 passed and 4 skipped (at
-  `c2eb144`: 291 passed and 5 skipped).
+- **Local checks at `99a786f`** (code as at `0aefc2d`): `format:check`,
+  `lint`, `typecheck`, `typecheck:app`, `typecheck:api` and `check:pii` exit
+  0; `test:unit` 56 files, 1713 passed and 10 skipped; `test:e2e` 301 passed
+  and 4 skipped, run at `0aefc2d` (at `c2eb144`: 291 passed and 5 skipped).
+- **The TDD evidence check** (`scripts/check-tdd-evidence.mjs`, run locally
+  with `BASE_SHA=c2eb144` at `99a786f`): exit 0, every Red row fails at its
+  commit with its message and passes at the head.
+- **`api/[...all].js`** was rebuilt at `fc3536e` (the lock's words moved to
+  `shared/`); `build:app` would fail on a stale bundle.
 - **Pictures:** no screenshot baseline changed; the visual specs pass with
   the baselines of `main`. The new screens (a failed move, a closed planner,
   the conflict dialog's new text) have no screenshot test, so there is no new
@@ -572,7 +578,18 @@ recorded. All four are in that code.
 
 The fixes are a fifth cycle: Red `1fe621a`, Green `0aefc2d`.
 
-SCOPED-REVIEWS-BELOW
+**The last reading** (a new reader on a mid model; the diff
+`4acec6c..0aefc2d` of `app/`). No defect. It traced every path to a load's
+dispatch: each passes an `await` first, so `flushSync` never runs inside a
+render or an effect. One design note, recorded and not changed: an answer
+of `GET /api/documents` with no `data` key now gives a backup of an empty
+planner on the failed-move screen, with no warning. The server always
+sends the key (`null` when there is no row), so only a broken answer could
+do it.
+
+**Not verified by a test** (recorded): App's layout effect and the
+`flushSync` of loads close windows of a few milliseconds; this project has
+no React render tests that could hold one.
 
 ## Release-day list
 
