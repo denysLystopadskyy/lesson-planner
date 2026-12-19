@@ -150,6 +150,7 @@ type ReplaceRequest = {
 };
 type ChangesAnswer = {
   revision: number;
+  written: boolean; // batch 8.5: the revision rose for this request
   saved: { kind: ItemKind; id: string; updatedAt: string | null }[];
 };
 type Conflict =

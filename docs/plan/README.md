@@ -106,8 +106,9 @@ record that holds the detail.
   before the move (DEF-003), and cover an account with no `data` row. Not verified: the row lock with two
   parallel connections, and a signed-in load on production after #151. Risks R10 and R2 are not rated.
 - **From batch 8.5** ([page](p8-05-browser-side-of-saving.md)): for 8.6, wire in DEF-043's fix
-  (`hasUnsaved`) and remove the unused `store.ts` state; switch the three modules on. The revision
-  rule has one recorded limit (an answer that fits by one can hide one save of another device).
+  (`hasUnsaved`) and remove the unused `store.ts` state; switch the three modules on; show a `413`
+  and a `400` of a save, never retry them. For 8.8: DEF-050 and DEF-051 (moves meet a `400` after
+  a conflict), pinned with skipped tests.
 - **Housekeeping and friends:** [#116](https://github.com/denysLystopadskyy/lesson-planner/issues/116) (old branches and preview
   databases; the preview branches of #116 itself were deleted on 2026-12-18),
   [#144](https://github.com/denysLystopadskyy/lesson-planner/issues/144) (delete the Neon preview branch when a pull request closes),

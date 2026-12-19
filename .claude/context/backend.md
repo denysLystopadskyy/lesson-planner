@@ -102,6 +102,14 @@ not change.
   one; a listed lesson that is already gone is not a conflict. The rule is
   row 4 of the decision table, after "already saved" and "deleted" and before
   "newer", so one conflict carries a renamed group and its new lesson.
+- **The answer says whether the request wrote** (`written` in
+  `ChangesAnswer`, final review of 8.5, finding 4). The revision rises by one
+  exactly when it did. Without it the browser could not tell "this request
+  wrote" from "nothing written, and another device saved once", and a
+  replacement could overwrite the other device.
+- **Known, for 8.8:** a stale edit of a moved lesson is a `400`, not a `409`
+  (DEF-050), and "keep mine" after two moves into one day can be refused
+  (DEF-051). The app first writes moves in 8.8.
 - **No new query and no migration.** `readStored` already read every lesson
   of a group the request names; the pinned count of 48 in
   `api/documents-scope.test.ts` stays.

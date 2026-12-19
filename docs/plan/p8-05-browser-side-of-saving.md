@@ -174,13 +174,13 @@ Pure functions; no DOM global. The clock and the visibility are inputs.
 
 **Keep mine or use the saved one (5 reasons × 2 choices).**
 
-| Reason            | Keep mine                                                                    | Use the saved one                                                 |
-| ----------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `newer`           | The view takes the stored version; my value is sent again on it              | The screen takes the stored value                                 |
-| `deleted`         | The item leaves the view, so it is created again (a group: with its lessons) | The item leaves the screen too (a group: with its lessons)        |
-| `day-taken`       | The stored lesson takes my values and keeps its id; a move points to it      | My lesson goes; the stored one is shown; a move to mine goes back |
-| `group-deleted`   | The group and its lessons leave the view, so all are created again           | The group and its lessons leave the screen                        |
-| `lessons-changed` | The view takes the stored group and lessons; the deletion is sent again      | The group and all its stored lessons come back to the screen      |
+| Reason            | Keep mine                                                                                                           | Use the saved one                                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `newer`           | The view takes the stored version; my value is sent again on it                                                     | The screen takes the stored value                                                                                       |
+| `deleted`         | The item leaves the view, so it is created again (a group: with its lessons; settings or template: with no base)    | The item leaves the screen too (a group: with its lessons; settings or template: the default)                           |
+| `day-taken`       | The stored lesson takes my values and keeps its id; a move points to it; my lesson's old row goes when it was saved | My lesson goes back to its saved day, or goes when it was never saved; a move to it goes back, or becomes planned again |
+| `group-deleted`   | The group and its lessons leave the view, so all are created again                                                  | The group and its lessons leave the screen                                                                              |
+| `lessons-changed` | The view takes the stored group and lessons; the deletion is sent again                                             | The group and all its stored lessons come back to the screen                                                            |
 
 ### The revision rule — a state machine
 
@@ -193,34 +193,38 @@ The tab keeps two numbers (design, "A screen must not stay old"):
 
 Three states: **current**, **behind** (another device saved; load as soon as
 possible), **behind with edits** (another device saved, but the tab has
-unsent edits; load once they are sent). An answer **fits** when the tab is
-current and the revision is `base` (nothing was written, for example a retry
-after a lost answer) or `base + 1` (this save wrote). Any other answer
+unsent edits; load once they are sent). The server's answer says whether the
+request **wrote** (`written`, added after the final review, finding 4). An
+answer **fits** when the tab is current and the revision is `base + 1` for a
+request that wrote, or `base` for one that wrote nothing. Any other answer
 **jumps**. After every event the tab is current, or behind: "behind" when
 nothing is unsent, "behind with edits" otherwise. `mustLoad` is true exactly
 in **behind**. `base` moves only with a fitting answer or a load.
 
-| Event                                        | From current      | From behind       | From behind with edits |
-| -------------------------------------------- | ----------------- | ----------------- | ---------------------- |
-| loaded                                       | current           | current           | current                |
-| an answer that fits by +1, nothing unsent    | current           | behind            | behind                 |
-| an answer that fits by 0, edits unsent       | current           | behind with edits | behind with edits      |
-| an answer that jumps, nothing unsent         | behind            | behind            | behind                 |
-| an answer that jumps, edits unsent           | behind with edits | behind with edits | behind with edits      |
-| a conflict                                   | behind with edits | behind with edits | behind with edits      |
-| visible after more than 60 s, nothing unsent | behind            | behind            | behind                 |
-| visible after more than 60 s, edits unsent   | behind with edits | behind with edits | behind with edits      |
-| visible after exactly 60 s, nothing unsent   | current           | behind            | behind                 |
-| an edit                                      | current           | behind with edits | behind with edits      |
-| all sent                                     | current           | behind            | behind                 |
+| Event                                                  | From current      | From behind       | From behind with edits |
+| ------------------------------------------------------ | ----------------- | ----------------- | ---------------------- |
+| loaded                                                 | current           | current           | current                |
+| an answer that fits (+1, written), nothing unsent      | current           | behind            | behind                 |
+| an answer that fits (0, nothing written), edits unsent | current           | behind with edits | behind with edits      |
+| +1 but nothing written, nothing unsent                 | behind            | behind            | behind                 |
+| an answer that jumps, nothing unsent                   | behind            | behind            | behind                 |
+| an answer that jumps, edits unsent                     | behind with edits | behind with edits | behind with edits      |
+| a conflict                                             | behind with edits | behind with edits | behind with edits      |
+| visible after more than 60 s, nothing unsent           | behind            | behind            | behind                 |
+| visible after more than 60 s, edits unsent             | behind with edits | behind with edits | behind with edits      |
+| visible after exactly 60 s, nothing unsent             | current           | behind            | behind                 |
+| an edit                                                | current           | behind with edits | behind with edits      |
+| all sent                                               | current           | behind            | behind                 |
 
-**A known limit, recorded.** An answer that fits by `base + 1` can hide one
-save of another device in a single case: this tab's request wrote nothing
-(every change was already on the server exactly as sent) **and** the other
-device saved once. Then the tab stays current until the next load (at the
-latest, the next time it is visible after a minute). Telling the two apart
-would need a new field in `ChangesAnswer`; the case needs another device to
-save exactly the same values first.
+**One load too many, on purpose.** A retry after a lost answer writes
+nothing, and its answer is `base + 1` (the lost attempt wrote). The tab
+cannot tell that from "nothing written, and another device saved once", so
+it is behind and loads once. A load is safe; staying old is not (R13). The
+first version of this page accepted `base + 1` for any answer, and recorded
+a limit for it; the final review (finding 4) showed that the limit was wider
+than written: a deletion of something another device had already deleted
+wrote nothing, the tab stayed current, and its `PUT` brought back the group
+the other device deleted. `written` closes it.
 
 ### `app/src/planner-backup.ts` — backup version 2
 
@@ -233,7 +237,9 @@ save exactly the same values first.
   converted as the move does: `withCurrencies` with the file's default
   currency (DEF-003), `refusalsOf` (a refusal names the group and the value),
   then `fromDocument` with the account's time zone. Every lesson is planned,
-  with no time.
+  with no time. The result then passes the server's checks too
+  (`parseReplace`; final review, finding 9), because the settings and the
+  template are not part of `refusalsOf`.
 - A file of version 3 or higher is refused as newer. `backup.ts` is not
   changed: the app's live backup stays exactly as it is.
 
@@ -277,22 +283,23 @@ stubbed `fetch`), CIT is component integration testing (the Hono app with
 PGlite, or the browser modules against it). All tests are functional and
 black-box unless the row says otherwise.
 
-| ID  | Test condition                                                   | Test level | Test type  | Technique                              | Coverage items                                                                                                                                                                                                                                                                                                                                                                      | File                                   |
-| --- | ---------------------------------------------------------------- | ---------- | ---------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| C1  | The `lessons` of a group deletion has a good form                | CT         | functional | equivalence partitioning               | 15: 3 valid lists (empty, one, three); 12 invalid forms (missing, not a list, not an object, a bad id, an id in capitals, a null base, a base not in the server's form, no base, a field more, an id twice, on a lesson deletion, on a group value)                                                                                                                                 | `api/planner-changes.test.ts`          |
-| C2  | The fifth case: a group deletion meets lessons it did not know   | CIT        | functional | decision table testing                 | 9 rules (10 tests): every lesson known → written; a lesson added → `409` with the group and every lesson, nothing written, the revision unchanged; keep mine → all deleted; use saved → all stay; a lesson changed (completed) → conflict; a known lesson gone → written; renamed and added → one `lessons-changed`; renamed only → `newer`; the group already gone → saved         | `api/planner-save.test.ts`             |
-| C3  | Which items changed                                              | CT         | functional | equivalence partitioning               | 16: nothing changed; key order; a group new, changed, removed with its known lessons, removed with none; a lesson new, changed, removed; the single items changed; no settings or template on the server (default, new value); groups and single items first; `hasUnsaved`; `viewOf` and `itemsOf`; `replaceRequestOf`                                                              | `app/src/planner-sync.test.ts`         |
-| C4  | A save is split, and what depends on each other travels together | CT         | functional | 2-value BVA and scenario-based testing | 15: no change; 500 and 501 changes; the byte limit exactly and one byte below; UTF-8 bytes; every request within both limits; groups first; a move; the undo of a move; a day freed by a cancel and by a deletion; two lessons that trade days; the same day in two groups; the order kept; a unit larger than one request                                                          | `app/src/planner-sync.test.ts`         |
-| C5  | The view takes each saved version                                | CT         | functional | equivalence partitioning               | 5: a changed item; a new item; a deleted lesson; a deleted group with its lessons; the single items                                                                                                                                                                                                                                                                                 | `app/src/planner-sync.test.ts`         |
-| C6  | The revision rule                                                | CT         | functional | state transition testing               | 42: the 33 cells of the table (11 events × 3 states, all transitions); 9 checks of `base`, `seen` and `mustLoad` (the start, a fitting answer, a split save of three, a retry after a lost answer, a jump keeps the base, a revision below the base, a load, a conflict with no revision)                                                                                           | `app/src/planner-sync.test.ts`         |
-| C7  | Keep mine or use the saved one, for each reason                  | CT         | functional | decision table testing                 | 13: the 10 rules (5 reasons × 2 choices); a group deleted here that is newer elsewhere, use saved; one choice for every conflict; `needsDialog` (conflicts, an error alone)                                                                                                                                                                                                         | `app/src/planner-sync.test.ts`         |
-| C8  | Each status of each route means one thing                        | CT         | functional | equivalence partitioning               | 20: open 200, with `confirmFrom`, 401, 422, 503, no answer; changes 200, 409, 400, 413, 401, 500, 503, not JSON; replace 200, 409, 400; delete 200, without the counts, 500                                                                                                                                                                                                         | `app/src/planner-api.test.ts`          |
-| C9  | The canonical time zone (DEF-048, the browser's half)            | CT         | functional | equivalence partitioning               | 9: four names (one in lower case, one with Intl's own canonical name); three that are not zones (unknown, empty, an offset); the browser's zone; an unknown browser zone becomes `UTC`                                                                                                                                                                                              | `app/src/planner-api.test.ts`          |
-| C10 | Backup files of version 2 and version 1                          | CT         | functional | equivalence partitioning               | 14: version 2 round trip with its counts; a null template; version 1 converted (DEF-003, planned lessons with no time); version 1 round trip through `toDocument`; version 1 refused with the group and the value; version 3; four files that are not a backup; version 2 with a lesson out of limits; with a lesson in no group; a fingerprint that does not match; no fingerprint | `app/src/planner-backup.test.ts`       |
-| C11 | The browser modules against the real server                      | CIT        | functional | scenario-based testing                 | 6: a save of 620 changes split in two, then a move at the edge of a split; another device noticed (a jump, a load, `PUT` refused then accepted); the fifth case with its `409`, keep mine and use saved; a retry after a lost answer                                                                                                                                                | `api/planner-sync.test.ts`             |
-| C12 | Every query stays scoped, and no new one is needed               | static     | white-box  | checklist-based testing                | 48 (unchanged)                                                                                                                                                                                                                                                                                                                                                                      | `api/documents-scope.test.ts`          |
-| C13 | No file of the app imports the new modules                       | static     | white-box  | checklist-based testing                | 5: the files are found; an import is found; one per module (3). Fault F24 found a gap (a bare `import`), fixed in `8b1c677`                                                                                                                                                                                                                                                         | `app/src/planner-switched-off.test.ts` |
-| C14 | The saving routes and the app answer as before                   | CIT        | functional | regression testing                     | existing files                                                                                                                                                                                                                                                                                                                                                                      | existing files                         |
+| ID  | Test condition                                                   | Test level | Test type  | Technique                              | Coverage items                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | File                                   |
+| --- | ---------------------------------------------------------------- | ---------- | ---------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| C1  | The `lessons` of a group deletion has a good form                | CT         | functional | equivalence partitioning               | 15: 3 valid lists (empty, one, three); 12 invalid forms (missing, not a list, not an object, a bad id, an id in capitals, a null base, a base not in the server's form, no base, a field more, an id twice, on a lesson deletion, on a group value)                                                                                                                                                                                                                                                            | `api/planner-changes.test.ts`          |
+| C2  | The fifth case: a group deletion meets lessons it did not know   | CIT        | functional | decision table testing                 | 9 rules (10 tests): every lesson known → written; a lesson added → `409` with the group and every lesson, nothing written, the revision unchanged; keep mine → all deleted; use saved → all stay; a lesson changed (completed) → conflict; a known lesson gone → written; renamed and added → one `lessons-changed`; renamed only → `newer`; the group already gone → saved                                                                                                                                    | `api/planner-save.test.ts`             |
+| C3  | Which items changed                                              | CT         | functional | equivalence partitioning               | 16: nothing changed; key order; a group new, changed, removed with its known lessons, removed with none; a lesson new, changed, removed; the single items changed; no settings or template on the server (default, new value); groups and single items first; `hasUnsaved`; `viewOf` and `itemsOf`; `replaceRequestOf`                                                                                                                                                                                         | `app/src/planner-sync.test.ts`         |
+| C4  | A save is split, and what depends on each other travels together | CT         | functional | 2-value BVA and scenario-based testing | 15: no change; 500 and 501 changes; the byte limit exactly and one byte below; UTF-8 bytes; every request within both limits; groups first; a move; the undo of a move; a day freed by a cancel and by a deletion; two lessons that trade days; the same day in two groups; the order kept; a unit larger than one request                                                                                                                                                                                     | `app/src/planner-sync.test.ts`         |
+| C5  | The view takes each saved version                                | CT         | functional | equivalence partitioning               | 5: a changed item; a new item; a deleted lesson; a deleted group with its lessons; the single items                                                                                                                                                                                                                                                                                                                                                                                                            | `app/src/planner-sync.test.ts`         |
+| C6  | The revision rule                                                | CT         | functional | state transition testing               | 46: the 36 cells of the table (12 events × 3 states, all transitions); 10 checks of `base`, `seen` and `mustLoad` (the start, a fitting answer, a split save of three, a retry after a lost answer loads once, nothing written at the base, a jump keeps the base, a revision below the base, a load, a conflict with no revision)                                                                                                                                                                             | `app/src/planner-sync.test.ts`         |
+| C7  | Keep mine or use the saved one, for each reason                  | CT         | functional | decision table testing                 | 18: the 10 rules (5 reasons × 2 choices); a group deleted here that is newer elsewhere, use saved; one choice for every conflict; `needsDialog` (conflicts, an error alone); after the final review: day-taken with a saved lesson (both choices), a move never saved (use saved), a deleted settings and template (both choices)                                                                                                                                                                              | `app/src/planner-sync.test.ts`         |
+| C8  | Each status of each route means one thing                        | CT         | functional | equivalence partitioning               | 20: open 200, with `confirmFrom`, 401, 422, 503, no answer; changes 200, 409, 400, 413, 401, 500, 503, not JSON; replace 200, 409, 400; delete 200, without the counts, 500                                                                                                                                                                                                                                                                                                                                    | `app/src/planner-api.test.ts`          |
+| C9  | The canonical time zone (DEF-048, the browser's half)            | CT         | functional | equivalence partitioning               | 9: four names (one in lower case, one with Intl's own canonical name); three that are not zones (unknown, empty, an offset); the browser's zone; an unknown browser zone becomes `UTC`                                                                                                                                                                                                                                                                                                                         | `app/src/planner-api.test.ts`          |
+| C10 | Backup files of version 2 and version 1                          | CT         | functional | equivalence partitioning               | 16: version 2 round trip with its counts; a null template; version 1 converted (DEF-003, planned lessons with no time); version 1 round trip through `toDocument`; version 1 refused with the group and the value; version 1 that the server would refuse after the conversion (an empty default currency, a lone surrogate in the template); version 3; four files that are not a backup; version 2 with a lesson out of limits; with a lesson in no group; a fingerprint that does not match; no fingerprint | `app/src/planner-backup.test.ts`       |
+| C11 | The browser modules against the real server                      | CIT        | functional | scenario-based testing                 | 7: a save of 620 changes split in two, then a move at the edge of a split; another device noticed (a jump, a load, `PUT` refused then accepted); the fifth case with its `409`, keep mine and use saved; a retry after a lost answer loads once; a deletion that writes nothing leaves the tab behind and its `PUT` refused. Two more tests pin DEF-050 and DEF-051 (skipped, not counted)                                                                                                                     | `api/planner-sync.test.ts`             |
+| C15 | The answer says whether the request wrote                        | CIT        | functional | equivalence partitioning               | 3: a write (and the revision rises by one); the same request again; a deletion of an item already gone                                                                                                                                                                                                                                                                                                                                                                                                         | `api/planner-save.test.ts`             |
+| C12 | Every query stays scoped, and no new one is needed               | static     | white-box  | checklist-based testing                | 48 (unchanged)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `api/documents-scope.test.ts`          |
+| C13 | No file of the app imports the new modules                       | static     | white-box  | checklist-based testing                | 5: the files are found; an import is found; one per module (3). Fault F24 found a gap (a bare `import`), fixed in `8b1c677`                                                                                                                                                                                                                                                                                                                                                                                    | `app/src/planner-switched-off.test.ts` |
+| C14 | The saving routes and the app answer as before                   | CIT        | functional | regression testing                     | existing files                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | existing files                         |
 
 ## Tasks
 
@@ -308,7 +315,9 @@ black-box unless the row says otherwise.
       (`cc409b5`).
 - [x] The full local checks, the end-to-end suite and the built app.
 - [x] Fault seeding (`8b1c677` widens C13).
-- [ ] The final review on the strongest model.
+- [x] The final review on the strongest model; findings 1, 2b, 3, 4 and 9
+      fixed in a second TDD cycle (`19d3fea`, `141a906`); 2a and 5 pinned as
+      DEF-050 and DEF-051 for 8.8; 6, 7 and 8 recorded.
 - [ ] Open the pull request with `Closes #123`.
 
 ## TDD log
@@ -317,17 +326,22 @@ C13 is a characterization test (testing.md §1.5): it passes before the code
 and after, so it is in the `Test:` commit `bccabdd` and has no Red row. Its
 seeded fault is F24 below.
 
-| Step  | Commit    | Command                                         | Result                                                    |
-| ----- | --------- | ----------------------------------------------- | --------------------------------------------------------- |
-| Red   | `78090f3` | `npx vitest run api/planner-changes.test.ts`    | fails with: `expected { Object (error) } to deeply equal` |
-| Red   | `78090f3` | `npx vitest run api/planner-save.test.ts`       | fails with: `lessons is not a field the planner holds`    |
-| Red   | `78090f3` | `npx vitest run api/planner-history.test.ts`    | fails with: `lessons is not a field the planner holds`    |
-| Green | `b95e29a` | `npm run test:unit`                             | passes: 42 files and 1 skipped, 1395 tests and 1 skipped  |
-| Red   | `8e2ca1e` | `npx vitest run app/src/planner-sync.test.ts`   | fails with: `Error: not implemented`                      |
-| Red   | `8e2ca1e` | `npx vitest run app/src/planner-api.test.ts`    | fails with: `Error: not implemented`                      |
-| Red   | `8e2ca1e` | `npx vitest run app/src/planner-backup.test.ts` | fails with: `Error: not implemented`                      |
-| Red   | `8e2ca1e` | `npx vitest run api/planner-sync.test.ts`       | fails with: `Error: not implemented`                      |
-| Green | `89d354e` | `npm run test:unit`                             | passes: 47 files and 1 skipped, 1540 tests and 1 skipped  |
+| Step  | Commit    | Command                                         | Result                                                          |
+| ----- | --------- | ----------------------------------------------- | --------------------------------------------------------------- |
+| Red   | `78090f3` | `npx vitest run api/planner-changes.test.ts`    | fails with: `expected { Object (error) } to deeply equal`       |
+| Red   | `78090f3` | `npx vitest run api/planner-save.test.ts`       | fails with: `lessons is not a field the planner holds`          |
+| Red   | `78090f3` | `npx vitest run api/planner-history.test.ts`    | fails with: `lessons is not a field the planner holds`          |
+| Green | `b95e29a` | `npm run test:unit`                             | passes: 42 files and 1 skipped, 1395 tests and 1 skipped        |
+| Red   | `8e2ca1e` | `npx vitest run app/src/planner-sync.test.ts`   | fails with: `Error: not implemented`                            |
+| Red   | `8e2ca1e` | `npx vitest run app/src/planner-api.test.ts`    | fails with: `Error: not implemented`                            |
+| Red   | `8e2ca1e` | `npx vitest run app/src/planner-backup.test.ts` | fails with: `Error: not implemented`                            |
+| Red   | `8e2ca1e` | `npx vitest run api/planner-sync.test.ts`       | fails with: `Error: not implemented`                            |
+| Green | `89d354e` | `npm run test:unit`                             | passes: 47 files and 1 skipped, 1540 tests and 1 skipped        |
+| Red   | `19d3fea` | `npx vitest run app/src/planner-sync.test.ts`   | fails with: `expected 'current' to be 'behind'`                 |
+| Red   | `19d3fea` | `npx vitest run app/src/planner-backup.test.ts` | fails with: `expected [Function] to throw an error`             |
+| Red   | `19d3fea` | `npx vitest run api/planner-sync.test.ts`       | fails with: `expected false to be true`                         |
+| Red   | `19d3fea` | `npx vitest run api/planner-save.test.ts`       | fails with: `expected [ false, 1 ] to deeply equal [ true, 1 ]` |
+| Green | `141a906` | `npm run test:unit`                             | passes: 47 files and 1 skipped, 1555 tests and 3 skipped        |
 
 - The Red commit `78090f3` changes the shared types only (`KnownLesson`, the
   `lessons-changed` conflict) and narrows one return type in
@@ -341,6 +355,11 @@ seeded fault is F24 below.
   `+01:00`, which the server refuses; the test that expects `null` for it was
   there from Red, and the code now checks the name with `isTimeZone`.
 - The `Test:` commit `8b1c677` widens C13 after fault seeding (F24).
+- **The second cycle** answers the final review. Its Red commit `19d3fea`
+  changes the type of `ChangesAnswer` and gives the server a placeholder
+  `written: false`, so that the types hold; Green fills it in. In Green
+  `141a906` one 8.4 oracle changed: C9 of 8.4 compared the repeated answer
+  with the first in full; the repeat now says `written: false`.
 
 ## Acceptance criteria
 
@@ -359,14 +378,14 @@ seeded fault is F24 below.
 
 - [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 locally. CI not yet run.
-- [x] Coverage: 217 / 217 (C1 15, C2 9, C3 16, C4 15, C5 5, C6 42, C7 13,
-      C8 20, C9 9, C10 14, C11 6, C12 48, C13 5); C14 is the regression
-      suites.
+- [x] Coverage: 232 / 232 (C1 15, C2 9, C3 16, C4 15, C5 5, C6 46, C7 18,
+      C8 20, C9 9, C10 16, C11 7, C12 48, C13 5, C15 3); C14 is the
+      regression suites. DEF-050 and DEF-051 are pinned, not counted.
 - [x] The TDD log is complete, with the fault seeding table.
-- [x] Every new anomaly has a DEF row or an explanation on this page: the
-      revision rule's limit and the two test changes are explained here; no
-      new DEF row.
-- [x] Counts: `test:unit` 1540 passed and 1 skipped; `test:e2e` 291 passed
+- [x] Every new anomaly has a DEF row or an explanation on this page:
+      DEF-050 and DEF-051; findings 6 to 8 of the final review are explained
+      there.
+- [x] Counts: `test:unit` 1555 passed and 3 skipped; `test:e2e` 291 passed
       and 5 skipped.
 
 ## Confirmation and regression testing
@@ -382,7 +401,8 @@ seeded fault is F24 below.
 ## Fault seeding
 
 Each defect was put into the code by a script, the named test files ran, and
-the code was restored (2026-12-19, at `6131a97`; F24 again at `8b1c677`). 25 faults: all 25 caught.
+the code was restored (2026-12-19, at `6131a97`; F24 again at `8b1c677`;
+F26 to F31 at `141a906`). 31 faults: all 31 caught.
 Two needed a second look, recorded in their rows.
 
 | #   | Defect put in on purpose                                                | Result                                                                                                                                                                                     |
@@ -411,30 +431,57 @@ Two needed a second look, recorded in their rows.
 | F22 | Version 1 without the file's default currency (DEF-003)                 | caught: 1 fails (C10)                                                                                                                                                                      |
 | F23 | Version 2 not checked with the server's checks                          | caught: 2 fail (C10)                                                                                                                                                                       |
 | F24 | The app imports `planner-sync` (a bare `import "./planner-sync"`)       | caught: 1 fails (C13). **Not caught at first:** C13 as committed in `bccabdd` read only imports with `from`. `8b1c677` widened it, and the fault then fails it                             |
-| F25 | The deployed entry built with `planner: true` (C16 of 8.4)              | not seeded again: `server/app.ts` and `api/deployed-entry.test.ts` do not change in this batch; 8.4's row 18 covers it                                                                     |
-
-F25 is listed so that the reader sees it was considered; it is not counted in
-the 25.
+| F25 | The deployed entry built with `planner: true` (C16 of 8.4)              | not seeded again: `server/app.ts` and `api/deployed-entry.test.ts` do not change in this batch; 8.4's row 18 covers it. Not counted                                                        |
+| F26 | The server says `written` on every answer                               | caught: 9 fail (C15, C11, and 8.4's C9)                                                                                                                                                    |
+| F27 | The revision rule ignores `written` (`base` or `base + 1` fits)         | caught: 4 fail (C6, C11)                                                                                                                                                                   |
+| F28 | Use saved on day-taken does not put a saved lesson back                 | caught: 1 fails (C7)                                                                                                                                                                       |
+| F29 | A move never saved keeps pointing to the dropped lesson                 | caught: 1 fails (C7)                                                                                                                                                                       |
+| F30 | A deleted settings row stays in the view                                | caught: 1 fails (C7)                                                                                                                                                                       |
+| F31 | Version 1 not run through the server's checks                           | caught: 2 fail (C10)                                                                                                                                                                       |
 
 ## Results
 
-- **Local, at `52ae8c7`:** `test:unit` 47 files passed and 1 skipped; 1540
-  tests passed and 1 skipped (DEF-049's pin). `test:e2e` (at `6131a97`; no
-  later commit changes code that it runs): 291 passed, 5 skipped, the same
-  counts as 8.4 in CI; no pixel baseline changed. The three typechecks,
-  `lint`, `format:check` and `check:pii` exit 0. `api/[...all].js` matches
-  `server/index.ts`.
+- **Local, at `141a906`:** `test:unit` 47 files passed and 1 skipped; 1555
+  tests passed and 3 skipped (the pins of DEF-049, DEF-050 and DEF-051).
+  `test:e2e` 291 passed and 5 skipped, the same counts as 8.4 in CI; no
+  pixel baseline changed. The three typechecks, `lint`, `format:check` and
+  `check:pii` exit 0. `api/[...all].js` matches `server/index.ts`. (Before
+  the final review, at `6131a97`: 1540 passed and 1 skipped; e2e the same.)
 - **Not switched on, proven twice.** C13 passes. And the app built with
   `vite build --config app/vite.config.ts` at `origin/main` (`8a5da41`) and
-  at `89d354e` is the same, byte for byte: the SHA-256 of all three files in
-  `app/dist` match, and the bundle holds no `/api/planner` text.
-- **No new query.** The pinned count of `api/documents-scope.test.ts` stays 48.
-- **No migration.** No Neon or Vercel write.
-- **The two test changes in Green commits** are recorded in the TDD log.
-- **The revision rule's known limit** (an answer that fits by one, when this
-  tab wrote nothing and another device saved once) is recorded under "The
-  revision rule". It is not a DEF: no code shows it yet, and 8.6 decides
-  whether `ChangesAnswer` needs a field.
+  at `141a906` is the same, byte for byte: the SHA-256 of all three files in
+  `app/dist` match (`index.html`, one script, one style sheet), and the
+  script holds no `/api/planner`, `lessons-changed` or `requestsOf` text.
+- **`scripts/check-tdd-evidence.mjs`, run locally** at `9426dba` (base: the
+  merge base with `main`): the seven Red rows of the first cycles fail at
+  their commits with the stated messages and pass at the head; the 8.4 rows
+  are skipped as merged. The second cycle's rows are checked by CI.
+- **No new query.** The pinned count of `api/documents-scope.test.ts` stays 48. **No migration.** No Neon or Vercel write.
+- **The test changes in Green commits** are recorded in the TDD log.
+
+## Final review
+
+A review of the whole branch at `9426dba` on the strongest model available to
+this session (Opus 5.5, 2026-12-19). It ran probes against the real
+`createApp({ planner: true })` on PGlite. It found sound: the server rule and
+its place in the decision table, all or nothing, the scope of every query,
+`requestsOf` (no split that the server must see together, the byte count, the
+500 items), `afterSave`, the revision rule apart from finding 4, backup
+version 2, the counts on this page, and that the built app holds none of the
+new code. Its fixes are the second TDD cycle (`19d3fea`, `141a906`).
+
+| #   | Finding                                                                                                                                   | Level  | What was done                                                                                                         |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------- |
+| 1   | Use the saved one on `day-taken` deleted her saved lesson: it left the screen but stayed in the view, so a deletion was sent              | high   | Fixed: the saved lesson goes back to its day (C7, two new cases; F28)                                                 |
+| 2a  | Keep mine on `day-taken` after two devices moved two lessons into one day: the server refuses two moves to one lesson (`400`)             | medium | **DEF-051**, pinned with a skipped test; for 8.8, which first writes moves                                            |
+| 2b  | Use the saved one on `day-taken`: a move that was never saved still pointed to the dropped lesson (`400`)                                 | medium | Fixed: it becomes planned again (C7, a new case; F29)                                                                 |
+| 3   | A `deleted` conflict on the settings or the template repeated without end                                                                 | medium | Fixed: keep mine sends it with no base; use the saved one shows the default (C7, two new cases; F30)                  |
+| 4   | The revision rule's limit was wider than recorded: a deletion that wrote nothing left the tab current, and its `PUT` undid another device | medium | Fixed: the answer says `written` (C15, C6, C11; F26, F27). The plan's `ChangesAnswer` changed                         |
+| 5   | A stale edit of a moved lesson is a `400`, not a `409` (8.4 server behaviour)                                                             | medium | **DEF-050**, pinned with a skipped test; for 8.8                                                                      |
+| 6   | A lost answer, then a group deletion: the server answers `lessons-changed` about her own edit                                             | low    | Kept and recorded here. The design says a lost answer makes no conflict; this one does, once, and both choices end it |
+| 7   | `canonicalTimeZone` gives older names on V8 (`Europe/Kyiv` becomes `Europe/Kiev`) than in Firefox and Safari                              | low    | Recorded on DEF-048. Nothing compares zone names yet                                                                  |
+| 8   | A unit that cannot be split answers `413`, which cannot be retried (about 3,400 lessons in one deleted group)                             | low    | Recorded. `isRetryable` already refuses a `413`; 8.6 must show it, not loop                                           |
+| 9   | A version 1 backup did not pass the server's checks after the conversion                                                                  | low    | Fixed: it passes `parseReplace` too (C10, two new cases; F31)                                                         |
 
 ## Merge order and dependencies
 
