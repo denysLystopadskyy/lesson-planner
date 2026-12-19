@@ -201,6 +201,17 @@ describe("C8 validation parity — checklist", () => {
       expect(validateDocument("template", "a\u0000b")).toBe(false);
     });
 
+    it("a lone surrogate in a group name and in the template (DEF-049)", () => {
+      const groups = [{ name: "A\ud800", price: 250, dates: [] }];
+
+      expect(groupsFromValue(groups)).toStrictEqual({
+        ok: true,
+        value: groups,
+      });
+      expect(validateDocument("data", groups)).toBe(false);
+      expect(validateDocument("template", "a\udc00b")).toBe(false);
+    });
+
     it("a date that is not YYYY-MM-DD", () => {
       const groups = [{ name: "A", price: 250, dates: ["6 July 2026"] }];
 
