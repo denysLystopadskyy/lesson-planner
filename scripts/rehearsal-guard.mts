@@ -1,37 +1,36 @@
-// The guards of scripts/rehearse-move.mts (batch 8.6a, final review findings
-// 1 and 2). Pure functions, tested in api/rehearsal-guard.test.ts.
+// The guards of scripts/rehearse-move.mts (batch 8.6a: the final review,
+// findings 1 and 2, and the scoped reviews of its fixes). Pure functions,
+// tested in api/rehearsal-guard.test.ts.
 //
 // The rehearsal moves the data it is given. On production that is the real
 // move, and the deployed app (planner: false) would then get 410 for every
-// old route: so production is refused by its endpoint id, which the person
-// running the script names from outside the repository. And the repository is
-// public: nothing printed may hold the connection string, a user id or her
-// data, also when something fails.
+// old route. So the script runs only on the branch the person names, and
+// never on the endpoint named as production; both ids come from outside the
+// repository. And the repository is public: nothing printed may hold the
+// connection string, a user id or her data, also when something fails.
+//
+// The connection string is checked by an allowlist, not a list of tricks:
+// the host must be exactly `localhost` or a Neon endpoint host, it may hold
+// no percent sign (so the guard and the driver cannot read it differently),
+// and only the query parameters that Neon's console writes are allowed.
 
 /** A Neon endpoint id, such as `ep-cool-darkness-123456`. */
 const ENDPOINT_ID = /^ep-[a-z0-9-]+$/;
 
 /**
- * The endpoint id of a Neon host, pooled (`-pooler`) or direct. A host name
- * has no case, and `pg` decodes a percent-encoded host, so both are undone
- * first (scoped review, finding 1).
+ * A Neon endpoint host: the endpoint id, `-pooler` for the pooled
+ * connection, then the region's domain under `neon.tech`, in which no label
+ * is another endpoint id. The first group is the endpoint id.
  */
-const endpointOf = (host: string): string => {
-  let decoded = host;
-  try {
-    decoded = decodeURIComponent(host);
-  } catch {
-    // Not valid percent-encoding: compared as written, and then it matches
-    // no endpoint id.
-  }
-  return (decoded.toLowerCase().split(".")[0] ?? "").replace(/-pooler$/, "");
-};
+const NEON_HOST =
+  /^(ep-[a-z0-9-]+?)(?:-pooler)?(?:\.(?!ep-)[a-z0-9-]+)+\.neon\.tech$/;
+
+/** The query parameters Neon's console puts into a connection string. */
+const ALLOWED_PARAMETERS = new Set(["sslmode", "channel_binding"]);
 
 /**
  * Why the rehearsal must not run against this database, or `null` when it
- * may. It may run only on the branch the person names, and never on the
- * endpoint named as production. A refusal never repeats the connection
- * string.
+ * may. A refusal never repeats the connection string.
  */
 export const targetRefusal = (
   url: string | undefined,
@@ -51,17 +50,16 @@ export const targetRefusal = (
   if (parsed.protocol !== "postgres:" && parsed.protocol !== "postgresql:") {
     return "REHEARSAL_DATABASE_URL is not a postgres:// or postgresql:// URL. Paste the connection string alone, not a psql command.";
   }
-  if (parsed.hostname === "") {
-    return "REHEARSAL_DATABASE_URL names no host. Paste the branch's connection string.";
-  }
-  if (parsed.searchParams.has("host") || parsed.searchParams.has("hostaddr")) {
-    return "REHEARSAL_DATABASE_URL has a host or hostaddr parameter, which would replace its host. Paste the connection string as Neon gives it.";
+  for (const key of parsed.searchParams.keys()) {
+    if (!ALLOWED_PARAMETERS.has(key)) {
+      return "REHEARSAL_DATABASE_URL has a parameter that Neon does not write (only sslmode and channel_binding are allowed). Paste the connection string as Neon gives it.";
+    }
   }
   if (
     productionEndpoint === undefined ||
     !ENDPOINT_ID.test(productionEndpoint)
   ) {
-    return "Set REHEARSAL_PRODUCTION_ENDPOINT to the endpoint id of production (ep-…), so that production can be refused.";
+    return "Set REHEARSAL_PRODUCTION_ENDPOINT to the endpoint id of production (ep-…), without -pooler.";
   }
   // `localhost` is the one name besides an endpoint id: a local container,
   // for trying the script (C6). Production is never on localhost.
@@ -69,16 +67,19 @@ export const targetRefusal = (
     branchEndpoint === undefined ||
     !(ENDPOINT_ID.test(branchEndpoint) || branchEndpoint === "localhost")
   ) {
-    return "Set REHEARSAL_BRANCH_ENDPOINT to the endpoint id of the branch (ep-…): the rehearsal runs only there.";
+    return "Set REHEARSAL_BRANCH_ENDPOINT to the endpoint id of the branch (ep-…), without -pooler: the rehearsal runs only there.";
   }
-  const endpoint = endpointOf(parsed.hostname);
-  if (
-    endpoint === productionEndpoint ||
-    branchEndpoint === productionEndpoint
-  ) {
-    return "Refused: this is production's endpoint. The rehearsal moves the data; run it on a branch.";
+  if (branchEndpoint === productionEndpoint) {
+    return "Refused: the branch named is production's endpoint. The rehearsal moves the data; run it on a branch.";
   }
-  if (endpoint !== branchEndpoint) {
+  const host = parsed.hostname.toLowerCase();
+  const endpoint =
+    branchEndpoint === "localhost"
+      ? host === "localhost"
+        ? "localhost"
+        : null
+      : (NEON_HOST.exec(host)?.[1] ?? null);
+  if (host.includes("%") || endpoint !== branchEndpoint) {
     return "Refused: the connection string is not for the branch named in REHEARSAL_BRANCH_ENDPOINT.";
   }
   if (!args.includes("--on-a-branch")) {
@@ -112,17 +113,24 @@ export const safeErrorText = (error: unknown): string => {
 
 /**
  * The last line of a rehearsal, and its exit code. A rehearsal that compared
- * no account has not shown anything, so it fails (scoped review, finding 2):
- * the wrong branch, or one that has moved already, must not look like a pass.
+ * no account, or no payment message, has not shown anything, so it fails:
+ * the wrong branch, one rehearsed already (the script moves every account),
+ * or an account with no message must not look like a pass.
  */
 export const verdict = (
   compared: number,
-  _messages: number,
+  messages: number,
   allEqual: boolean,
 ): { line: string; code: number } => {
   if (compared === 0) {
     return {
-      line: "Result: NOTHING COMPARED (no account to move: is this the right branch?)",
+      line: "Result: NOTHING COMPARED (no account to move: a branch that is not a fresh copy of production, or one rehearsed already?)",
+      code: 1,
+    };
+  }
+  if (messages === 0) {
+    return {
+      line: "Result: NOTHING COMPARED (no payment message in any account)",
       code: 1,
     };
   }
