@@ -163,7 +163,6 @@ the runbooks. Condition 2 runs both files on a Neon branch on release day.
 | Red      | `274056d` | `npx vitest run app/src/planner-save-loop.test.ts`                                                   | fails with: `Error: not implemented`                                                                            |
 | Red      | `bdf3aff` | `npx vitest run app/src/route.test.ts`                                                               | fails with: `expected { view: 'group', index: +0 } to deeply equal { view: 'main' }`                            |
 | Red      | `2a9cf72` | `npx vitest run app/src/planner-switched-off.test.ts`                                                | fails with: `expected [ 'StoreProvider.tsx' ] to deeply equal []`                                               |
-| Red      | `2a9cf72` | `npx vitest run app/src/conflict-lines.test.ts`                                                      | fails with: `Cannot find module './conflict-lines'`                                                             |
 | Green    | `2c3efe3` | `npx vitest run app`                                                                                 | passes                                                                                                          |
 | Red      | `f2125e5` | `npx vitest run api/deployed-entry.test.ts`                                                          | fails with: `expected 404 to be 401`                                                                            |
 | Green    | `5b9e615` | `npm run test:unit`                                                                                  | passes                                                                                                          |
@@ -184,7 +183,12 @@ Notes on the evidence, so that nothing reads stronger than it is:
 - **Red by a stub.** At `2bf8029` all 5 tests of C19 and C20, and at
   `274056d` all 19 of C21, fail by the stub's "not implemented", not on an
   assertion. At `d84f764` 2 of the 11 failing tests of C9 fail by the stub of
-  `serverRefusal`. At `2a9cf72` C22 fails because its module is missing.
+  `serverRefusal`. **C22 has no Red row:** its test is in the Red commit
+  `2a9cf72`, but there it fails because its module is missing, and the TDD
+  evidence check does not accept "Cannot find module" as a red failure
+  (testing.md §1.5 asks for a stub). Found by running the check locally;
+  the row was taken out rather than claimed. F13 shows that C22 fails on its
+  assertion when a sentence is wrong.
   Fault seeding (below) shows that each of these tests fails on its
   assertion when the code is wrong.
 - **Code drafted before its Red commit.** The screen of a failed move, the
