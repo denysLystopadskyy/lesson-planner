@@ -26,11 +26,15 @@ const appFiles = (dir: string): string[] =>
     return [full];
   });
 
-/** The modules a file imports, by the last part of the path. */
+/**
+ * The modules a file imports, by the last part of the path: `import … from`,
+ * `export … from`, a bare `import "…"` (found by fault seeding, F24) and
+ * `import("…")`.
+ */
 const importsOf = (file: string): string[] =>
   [
     ...readFileSync(file, "utf8").matchAll(
-      /(?:import|export)[^"']*?from\s*["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g,
+      /\b(?:import|export)\b[^"';]*?["']([^"']+)["']|\bimport\(\s*["']([^"']+)["']\s*\)/g,
     ),
   ].map((match) =>
     path.basename(match[1] ?? match[2] ?? "").replace(/\.(ts|tsx)$/, ""),
