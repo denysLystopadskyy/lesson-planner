@@ -82,15 +82,15 @@ Looked at on 2026-12-19, before writing our own code.
 
 The risk levels are the design's proposals; the owner has not rated them.
 
-| Risk                                        | Likelihood | Impact | Risk level | Effect on testing                                                                                                                                                   |
-| ------------------------------------------- | ---------- | ------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R10 The move changes or loses data          | low        | high   | high       | Every seeded browser spec runs the move; every message compared (C24); the rehearsal on a branch (release day)                                                      |
-| R1 A payment message is wrong               | low        | high   | high       | C19 (differential, every edit), C24 (byte for byte through the screen), 8.6a's C4                                                                                   |
-| R4 A refused or broken save is not shown    | low        | high   | high       | C21 (each answer of a save), the browser save specs, DEF-043 confirmed                                                                                              |
-| R11 An outdated tab writes old data         | medium     | high   | high       | C18 at the base (today's app); the revision rule in C21 and C25 (two tabs)                                                                                          |
-| R13 A tab stays old                         | medium     | medium | medium     | C21 (load after a jump, after more than a minute hidden), C25                                                                                                       |
-| R14 The way back loses a change             | low        | high   | high       | 8.6a's C3 on PGlite; both runbooks on a Neon branch on release day (condition 2); the revert's merge is blocked by `tdd-evidence` until the owner decides (step 11) |
-| New: a stored value over a limit blocks her | low        | high   | high       | The move fails and says so (`stored-limit-values.spec.ts`); release-day step 3 counts such values on production (0)                                                 |
+| Risk                                        | Likelihood | Impact | Risk level | Effect on testing                                                                                                                                                                      |
+| ------------------------------------------- | ---------- | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R10 The move changes or loses data          | low        | high   | high       | Every seeded browser spec runs the move; every message compared (C24); the rehearsal on a branch (release day)                                                                         |
+| R1 A payment message is wrong               | low        | high   | high       | C19 (differential, every edit), C24 (byte for byte through the screen), 8.6a's C4                                                                                                      |
+| R4 A refused or broken save is not shown    | low        | high   | high       | C21 (each answer of a save), the browser save specs, DEF-043 confirmed                                                                                                                 |
+| R11 An outdated tab writes old data         | medium     | high   | high       | C18 at the base (today's app); the revision rule in C21 and C25 (two tabs)                                                                                                             |
+| R13 A tab stays old                         | medium     | medium | medium     | C21 (load after a jump, after more than a minute hidden), C25                                                                                                                          |
+| R14 The way back loses a change             | low        | high   | high       | 8.6a's C3 on PGlite; both runbooks on a Neon branch on release day (condition 2); a revert merges on a green `checks` job, and its `tdd-evidence` job fails without blocking (step 11) |
+| New: a stored value over a limit blocks her | low        | high   | high       | The move fails and says so (`stored-limit-values.spec.ts`); release-day step 3 counts such values on production (0)                                                                    |
 
 ## Entry criteria
 
@@ -98,9 +98,10 @@ The risk levels are the design's proposals; the owner has not rated them.
 - [x] The test basis above is written down.
 - [x] The batch can pass its own exit criteria with only what it ships. The
       release-day steps are conditions of the merge, not of the exit criteria.
-- [x] #101 (a required CI check) is set: **done on 2026-12-21** (release-day
-      step 1). On 2026-12-19 the branch protection read answered "Branch not
-      protected" and the list of rulesets was empty.
+- [x] #101 (the `checks` job is a required check on `main`) is set: **done on
+      2026-12-21**, "Checks only" (release-day step 1). On 2026-12-19 the
+      branch protection read answered "Branch not protected" and the list of
+      rulesets was empty.
 
 ## Test conditions
 
@@ -667,18 +668,27 @@ in the chat, asked for that write. The exception is step 4 by the workflow:
 the owner's approval of the run in GitHub is the yes for the branch it makes
 and deletes (and for the snapshot of step 5, when the run says `yes`).
 
-1. **#101 is set: done on 2026-12-21.** On 2026-12-21 at 16:12 UTC the
-   planning session set it through GitHub's API, on the owner's word "bind
-   everyone", and read it back with
-   `gh api repos/denysLystopadskyy/lesson-planner/branches/main/protection`:
-   `checks` and `tdd-evidence` are required status checks on `main`,
-   accepted only from GitHub Actions; administrators are bound too; no
-   review is required; a pull request need not be up to date with `main`.
-   Seen right after: pull request #164, with a running `checks` job, became
-   "blocked", and this pull request stayed "clean". **Not shown:** a pull
-   request with a red job was not tried. Evidence on issue
-   [#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101#issuecomment-7918563205).
-   It was not set when read on 2026-12-19.
+1. **#101 is set: done on 2026-12-21.** The history, all on 2026-12-21:
+   - At 16:12 UTC the planning session set classic branch protection on
+     `main` through GitHub's API, on the owner's word "bind everyone", with
+     two required checks, `checks` and `tdd-evidence`. Evidence on issue
+     [#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101#issuecomment-7918563205).
+   - **Decided by the owner on 2026-12-21, in chat: "Checks only".** At 16:37
+     UTC the planning session changed the rule and read it back with
+     `gh api repos/denysLystopadskyy/lesson-planner/branches/main/protection`.
+     **One** required check, `checks`, accepted only from GitHub Actions;
+     administrators stay bound; no review is required; a pull request need
+     not be up to date with `main`. `tdd-evidence` is **not** required (it
+     was from 16:12 to 16:37 UTC); the planning session reads it before every
+     merge. Evidence on issue
+     [#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101#issuecomment-7919318164).
+   - So a revert pull request merges when its `checks` job is green, which
+     takes one CI run (step 11).
+   - **Not shown:** no revert pull request and no pull request with a red job
+     was tried. Seen right after the first change: pull request #164, with a
+     running `checks` job, became "blocked", and this pull request stayed
+     "clean".
+   - It was not set when read on 2026-12-19.
 2. **8.6a works on production with a signed-in save: done on 2026-12-21.**
    With 8.6a live, this is the only evidence that the changed old routes
    save; the planning session's other reads stop at the token check. The
@@ -720,16 +730,34 @@ and deletes (and for the snapshot of step 5, when the run says `yes`).
    **A session never starts, approves or re-runs this workflow**
    (`.claude/context/security-auth.md`); it prepares the owner's steps and
    reads the result afterwards.
-   - **Entry condition, read by the planning session on the day** (GitHub's
-     settings of the repository, a read): the environment `neon-rehearsal`
-     lists a **branch policy for `main` only**, **one required reviewer**, and
-     **no administrators' bypass**. If one of the three is missing, the run
-     does not start until the owner has set it. The workflow's first check
-     does not look at the branch policy, so a run passes without it.
-     **Dated fact:** the branch policy was **still missing when read on
-     2026-12-21 at 16:10 UTC** (after the trial run; `deployment_branch_policy`
-     was `null`, and no policy was listed); the owner was asked to set it.
-     Whether it has been set since is **not verified** here.
+   - **Entry conditions.** Both must hold before the owner starts the run.
+     1. **The environment, read by the planning session on the day** (GitHub's
+        settings of the repository, a read): `neon-rehearsal` lists a **branch
+        policy for `main` only**, **one required reviewer**, and **no
+        administrators' bypass**. If one of the three is missing, the run does
+        not start until the owner has set it. **Dated facts:**
+        - The branch policy was still missing when read on 2026-12-21 at 16:10
+          UTC (after the trial run; `deployment_branch_policy` was `null`).
+        - **It is set.** On 2026-12-21 at 16:31 UTC the planning session set it
+          through GitHub's API, on the owner's word "Set the rule", and read it
+          back: custom branch policies on; exactly one policy, `main` (a
+          branch); one required reviewer, the owner; no administrators'
+          bypass; one secret, `NEON_REHEARSAL_PROJECT_ID`. Evidence on issue
+          [#124](https://github.com/denysLystopadskyy/lesson-planner/issues/124#issuecomment-7919146527).
+          **Not shown:** that GitHub refuses a run from another branch.
+     2. **A second trial run by the owner has passed. It has not happened
+        yet (open).** Batch 8.6e
+        ([page](p8-06e-environment-branch-rule.md), merged on 2026-12-21 at
+        16:45 UTC as #164) made the workflow's first check refuse a run when
+        administrators can bypass the environment's rules, or when the
+        environment is not limited to the branch `main`. So the first check
+        **does** look at the branch policy now; before 8.6e it looked only at
+        the reviewer, and the trial run passed without the rule. **Not
+        verified:** the stricter check has never run on GitHub. It reads
+        `can_admins_bypass`, a field that GitHub's documentation does not list,
+        and the list of branch policies, both with the job's own token. If the
+        token does not get them, the check refuses every run. The planning
+        session still reads the environment on the day.
    - **Run it:** Actions → Rehearse the move → Run workflow, from `main`,
      with **ref** = the branch of this pull request, **sha** = its head
      commit (all 40 digits, read from the pull request page on the day; this
@@ -783,13 +811,15 @@ and deletes (and for the snapshot of step 5, when the run says `yes`).
        GitHub's approval dialog shows the run's inputs; the other lines of
        "Not verified by anyone" on the 8.6d page that a green run cannot show.
        The trial also did not show that the branch policy works, because the
-       policy was missing.
+       policy was missing then. It was run with the first check of 8.6d; the
+       check of 8.6e has not run on GitHub (entry condition 2).
      - **After the trial (2026-12-21):** the owner says the trial key is
        revoked in the Neon console; a session cannot see that, so it is not
        verified by a read. The environment secret `NEON_REHEARSAL_API_KEY` is
        deleted: the environment listed one secret,
        `NEON_REHEARSAL_PROJECT_ID`, when read at 16:10 UTC. The branch policy
-       for `main` was still missing at that time (see the entry condition).
+       for `main` was still missing at that time; it was set at 16:31 UTC (entry
+       condition 1).
    - **If the workflow cannot run: the by-hand way (the fallback only).**
      Use it only on a day when the workflow cannot run. It is the way of
      this page before batch 8.6d; since the owner's decision it does not run
@@ -881,25 +911,23 @@ and deletes (and for the snapshot of step 5, when the run says `yes`).
 11. **If anything is wrong: the way back.** `db/runbooks/return-to-documents.sql`
     for each moved account (`select user_id from planners where moved_at is not null`;
     a Neon write, owner's yes), then `git revert` of 8.6b, merged and
-    deployed (not Vercel's Instant Rollback). **Since #101 is set, a direct push to `main` is refused, and "merge the
-    revert" needs both required checks green on the revert pull request.**
-    **Read from the code on 2026-12-21, not run (no revert pull request was
-    opened):** the revert changes production code (`app/`, `api/`, `server/`,
-    `db/`) and deletes this batch's page, which is not on `main` today. The
-    check script leaves out a page the branch deleted, so no batch page is
-    left, and its rule R2 (production code changed, no batch page changed)
-    gives **fail**; if the revert also touches an older batch page, rule R9
-    (only Red rows already on the base) also fails. `tdd-evidence` is a
-    required check and administrators are bound, so GitHub would refuse the
-    merge. `.claude/context/testing.md` §1.5 names four exceptions, and none
-    is a revert. **TBD: the owner's decision, asked on 2026-12-21:** either
-    only `checks` stays a required check, so that a revert with a green suite
-    can merge, or both stay required and the owner switches the rule off in
-    Settings → Branches before "merge the revert" and on again after. **The
-    order does not change:** `return-to-documents.sql` first (it sets
-    `locked`, so during the wait the new version answers "closed for a few
-    minutes"), then the revert. Even with green checks the wait is several
-    minutes. The old version works on the old document at
+    deployed (not Vercel's Instant Rollback). **Since #101 is set, a direct push to `main` is refused.** **Decided by
+    the owner on 2026-12-21, in chat: "Checks only"** (step 1): only `checks`
+    is required, so the revert pull request merges when its `checks` job is
+    green, which takes one CI run. Its `tdd-evidence` job **fails** and does not
+    block. **Read from the code on 2026-12-21, not run** (no revert pull
+    request was opened): the revert changes production code (`app/`, `api/`,
+    `server/`, `db/`) and deletes this batch's page, which is not on `main`
+    today. The check script leaves out a page the branch deleted, so no batch
+    page is left, and its rule R2 (production code changed, no batch page
+    changed) gives **fail**; if the revert also touches an older batch page,
+    rule R9 (only Red rows already on the base) also fails.
+    `.claude/context/testing.md` §1.5 names four exceptions, and none is a
+    revert. If CI itself is broken, the owner can switch the rule off in
+    Settings → Branches. **The order does not change:**
+    `return-to-documents.sql` first (it sets `locked`, so during the wait the
+    new version answers "closed for a few minutes"), then the revert. The wait
+    is the time of one CI run. The old version works on the old document at
     once. **Once the revert is live, read the list again:**
     it must be empty; an account that opened the app in between has moved
     since, so run the return for it too. **Then she reloads every open tab,
@@ -919,7 +947,8 @@ and deletes (and for the snapshot of step 5, when the run says `yes`).
 
 ## Merge order and dependencies
 
-Depends on 8.6a (merged), 8.5 and 7.6 (merged), and #101 (set on 2026-12-21).
+Depends on 8.6a (merged), 8.5 and 7.6 (merged), and #101 (set on 2026-12-21:
+`checks` is required, "Checks only").
 Deployable: **only on release day, after steps 1 to 6.** This merge switches
 her data: the first signed-in `open` moves it. No migration: the tables are on
 production since batch 8.3. No Vercel write. This pull request builds a
