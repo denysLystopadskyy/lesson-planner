@@ -318,7 +318,10 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md).
   without the refused replacement's conflict, whatever she opened while the
   load was out; a load that fails drops nothing. **Keep this screen** drops
   nothing. The editor's route is marked as dropped (`droppedRoute`) and goes
-  a moment later, with the browser's Back, from a layout effect.
+  a moment later, from a layout effect: with the browser's Back for an entry
+  the app pushed, and by replacing the entry for any other. A Back that has
+  not landed when a second `close()` runs can take her out of the app
+  (DEF-068, open).
 - **Trigger 2 (middleware) still did not fire.** Nothing in this batch needs to
   intercept an action.
 
