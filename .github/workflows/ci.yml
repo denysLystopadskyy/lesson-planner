@@ -1,10 +1,11 @@
 # Checks every pull request: formatting, lint, types, the end-to-end suite,
 # and the TDD evidence of the branch (plan batch T.3).
 #
-# ADVISORY UNTIL MADE REQUIRED. A red run here does not block a merge yet.
-# Making it a required status check is a repository Settings change that only
-# the owner can do: Settings -> Branches -> add a rule for `main` -> Require
-# status checks to pass -> select "checks".
+# The `checks` job is REQUIRED ON `main` since 2026-12-21 (issue #101; owner:
+# "Checks only"). `tdd-evidence` is not required, because it fails a revert.
+# See .claude/context/deployment.md, "The `checks` job is a required check on
+# `main`". The rule is a repository Settings change that only the owner can
+# do: Settings -> Branches.
 #
 # This workflow does not deploy. Vercel deploys every push to `main`, and
 # nothing waits for this workflow (see .claude/context/deployment.md). The
@@ -130,7 +131,8 @@ jobs:
   # each Red row on the changed batch page, it checks out that commit, expects
   # the stated command to fail with the stated message, and then expects the
   # same command to pass at the head. A named exception is reported, not
-  # verified. Advisory, like the job above.
+  # verified. Not required on `main` (owner, 2026-12-21: it fails a revert);
+  # it runs on every pull request. See .claude/context/deployment.md.
   #
   # Only on pull requests: a push to main has no branch to compare.
   tdd-evidence:

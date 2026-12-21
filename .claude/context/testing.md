@@ -237,8 +237,10 @@ red-green cycle has one Red row per red commit.
   "dead-code deletion" and "tests for existing behaviour" pass with a note: the
   check cannot verify them, so the owner reviews them.
 
-The job is advisory, like the rest of CI. It does not prove that the test
-checks the right thing; a review of the test still does that.
+The job is not a required check on `main`: since 2026-12-21 only `checks` is
+(owner: "Checks only",
+[#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101)). It
+runs on every pull request, and its result is read before a merge. It does not prove that the test checks the right thing; a review of the test still does that.
 
 **Named exceptions.** When no test can fail first, the TDD log names one of the
 exceptions below. They are the owner's answer given in advance, so where
@@ -263,6 +265,15 @@ pull request for a later review.
   The commit uses the prefix `Test:` and has no Red row. The `tdd-evidence`
   job reads only the TDD log, so it needs no change: it does not read commit
   prefixes, and a page with Red rows is judged by those rows.
+
+**A revert is not covered by any exception (2026-12-21).** A revert of a
+merged batch changes production code and may delete that batch's page. The
+`tdd-evidence` job leaves a deleted page out, so it sees no page of the pull
+request (rule R2) or only a merged batch's rows (rule R9), and it fails. This
+is read from `scripts/check-tdd-evidence.mjs` and not run. No new exception is
+invented. **Decided by the owner on 2026-12-21, in chat: "Checks only":** the
+job is not a required check, so a revert whose `checks` job is green can merge
+(see [deployment.md](deployment.md)).
 
 **TBD for the owner: a comment-only change to production code** (owner: owner;
 raised 2026-10-17; needed by: the next batch that has only a comment change).

@@ -44,7 +44,8 @@ research and the options that were rejected are on the batch page.
   builds into a scratch folder and compares the bytes. `npm run build:app`,
   Vercel's build command, starts with `node scripts/build-api.mjs --check`,
   so a stale entry fails the Vercel build and the live deployment stays. The
-  second guard exists because CI is advisory.
+  second guard was added when CI was advisory (CI is a required check since
+  2026-12-21); it stays as a second guard.
 - **The entry is checked as the deployment has it.** It is loaded alone from
   a folder with only `node_modules` around it, and asked `GET /api/health`
   and `GET /api/documents` (C2). Every import must be a `node:` builtin or a
@@ -120,7 +121,10 @@ changes an answer.
   so that running the return file whole can never clear the lock.
   `api/return-runbook.test.ts` runs both files on PGlite. After the return
   comes `git revert` of the switch, not Vercel's Instant Rollback
-  ([deployment.md](deployment.md)).
+  ([deployment.md](deployment.md)). The revert is a pull request: it merges when
+  its `checks` job is green, the time of one CI run, and a direct push to
+  `main` is refused (see "The `checks` job is a required check on `main`"
+  there).
 - **The rehearsal: `scripts/rehearse-move.mts`.** Run by the owner on a Neon
   branch of production. The connection string is read with `read -s` into
   `REHEARSAL_DATABASE_URL` (never printed, not in the shell history);
