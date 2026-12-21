@@ -21,14 +21,21 @@
 # THE CHOSEN BRANCH'S CODE NEVER RUNS ON THIS RUNNER. Every run step calls
 # scripts/rehearsal-workflow.mjs of this workflow's own commit, and that
 # helper runs the branch's code (npm ci, the rehearsal, psql on its runbooks)
-# only in `docker run` containers it starts itself: one mount, a non-root
-# user, no capabilities, no Docker socket, values by name. Never use the job's
-# `container:`, `services:` or a `docker://` step for that code: GitHub mounts
-# the Docker socket and the runner's command files into those.
+# only in `docker run` containers it starts itself: uid and gid 65534 (never
+# the runner's own), no capabilities, no Docker socket, limits on memory and
+# processes, values by name. Never use the job's `container:`, `services:` or
+# a `docker://` step for that code: GitHub mounts the Docker socket and the
+# runner's command files into those.
+#
+# THE KEY. NEON_API_KEY is a secret of the environment only, made just before
+# a run and revoked after it. Never make a repository or organization secret
+# of that name: GitHub falls back to it when the environment has none, and
+# then no approval stands before the key.
 #
 # THE LOG IS PUBLIC. The helper masks each value before anything could print
-# it and prints only "N of N accounts equal", the names of failed checks and
-# the states of the runbook check. Never add `set -x`, never echo a value of
+# it and prints only fixed texts: "N of N accounts equal" (counted by the
+# helper), the names of failed checks, the states of the runbook check and
+# known codes. Never add `set -x`, never echo a value of
 # the run, and never pass one between steps by `env:` or `with:`: a step's log
 # header prints both. The clean-up step finds the branch by its name.
 name: Rehearse the move
@@ -133,8 +140,9 @@ jobs:
 
       # The helper deletes the branch in a `finally` block and on SIGINT or
       # SIGTERM. This step does it again, by the branch's name, for a step that
-      # was killed; a branch already gone is fine. A branch no step could
-      # delete expires two hours after it was made.
+      # was killed; a branch already gone is fine. The branch also asks Neon to
+      # expire it after two hours, a feature Neon calls Early Access: the log
+      # says whether Neon confirmed it.
       - name: Delete the Neon branch of this run
         if: always()
         env:

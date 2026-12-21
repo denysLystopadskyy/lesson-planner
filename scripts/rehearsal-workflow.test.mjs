@@ -13,6 +13,7 @@ import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { createPgliteDb } from "@lesson-planner/db/testing";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -308,10 +309,13 @@ function fakeDatabase(options = {}) {
   const state = { moved: true, locked: false };
   /** @type {string[]} */
   const scripts = [];
+  /** @type {string[]} */
+  const accountQueries = [];
   /** @type {(uri: string, sql: string) => Promise<import("./rehearsal-workflow.mjs").ProcessResult>} */
   const psql = async (uri, sql) => {
     expect(uri).toBe(URI);
     if (sql.startsWith("with ids as")) {
+      accountQueries.push(sql);
       return {
         code: 0,
         stdout: options.accounts ?? `${USER_ID}|t\n${USER_ID_2}|t\n`,
@@ -361,7 +365,7 @@ function fakeDatabase(options = {}) {
       return "-- REOPEN-FILE\nselect '{{SUB}}';\n";
     throw new Error(`no runbook ${name}`);
   };
-  return { psql, readRunbook, state, scripts };
+  return { psql, readRunbook, state, scripts, accountQueries };
 }
 
 /**
@@ -1320,6 +1324,35 @@ describe("C12 every user id of the branch is read and masked before the rehearsa
     ).toBe(true);
   });
 
+  it("the query on the real schema: every id of both tables, and which accounts are to move", async () => {
+    const { client } = await createPgliteDb().then((db) => ({
+      client: db.$client,
+    }));
+    await client.exec(`
+      insert into documents (user_id, key, body, schema_version, updated_at)
+      values ('a-documents-only', 'data', '[]', 1, now()),
+             ('b-moved', 'data', '[]', 1, now()),
+             ('c-returned', 'data', '[]', 1, now()),
+             ('d-settings-only', 'settings', '{}', 1, now());
+      insert into planners (user_id, time_zone, moved_at, updated_at)
+      values ('b-moved', 'Europe/Warsaw', now(), now()),
+             ('c-returned', 'Europe/Warsaw', null, now()),
+             ('e-planner-only', 'Europe/Warsaw', now(), now());
+    `);
+    const sql = (await run()).database.accountQueries;
+    expect(sql).toHaveLength(1);
+    const { rows } = await client.query(sql[0] ?? "", [], {
+      rowMode: "array",
+    });
+    expect(rows).toEqual([
+      ["a-documents-only", true],
+      ["b-moved", false],
+      ["c-returned", true],
+      ["d-settings-only", false],
+      ["e-planner-only", false],
+    ]);
+  });
+
   it.each([
     ["no account at all", ""],
     ["no account to move", `${USER_ID}|f\n`],
@@ -1644,7 +1677,8 @@ describe("C17 main(): the wiring of the commands — scenario-based testing", ()
    *
    * @param {string} command
    * @param {{ env?: Record<string, string | undefined>,
-   *   neon?: Parameters<typeof fakeNeon>[0], signal?: boolean,
+   *   neon?: Parameters<typeof fakeNeon>[0], signal?: boolean | "background",
+   *   removeGate?: Promise<void>,
    *   branches?: Branch[], containers?: string, head?: string,
    *   installFails?: boolean }} [options]
    */
@@ -1666,6 +1700,7 @@ describe("C17 main(): the wiring of the commands — scenario-based testing", ()
     const exits = [];
     /** @type {(() => Promise<void>) | undefined} */
     let signalled;
+    let removals = 0;
     const code = await main({
       command,
       env: { ...PARENT, ...options.env },
@@ -1682,6 +1717,10 @@ describe("C17 main(): the wiring of the commands — scenario-based testing", ()
         if (args[0] === "ps")
           return { ...ok, stdout: options.containers ?? "" };
         if (args[0] === "rm") {
+          // The gate holds the first removal only: the signal's own.
+          const gate = removals === 0 ? options.removeGate : undefined;
+          removals += 1;
+          await gate;
           events.push("containers removed");
           return ok;
         }
@@ -1697,6 +1736,11 @@ describe("C17 main(): the wiring of the commands — scenario-based testing", ()
         if (args.includes("psql")) return database.psql(URI, given.input ?? "");
         if (args.includes("scripts/rehearse-move.mts")) {
           if (options.signal === true) await signalled?.();
+          if (options.signal === "background") {
+            void signalled?.();
+            // Let the signal's delete finish and its removal start.
+            await new Promise((resolve) => setTimeout(resolve, 20));
+          }
           return { ...ok, stdout: rehearsalOutput() };
         }
         return ok;
@@ -1754,6 +1798,22 @@ describe("C17 main(): the wiring of the commands — scenario-based testing", ()
       "containers removed",
       "exit 1",
     ]);
+    expect(result.code).toBe(1);
+  });
+
+  it("the signal's clean-up is still under way: main ends only after it", async () => {
+    /** @type {() => void} */
+    let open = () => undefined;
+    /** @type {Promise<void>} */
+    const removeGate = new Promise((resolve) => (open = resolve));
+    let ended = false;
+    const running = runMain("rehearse", { signal: "background", removeGate });
+    void running.then(() => (ended = true));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(ended).toBe(false);
+    open();
+    const result = await running;
+    expect(result.events.at(-1)).toBe("exit 1");
     expect(result.code).toBe(1);
   });
 
