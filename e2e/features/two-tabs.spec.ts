@@ -15,6 +15,11 @@ import {
 } from "../ui/screenplay/tasks/group-tasks";
 import { importBackup } from "../ui/screenplay/tasks/csv-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
+import {
+  openScheduleEditor,
+  selectCalendarDay,
+  setCalendarMonthYear,
+} from "../ui/screenplay/tasks/schedule-tasks";
 
 /**
  * Batch 8.6b, test condition C25: **two tabs** of the switched-on app on one
@@ -483,6 +488,33 @@ withLessons.describe(
 
         // then it never finds the form uncovered, and nothing is saved.
         expect(saved).toBe(false);
+        await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
+        expect(await theGroups(request, token)).toEqual([FIRST_TAB_SAVED]);
+      },
+    );
+
+    // The editor she uses most (second review, point 3). The form of a new
+    // group is the same dialog on another route, and has no case of its own.
+    withLessons(
+      "Use the saved version closes the calendar, and a day marked in it is not saved",
+      async ({ actor, page, context, request, sessionToken }) => {
+        const token = tokenOf(sessionToken);
+        const other = await secondTab(context, page.url(), token);
+        const { release } = await renameOnItsWay({ page, actor }, other);
+        await other.actor.attemptsTo(
+          openScheduleEditor(),
+          setCalendarMonthYear(2026, 5),
+          selectCalendarDay(2026, 5, 29),
+        );
+        const calendar = other.page.locator("#calendar-container");
+        await expect(calendar).toBeVisible();
+
+        release();
+        await useSaved(other.page).click();
+
+        await expect(other.page.locator("#conflictModal")).toHaveCount(0);
+        await expect(calendar).toHaveCount(0);
+        await expect(other.page.locator("#groupModal")).toHaveCount(0);
         await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
         expect(await theGroups(request, token)).toEqual([FIRST_TAB_SAVED]);
       },
