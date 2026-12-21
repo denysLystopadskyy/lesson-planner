@@ -664,7 +664,9 @@ H8 to H13, H15, H18): all caught. H1, H2, H6, H7 and H14 have a new form here.
   `server/planner/open.ts`): `format:check`, `lint`, the three typechecks and
   `check:pii` exit 0; `test:unit` 1776 passed, 12 skipped (59 files);
   `test:e2e` 312 passed, 5 skipped. The probe of C16 again, by hand: 120
-  rounds, 107 with the new price, 13 asked, 0 lost.
+  rounds, 107 with the new price, 13 asked, 0 lost. TDD evidence
+  (`BASE_SHA=a8c3d69`): exit 0 at `9eff259`, all 20 Red rows, two of them
+  browser cases.
 - **A load that was not stopped.** The 24 processes of finding 6 ran on by
   mistake from 17:10 to 18:45 UTC on 2026-12-21: the `kill` of that command
   failed without a message. So the later checks of the review round and the
