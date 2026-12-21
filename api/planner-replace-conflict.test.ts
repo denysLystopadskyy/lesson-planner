@@ -12,6 +12,7 @@ import {
 import { createPgliteDb } from "@lesson-planner/db/testing";
 
 import {
+  deletePlanner,
   openPlanner,
   replacePlanner,
   sendChanges,
@@ -267,6 +268,27 @@ describe("C11 DEF-059 a replacement on another device, then an unsent change —
     expect((await serverGroups(token)).map((entry) => entry.name)).toEqual([
       "Tuesday Group",
     ]);
+  });
+
+  // Review of 8.6c, finding 1.
+  it("everything was deleted and she started again: an open tab writes nothing of the old planner back", async () => {
+    const { token, g, laptop } = await twoDevices();
+    await deletePlanner(token);
+    await device(token); // the new start
+
+    const answer = await refusalOf(token, {
+      ...laptop,
+      items: {
+        ...laptop.items,
+        groups: [
+          { ...g, name: "Renamed on the laptop" },
+          group({ name: "Added on the laptop", position: 1 }),
+        ],
+      },
+    });
+
+    expect(answer).toEqual(REPLACED);
+    expect(await serverGroups(token)).toEqual([]);
   });
 
   it("the device that replaced, and a device that loaded it, both save on", async () => {

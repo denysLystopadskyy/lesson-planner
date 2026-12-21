@@ -320,11 +320,24 @@ signedIn.describe(
           name: "Replaced on another device",
         });
         await expect(dialog).toBeVisible();
+        let answer = (): void => undefined;
+        const loading = new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        await other.page.route("**/api/planner/open", async (route) => {
+          await loading;
+          await route.continue();
+        });
         await dialog.getByRole("button", { name: "Reload" }).click();
 
-        // then the editor closes with it, and the file's template stays.
-        await expect(dialog).toHaveCount(0);
+        // then the editor closes at once, under the dialog, so there is no
+        // moment in which it stands over the loaded planner,
         await expect(editor).toHaveCount(0);
+        await expect(dialog).toBeVisible();
+        answer();
+
+        // and the file's template stays.
+        await expect(dialog).toHaveCount(0);
         await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
         expect((await readServer(request, token)).template?.body).toBe(
           "From the file",

@@ -82,38 +82,43 @@ const importOne = async (token: string, name = "From The File") => {
   return (await response.json()) as Planner;
 };
 
-describe("C5 the last replacement is kept with the planner — state transition testing", () => {
-  it("a new planner was never replaced", async () => {
-    const { token } = await newUser();
+/** The value a planner of batch 8.3 to 8.6b gets from the migration. */
+const asMigrated = (sub: string) =>
+  db.execute(
+    sql`update planners set replaced_revision = 0 where user_id = ${sub}`,
+  );
 
-    expect(replacedOf(await readOpen(token))).toBe(0);
+describe("C5 the number of the last replacement — state transition testing", () => {
+  it("a new planner starts at a number of its own, with room to count", async () => {
+    const starts = [];
+    for (let i = 0; i < 5; i += 1) {
+      const { token } = await newUser();
+      starts.push(replacedOf(await readOpen(token)) as number);
+    }
+
+    for (const start of starts) {
+      expect(start).toBeGreaterThanOrEqual(1);
+      expect(start).toBeLessThanOrEqual(2 ** 30);
+    }
+    expect(new Set(starts).size).toBe(starts.length);
   });
 
-  it("a replacement answers its own revision, and open gives the same value", async () => {
+  it("open gives the same number every time", async () => {
     const { token } = await newUser();
-    await change(token, [put("group", group())]);
+    const first = replacedOf(await readOpen(token));
 
-    const answer = await importOne(token);
-
-    expect(answer.revision).toBe(2);
-    expect(replacedOf(answer)).toBe(2);
-    expect(replacedOf(await readOpen(token))).toBe(2);
+    expect(first).toEqual(expect.any(Number));
+    expect(replacedOf(await readOpen(token))).toBe(first);
   });
 
-  it("each replacement raises the value: an import, then its Undo", async () => {
+  it("each replacement adds one: an import, its Undo, and Clear All", async () => {
     const { token } = await newUser();
-    const first = await importOne(token);
+    const start = replacedOf(await readOpen(token)) as number;
 
-    const second = await importOne(token, "Undone");
-
-    expect(replacedOf(second)).toBe(second.revision);
-    expect(second.revision).toBe(first.revision + 1);
-  });
-
-  it("Clear All is a replacement too", async () => {
-    const { token } = await newUser();
+    const imported = await importOne(token);
+    const undone = await importOne(token, "Undone");
     const { revision } = await readOpen(token);
-    const response = await replace(token, {
+    const cleared = await replace(token, {
       revision,
       timeZone: "Europe/Warsaw",
       groups: [],
@@ -122,30 +127,42 @@ describe("C5 the last replacement is kept with the planner — state transition 
       template: null,
     });
 
-    expect(replacedOf((await response.json()) as Planner)).toBe(revision + 1);
+    expect([
+      replacedOf(imported),
+      replacedOf(undone),
+      replacedOf((await cleared.json()) as Planner),
+      replacedOf(await readOpen(token)),
+    ]).toEqual([start + 1, start + 2, start + 3, start + 3]);
   });
 
-  it("an ordinary save keeps the value, also when it deletes the last group", async () => {
+  it("the first replacement of a planner from before the column gives 1", async () => {
+    const { sub, token } = await newUser();
+    await asMigrated(sub);
+
+    expect(replacedOf(await importOne(token))).toBe(1);
+  });
+
+  it("an ordinary save keeps the number, also when it deletes the last group", async () => {
     const { token } = await newUser();
     const imported = await importOne(token);
-    const known = replacedOf(imported) as number;
+    const number = replacedOf(imported) as number;
     const [only] = imported.groups;
     if (only === undefined) throw new Error("expected the imported group");
 
     const response = await change(
       token,
       [drop("group", only.value.id, only.updatedAt)],
-      known,
+      number,
     );
 
     expect(response.status).toBe(200);
     const after = await readOpen(token);
     expect(after.groups).toEqual([]);
     expect(after.revision).toBe(imported.revision + 1);
-    expect(replacedOf(after)).toBe(known);
+    expect(replacedOf(after)).toBe(number);
   });
 
-  it("a refused replacement keeps the value", async () => {
+  it("a refused replacement keeps the number", async () => {
     const { token } = await newUser();
     const before = await importOne(token);
     const response = await replace(token, {
@@ -158,44 +175,41 @@ describe("C5 the last replacement is kept with the planner — state transition 
     });
 
     expect(response.status).toBe(409);
-    expect(replacedOf(await readOpen(token))).toBe(before.revision);
+    expect(replacedOf(await readOpen(token))).toBe(replacedOf(before));
   });
 });
 
 describe("C6 what a device knows against what the planner holds — decision table testing", () => {
-  /** A planner that was replaced once, at revision 3. */
-  const replacedOnce = async () => {
-    const user = await newUser();
-    await change(user.token, [put("group", group())]);
-    await change(user.token, [put("group", group({ position: 1 }))]);
-    const planner = await importOne(user.token);
-    expect(planner.revision).toBe(3);
-    return user;
-  };
-
+  /**
+   * What the device says, as a distance from what the planner holds:
+   * `undefined` is an older tab, which says nothing.
+   */
   it.each([
-    ["never replaced, the device says never: saved", false, 0, 200],
-    ["never replaced, an older tab says nothing: saved", false, undefined, 200],
-    ["replaced, and the device knows it: saved", true, 3, 200],
-    ["replaced, the device knows an older state: refused", true, 0, 409],
-    ["replaced, the device knows another replacement: refused", true, 2, 409],
-    ["replaced, an older tab says nothing: refused", true, undefined, 409],
+    ["the same number: saved", "counted", 0, 200],
+    ["the number before the last replacement: refused", "counted", -1, 409],
+    ["a higher number: refused", "counted", 1, 409],
+    ["an older tab says nothing: refused", "counted", undefined, 409],
+    ["from before the column, the same 0: saved", "migrated", 0, 200],
+    ["from before the column, another number: refused", "migrated", 3, 409],
     [
-      // Her account was deleted and opened again while a device kept its
-      // planner: the count starts at 0 again, below what the device knows.
-      "never replaced, the device knows a replacement: refused",
-      false,
-      3,
-      409,
+      "from before the column, an older tab says nothing: saved",
+      "migrated",
+      undefined,
+      200,
     ],
-  ])("%s", async (_title, replaced, known, status) => {
-    const { token } = replaced ? await replacedOnce() : await newUser();
+  ])("%s", async (_title, kind, distance, status) => {
+    const { sub, token } = await newUser();
+    await change(token, [put("group", group())]);
+    await importOne(token);
+    if (kind === "migrated") await asMigrated(sub);
     const before = await readOpen(token);
 
     const response = await change(
       token,
       [put("group", group({ name: "Mine", position: 5 }))],
-      known,
+      distance === undefined
+        ? undefined
+        : (replacedOf(before) as number) + distance,
     );
 
     expect(response.status).toBe(status);
@@ -222,10 +236,12 @@ describe("C6 what a device knows against what the planner holds — decision tab
   ])(
     "every kind of change is refused in the same way: %s",
     async (_title, item) => {
-      const { token } = await replacedOnce();
+      const { token } = await newUser();
+      const old = replacedOf(await readOpen(token)) as number;
+      await importOne(token);
       const before = await readOpen(token);
 
-      const response = await change(token, [item], 0);
+      const response = await change(token, [item], old);
 
       expect(response.status).toBe(409);
       expect(await response.json()).toMatchObject({
@@ -235,6 +251,56 @@ describe("C6 what a device knows against what the planner holds — decision tab
       expect(await readOpen(token)).toEqual(before);
     },
   );
+});
+
+/**
+ * Review of 8.6c, finding 1. "Delete my account and data" removes the
+ * planner row, and the sign-in may stay, so the same user can start again.
+ * A tab that still holds the deleted planner must not write it back.
+ */
+describe("C13 a new start after everything was deleted — state transition testing", () => {
+  it.each([
+    ["that was never replaced", async () => undefined],
+    ["from before the column", asMigrated],
+    [
+      "that was replaced",
+      async (_sub: string, token: string) => {
+        await importOne(token);
+      },
+    ],
+  ])(
+    "a tab that holds a deleted planner %s saves nothing into the new one",
+    async (_title, prepare) => {
+      const { sub, token } = await newUser();
+      await prepare(sub, token);
+      const old = replacedOf(await readOpen(token)) as number;
+      expect((await remove(token)).status).toBe(200);
+      const fresh = await readOpen(token);
+
+      const response = await change(
+        token,
+        [put("group", group({ name: "Deleted, and back" }))],
+        old,
+      );
+
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ replaced: true });
+      expect((await readOpen(token)).groups).toEqual([]);
+      expect(replacedOf(await readOpen(token))).toBe(replacedOf(fresh));
+    },
+  );
+
+  it("nor when the new planner was replaced as often as the deleted one", async () => {
+    const { token } = await newUser();
+    const old = replacedOf(await importOne(token)) as number;
+    await remove(token);
+    await readOpen(token);
+    await importOne(token);
+
+    const response = await change(token, [put("group", group())], old);
+
+    expect(response.status).toBe(409);
+  });
 });
 
 describe("C6 the checks that come before it — error guessing", () => {

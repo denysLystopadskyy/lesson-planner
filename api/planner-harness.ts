@@ -84,14 +84,43 @@ export const call = async (
   });
 };
 
-export const open = (token: string): Promise<Response> =>
-  call("POST", "/api/planner/open", token, { timeZone: "Europe/Warsaw" });
+/**
+ * The last replacement each token was told of. The app sends it with every
+ * save (batch 8.6c, DEF-059), so the helpers below do too: a test about
+ * anything else acts like a device that is up to date.
+ */
+const known = new Map<string, unknown>();
+
+const remembered = async (
+  token: string,
+  response: Response,
+): Promise<Response> => {
+  if (response.status === 200) {
+    const planner = (await response.clone().json()) as Record<string, unknown>;
+    known.set(token, planner["replacedRevision"]);
+  }
+  return response;
+};
+
+export const open = async (token: string): Promise<Response> =>
+  remembered(
+    token,
+    await call("POST", "/api/planner/open", token, {
+      timeZone: "Europe/Warsaw",
+    }),
+  );
 
 export const send = (token: string, changes: unknown): Promise<Response> =>
-  call("POST", "/api/planner/changes", token, { changes });
+  call("POST", "/api/planner/changes", token, {
+    changes,
+    replacedRevision: known.get(token),
+  });
 
-export const replace = (token: string, body: unknown): Promise<Response> =>
-  call("PUT", "/api/planner", token, body);
+export const replace = async (
+  token: string,
+  body: unknown,
+): Promise<Response> =>
+  remembered(token, await call("PUT", "/api/planner", token, body));
 
 export const remove = (token: string): Promise<Response> =>
   call("DELETE", "/api/planner", token);

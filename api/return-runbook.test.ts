@@ -353,10 +353,8 @@ describe("C3 move, change, go back, compare, move again — scenario-based testi
     );
     expect(await plannerRow(sub)).toEqual({ moved: true, locked: false });
     // Every item has a new id, as after an import, so the second move is a
-    // replacement; the first one is not (batch 8.6c, C10).
-    expect(planner).toHaveProperty("replacedRevision", 0);
-    expect(again).toHaveProperty("replacedRevision", again.revision);
-    expect(again.revision).toBeGreaterThan(changed.revision);
+    // replacement (batch 8.6c, C10).
+    expect(again.replacedRevision).toBe(planner.replacedRevision + 1);
   });
 
   it("another user's rows are not touched", async () => {
