@@ -19,10 +19,12 @@
  *
  * THE KEY AND THE CHOSEN CODE (fix round 1, HIGH 1). The code of the chosen
  * branch and of its packages runs only in containers that this helper starts
- * with `docker run`: one mount (the checkout), a non-root user, no
- * capabilities, no new privileges, no Docker socket, and the values it needs
- * passed by name. This host never opens a file of the checkout and never runs
- * code from it (the runbooks are read with `cat` inside a container). The key
+ * with `docker run`: uid and gid 65534 (nobody: it owns nothing on the host
+ * and is in no other group), no capabilities, no new privileges, no Docker
+ * socket, limits on memory and processes, and the values it needs passed by
+ * name. The checkout is mounted read-only; npm ci and the rehearsal run in a
+ * copy. This host never opens a file of the checkout and never runs code from
+ * it (the runbooks are read with `cat` inside a container). The key
  * and the chosen code are on one machine, in separate containers, with a
  * shared kernel: that is the boundary, and the page says so.
  *
@@ -37,8 +39,8 @@
  * a psql error prints its SQLSTATE only.
  */
 import { spawn } from "node:child_process";
-import { appendFileSync, mkdirSync } from "node:fs";
-import { isAbsolute } from "node:path";
+import { appendFileSync, chmodSync, mkdirSync } from "node:fs";
+import { basename, isAbsolute } from "node:path";
 import { pathToFileURL } from "node:url";
 
 /**
@@ -96,6 +98,17 @@ export const IMAGES = {
   postgres:
     "postgres@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579",
 };
+
+/**
+ * The user and group of every container: `nobody`. A fixed value, never the
+ * runner's own: a way out of a container that gives only file access on the
+ * host would then land as a user that owns nothing there. The runner's uid can
+ * read the helper's environment and use sudo.
+ */
+const CONTAINER_USER = "65534:65534";
+
+/** The most a child may write to one stream before it is stopped. */
+const MAX_OUTPUT = 4 * 1024 * 1024;
 
 /** An error whose message is safe to print: it holds no value of the run. */
 class Stop extends Error {}
@@ -387,24 +400,27 @@ const isSafeError = (line) => {
   return stopped !== null && ERROR_KINDS.has(stopped[1] ?? "");
 };
 
-/**
- * @param {number} count
- * @param {string} what
- */
-const withheld = (count, what) =>
-  `${String(count)} ${count === 1 ? "line" : "lines"} of ${what} withheld`;
+/** What `openPlanner` answers when it does not move (server/planner/open.ts). */
+const MOVE_STATUSES = new Set(["422", "503"]);
 
 /**
  * Reads the output of `scripts/rehearse-move.mts` by fixed lists of its own
- * lines. It passes only when the exit code is 0, at least one account was
- * moved, there is one block per account in order, every check of every block
- * says "equal", no line is unknown, and the result is "all equal". The lines
- * it returns hold no hash, id or data: only words from the fixed lists.
+ * lines. It passes only when the exit code is 0, the script moved exactly the
+ * accounts that the helper itself read from the branch before the script ran
+ * (`expected`), there is one block per account in order, every check of every
+ * block says "equal", no line is unknown, and the result is "all equal".
+ *
+ * The lines it returns are fixed texts. The script's own numbers are never
+ * printed: accounts are counted here, a status or an exit code is printed only
+ * when it is a known one, each line is printed once, and what is withheld is
+ * not counted. What the chosen code can still choose is which of these texts
+ * appear, and the five characters of one SQLSTATE.
  *
  * @param {ProcessResult} result
- * @returns {{ passed: boolean, accounts: number, equal: number, lines: string[] }}
+ * @param {number} expected
+ * @returns {{ passed: boolean, equal: number, lines: string[] }}
  */
-export function readRehearsal({ code, stdout, stderr }) {
+export function readRehearsal({ code, stdout, stderr }, expected) {
   /** @type {number | null} */
   let accounts = null;
   /** @type {{ number: number, answered: string | null, checks: { name: string, equal: boolean }[] }[]} */
@@ -460,59 +476,76 @@ export function readRehearsal({ code, stdout, stderr }) {
     block.answered === null &&
     block.checks.length > 0 &&
     block.checks.every((check) => check.equal);
-  const equal = blocks.filter(isEqual).length;
-  const total = accounts ?? 0;
+  const known = blocks.slice(0, expected);
+  const equal = known.filter(isEqual).length;
+  const sameCount = accounts === expected && blocks.length === expected;
   const inOrder = blocks.every((block, index) => block.number === index + 1);
   const passed =
     code === 0 &&
     unknown === 0 &&
-    total >= 1 &&
-    blocks.length === total &&
+    expected >= 1 &&
+    sameCount &&
     inOrder &&
-    equal === total &&
+    equal === expected &&
     result === "all equal";
 
-  const summary = `Rehearsal: ${String(equal)} of ${String(total)} accounts equal.`;
-  if (passed) return { passed, accounts: total, equal, lines: [summary] };
+  const summary = `Rehearsal: ${String(equal)} of ${String(expected)} accounts equal.`;
+  if (passed) return { passed, equal, lines: [summary] };
 
-  /** @type {string[]} */
-  const lines = [];
-  for (const block of blocks) {
-    const label = `Account ${String(block.number)}`;
+  /** @type {Set<string>} */
+  const lines = new Set();
+  known.forEach((block, index) => {
+    const label = `Account ${String(index + 1)}`;
     if (block.answered !== null) {
-      lines.push(`${label}: the move answered ${block.answered}`);
+      const status = MOVE_STATUSES.has(block.answered)
+        ? block.answered
+        : "another status";
+      lines.add(`${label}: the move answered ${status}`);
     } else if (block.checks.length === 0) {
-      lines.push(`${label}: no check was read`);
+      lines.add(`${label}: no check was read`);
     }
     for (const check of block.checks) {
-      if (!check.equal) lines.push(`${label}: ${check.name}: NOT EQUAL`);
+      if (!check.equal) lines.add(`${label}: ${check.name}: NOT EQUAL`);
     }
+  });
+  if (!sameCount) {
+    lines.add(
+      "The rehearsal counted another number of accounts than the branch holds.",
+    );
   }
-  if (result !== null && result !== "all equal") {
-    lines.push(
+  if (result === null) lines.add("The rehearsal printed no result line.");
+  else if (result !== "all equal") {
+    lines.add(
       RESULTS.has(result)
         ? `Rehearsal result: ${result}`
         : "Rehearsal result: withheld",
     );
   }
-  if (result === null) lines.push("The rehearsal printed no result line.");
-  lines.push(summary);
-  if (code !== 0) lines.push(`The rehearsal exited with code ${String(code)}.`);
+  lines.add(summary);
+  if (code !== 0) {
+    lines.add(
+      code === 1 || code === 2
+        ? `The rehearsal exited with code ${String(code)}.`
+        : "The rehearsal exited with another code than 0, 1 or 2.",
+    );
+  }
   if (unknown > 0) {
-    lines.push(
-      `${withheld(unknown, "the rehearsal's output")} (unknown shape).`,
+    lines.add(
+      "Some of the rehearsal's output was withheld: not one of the script's own lines.",
     );
   }
 
-  let hidden = 0;
+  let hidden = false;
+  let stopped = false;
   for (const line of stderr.split("\n")) {
     if (line.trim() === "") continue;
-    if (isSafeError(line)) lines.push(line);
-    else hidden += 1;
+    const isStop = line.startsWith("The rehearsal stopped: ");
+    if (isSafeError(line) && !(isStop && stopped)) lines.add(line);
+    else hidden = true;
+    stopped ||= isStop;
   }
-  if (hidden > 0)
-    lines.push(`${withheld(hidden, "the rehearsal's error output")}.`);
-  return { passed, accounts: total, equal, lines };
+  if (hidden) lines.add("Some of the rehearsal's error output was withheld.");
+  return { passed, equal, lines: [...lines] };
 }
 
 /**
@@ -681,6 +714,43 @@ const splitPassword = (uri) => {
   return { uri: parsed.toString(), password };
 };
 
+/**
+ * Every user id of the branch, and whether the rehearsal will move that
+ * account: it has old documents and has not moved (the same condition as in
+ * `scripts/rehearse-move.mts`).
+ */
+const ACCOUNTS_SQL = `with ids as (
+  select user_id from documents union select user_id from planners
+)
+select i.user_id,
+  exists (select 1 from documents d
+          where d.user_id = i.user_id and d.key = 'data')
+  and not exists (select 1 from planners p
+                  where p.user_id = i.user_id and p.moved_at is not null)
+from ids i order by i.user_id;`;
+
+/**
+ * Reads the answer to `ACCOUNTS_SQL`: one `<id>|t` or `<id>|f` per line.
+ *
+ * @param {string} text
+ * @returns {{ user: string, toMove: boolean }[]}
+ */
+const readAccounts = (text) =>
+  text
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => {
+      const [user = "", flag, ...rest] = line.split("|");
+      if (
+        !USER_ID.test(user) ||
+        (flag !== "t" && flag !== "f") ||
+        rest.length > 0
+      ) {
+        throw new Stop("an account id of the branch has an unexpected shape");
+      }
+      return { user, toMove: flag === "t" };
+    });
+
 /** @param {boolean} value */
 const yes = (value) => (value ? "yes" : "no");
 
@@ -690,13 +760,17 @@ const yes = (value) => (value ? "yes" : "no");
  * `moved_at` and `locked` read back after each. The files run whole, as text,
  * through psql. Prints its own lines; returns whether both states were right.
  *
+ * The account is one the helper read and masked before the chosen code ran.
+ * No id is read or masked here: the chosen code could plant one, such as
+ * "equal", and the mask would then hide that word in the whole log.
+ *
  * @param {RehearseDeps} deps
  * @param {string} uri
+ * @param {string} user
  * @param {(line: string) => void} say
- * @param {(values: string[]) => void} mask
  * @returns {Promise<boolean>}
  */
-async function checkRunbooks(deps, uri, say, mask) {
+async function checkRunbooks(deps, uri, user, say) {
   /**
    * @param {string} label
    * @param {string} sql
@@ -706,30 +780,26 @@ async function checkRunbooks(deps, uri, say, mask) {
     const result = await deps.psql(uri, sql);
     if (result.code === 0) return result.stdout.trim();
     const state = /ERROR:\s+([0-9A-Z]{5})\s*$/m.exec(result.stderr)?.[1];
+    const exit = [1, 2, 3].includes(result.code)
+      ? String(result.code)
+      : "another code";
     say(
-      `${label} failed (psql exit ${String(result.code)}${state === undefined ? "" : `, SQLSTATE ${state}`}).`,
+      `${label} failed (psql exit ${exit}${state === undefined ? "" : `, SQLSTATE ${state}`}).`,
     );
     return null;
   };
 
-  const user = await run(
-    "Reading a moved account",
-    "select user_id from planners where moved_at is not null order by user_id limit 1;",
+  const moved = await run(
+    "Reading whether the account moved",
+    `select 't' from planners where user_id = '${user}' and moved_at is not null;`,
   );
-  if (user === null) return false;
-  if (user === "") {
+  if (moved === null) return false;
+  if (moved !== "t") {
     say(
-      "No account counts as moved after the rehearsal, so the return runbooks did not run.",
+      "The account did not count as moved after the rehearsal, so the return runbooks did not run.",
     );
     return false;
   }
-  if (!USER_ID.test(user)) {
-    say(
-      "The account id has an unexpected shape, so the return runbooks did not run.",
-    );
-    return false;
-  }
-  mask([user]);
 
   /** @param {string} label */
   const readState = async (label) => {
@@ -819,14 +889,17 @@ export async function rehearse(deps) {
       branch: {
         name,
         parent_id: production.branchId,
-        expires_at: new Date(deps.now().getTime() + LIFETIME_MS).toISOString(),
+        // Neon's API reference wants a precision of seconds, no milliseconds.
+        expires_at: new Date(deps.now().getTime() + LIFETIME_MS)
+          .toISOString()
+          .replace(/\.[0-9]{3}Z$/, "Z"),
       },
       endpoints: [{ type: "read_write" }],
     });
     const id = created?.branch?.id;
     if (typeof id !== "string" || !BRANCH_ID.test(id)) {
       throw new Stop(
-        "making the branch: the Neon API gave no branch id; the branch expires in two hours",
+        "making the branch: the Neon API gave no branch id; the clean-up step looks for the branch by its name",
       );
     }
     branchId = id;
@@ -837,25 +910,35 @@ export async function rehearse(deps) {
     return 1;
   }
 
-  let deleted = false;
-  /** @param {boolean} fast  on a signal: GitHub kills the step about 10 s later */
-  const remove = async (fast) => {
-    if (deleted) return;
-    deleted = true;
-    try {
-      say(
-        await deleteBranch(
-          api,
-          branchId,
-          fast ? () => Promise.resolve() : deps.sleep,
-        ),
-      );
-    } catch (error) {
-      say(stopText(error));
-      throw error;
-    }
+  /** @type {Promise<void> | null} */
+  let removal = null;
+  let stopped = false;
+  /**
+   * Deletes the branch once: a second caller waits for the delete under way.
+   * A delete that failed can be tried again.
+   *
+   * @param {boolean} fast  on a signal: GitHub kills the step about 10 s later
+   */
+  const remove = (fast) => {
+    removal ??= (async () => {
+      try {
+        say(
+          await deleteBranch(
+            api,
+            branchId,
+            fast ? () => Promise.resolve() : deps.sleep,
+          ),
+        );
+      } catch (error) {
+        removal = null;
+        say(stopText(error));
+        throw error;
+      }
+    })();
+    return removal;
   };
   deps.onStop(async () => {
+    stopped = true;
     say("Stopped by a signal: deleting the branch of this run.");
     await remove(true).catch(() => undefined);
   });
@@ -925,23 +1008,25 @@ export async function rehearse(deps) {
       );
     }
 
-    // Every account id of the branch is masked before any code of the
-    // chosen branch runs.
-    const ids = await deps.psql(
-      uri,
-      "select distinct user_id from documents order by 1;",
-    );
+    // Every account id of the branch is read and masked before any code of the
+    // chosen branch runs, and none after.
+    const ids = await deps.psql(uri, ACCOUNTS_SQL);
     if (ids.code !== 0) {
       throw new Stop("reading the account ids of the branch failed");
     }
-    mask(
-      ids.stdout
-        .split("\n")
-        .map((line) => line.trim())
-        .filter((line) => line !== ""),
-    );
+    const accounts = readAccounts(ids.stdout);
+    mask(accounts.map((account) => account.user));
+    const toMove = accounts.filter((account) => account.toMove);
+    const first = toMove[0];
+    if (first === undefined) {
+      throw new Stop("the branch holds no account to move");
+    }
+    const expiry =
+      typeof created?.branch?.expires_at === "string"
+        ? "It expires in two hours if no step deletes it."
+        : "Neon did not confirm an expiry: if no step deletes it, delete it in the Neon console.";
     say(
-      "A Neon branch of production was made for this run, with a password of its own. It expires in two hours if no step deletes it.",
+      `A Neon branch of production was made for this run, with a password of its own. ${expiry}`,
     );
 
     /** @type {ProcessResult} */
@@ -957,9 +1042,9 @@ export async function rehearse(deps) {
     } catch {
       throw new Stop("the rehearsal could not be started");
     }
-    const read = readRehearsal(result);
+    const read = readRehearsal(result, toMove.length);
     read.lines.forEach(say);
-    passed = read.passed && (await checkRunbooks(deps, uri, say, mask));
+    passed = read.passed && (await checkRunbooks(deps, uri, first.user, say));
   } catch (error) {
     say(stopText(error));
     passed = false;
@@ -971,7 +1056,7 @@ export async function rehearse(deps) {
     }
   }
   deps.summary(summary);
-  return passed ? 0 : 1;
+  return passed && !stopped ? 0 : 1;
 }
 
 /**
@@ -1028,7 +1113,10 @@ export async function takeSnapshot({ api, asked, today, sleep, print }) {
 /**
  * Runs a program and collects its output. The output is returned, never
  * printed: the caller decides what of it may reach the log. An error of the
- * child's input (a child that exits without reading it) is not a crash.
+ * child's input (a child that exits without reading it) is not a crash. A
+ * child that writes more than `MAX_OUTPUT` to one stream is killed and counts
+ * as failed, so its output cannot fill the helper's memory and a file cut
+ * short is never taken for a whole one.
  *
  * @param {string} command
  * @param {string[]} args
@@ -1044,11 +1132,28 @@ export function runProcess(command, args, { cwd, env, input }) {
     });
     let stdout = "";
     let stderr = "";
-    child.stdout.on("data", (chunk) => (stdout += String(chunk)));
-    child.stderr.on("data", (chunk) => (stderr += String(chunk)));
+    let tooMuch = false;
+    /** @param {string} text */
+    const check = (text) => {
+      if (text.length <= MAX_OUTPUT || tooMuch) return;
+      tooMuch = true;
+      child.kill("SIGKILL");
+    };
+    child.stdout
+      .setEncoding("utf8")
+      .on("data", (/** @type {string} */ chunk) => {
+        if (!tooMuch) check((stdout += chunk));
+      });
+    child.stderr
+      .setEncoding("utf8")
+      .on("data", (/** @type {string} */ chunk) => {
+        if (!tooMuch) check((stderr += chunk));
+      });
     child.stdin.on("error", () => undefined);
     child.on("error", reject);
-    child.on("close", (code) => resolve({ code: code ?? 1, stdout, stderr }));
+    child.on("close", (code) =>
+      resolve({ code: tooMuch ? 1 : (code ?? 1), stdout, stderr }),
+    );
     child.stdin.end(input ?? "");
   });
 }
@@ -1077,39 +1182,33 @@ export const psqlArgs = (uri) => [
 ];
 
 /**
- * The arguments of one `docker run` for code of the chosen branch: removed
- * when it ends, a non-root user, no capabilities, no new privileges, HOME in
- * the container's /tmp, only the mounts given (at /src or /work; the work
- * directory is /work), values passed by name only (`-e NAME`: Docker reads
- * them from its own environment, so no value is on a command line), then the
- * image and the command.
+ * The arguments of one `docker run`: removed when it ends, uid and gid 65534,
+ * no capabilities, no new privileges, limits on processes and memory, no
+ * network unless it needs one, HOME in the container's /tmp, only the mounts
+ * given (at /src or /work; the work directory is /work), values passed by name
+ * only (`-e NAME`: Docker reads them from its own environment, so no value is
+ * on a command line), then the image and the command.
  *
  * @param {{ name: string, image: string,
  *   mounts: { host: string, path: string, readOnly: boolean }[],
- *   user: string, envNames: string[], command: string[] }} options
+ *   network: boolean, memory: string, envNames: string[],
+ *   command: string[] }} options
  * @returns {string[]}
  */
 export function containerArgs({
   name,
   image,
   mounts,
-  user,
+  network,
+  memory,
   envNames,
   command,
 }) {
   if (!/^[a-z0-9][a-z0-9-]{0,99}$/.test(name)) {
     throw new Stop("Refused: the container name has an unexpected shape");
   }
-  if (!/^[0-9]{1,10}:[0-9]{1,10}$/.test(user) || user.startsWith("0:")) {
-    throw new Stop("Refused: the container's user must be a non-root uid:gid");
-  }
-  for (const mount of mounts) {
-    if (!isAbsolute(mount.host) || /[:,\s]/.test(mount.host)) {
-      throw new Stop("Refused: a mount must be one absolute path");
-    }
-    if (mount.path !== "/src" && mount.path !== "/work") {
-      throw new Stop("Refused: a mount goes to /src or /work only");
-    }
+  if (!mounts.every(({ path }) => path === "/src" || path === "/work")) {
+    throw new Stop("Refused: a mount goes to /src or /work only");
   }
   if (!envNames.every((envName) => /^[A-Z][A-Z0-9_]{0,63}$/.test(envName))) {
     throw new Stop("Refused: an environment value is passed by name only");
@@ -1121,11 +1220,16 @@ export function containerArgs({
     "--name",
     name,
     "--user",
-    user,
+    CONTAINER_USER,
     "--cap-drop",
     "ALL",
     "--security-opt",
     "no-new-privileges",
+    "--pids-limit",
+    "512",
+    "--memory",
+    memory,
+    ...(network ? [] : ["--network", "none"]),
     "-e",
     "HOME=/tmp",
     ...mounts.flatMap((mount) => [
@@ -1138,6 +1242,20 @@ export function containerArgs({
     ...command,
   ];
 }
+
+/**
+ * A folder the containers may see: an absolute path with the expected last
+ * name, so a wrong variable can never mount the workspace, $RUNNER_TEMP (the
+ * runner's command files) or /var/run.
+ *
+ * @param {string} path
+ * @param {string} name
+ */
+const checkFolder = (path, name) => {
+  if (!isAbsolute(path) || /[:,\s]/.test(path) || basename(path) !== name) {
+    throw new Stop(`Refused: the ${name} folder has an unexpected path`);
+  }
+};
 
 /** The files the rehearsal reads from the chosen branch. */
 const RUNBOOKS = new Set([
@@ -1163,14 +1281,16 @@ const REHEARSAL_NAMES = [
  * runbooks are read from the checkout itself, read-only: the named commit's.
  *
  * @param {{ env: Record<string, string | undefined>, dir: string, work: string,
- *   runId: string, runAttempt: string, user: string, run: Run }} options
+ *   runId: string, runAttempt: string, run: Run }} options
  * @returns {{ install: () => Promise<ProcessResult>,
  *   runRehearsal: (env: Record<string, string>) => Promise<ProcessResult>,
  *   psql: (uri: string, sql: string) => Promise<ProcessResult>,
  *   readRunbook: (name: string) => Promise<string>,
  *   removeContainers: () => Promise<void> }}
  */
-export function systemDeps({ env, dir, work, runId, runAttempt, user, run }) {
+export function systemDeps({ env, dir, work, runId, runAttempt, run }) {
+  checkFolder(dir, "chosen");
+  checkFolder(work, "rehearsal-work");
   const base = `rehearsal-${branchName(runId, runAttempt).slice("rehearsal/run-".length)}`;
   const plain = basicEnv(env);
   /** @type {string[]} */
@@ -1186,7 +1306,8 @@ export function systemDeps({ env, dir, work, runId, runAttempt, user, run }) {
   /**
    * @param {{ kind: string, image: string,
    *   mounts: { host: string, path: string, readOnly: boolean }[],
-   *   envNames: string[], command: string[] }} spec
+   *   network: boolean, memory: string, envNames: string[],
+   *   command: string[] }} spec
    * @param {Record<string, string>} values
    * @param {string} [input]
    */
@@ -1197,7 +1318,8 @@ export function systemDeps({ env, dir, work, runId, runAttempt, user, run }) {
         name: nameFor(spec.kind),
         image: spec.image,
         mounts: spec.mounts,
-        user,
+        network: spec.network,
+        memory: spec.memory,
         envNames: spec.envNames,
         command: spec.command,
       }),
@@ -1217,8 +1339,12 @@ export function systemDeps({ env, dir, work, runId, runAttempt, user, run }) {
             { host: dir, path: "/src", readOnly: true },
             { host: work, path: "/work", readOnly: false },
           ],
+          network: false,
+          memory: "512m",
           envNames: [],
-          command: ["cp", "-a", "/src/.", "/work/"],
+          // Not `cp -a`: uid 65534 does not own /work, so setting its times
+          // fails and cp exits 1 although every file was copied.
+          command: ["cp", "-R", "/src/.", "/work/"],
         },
         {},
       );
@@ -1228,6 +1354,8 @@ export function systemDeps({ env, dir, work, runId, runAttempt, user, run }) {
           kind: "install",
           image: IMAGES.node,
           mounts: [{ host: work, path: "/work", readOnly: false }],
+          network: true,
+          memory: "4g",
           envNames: [],
           command: ["npm", "ci", "--no-audit", "--no-fund"],
         },
@@ -1243,6 +1371,8 @@ export function systemDeps({ env, dir, work, runId, runAttempt, user, run }) {
           kind: "rehearsal",
           image: IMAGES.node,
           mounts: [{ host: work, path: "/work", readOnly: false }],
+          network: true,
+          memory: "4g",
           envNames: REHEARSAL_NAMES,
           command: [
             "node_modules/.bin/tsx",
@@ -1260,6 +1390,8 @@ export function systemDeps({ env, dir, work, runId, runAttempt, user, run }) {
           kind: "psql",
           image: IMAGES.postgres,
           mounts: [],
+          network: true,
+          memory: "512m",
           envNames: ["PGPASSWORD"],
           command: ["psql", ...psqlArgs(bare)],
         },
@@ -1276,6 +1408,8 @@ export function systemDeps({ env, dir, work, runId, runAttempt, user, run }) {
           kind: "runbook",
           image: IMAGES.postgres,
           mounts: [{ host: dir, path: "/work", readOnly: true }],
+          network: false,
+          memory: "512m",
           envNames: [],
           command: ["cat", `/work/db/runbooks/${name}`],
         },
@@ -1309,180 +1443,199 @@ export function systemDeps({ env, dir, work, runId, runAttempt, user, run }) {
 }
 
 /**
+ * Makes the folder the containers may write: new, never one that exists, and
+ * writable for any user, because the containers' uid owns nothing here.
+ *
  * @param {string} path
- * @returns {void}
  */
 export function makeWorkDir(path) {
-  void path;
-  throw new Error("not implemented");
+  mkdirSync(path);
+  chmodSync(path, 0o777);
 }
 
 /**
- * @param {unknown} system
+ * The commands of the helper. Everything it takes from the process comes in
+ * here, so a test can run it. Returns the exit code.
+ *
+ * On SIGINT or SIGTERM during `rehearse` (GitHub's cancel or a time-out) it
+ * deletes the branch, then removes the containers, then ends with 1.
+ *
+ * @param {{ command: string | undefined, env: Record<string, string | undefined>,
+ *   fetch: typeof globalThis.fetch, run: Run, now: () => Date,
+ *   sleep: (ms: number) => Promise<void>, print: (line: string) => void,
+ *   writeSummary: (text: string) => void, makeWorkDir: (path: string) => void,
+ *   onSignal: (handler: () => Promise<void>) => void,
+ *   exit: (code: number) => void }} system
  * @returns {Promise<number>}
  */
-export async function main(system) {
-  void system;
-  throw new Error("not implemented");
-}
-
-async function runFromCommandLine() {
-  const command = process.argv[2];
-  /** @param {string} line */
-  const print = (line) => process.stdout.write(`${line}\n`);
+export async function main({ command, env: given, run, print, ...system }) {
   /** @param {string} name */
-  const env = (name) => process.env[name] ?? "";
-  /** @param {string[]} lines */
-  const summary = (lines) => {
-    const file = env("GITHUB_STEP_SUMMARY");
-    if (file === "") return;
-    appendFileSync(
-      file,
-      [
-        "## Rehearsal of the move",
-        "",
-        ...lines.map((line) => `- ${line}`),
-        "",
-      ].join("\n"),
-    );
-  };
-  const dir = env("REHEARSAL_DIR");
-  // The copy of the checkout that npm ci and the rehearsal may write.
-  const work = `${env("RUNNER_TEMP") || "/tmp"}/rehearsal-work`;
-  const user = `${String(process.getuid?.() ?? 1001)}:${String(process.getgid?.() ?? 1001)}`;
+  const env = (name) => given[name] ?? "";
 
   if (command === "check-inputs") {
-    const refused = checkInputs(process.env["REF"], process.env["SHA"]);
+    const refused = checkInputs(given["REF"], given["SHA"]);
     print(refused ?? `Chosen: ${env("REF")} at ${env("SHA")}.`);
-    process.exit(refused === null ? 0 : 1);
+    return refused === null ? 0 : 1;
   }
 
+  const dir = env("REHEARSAL_DIR");
   if (command === "check-commit") {
-    // The only host-side use of the checkout: git reads its own data, before
-    // anything of the branch has run.
-    const head = await runProcess("git", ["-C", dir, "rev-parse", "HEAD"], {
-      env: basicEnv(process.env),
+    // The helper's only use of the checkout on the host: git reads its own
+    // data, before anything of the branch has run.
+    const head = await run("git", ["-C", dir, "rev-parse", "HEAD"], {
+      env: basicEnv(given),
     });
     const refused =
       head.code === 0
         ? checkCommit(env("SHA"), head.stdout)
         : "The commit of the checkout could not be read.";
     print(refused ?? `The branch is at the commit named: ${env("SHA")}.`);
-    process.exit(refused === null ? 0 : 1);
+    return refused === null ? 0 : 1;
   }
 
-  if (dir === "" && (command === "install" || command === "rehearse")) {
-    print("Set REHEARSAL_DIR to the checkout of the chosen branch.");
-    process.exit(2);
+  const usesContainers = command === "install" || command === "rehearse";
+  if (usesContainers && (dir === "" || env("RUNNER_TEMP") === "")) {
+    print(
+      "Set REHEARSAL_DIR to the checkout of the chosen branch, and RUNNER_TEMP.",
+    );
+    return 2;
   }
-  const system = systemDeps({
-    env: process.env,
-    dir: dir === "" ? "/nonexistent" : dir,
-    work,
-    runId: env("GITHUB_RUN_ID"),
-    runAttempt: env("GITHUB_RUN_ATTEMPT"),
-    user,
-    run: runProcess,
-  });
+  // The copy of the checkout that npm ci and the rehearsal may write.
+  const work = `${env("RUNNER_TEMP")}/rehearsal-work`;
+  const containers = () =>
+    systemDeps({
+      env: given,
+      dir: dir === "" ? "/nonexistent/chosen" : dir,
+      work,
+      runId: env("GITHUB_RUN_ID"),
+      runAttempt: env("GITHUB_RUN_ATTEMPT"),
+      run,
+    });
 
   if (command === "install") {
     // No key, no value of the run: these containers get nothing to leak.
     // Their output is not printed: it is text the chosen code controls.
-    mkdirSync(work, { recursive: true });
-    const result = await system.install();
+    system.makeWorkDir(work);
+    const result = await containers().install();
     print(
-      `The copy of the checkout and npm ci, in containers, exited with code ${String(result.code)}.`,
+      result.code === 0
+        ? "The checkout was copied and npm ci ran, in containers."
+        : "The copy of the checkout or npm ci failed, in containers. Their output is not shown here; run npm ci on the branch locally.",
     );
-    if (result.code !== 0) {
-      print(
-        "Their output is not shown here; run npm ci on the branch locally.",
-      );
-    }
-    process.exit(result.code === 0 ? 0 : 1);
+    return result.code === 0 ? 0 : 1;
   }
 
+  if (!["rehearse", "cleanup", "snapshot"].includes(command ?? "")) {
+    print(
+      "Usage: node scripts/rehearsal-workflow.mjs check-inputs | check-commit | install | rehearse | cleanup | snapshot",
+    );
+    return 2;
+  }
   const apiKey = env("NEON_API_KEY");
   const projectId = env("NEON_PROJECT_ID");
   if (apiKey === "" || projectId === "") {
     print(
       "Set NEON_API_KEY and NEON_PROJECT_ID, both secrets of the environment neon-rehearsal.",
     );
-    process.exit(2);
+    return 2;
   }
-  const api = neonClient({ fetch: globalThis.fetch, apiKey, projectId });
+  const api = neonClient({ fetch: system.fetch, apiKey, projectId });
 
-  if (command === "rehearse") {
-    /** @type {(() => Promise<void>)[]} */
-    const stops = [];
-    let stopping = false;
-    for (const signal of /** @type {const} */ (["SIGINT", "SIGTERM"])) {
-      process.on(signal, () => {
-        if (stopping) return;
-        stopping = true;
-        void (async () => {
-          for (const stop of stops) await stop();
-          await system.removeContainers();
-          process.exit(1);
-        })();
-      });
-    }
-    const code = await rehearse({
+  if (command === "snapshot") {
+    return takeSnapshot({
       api,
-      runId: env("GITHUB_RUN_ID"),
-      runAttempt: env("GITHUB_RUN_ATTEMPT"),
-      chosen: { ref: process.env["REF"], sha: process.env["SHA"] },
-      onStop: (handler) => stops.push(handler),
-      now: () => new Date(),
-      sleep: realSleep,
-      parentEnv: process.env,
-      runRehearsal: system.runRehearsal,
-      psql: system.psql,
-      readRunbook: system.readRunbook,
+      asked: given["SNAPSHOT"],
+      today: system.now().toISOString().slice(0, 10),
+      sleep: system.sleep,
       print,
-      summary,
     });
-    await system.removeContainers();
-    process.exit(code);
   }
 
+  const docker = containers();
   if (command === "cleanup") {
-    await system.removeContainers();
+    await docker.removeContainers();
     try {
       print(
         await cleanup(
           api,
           env("GITHUB_RUN_ID"),
           env("GITHUB_RUN_ATTEMPT"),
-          realSleep,
+          system.sleep,
         ),
       );
-      process.exit(0);
+      return 0;
     } catch (error) {
       print(stopText(error));
-      process.exit(1);
+      return 1;
     }
   }
 
-  if (command === "snapshot") {
-    const code = await takeSnapshot({
-      api,
-      asked: process.env["SNAPSHOT"],
-      today: new Date().toISOString().slice(0, 10),
-      sleep: realSleep,
-      print,
-    });
-    process.exit(code);
-  }
-
-  print(
-    "Usage: node scripts/rehearsal-workflow.mjs check-inputs | check-commit | install | rehearse | cleanup | snapshot",
-  );
-  process.exit(2);
+  /** @type {(() => Promise<void>)[]} */
+  const stops = [];
+  /** @type {Promise<void> | null} */
+  let stopping = null;
+  system.onSignal(() => {
+    stopping ??= (async () => {
+      for (const stop of stops) await stop();
+      await docker.removeContainers();
+      system.exit(1);
+    })();
+    return stopping;
+  });
+  const code = await rehearse({
+    api,
+    runId: given["GITHUB_RUN_ID"],
+    runAttempt: given["GITHUB_RUN_ATTEMPT"],
+    chosen: { ref: given["REF"], sha: given["SHA"] },
+    onStop: (handler) => stops.push(handler),
+    now: system.now,
+    sleep: system.sleep,
+    parentEnv: given,
+    runRehearsal: docker.runRehearsal,
+    psql: docker.psql,
+    readRunbook: docker.readRunbook,
+    print,
+    summary: (lines) =>
+      system.writeSummary(
+        [
+          "## Rehearsal of the move",
+          "",
+          ...lines.map((line) => `- ${line}`),
+          "",
+        ].join("\n"),
+      ),
+  });
+  await docker.removeContainers();
+  // A signal's clean-up may still be under way: never end before it.
+  if (stopping !== null) await stopping;
+  return code;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  runFromCommandLine().catch((error) => {
-    process.stdout.write(`${stopText(error)}\n`);
-    process.exit(1);
-  });
+  main({
+    command: process.argv[2],
+    env: process.env,
+    fetch: globalThis.fetch,
+    run: runProcess,
+    now: () => new Date(),
+    sleep: realSleep,
+    print: (line) => process.stdout.write(`${line}\n`),
+    writeSummary: (text) => {
+      const file = process.env["GITHUB_STEP_SUMMARY"] ?? "";
+      if (file !== "") appendFileSync(file, text);
+    },
+    makeWorkDir,
+    onSignal: (handler) => {
+      for (const signal of ["SIGINT", "SIGTERM"]) {
+        process.on(signal, () => void handler());
+      }
+    },
+    exit: (code) => process.exit(code),
+  }).then(
+    (code) => process.exit(code),
+    (error) => {
+      process.stdout.write(`${stopText(error)}\n`);
+      process.exit(1);
+    },
+  );
 }

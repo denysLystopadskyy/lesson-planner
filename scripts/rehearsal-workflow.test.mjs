@@ -753,7 +753,7 @@ describe("C4 reading the rehearsal's output — decision table testing", () => {
       "Result: all equal",
       "Fake Group: 123.00 EUR\nResult: all equal",
     );
-    const read = readRehearsal({ code: 0, stdout, stderr: "" });
+    const read = readRehearsal({ code: 0, stdout, stderr: "" }, 2);
     expect(read.passed).toBe(false);
     expect(read.lines.join("\n")).not.toContain("Fake Group");
     expect(read.lines).toContain(
@@ -797,7 +797,7 @@ describe("C4 reading the rehearsal's output — decision table testing", () => {
       "old documents unchanged by the move: equal",
       "Fake Group, the price: equal",
     );
-    const read = readRehearsal({ code: 0, stdout, stderr: "" });
+    const read = readRehearsal({ code: 0, stdout, stderr: "" }, 2);
     expect(read.passed).toBe(false);
     expect(read.lines.join("\n")).not.toContain("Fake Group");
   });
@@ -823,7 +823,7 @@ describe("C4 reading the rehearsal's output — decision table testing", () => {
   ])(
     "stderr: %s is not one of the script's own lines, so it is withheld",
     (line) => {
-      const read = readRehearsal({ code: 2, stdout: "", stderr: line });
+      const read = readRehearsal({ code: 2, stdout: "", stderr: line }, 2);
       expect(read.lines.join("\n")).not.toContain("Fake");
       expect(read.lines).toContain(
         "Some of the rehearsal's error output was withheld.",
