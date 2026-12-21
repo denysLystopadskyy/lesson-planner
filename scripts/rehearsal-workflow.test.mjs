@@ -1999,21 +1999,84 @@ describe("C17 main(): the wiring of the commands — scenario-based testing", ()
   });
 });
 
-describe("C18 the run stops when its environment asks no reviewer — equivalence partitioning", () => {
-  const RULES =
+describe("C18 the run stops unless its environment asks a reviewer, lets no administrator bypass and takes only main — decision table testing", () => {
+  const ENVIRONMENT_URL =
     "https://api.github.com/repos/some-owner/some-repo/environments/neon-rehearsal";
+  const POLICIES_URL = `${ENVIRONMENT_URL}/deployment-branch-policies`;
   const REVIEWER = {
     type: "required_reviewers",
     reviewers: [{ type: "User", reviewer: { login: "fake-owner" } }],
   };
+  const SETUP = "(the owner's setup, docs/plan/p8-06d-rehearsal-workflow.md)";
+
+  // The fixed lines. Each one names what is wrong and what the owner does.
+  const ALLOWED =
+    "The environment neon-rehearsal asks a reviewer to approve each run, lets no administrator bypass its rules and takes only the branch main.";
+  const NO_REVIEWER = `Refused: the environment neon-rehearsal asks no reviewer, so nobody approved this run. Set its rules first ${SETUP}.`;
+  const BYPASS = `Refused: administrators can bypass the rules of the environment neon-rehearsal, so the approval of a run can be skipped. Untick "Allow administrators to bypass configured protection rules" ${SETUP}.`;
+  const BYPASS_UNKNOWN =
+    "Refused: the answer does not say whether administrators can bypass the rules of the environment neon-rehearsal.";
+  const NOT_MAIN = `Refused: the environment neon-rehearsal is not limited to the branch main, so a changed copy of the workflow file on another branch could get the key. Choose "Selected branches and tags" and add main only ${SETUP}.`;
+  const UNREAD =
+    "Refused: the rules of the environment neon-rehearsal could not be read.";
+  const UNREAD_BRANCHES =
+    "Refused: the branch rules of the environment neon-rehearsal could not be read.";
+
+  /** One deployment branch policy, as GitHub lists it. */
+  const policy = (/** @type {unknown} */ name, type = "branch") => ({
+    id: 2,
+    node_id: "MDE2OkdhdGVCcmFuY2hQb2xpY3k",
+    name,
+    type,
+  });
+  /** @param {...unknown} policies */
+  const listOf = (...policies) => ({
+    total_count: policies.length,
+    branch_policies: policies,
+  });
+  const MAIN_ONLY = listOf(policy("main"));
+  const CUSTOM = { protected_branches: false, custom_branch_policies: true };
 
   /**
-   * `check-environment` with one answer of GitHub's API.
+   * An environment as GitHub answers it, with the changes given. A change to
+   * `undefined` leaves the field out.
    *
-   * @param {() => Response} github
+   * @param {Record<string, unknown>} [changes]
+   */
+  const environment = (changes = {}) => {
+    /** @type {Record<string, unknown>} */
+    const body = {
+      id: 1,
+      name: "neon-rehearsal",
+      can_admins_bypass: false,
+      protection_rules: [{ type: "branch_policy" }, REVIEWER],
+      deployment_branch_policy: CUSTOM,
+      ...changes,
+    };
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === undefined) delete body[key];
+    }
+    return body;
+  };
+
+  /** @param {unknown} body */
+  const json = (body) => () => new Response(JSON.stringify(body));
+  /** @param {number} status */
+  const status = (status) => () =>
+    new Response('{"message":"Fake Group"}', { status });
+  const noJson = () => new Response("Fake Group");
+  const noAnswer = () => {
+    throw new Error("Fake Group");
+  };
+
+  /**
+   * `check-environment` with one answer of GitHub's API for each of the two
+   * reads. A request to any other address fails the test.
+   *
+   * @param {{ environment?: () => Response, policies?: () => Response }} [answers]
    * @param {Record<string, string | undefined>} [env]
    */
-  const check = async (github, env = {}) => {
+  const check = async (answers = {}, env = {}) => {
     /** @type {{ url: string, method: string, authorization: string | null }[]} */
     const calls = [];
     /** @type {string[]} */
@@ -2029,12 +2092,19 @@ describe("C18 the run stops when its environment asks no reviewer — equivalenc
         ...env,
       },
       fetch: async (input, init) => {
+        const url = String(input);
         calls.push({
-          url: String(input),
+          url,
           method: init?.method ?? "GET",
           authorization: new Headers(init?.headers).get("authorization"),
         });
-        return github();
+        if (url === ENVIRONMENT_URL) {
+          return (answers.environment ?? json(environment()))();
+        }
+        if (url === POLICIES_URL) {
+          return (answers.policies ?? json(MAIN_ONLY))();
+        }
+        throw new Error(`a request that this command must not make: ${url}`);
       },
       run: never,
       now: () => NOW,
@@ -2048,75 +2118,314 @@ describe("C18 the run stops when its environment asks no reviewer — equivalenc
     return { code, calls, printed };
   };
 
-  /** @param {unknown} body */
-  const json = (body) => () => new Response(JSON.stringify(body));
+  const READ_ENVIRONMENT = {
+    url: ENVIRONMENT_URL,
+    method: "GET",
+    authorization: "Bearer ghs_FAKE",
+  };
+  const READ_POLICIES = { ...READ_ENVIRONMENT, url: POLICIES_URL };
 
-  it("a required reviewer: exit 0, after one read of this environment's rules", async () => {
-    const result = await check(
-      json({ protection_rules: [{ type: "branch_policy" }, REVIEWER] }),
-    );
-    expect(result.printed).toEqual([
-      "The environment neon-rehearsal asks a reviewer to approve each run.",
-    ]);
+  it("R1 a reviewer, no bypass, custom branch rules, exactly one policy: main as a branch → exit 0, after one read of the rules and one of the policies", async () => {
+    const result = await check();
+    expect(result.printed).toEqual([ALLOWED]);
     expect(result.code).toBe(0);
-    expect(result.calls).toEqual([
-      { url: RULES, method: "GET", authorization: "Bearer ghs_FAKE" },
-    ]);
+    expect(result.calls).toEqual([READ_ENVIRONMENT, READ_POLICIES]);
   });
 
   it.each([
+    // The reviewer rule
     [
-      "no rule at all: GitHub just made the environment",
+      "R2 no rule at all: GitHub just made the environment",
       { protection_rules: [] },
+      [NO_REVIEWER],
     ],
     [
-      "other rules only",
+      "R3 other rules only",
       {
         protection_rules: [
           { type: "branch_policy" },
           { type: "wait_timer", wait_timer: 30 },
         ],
       },
+      [NO_REVIEWER],
     ],
     [
-      "a reviewer rule with nobody in it",
+      "R4 a reviewer rule with nobody in it",
       { protection_rules: [{ type: "required_reviewers", reviewers: [] }] },
+      [NO_REVIEWER],
     ],
-    ["an answer without rules", {}],
-    ["an empty answer", null],
-  ])("%s: exit 1", async (_label, body) => {
-    const result = await check(json(body));
-    expect(result.printed).toEqual([
-      "Refused: the environment neon-rehearsal asks no reviewer, so nobody approved this run. Set its rules first (the owner's setup, docs/plan/p8-06d-rehearsal-workflow.md).",
-    ]);
+    [
+      "R5 an answer without rules",
+      { protection_rules: undefined },
+      [NO_REVIEWER],
+    ],
+    // The administrators' bypass
+    ["R6 administrators can bypass", { can_admins_bypass: true }, [BYPASS]],
+    [
+      "R7 the answer has no bypass field",
+      { can_admins_bypass: undefined },
+      [BYPASS_UNKNOWN],
+    ],
+    [
+      "R8 the bypass is the text false, not the value false",
+      { can_admins_bypass: "false" },
+      [BYPASS_UNKNOWN],
+    ],
+    ["R9 the bypass is null", { can_admins_bypass: null }, [BYPASS_UNKNOWN]],
+  ])(
+    "%s → exit 1, one fixed line, one read",
+    async (_label, changes, lines) => {
+      const result = await check({ environment: json(environment(changes)) });
+      expect(result.printed).toEqual(lines);
+      expect(result.code).toBe(1);
+      // The branch rules are custom here, so the policies are read too.
+      expect(result.calls).toEqual([READ_ENVIRONMENT, READ_POLICIES]);
+    },
+  );
+
+  it.each([
+    [
+      "R10 no rule for branches (null): the state the trial run found",
+      null,
+      NOT_MAIN,
+    ],
+    [
+      "R11 protected branches only",
+      { protected_branches: true, custom_branch_policies: false },
+      NOT_MAIN,
+    ],
+    [
+      "R12 both flags false",
+      { protected_branches: false, custom_branch_policies: false },
+      NOT_MAIN,
+    ],
+    [
+      "R13 custom branch policies as the text true",
+      { protected_branches: false, custom_branch_policies: "true" },
+      UNREAD_BRANCHES,
+    ],
+    [
+      "R14 no custom_branch_policies field",
+      { protected_branches: false },
+      UNREAD_BRANCHES,
+    ],
+    ["R15 not an object", "main", UNREAD_BRANCHES],
+    ["R16 no deployment_branch_policy field", undefined, UNREAD_BRANCHES],
+  ])(
+    "%s → exit 1, and the list of policies is not read",
+    async (_label, branchPolicy, line) => {
+      const result = await check({
+        environment: json(
+          environment({ deployment_branch_policy: branchPolicy }),
+        ),
+      });
+      expect(result.printed).toEqual([line]);
+      expect(result.code).toBe(1);
+      expect(result.calls).toEqual([READ_ENVIRONMENT]);
+    },
+  );
+
+  it.each([
+    ["R17 an empty list", listOf()],
+    ["R18 main and another branch", listOf(policy("main"), policy("release"))],
+    ["R19 another branch only", listOf(policy("release"))],
+    ["R20 a tag named main", listOf(policy("main", "tag"))],
+    ["R21 a policy with no type", listOf({ id: 2, name: "main" })],
+    ["R22 a policy with no name", listOf({ id: 2, type: "branch" })],
+    [
+      "R23 a second page: the total says 2, the page shows main",
+      { total_count: 2, branch_policies: [policy("main")] },
+    ],
+    [
+      "R24 the total says 1, the page shows main and another",
+      { total_count: 1, branch_policies: [policy("main"), policy("x")] },
+    ],
+    ["R25 main twice", listOf(policy("main"), policy("main"))],
+    ...["Main", "main*", "main ", " main", "refs/heads/main", "release/*"].map(
+      (name) => [
+        `R26 a policy named ${JSON.stringify(name)}`,
+        listOf(policy(name)),
+      ],
+    ),
+  ])("%s → exit 1: not limited to main", async (_label, list) => {
+    const result = await check({ policies: json(list) });
+    expect(result.printed).toEqual([NOT_MAIN]);
     expect(result.code).toBe(1);
+    expect(result.calls).toEqual([READ_ENVIRONMENT, READ_POLICIES]);
   });
 
   it.each([
-    ["a 403", () => new Response('{"message":"Fake Group"}', { status: 403 })],
-    ["a 404", () => new Response('{"message":"Fake Group"}', { status: 404 })],
-    ["no JSON", () => new Response("Fake Group")],
+    ["R27 a 403", status(403)],
     [
-      "no answer",
-      () => {
-        throw new Error("Fake Group");
-      },
+      "R28 a 404: GitHub's answer for an environment with no custom rules",
+      status(404),
     ],
-  ])("the rules cannot be read, %s: exit 1", async (_label, github) => {
-    const result = await check(github);
-    expect(result.printed).toEqual([
-      "Refused: the rules of the environment neon-rehearsal could not be read.",
+    ["R29 a 500", status(500)],
+    ["R30 no JSON", noJson],
+    ["R31 no answer", noAnswer],
+    ["R32 an empty answer (null)", json(null)],
+    ["R33 an answer with no fields", json({})],
+    ["R34 no list of policies", json({ total_count: 1 })],
+    [
+      "R35 a list that is not a list",
+      json({ total_count: 1, branch_policies: "main" }),
+    ],
+    ["R36 no total", json({ branch_policies: [policy("main")] })],
+    [
+      "R37 the total as text",
+      json({ total_count: "1", branch_policies: [policy("main")] }),
+    ],
+  ])(
+    "the policies cannot be read, %s → exit 1, the branch rules named as unread",
+    async (_label, policies) => {
+      const result = await check({ policies });
+      expect(result.printed).toEqual([UNREAD_BRANCHES]);
+      expect(result.code).toBe(1);
+      expect(result.calls).toEqual([READ_ENVIRONMENT, READ_POLICIES]);
+    },
+  );
+
+  it.each([
+    [
+      "R38 no reviewer, a bypass and no branch rule",
+      {
+        protection_rules: [],
+        can_admins_bypass: true,
+        deployment_branch_policy: null,
+      },
+      MAIN_ONLY,
+      [NO_REVIEWER, BYPASS, NOT_MAIN],
+      [READ_ENVIRONMENT],
+    ],
+    [
+      "R39 a bypass and main with another branch",
+      { can_admins_bypass: true },
+      listOf(policy("main"), policy("release")),
+      [BYPASS, NOT_MAIN],
+      [READ_ENVIRONMENT, READ_POLICIES],
+    ],
+    [
+      "R40 no reviewer and a list that cannot be read",
+      { protection_rules: [] },
+      null,
+      [NO_REVIEWER, UNREAD_BRANCHES],
+      [READ_ENVIRONMENT, READ_POLICIES],
+    ],
+    [
+      "R41 an empty answer ({}): every field missing",
+      {
+        id: undefined,
+        name: undefined,
+        can_admins_bypass: undefined,
+        protection_rules: undefined,
+        deployment_branch_policy: undefined,
+      },
+      MAIN_ONLY,
+      [NO_REVIEWER, BYPASS_UNKNOWN, UNREAD_BRANCHES],
+      [READ_ENVIRONMENT],
+    ],
+  ])(
+    "%s → exit 1: every gap is named, so the owner fixes all at once",
+    async (_label, changes, list, lines, calls) => {
+      const result = await check({
+        environment: json(environment(changes)),
+        policies: list === null ? noJson : json(list),
+      });
+      expect(result.printed).toEqual(lines);
+      expect(result.code).toBe(1);
+      expect(result.calls).toEqual(calls);
+    },
+  );
+
+  it("exactly one combination of the 48 passes: a reviewer, bypass false, custom rules, main only", async () => {
+    const reviewers = [true, false];
+    const bypasses = [false, true, undefined];
+    /** @type {{ policy: unknown, list?: unknown }[]} */
+    const kinds = [
+      { policy: null },
+      { policy: { protected_branches: true, custom_branch_policies: false } },
+      ...[
+        MAIN_ONLY,
+        listOf(),
+        listOf(policy("main"), policy("release")),
+        listOf(policy("release")),
+        listOf(policy("main", "tag")),
+        null,
+      ].map((list) => ({ policy: CUSTOM, list })),
+    ];
+    /** @type {string[]} */
+    const passed = [];
+    for (const reviewer of reviewers) {
+      for (const bypass of bypasses) {
+        for (const kind of kinds) {
+          const result = await check({
+            environment: json(
+              environment({
+                protection_rules: reviewer ? [REVIEWER] : [],
+                can_admins_bypass: bypass,
+                deployment_branch_policy: kind.policy,
+              }),
+            ),
+            policies:
+              kind.list === undefined || kind.list === null
+                ? noJson
+                : json(kind.list),
+          });
+          if (result.code === 0) {
+            passed.push(
+              JSON.stringify({
+                reviewer,
+                bypass,
+                kind: kind.list ?? kind.policy,
+              }),
+            );
+          }
+        }
+      }
+    }
+    expect(passed).toEqual([
+      JSON.stringify({ reviewer: true, bypass: false, kind: MAIN_ONLY }),
     ]);
+  });
+
+  it.each([
+    ["a 403", status(403)],
+    ["a 404", status(404)],
+    ["no JSON", noJson],
+    ["no answer", noAnswer],
+    ["an empty answer (null)", json(null)],
+    ["text, not an object", json("Fake Group")],
+  ])(
+    "the rules cannot be read, %s: exit 1, and the policies are not read",
+    async (_label, answer) => {
+      const result = await check({ environment: answer });
+      expect(result.printed).toEqual([UNREAD]);
+      expect(result.code).toBe(1);
+      expect(result.calls).toEqual([READ_ENVIRONMENT]);
+    },
+  );
+
+  it("nothing of GitHub's answer reaches the log: no name, no message, no reviewer", async () => {
+    const result = await check({
+      environment: json(
+        environment({
+          can_admins_bypass: true,
+          protection_rules: [{ type: "Fake Group" }],
+        }),
+      ),
+      policies: json(listOf(policy("Fake Group"), policy("fake-owner"))),
+    });
     expect(result.code).toBe(1);
+    expect(result.printed.join("\n")).not.toMatch(/Fake Group|fake-owner/);
+    expect(result.printed.join("\n")).not.toContain("ghs_FAKE");
   });
 
   it.each([undefined, "", "some-owner", "some-owner/some-repo/../x"])(
     "GITHUB_REPOSITORY %j: exit 1, no request",
     async (repository) => {
-      const result = await check(json({ protection_rules: [REVIEWER] }), {
-        GITHUB_REPOSITORY: repository,
-      });
+      const result = await check({}, { GITHUB_REPOSITORY: repository });
       expect(result.code).toBe(1);
+      expect(result.printed).toEqual([UNREAD]);
       expect(result.calls).toEqual([]);
     },
   );
