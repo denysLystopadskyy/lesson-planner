@@ -212,6 +212,7 @@ Four new tables. Every table has `user_id`, and every primary key starts with it
 
 ```text
 planners       user_id (key), time_zone, confirm_from (may be empty), revision,
+               replaced_revision (batch 8.6c),
                moved_at, locked, updated_at
 
 groups         id, name, price_minor, currency, participants (may be empty),
@@ -288,19 +289,23 @@ The answer to a conflict is always `409`, never `500`, because the app repeats a
 `500` without end. Nothing of that request is saved. The answer lists every item in
 conflict with what the server holds:
 
-| What happened on the other device                     | Keep mine                                                               | Use the saved one                                                |
-| ----------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| It changed the same item                              | My version replaces it                                                  | My change is dropped                                             |
-| It deleted the item                                   | The item is created again                                               | It disappears here too                                           |
-| It added a lesson for the same group and day          | The saved lesson takes my values and keeps its id                       | My lesson is dropped                                             |
-| It deleted the group, and I have a lesson in it       | The group is created again as it is on my screen                        | The group and its lessons disappear                              |
-| It added or changed a lesson of a group that I delete | The group is deleted with all its lessons, also the ones I had not seen | My delete is dropped: the group stays, with its lessons as saved |
-| It replaced the whole planner (an import or an undo)  | **TBD, the owner's decision**                                           | **TBD, the owner's decision**                                    |
+| What happened on the other device                     | Keep mine                                                               | Use the saved one                                                                  |
+| ----------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| It changed the same item                              | My version replaces it                                                  | My change is dropped                                                               |
+| It deleted the item                                   | The item is created again                                               | It disappears here too                                                             |
+| It added a lesson for the same group and day          | The saved lesson takes my values and keeps its id                       | My lesson is dropped                                                               |
+| It deleted the group, and I have a lesson in it       | The group is created again as it is on my screen                        | The group and its lessons disappear                                                |
+| It added or changed a lesson of a group that I delete | The group is deleted with all its lessons, also the ones I had not seen | My delete is dropped: the group stays, with its lessons as saved                   |
+| It replaced the whole planner (an import or an undo)  | Not offered                                                             | Reload: the saved planner is shown, and my unsaved changes on this device are lost |
 
-The sixth row is open (batch 8.6b, 2026-12-19). A replacement gives every item
-a new id, so rows 2 and 4 apply to every item the other device still holds, and
-"Keep mine" saves the old group again beside its new copy (DEF-059). Which answer
-she gets here is the owner's decision; until then this design states none.
+The sixth row: **Decided by the owner on 2026-12-21, in chat: "Add the column"** (batch
+8.6c, DEF-059). A replacement can give every item a new id, so rows 2 and 4 would apply
+to every item the other device still holds, and "Keep mine" would save each group again
+beside its new copy. So the planner keeps the revision of its last replacement
+(`replaced_revision`), every request names the one its planner is from, and a different
+one is refused whole. She is told that her unsaved changes on this device are lost, and
+she can only reload. Clear All counts too, and so does a file that keeps its ids. A
+device with nothing unsaved sees no dialog and loads the planner as after any save.
 
 The fifth row was decided by the owner on 2026-12-19 ("Make it a conflict"). The
 words in its two columns are the builder's (batch 8.5). A group deletion names every

@@ -95,7 +95,7 @@ export const documentVersions = pgTable(
 // ---------------------------------------------------------------------------
 // The planner tables (batch 8.3). The design is
 // docs/superpowers/specs/2026-12-17-lessons-and-week-view-design.md, "Data",
-// and the rules are DM-1 to DM-31 in .claude/context/data-modeling.md.
+// and the rules are DM-1 to DM-32 in .claude/context/data-modeling.md.
 //
 // - Every table has `user_id`, and every primary key starts with it (DM-23).
 // - Every link carries `user_id`, so the database refuses a link to another

@@ -85,6 +85,33 @@ research and the options that were rejected are on the batch page.
   until a Vitest project for `shared/` exists (none collects
   `shared/**/*.test.ts` yet).
 
+## Built in batch 8.6c (2026-12-21, on its branch) — a device from before a replacement saves nothing
+
+Batch [8.6c](../../docs/plan/p8-06c-replaced-on-another-device.md), DEF-059.
+**Decided by the owner on 2026-12-21, in chat: "Add the column".** Not merged:
+it waits for batch 8.6b on production.
+
+- **`planners.replaced_revision`** is the revision of the last replacement of
+  the whole planner; 0 means never. `PUT /api/planner` sets it to the
+  revision it makes. `open` and `PUT` answer it as `replacedRevision`.
+- **`POST /api/planner/changes` takes `replacedRevision`**, the value that
+  came with the sender's planner. A **different** value (not only an older
+  one: an erased account starts again at 0) is a `409` with no conflicts and
+  `replaced: true`, before any item is compared; nothing is written. The
+  order of the checks: no row, `locked` (`503`), not moved, replaced, items.
+- **A tab from before this batch sends no value.** It is refused only when
+  the planner was ever replaced, with words that say "Reload the page". Two
+  such tabs read a reason that is not true for them: one that loaded after
+  the replacement, and one that made it. A reload ends both.
+- **Two more ways to replace a planner set the value:** a move after
+  `return-to-documents.sql` (`server/planner/open.ts`; the first move is at
+  revision 0 and changes nothing), and part B of `restore-planner.sql`.
+- **The migration, `db/migrations/0002_replaced_revision.sql`, goes to
+  production before the code** (the steps are in the section "Decided on
+  2026-11-15" below, and as a list on the batch page). The code before it
+  works with the column. The code after it does **not** work without it: every
+  planner route answers `500`.
+
 ## Built in batch 8.6b (2026-12-19) — the switch: `planner: true`
 
 Batch [8.6b](../../docs/plan/p8-06b-the-switch.md).

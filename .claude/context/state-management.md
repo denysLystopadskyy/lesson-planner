@@ -314,6 +314,15 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md).
   such loads (`elsewhere`), and `App` offers Undo only while the count is the
   one it had at the import. **The planning session's call, changeable by the
   owner** (asked 2026-12-19; the owner answered "Continue").
+- **After another device replaced the planner, the tab can only reload**
+  (batch 8.6c, DEF-059). **Decided by the owner on 2026-12-21, in chat: "Add
+  the column".** The value that names the replacement
+  (`replacedRevision`) is a field of `SavedView`, not a variable of the save
+  loop. So it changes only together with the ids it belongs to: when a load
+  is drawn, or after the tab's own replacement. A `409` with `replaced` opens
+  the conflict `replaced-elsewhere`, with Reload as its one button. `App`
+  closes an open editor after that Reload: the editor holds a copy of the old
+  planner, and its Done would write the copy over the new one.
 - **Trigger 2 (middleware) still did not fire.** Nothing in this batch needs to
   intercept an action.
 
