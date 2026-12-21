@@ -1,3 +1,4 @@
+import { promises as fs } from "fs";
 import type { BrowserContext, Page } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
@@ -12,6 +13,7 @@ import {
   editGroupInfo,
   openGroupCard,
 } from "../ui/screenplay/tasks/group-tasks";
+import { importBackup } from "../ui/screenplay/tasks/csv-tasks";
 
 /**
  * Batch 8.6b, test condition C25: **two tabs** of the switched-on app on one
@@ -174,6 +176,159 @@ signedIn.describe(
               )[0]?.name,
           )
           .toBe("From The Second Tab");
+      },
+    );
+  },
+);
+
+/**
+ * Batch 8.6c, test condition C12 (DEF-059): one tab loads a backup file, and
+ * the other still holds the planner from before it. Every item of the file
+ * has a new id, so nothing the other tab holds can be kept: it says so and
+ * offers only Reload. Before, "Keep this screen" saved the group twice.
+ */
+
+/** A version 1 backup of the same group, with its own date and template. */
+const writeBackup = async (path: string): Promise<void> => {
+  await fs.writeFile(
+    path,
+    JSON.stringify({
+      format: "group-lesson-planner-backup",
+      schemaVersion: 1,
+      exportedAt: "2026-11-01T10:00:00.000Z",
+      source: { origin: "https://example.test" },
+      data: {
+        groupLessonPlannerData: [
+          {
+            name: "Monday Beginners",
+            price: 250,
+            currency: "UAH",
+            dates: ["2030-05-06"],
+            monthlyOverrides: {
+              "2030-05": { price: 250, dates: ["2030-05-06"] },
+            },
+          },
+        ],
+        groupLessonPlannerSettings: { defaultCurrency: "UAH" },
+        paymentTemplate: "From the file",
+      },
+    }),
+  );
+};
+
+signedIn.describe(
+  "C12 one tab replaces the planner, the other has an unsent change — scenario-based testing",
+  () => {
+    signedIn(
+      "A group renamed in the other tab: it can only reload, and the group is there once",
+      async ({ actor, page, context, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const other = await secondTab(context, page.url(), token);
+
+        // Given the first tab loads a backup file, and it is saved,
+        const file = testInfo.outputPath("backup.json");
+        await writeBackup(file);
+        page.on("dialog", (dialog) => void dialog.accept());
+        await actor.attemptsTo(importBackup(file));
+        await expect
+          .poll(async () => (await readServer(request, token)).template?.body)
+          .toBe("From the file");
+
+        // when the other tab, still on the old planner, renames its group
+        // (the group's own dialog stays open),
+        await other.actor.attemptsTo(
+          openGroupCard("Monday Beginners"),
+          editGroupInfo({
+            name: "Renamed Too Late",
+            price: 300,
+            currency: "UAH",
+          }),
+        );
+
+        // then it says what happened and what is lost, and offers one way on,
+        const dialog = other.page.getByRole("dialog", {
+          name: "Replaced on another device",
+        });
+        await expect(dialog).toContainText(
+          "your unsaved changes on this device",
+        );
+        await expect(dialog.getByRole("button")).toHaveText(["Reload"]);
+        await dialog.getByRole("button", { name: "Reload" }).click();
+
+        // and it shows the planner of the file, with no dialog left open.
+        await expect(other.page.getByRole("dialog")).toHaveCount(0);
+        await expect(other.page.getByTestId("group-card-name")).toHaveText([
+          "Monday Beginners",
+        ]);
+        await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
+
+        // The server holds the group once, as the file has it.
+        const groups = (await readServer(request, token)).data?.body as {
+          name: string;
+          price: number;
+          dates: string[];
+        }[];
+        expect(
+          groups.map(({ name, price, dates }) => ({ name, price, dates })),
+        ).toEqual([
+          { name: "Monday Beginners", price: 250, dates: ["2030-05-06"] },
+        ]);
+      },
+    );
+
+    signedIn(
+      "An editor opened before the answer is closed by Reload, so its old copy is never saved",
+      async ({ actor, page, context, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const other = await secondTab(context, page.url(), token);
+        const file = testInfo.outputPath("backup.json");
+        await writeBackup(file);
+        page.on("dialog", (dialog) => void dialog.accept());
+        await actor.attemptsTo(importBackup(file));
+        await expect
+          .poll(async () => (await readServer(request, token)).template?.body)
+          .toBe("From the file");
+
+        // Given the other tab's save is on its way,
+        let release = (): void => undefined;
+        const held = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        await other.page.route("**/api/planner/changes", async (route) => {
+          await held;
+          await route.continue();
+        });
+        const sent = other.page.waitForRequest("**/api/planner/changes");
+        await other.actor.attemptsTo(
+          openGroupCard("Monday Beginners"),
+          editGroupInfo({
+            name: "Renamed Too Late",
+            price: 300,
+            currency: "UAH",
+          }),
+          closeModalWithEscape(),
+        );
+        await sent;
+
+        // when she opens the template editor, which copies the old template,
+        await other.page.getByRole("button", { name: "Edit Template" }).click();
+        const editor = other.page.locator("#templateModal");
+        await expect(editor).toBeVisible();
+        // and the answer comes: the planner was replaced,
+        release();
+        const dialog = other.page.getByRole("dialog", {
+          name: "Replaced on another device",
+        });
+        await expect(dialog).toBeVisible();
+        await dialog.getByRole("button", { name: "Reload" }).click();
+
+        // then the editor closes with it, and the file's template stays.
+        await expect(dialog).toHaveCount(0);
+        await expect(editor).toHaveCount(0);
+        await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
+        expect((await readServer(request, token)).template?.body).toBe(
+          "From the file",
+        );
       },
     );
   },

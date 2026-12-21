@@ -35,6 +35,7 @@ const L1 = "aaaaaaaa-0000-4000-8000-aaaaaaaaaaa2";
 
 const plannerOf = (over: Partial<Planner> = {}): Planner => ({
   revision: 3,
+  replacedRevision: 0,
   timeZone: { value: "Europe/Warsaw", updatedAt: T0 },
   confirmFrom: null,
   groups: [

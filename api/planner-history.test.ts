@@ -347,6 +347,8 @@ describe("C23 the runbook restores one row — state transition testing", () => 
     expect(restored?.value).toEqual(l);
     expect(restored && restored.updatedAt > versionOf(second, l.id)).toBe(true);
     expect(after.revision).toBe(revision + 1);
+    // One row back is not a replacement (batch 8.6c, C10).
+    expect(after).toHaveProperty("replacedRevision", 0);
     const entries = await historyOf(sub);
     expect(entries.at(-1)).toEqual(
       expect.objectContaining({
@@ -501,6 +503,9 @@ describe("C24 the runbook restores everything at a moment — state transition t
     const after = await readOpen(token);
     expect(valuesOf(after)).toEqual(valuesOf(then));
     expect(after.revision).toBe(revision + 1);
+    // Everything at a moment is a replacement: a device that still holds the
+    // planner from before is refused (batch 8.6c, C10).
+    expect(after).toHaveProperty("replacedRevision", revision + 1);
     expect(await readOpen(other.token)).toEqual(otherBefore);
     // Every row as it was before the restore is kept in the history.
     const entries = await historyOf(sub);
