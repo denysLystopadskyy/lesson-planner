@@ -194,17 +194,33 @@ export const App = () => {
 
   /**
    * Closes everything that was made from the values on screen, when the
-   * conflict dialog is about to replace them (DEF-064): an editor, whose Save
-   * would write its old copy on the new versions, and a payment message with
-   * the old prices. In the same render as the new values, so there is no
-   * moment in which an old copy stands uncovered.
+   * conflict dialog replaces them (DEF-064): an editor, whose Save would
+   * write its old copy on the new versions, and a payment message with the
+   * old prices. In the same render as the new values, so there is no moment
+   * in which an old copy stands uncovered.
    */
   const dropOldCopies = () => {
     setReviewMessage(null);
-    if (!editing) return;
-    setDroppedRoute(route);
-    close();
+    if (editing) setDroppedRoute(route);
   };
+  // The address of a dropped editor goes after that render: it is a change of
+  // the browser's history, which a render must not make.
+  useLayoutEffect(() => {
+    if (route === droppedRoute) close();
+  }, [route, droppedRoute, close]);
+
+  // "Use the saved version" replaces the screen at her click. Reload does it
+  // when its load is drawn, and she can open an editor until then, with the
+  // browser's Forward for example. So it is not her click that closes them
+  // but the render that shows the loaded planner: the first one without the
+  // conflict of the refused replacement, which only that load ends. A load
+  // that fails replaces nothing and closes nothing. Set during render, like
+  // `rememberedMonday`: React draws only the result.
+  const [drawnConflict, setDrawnConflict] = useState(sync.conflict);
+  if (sync.conflict !== drawnConflict) {
+    setDrawnConflict(sync.conflict);
+    if (drawnConflict?.kind === "replaced") dropOldCopies();
+  }
 
   /**
    * An edit of the groups on screen, as the items to save (batch 8.6b): a
@@ -719,7 +735,6 @@ export const App = () => {
           }}
           onReload={() => {
             setUndoMemory(null);
-            dropOldCopies();
             return remote.reload();
           }}
         />
