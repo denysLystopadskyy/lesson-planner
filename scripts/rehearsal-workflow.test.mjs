@@ -2132,6 +2132,23 @@ describe("C18 the run stops unless its environment asks a reviewer, lets no admi
     expect(result.calls).toEqual([READ_ENVIRONMENT, READ_POLICIES]);
   });
 
+  it("R46 a reviewer rule with a null entry beside a real reviewer → exit 0: the real one counts", async () => {
+    const result = await check({
+      environment: json(
+        environment({
+          protection_rules: [
+            {
+              type: "required_reviewers",
+              reviewers: [null, REVIEWER.reviewers[0]],
+            },
+          ],
+        }),
+      ),
+    });
+    expect(result.printed).toEqual([ALLOWED]);
+    expect(result.code).toBe(0);
+  });
+
   it.each([
     // The reviewer rule
     [
@@ -2157,6 +2174,20 @@ describe("C18 the run stops unless its environment asks a reviewer, lets no admi
     [
       "R5 an answer without rules",
       { protection_rules: undefined },
+      [NO_REVIEWER],
+    ],
+    [
+      "R44 a reviewer rule whose only entry is null",
+      { protection_rules: [{ type: "required_reviewers", reviewers: [null] }] },
+      [NO_REVIEWER],
+    ],
+    [
+      "R45 a reviewer rule whose only entry is text",
+      {
+        protection_rules: [
+          { type: "required_reviewers", reviewers: ["fake-owner"] },
+        ],
+      },
       [NO_REVIEWER],
     ],
     // The administrators' bypass
