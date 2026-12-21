@@ -372,6 +372,17 @@ const reloadOnItsWay = async (page: Page) => {
 
 type Watched = Window & { uncovered?: boolean };
 
+/**
+ * Waits `ms`, to show that something did *not* happen: no event marks that.
+ * The save loop sends an edit after a wait of one second, so the caller waits
+ * longer. A rule of ESLint forbids a fixed wait; this is the one place where
+ * the test is about the absence of a request.
+ */
+const quietFor = async (page: Page, ms: number) => {
+  // eslint-disable-next-line playwright/no-wait-for-timeout
+  await page.waitForTimeout(ms);
+};
+
 /** The requests to the planner routes from now on, as "METHOD /path". */
 const plannerRequests = (page: Page): string[] => {
   const sent: string[] = [];
@@ -561,7 +572,7 @@ nonEmpty.describe(
         await page.locator("#saveTemplateBtn").click();
         await expect(page.locator("#templateModal")).toHaveCount(0);
         // (an edit is sent after a wait of one second, so wait longer)
-        await page.waitForTimeout(1500);
+        await quietFor(page, 1500);
         await page.getByRole("button", { name: "Reload" }).click();
         await expect(page.locator("#conflictModal")).toHaveCount(0);
         await expect(indicator(page)).toHaveText(SAVED);
@@ -599,7 +610,7 @@ nonEmpty.describe(
         // when she presses Save, and then the load answers,
         await page.locator("#saveTemplateBtn").click();
         await expect(page.locator("#templateModal")).toHaveCount(0);
-        await page.waitForTimeout(1500);
+        await quietFor(page, 1500);
         answer();
         await expect(page.locator("#conflictModal")).toHaveCount(0);
         await expect(indicator(page)).toHaveText(SAVED);
@@ -647,7 +658,7 @@ nonEmpty.describe(
         await expect(page.locator("#conflictModal")).toHaveCount(0);
 
         // then she is still in the app, on the planner.
-        await page.waitForTimeout(1000);
+        await quietFor(page, 1000);
         expect(page.url()).toMatch(/^http:\/\/localhost:4173\//);
         await expect(page.getByTestId("group-card-name")).toHaveCount(2);
       },
