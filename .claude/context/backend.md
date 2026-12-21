@@ -810,6 +810,14 @@ push`.** PGlite has to run the same migrations the deployment does, in Vitest
   below. PGlite costs 3794 ms for the first database in a process and ~1500 ms
   for each one after, which is why `api/vitest.config.ts` sets
   `testTimeout: 30000` — a measurement, not a workaround for a flaky test.
+  **A hook has its own limit** (decided in batch
+  [DEF-066](../../docs/plan/def-066-hook-time-limit.md), 2026-12-21):
+  `hookTimeout` is 10 seconds by default and `testTimeout` does not change it.
+  Thirteen test files start a PGlite database in `beforeAll`. On a busy machine
+  they failed in setup, with all their tests skipped. So `api/vitest.config.ts`
+  and `scripts/vitest.config.mjs` both set `hookTimeout: 60000`, and
+  `scripts/hook-timeout.test.mjs` pins it. A new project whose tests start a
+  database in `beforeAll` sets `hookTimeout` as well.
 - **`pg` 8.23 connects under a stricter SSL mode than the string asks for.** It
   warns that "'prefer', 'require', and 'verify-ca' are treated as aliases for
   'verify-full'". Neon's string says `require`; the connection is made and

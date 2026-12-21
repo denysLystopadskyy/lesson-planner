@@ -12,5 +12,8 @@ export default defineConfig({
     name: "scripts",
     include: ["**/*.test.mjs"],
     environment: "node",
+    // `test-seed.test.mjs` starts a database in `beforeAll`; see
+    // `api/vitest.config.ts`.
+    hookTimeout: 60000,
   },
 });
