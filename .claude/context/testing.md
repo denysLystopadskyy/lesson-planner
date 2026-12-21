@@ -627,6 +627,16 @@ by accident.
   the state the test saw.** In batch 1.10 a failure that happened half the time
   looked like slowness. It was the app taking focus 100 ms after a dialog
   opened, so one field's text landed in another.
+- **A test limit has a twin for hooks.** `testTimeout` does not apply to
+  `beforeAll` and `afterAll`: `hookTimeout` does, and its default is 10
+  seconds. A project whose tests start a database (PGlite) in `beforeAll` sets
+  `hookTimeout` too: 60 seconds in `api/` and `scripts/` (batch
+  [DEF-066](../../docs/plan/def-066-hook-time-limit.md), 2026-12-21).
+  This is not the rule above broken. The failure message named the limit
+  ("Hook timed out in 10000ms"), the failed files were exactly the files that
+  start a database, and the same load with the longer limit gave no failure. A
+  longer limit reports a real hang later, not never: a hook that does not end
+  still fails after 60 seconds.
 - **Waits key on a signal the app emits** — a value appears, focus arrives —
   never on elapsed time.
 - **After an edit, wait for the answer to that save, not for the indicator's
