@@ -329,3 +329,56 @@ describe("C6 the checks that come before it — error guessing", () => {
     });
   });
 });
+
+/**
+ * Release steps of 8.6c: the migration goes to production before the code.
+ * This shows what happens if it does not, so that the page's claim can be
+ * checked. It has a database of its own, because it breaks it.
+ */
+describe("C15 the code is live before its column — error guessing", () => {
+  it("every planner route answers 500 and writes nothing, health still says ok, and the column repairs it", async () => {
+    const broken = await createPgliteDb();
+    setDb(broken);
+    const { token } = await newUser();
+    const before = replacedOf(await readOpen(token)) as number;
+    await change(token, [put("group", group())], before);
+    const { groups } = await readOpen(token);
+    await broken.execute(
+      sql`alter table planners drop column replaced_revision`,
+    );
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const statuses = {
+      open: (
+        await call("POST", "/api/planner/open", token, { timeZone: "UTC" })
+      ).status,
+      changes: (await change(token, [put("group", group())], before)).status,
+      replace: (
+        await replace(token, {
+          revision: 1,
+          timeZone: "UTC",
+          groups: [],
+          lessons: [],
+          settings: { defaultCurrency: "UAH" },
+          template: null,
+        })
+      ).status,
+      remove: (await remove(token)).status,
+    };
+    const health = await call("GET", "/api/health", null);
+
+    expect(statuses).toEqual({
+      open: 500,
+      changes: 500,
+      replace: 500,
+      remove: 500,
+    });
+    expect(await health.json()).toMatchObject({ ok: true, db: "ok" });
+    await broken.execute(
+      sql`alter table planners
+          add column replaced_revision integer default 0 not null`,
+    );
+    expect((await readOpen(token)).groups).toEqual(groups);
+    vi.restoreAllMocks();
+  });
+});
