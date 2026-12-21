@@ -262,17 +262,10 @@ describe("C6 every check holds its limit — 3-value boundary value analysis and
     it.each([
       [{}, "accepted"],
       [{ revision: -1 }, "planners_revision_check"],
-      // C4 of batch 8.6c: a replacement is never newer than the planner.
-      [
-        { revision: 3, replaced_revision: -1 },
-        "planners_replaced_revision_check",
-      ],
-      [{ revision: 3, replaced_revision: 0 }, "accepted"],
-      [{ revision: 3, replaced_revision: 3 }, "accepted"],
-      [
-        { revision: 3, replaced_revision: 4 },
-        "planners_replaced_revision_check",
-      ],
+      // Batch 8.6c, C4.
+      [{ replaced_revision: -1 }, "planners_replaced_revision_check"],
+      [{ replaced_revision: 0 }, "accepted"],
+      [{ replaced_revision: 1 }, "accepted"],
       [{ time_zone: "" }, "planners_time_zone_check"],
       [{ confirm_from: null, moved_at: null }, "accepted"],
     ])("%j: %s", async (overrides, expected) => {

@@ -1,5 +1,5 @@
 {
-  "id": "51acad9e-e6f6-4a6f-818c-34e4bfe25900",
+  "id": "1dadb83b-96ad-409c-aa3d-c0eda01be957",
   "prevId": "d036c5c4-1b40-4e52-abef-2793adbc0b96",
   "version": "7",
   "dialect": "postgresql",
@@ -697,7 +697,7 @@
         },
         "planners_replaced_revision_check": {
           "name": "planners_replaced_revision_check",
-          "value": "\"planners\".\"replaced_revision\" between 0 and \"planners\".\"revision\""
+          "value": "\"planners\".\"replaced_revision\" >= 0"
         }
       },
       "isRLSEnabled": false

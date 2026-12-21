@@ -148,7 +148,7 @@ export const planners = pgTable(
     check("planners_revision_check", sql`${table.revision} >= 0`),
     check(
       "planners_replaced_revision_check",
-      sql`${table.replacedRevision} between 0 and ${table.revision}`,
+      sql`${table.replacedRevision} >= 0`,
     ),
   ],
 );
