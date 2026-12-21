@@ -470,14 +470,16 @@ A fresh reader reviewed `95cf327..22ab75d`: "ready after small changes".
    of `api/` and one of `scripts/` start PGlite in `beforeAll`. `testTimeout`
    was raised to 30 seconds in batch 5.1a, because that start is slow;
    `hookTimeout` stayed at Vitest's default of 10. **Made to happen on
-   purpose:** with 96 busy threads beside it on 10 cores, the suite failed in
+   purpose:** with 96 busy threads and 24 busy processes beside it on 10 cores, the suite failed in
    exactly those 15 files, each with "Hook timed out in 10000ms", and 411
    tests were skipped. The two files that start a database inside a test
    passed in the same run. With `hookTimeout` at 60 seconds the same load
-   gives 59 files passed, 0 failed. With 24 busy processes it did not happen,
+   gives 59 files passed, 0 failed. With the 24 processes alone it did not happen,
    so it needs a very busy machine. The reader's run and this explanation fit
    (whole files, skipped tests, only PGlite files); their output was not here
-   to compare.
+   to compare. **The same fix goes to `main` first, as DEF-066** (#165;
+   decided by the owner on 2026-12-21, in chat: "Fix it first"). Test C14 and
+   the two configuration lines stay here as they are: the files are the same.
 7. The claim about a missing column is a test now (C15).
 
 ### The second review (2026-12-21)
@@ -634,35 +636,44 @@ The review round, on 2026-12-21; all 12 were caught at the first run. Eleven
 of the faults above that the round's code touches were seeded again (H3 to H5,
 H8 to H13, H15, H18): all caught. H1, H2, H6, H7 and H14 have a new form here.
 
-| Defect put in on purpose                           | Result                        |
-| -------------------------------------------------- | ----------------------------- |
-| J1: a new planner starts at 0                      | caught: 5 fail (C5, C11, C13) |
-| J2: a move adds nothing                            | caught: 1 fails (C10)         |
-| J3: restore part B adds nothing                    | caught: 1 fails (C10)         |
-| J4: `PUT` adds nothing                             | caught: 8 fail (C5, C6, C11)  |
-| J5: only a lower number is refused                 | caught: 5 fail (C6, C13)      |
-| J6: `PUT` does not look at the number              | caught: 1 fails (C13)         |
-| J7: `PUT` refuses a tab that says nothing          | caught: 18 fail               |
-| J8: the loop does not say the number in a `PUT`    | caught: 1 fails (C9)          |
-| J9: "Use the saved version" leaves the editor open | caught: 1 fails (C17)         |
-| J10: Reload leaves the editor open                 | caught: 3 fail (C12)          |
-| J11: Reload closes the editor only after the load  | caught: 1 fails (C12)         |
-| J12: the `scripts` project has no hook limit       | caught: 1 fails (C14)         |
-| K1: the editor goes only with its route            | caught: 1 fails (C17)         |
-| K2: the payment message stays                      | caught: 1 fails (C17)         |
-| K3: "Use the saved version" closes nothing         | caught: 4 fail (C17)          |
-| K4: the import takes the items of the old render   | caught: 1 fails (C18)         |
-| K5: its Undo holds the items of the old render     | caught: 1 fails (C18)         |
-| K6: `latest` is never brought up to date           | caught: 1 fails (C18)         |
-| K7: Reload closes nothing                          | caught: 2 fail (C12)          |
+| Defect put in on purpose                           | Result                                                                                              |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| J1: a new planner starts at 0                      | caught: 5 fail (C5, C11, C13)                                                                       |
+| J2: a move adds nothing                            | caught: 1 fails (C10)                                                                               |
+| J3: restore part B adds nothing                    | caught: 1 fails (C10)                                                                               |
+| J4: `PUT` adds nothing                             | caught: 8 fail (C5, C6, C11)                                                                        |
+| J5: only a lower number is refused                 | caught: 3 to 5 fail (C6, C13); a new planner's number is random, so two of the tests fail by chance |
+| J6: `PUT` does not look at the number              | caught: 1 fails (C13)                                                                               |
+| J7: `PUT` refuses a tab that says nothing          | caught: 18 fail                                                                                     |
+| J8: the loop does not say the number in a `PUT`    | caught: 1 fails (C9)                                                                                |
+| J9: "Use the saved version" leaves the editor open | caught: 1 fails (C17)                                                                               |
+| J10: Reload leaves the editor open                 | caught: 3 fail (C12)                                                                                |
+| J11: Reload closes the editor only after the load  | caught: 1 fails (C12)                                                                               |
+| J12: the `scripts` project has no hook limit       | caught: 1 fails (C14)                                                                               |
+| K1: the editor goes only with its route            | caught: 1 fails (C17)                                                                               |
+| K2: the payment message stays                      | caught: 1 fails (C17)                                                                               |
+| K3: "Use the saved version" closes nothing         | caught: 4 fail (C17)                                                                                |
+| K4: the import takes the items of the old render   | caught: 1 fails (C18)                                                                               |
+| K5: its Undo holds the items of the old render     | caught: 1 fails (C18)                                                                               |
+| K6: `latest` is never brought up to date           | caught: 1 fails (C18)                                                                               |
+| K7: Reload closes nothing                          | caught: 2 fail (C12)                                                                                |
 
 ## Results
 
 - **The second review, local checks** (code at `383c9a7`, plus one comment in
   `server/planner/open.ts`): `format:check`, `lint`, the three typechecks and
   `check:pii` exit 0; `test:unit` 1776 passed, 12 skipped (59 files);
-  `test:e2e` 312 passed, 5 skipped. The probe of C16 again, by hand: 60
-  rounds, 0 lost.
+  `test:e2e` 312 passed, 5 skipped. The probe of C16 again, by hand: 120
+  rounds, 107 with the new price, 13 asked, 0 lost.
+- **A load that was not stopped.** The 24 processes of finding 6 ran on by
+  mistake from 17:10 to 18:45 UTC on 2026-12-21: the `kill` of that command
+  failed without a message. So the later checks of the review round and the
+  first checks of the second review ran beside them. Repeated without them:
+  `test:unit`, `test:e2e`, the probe, and the faults J1 to J12 and K1 to K7
+  (J9 and J10 are now K3 and K7). Every result is the same; only the count of
+  J5 changes from run to run. Not repeated: the eleven faults of the H table
+  that were seeded again, and the rows of finding 2's table with a guard
+  removed.
 - **The review round, local checks** (code at `90c5f6d`): `format:check`,
   `lint`, the three typechecks and `check:pii` exit 0; `test:unit` 1776
   passed, 12 skipped (59 files); `test:e2e` 308 passed, 5 skipped. TDD
