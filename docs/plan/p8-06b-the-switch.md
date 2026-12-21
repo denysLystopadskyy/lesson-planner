@@ -98,10 +98,10 @@ The risk levels are the design's proposals; the owner has not rated them.
 - [x] The test basis above is written down.
 - [x] The batch can pass its own exit criteria with only what it ships. The
       release-day steps are conditions of the merge, not of the exit criteria.
-- [ ] #101 (a required CI check) is set. **Read on 2026-12-19: not set**
-      (`gh api …/branches/main/protection` answered "Branch not protected";
-      `…/rulesets` answered `[]`; the issue is open). A condition before the
-      merge; only the owner can set it.
+- [x] #101 (a required CI check) is set: **done on 2026-12-21** (release-day
+      step 1). It was not set when read on 2026-12-19 (`gh api
+    …/branches/main/protection` answered "Branch not protected";
+      `…/rulesets` answered `[]`).
 
 ## Test conditions
 
@@ -294,7 +294,9 @@ Notes on the evidence, so that nothing reads stronger than it is:
    step (step 4 below), with the owner's yes, as the owner answered "Later, on
    release day". Since batch 8.6d the workflow "Rehearse the move" runs both
    files through psql on a Neon branch; whether that also replaces the run in
-   the Neon SQL editor is the owner's open decision (step 4).
+   the Neon SQL editor: **decided by the owner on 2026-12-21, in chat:
+   "Workflow replaces".** The by-hand run stays only as the fallback (step
+   4).
 3. **A read-only check that no `planners` row has `moved_at`:** release-day
    step 3. Read on production on 2026-12-19, after 8.6a was live: `planners`
    0 rows, 0 moved.
@@ -666,9 +668,18 @@ in the chat, asked for that write. The exception is step 4 by the workflow:
 the owner's approval of the run in GitHub is the yes for the branch it makes
 and deletes (and for the snapshot of step 5, when the run says `yes`).
 
-1. **#101 is set** by the owner (CI is a required check). Read it with
-   `gh api repos/denysLystopadskyy/lesson-planner/branches/main/protection`.
-   Read on 2026-12-19: not set.
+1. **#101 is set: done on 2026-12-21.** On 2026-12-21 at 16:12 UTC the
+   planning session set it through GitHub's API, on the owner's word "bind
+   everyone", and read it back with
+   `gh api repos/denysLystopadskyy/lesson-planner/branches/main/protection`:
+   `checks` and `tdd-evidence` are required status checks on `main`,
+   accepted only from GitHub Actions; administrators are bound too; no
+   review is required; a pull request need not be up to date with `main`.
+   Seen right after: pull request #164, with a running `checks` job, became
+   "blocked", and this pull request stayed "clean". **Not shown:** a pull
+   request with a red job was not tried. Evidence on issue
+   [#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101#issuecomment-7918563205).
+   It was not set when read on 2026-12-19.
 2. **8.6a works on production with a signed-in save: done on 2026-12-21.**
    With 8.6a live, this is the only evidence that the changed old routes
    save; the planning session's other reads stop at the token check. The
@@ -716,10 +727,10 @@ and deletes (and for the snapshot of step 5, when the run says `yes`).
      **no administrators' bypass**. If one of the three is missing, the run
      does not start until the owner has set it. The workflow's first check
      does not look at the branch policy, so a run passes without it.
-     **Dated fact:** on 2026-12-21, after the trial run, the branch policy was
-     missing (`deployment_branch_policy` was `null`, and no policy was
-     listed); the owner was asked to set it. Whether it has been set since is
-     **not verified** here.
+     **Dated fact:** the branch policy was **still missing when read on
+     2026-12-21 at 16:10 UTC** (after the trial run; `deployment_branch_policy`
+     was `null`, and no policy was listed); the owner was asked to set it.
+     Whether it has been set since is **not verified** here.
    - **Run it:** Actions → Rehearse the move → Run workflow, from `main`,
      with **ref** = the branch of this pull request, **sha** = its head
      commit (all 40 digits, read from the pull request page on the day; this
@@ -746,11 +757,14 @@ and deletes (and for the snapshot of step 5, when the run says `yes`).
      the last run of the day, look at the Neon branch list, then revoke the
      key in Neon and delete the environment secret (same page, step 5). The
      environment holds no key between runs.
-   - **TBD: the owner's decision, asked on 2026-12-21.** The owner decides
-     whether this replaces the run of the two files in the Neon SQL editor.
-     The workflow runs them whole, as text, through psql; it does not show
-     that they run in the editor that step 11 would use. If that matters,
-     keep the by-hand editor run on a branch of production, as below.
+   - **Decided by the owner on 2026-12-21, in chat: "Workflow replaces".**
+     The run of the workflow replaces the by-hand run of the two return
+     runbooks in the Neon SQL editor. The by-hand way stays only as the
+     fallback for a day when the workflow cannot run (below). **The known
+     rest of the risk:** the two files have run whole, as text, through psql
+     on a Neon copy of production (the trial run); they have never run in the
+     Neon SQL editor, where the way back of step 11 would run them. Source:
+     [issue #124](https://github.com/denysLystopadskyy/lesson-planner/issues/124#issuecomment-7918564181).
    - **The trial run (done on 2026-12-21).** Run 50836724478, from `main`
      at `583852f` (batch 8.6d), snapshot `no`, started and approved by the
      owner, green; the planning session read the result afterwards (reads
@@ -771,11 +785,16 @@ and deletes (and for the snapshot of step 5, when the run says `yes`).
        "Not verified by anyone" on the 8.6d page that a green run cannot show.
        The trial also did not show that the branch policy works, because the
        policy was missing.
-     - **Still open after the trial (read 2026-12-21):** the environment
-       secret `NEON_REHEARSAL_API_KEY` was still stored, so its revoke and
-       its deletion were the owner's open steps. Not verified as done.
-   - **If the workflow cannot run: the by-hand way.** This is the fallback.
-     It is the way of this page before batch 8.6d.
+     - **After the trial (2026-12-21):** the owner says the trial key is
+       revoked in the Neon console; a session cannot see that, so it is not
+       verified by a read. The environment secret `NEON_REHEARSAL_API_KEY` is
+       deleted: the environment listed one secret,
+       `NEON_REHEARSAL_PROJECT_ID`, when read at 16:10 UTC. The branch policy
+       for `main` was still missing at that time (see the entry condition).
+   - **If the workflow cannot run: the by-hand way (the fallback only).**
+     Use it only on a day when the workflow cannot run. It is the way of
+     this page before batch 8.6d; since the owner's decision it does not run
+     in addition to the workflow.
      - **A Neon branch of production** (owner's yes), then on it, in this
        order:
        - **the rehearsal.** Read production's endpoint id first (Neon
@@ -863,8 +882,13 @@ and deletes (and for the snapshot of step 5, when the run says `yes`).
 11. **If anything is wrong: the way back.** `db/runbooks/return-to-documents.sql`
     for each moved account (`select user_id from planners where moved_at is not null`;
     a Neon write, owner's yes), then `git revert` of 8.6b, merged and
-    deployed (not Vercel's Instant Rollback). The old version works on the
-    old document at once. **Once the revert is live, read the list again:**
+    deployed (not Vercel's Instant Rollback). **Since #101 is set, "merge the
+    revert" needs green CI on the revert pull request, which takes several
+    minutes, and a direct push to `main` is refused.** `return-to-documents.sql`
+    sets `locked` first, so during that wait the new version answers "closed
+    for a few minutes". If CI itself is broken, the owner can switch the rule
+    off in Settings → Branches. The old version works on the old document at
+    once. **Once the revert is live, read the list again:**
     it must be empty; an account that opened the app in between has moved
     since, so run the return for it too. **Then she reloads every open tab,
     and makes no change until she has:** a tab of the new version says "Your
@@ -883,7 +907,7 @@ and deletes (and for the snapshot of step 5, when the run says `yes`).
 
 ## Merge order and dependencies
 
-Depends on 8.6a (merged), 8.5 and 7.6 (merged), and #101 (owner, not set).
+Depends on 8.6a (merged), 8.5 and 7.6 (merged), and #101 (set on 2026-12-21).
 Deployable: **only on release day, after steps 1 to 6.** This merge switches
 her data: the first signed-in `open` moves it. No migration: the tables are on
 production since batch 8.3. No Vercel write. This pull request builds a
