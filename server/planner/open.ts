@@ -55,7 +55,7 @@ const NOW = sql.raw("date_trunc('milliseconds', now())");
  * old number, because the deletion leaves nothing behind. From 2^30 a planner
  * can be replaced 2^30 times more before the column is full.
  */
-const FIRST_NUMBER = sql.raw("1 + floor(random() * 1073741824)::integer");
+const FIRST_NUMBER = sql.raw("1 + floor(random() * (1 << 30))::integer");
 
 /** Thrown inside the transaction, so that it rolls back. */
 class MoveRefused extends Error {

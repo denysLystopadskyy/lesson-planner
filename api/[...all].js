@@ -1089,7 +1089,7 @@ var MOVE_FAILED = "Your planner could not be opened in the new version. Nothing 
 var CLOSED = "The planner is closed for a few minutes.";
 // server/planner/open.ts
 var NOW$1 = sql.raw("date_trunc('milliseconds', now())");
-var FIRST_NUMBER = sql.raw("1 + floor(random() * 1073741824)::integer");
+var FIRST_NUMBER = sql.raw("1 + floor(random() * (1 << 30))::integer");
 var MoveRefused = class extends Error {
 	reasons;
 	constructor(reasons) {
