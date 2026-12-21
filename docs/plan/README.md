@@ -229,6 +229,8 @@ in the full hub at `39106ad`.
 | [8.4](p8-04-saving-routes.md)                                     | The server saves changes, replaces and deletes the planner                                | Merged 2026-12-18, #154         |
 | [8.5](p8-05-browser-side-of-saving.md)                            | The browser side of saving, not switched on                                               | Merged 2026-12-19, #155         |
 | [8.6a](p8-06a-server-ready-for-the-move.md)                       | The server is ready for the move, not switched on                                         | In progress, #124               |
+| [8.6d](p8-06d-rehearsal-workflow.md)                              | The rehearsal of the move and the snapshot run as one workflow                            | Merged 2026-12-21, #162         |
+| [8.6e](p8-06e-environment-branch-rule.md)                         | The first check of that workflow asks for "main only" and no administrator bypass         | In progress, #163               |
 | 8.6b – 8.10                                                       | Lessons and week view: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned                         |
 
 ## Phase gates

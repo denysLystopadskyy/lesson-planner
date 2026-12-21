@@ -464,11 +464,25 @@ in [deployment.md](deployment.md).
   (1) under "Three findings the review turned up", for the owner. A workflow
   file on any pushed branch can read it without an approval, and what it can
   do is not known here (the Neon console shows it).
-- **The run stops first when the environment asks no reviewer:** GitHub makes
-  a missing environment with no rules. The check reads the rules with the
-  job's own token (`actions: read`). Making the environment and its rules
-  before the merge of this batch is still the cleaner order; a run before that
-  gets no key at all.
+- **The run stops first unless the environment is the one the owner set up**
+  (batch 8.6d, widened in 8.6e on 2026-12-21): GitHub makes a missing
+  environment with no rules. The first command, `check-environment`, reads
+  the environment with the job's own token (`actions: read`, no wider) and
+  refuses unless **all three** hold: a required reviewer with at least one
+  person; `can_admins_bypass` is `false`; and the branch rule is custom, with
+  one deployment branch policy, named `main`, of type `branch` (read from
+  `…/deployment-branch-policies`). It fails closed: an answer it cannot read,
+  a missing field, a field of the wrong type or a failed request is a refusal,
+  and then no step of the chosen branch runs and no key is used. It prints
+  every gap as a fixed line, never what GitHub answered. **Why the branch
+  rule:** the trial run of 2026-12-21 passed with no branch rule
+  ([DEF-063](../../docs/plan/def-registry.md), found then); without it, a
+  hand-started run on any branch uses that branch's copy of the workflow file,
+  so an edited copy could get the key once the run is approved. The check
+  makes a missing rule visible; the rule itself is the owner's step. Making
+  the environment and its rules before the merge of 8.6d was the cleaner
+  order; a run before that gets no key at all. Page:
+  [8.6e](../../docs/plan/p8-06e-environment-branch-rule.md).
 - **The environment holds no key between releases:** the owner makes a new one
   just before a run, checks after it that no `rehearsal/…` branch is left, and
   revokes the key (two clicks in the Neon console each time). The project id

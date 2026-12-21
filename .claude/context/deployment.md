@@ -35,7 +35,13 @@ Decided by the batch, for the owner's review in its pull request. Page:
 - **Why "main only" matters:** GitHub lets a hand-started workflow run once
   the file exists on the default branch, and then a run can be started on any
   branch and uses that branch's copy of the file. The environment's branch
-  rule is what keeps an edited copy away from the key.
+  rule is what keeps an edited copy away from the key. Since batch 8.6e
+  ([page](../../docs/plan/p8-06e-environment-branch-rule.md)) the first step of
+  the run, `check-environment`, reads the environment and refuses the run
+  unless it has a required reviewer, no administrator bypass and exactly one
+  deployment branch policy, the branch `main`. It needs only `actions: read`.
+  The first trial run (2026-12-21) passed with no branch rule, because the
+  check did not look for it (DEF-063).
 - **The branch of a run is deleted with the run, by the helper or by the
   clean-up step:** the helper deletes it in a `finally` block and on SIGINT or
   SIGTERM (a cancel or a time-out; the step runs `exec node`, because GitHub
