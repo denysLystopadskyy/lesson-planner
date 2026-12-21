@@ -299,7 +299,7 @@ conflict with what the server holds:
 | It replaced the whole planner (an import or an undo)  | Not offered                                                             | Reload: the saved planner is shown, and my unsaved changes on this device are lost |
 
 The sixth row: **Decided by the owner on 2026-12-21, in chat: "Add the column"** (batch
-8.6c, DEF-059): the planner keeps the revision of its last replacement
+8.6c, DEF-059): the planner remembers its last replacement
 (`replaced_revision`), a device sends the value it knows with every request, an older
 value is refused, and the device offers only Reload. The reason: a replacement can give
 every item a new id, so rows 2 and 4 would apply to every item the other device still
@@ -308,7 +308,9 @@ holds, and "Keep mine" would save each group again beside its new copy.
 Not the owner's words: the planning session's answers of 2026-12-19 (Clear All and a file
 that keeps its ids count too; the dialog says "your unsaved changes on this device"; a
 device with nothing unsaved sees no dialog and loads as after any save), and the
-builder's call that a **different** value is refused, not only an older one.
+builder's calls that a **different** value is refused, not only an older one, and that
+the planner keeps the **number** of its last replacement, which starts at random (after
+everything was deleted, a new planner must not match a tab that holds the old one).
 
 The fifth row was decided by the owner on 2026-12-19 ("Make it a conflict"). The
 words in its two columns are the builder's (batch 8.5). A group deletion names every

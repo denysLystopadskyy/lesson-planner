@@ -750,6 +750,10 @@ The first rules here were decided on 2026-09-09 for Phases 4–6.
   - **They are slow on purpose.** The first database in a process takes about
     3.8 seconds and each one after about 1.5, so `api/vitest.config.ts` allows
     30 seconds a test. Share one database unless the test is about isolation.
+  - **A hook has a limit of its own.** A project whose tests start a database
+    in `beforeAll` sets `hookTimeout` too (60 seconds, batch 8.6c). With the
+    default of 10 seconds a busy machine failed whole files in setup, and
+    their tests counted as skipped, not failed (`scripts/hook-timeout.test.mjs`).
 - **An API route gets three tests, and they check different things:**
   1. A Vitest test calls the Hono application object directly. It is fast and
      can stub the environment, but it would stay green with the server

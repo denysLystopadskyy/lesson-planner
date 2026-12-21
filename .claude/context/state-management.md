@@ -322,8 +322,8 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md).
   loop. So it changes only together with the ids it belongs to: when a load
   is drawn, or after the tab's own replacement. A `409` with `replaced` opens
   the conflict `replaced-elsewhere`, with Reload as its one button. `App`
-  closes an open editor after a Reload, also in the older dialog of her own
-  refused replacement: the editor holds a copy of the old
+  closes an open editor on Reload and on "Use the saved version", before the
+  screen changes under it (DEF-064): the editor holds a copy of the old
   planner, and its Done would write the copy over the new one.
 - **Trigger 2 (middleware) still did not fire.** Nothing in this batch needs to
   intercept an action.

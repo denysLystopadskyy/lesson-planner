@@ -30,7 +30,7 @@ export default defineConfig({
     testTimeout: 30000,
     // A database started in `beforeAll` needs the same patience, and a hook has
     // its own limit: 10 seconds by default. On a busy machine it was not
-    // enough, and 13 files at once failed in setup (batch 8.6c, C14).
+    // enough, and all files that do so failed in setup (batch 8.6c, C14).
     hookTimeout: 60000,
   },
 });

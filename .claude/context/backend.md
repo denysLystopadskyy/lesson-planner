@@ -94,22 +94,29 @@ refused; only Reload offered. The details below that go further are the
 planning session's answers or the builder's calls, listed on the batch page.
 Not merged: it waits for batch 8.6b on production.
 
-- **`planners.replaced_revision`** is the revision of the last replacement of
-  the whole planner; 0 means never. `PUT /api/planner` sets it to the
-  revision it makes. `open` and `PUT` answer it as `replacedRevision`.
+- **`planners.replaced_revision`** is the **number of the last replacement**
+  of the whole planner. Every replacement adds one. A new planner starts at a
+  random number from 1 to 2^30 (`FIRST_NUMBER` in `server/planner/open.ts`),
+  so after "Delete my account and data" and a new start it is not the number
+  that an old tab knows. 0 is a planner from before the column that was not
+  replaced since. Only "the same or not" means something. `open` and `PUT`
+  answer it as `replacedRevision`.
 - **`POST /api/planner/changes` takes `replacedRevision`**, the value that
-  came with the sender's planner. A **different** value (not only an older
-  one: an erased account starts again at 0) is a `409` with no conflicts and
+  came with the sender's planner. A **different** value, not only an older
+  one, is a `409` with no conflicts and
   `replaced: true`, before any item is compared; nothing is written. `PUT`
-  needs no such value: it already refuses every old revision. The
+  takes it too, because after a deletion the revision starts at 0 again and
+  an old one can fit; a different value is the `409` of an old revision. The
   order of the checks: no row, `locked` (`503`), not moved, replaced, items.
-- **A tab from before this batch sends no value.** It is refused only when
-  the planner was ever replaced, with words that say "Reload the page". Two
-  such tabs read a reason that is not true for them: one that loaded after
-  the replacement, and one that made it. A reload ends both.
-- **Two more ways to replace a planner set the value:** a move after
-  `return-to-documents.sql` (`server/planner/open.ts`; the first move is at
-  revision 0 and changes nothing), and part B of `restore-planner.sql`.
+- **A tab from before this batch sends no value.** Its changes are
+  saved only while the planner holds the 0 of the migration; else it is
+  refused, with words that say "Reload the page". Such a tab can read a
+  reason that is not true for it: it loaded after the replacement, it made it,
+  or it opened a new planner. A reload ends all three. Its `PUT` is checked
+  by the revision alone.
+- **Two more ways to replace a planner add one:** every move
+  (`server/planner/open.ts`; it matters after `return-to-documents.sql`), and
+  part B of `restore-planner.sql`.
 - **The migration, `db/migrations/0002_replaced_revision.sql`, goes to
   production before the code** (the steps are in the section "Decided on
   2026-11-15" below, and as a list on the batch page). The code before it
