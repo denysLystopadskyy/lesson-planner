@@ -213,7 +213,9 @@ stays; its boundary is tighter and is now pinned by tests.
   planted id such as `equal` would have hidden that word in the whole log.
 - **Limits:** every container has `--memory` and `--pids-limit`; the copy and
   the two `cat` containers have `--network none`; the helper stops a child
-  that writes more than 4 MiB to one stream.
+  that writes more than 4 MiB to one stream. For a container that child is the
+  `docker` client: the container itself runs on until it is removed by name,
+  at the end of `rehearse` or in the clean-up step.
 - **The delete is one shared step.** The old code marked the branch as deleted
   before the delete had succeeded. Now a second caller waits for the delete
   under way, a delete that failed is tried again, and `main()` ends only after
@@ -248,7 +250,7 @@ stays; its boundary is tighter and is now pinned by tests.
 
 C1 to C8 are from the first round, C10 to C16 from fix round 1, C17 from fix
 round 2. C9 (the workflow file by review) is replaced by C16 (the workflow
-file, parsed). One test is one coverage item: 147 for C1 to C15 and C17, and
+file, parsed). One test is one coverage item: 148 for C1 to C15 and C17, and
 12 static checks for C16.
 
 | ID  | Test condition                                                                                                                                | Test level | Test type             | Technique                               | Coverage items                                                                                                                                                                                                                                                                                                                                                  | File                                      |
@@ -268,7 +270,7 @@ file, parsed). One test is one coverage item: 147 for C1 to C15 and C17, and
 | C14 | The chosen code runs only in containers the helper starts (HIGH 1, L1)                                                                        | Component  | Functional, black-box | Equivalence partitioning                | 15 items: pinned images; the exact `docker run` line of install (two containers), the rehearsal, psql and a runbook; an unknown runbook; folders refused by `systemDeps`; names, mounts and values refused by `containerArgs`; named containers removed                                                                                                         | same                                      |
 | C15 | A child that does not read its input, or writes too much (L3)                                                                                 | Component  | Functional, black-box | Error guessing                          | 3 items: 2 MB of input to a child that exits at once; a child that writes without end to stdout, and to stderr                                                                                                                                                                                                                                                  | same                                      |
 | C16 | The workflow file, parsed as YAML: trigger, permissions, pins, steps, `if:` lines, where the secrets go                                       | Component  | Static testing        | Review of the parsed values (W1 to W12) | 12 properties                                                                                                                                                                                                                                                                                                                                                   | `scripts/rehearse-move-workflow.test.mjs` |
-| C17 | `main()`: the commands, wired to Docker, Neon and signals                                                                                     | Component  | Functional, black-box | Scenario-based testing                  | 17 scenarios: rehearse (every container, in order); a signal (branch deleted, containers removed, exit 1); the signal's clean-up waited for; install; install fails; clean-up by name; the snapshot; 9 commands that end before any Neon call; the work folder                                                                                                  | `scripts/rehearsal-workflow.test.mjs`     |
+| C17 | `main()`: the commands, wired to Docker, Neon and signals                                                                                     | Component  | Functional, black-box | Scenario-based testing                  | 18 scenarios: rehearse (every container, in order); a signal (branch deleted, containers removed, exit 1); the signal's clean-up waited for; install; install fails; clean-up by name; clean-up with the workflow step's own env (no `REHEARSAL_DIR`); the snapshot; 9 commands that end before any Neon call; the work folder                                  | `scripts/rehearsal-workflow.test.mjs`     |
 
 ## Tasks
 
@@ -278,7 +280,7 @@ file, parsed). One test is one coverage item: 147 for C1 to C15 and C17, and
 - [x] Records: this page, the issue, `deployment.md`, `security-auth.md`. Not the plan hub (see "Results").
 - [x] A local check of the helper on Postgres 18, with the real script, runbooks and psql.
 - [x] Fix round 1: the design on this page first (`e00fa2a`), Red, Green, fault seeding, two tests tightened, a local check with the helper's real Docker commands and #159's script, the records.
-- [x] Fix round 2: Red, Green, 48 seeded faults, two tests added for the two that survived, a local check of `main()` with real containers as uid 65534, the records.
+- [x] Fix round 2: Red, Green, 49 seeded faults, three tests added for the three that survived, a local check of `main()` with real containers as uid 65534, the records.
 
 ## TDD log
 
@@ -316,7 +318,7 @@ reason. They pass the number now, and the planted line decides.
 **Characterization tests** (testing.md §1.5, each with its seeded fault
 below): `d615353` (C6, a default branch named `rehearsal/…`, F5), `70597eb`
 (C10, F16 and F26), `2cef5ab` (C17, G32; C12, the query on the real schema,
-G47), and W11 and W12 of C16, which are in Red `73a6231` but passed there: the
+G47), `9a50f4a` (C17, G49), and W11 and W12 of C16, which are in Red `73a6231` but passed there: the
 workflow file was right already, and G15 to G20 show that they can fail.
 
 **The workflow file is configuration** (testing.md §1.5, "configuration
@@ -379,6 +381,14 @@ checked". One real run is a release-day step, not an exit criterion.
   The rehearsal script itself ran on the host, as before. A separate probe:
   `--network none` has no route, and `docker ps --filter name=^…` finds this
   run's containers only. No container was left.
+- **Fix round 2: the helper's real entry point** (2026-12-21), started as the
+  workflow does, `node trusted/scripts/rehearsal-workflow.mjs …` from the
+  parent folder, with only PATH, HOME and the values named here:
+  `check-inputs` with `main` (exit 0) and with `refs/pull/1/head` (exit 1);
+  `check-commit` on a clone at the commit (exit 0) and with another commit
+  (exit 1); `rehearse` with no values and with no key (exit 2); `cleanup` with
+  no key (exit 2); an unknown command (exit 2); `snapshot` with `SNAPSHOT=no`
+  and a made-up key (exit 0, "none taken").
 - **The helper's command line**, run for real (fix round 1): `check-inputs` with
   `claude/p8-06b-the-switch-3daf34` at `2f6814c…` (exit 0, "Chosen: …"), with a
   branch name holding a new line (exit 1) and with a commit `ABC` (exit 1);
@@ -387,7 +397,9 @@ checked". One real run is a release-day step, not an exit criterion.
   without `REHEARSAL_DIR` (exit 2).
 - **The first round's local check** (`main`'s script, psql on the host) gave
   the same lines.
-- **Not run:** the node image (`npm ci` and the rehearsal in a container): it
+- **Not run:** the two lines that register SIGINT and SIGTERM on the real
+  process (`rehearse` reaches them only on its way to the Neon API; tests call
+  the handler directly); the node image (`npm ci` and the rehearsal in a container): it
   is not on this machine, and pulling it is a download nobody approved here.
   The helper's `main()` with the real Neon API (it needs the key), and the
   workflow on GitHub (it needs the file on `main`). actionlint and zizmor were
@@ -417,7 +429,7 @@ These are checked by the first real run (release-day step), not by this batch.
 
 - [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 in CI.
-- [x] Coverage: 147 of 147 coverage items of C1 to C8, C10 to C15 and C17 have a
+- [x] Coverage: 148 of 148 coverage items of C1 to C8, C10 to C15 and C17 have a
       test; C16's 12 properties are checked on the parsed file.
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page: HIGH 2 is
@@ -683,68 +695,69 @@ all 52 tests let pass.
 | F28 (second cycle) `npm ci` runs in the checkout itself            | 2 fail (C14)                                                                                                |
 | F29 (second cycle) the copy mounts the checkout writable           | 2 fail (C14)                                                                                                |
 
-**Fix round 2** (157 tests; G32 and G47 again with 159). G1 to G8, G10, G13 and
+**Fix round 2** (157 tests; G32 and G47 again with 159, G49 with 160). G1 to G8, G10, G13 and
 G15 to G19 are the faults the second review found that all 123 tests let pass.
 
-| Defect put in on purpose                                        | Result                                                                                              |
-| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| G1 `--network host` added                                       | 6 fail (C14, C17)                                                                                   |
-| G2 `--cap-add SYS_ADMIN` after `--cap-drop ALL`                 | 6 fail (C14, C17)                                                                                   |
-| G3 `--security-opt seccomp=unconfined` added                    | 6 fail (C14, C17)                                                                                   |
-| G4 `--group-add 0` added                                        | 6 fail (C14, C17)                                                                                   |
-| G5 `--ipc=host` added                                           | 6 fail (C14, C17)                                                                                   |
-| G6 the host's `/var/run` mounted writable in the psql container | 2 fail (C14, C17)                                                                                   |
-| G7 `$RUNNER_TEMP` mounted in the rehearsal container            | 2 fail (C14, C17)                                                                                   |
-| G8 the clean-up's name filter with a wrong prefix               | 1 fails (C17)                                                                                       |
-| G9 the filter without its `^`                                   | 1 fails (C17)                                                                                       |
-| G10 the user `0:0`                                              | 6 fail (C14, C17)                                                                                   |
-| G11 the runner's own uid and gid                                | 6 fail (C14, C17)                                                                                   |
-| G12 the group 0                                                 | 6 fail (C14, C17)                                                                                   |
-| G13 the signal handler without `removeContainers`               | 1 fails (C17)                                                                                       |
-| G14 no signal handler in `main()`                               | 1 fails (C17)                                                                                       |
-| G15 `NEON_API_KEY` in the job's `env:`                          | 1 fails (C16)                                                                                       |
-| G16 `NEON_API_KEY` in the workflow's `env:`                     | 1 fails (C16)                                                                                       |
-| G17 `continue-on-error: true` on the rehearse step              | 1 fails (C16)                                                                                       |
-| G18 `runs-on: self-hosted`                                      | 1 fails (C16)                                                                                       |
-| G19 `concurrency` removed                                       | 2 fail (C16)                                                                                        |
-| G20 `cancel-in-progress: true`                                  | 1 fails (C16)                                                                                       |
-| G21 the copy container with a network                           | 2 fail (C14, C17)                                                                                   |
-| G22 no memory limit                                             | 6 fail (C14, C17)                                                                                   |
-| G23 no process limit                                            | 6 fail (C14, C17)                                                                                   |
-| G24 `cp -a` for the copy                                        | 2 fail (C14, C17)                                                                                   |
-| G25 the work folder not made writable                           | 1 fails (C17)                                                                                       |
-| G26 a work folder that exists already is taken                  | 1 fails (C17)                                                                                       |
-| G27 no cap on a child's output                                  | 2 fail (C15)                                                                                        |
-| G28 output cut short counts as success                          | 2 fail (C15)                                                                                        |
-| G29 a failed delete is not tried again                          | 1 fails (C2)                                                                                        |
-| G30 two deletes at once                                         | 1 fails (C2)                                                                                        |
-| G31 a run that got a signal can exit 0                          | 2 fail (C2, C17)                                                                                    |
-| G32 `main()` does not wait for the signal's clean-up            | **all 157 passed**. A test was added (`2cef5ab`); with G32, 1 of 159 fails (C17)                    |
-| G33 the script's own status printed                             | 1 fails (C4)                                                                                        |
-| G34 the script's own count printed                              | 6 fail (C4, C8, C17)                                                                                |
-| G35 any number of account blocks printed                        | 1 fails (C4)                                                                                        |
-| G36 the number of accounts not compared                         | 1 fails (C4)                                                                                        |
-| G37 the user ids not masked                                     | 3 fail (C8, C12)                                                                                    |
-| G38 an id read and masked after the chosen code ran             | 3 fail (C2, C5, C17)                                                                                |
-| G39 the expiry claimed without Neon's answer                    | 1 fails (C2)                                                                                        |
-| G40 the expiry sent with milliseconds                           | 1 fails (C2)                                                                                        |
-| G41 the retry on a signal waits five seconds                    | 1 fails (C2)                                                                                        |
-| G42 any folder may be the checkout                              | 3 fail (C14)                                                                                        |
-| G43 an unknown exit code printed                                | 1 fails (C4)                                                                                        |
-| G44 a failed install prints the container's output              | 1 fails (C17)                                                                                       |
-| G45 a missing key still calls Neon                              | 2 fail (C17)                                                                                        |
-| G46 a `pull_request` trigger                                    | 1 fails (C16)                                                                                       |
-| G47 the account query reads one of the two tables only          | **all 157 passed**. A test on the real schema was added (`2cef5ab`); with G47, 1 of 159 fails (C12) |
-| G48 the "did it move" check always passes                       | 1 fails (C5)                                                                                        |
+| Defect put in on purpose                                                     | Result                                                                                              |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| G1 `--network host` added                                                    | 6 fail (C14, C17)                                                                                   |
+| G2 `--cap-add SYS_ADMIN` after `--cap-drop ALL`                              | 6 fail (C14, C17)                                                                                   |
+| G3 `--security-opt seccomp=unconfined` added                                 | 6 fail (C14, C17)                                                                                   |
+| G4 `--group-add 0` added                                                     | 6 fail (C14, C17)                                                                                   |
+| G5 `--ipc=host` added                                                        | 6 fail (C14, C17)                                                                                   |
+| G6 the host's `/var/run` mounted writable in the psql container              | 2 fail (C14, C17)                                                                                   |
+| G7 `$RUNNER_TEMP` mounted in the rehearsal container                         | 2 fail (C14, C17)                                                                                   |
+| G8 the clean-up's name filter with a wrong prefix                            | 1 fails (C17)                                                                                       |
+| G9 the filter without its `^`                                                | 1 fails (C17)                                                                                       |
+| G10 the user `0:0`                                                           | 6 fail (C14, C17)                                                                                   |
+| G11 the runner's own uid and gid                                             | 6 fail (C14, C17)                                                                                   |
+| G12 the group 0                                                              | 6 fail (C14, C17)                                                                                   |
+| G13 the signal handler without `removeContainers`                            | 1 fails (C17)                                                                                       |
+| G14 no signal handler in `main()`                                            | 1 fails (C17)                                                                                       |
+| G15 `NEON_API_KEY` in the job's `env:`                                       | 1 fails (C16)                                                                                       |
+| G16 `NEON_API_KEY` in the workflow's `env:`                                  | 1 fails (C16)                                                                                       |
+| G17 `continue-on-error: true` on the rehearse step                           | 1 fails (C16)                                                                                       |
+| G18 `runs-on: self-hosted`                                                   | 1 fails (C16)                                                                                       |
+| G19 `concurrency` removed                                                    | 2 fail (C16)                                                                                        |
+| G20 `cancel-in-progress: true`                                               | 1 fails (C16)                                                                                       |
+| G21 the copy container with a network                                        | 2 fail (C14, C17)                                                                                   |
+| G22 no memory limit                                                          | 6 fail (C14, C17)                                                                                   |
+| G23 no process limit                                                         | 6 fail (C14, C17)                                                                                   |
+| G24 `cp -a` for the copy                                                     | 2 fail (C14, C17)                                                                                   |
+| G25 the work folder not made writable                                        | 1 fails (C17)                                                                                       |
+| G26 a work folder that exists already is taken                               | 1 fails (C17)                                                                                       |
+| G27 no cap on a child's output                                               | 2 fail (C15)                                                                                        |
+| G28 output cut short counts as success                                       | 2 fail (C15)                                                                                        |
+| G29 a failed delete is not tried again                                       | 1 fails (C2)                                                                                        |
+| G30 two deletes at once                                                      | 1 fails (C2)                                                                                        |
+| G31 a run that got a signal can exit 0                                       | 2 fail (C2, C17)                                                                                    |
+| G32 `main()` does not wait for the signal's clean-up                         | **all 157 passed**. A test was added (`2cef5ab`); with G32, 1 of 159 fails (C17)                    |
+| G33 the script's own status printed                                          | 1 fails (C4)                                                                                        |
+| G34 the script's own count printed                                           | 6 fail (C4, C8, C17)                                                                                |
+| G35 any number of account blocks printed                                     | 1 fails (C4)                                                                                        |
+| G36 the number of accounts not compared                                      | 1 fails (C4)                                                                                        |
+| G37 the user ids not masked                                                  | 3 fail (C8, C12)                                                                                    |
+| G38 an id read and masked after the chosen code ran                          | 3 fail (C2, C5, C17)                                                                                |
+| G39 the expiry claimed without Neon's answer                                 | 1 fails (C2)                                                                                        |
+| G40 the expiry sent with milliseconds                                        | 1 fails (C2)                                                                                        |
+| G41 the retry on a signal waits five seconds                                 | 1 fails (C2)                                                                                        |
+| G42 any folder may be the checkout                                           | 3 fail (C14)                                                                                        |
+| G43 an unknown exit code printed                                             | 1 fails (C4)                                                                                        |
+| G44 a failed install prints the container's output                           | 1 fails (C17)                                                                                       |
+| G45 a missing key still calls Neon                                           | 2 fail (C17)                                                                                        |
+| G46 a `pull_request` trigger                                                 | 1 fails (C16)                                                                                       |
+| G47 the account query reads one of the two tables only                       | **all 157 passed**. A test on the real schema was added (`2cef5ab`); with G47, 1 of 159 fails (C12) |
+| G48 the "did it move" check always passes                                    | 1 fails (C5)                                                                                        |
+| G49 the clean-up command needs `REHEARSAL_DIR`, which its step does not have | **all 159 passed**. A test was added (`9a50f4a`); with G49, 1 of 160 fails (C17)                    |
 
 ## Results
 
 **Fix round 2**, local, 2026-12-21, at the head of the branch:
 
 - `npx vitest run scripts/rehearsal-workflow.test.mjs scripts/rehearse-move-workflow.test.mjs`:
-  159 passed: 147 component tests of the helper and 12 static checks of the
+  160 passed: 148 component tests of the helper and 12 static checks of the
   workflow file.
-- `npm run test:unit`: 55 files, 1824 passed and 12 skipped. One earlier run,
+- `npm run test:unit`: 55 files, 1825 passed and 12 skipped. One earlier run,
   at the same time as lint and three typechecks, had 7 files of `api/` fail
   with "Hook timed out in 10000ms" (PGlite's start on a busy machine); run
   alone, the suite passes. The new PGlite test has a limit of 30 seconds.
