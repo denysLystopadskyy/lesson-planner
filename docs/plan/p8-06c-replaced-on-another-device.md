@@ -503,7 +503,7 @@ Another fresh reader reviewed `22ab75d..b2cf982`: accepted, with small changes.
    Undo of that import also held the planner from before the load. The
    fix is small: the callback reads what is on screen now. Loading a backup
    file has the same change for its preview and its Undo; that one is covered
-   by reading. No DEF row: found and fixed here, and explained here. **The
+   by reading. It is DEF-065 in the registry (on this branch and on the branch of #159), fixed here. **The
    code of 8.6b (#159) has it too.**
 5. The gap that a `PUT` with no number leaves is in "Known limits".
 6. The range is said exactly now, and the question about the dialog's words is
