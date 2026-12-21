@@ -251,8 +251,9 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
 - **Merging.** When CI is green, the orchestrating session merges the pull
   request itself (squash), through the pull-request activity subscription. This
   is the owner's "merge automatically when CI passes". **GitHub auto-merge stays
-  off:** `main` has no required checks, so GitHub would merge at once, and
-  CLAUDE.md forbids it. A red pull request is never merged.
+  off:** when this was written `main` had no required checks, so GitHub would
+  merge at once (since 2026-12-21 it has two; see "CI is a required check on
+  `main`"), and CLAUDE.md forbids it. A red pull request is never merged.
 - **The order is now:** Step 0, 6.0, {6.1 and 6.4 in parallel}, 6.2, 6.3, 6.5,
   6.6, then **4.3** (the teacher moves), then 4.4. The teacher moves after the
   data layer exists, so she moves once, into her account.
@@ -301,8 +302,9 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
   integration deploys `main` whatever CI says. Two ways to keep the property:
   make the CI `checks` job a **required status check** for `main` (owner
   action, recommended), or deploy from GitHub Actions with `vercel build` and
-  `vercel deploy --prebuilt`, gated on the verify job. Batch 4.3 records the
-  choice here.
+  `vercel deploy --prebuilt`, gated on the verify job. Batch 4.3 recorded no
+  choice. **Chosen on 2026-12-21:** the first way, a required status check; see
+  "CI is a required check on `main`" below.
 - **Rollback on Vercel:** Instant Rollback to the immediately previous
   deployment (the Hobby limit), plus `git revert` of the offending PR. The
   Pages-era rollback (`PAGES_ACTIONS=false`) ended on 2026-12-10 (4.4).
@@ -400,12 +402,31 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
   from the teacher's data. Never remove it before the cutover in batch
   [2a.4](../../docs/plan/p2a-04-cutover.md), which is where the prefix is
   dropped deliberately and the app moves to `/`.
-- **CI is advisory until the owner makes it required.** The workflow runs on
-  every pull request, but a red run does not block a merge. Turning it into a
-  required status check is Settings → Branches → rule for `main` → Require
-  status checks → select `checks`. Owner-only, like the Pages switch above.
-  Batch 4.3 makes this the recommended way to keep "a red suite cannot
-  publish" on Vercel.
+- **CI is a required check on `main`** (set on 2026-12-21; it was advisory
+  before). Option 1 of [#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101). **Decided by the owner on 2026-12-21, in chat:
+  "bind everyone".** The planning session set it through GitHub's API on that
+  word at 16:12 UTC and read it back
+  ([the record](https://github.com/denysLystopadskyy/lesson-planner/issues/101#issuecomment-7918563205)). It is classic branch
+  protection on `main`, with no rule set:
+  - required status checks `checks` and `tdd-evidence`, accepted only from
+    GitHub Actions;
+  - **administrators are bound too** (`enforce_admins` on). Every session works
+    through the owner's account, which is an administrator, so only this form
+    stops a session;
+  - no required review (the owner is the only person here), and a pull request
+    need not be up to date with `main` first (`strict` off);
+  - force pushes to `main` and deleting `main` are off.
+  - **What it changes for the work:** a direct push to `main` is refused, so
+    everything goes through a pull request. A revert, such as the way back of
+    batch 8.6b, is a pull request too and needs green CI first, about five
+    minutes. If CI itself is broken, the owner can switch the rule off in
+    Settings → Branches. If a job is renamed or split, change the required
+    check with it (see testing.md).
+  - **Seen right after it was set:** pull request #164, with its `checks` job
+    still running, changed from "unstable" to "blocked"; pull request #159, with
+    both jobs green, stayed "clean". **Not shown:** a pull request with a red
+    job was not tried, and how a Dependabot pull request stands under the rule
+    is not verified (none was open, and `tdd-evidence` has never run on one).
 - **CI runs every typecheck; `deploy.yml` does not.** This used to read the
   other way round, and was corrected in batch
   [4.2](../../docs/plan/p4-02-api-skeleton-local-server.md). `typecheck:app`
@@ -423,9 +444,12 @@ above), and there is **no transition window**: the teacher moved on 2026-12-09
 and the owner chose to retire GitHub Pages at once (in chat, 2026-12-09).
 
 Each open item names its owner and the date it was raised (batch 6.6 rule,
-2026-12-08). The one left was raised on 2026-09-09. Its owner is the owner. It
-is tracked as GitHub issue #101.
+2026-12-08). **Nothing is open here now.** The last one, raised on 2026-09-09
+and tracked as GitHub issue #101, closed on 2026-12-21:
 
-- The CI-gate choice: required status check, or CLI deploy from Actions — batch
-  4.3. Needed by: 4.3; **still open after 4.3 closed on 2026-12-09.** Once 4.4
-  deletes `deploy.yml`, nothing stops a red suite from deploying to her.
+- ~~The CI-gate choice: required status check, or CLI deploy from Actions —
+  batch 4.3. Needed by: 4.3; still open after 4.3 closed on 2026-12-09. Once
+  4.4 deletes `deploy.yml`, nothing stops a red suite from deploying to
+  her.~~ **Closed on 2026-12-21 (owner, in chat, "bind everyone"):** the
+  required status check, with administrators bound; see "CI is a required
+  check on `main`" above.

@@ -824,7 +824,9 @@ frame-ancestors 'none'; base-uri 'none'; object-src 'none'`. RP-10 called a
   (Still open on 2026-12-21: Neon's GitHub integration made it on 2026-09-17;
   see "Decided in batch 8.6d".)
   (2) `main` has **no branch protection**, so a red suite can merge and deploy —
-  the CI gate deployment.md chose is not in force. (3) Neon's trusted-origin
+  the CI gate deployment.md chose is not in force. (**Closed on 2026-12-21:**
+  `main` now requires the `checks` and `tdd-evidence` jobs and binds
+  administrators; see deployment.md, "CI is a required check on `main`".) (3) Neon's trusted-origin
   list has grown to **ten entries**, seven of them per-deployment URLs that
   something adds automatically; all are ours, but an unbounded list stops being
   auditable.

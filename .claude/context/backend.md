@@ -44,7 +44,8 @@ research and the options that were rejected are on the batch page.
   builds into a scratch folder and compares the bytes. `npm run build:app`,
   Vercel's build command, starts with `node scripts/build-api.mjs --check`,
   so a stale entry fails the Vercel build and the live deployment stays. The
-  second guard exists because CI is advisory.
+  second guard was added when CI was advisory (CI is a required check since
+  2026-12-21); it stays as a second guard.
 - **The entry is checked as the deployment has it.** It is loaded alone from
   a folder with only `node_modules` around it, and asked `GET /api/health`
   and `GET /api/documents` (C2). Every import must be a `node:` builtin or a

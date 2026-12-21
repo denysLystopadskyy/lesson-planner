@@ -40,6 +40,15 @@ saw. Every row got a result.
 | 22  | Only the listed account data is stored                        | Pass — `neon_auth.user` columns listed; no planner data on a server then                                                                |
 | 23  | Non-sensitive env vars; account recovery path written         | Partly — owner: delete the dead variables, write the recovery path                                                                      |
 
+**Check 6, checked again on 2026-12-21** ([#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101), [the record](https://github.com/denysLystopadskyy/lesson-planner/issues/101#issuecomment-7918563205)):
+`main` now has classic branch protection that requires the `checks` and
+`tdd-evidence` jobs and binds administrators, so a pull request needs both
+jobs green to merge. **Seen:** pull request #164, with its `checks` job
+still running, changed from "unstable" to "blocked", and #159, with both jobs
+green, stayed "clean". **Not shown:** a pull request with a red job was not
+tried, and Dependabot's pull requests are not verified. The row above is the
+earlier result and is left as it was.
+
 **Rotating a credential.** The database password: reset in the Neon console,
 redeploy, check `db: "ok"`. `ALLOWED_EMAILS`: edit on Vercel, redeploy, test a
 refused sign-up and an allowed one. `NEON_AUTH_BASE_URL` / `VITE_NEON_AUTH_URL`:

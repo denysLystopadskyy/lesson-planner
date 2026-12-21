@@ -61,8 +61,11 @@ The phases, the merge order and every batch page are in the
 [plan hub](docs/plan/README.md). The research is in
 [docs/research/](docs/research/README.md). Five facts every session needs:
 
-- **Every merge to `main` deploys** to the teacher, and `main` has **no branch
-  protection**, so a red suite can merge. Merge only on green CI.
+- **Every merge to `main` deploys** to the teacher. Since 2026-12-21 `main` has
+  branch protection: a pull request needs green `checks` and `tdd-evidence`
+  jobs, administrators are bound too, and a direct push to `main` is refused
+  ([#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101);
+  [deployment.md](.claude/context/deployment.md)). Merge only on green CI.
 - **The next work is Phases 7 and 8** (lesson tracking, approved 2026-12-17): the
   [plan](docs/superpowers/plans/2026-12-17-lesson-tracking.md) has every batch.
   **Each batch has a GitHub issue, and the issue holds its status.** The batch
@@ -74,7 +77,7 @@ The phases, the merge order and every batch page are in the
 - **Every batch of Phases 1 to 6 is closed.** The teacher moved on 2026-12-09 (batch
   4.3), and GitHub Pages was retired on 2026-12-10 (batch 4.4). Phases 1 to 6
   are closed. What is still owed from before is one list: the hub's **Open
-  items**. The items to fix next are also GitHub issues #101 to #106. The owner
+  items**. The items to fix next are also GitHub issues #102 to #106 (#101, CI as a required check, was set on 2026-12-21). The owner
   decides when the rest of the list moves into issues (#109).
 - **Closed batch pages are short** (owner, 2026-12-09). Each names the commit
   that holds its full text. T.4 to T.9, the rewrites to the template, are
@@ -156,7 +159,7 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
   `neon.ts` — the Neon policy, empty on purpose.
 - `docs/plan/` — the plan: the hub, one page per batch, the DEF registry, the
   lessons. `docs/research/` — twelve research reports.
-- `.github/workflows/` — CI (advisory: the `checks` and `tdd-evidence` jobs)
+- `.github/workflows/` — CI (a required check on `main`: the `checks` and `tdd-evidence` jobs)
   and `baselines.yml`, a manual run that renders the Linux pixel baselines.
 
 ## Commands

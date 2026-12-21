@@ -237,8 +237,9 @@ red-green cycle has one Red row per red commit.
   "dead-code deletion" and "tests for existing behaviour" pass with a note: the
   check cannot verify them, so the owner reviews them.
 
-The job is advisory, like the rest of CI. It does not prove that the test
-checks the right thing; a review of the test still does that.
+The job is a required check on `main` since 2026-12-21, like the `checks` job
+([#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101)). It
+does not prove that the test checks the right thing; a review of the test still does that.
 
 **Named exceptions.** When no test can fail first, the TDD log names one of the
 exceptions below. They are the owner's answer given in advance, so where
