@@ -400,6 +400,8 @@ nonEmpty.describe(
 
         await expect(page.locator("#conflictModal")).toHaveCount(0);
         await expect(page.locator("#templateModal")).toHaveCount(0);
+        // and her address is the page's again, not the editor's.
+        await expect(page).not.toHaveURL(/#\/template/);
         expect((await readServer(request, token)).template?.body).toBe(
           "From elsewhere",
         );
@@ -460,6 +462,7 @@ nonEmpty.describe(
           "From elsewhere",
         );
         await expect(editor).toHaveCount(0);
+        await expect(page).not.toHaveURL(/#\/template/);
       },
     );
 
