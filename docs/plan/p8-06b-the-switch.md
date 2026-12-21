@@ -665,12 +665,32 @@ in the chat, asked for that write.
 1. **#101 is set** by the owner (CI is a required check). Read it with
    `gh api repos/denysLystopadskyy/lesson-planner/branches/main/protection`.
    Read on 2026-12-19: not set.
-2. **8.6a works on production with a signed-in save:** the owner opens the
-   live app signed in, loads the planner and saves one edit, and confirms it
-   in the chat. With 8.6a live, this is the only evidence that the changed
-   old routes save; the planning session's reads stop at the token check.
-   Read on 2026-12-19 at 17:57 UTC: not done yet (no document changed since
-   the merge of 8.6a).
+2. **8.6a works on production with a signed-in save: done on 2026-12-21.**
+   With 8.6a live, this is the only evidence that the changed old routes
+   save; the planning session's other reads stop at the token check. The
+   evidence is on issue
+   [#124](https://github.com/denysLystopadskyy/lesson-planner/issues/124).
+   - **How:** the planning session did it in the built-in browser pane of the
+     Claude desktop app, where the owner had signed in with Google by hand,
+     and on the owner's word for this step. Production was on `c2eb144`;
+     `POST /api/planner/open` answered `404`.
+   - **An edit:** one free day ticked in a later month and saved.
+     `PUT /api/documents/data` answered `200`, the indicator showed "Saved",
+     and the card showed one more planned lesson, also after a reload.
+   - **The edit taken back:** the same day unticked and saved: `200`, and the
+     first number was back after a reload.
+   - **Neon, before and after:** the owner's `data` document changed at
+     13:12:37 UTC and has 2 more versions (8, was 6); its hash after equals
+     its hash before. The other account's documents kept their hashes and
+     their times of 2026-12-09. `planners` holds 0 rows.
+   - The same read showed that the owner's `data` document had already
+     changed on 2026-12-19 at 20:39 UTC, after 8.6a went live at 15:52 UTC.
+     So the step had passed once before, by the owner's own hand.
+   - **Not covered:** the teacher's account, and anything after the switch.
+   - **How signed-in checks are done:** on 2026-12-21 the owner tried to sign
+     in by hand in a browser started by Playwright, and Google refused it. So
+     a session does the signed-in checks of the owner's account on production
+     in that built-in pane, each write on the owner's word.
 3. **Two read-only checks on production** (Neon `run_sql`). Read early by the
    planning session on 2026-12-19 at 17:58 UTC: all six rows of
    `count-limit-breaks.sql` are 0, and no account counts as moved. **Read
@@ -721,6 +741,10 @@ in the chat, asked for that write.
    teacher does not open the app until the owner says so. If she opens it
    earlier, her account moves at that first open: then steps 9 and 10 run for
    her account at once, and the owner's follows.
+   - **Warning: do not reload the tab of the built-in browser pane between
+     the merge (step 7) and the owner's first `open`.** The owner is signed in
+     there (step 2), so a load of the new version moves the owner's account
+     at that moment, before anyone watches the checks below.
    - **At the first `open`, before any edit:** the browser's network panel
      shows `POST /api/planner/open` and no `POST /api/planner/changes` and no
      `PUT /api/planner`; a Neon read shows the planner's `revision` still 0.
