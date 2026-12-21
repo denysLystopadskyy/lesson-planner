@@ -823,11 +823,12 @@ frame-ancestors 'none'; base-uri 'none'; object-src 'none'`. RP-10 called a
   workflow uses** and that was never named here first, which this file requires.
   (Still open on 2026-12-21: Neon's GitHub integration made it on 2026-09-17;
   see "Decided in batch 8.6d".)
-  (2) `main` has **no branch protection**, so a red suite can merge and deploy —
-  the CI gate deployment.md chose is not in force. (**Set on 2026-12-21:**
-  `main` now requires the `checks` and `tdd-evidence` jobs and binds
-  administrators; see deployment.md, "CI is a required check on `main`", where
-  which jobs stay required is an open decision of the owner.) (3) Neon's trusted-origin
+  (2) The review found that `main` had **no branch protection**, so a red
+  suite could merge and deploy, and the CI gate deployment.md chose was not in
+  force. **The rule was set on 2026-12-21:** `main` requires the `checks` and
+  `tdd-evidence` jobs and binds administrators (deployment.md, "CI is a
+  required check on `main`"); which jobs stay required is still an open
+  decision of the owner. (3) Neon's trusted-origin
   list has grown to **ten entries**, seven of them per-deployment URLs that
   something adds automatically; all are ours, but an unbounded list stops being
   auditable.
