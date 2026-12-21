@@ -2241,6 +2241,8 @@ describe("C18 the run stops unless its environment asks a reviewer, lets no admi
       { total_count: 1, branch_policies: [policy("main"), policy("x")] },
     ],
     ["R25 main twice", listOf(policy("main"), policy("main"))],
+    ["R42 the only entry is null", listOf(null)],
+    ["R43 the only entry is the text main", listOf("main")],
     ...["Main", "main*", "main ", " main", "refs/heads/main", "release/*"].map(
       (name) => [
         `R26 a policy named ${JSON.stringify(name)}`,
