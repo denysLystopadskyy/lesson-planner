@@ -660,6 +660,16 @@ round changed no non-test file of the app, the server or `shared/`.
 - **F.** Findings that become real only when a later batch writes a status, a
   time or `earned`: the planning session posts them on the issues of those
   batches. Not in this pull request.
+- **G. Found after this round, on 2026-12-21: an editor under the conflict
+  dialog keeps old values.** DEF-064 (medium, proposed): `onUseSaved` and
+  `onReload` in `app/src/App.tsx`. She saves a group, opens its form again
+  before the answer, and the answer is a conflict. She takes the saved
+  version, the form still shows her old values, and its Save writes them over
+  the other device's change without a question. Reproduced in the browser on
+  this branch at `9437352`. Not fixed here: **fixed in batch 8.6c**
+  ([#160](https://github.com/denysLystopadskyy/lesson-planner/issues/160)),
+  on its branch, where the test is too. Until 8.6c is live: after a conflict
+  dialog, close an open form without saving, and open it again.
 
 ## Release-day list
 
