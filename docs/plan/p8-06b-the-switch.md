@@ -292,7 +292,9 @@ Notes on the evidence, so that nothing reads stronger than it is:
    leading space refused (exit 2).
 2. **Both return runbooks on a Neon branch before the switch:** a release-day
    step (step 4 below), with the owner's yes, as the owner answered "Later, on
-   release day".
+   release day". Since batch 8.6d the workflow "Rehearse the move" runs both
+   files through psql on a Neon branch; whether that also replaces the run in
+   the Neon SQL editor is the owner's open decision (step 4).
 3. **A read-only check that no `planners` row has `moved_at`:** release-day
    step 3. Read on production on 2026-12-19, after 8.6a was live: `planners`
    0 rows, 0 moved.
@@ -660,7 +662,9 @@ round changed no non-test file of the app, the server or `shared/`.
 ## Release-day list
 
 In this order, on the day 8.6b merges. Every Neon write needs the owner's yes
-in the chat, asked for that write.
+in the chat, asked for that write. The exception is step 4 by the workflow:
+the owner's approval of the run in GitHub is the yes for the branch it makes
+and deletes (and for the snapshot of step 5, when the run says `yes`).
 
 1. **#101 is set** by the owner (CI is a required check). Read it with
    `gh api repos/denysLystopadskyy/lesson-planner/branches/main/protection`.
@@ -700,26 +704,112 @@ in the chat, asked for that write.
    - **no account counts as moved:**
      `select count(*) from planners where moved_at is not null` must be 0. A
      `moved_at` set before the switch would shut her out of the live app.
-4. **A Neon branch of production** (owner's yes), then on it, in this order:
-   - **the rehearsal.** Read production's endpoint id first (Neon
-     `list_branch_computes`, a read). The owner runs, in a terminal where
-     `env | grep ^PG` shows nothing: `read -rs REHEARSAL_DATABASE_URL` (paste
-     the branch's connection string alone, then Enter),
-     `export REHEARSAL_DATABASE_URL`, then
-     `REHEARSAL_PRODUCTION_ENDPOINT=ep-… REHEARSAL_BRANCH_ENDPOINT=ep-… npx tsx scripts/rehearse-move.mts --on-a-branch`,
-     with the endpoint ids of production and of the branch, written without
-     `-pooler`. The guard refuses a space, `-pooler`, and a server that does
-     not answer as Neon. Run it once per branch. Every line must say "equal".
-     The rehearsal itself runs `return-to-documents.sql` and
-     `reopen-after-return.sql` on each account (8.6a), compared by hash.
-   - **both return runbooks once more, by hand, in the Neon SQL editor of the
-     branch** (condition 2): `db/runbooks/return-to-documents.sql` for one
-     account that the rehearsal moved again, then `reopen-after-return.sql`;
-     read back `moved_at` and `locked` after each. This shows that the files
-     run in the editor the way-back step 11 uses.
-   - Then delete the branch (owner's yes).
-5. **One Neon snapshot of production** (owner's yes; the Free plan allows one
-   manual snapshot).
+4. **The rehearsal, by the workflow "Rehearse the move"** (batch 8.6d; the
+   owner starts and approves the run). The owner does all three: starts it,
+   approves it, and re-runs it if it must run again.
+   **A session never starts, approves or re-runs this workflow**
+   (`.claude/context/security-auth.md`); it prepares the owner's steps and
+   reads the result afterwards.
+   - **Entry condition, read by the planning session on the day** (GitHub's
+     settings of the repository, a read): the environment `neon-rehearsal`
+     lists a **branch policy for `main` only**, **one required reviewer**, and
+     **no administrators' bypass**. If one of the three is missing, the run
+     does not start until the owner has set it. The workflow's first check
+     does not look at the branch policy, so a run passes without it.
+     **Dated fact:** on 2026-12-21, after the trial run, the branch policy was
+     missing (`deployment_branch_policy` was `null`, and no policy was
+     listed); the owner was asked to set it. Whether it has been set since is
+     **not verified** here.
+   - **Run it:** Actions → Rehearse the move → Run workflow, from `main`,
+     with **ref** = the branch of this pull request, **sha** = its head
+     commit (all 40 digits, read from the pull request page on the day; this
+     page holds no sha) and **snapshot** = `yes` (step 5). Approve the run
+     when GitHub asks. The run checks that the branch is at that commit,
+     makes a Neon branch of production with a password of its own, runs
+     `scripts/rehearse-move.mts --on-a-branch` on it in a container (the
+     endpoint ids of production and of the branch read from the Neon API),
+     then runs `return-to-documents.sql` and `reopen-after-return.sql`
+     through psql on one account the rehearsal moved and reads back
+     `moved_at` and `locked` after each, and deletes the branch, also when a
+     step failed. The owner's approval of the run is the yes for the Neon
+     branch it makes and deletes.
+   - **It passes only when** the log says "Rehearsal: N of N accounts
+     equal." (N = the accounts of step 6), the first runbook line says
+     "moved_at is empty: yes; locked: yes", the second "moved_at is empty:
+     yes; locked: no", and "The Neon branch of this run was deleted."
+     Afterwards the Neon branch list holds no `rehearsal/…` branch, and the
+     live app's `/api/health` still says `db: ok` (the password reset
+     touched the branch only).
+   - **The key:** before the run, make a new Neon API key, the narrowest the
+     console offers, and save it as the environment secret
+     `NEON_REHEARSAL_API_KEY` (8.6d page, "The owner's setup", step 4). After
+     the last run of the day, look at the Neon branch list, then revoke the
+     key in Neon and delete the environment secret (same page, step 5). The
+     environment holds no key between runs.
+   - **TBD: the owner's decision, asked on 2026-12-21.** The owner decides
+     whether this replaces the run of the two files in the Neon SQL editor.
+     The workflow runs them whole, as text, through psql; it does not show
+     that they run in the editor that step 11 would use. If that matters,
+     keep the by-hand editor run on a branch of production, as below.
+   - **The trial run (done on 2026-12-21).** Run 50836724478, from `main`
+     at `583852f` (batch 8.6d), snapshot `no`, started and approved by the
+     owner, green; the planning session read the result afterwards (reads
+     only). The full result is on issue
+     [#124](https://github.com/denysLystopadskyy/lesson-planner/issues/124#issuecomment-7917921049).
+     - **It showed:** the first check passed; both images were pulled and the
+       install and the rehearsal ran in their containers; Neon accepted
+       `expires_at`; the log said "Rehearsal: 2 of 2 accounts equal.", both
+       runbook lines (locked: yes, then locked: no) and "The Neon branch of
+       this run was deleted."; the branch list held no `rehearsal/…` branch
+       afterwards; production's only role kept its `updated_at` of
+       2026-09-17, and `/api/health` answered `db: ok` after production's
+       compute started again. So the password reset left production alone.
+     - **It did not show:** the snapshot step (skipped, so it has never run on
+       GitHub); that Neon **honours** the expiry (the branch lived 34
+       seconds); a cancel, a time-out or a kill with no signal; whether
+       GitHub's approval dialog shows the run's inputs; the other lines of
+       "Not verified by anyone" on the 8.6d page that a green run cannot show.
+       The trial also did not show that the branch policy works, because the
+       policy was missing.
+     - **Still open after the trial (read 2026-12-21):** the environment
+       secret `NEON_REHEARSAL_API_KEY` was still stored, so its revoke and
+       its deletion were the owner's open steps. Not verified as done.
+   - **If the workflow cannot run: the by-hand way.** This is the fallback.
+     It is the way of this page before batch 8.6d.
+     - **A Neon branch of production** (owner's yes), then on it, in this
+       order:
+       - **the rehearsal.** Read production's endpoint id first (Neon
+         `list_branch_computes`, a read). The owner runs, in a terminal where
+         `env | grep ^PG` shows nothing: `read -rs REHEARSAL_DATABASE_URL`
+         (paste the branch's connection string alone, then Enter),
+         `export REHEARSAL_DATABASE_URL`, then
+         `REHEARSAL_PRODUCTION_ENDPOINT=ep-… REHEARSAL_BRANCH_ENDPOINT=ep-… npx tsx scripts/rehearse-move.mts --on-a-branch`,
+         with the endpoint ids of production and of the branch, written
+         without `-pooler`. The guard refuses a space, `-pooler`, and a
+         server that does not answer as Neon. Run it once per branch. Every
+         line must say "equal". The rehearsal itself runs
+         `return-to-documents.sql` and `reopen-after-return.sql` on each
+         account (8.6a), compared by hash.
+       - **both return runbooks once more, by hand, in the Neon SQL editor
+         of the branch** (condition 2): `db/runbooks/return-to-documents.sql`
+         for one account that the rehearsal moved again, then
+         `reopen-after-return.sql`; read back `moved_at` and `locked` after
+         each. This shows that the files run in the editor the way-back step
+         11 uses.
+       - Then delete the branch (owner's yes).
+5. **One Neon snapshot of production** (owner's approval of the run). Choose
+   **snapshot** = `yes` in the run of step 4: one approval covers both. The
+   workflow takes the snapshot only after a passing rehearsal, and only when
+   the project holds no manual snapshot yet (the Free plan allows one). The
+   log then says "A snapshot of production was taken:
+   before-the-switch-<date>."
+   - **Not verified:** the snapshot step has **never run on GitHub**; the
+     trial run used `no`. The project held no manual snapshot when read on
+     2026-12-21, so the one place of the Free plan was free.
+   - **The fallback:** if the snapshot step fails or is skipped, take the
+     snapshot by hand in the Neon console (owner's yes; the Free plan allows
+     one manual snapshot), as this step said before batch 8.6d. Take it
+     before step 7, the merge.
 6. **Each account's backup file and a private note, before the merge.** The
    owner cannot sign in as the teacher, so she saves her backup file from the
    Backup menu and gives it to the owner; the owner saves one of the owner's
