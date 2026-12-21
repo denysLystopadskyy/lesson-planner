@@ -448,22 +448,33 @@ Decided by the batch, for the owner's review in its pull request. Page:
 [8.6d](../../docs/plan/p8-06d-rehearsal-workflow.md). The workflow itself is
 in [deployment.md](deployment.md).
 
-- **The secret:** `NEON_API_KEY`, stored as a secret of the GitHub environment
-  `neon-rehearsal`, **not** as a repository secret. **The environment and its
-  rules are made before the merge of this batch:** a run that starts first
-  makes the environment with no rules (it holds no key, so nothing reaches
-  Neon). Only a job of that environment gets it, and only after the owner
-  approved the run; the environment allows the branch `main` only, so a
-  workflow file changed on another branch never gets it. **Rule: no repository
-  or organization secret is named `NEON_API_KEY`, ever.** When an environment
-  has no secret of a name, GitHub gives the job the repository's or the
-  organization's one, and that one needs no approval. So #144 must use another
-  name for its key. **The environment holds no key between releases:** the
-  owner makes a new one just before a run, checks after it that no
-  `rehearsal/…` branch is left, and revokes the key (two clicks in the Neon
-  console each time). `NEON_PROJECT_ID` is a secret of the same environment:
-  not because it opens anything, but because the runner prints a step's `env:`
-  values in the log header and masks only secrets.
+- **The secrets: this workflow reads only `NEON_REHEARSAL_API_KEY` and
+  `NEON_REHEARSAL_PROJECT_ID`, which exist only as secrets of the environment
+  `neon-rehearsal`. Never create a repository or organization secret with
+  either name.** Only a job of that environment gets them, and only after the
+  owner approved the run; the environment allows the branch `main` only, so a
+  workflow file changed on another branch never gets them. GitHub gives a job
+  the repository's secret when its environment has none of that name, and that
+  one needs no approval.
+- **Why the names are its own** (fix round 4, read on GitHub on 2026-12-21).
+  The repository has a secret `NEON_API_KEY` and a variable `NEON_PROJECT_ID`,
+  both created on 2026-09-17 by Neon's GitHub integration (its guide says it
+  makes exactly these). With the name `NEON_API_KEY` a run could have got that
+  key with nobody asked. This batch does not touch it: it stays open finding
+  (1) under "Three findings the review turned up", for the owner. A workflow
+  file on any pushed branch can read it without an approval, and what it can
+  do is not known here (the Neon console shows it).
+- **The run stops first when the environment asks no reviewer:** GitHub makes
+  a missing environment with no rules. The check reads the rules with the
+  job's own token (`actions: read`). Making the environment and its rules
+  before the merge of this batch is still the cleaner order; a run before that
+  gets no key at all.
+- **The environment holds no key between releases:** the owner makes a new one
+  just before a run, checks after it that no `rehearsal/…` branch is left, and
+  revokes the key (two clicks in the Neon console each time). The project id
+  is a secret of the same environment: not because it opens anything, but
+  because the runner prints a step's `env:` values in the log header and masks
+  only secrets.
 - **What the key can do — said plainly.** Take the narrowest key the Neon
   console offers: a project-scoped key of the organization has Editor access
   to this project and cannot delete it. Editor access is still a lot. The key
@@ -536,7 +547,7 @@ in [deployment.md](deployment.md).
   and `delete-branch-action` (it installs `neonctl@v2` unpinned with the key
   in its environment). Details on the batch page.
 - **Every action in the workflow is pinned to a commit SHA**, both container
-  images to a digest, and its permissions are `contents: read`.
+  images to a digest, and its permissions are `contents: read` and `actions: read`.
 
 ## Decided on 2026-12-08 — the findings of batch 6.6
 
@@ -634,8 +645,9 @@ The owner's answers, relayed by the orchestrator session and quoted on page
   holds names only. **GitHub Actions holds no secret by default.** If a
   workflow ever needs one (for example the preview-bypass header), it is named
   here first. Values are never written into a document, a ticket or a chat.
-  **Named on 2026-12-19 (batch 8.6d):** `NEON_API_KEY` and `NEON_PROJECT_ID`,
-  secrets of the environment `neon-rehearsal` only — see "Decided in batch
+  **Named on 2026-12-19, renamed on 2026-12-21 (batch 8.6d):**
+  `NEON_REHEARSAL_API_KEY` and `NEON_REHEARSAL_PROJECT_ID`, secrets of the
+  environment `neon-rehearsal` only — see "Decided in batch
   8.6d" below.
   **Corrected on 2026-10-17:** until then this list still named
   `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_CLIENT_ID` and
@@ -795,6 +807,8 @@ frame-ancestors 'none'; base-uri 'none'; object-src 'none'`. RP-10 called a
 - **Three findings the review turned up, all open and all the owner's.**
   (1) The repository holds a GitHub Actions secret, `NEON_API_KEY`, that **no
   workflow uses** and that was never named here first, which this file requires.
+  (Still open on 2026-12-21: Neon's GitHub integration made it on 2026-09-17;
+  see "Decided in batch 8.6d".)
   (2) `main` has **no branch protection**, so a red suite can merge and deploy —
   the CI gate deployment.md chose is not in force. (3) Neon's trusted-origin
   list has grown to **ten entries**, seven of them per-deployment URLs that
