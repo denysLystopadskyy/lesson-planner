@@ -240,6 +240,83 @@ describe("C16 the workflow file, parsed — static testing (review of the parsed
     }
   });
 
+  it("W13 exactly these steps: every name, action, input, condition, command and environment value", () => {
+    // The whole list, not a search for bad words: one more variable
+    // (NODE_OPTIONS, BASH_ENV), another repository, github.token, a step that
+    // uploads the work folder: each would open a way around the containers.
+    const secrets = {
+      NEON_API_KEY: "${{ secrets.NEON_API_KEY }}",
+      NEON_PROJECT_ID: "${{ secrets.NEON_PROJECT_ID }}",
+    };
+    const chosen = "${{ github.workspace }}/chosen";
+    const checkout =
+      "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1";
+    const helper = "node trusted/scripts/rehearsal-workflow.mjs";
+    expect(steps).toStrictEqual([
+      {
+        name: "Check out the helper of this workflow",
+        uses: checkout,
+        with: {
+          path: "trusted",
+          "persist-credentials": false,
+          "sparse-checkout": "scripts",
+        },
+      },
+      {
+        name: "Set up Node",
+        uses: "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
+        with: { "node-version": "24", "package-manager-cache": false },
+      },
+      {
+        name: "The branch and the commit are well formed",
+        env: { REF: "${{ inputs.ref }}", SHA: "${{ inputs.sha }}" },
+        run: `${helper} check-inputs`,
+      },
+      {
+        name: "Check out the chosen branch",
+        uses: checkout,
+        with: {
+          ref: "refs/heads/${{ inputs.ref }}",
+          path: "chosen",
+          "persist-credentials": false,
+        },
+      },
+      {
+        name: "The branch is at the commit named",
+        env: { SHA: "${{ inputs.sha }}", REHEARSAL_DIR: chosen },
+        run: `${helper} check-commit`,
+      },
+      {
+        name: "Install the chosen branch's packages, in a container",
+        env: { REHEARSAL_DIR: chosen },
+        run: `${helper} install`,
+      },
+      {
+        name: "Rehearse the move on a new Neon branch",
+        "timeout-minutes": 20,
+        env: {
+          ...secrets,
+          REF: "${{ inputs.ref }}",
+          SHA: "${{ inputs.sha }}",
+          REHEARSAL_DIR: chosen,
+        },
+        run: `exec ${helper} rehearse`,
+      },
+      {
+        name: "Delete the Neon branch of this run",
+        if: "always()",
+        env: secrets,
+        run: `${helper} cleanup`,
+      },
+      {
+        name: "One snapshot of production, if asked",
+        if: "success() && inputs.snapshot == 'yes'",
+        env: { ...secrets, SNAPSHOT: "${{ inputs.snapshot }}" },
+        run: `${helper} snapshot`,
+      },
+    ]);
+  });
+
   it("W12 a GitHub-hosted runner, and one run at a time that is never cancelled by the next", () => {
     expect(job["runs-on"]).toBe("ubuntu-24.04");
     expect(workflow.concurrency).toEqual({

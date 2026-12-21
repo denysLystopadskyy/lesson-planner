@@ -303,6 +303,7 @@ const rehearsalOutput = (options = {}) => {
  * the helper's queries and runs the two runbooks on this state.
  *
  * @param {{ lockAfterReturn?: boolean, returnFails?: boolean,
+ *   returnError?: { code: number, stderr: string },
  *   movedAccounts?: number, accounts?: string }} [options]
  */
 function fakeDatabase(options = {}) {
@@ -326,6 +327,9 @@ function fakeDatabase(options = {}) {
     if (sql.includes("{{SUB}}"))
       throw new Error("the runbook still holds {{SUB}}");
     if (sql.includes("RETURN-FILE")) {
+      if (options.returnError !== undefined) {
+        return { stdout: "", ...options.returnError };
+      }
       if (options.returnFails === true) {
         return {
           code: 3,
@@ -553,6 +557,15 @@ describe("C2 the branch of the run is always deleted — state transition testin
     expect(result.branchesDuringStop).toEqual([]);
     // 1000 ms is the poll of the branch's creation; 5000 ms the wait after a 423.
     expect(result.sleeps).not.toContain(5000);
+  });
+
+  it("everything passed, but the delete met a 423 twice: exit 1, because the branch is left", async () => {
+    const result = await run({ neon: { locked: 2 } });
+    expect(visible(result.printed)).toContain(
+      "Rehearsal: 2 of 2 accounts equal.",
+    );
+    expect(rehearsalBranches(result.neon.branches)).toHaveLength(1);
+    expect(result.code).toBe(1);
   });
 
   it("a cancel or a time-out (SIGINT, SIGTERM) during the rehearsal deletes the branch at once", async () => {
@@ -980,6 +993,43 @@ describe("C5 the two return runbooks once more, on one moved account — state t
     expect(visible(result.printed).join("\n")).not.toContain("Fake Group");
     expect(rehearsalBranches(result.neon.branches)).toEqual([]);
   });
+
+  // A runbook is a file of the chosen branch: `\set VERBOSITY default` in it
+  // brings back psql's full error text, with a row of her data in it.
+  it.each([
+    [
+      "VERBOSITY verbose: text after the code",
+      3,
+      "ERROR:  23514: new row violates a check (Fake Group)\nDETAIL:  Failing row contains (Fake Group, 123.00).\n",
+      "return-to-documents.sql failed (psql exit 3).",
+    ],
+    [
+      "VERBOSITY default: text and no code",
+      3,
+      "ERROR:  Fake Group costs 123.00\nCONTEXT:  Fake Group\n",
+      "return-to-documents.sql failed (psql exit 3).",
+    ],
+    [
+      "an exit code psql does not have",
+      123,
+      "ERROR:  P0001\n",
+      "return-to-documents.sql failed (psql exit another code, SQLSTATE P0001).",
+    ],
+  ])(
+    "psql fails, %s: only this line about it is printed",
+    async (_label, code, stderr, line) => {
+      const result = await run({ database: { returnError: { code, stderr } } });
+      expect(result.code).toBe(1);
+      const lines = visible(result.printed);
+      expect(lines.filter((one) => one.includes(".sql"))).toEqual([line]);
+      expect(result.printed.join("\n")).not.toMatch(
+        /Fake Group|123\.00|exit 123/,
+      );
+      expect(result.summaries.join("\n")).not.toMatch(
+        /Fake Group|123\.00|exit 123/,
+      );
+    },
+  );
 
   it("no account counts as moved after the rehearsal → exit 1, no runbook runs", async () => {
     const result = await run({ database: { movedAccounts: 0 } });
