@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AccountView } from "./AccountView";
 import { ConflictDialog } from "./ConflictDialog";
 import { EraseAccountDialog } from "./EraseAccountDialog";
@@ -60,7 +60,7 @@ import {
 import { useHashRoute } from "./useHashRoute";
 import { WeekView } from "./WeekView";
 import { dateKeyOf, mondayOf } from "./week";
-import { MAIN } from "./route";
+import { MAIN, type Route } from "./route";
 import {
   DEFAULT_CURRENCY,
   type DateKey,
@@ -176,14 +176,20 @@ export const App = () => {
   const showAccount =
     route.view === "account" && session.isSignedIn && session.email !== null;
 
-  const isAdding = route.view === "newGroup";
-  const openId = route.view === "group" ? route.id : null;
+  // The route of an editor that was closed because its copy got old
+  // (`dropOldCopies`). `close` is the browser's Back, which changes the route
+  // in a later task, and the editor must be gone at once. Every route is an
+  // object of its own, so opening the same group again is another route.
+  const [droppedRoute, setDroppedRoute] = useState<Route | null>(null);
+  const editorRoute = route === droppedRoute ? MAIN : route;
+  const isAdding = editorRoute.view === "newGroup";
+  const openId = editorRoute.view === "group" ? editorRoute.id : null;
   const dialogOpen = isAdding || openId !== null;
   // An open editor holds a copy of what it edits, so no load may replace the
   // screen under it (final review of 8.6b, finding 1): its Done is sent on
   // the versions it was opened on, and a change made on another device
   // meanwhile comes back as a conflict, never as a silent overwrite.
-  const editing = dialogOpen || route.view === "template";
+  const editing = dialogOpen || editorRoute.view === "template";
   // A layout effect runs before any answer of the network can: a passive
   // one left a few milliseconds in which a load could still reach the
   // screen under the editor that had just opened (scoped review 2,
@@ -197,6 +203,28 @@ export const App = () => {
     openId !== null
       ? (groups.find((group) => group.id === openId) ?? null)
       : null;
+
+  // What is on screen now, for the callbacks that run later than the render
+  // that made them: a file is read in a task of its own, and a load can be
+  // drawn before it ends. They must import into the planner she sees.
+  const latest = useRef({ items, elsewhere });
+  useLayoutEffect(() => {
+    latest.current = { items, elsewhere };
+  }, [items, elsewhere]);
+
+  /**
+   * Closes everything that was made from the values on screen, when the
+   * conflict dialog is about to replace them (DEF-064): an editor, whose Save
+   * would write its old copy on the new versions, and a payment message with
+   * the old prices. In the same render as the new values, so there is no
+   * moment in which an old copy stands uncovered.
+   */
+  const dropOldCopies = () => {
+    setReviewMessage(null);
+    if (!editing) return;
+    setDroppedRoute(route);
+    close();
+  };
 
   /**
    * An edit of the groups on screen, as the items to save (batch 8.6b): a
@@ -226,16 +254,16 @@ export const App = () => {
   const itemsOfDocument = (
     data: BackupData["groupLessonPlannerData"],
     nextSettings: Settings,
-    nextTemplate: string | null,
+    { timeZone, template: nextTemplate }: PlannerItems,
   ): PlannerItems => {
     const document = withCurrencies(data, nextSettings.defaultCurrency);
     const reasons = refusalsOf(document);
     if (reasons.length > 0) {
       throw new Error(`${reasons.join(" ")} Nothing has been changed.`);
     }
-    const converted = fromDocument(document, items.timeZone, newId);
+    const converted = fromDocument(document, timeZone, newId);
     return {
-      timeZone: items.timeZone,
+      timeZone,
       groups: converted.groups,
       lessons: converted.lessons,
       settings: nextSettings,
@@ -351,8 +379,8 @@ export const App = () => {
   };
 
   /** The both-sides preview from RP-07 §3 step 5.2, as one confirm. */
-  const importPreview = (incoming: BackupData): string => {
-    const here = countsLine(currentBackupData());
+  const importPreview = (current: BackupData, incoming: BackupData): string => {
+    const here = countsLine(current);
     const there = countsLine(incoming);
     return [
       "Replace everything in this planner with the backup file?",
@@ -370,13 +398,18 @@ export const App = () => {
     reader.onload = () => {
       try {
         const text = typeof reader.result === "string" ? reader.result : "";
+        const now = latest.current;
+        const current = backupDataOf(now.items);
         const restored = parsePlannerBackup(text, {
-          timeZone: items.timeZone,
+          timeZone: now.items.timeZone,
           newId,
         });
         const incoming = backupDataOf(restored);
         const refused = importRefusal(
-          { groups, settings },
+          {
+            groups: current.groupLessonPlannerData,
+            settings: now.items.settings,
+          },
           {
             groups: incoming.groupLessonPlannerData,
             settings: incoming.groupLessonPlannerSettings,
@@ -385,9 +418,9 @@ export const App = () => {
         if (refused !== null) throw new Error(refused);
         // The dry run: nothing has been written at this point, and saying no
         // leaves the planner exactly as it was.
-        if (!window.confirm(importPreview(incoming))) return;
+        if (!window.confirm(importPreview(current, incoming))) return;
         // The undo is the previous state, in memory.
-        setUndoMemory({ items, elsewhere });
+        setUndoMemory(now);
         replaceItems(restored);
         close();
       } catch (error) {
@@ -410,20 +443,25 @@ export const App = () => {
     reader.onload = () => {
       try {
         const text = typeof reader.result === "string" ? reader.result : "";
+        const now = latest.current;
+        const current = backupDataOf(now.items);
         const parsed = deserializeCsv(text);
         const defaultCurrency = importedDefaultCurrency(
           parsed.defaultCurrency,
-          settings.defaultCurrency,
+          now.items.settings.defaultCurrency,
         );
         const refused = importRefusal(
-          { groups, settings },
+          {
+            groups: current.groupLessonPlannerData,
+            settings: now.items.settings,
+          },
           { groups: parsed.groups, settings: { defaultCurrency } },
         );
         if (refused !== null) throw new Error(refused);
         const imported = itemsOfDocument(
           parsed.groups,
           { defaultCurrency },
-          template,
+          now.items,
         );
         // DEF-004. The file picker used to be the only step between a mis-click
         // and losing every group. The same three steps the backup import uses —
@@ -437,7 +475,7 @@ export const App = () => {
             [
               "Replace everything in this planner with the CSV file?",
               "",
-              `Now:  ${countsLine(currentBackupData())}`,
+              `Now:  ${countsLine(current)}`,
               `File: ${countsLine({
                 groupLessonPlannerData: parsed.groups,
                 groupLessonPlannerSettings: { defaultCurrency },
@@ -452,7 +490,7 @@ export const App = () => {
         ) {
           return;
         }
-        setUndoMemory({ items, elsewhere });
+        setUndoMemory(now);
         replaceItems(imported);
         close();
       } catch (error) {
@@ -682,7 +720,7 @@ export const App = () => {
         />
       )}
 
-      {route.view === "template" && (
+      {editorRoute.view === "template" && (
         <TemplateModal
           template={template ?? DEFAULT_TEMPLATE}
           onSave={(next) => {
@@ -706,20 +744,12 @@ export const App = () => {
             // newer version she has just chosen to keep (review of batch 6.3,
             // I4). Taking the account's version ends the offer.
             setUndoMemory(null);
-            // An editor open under this dialog holds a copy of the values she
-            // just gave up. Its Save would write them on the saved versions,
-            // over the other device's change (DEF-064).
-            if (editing) close();
+            dropOldCopies();
             remote.useSaved();
           }}
           onReload={() => {
             setUndoMemory(null);
-            // An editor opened before the answer holds a copy of the planner
-            // that is gone. Its Done would write that copy over the loaded
-            // planner on the new versions. So it closes (batch 8.6c), and
-            // first: this dialog still covers it, so she cannot reach it in
-            // the moment between the load and the closing.
-            if (editing) close();
+            dropOldCopies();
             return remote.reload();
           }}
         />
