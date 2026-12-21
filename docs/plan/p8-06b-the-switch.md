@@ -82,15 +82,15 @@ Looked at on 2026-12-19, before writing our own code.
 
 The risk levels are the design's proposals; the owner has not rated them.
 
-| Risk                                        | Likelihood | Impact | Risk level | Effect on testing                                                                                                   |
-| ------------------------------------------- | ---------- | ------ | ---------- | ------------------------------------------------------------------------------------------------------------------- |
-| R10 The move changes or loses data          | low        | high   | high       | Every seeded browser spec runs the move; every message compared (C24); the rehearsal on a branch (release day)      |
-| R1 A payment message is wrong               | low        | high   | high       | C19 (differential, every edit), C24 (byte for byte through the screen), 8.6a's C4                                   |
-| R4 A refused or broken save is not shown    | low        | high   | high       | C21 (each answer of a save), the browser save specs, DEF-043 confirmed                                              |
-| R11 An outdated tab writes old data         | medium     | high   | high       | C18 at the base (today's app); the revision rule in C21 and C25 (two tabs)                                          |
-| R13 A tab stays old                         | medium     | medium | medium     | C21 (load after a jump, after more than a minute hidden), C25                                                       |
-| R14 The way back loses a change             | low        | high   | high       | 8.6a's C3 on PGlite; both runbooks on a Neon branch on release day (condition 2)                                    |
-| New: a stored value over a limit blocks her | low        | high   | high       | The move fails and says so (`stored-limit-values.spec.ts`); release-day step 3 counts such values on production (0) |
+| Risk                                        | Likelihood | Impact | Risk level | Effect on testing                                                                                                                                                   |
+| ------------------------------------------- | ---------- | ------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R10 The move changes or loses data          | low        | high   | high       | Every seeded browser spec runs the move; every message compared (C24); the rehearsal on a branch (release day)                                                      |
+| R1 A payment message is wrong               | low        | high   | high       | C19 (differential, every edit), C24 (byte for byte through the screen), 8.6a's C4                                                                                   |
+| R4 A refused or broken save is not shown    | low        | high   | high       | C21 (each answer of a save), the browser save specs, DEF-043 confirmed                                                                                              |
+| R11 An outdated tab writes old data         | medium     | high   | high       | C18 at the base (today's app); the revision rule in C21 and C25 (two tabs)                                                                                          |
+| R13 A tab stays old                         | medium     | medium | medium     | C21 (load after a jump, after more than a minute hidden), C25                                                                                                       |
+| R14 The way back loses a change             | low        | high   | high       | 8.6a's C3 on PGlite; both runbooks on a Neon branch on release day (condition 2); the revert's merge is blocked by `tdd-evidence` until the owner decides (step 11) |
+| New: a stored value over a limit blocks her | low        | high   | high       | The move fails and says so (`stored-limit-values.spec.ts`); release-day step 3 counts such values on production (0)                                                 |
 
 ## Entry criteria
 
@@ -881,12 +881,25 @@ and deletes (and for the snapshot of step 5, when the run says `yes`).
 11. **If anything is wrong: the way back.** `db/runbooks/return-to-documents.sql`
     for each moved account (`select user_id from planners where moved_at is not null`;
     a Neon write, owner's yes), then `git revert` of 8.6b, merged and
-    deployed (not Vercel's Instant Rollback). **Since #101 is set, "merge the
-    revert" needs green CI on the revert pull request, which takes several
-    minutes, and a direct push to `main` is refused.** `return-to-documents.sql`
-    sets `locked` first, so during that wait the new version answers "closed
-    for a few minutes". If CI itself is broken, the owner can switch the rule
-    off in Settings → Branches. The old version works on the old document at
+    deployed (not Vercel's Instant Rollback). **Since #101 is set, a direct push to `main` is refused, and "merge the
+    revert" needs both required checks green on the revert pull request.**
+    **Read from the code on 2026-12-21, not run (no revert pull request was
+    opened):** the revert changes production code (`app/`, `api/`, `server/`,
+    `db/`) and deletes this batch's page, which is not on `main` today. The
+    check script leaves out a page the branch deleted, so no batch page is
+    left, and its rule R2 (production code changed, no batch page changed)
+    gives **fail**; if the revert also touches an older batch page, rule R9
+    (only Red rows already on the base) also fails. `tdd-evidence` is a
+    required check and administrators are bound, so GitHub would refuse the
+    merge. `.claude/context/testing.md` §1.5 names four exceptions, and none
+    is a revert. **TBD: the owner's decision, asked on 2026-12-21:** either
+    only `checks` stays a required check, so that a revert with a green suite
+    can merge, or both stay required and the owner switches the rule off in
+    Settings → Branches before "merge the revert" and on again after. **The
+    order does not change:** `return-to-documents.sql` first (it sets
+    `locked`, so during the wait the new version answers "closed for a few
+    minutes"), then the revert. Even with green checks the wait is several
+    minutes. The old version works on the old document at
     once. **Once the revert is live, read the list again:**
     it must be empty; an account that opened the app in between has moved
     since, so run the return for it too. **Then she reloads every open tab,
