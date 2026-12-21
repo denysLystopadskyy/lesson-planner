@@ -908,6 +908,11 @@ export async function rehearse(deps) {
     }
     branchId = id;
     mask([branchId]);
+    const expiry =
+      typeof created?.branch?.expires_at === "string"
+        ? "It expires in two hours if no step deletes it."
+        : "Neon did not confirm an expiry: if no step deletes it, delete it in the Neon console.";
+    say(`A Neon branch of production was made for this run. ${expiry}`);
   } catch (error) {
     say(stopText(error));
     deps.summary(summary);
@@ -995,6 +1000,7 @@ export async function rehearse(deps) {
       deps.sleep,
       "giving the branch its own password",
     );
+    say("The Neon branch has a password of its own.");
 
     const { uri } = await api.get(
       "reading the branch's connection string",
@@ -1025,13 +1031,6 @@ export async function rehearse(deps) {
     if (first === undefined) {
       throw new Stop("the branch holds no account to move");
     }
-    const expiry =
-      typeof created?.branch?.expires_at === "string"
-        ? "It expires in two hours if no step deletes it."
-        : "Neon did not confirm an expiry: if no step deletes it, delete it in the Neon console.";
-    say(
-      `A Neon branch of production was made for this run, with a password of its own. ${expiry}`,
-    );
 
     /** @type {ProcessResult} */
     let result;
