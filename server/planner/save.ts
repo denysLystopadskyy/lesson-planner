@@ -987,7 +987,15 @@ export const replacePlanner = async (
       if (planner === null) return notOpen(null);
       if (planner.locked) throw new Closed();
       if (!planner.moved) return notOpen(planner.revision);
-      if (request.revision !== planner.revision) {
+      // The revision guards a replacement against every other save. After a
+      // deletion it starts at 0 again, so a tab with the deleted planner can
+      // name one that fits; its number of the last replacement does not. A
+      // tab from before batch 8.6c does not say it.
+      if (
+        request.revision !== planner.revision ||
+        (request.replacedRevision !== undefined &&
+          isReplaced(planner, request.replacedRevision))
+      ) {
         return {
           status: 409,
           answer: { revision: planner.revision, conflicts: [], error: RELOAD },

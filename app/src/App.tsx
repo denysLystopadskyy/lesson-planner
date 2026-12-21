@@ -706,6 +706,10 @@ export const App = () => {
             // newer version she has just chosen to keep (review of batch 6.3,
             // I4). Taking the account's version ends the offer.
             setUndoMemory(null);
+            // An editor open under this dialog holds a copy of the values she
+            // just gave up. Its Save would write them on the saved versions,
+            // over the other device's change (DEF-064).
+            if (editing) close();
             remote.useSaved();
           }}
           onReload={() => {

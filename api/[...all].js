@@ -647,13 +647,23 @@ var parseChange = (raw) => {
 		value
 	};
 };
+var knownReplacement = (body) => {
+	if (!("replacedRevision" in body)) return {
+		told: {},
+		problem: null
+	};
+	const { replacedRevision } = body;
+	return {
+		told: { replacedRevision },
+		problem: isWhole(replacedRevision, 0, INT_MAX) ? null : "replacedRevision must be a whole number, 0 or more"
+	};
+};
 var parseChanges = (body) => {
 	if (!isRecord$1(body)) return { error: "the request is not an object" };
-	const tellsReplaced = "replacedRevision" in body;
-	const fields = fieldProblem(body, ["changes", ...tellsReplaced ? ["replacedRevision"] : []]);
+	const known = knownReplacement(body);
+	const fields = fieldProblem(body, ["changes", ...Object.keys(known.told)]);
 	if (fields !== null) return { error: fields };
-	const { replacedRevision } = body;
-	if (tellsReplaced && !isWhole(replacedRevision, 0, INT_MAX)) return { error: "replacedRevision must be a whole number, 0 or more" };
+	if (known.problem !== null) return { error: known.problem };
 	const list = body["changes"];
 	if (!Array.isArray(list)) return { error: "changes must be a list" };
 	if (list.length > 500) return { error: `a request holds at most ${String(500)} changes` };
@@ -668,10 +678,10 @@ var parseChanges = (body) => {
 		seen.add(key);
 		changes.push(change);
 	}
-	return { request: tellsReplaced ? {
+	return { request: {
 		changes,
-		replacedRevision
-	} : { changes } };
+		...known.told
+	} };
 };
 var movesProblem = (lessons) => {
 	const byId = new Map(lessons.map((lesson) => [lesson.id, lesson]));
@@ -715,8 +725,10 @@ var checkedList = (name, items, problemOf) => {
 };
 var parseReplace = (body) => {
 	if (!isRecord$1(body)) return { error: "the request is not an object" };
-	const fields = fieldProblem(body, REPLACE_FIELDS);
+	const known = knownReplacement(body);
+	const fields = fieldProblem(body, [...REPLACE_FIELDS, ...Object.keys(known.told)]);
 	if (fields !== null) return { error: fields };
+	if (known.problem !== null) return { error: known.problem };
 	const { revision, timeZone, groups, lessons, settings, template } = body;
 	if (!isWhole(revision, 0, INT_MAX)) return { error: "revision must be a whole number, 0 or more" };
 	if (!isTimeZone(timeZone)) return { error: "timeZone must be a time zone name, such as Europe/Warsaw" };
@@ -725,6 +737,7 @@ var parseReplace = (body) => {
 	if (problem !== null) return { error: problem };
 	const request = {
 		revision,
+		...known.told,
 		timeZone,
 		groups,
 		lessons,
@@ -1695,7 +1708,7 @@ var replacePlanner = async (db, userId, request, now) => {
 			if (planner === null) return notOpen(null);
 			if (planner.locked) throw new Closed();
 			if (!planner.moved) return notOpen(planner.revision);
-			if (request.revision !== planner.revision) return {
+			if (request.revision !== planner.revision || request.replacedRevision !== void 0 && isReplaced(planner, request.replacedRevision)) return {
 				status: 409,
 				answer: {
 					revision: planner.revision,

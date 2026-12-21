@@ -112,11 +112,19 @@ export const itemsOf = (view: SavedView): PlannerItems => ({
   template: view.template?.value ?? null,
 });
 
-/** The whole screen as the body of `PUT`, on the tab's `base` revision. */
+/**
+ * The whole screen as the body of `PUT`, on the tab's `base` revision and the
+ * replacement its view is from.
+ */
 export const replaceRequestOf = (
   items: PlannerItems,
   revision: number,
-): ReplaceRequest => ({ revision, ...items });
+  view?: SavedView,
+): ReplaceRequest => ({
+  revision,
+  ...(view === undefined ? {} : { replacedRevision: view.replacedRevision }),
+  ...items,
+});
 
 // --- Which items changed ----------------------------------------------------
 

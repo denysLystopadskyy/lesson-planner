@@ -272,7 +272,7 @@ export const createPlannerSync = ({
   const sendReplacement = async (): Promise<boolean> => {
     const upTo = state.replace.wanted;
     const result = await withToken(getToken, (token) =>
-      replacePlanner(token, replaceRequestOf(state.items, revision.base)),
+      replacePlanner(token, replaceRequestOf(state.items, revision.base, view)),
     );
     if (result.kind === "conflict") {
       conflict = { kind: "replaced" };
