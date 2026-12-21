@@ -1849,6 +1849,17 @@ describe("C17 main(): the wiring of the commands — scenario-based testing", ()
     expect(rehearsalBranches(result.neon.branches)).toEqual([]);
   });
 
+  it("cleanup with the clean-up step's own env, which has no REHEARSAL_DIR: the branch is deleted", async () => {
+    const result = await runMain("cleanup", {
+      env: { REHEARSAL_DIR: undefined },
+      branches: [
+        { id: NEW_BRANCH, name: "rehearsal/run-77-2", default: false },
+      ],
+    });
+    expect(result.code).toBe(0);
+    expect(rehearsalBranches(result.neon.branches)).toEqual([]);
+  });
+
   it("snapshot: taken only when SNAPSHOT is yes", async () => {
     expect(
       (await runMain("snapshot", { env: { SNAPSHOT: "no" } })).neon.calls,
