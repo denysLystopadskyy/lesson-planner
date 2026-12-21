@@ -75,6 +75,8 @@ function valueOf(node) {
  *   jobs: Record<string, Record<string, any>> }} Workflow
  */
 
+/** The file as text, comments included. */
+let source = "";
 /** @type {Workflow} */
 let workflow;
 /** @type {Record<string, any>} */
@@ -97,6 +99,7 @@ beforeAll(async () => {
     new URL("../.github/workflows/rehearse-move.yml", import.meta.url),
     "utf8",
   );
+  source = text;
   const parser = yamlPlugin.parsers["yaml"];
   if (parser === undefined) throw new Error("Prettier has no YAML parser");
   workflow = /** @type {Workflow} */ (
@@ -129,7 +132,11 @@ describe("C16 the workflow file, parsed — static testing (review of the parsed
   });
 
   it("W2 read-only permissions, the environment, no GitHub-run container", () => {
-    expect(workflow.permissions).toEqual({ contents: "read" });
+    // actions: read is for the check of the environment's rules.
+    expect(workflow.permissions).toEqual({
+      contents: "read",
+      actions: "read",
+    });
     expect(job["permissions"]).toBeUndefined();
     expect(job["environment"]).toBe("neon-rehearsal");
     expect(job["container"]).toBeUndefined();
@@ -165,8 +172,12 @@ describe("C16 the workflow file, parsed — static testing (review of the parsed
         command === "cleanup" ||
         command === "snapshot"
       ) {
-        expect(env["NEON_API_KEY"]).toBe("${{ secrets.NEON_API_KEY }}");
-        expect(env["NEON_PROJECT_ID"]).toBe("${{ secrets.NEON_PROJECT_ID }}");
+        expect(env["NEON_API_KEY"]).toBe(
+          "${{ secrets.NEON_REHEARSAL_API_KEY }}",
+        );
+        expect(env["NEON_PROJECT_ID"]).toBe(
+          "${{ secrets.NEON_REHEARSAL_PROJECT_ID }}",
+        );
         expect(secretNames.sort()).toEqual(["NEON_API_KEY", "NEON_PROJECT_ID"]);
       } else {
         expect(secretNames, step.name).toEqual([]);
@@ -176,11 +187,12 @@ describe("C16 the workflow file, parsed — static testing (review of the parsed
     }
   });
 
-  it("W6 the order: helper, inputs, chosen branch, commit, install, rehearse, clean-up, snapshot", () => {
+  it("W6 the order: helper, the environment's rules, inputs, chosen branch, commit, install, rehearse, clean-up, snapshot", () => {
     const helper = steps.findIndex((s) => s.with?.["path"] === "trusted");
     const chosen = steps.findIndex((s) => s.with?.["path"] === "chosen");
     const order = [
       helper,
+      indexOfCommand("check-environment"),
       indexOfCommand("check-inputs"),
       chosen,
       indexOfCommand("check-commit"),
@@ -199,6 +211,7 @@ describe("C16 the workflow file, parsed — static testing (review of the parsed
       "success() && inputs.snapshot == 'yes'",
     );
     for (const command of [
+      "check-environment",
       "check-inputs",
       "check-commit",
       "install",
@@ -245,8 +258,8 @@ describe("C16 the workflow file, parsed — static testing (review of the parsed
     // (NODE_OPTIONS, BASH_ENV), another repository, github.token, a step that
     // uploads the work folder: each would open a way around the containers.
     const secrets = {
-      NEON_API_KEY: "${{ secrets.NEON_API_KEY }}",
-      NEON_PROJECT_ID: "${{ secrets.NEON_PROJECT_ID }}",
+      NEON_API_KEY: "${{ secrets.NEON_REHEARSAL_API_KEY }}",
+      NEON_PROJECT_ID: "${{ secrets.NEON_REHEARSAL_PROJECT_ID }}",
     };
     const chosen = "${{ github.workspace }}/chosen";
     const checkout =
@@ -266,6 +279,11 @@ describe("C16 the workflow file, parsed — static testing (review of the parsed
         name: "Set up Node",
         uses: "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
         with: { "node-version": "24", "package-manager-cache": false },
+      },
+      {
+        name: "The environment asks a reviewer",
+        env: { GITHUB_TOKEN: "${{ github.token }}" },
+        run: `${helper} check-environment`,
       },
       {
         name: "The branch and the commit are well formed",
@@ -315,6 +333,21 @@ describe("C16 the workflow file, parsed — static testing (review of the parsed
         run: `${helper} snapshot`,
       },
     ]);
+  });
+
+  it("W14 the file names no secret but this workflow's own two, and no variable", () => {
+    // The repository has a secret NEON_API_KEY and a variable NEON_PROJECT_ID
+    // (made by Neon's GitHub integration). GitHub falls back to a repository
+    // secret when the environment has none of that name, without an approval.
+    const named = [...source.matchAll(/secrets\s*[.[]\s*['"]?(\w+)/g)].map(
+      (match) => match[1],
+    );
+    expect([...new Set(named)].sort()).toEqual([
+      "NEON_REHEARSAL_API_KEY",
+      "NEON_REHEARSAL_PROJECT_ID",
+    ]);
+    expect(source).not.toMatch(/secrets\.NEON_(API_KEY|PROJECT_ID)/);
+    expect(source).not.toMatch(/\bvars\s*[.[]/);
   });
 
   it("W12 a GitHub-hosted runner, and one run at a time that is never cancelled by the next", () => {

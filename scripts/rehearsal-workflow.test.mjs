@@ -1976,6 +1976,16 @@ describe("C17 main(): the wiring of the commands — scenario-based testing", ()
     expect(result.neon.calls).toEqual([]);
   });
 
+  it.each(["rehearse", "cleanup", "snapshot"])(
+    "%s without a key names the two secrets to set",
+    async (command) => {
+      const result = await runMain(command, { env: { NEON_API_KEY: "" } });
+      expect(result.printed).toEqual([
+        "Set NEON_REHEARSAL_API_KEY and NEON_REHEARSAL_PROJECT_ID, both secrets of the environment neon-rehearsal and of nothing else.",
+      ]);
+    },
+  );
+
   it("makeWorkDir: a new folder that any user may write, and never one that exists", () => {
     const parent = mkdtempSync(join(tmpdir(), "rehearsal-test-"));
     try {
@@ -1987,4 +1997,127 @@ describe("C17 main(): the wiring of the commands — scenario-based testing", ()
       rmSync(parent, { recursive: true });
     }
   });
+});
+
+describe("C18 the run stops when its environment asks no reviewer — equivalence partitioning", () => {
+  const RULES =
+    "https://api.github.com/repos/some-owner/some-repo/environments/neon-rehearsal";
+  const REVIEWER = {
+    type: "required_reviewers",
+    reviewers: [{ type: "User", reviewer: { login: "fake-owner" } }],
+  };
+
+  /**
+   * `check-environment` with one answer of GitHub's API.
+   *
+   * @param {() => Response} github
+   * @param {Record<string, string | undefined>} [env]
+   */
+  const check = async (github, env = {}) => {
+    /** @type {{ url: string, method: string, authorization: string | null }[]} */
+    const calls = [];
+    /** @type {string[]} */
+    const printed = [];
+    const never = () => {
+      throw new Error("not part of this command");
+    };
+    const code = await main({
+      command: "check-environment",
+      env: {
+        GITHUB_REPOSITORY: "some-owner/some-repo",
+        GITHUB_TOKEN: "ghs_FAKE",
+        ...env,
+      },
+      fetch: async (input, init) => {
+        calls.push({
+          url: String(input),
+          method: init?.method ?? "GET",
+          authorization: new Headers(init?.headers).get("authorization"),
+        });
+        return github();
+      },
+      run: never,
+      now: () => NOW,
+      sleep: async () => {},
+      print: (line) => printed.push(line),
+      writeSummary: never,
+      makeWorkDir: never,
+      onSignal: never,
+      exit: never,
+    });
+    return { code, calls, printed };
+  };
+
+  /** @param {unknown} body */
+  const json = (body) => () => new Response(JSON.stringify(body));
+
+  it("a required reviewer: exit 0, after one read of this environment's rules", async () => {
+    const result = await check(
+      json({ protection_rules: [{ type: "branch_policy" }, REVIEWER] }),
+    );
+    expect(result.printed).toEqual([
+      "The environment neon-rehearsal asks a reviewer to approve each run.",
+    ]);
+    expect(result.code).toBe(0);
+    expect(result.calls).toEqual([
+      { url: RULES, method: "GET", authorization: "Bearer ghs_FAKE" },
+    ]);
+  });
+
+  it.each([
+    [
+      "no rule at all: GitHub just made the environment",
+      { protection_rules: [] },
+    ],
+    [
+      "other rules only",
+      {
+        protection_rules: [
+          { type: "branch_policy" },
+          { type: "wait_timer", wait_timer: 30 },
+        ],
+      },
+    ],
+    [
+      "a reviewer rule with nobody in it",
+      { protection_rules: [{ type: "required_reviewers", reviewers: [] }] },
+    ],
+    ["an answer without rules", {}],
+    ["an empty answer", null],
+  ])("%s: exit 1", async (_label, body) => {
+    const result = await check(json(body));
+    expect(result.printed).toEqual([
+      "Refused: the environment neon-rehearsal asks no reviewer, so nobody approved this run. Set its rules first (the owner's setup, docs/plan/p8-06d-rehearsal-workflow.md).",
+    ]);
+    expect(result.code).toBe(1);
+  });
+
+  it.each([
+    ["a 403", () => new Response('{"message":"Fake Group"}', { status: 403 })],
+    ["a 404", () => new Response('{"message":"Fake Group"}', { status: 404 })],
+    ["no JSON", () => new Response("Fake Group")],
+    [
+      "no answer",
+      () => {
+        throw new Error("Fake Group");
+      },
+    ],
+  ])("the rules cannot be read, %s: exit 1", async (_label, github) => {
+    const result = await check(github);
+    expect(result.printed).toEqual([
+      "Refused: the rules of the environment neon-rehearsal could not be read.",
+    ]);
+    expect(result.code).toBe(1);
+  });
+
+  it.each([undefined, "", "some-owner", "some-owner/some-repo/../x"])(
+    "GITHUB_REPOSITORY %j: exit 1, no request",
+    async (repository) => {
+      const result = await check(json({ protection_rules: [REVIEWER] }), {
+        GITHUB_REPOSITORY: repository,
+      });
+      expect(result.code).toBe(1);
+      expect(result.calls).toEqual([]);
+    },
+  );
 });
