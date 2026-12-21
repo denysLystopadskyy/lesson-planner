@@ -1,0 +1,171 @@
+# Release-day steps 4 and 5 of batch 8.6b as one run (batch 8.6d,
+# docs/plan/p8-06d-rehearsal-workflow.md):
+#
+#   1. a Neon branch of production, named rehearsal/run-<id>-<attempt>, whose
+#      role gets a password of its own (a child branch on the Free plan keeps
+#      production's password);
+#   2. scripts/rehearse-move.mts --on-a-branch of the chosen branch on it, with
+#      the endpoint ids of production and of the branch read from the Neon API;
+#   3. db/runbooks/return-to-documents.sql, then reopen-after-return.sql, on
+#      one moved account, with moved_at and locked read back after each;
+#   4. the branch deleted, also when a step failed or the run was cancelled;
+#   5. if asked, one manual snapshot of production (the Free plan allows one).
+#
+# The owner starts it by hand (Actions -> Rehearse the move -> Run workflow,
+# from main) with the branch, its commit and the snapshot choice, and the
+# environment `neon-rehearsal` asks the owner to approve the run before any
+# step gets the key. That approval is the owner's "yes" for the Neon writes of
+# this run. The decision is recorded in .claude/context/deployment.md and
+# .claude/context/security-auth.md.
+#
+# THE CHOSEN BRANCH'S CODE NEVER RUNS ON THIS RUNNER. Every run step calls
+# scripts/rehearsal-workflow.mjs of this workflow's own commit, and that
+# helper runs the branch's code (npm ci, the rehearsal, psql on its runbooks)
+# only in `docker run` containers it starts itself: uid and gid 65534 (never
+# the runner's own), no capabilities, no Docker socket, limits on memory and
+# processes, values by name. Never use the job's `container:`, `services:` or
+# a `docker://` step for that code: GitHub mounts the Docker socket and the
+# runner's command files into those.
+#
+# THE KEY. This workflow reads two secrets and no others:
+# NEON_REHEARSAL_API_KEY (made just before a run, revoked after it) and
+# NEON_REHEARSAL_PROJECT_ID. Both exist only as secrets of the environment
+# neon-rehearsal. Never make a repository or organization secret with either
+# name: GitHub falls back to it when the environment has none, and then no
+# approval stands before the key. The names are this workflow's own because
+# the repository already has a NEON_API_KEY, made by Neon's integration.
+#
+# THE LOG IS PUBLIC. The helper masks each value before anything could print
+# it and prints only fixed texts: "N of N accounts equal" (counted by the
+# helper), the names of failed checks, the states of the runbook check and
+# known codes. Never add `set -x`, never echo a value of
+# the run, and never pass one between steps by `env:` or `with:`: a step's log
+# header prints both. The clean-up step finds the branch by its name.
+name: Rehearse the move
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: The branch whose rehearsal script and runbooks run (a branch name such as main)
+        type: string
+        required: true
+        default: main
+      sha:
+        description: The commit that branch must be at (all 40 hex digits)
+        type: string
+        required: true
+      snapshot:
+        description: After a passing rehearsal, take one snapshot of production
+        type: choice
+        required: true
+        default: "no"
+        options:
+          - "no"
+          - "yes"
+
+permissions:
+  contents: read
+  # Only to read the rules of the environment, in check-environment.
+  actions: read
+
+concurrency:
+  group: rehearse-move
+  cancel-in-progress: false
+
+jobs:
+  rehearse:
+    name: rehearse
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Required reviewer: the owner, with "Allow administrators to bypass" off.
+    # Deployment branches: main only. GitHub starts a hand-started workflow on
+    # any branch once the file exists on main, and then uses that branch's
+    # file, so this rule is what keeps an edited copy away from the key.
+    environment: neon-rehearsal
+
+    steps:
+      # The helper that holds the key: this workflow's own commit, first,
+      # before anything of the chosen branch is on the runner.
+      - name: Check out the helper of this workflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: trusted
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      # GitHub makes a missing environment with no rules, and then the job
+      # waits for nobody. This stops such a run before anything else.
+      - name: The environment asks a reviewer
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node trusted/scripts/rehearsal-workflow.mjs check-environment
+
+      # Only a branch of this repository by name (never refs/pull/…, which
+      # could be a fork's code), and its commit as 40 hex digits.
+      - name: The branch and the commit are well formed
+        env:
+          REF: ${{ inputs.ref }}
+          SHA: ${{ inputs.sha }}
+        run: node trusted/scripts/rehearsal-workflow.mjs check-inputs
+
+      - name: Check out the chosen branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/${{ inputs.ref }}
+          path: chosen
+          persist-credentials: false
+
+      # A re-run reads the branch again: it stops if the branch moved.
+      - name: The branch is at the commit named
+        env:
+          SHA: ${{ inputs.sha }}
+          REHEARSAL_DIR: ${{ github.workspace }}/chosen
+        run: node trusted/scripts/rehearsal-workflow.mjs check-commit
+
+      # In containers, with no key and no value of the run in reach: a
+      # read-only copy of the checkout into $RUNNER_TEMP, then npm ci there.
+      # No container ever writes chosen/: actions/checkout runs git in it at
+      # the end of the job, on this runner.
+      - name: Install the chosen branch's packages, in a container
+        env:
+          REHEARSAL_DIR: ${{ github.workspace }}/chosen
+        run: node trusted/scripts/rehearsal-workflow.mjs install
+
+      - name: Rehearse the move on a new Neon branch
+        timeout-minutes: 20
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_REHEARSAL_API_KEY }}
+          NEON_PROJECT_ID: ${{ secrets.NEON_REHEARSAL_PROJECT_ID }}
+          REF: ${{ inputs.ref }}
+          SHA: ${{ inputs.sha }}
+          REHEARSAL_DIR: ${{ github.workspace }}/chosen
+        # exec: GitHub signals a run step's bash on a cancel or a time-out;
+        # with exec, node is that process and deletes the branch.
+        run: exec node trusted/scripts/rehearsal-workflow.mjs rehearse
+
+      # The helper deletes the branch in a `finally` block and on SIGINT or
+      # SIGTERM. This step does it again, by the branch's name, for a step that
+      # was killed; a branch already gone is fine. The branch also asks Neon to
+      # expire it after two hours, a feature Neon calls Early Access: the log
+      # says whether Neon confirmed it.
+      - name: Delete the Neon branch of this run
+        if: always()
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_REHEARSAL_API_KEY }}
+          NEON_PROJECT_ID: ${{ secrets.NEON_REHEARSAL_PROJECT_ID }}
+        run: node trusted/scripts/rehearsal-workflow.mjs cleanup
+
+      - name: One snapshot of production, if asked
+        if: success() && inputs.snapshot == 'yes'
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_REHEARSAL_API_KEY }}
+          NEON_PROJECT_ID: ${{ secrets.NEON_REHEARSAL_PROJECT_ID }}
+          SNAPSHOT: ${{ inputs.snapshot }}
+        run: node trusted/scripts/rehearsal-workflow.mjs snapshot
