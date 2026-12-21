@@ -598,10 +598,10 @@ H8 to H13, H15, H18): all caught. H1, H2, H6, H7 and H14 have a new form here.
 
 ## Results
 
-- **The review round, local checks** (code at `fe5e31a`): `format:check`,
+- **The review round, local checks** (code at `90c5f6d`): `format:check`,
   `lint`, the three typechecks and `check:pii` exit 0; `test:unit` 1776
   passed, 12 skipped (59 files); `test:e2e` 308 passed, 5 skipped. TDD
-  evidence (`BASE_SHA=a8c3d69`): EVIDENCE_R2.
+  evidence (`BASE_SHA=a8c3d69`): exit 0 at `39a730e`, all 18 Red rows.
 - **DEF-059, local checks** (code at `5253e01`): `format:check`, `lint`, the
   three typechecks and `check:pii` exit 0; `test:unit` 1763 passed, 12 skipped (58 files);
   `test:e2e` 307 passed, 4 skipped.
