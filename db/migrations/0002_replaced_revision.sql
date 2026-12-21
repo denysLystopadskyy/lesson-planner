@@ -1,0 +1,2 @@
+ALTER TABLE "planners" ADD COLUMN "replaced_revision" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "planners" ADD CONSTRAINT "planners_replaced_revision_check" CHECK ("planners"."replaced_revision" between 0 and "planners"."revision");

@@ -125,6 +125,11 @@ const isPriceMinor = (column: unknown) =>
  * app sets the start of confirming (batch 8.9). `locked` is set by the runbook
  * that goes back to the documents (batch 8.6), so that `open` does not move
  * the document again in between.
+ *
+ * `replaced_revision` (batch 8.6c, DEF-059) is the revision of the last
+ * replacement of the whole planner; 0 means never. A replacement can give
+ * every item a new id, so a device that holds the planner from before one
+ * must load again: it sends the value it knows, and the server compares.
  */
 export const planners = pgTable(
   "planners",
@@ -133,6 +138,7 @@ export const planners = pgTable(
     timeZone: text("time_zone").notNull(),
     confirmFrom: date("confirm_from", { mode: "string" }),
     revision: integer("revision").notNull().default(0),
+    replacedRevision: integer("replaced_revision").notNull().default(0),
     movedAt: moment("moved_at"),
     locked: boolean("locked").notNull().default(false),
     updatedAt: moment("updated_at").notNull(),
@@ -140,6 +146,10 @@ export const planners = pgTable(
   (table) => [
     check("planners_time_zone_check", sql`${table.timeZone} <> ''`),
     check("planners_revision_check", sql`${table.revision} >= 0`),
+    check(
+      "planners_replaced_revision_check",
+      sql`${table.replacedRevision} between 0 and ${table.revision}`,
+    ),
   ],
 );
 
