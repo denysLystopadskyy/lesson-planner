@@ -85,13 +85,13 @@ approval dialog may not show which file runs (not verified; see the 8.6d page).
 ## Test conditions
 
 C18 of batch 8.6d ("the run stops when its environment asks no reviewer", 14
-tests) is replaced by the C18 below, 60 tests. The other conditions of 8.6d are
+tests) is replaced by the C18 below, 63 tests. The other conditions of 8.6d are
 unchanged. The rule names R1 to R43 are in the test titles.
 
-| ID  | Test condition                                                                                           | Test level | Test type             | Technique                                                                                    | Coverage items                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | File                                      |
-| --- | -------------------------------------------------------------------------------------------------------- | ---------- | --------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| C18 | The run stops unless the environment asks a reviewer, lets no administrator bypass and takes only `main` | Component  | Functional, black-box | Decision table testing (conditions: reviewer, bypass, kind of branch rule, list of policies) | 60 items: R1 all good (2 reads, exit 0); R2 to R5 reviewer rule absent (4 forms); R6 to R9 bypass true, missing, text, null; R10 to R16 branch rule `null`, protected only, both flags false, custom as text, field missing, not an object, absent (the list is not read); R17 to R26 and R42, R43 list is not exactly `main` as a branch (17 forms); R27 to R37 list unreadable (11 forms); R38 to R41 several gaps named at once (4); a property test of 48 combinations, one passes; the environment unreadable (6); nothing of GitHub's answer is printed; 4 wrong repository names | `scripts/rehearsal-workflow.test.mjs`     |
-| C16 | The workflow file, parsed (W1 to W14)                                                                    | Component  | Static testing        | Review of the parsed values and the text                                                     | 14 properties, **unchanged**: the workflow file is not edited in this batch                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | `scripts/rehearse-move-workflow.test.mjs` |
+| ID  | Test condition                                                                                           | Test level | Test type             | Technique                                                                                    | Coverage items                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | File                                      |
+| --- | -------------------------------------------------------------------------------------------------------- | ---------- | --------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| C18 | The run stops unless the environment asks a reviewer, lets no administrator bypass and takes only `main` | Component  | Functional, black-box | Decision table testing (conditions: reviewer, bypass, kind of branch rule, list of policies) | 63 items: R1 all good (2 reads, exit 0); R2 to R5 reviewer rule absent (4 forms); R6 to R9 bypass true, missing, text, null; R10 to R16 branch rule `null`, protected only, both flags false, custom as text, field missing, not an object, absent (the list is not read); R44 to R46 a reviewer entry that is not an object (R46: a real one beside it counts); R17 to R26 and R42, R43 list is not exactly `main` as a branch (17 forms); R27 to R37 list unreadable (11 forms); R38 to R41 several gaps named at once (4); a property test of 48 combinations, one passes; the environment unreadable (6); nothing of GitHub's answer is printed; 4 wrong repository names | `scripts/rehearsal-workflow.test.mjs`     |
+| C16 | The workflow file, parsed (W1 to W14)                                                                    | Component  | Static testing        | Review of the parsed values and the text                                                     | 14 properties, **unchanged**: the workflow file is not edited in this batch                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `scripts/rehearse-move-workflow.test.mjs` |
 
 ## Tasks
 
@@ -100,6 +100,7 @@ unchanged. The rule names R1 to R43 are in the test titles.
 - [x] Green: `checkEnvironment` and the `check-environment` command.
 - [x] Fault seeding K1 to K19; one test added for the survivor (K17).
 - [x] Records: this page, the issue, DEF-063, the plan hub, `security-auth.md`, `deployment.md`, the 8.6d page.
+- [x] Fix round 1 of the review: R44 to R46 (Red, Green), and the records of #101 made to agree.
 
 ## TDD log
 
@@ -107,6 +108,8 @@ unchanged. The rule names R1 to R43 are in the test titles.
 | ----- | --------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | Red   | `0036c62` | `npx vitest run scripts/rehearsal-workflow.test.mjs`                                         | fails with: `expected [ Array(1) ] to deeply equal [ Array(1) ]` |
 | Green | `897677f` | `npx vitest run scripts/rehearsal-workflow.test.mjs scripts/rehearse-move-workflow.test.mjs` | passes: 229 tests                                                |
+| Red   | `a3176ef` | `npx vitest run scripts/rehearsal-workflow.test.mjs`                                         | fails with: `expected [ Array(1) ] to deeply equal [ Array(1) ]` |
+| Green | `6f8d9a0` | `npx vitest run scripts/rehearsal-workflow.test.mjs scripts/rehearse-move-workflow.test.mjs` | passes: 234 tests                                                |
 
 Red `0036c62` has 49 failing tests of 215. For R1 the check printed "The
 environment neon-rehearsal asks a reviewer to approve each run." where the test
@@ -117,6 +120,17 @@ conditions and the cases that already refused (such as 403 and 404 answers).
 because fault K17 (no object check on the one list entry) survived the Red
 tests. They pass on the Green code and fail with the fault. Both test files
 then hold 231 tests.
+
+**Fix round 1 (review of `dfa9e20`), finding 5.** `asksReviewer` counted any
+entry of a reviewer rule's list, so `reviewers: [null]` passed the reviewer
+check. GitHub does not send that shape, but the check must not trust it. Red
+`a3176ef` adds R44 (the only entry is null) and R45 (the only entry is text):
+2 of 220 fail, with the message above. R46 (a null entry beside a real
+reviewer still passes) passes at Red; it keeps the Green code from asking that
+every entry is an object. Green `6f8d9a0` counts a rule when at least one entry
+is an object. Fault seeding of the round: `every(isRecord)` instead of
+`some(isRecord)`, and the old `length > 0`, each make 2 tests fail. Both test
+files hold 234 tests.
 
 **Tests changed in Red.** The old C18 tests assumed one read and no `can_admins_bypass`
 field, so a good environment now needs the new fields. A body of `null` or of
@@ -143,8 +157,8 @@ change.
 
 - [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit` exit 0 locally (see "Results"); CI runs `test:e2e` too.
-- [x] Coverage: identified coverage items of C18 (60) ÷ items covered by a
-      passing test (60) = 60 / 60.
+- [x] Coverage: identified coverage items of C18 (63) ÷ items covered by a
+      passing test (63) = 63 / 63.
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row: DEF-063.
 - [x] Counts: see "Results".
@@ -194,17 +208,17 @@ K14 (a change of a comment) was a no-op and is not counted.
 
 - Red `0036c62`: 49 failed, 166 passed, in `scripts/rehearsal-workflow.test.mjs`.
 - Green `897677f`: 229 passed in the two test files of the helper and the workflow file.
-- With `5339b60`: 231 passed in those two files. Run locally on 2026-12-21:
+- With `5339b60`: 231 passed in those two files; with `6f8d9a0` (fix round 1): 234. Run locally on 2026-12-21:
   `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
-  `check:pii` and `test:unit` exit 0; `test:unit` is 1896 passed, 12 skipped
-  (1908). `test:e2e` was not run here: nothing it covers changed, and CI runs it.
+  `check:pii` and `test:unit` exit 0; `test:unit` is 1899 passed, 12 skipped
+  (1911), after fix round 1. `test:e2e` was not run here: nothing it covers changed, and CI runs it.
 - **Never run on GitHub:** the list of policies read, and the check as a whole
   against GitHub's real answer, with the job's token. The tests use a fake of
   GitHub's API with the shapes read from the live API on 2026-12-21.
 
 ### The owner's steps, as test cases
 
-Both steps are the owner's. A session never starts, approves or re-runs the
+These steps are the owner's. A session never starts, approves or re-runs the
 workflow (`security-auth.md`).
 
 | Step | Test case                                                                                                                                                               | Technique                                           | Expected result                                                                                                                                                                       |
@@ -224,9 +238,13 @@ the owner; this batch did not widen them.
   and the trial run showed that the first endpoint works with the job's token,
   but the second has never run on GitHub. If it cannot, the run stops at the
   first check and no key is used.
-- That `can_admins_bypass` is a documented field. The live API returns it
-  today, and the page "Get an environment" does not list it. If GitHub removes
-  or renames it, the check refuses ("does not say") and the owner would see it.
+- That `can_admins_bypass` is a documented field, and that the job's token
+  gets it. The live API returns it for the owner's login today. GitHub's page
+  "Get an environment" does not list it, and a reader found it nowhere in
+  GitHub's OpenAPI description. If GitHub removes or renames it, or the job's
+  token does not get it, a correct setup is **always** refused ("the answer
+  does not say whether administrators can bypass"). That fails closed, and
+  the owner's next trial run would show it.
 - What GitHub answers for a list that has more than 30 policies (`per_page`
   default 30): the check does not page, and a total other than 1 is a refusal
   whatever the page holds.
@@ -234,6 +252,13 @@ the owner; this batch did not widen them.
   the tests use. It does for `github-pages` on the owner's login, read once.
 - That the owner's setup (OT1) is done: it was not done when this batch was
   written.
+
+## Limits
+
+- **The workflow step is still named "The environment asks a reviewer"**,
+  although the check now also asks for no bypass and for `main` only. This batch
+  does not change the workflow file, and the static test C16 pins the step
+  names, so a new name is a change for a later batch.
 
 ## Merge order and dependencies
 

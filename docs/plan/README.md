@@ -75,7 +75,7 @@ record that holds the detail.
 
 - **Security and data:** [#102](https://github.com/denysLystopadskyy/lesson-planner/issues/102) (DEF-035, a preview copies her data),
   [#106](https://github.com/denysLystopadskyy/lesson-planner/issues/106) (the preview guard does not stop the Neon copy),
-  [#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101) (CI is a required check on `main` since 2026-12-21; the issue stays open until its records are merged), [#103](https://github.com/denysLystopadskyy/lesson-planner/issues/103) (backups reach
+  [#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101) (CI is a required check on `main` since 2026-12-21; the issue stays open until its records are merged and the owner has decided which jobs stay required), [#103](https://github.com/denysLystopadskyy/lesson-planner/issues/103) (backups reach
   back 6 hours; the retention period and Neon's 90-day rule). #103 (batch 7.7) is a post step after batch 8.10
   (owner, 2026-12-19: "Postpone backups as post steps in our plan"); it is no longer a condition of batch 8.6.
 - **Leftovers:** [#105](https://github.com/denysLystopadskyy/lesson-planner/issues/105) (the 5.4 checklist rows, the 6.6 carry-overs, the

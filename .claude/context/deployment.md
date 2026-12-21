@@ -39,7 +39,11 @@ Decided by the batch, for the owner's review in its pull request. Page:
   ([page](../../docs/plan/p8-06e-environment-branch-rule.md)) the first step of
   the run, `check-environment`, reads the environment and refuses the run
   unless it has a required reviewer, no administrator bypass and exactly one
-  deployment branch policy, the branch `main`. It needs only `actions: read`.
+  deployment branch policy, the branch `main`. The workflow gives it only `actions: read`: GitHub's page of permissions for
+  fine-grained tokens lists both reads under "Actions" at read, but that the
+  job's token with `actions: read` gets them is an inference. The trial run
+  showed it for the first read only; the list of policies has never run with
+  the job's token.
   The first trial run (2026-12-21) passed with no branch rule, because the
   check did not look for it (DEF-063).
 - **The branch of a run is deleted with the run, by the helper or by the
@@ -109,12 +113,15 @@ Owner decisions, in chat, 2026-12-10.
   2026-12-09). It could only run on the old site, which is off. Her old copy
   stays in her own browser under the `github.io` origin.
 - **Rollback is now Vercel's only:** Instant Rollback to the previous
-  deployment, plus `git revert`.
+  deployment, plus `git revert`. (A revert pull request cannot merge under the
+  required checks today; see "A revert pull request cannot merge" below, TBD.)
 - **After the switch (batch 8.6b), rollback has a first step in the
   database** (batch [8.6a](../../docs/plan/p8-06a-server-ready-for-the-move.md),
   2026-12-19). `db/runbooks/return-to-documents.sql` takes each
   moved account back to its `data` document and locks it; then `git revert`
-  of the switch, merged and deployed. **Not Instant Rollback**: it reaches
+  of the switch, merged and deployed (**that revert cannot merge under the
+  required checks today**; see "A revert pull request cannot merge" below,
+  TBD). **Not Instant Rollback**: it reaches
   only the deployment directly before, and every merge to `main` makes a new
   one. The way back exists only until batch 8.7 merges. The order of the
   release day is on the 8.6a page.
@@ -306,7 +313,9 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
   choice. **Chosen on 2026-12-21:** the first way, a required status check; see
   "CI is a required check on `main`" below.
 - **Rollback on Vercel:** Instant Rollback to the immediately previous
-  deployment (the Hobby limit), plus `git revert` of the offending PR. The
+  deployment (the Hobby limit), plus `git revert` of the offending PR (which
+  cannot merge under the required checks today; see "A revert pull request
+  cannot merge", TBD). The
   Pages-era rollback (`PAGES_ACTIONS=false`) ended on 2026-12-10 (4.4).
 - **Build settings** (also in the 4.1 runbook): root = repository root; build
   `npm run build:app`; output `app/dist`; install `npm ci`; Node 24.
@@ -455,12 +464,15 @@ above), and there is **no transition window**: the teacher moved on 2026-12-09
 and the owner chose to retire GitHub Pages at once (in chat, 2026-12-09).
 
 Each open item names its owner and the date it was raised (batch 6.6 rule,
-2026-12-08). **Nothing is open here now.** The last one, raised on 2026-09-09
-and tracked as GitHub issue #101, closed on 2026-12-21:
+2026-12-08). The last one, raised on 2026-09-09 and tracked as GitHub issue
+#101, was decided on 2026-12-21, **but the issue stays open**: until its
+records are merged, and until the owner decides which jobs stay required (the
+TBD about reverts under "CI is a required check on `main`", asked on
+2026-12-21):
 
 - ~~The CI-gate choice: required status check, or CLI deploy from Actions —
   batch 4.3. Needed by: 4.3; still open after 4.3 closed on 2026-12-09. Once
   4.4 deletes `deploy.yml`, nothing stops a red suite from deploying to
-  her.~~ **Closed on 2026-12-21 (owner, in chat, "bind everyone"):** the
+  her.~~ **Decided on 2026-12-21 (owner, in chat, "bind everyone"):** the
   required status check, with administrators bound; see "CI is a required
-  check on `main`" above.
+  check on `main`" above. **Open: which jobs stay required** (the TBD there).

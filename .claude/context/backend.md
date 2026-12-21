@@ -121,7 +121,9 @@ changes an answer.
   so that running the return file whole can never clear the lock.
   `api/return-runbook.test.ts` runs both files on PGlite. After the return
   comes `git revert` of the switch, not Vercel's Instant Rollback
-  ([deployment.md](deployment.md)).
+  ([deployment.md](deployment.md)). **That revert cannot merge under the
+  required checks today:** see "A revert pull request cannot merge" there,
+  which is an open decision of the owner.
 - **The rehearsal: `scripts/rehearse-move.mts`.** Run by the owner on a Neon
   branch of production. The connection string is read with `read -s` into
   `REHEARSAL_DATABASE_URL` (never printed, not in the shell history);
