@@ -372,6 +372,18 @@ const reloadOnItsWay = async (page: Page) => {
 
 type Watched = Window & { uncovered?: boolean };
 
+/** The requests to the planner routes from now on, as "METHOD /path". */
+const plannerRequests = (page: Page): string[] => {
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith("/api/planner")) {
+      sent.push(`${request.method()} ${pathname}`);
+    }
+  });
+  return sent;
+};
+
 nonEmpty.describe(
   "C29 an old copy and a Reload after a refused import — state transition testing",
   () => {
@@ -518,6 +530,86 @@ nonEmpty.describe(
         await dialog.getByRole("button", { name: "Reload" }).click();
         await expect(dialog).toHaveCount(0);
         await expect(page.locator("#templateModal")).toHaveCount(0);
+      },
+    );
+
+    // What she can do while the dialog is up: an editor opened from its
+    // address sits over the dialog and works. Its Save must reach nothing:
+    // not the server on the old versions, and not the new ones after the
+    // load. (Found by the scoped re-read of 043e259; it holds from the
+    // refusal on.)
+    nonEmpty(
+      "A Save pressed in an editor opened before her click on Reload sends nothing, and the load shows the other device's template",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const file = testInfo.outputPath("her-backup.json");
+        await refusedImport({ actor, page, request, token, file }, () =>
+          Promise.resolve(),
+        );
+        const sent = plannerRequests(page);
+
+        // Given an editor opened from its address, over the dialog,
+        await page.evaluate(() => {
+          window.location.hash = "#/template";
+        });
+        await page.locator("#templateTextarea").fill("Typed under the dialog");
+
+        // when she presses Save and then Reload,
+        await page.locator("#saveTemplateBtn").click();
+        await expect(page.locator("#templateModal")).toHaveCount(0);
+        // (an edit is sent after a wait of one second, so wait longer)
+        await page.waitForTimeout(1500);
+        await page.getByRole("button", { name: "Reload" }).click();
+        await expect(page.locator("#conflictModal")).toHaveCount(0);
+        await expect(indicator(page)).toHaveText(SAVED);
+
+        // then only the load went out, and nothing was written.
+        expect(sent).toEqual(["POST /api/planner/open"]);
+        expect((await readServer(request, token)).template?.body).toBe(
+          "From elsewhere",
+        );
+        await openTemplateEditor(page);
+        await expect(page.locator("#templateTextarea")).toHaveValue(
+          "From elsewhere",
+        );
+      },
+    );
+
+    nonEmpty(
+      "A Save pressed in an editor opened while the load is out sends nothing, and the load shows the other device's template",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const file = testInfo.outputPath("her-backup.json");
+        await refusedImport({ actor, page, request, token, file }, () =>
+          Promise.resolve(),
+        );
+        const sent = plannerRequests(page);
+
+        // Given her Reload is on its way and an editor is opened over the
+        // dialog,
+        const { answer } = await reloadOnItsWay(page);
+        await page.evaluate(() => {
+          window.location.hash = "#/template";
+        });
+        await page.locator("#templateTextarea").fill("Typed under the dialog");
+
+        // when she presses Save, and then the load answers,
+        await page.locator("#saveTemplateBtn").click();
+        await expect(page.locator("#templateModal")).toHaveCount(0);
+        await page.waitForTimeout(1500);
+        answer();
+        await expect(page.locator("#conflictModal")).toHaveCount(0);
+        await expect(indicator(page)).toHaveText(SAVED);
+
+        // then only the load went out, and nothing was written.
+        expect(sent).toEqual(["POST /api/planner/open"]);
+        expect((await readServer(request, token)).template?.body).toBe(
+          "From elsewhere",
+        );
+        await openTemplateEditor(page);
+        await expect(page.locator("#templateTextarea")).toHaveValue(
+          "From elsewhere",
+        );
       },
     );
   },
