@@ -52,8 +52,9 @@ const NOW = sql.raw("date_trunc('milliseconds', now())");
  * to 2^30. After "Delete my account and data" the same user can start again,
  * and a tab may still hold the deleted planner. It says that planner's
  * number, and the new one must be another. The database cannot remember the
- * old number, because the deletion leaves nothing behind. From 2^30 a planner
- * can be replaced 2^30 times more before the column is full.
+ * old number, because the deletion leaves nothing behind. The first move adds
+ * one, and the column ends at 2^31 - 1, so the highest start still leaves
+ * 2^30 - 2 replacements.
  */
 const FIRST_NUMBER = sql.raw("1 + floor(random() * (1 << 30))::integer");
 

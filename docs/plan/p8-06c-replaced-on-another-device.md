@@ -139,8 +139,9 @@ nothing behind. So a new planner starts at a random number from 1 to 2^30.
   planner has at that moment: 1 in about 1.07 billion for each deletion with
   such a tab open. Then its changes are compared item by item, as before this
   batch.
-- **The range:** from 2^30 a planner can be replaced 2^30 times (about 1.07
-  billion) before an `integer` is full.
+- **The range:** an `integer` ends at 2^31 - 1. The highest start is 2^30, and
+  the first move adds one, so at least 2^30 - 2 replacements (about 1.07
+  billion) are left.
 - **`PUT` had the same gap.** Its guard is the revision, which starts at 0
   again too, so an import or an Undo from the old tab could fit by chance. It
   sends the number now, and a different one is refused like an old revision.
@@ -179,9 +180,13 @@ as above.
    Part A puts back one row and does not. `return-to-documents.sql` and
    `reopen-after-return.sql` need no change.
 4. **Reload and "Use the saved version" close an open editor** (DEF-064, see
-   "Finding 2"), before the screen changes under it. An editor of another
+   "Finding 2"), in the same render as her choice, and an open payment message
+   with it. An editor of another
    group closes too, with what she typed there: the choice is one for the
-   whole screen, and the app cannot tell which copies are old.
+   whole screen, and the app cannot tell which copies are old. **A question
+   for the mock-up round of batch 8.8:** the dialog does not tell her that
+   what she typed in an open editor is lost. Its words are not changed here,
+   because the teacher has not seen them.
 5. **The check is `replaced_revision >= 0`, no upper bound.** "Not above the
    revision" was built first and removed (`9405133`): a negative revision then
    broke two rules at once, and an older test names the one it expects.
@@ -202,6 +207,12 @@ branch must have the column.
   is live gets the old behaviour.
 - A planner that starts new while an older version of the code runs (after a
   revert) holds 0, like the planners of today.
+- **A tab of the 8.6b build and a deletion.** Such a tab holds the planner at
+  revision R. She deletes her account on another device and starts again. When
+  the new planner reaches revision R, a replacement from the old tab is
+  accepted, because it says no number and the revision fits: an import, Clear
+  All, or an Undo, which writes the deleted planner back. Its edits are
+  refused. Release step 8 (every tab is reloaded) limits it.
 
 ## Finding 2 of the review: an edit made from the old screen
 
@@ -249,7 +260,8 @@ the answer is a conflict. "Use the saved version" then changes the items and
 versions under the form, and the form keeps the old copy. Its Save wrote 300
 over the other device's 450 with no question, on this branch and on #159
 (`9437352`). A Reload after her own refused import has the same gap in #159.
-Fixed here: both choices close the editor first. "Keep this screen" leaves it
+Fixed here: both choices close the editor in the same render ("The second
+review", point 1). "Keep this screen" leaves it
 open, because the old values are what she chose to keep.
 
 ## The mechanism for DEF-062
@@ -315,7 +327,8 @@ The rows for DEF-059:
 | C14 | A hook that starts a database gets time for it (review, finding 6) | CT         | functional | error guessing                                   | 2: the `api` and the `scripts` project                                                                                                                                                                                                           | `scripts/hook-timeout.test.mjs`                                       |
 | C15 | The code is live before its column (review, finding 7)             | CIT        | functional | error guessing                                   | 6: `open`, `changes`, `PUT` and `DELETE` answer 500; health says ok; the column repairs it                                                                                                                                                       | `api/planner-replaced.test.ts`                                        |
 | C16 | An edit around a load (review, finding 2)                          | ST         | functional | random testing                                   | by hand: 120 rounds, not in the coverage count                                                                                                                                                                                                   | `e2e/features/edit-after-load.spec.ts`                                |
-| C17 | An editor open under the conflict dialog (DEF-064)                 | ST         | functional | scenario-based testing                           | 1: "Use the saved version" with a group's form open (Reload: C12)                                                                                                                                                                                | `e2e/features/two-tabs.spec.ts`                                       |
+| C17 | An old copy open under the conflict dialog (DEF-064)               | ST         | functional | scenario-based testing                           | 4, all with "Use the saved version": a group's form; no moment in which the form stands uncovered; the calendar with a day marked; a payment message (Reload with the template editor: C12)                                                      | `e2e/features/two-tabs.spec.ts`                                       |
+| C18 | An import while a load is drawn (second review, point 4)           | ST         | functional | scenario-based testing                           | 2: the import keeps the template that was loaded; Undo gives the loaded planner back                                                                                                                                                             | `e2e/features/remote-import.spec.ts`                                  |
 
 **How the three pinned tests change.** In batch 8.6b,
 `api/planner-replace-conflict.test.ts` pinned the defect: the reasons
@@ -343,6 +356,7 @@ was edited.**
 - [x] DEF-059: Red (C4 to C12), the column alone, then Green.
 - [x] Fault seeding of DEF-059's code.
 - [x] The review round of 2026-12-21: findings 1 to 7 (see "The review round").
+- [x] The second review of 2026-12-21: six points (see "The second review").
 - [ ] The release steps (below), after 8.6b is on production.
 
 ## TDD log
@@ -377,12 +391,17 @@ was edited.**
 | Red   | `5f4536e` | `npx vitest run app/src/planner-save-loop.test.ts`                             | fails with: `expected undefined to be 4`                                                                 |
 | Test  | `41756f7` | `EDIT_AFTER_LOAD=120 npx playwright test e2e/features/edit-after-load.spec.ts` | passes by hand; skipped without the variable                                                             |
 | Green | `fe5e31a` | `npm run test:unit`                                                            | passes                                                                                                   |
+| Red   | `1c08013` | `npx playwright test e2e/features/two-tabs.spec.ts`                            | fails with: `toHaveCount(expected) failed`                                                               |
+| Red   | `1c08013` | `npx playwright test e2e/features/remote-import.spec.ts`                       | fails with: `Received: "Account template"`                                                               |
+| Green | `383c9a7` | `npm run test:e2e`                                                             | passes                                                                                                   |
+| Test  | `253f11c` | `npx playwright test e2e/features/two-tabs.spec.ts`                            | passes (the calendar)                                                                                    |
 
 Notes on the evidence:
 
 - **DEF-059, Red `984906f`:** the two browser cases of C12 fail there on the
-  dialog "Replaced on another device" (not found), run by hand; the evidence
-  job does not run Playwright, so they have no row. Three new tests
+  dialog "Replaced on another device" (not found), run by hand. They have
+  no row of their own: the same commit has Vitest rows, and a Playwright row
+  costs the evidence job a build of the app. Three new tests
   pass at Red: an older tab on a planner that was never replaced, and the
   devices that hold the new planner (both are today's behaviour and must
   stay), and "an ordinary save keeps the value", which only compares two
@@ -404,6 +423,13 @@ Notes on the evidence:
   C12 at `f935c75` on the template editor, which is still there while Reload
   waits; C17 at `5f4536e` on the group's dialog, which is still there after
   "Use the saved version".
+- **The second review, Red `1c08013`:** browser cases only, because the project
+  has no React render tests. The form is found uncovered (`Expected: false`,
+  `Received: true`); the payment message is still there (`toHaveCount`,
+  `Expected: 0`, `Received: 1`); the import writes the old template
+  (`Expected: "From elsewhere"`, `Received: "Account template"`). None of them
+  depends on luck: a script takes only steps that come before the next task of
+  the page, and the file is read when the test says so.
 - One run of `npm run test:unit` at `8b75980` reported 5 files failed and 219
   tests skipped (failures in setup, not assertions); its output kept only the
   summary. The two runs after it were green (57 files, 1721 passed, 12
@@ -453,6 +479,33 @@ A fresh reader reviewed `95cf327..22ab75d`: "ready after small changes".
    (whole files, skipped tests, only PGlite files); their output was not here
    to compare.
 7. The claim about a missing column is a test now (C15).
+
+### The second review (2026-12-21)
+
+Another fresh reader reviewed `22ab75d..b2cf982`: accepted, with small changes.
+
+1. **DEF-064 was still there for some milliseconds: right, and fixed.** The
+   Back that closes an editor changes the route in a later task, and "Use the
+   saved version" removed the dialog at once. A script could press Save in
+   between. The editor now goes in the same render as the dialog
+   (`droppedRoute` in `app/src/App.tsx`). Reload uses the same way.
+2. **An open payment message stayed with the old price: right, and fixed.**
+   With Reload it is covered by reading: both choices call one function.
+3. **The calendar has a case now**, with a day marked in it. The form of a new
+   group is the same dialog on another route (`newGroup`): covered by reading,
+   not by a test.
+4. **An import took the template of the old screen: right, and fixed.** It is
+   older than this batch. The sequence: another device saves a template; this
+   tab chooses a CSV file; the load is drawn while the file is read; the
+   import has the new revision and the old template, and `PUT` writes it. The
+   Undo of that import also held the planner from before the load. The
+   fix is small: the callback reads what is on screen now. Loading a backup
+   file has the same change for its preview and its Undo; that one is covered
+   by reading. No DEF row: found and fixed here, and explained here. **The
+   code of 8.6b (#159) has it too.**
+5. The gap that a `PUT` with no number leaves is in "Known limits".
+6. The range is said exactly now, and the question about the dialog's words is
+   with call 4.
 
 ## Release steps for the column
 
@@ -525,12 +578,12 @@ replaced_revision` also drops its check. Only while no deployed code reads
 - [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 locally. CI has no run: no
       pull request yet.
-- [x] Coverage: DEF-062 8 / 8, DEF-059 and the review round 73 / 73
+- [x] Coverage: DEF-062 8 / 8, DEF-059 and the two reviews 78 / 78
       coverage items have a passing test (C16 is by hand).
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page (the
       one failed unit run is in the TDD log notes).
-- [x] Counts: `test:unit` 1776 passed, 12 skipped (59 files); `test:e2e` 308
+- [x] Counts: `test:unit` 1776 passed, 12 skipped (59 files); `test:e2e` 312
       passed, 5 skipped (one more skip: C16, by hand).
 - [ ] The release steps are done, and the migration id is on this page.
 
@@ -595,9 +648,21 @@ H8 to H13, H15, H18): all caught. H1, H2, H6, H7 and H14 have a new form here.
 | J10: Reload leaves the editor open                 | caught: 3 fail (C12)          |
 | J11: Reload closes the editor only after the load  | caught: 1 fails (C12)         |
 | J12: the `scripts` project has no hook limit       | caught: 1 fails (C14)         |
+| K1: the editor goes only with its route            | caught: 1 fails (C17)         |
+| K2: the payment message stays                      | caught: 1 fails (C17)         |
+| K3: "Use the saved version" closes nothing         | caught: 4 fail (C17)          |
+| K4: the import takes the items of the old render   | caught: 1 fails (C18)         |
+| K5: its Undo holds the items of the old render     | caught: 1 fails (C18)         |
+| K6: `latest` is never brought up to date           | caught: 1 fails (C18)         |
+| K7: Reload closes nothing                          | caught: 2 fail (C12)          |
 
 ## Results
 
+- **The second review, local checks** (code at `383c9a7`, plus one comment in
+  `server/planner/open.ts`): `format:check`, `lint`, the three typechecks and
+  `check:pii` exit 0; `test:unit` 1776 passed, 12 skipped (59 files);
+  `test:e2e` 312 passed, 5 skipped. The probe of C16 again, by hand: 60
+  rounds, 0 lost.
 - **The review round, local checks** (code at `90c5f6d`): `format:check`,
   `lint`, the three typechecks and `check:pii` exit 0; `test:unit` 1776
   passed, 12 skipped (59 files); `test:e2e` 308 passed, 5 skipped. TDD

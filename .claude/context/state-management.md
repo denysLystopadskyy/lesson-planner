@@ -321,10 +321,17 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md).
   (`replacedRevision`) is a field of `SavedView`, not a variable of the save
   loop. So it changes only together with the ids it belongs to: when a load
   is drawn, or after the tab's own replacement. A `409` with `replaced` opens
-  the conflict `replaced-elsewhere`, with Reload as its one button. `App`
-  closes an open editor on Reload and on "Use the saved version", before the
-  screen changes under it (DEF-064): the editor holds a copy of the old
-  planner, and its Done would write the copy over the new one.
+  the conflict `replaced-elsewhere`, with Reload as its one button. On
+  "Use the saved version" and on Reload, `App` takes away everything that was
+  made from the old values (`dropOldCopies`, DEF-064): an open editor, whose
+  Done would write its copy over the new values, and an open payment message.
+  They go in the same render as her choice. With "Use the saved version" that
+  render also shows the new values and removes the dialog; with Reload the
+  dialog stays over the page until the load is drawn. The editor's route ends
+  a moment later, with the browser's Back.
+- **A callback that runs later than its render reads `latest`** (`App`,
+  batch 8.6c). A file is read in a task of its own, and a load can be drawn
+  before it ends; the import then works on the planner on screen now.
 - **Trigger 2 (middleware) still did not fire.** Nothing in this batch needs to
   intercept an action.
 
