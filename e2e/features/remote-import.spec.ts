@@ -252,6 +252,50 @@ nonEmpty.describe(
       },
     );
 
+    // C29 (DEF-064): Reload shows another planner, so an editor that holds a
+    // copy of the old one closes with it.
+    nonEmpty(
+      "An editor opened before the refusal of her import is closed by Reload",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const file = testInfo.outputPath("her-backup.json");
+        await writeBackup(file);
+        await expect(indicator(page)).toHaveText(SAVED);
+        await putServerDocument(request, token, "template", "From elsewhere");
+        answerConfirms(page);
+
+        // Given her import is on its way,
+        let release = (): void => undefined;
+        const held = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        await page.route("**/api/planner", async (route) => {
+          await held;
+          await route.continue();
+        });
+        const sent = page.waitForRequest("**/api/planner");
+        await actor.attemptsTo(importBackup(file));
+        await sent;
+
+        // when she opens the template editor, and the refusal comes,
+        await page.getByRole("button", { name: "Edit Template" }).click();
+        const editor = page.locator("#templateModal");
+        await expect(editor).toBeVisible();
+        release();
+        await expect(page.locator("#conflictModal")).toContainText(
+          "nothing was replaced",
+        );
+        await page.getByRole("button", { name: "Reload" }).click();
+
+        // then the editor is gone, and the saved template stays.
+        await expect(page.locator("#conflictModal")).toHaveCount(0);
+        await expect(editor).toHaveCount(0);
+        expect((await readServer(request, token)).template?.body).toBe(
+          "From elsewhere",
+        );
+      },
+    );
+
     // Scoped review 1 of 8.6b, finding 4: a Reload whose load fails keeps
     // the dialog, and says why nothing changed.
     nonEmpty(

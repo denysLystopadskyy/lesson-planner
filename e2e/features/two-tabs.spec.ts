@@ -12,6 +12,12 @@ import {
   editGroupInfo,
   openGroupCard,
 } from "../ui/screenplay/tasks/group-tasks";
+import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
+import {
+  openScheduleEditor,
+  selectCalendarDay,
+  setCalendarMonthYear,
+} from "../ui/screenplay/tasks/schedule-tasks";
 
 /**
  * Batch 8.6b, test condition C25: **two tabs** of the switched-on app on one
@@ -174,6 +180,259 @@ signedIn.describe(
               )[0]?.name,
           )
           .toBe("From The Second Tab");
+      },
+    );
+  },
+);
+
+/**
+ * Batch 8.6b, test condition C29 (DEF-064): something is open under the
+ * conflict dialog that was made from the old values: a group's form, the
+ * calendar, a payment message. She takes the saved version, which puts the
+ * other device's values and versions on this screen. The old copy went on: a
+ * Save wrote it over the other device's change without a question, and a
+ * payment message could be copied with the old price.
+ */
+const withLessons = configureTest({
+  serverState: plannerState({
+    groups: [
+      buildGroup({
+        name: "Monday Beginners",
+        price: 300,
+        currency: "UAH",
+        monthlyOverrides: {
+          "2026-06": { price: 300, dates: ["2026-06-15", "2026-06-22"] },
+        },
+      }),
+    ],
+    defaultCurrency: "UAH",
+  }),
+});
+
+/**
+ * The first tab saves a price of 450. The other tab renames the group on the
+ * old version, and its save is on its way: `release` lets it arrive, and the
+ * answer is a conflict. The group's dialog is open there.
+ */
+const renameOnItsWay = async (
+  first: { page: Page; actor: Actor },
+  other: { page: Page; actor: Actor },
+) => {
+  await first.actor.attemptsTo(
+    openGroupCard("Monday Beginners"),
+    editGroupInfo({ name: "Monday Beginners", price: 450, currency: "UAH" }),
+    closeModalWithEscape(),
+  );
+  await expect(first.page.locator("#syncIndicator")).toHaveText(SAVED);
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await other.page.route("**/api/planner/changes", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const sent = other.page.waitForRequest("**/api/planner/changes");
+  await other.actor.attemptsTo(
+    openGroupCard("Monday Beginners"),
+    editGroupInfo({ name: "Renamed", price: 300, currency: "UAH" }),
+  );
+  await sent;
+  return { release };
+};
+
+/** The one group on the server, as the first tab saved it. */
+const FIRST_TAB_SAVED = {
+  name: "Monday Beginners",
+  price: 450,
+  dates: ["2026-06-15", "2026-06-22"],
+};
+
+const theGroups = async (
+  request: Parameters<typeof readServer>[0],
+  token: string,
+) =>
+  (
+    (await readServer(request, token)).data?.body as {
+      name: string;
+      price: number;
+      dates: string[];
+    }[]
+  ).map(({ name, price, dates }) => ({ name, price, dates }));
+
+const useSaved = (page: Page) =>
+  page.getByRole("button", { name: "Use the saved version" });
+
+withLessons.describe(
+  "C29 an old copy open under the conflict dialog — scenario-based testing",
+  () => {
+    withLessons(
+      "Use the saved version closes a group's form, so the other device's price is not written over",
+      async ({ actor, page, context, request, sessionToken }) => {
+        const token = tokenOf(sessionToken);
+        const other = await secondTab(context, page.url(), token);
+        const { release } = await renameOnItsWay({ page, actor }, other);
+        // Given she opens the form again, which copies this screen's price,
+        await other.page.locator("#editGroupInfoBtn").click();
+        await expect(other.page.locator("#groupPriceInput")).toHaveValue("300");
+
+        // when the conflict comes and she takes the saved version,
+        release();
+        await useSaved(other.page).click();
+        await expect(other.page.locator("#conflictModal")).toHaveCount(0);
+
+        // then no form with the old price is left to save.
+        await expect(other.page.locator("#groupModal")).toHaveCount(0);
+        await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
+        expect(await theGroups(request, token)).toEqual([FIRST_TAB_SAVED]);
+      },
+    );
+
+    // The dialog and the form go in one step. The Back that ends the form's
+    // route is a task of its own, some milliseconds later.
+    withLessons(
+      "There is no moment in which the form can be saved without the dialog over it",
+      async ({ actor, page, context, request, sessionToken }) => {
+        const token = tokenOf(sessionToken);
+        const other = await secondTab(context, page.url(), token);
+        const { release } = await renameOnItsWay({ page, actor }, other);
+        await other.page.locator("#editGroupInfoBtn").click();
+        release();
+        await expect(useSaved(other.page)).toBeVisible();
+
+        // When a script takes the saved version and tries to save the form
+        // at every step that comes before the next task of the page,
+        const saved = await other.page.evaluate(async () => {
+          const button = [
+            ...document.querySelectorAll<HTMLElement>("#conflictModal button"),
+          ].find((item) => item.textContent === "Use the saved version");
+          button?.click();
+          for (let i = 0; i < 200; i += 1) {
+            await Promise.resolve();
+            const save = document.querySelector<HTMLElement>("#saveGroupBtn");
+            if (save && !document.querySelector("#conflictModal")) {
+              save.click();
+              return true;
+            }
+          }
+          return false;
+        });
+
+        // then it never finds the form uncovered, and nothing is saved.
+        expect(saved).toBe(false);
+        await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
+        expect(await theGroups(request, token)).toEqual([FIRST_TAB_SAVED]);
+      },
+    );
+
+    // The editor she uses most. The form of a new group is the same dialog on
+    // another route, and has no case of its own.
+    withLessons(
+      "Use the saved version closes the calendar, and a day marked in it is not saved",
+      async ({ actor, page, context, request, sessionToken }) => {
+        const token = tokenOf(sessionToken);
+        const other = await secondTab(context, page.url(), token);
+        const { release } = await renameOnItsWay({ page, actor }, other);
+        await other.actor.attemptsTo(
+          openScheduleEditor(),
+          setCalendarMonthYear(2026, 5),
+          selectCalendarDay(2026, 5, 29),
+        );
+        const calendar = other.page.locator("#calendar-container");
+        await expect(calendar).toBeVisible();
+
+        release();
+        await useSaved(other.page).click();
+
+        await expect(other.page.locator("#conflictModal")).toHaveCount(0);
+        await expect(calendar).toHaveCount(0);
+        await expect(other.page.locator("#groupModal")).toHaveCount(0);
+        await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
+        expect(await theGroups(request, token)).toEqual([FIRST_TAB_SAVED]);
+      },
+    );
+
+    withLessons(
+      "Use the saved version closes a payment message made from the old price",
+      async ({ actor, page, context, sessionToken }) => {
+        const token = tokenOf(sessionToken);
+        const other = await secondTab(context, page.url(), token);
+        const { release } = await renameOnItsWay({ page, actor }, other);
+        await other.actor.attemptsTo(openPaymentMessageForMonth("2026-06"));
+        const message = other.page.locator("#reviewModal");
+        await expect(other.page.locator("#reviewTextarea")).toHaveValue(/600/);
+
+        release();
+        await useSaved(other.page).click();
+
+        await expect(other.page.locator("#conflictModal")).toHaveCount(0);
+        await expect(message).toHaveCount(0);
+        await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
+        // and the message she opens now has the saved price.
+        await other.actor.attemptsTo(
+          openGroupCard("Monday Beginners"),
+          openPaymentMessageForMonth("2026-06"),
+        );
+        await expect(other.page.locator("#reviewTextarea")).toHaveValue(/900/);
+      },
+    );
+
+    // `editing` also keeps a load away from the screen under an open editor.
+    // Her choice ends it in the render that takes the editor away, so the
+    // load that waited can run; an editor she opens next is a new one, on
+    // the same group, and holds the load off again.
+    withLessons(
+      "After the form is closed the waiting load runs, and it waits again for a form she opens on the same group",
+      async ({ actor, page, context, request, sessionToken }) => {
+        const token = tokenOf(sessionToken);
+        const other = await secondTab(context, page.url(), token);
+        const names = other.page.getByTestId("group-card-name");
+        // Given the first tab also added a group, which only a load can show,
+        await actor.attemptsTo(
+          addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
+          closeModalWithEscape(),
+        );
+        const { release } = await renameOnItsWay({ page, actor }, other);
+        await other.page.locator("#editGroupInfoBtn").click();
+        let answer = (): void => undefined;
+        const loading = new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        const opened: string[] = [];
+        await other.page.route("**/api/planner/open", async (route) => {
+          opened.push(route.request().url());
+          await loading;
+          await route.continue();
+        });
+
+        // when she takes the saved version, the form goes and the load starts,
+        release();
+        await expect(useSaved(other.page)).toBeVisible();
+        expect(opened).toHaveLength(0);
+        await useSaved(other.page).click();
+        await expect(other.page.locator("#groupModal")).toHaveCount(0);
+        await expect.poll(() => opened.length).toBe(1);
+
+        // and when she opens the same group's form before the load answers,
+        await other.actor.attemptsTo(openGroupCard("Monday Beginners"));
+        await other.page.locator("#editGroupInfoBtn").click();
+        await expect(other.page.locator("#groupPriceInput")).toHaveValue("450");
+        const answered = other.page.waitForResponse("**/api/planner/open");
+        answer();
+        await (await answered).finished();
+
+        // then the form stays open and the load is not drawn under it,
+        await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
+        await expect(other.page.locator("#groupPriceInput")).toBeVisible();
+        await expect(names).toHaveText(["Monday Beginners"]);
+
+        // until she closes it.
+        await other.actor.attemptsTo(closeModalWithEscape());
+        await expect(names).toHaveText(["Friday Juniors", "Monday Beginners"]);
+        await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
+        expect(
+          (await theGroups(request, token)).map(({ name }) => name).sort(),
+        ).toEqual(["Friday Juniors", "Monday Beginners"]);
       },
     );
   },
