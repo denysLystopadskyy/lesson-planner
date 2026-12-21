@@ -93,12 +93,12 @@ describe("C5 the number of the last replacement — state transition testing", (
     const starts = [];
     for (let i = 0; i < 5; i += 1) {
       const { token } = await newUser();
-      starts.push(replacedOf(await readOpen(token)) as number);
+      starts.push(replacedOf(await readOpen(token)));
     }
 
     for (const start of starts) {
       expect(start).toBeGreaterThanOrEqual(1);
-      expect(start).toBeLessThanOrEqual(2 ** 30);
+      expect(start).toBeLessThanOrEqual(2 ** 30 + 1); // the move adds one
     }
     expect(new Set(starts).size).toBe(starts.length);
   });
@@ -260,7 +260,7 @@ describe("C6 what a device knows against what the planner holds — decision tab
  */
 describe("C13 a new start after everything was deleted — state transition testing", () => {
   it.each([
-    ["that was never replaced", async () => undefined],
+    ["that was never replaced", () => Promise.resolve()],
     ["from before the column", asMigrated],
     [
       "that was replaced",

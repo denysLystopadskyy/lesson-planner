@@ -1076,6 +1076,7 @@ var MOVE_FAILED = "Your planner could not be opened in the new version. Nothing 
 var CLOSED = "The planner is closed for a few minutes.";
 // server/planner/open.ts
 var NOW$1 = sql.raw("date_trunc('milliseconds', now())");
+var FIRST_NUMBER = sql.raw("1 + floor(random() * 1073741824)::integer");
 var MoveRefused = class extends Error {
 	reasons;
 	constructor(reasons) {
@@ -1162,7 +1163,7 @@ var move = async (tx, userId, timeZone) => {
 	const difference = documentDifference(original, toDocument$1(stored.groups.map((group) => group.value), stored.lessons.map((lesson) => lesson.value)));
 	if (difference !== null) throw new MoveRefused([difference]);
 	await tx.execute(sql`update planners set moved_at = ${NOW$1}, updated_at = ${NOW$1},
-          replaced_revision = revision
+          replaced_revision = replaced_revision + 1
         where user_id = ${userId}`);
 };
 var openPlanner = async (db, userId, request) => {
@@ -1170,8 +1171,10 @@ var openPlanner = async (db, userId, request) => {
 		return {
 			status: 200,
 			planner: await db.transaction(async (tx) => {
-				await tx.execute(sql`insert into planners (user_id, time_zone, revision, locked, updated_at)
-            values (${userId}, ${request.timeZone}, 0, false, ${NOW$1})
+				await tx.execute(sql`insert into planners (user_id, time_zone, revision,
+              replaced_revision, locked, updated_at)
+            values (${userId}, ${request.timeZone}, 0, ${FIRST_NUMBER}, false,
+              ${NOW$1})
             on conflict (user_id) do nothing`);
 				const [state] = rowsOf(await tx.execute(sql`select moved_at is not null as moved, locked, time_zone
               from planners
@@ -1390,7 +1393,7 @@ var finishSave = async (tx, userId, now, replaced) => {
 	const [row] = rowsOf(await tx.execute(sql`update planners
           set revision = revision + 1,
               replaced_revision = case when ${replaced}::boolean
-                then revision + 1 else replaced_revision end
+                then replaced_revision + 1 else replaced_revision end
           where user_id = ${userId} returning revision`));
 	const cutoff = new Date(now.getTime() - HISTORY_DAYS * DAY_MS).toISOString();
 	await tx.execute(sql`delete from row_history

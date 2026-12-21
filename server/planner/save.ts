@@ -435,8 +435,8 @@ const writeTimeZone = async (
 
 /**
  * Raises the revision by one and removes old history; the new revision.
- * `replaced`: this save replaced the whole planner, and the planner keeps the
- * revision it made (batch 8.6c, DEF-059).
+ * `replaced`: this save replaced the whole planner, so the number of its
+ * last replacement rises by one too (batch 8.6c, DEF-059).
  */
 const finishSave = async (
   tx: DbExecutor,
@@ -449,7 +449,7 @@ const finishSave = async (
       sql`update planners
           set revision = revision + 1,
               replaced_revision = case when ${replaced}::boolean
-                then revision + 1 else replaced_revision end
+                then replaced_revision + 1 else replaced_revision end
           where user_id = ${userId} returning revision`,
     ),
   );
@@ -845,10 +845,10 @@ const writeChanges = async (
 /**
  * Is the sender's planner from before the last replacement (DEF-059)?
  *
- * **Different, not older.** After "Delete my account and data" and a new
- * start the count is 0 again, below what an old tab knows. A tab from before
- * batch 8.6c says nothing: it is refused once the planner was ever replaced,
- * because its items may be from before that.
+ * **Different, not older.** After "Delete my account and data" a new planner
+ * starts at a random number, above or below what an old tab knows. A tab from
+ * before batch 8.6c says nothing: it is saved only while the planner holds
+ * the 0 of the migration, because its items may be from before anything else.
  */
 const isReplaced = (planner: PlannerState, known: number | undefined) =>
   known === undefined

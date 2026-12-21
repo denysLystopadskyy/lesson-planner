@@ -81,9 +81,10 @@ export type Versioned<T> = { value: T; updatedAt: string };
 export type Planner = {
   revision: number;
   /**
-   * The revision of the last replacement of the whole planner, 0 for never
-   * (batch 8.6c, DEF-059). A device sends back the value that came with the
-   * planner it holds.
+   * The number of the last replacement of the whole planner (batch 8.6c,
+   * DEF-059). It rises by one with each and starts at a random number, so
+   * only "the same or not" means something. A device sends back the number
+   * that came with the planner it holds.
    */
   replacedRevision: number;
   timeZone: Versioned<string>;

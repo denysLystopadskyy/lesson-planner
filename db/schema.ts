@@ -126,10 +126,13 @@ const isPriceMinor = (column: unknown) =>
  * that goes back to the documents (batch 8.6), so that `open` does not move
  * the document again in between.
  *
- * `replaced_revision` (batch 8.6c, DEF-059) is the revision of the last
- * replacement of the whole planner; 0 means never. A replacement can give
- * every item a new id, so a device that holds the planner from before one
- * must load again: it sends the value it knows, and the server compares.
+ * `replaced_revision` (batch 8.6c, DEF-059) is the number of the last
+ * replacement of the whole planner. It rises by one with each, and a new
+ * planner starts at a random number (`server/planner/open.ts`); 0 is a
+ * planner from before the column that was not replaced since. A replacement
+ * can give every item a new id, so a device that holds the planner from
+ * before one must load again: it sends the number it knows, and the server
+ * compares. Only equality means something.
  */
 export const planners = pgTable(
   "planners",
