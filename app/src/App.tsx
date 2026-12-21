@@ -59,7 +59,7 @@ import {
 import { useHashRoute } from "./useHashRoute";
 import { WeekView } from "./WeekView";
 import { dateKeyOf, mondayOf } from "./week";
-import { MAIN } from "./route";
+import { MAIN, type Route } from "./route";
 import {
   DEFAULT_CURRENCY,
   type DateKey,
@@ -164,14 +164,20 @@ export const App = () => {
   const showAccount =
     route.view === "account" && session.isSignedIn && session.email !== null;
 
-  const isAdding = route.view === "newGroup";
-  const openId = route.view === "group" ? route.id : null;
+  // The route of an editor that was closed because its copy got old
+  // (`dropOldCopies`). `close` is the browser's Back, which changes the route
+  // in a later task, and the editor must be gone at once. Every route is an
+  // object of its own, so opening the same group again is another route.
+  const [droppedRoute, setDroppedRoute] = useState<Route | null>(null);
+  const editorRoute = route === droppedRoute ? MAIN : route;
+  const isAdding = editorRoute.view === "newGroup";
+  const openId = editorRoute.view === "group" ? editorRoute.id : null;
   const dialogOpen = isAdding || openId !== null;
   // An open editor holds a copy of what it edits, so no load may replace the
   // screen under it (final review of 8.6b, finding 1): its Done is sent on
   // the versions it was opened on, and a change made on another device
   // meanwhile comes back as a conflict, never as a silent overwrite.
-  const editing = dialogOpen || route.view === "template";
+  const editing = dialogOpen || editorRoute.view === "template";
   // A layout effect runs before any answer of the network can: a passive
   // one left a few milliseconds in which a load could still reach the
   // screen under the editor that had just opened (scoped review 2,
@@ -185,6 +191,20 @@ export const App = () => {
     openId !== null
       ? (groups.find((group) => group.id === openId) ?? null)
       : null;
+
+  /**
+   * Closes everything that was made from the values on screen, when the
+   * conflict dialog is about to replace them (DEF-064): an editor, whose Save
+   * would write its old copy on the new versions, and a payment message with
+   * the old prices. In the same render as the new values, so there is no
+   * moment in which an old copy stands uncovered.
+   */
+  const dropOldCopies = () => {
+    setReviewMessage(null);
+    if (!editing) return;
+    setDroppedRoute(route);
+    close();
+  };
 
   /**
    * An edit of the groups on screen, as the items to save (batch 8.6b): a
@@ -670,7 +690,7 @@ export const App = () => {
         />
       )}
 
-      {route.view === "template" && (
+      {editorRoute.view === "template" && (
         <TemplateModal
           template={template ?? DEFAULT_TEMPLATE}
           onSave={(next) => {
@@ -694,10 +714,12 @@ export const App = () => {
             // newer version she has just chosen to keep (review of batch 6.3,
             // I4). Taking the account's version ends the offer.
             setUndoMemory(null);
+            dropOldCopies();
             remote.useSaved();
           }}
           onReload={() => {
             setUndoMemory(null);
+            dropOldCopies();
             return remote.reload();
           }}
         />
