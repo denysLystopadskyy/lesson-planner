@@ -308,6 +308,17 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md).
   the in-memory undo before it calls the store. Otherwise Undo would send the
   planner from before the import over the newer version she chose to keep.
   **Keep this screen** leaves the undo alone: the screen is what she kept.
+- **What was made from the old values goes when the conflict dialog replaces
+  them** (batch 8.6b, DEF-064). An open editor holds a copy, and its Done
+  would write that copy over the new versions; an open payment message holds
+  the old prices. `App` drops both (`dropOldCopies`) in the render that draws
+  the new values, so there is no moment in which an old copy stands without
+  the dialog over it. With **Use the saved version** that render is the one of
+  her click. With **Reload** it is the render of the drawn load, the first one
+  without the refused replacement's conflict, whatever she opened while the
+  load was out; a load that fails drops nothing. **Keep this screen** drops
+  nothing. The editor's route is marked as dropped (`droppedRoute`) and goes
+  a moment later, with the browser's Back, from a layout effect.
 - **Trigger 2 (middleware) still did not fire.** Nothing in this batch needs to
   intercept an action.
 
