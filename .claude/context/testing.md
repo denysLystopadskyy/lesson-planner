@@ -265,6 +265,17 @@ pull request for a later review.
   job reads only the TDD log, so it needs no change: it does not read commit
   prefixes, and a page with Red rows is judged by those rows.
 
+**A revert is not covered by any exception (2026-12-21).** A revert of a
+merged batch changes production code and may delete that batch's page. The
+`tdd-evidence` job leaves a deleted page out, so it sees no page of the pull
+request (rule R2) or only a merged batch's rows (rule R9), and it fails. Since
+the job became a required check on 2026-12-21 (administrators bound), GitHub
+refuses to merge such a revert. This is read from `scripts/check-tdd-evidence.mjs`
+and not run. **TBD: the owner's decision, asked on 2026-12-21**: either only
+`checks` stays required, or both stay required and the owner switches the rule
+off before a revert merges. No new exception is invented here. See
+[deployment.md](deployment.md).
+
 **TBD for the owner: a comment-only change to production code** (owner: owner;
 raised 2026-10-17; needed by: the next batch that has only a comment change).
 None of the

@@ -417,11 +417,22 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
     need not be up to date with `main` first (`strict` off);
   - force pushes to `main` and deleting `main` are off.
   - **What it changes for the work:** a direct push to `main` is refused, so
-    everything goes through a pull request. A revert, such as the way back of
-    batch 8.6b, is a pull request too and needs green CI first, about five
-    minutes. If CI itself is broken, the owner can switch the rule off in
-    Settings → Branches. If a job is renamed or split, change the required
-    check with it (see testing.md).
+    everything goes through a pull request. If a job is renamed or split,
+    change the required check with it (see testing.md).
+  - **A revert pull request cannot merge under this rule** (read from
+    `scripts/check-tdd-evidence.mjs` on `main` on 2026-12-21; **not run**). A
+    revert of a merged batch changes production code, and it deletes that
+    batch's page when the page was new in the batch. The script leaves out a
+    page the branch deleted ("A page the branch deleted has no log to read"),
+    so rule R2 of its decision table applies (production code changed, no batch
+    page changed) and the `tdd-evidence` job fails. When the revert touches an
+    older page, rule R9 fails it. `tdd-evidence` is required and administrators
+    are bound, so GitHub refuses the merge. This is the way back of batch 8.6b
+    ("merge the revert"). testing.md §1.5 has no exception for a revert.
+    **TBD: the owner's decision, asked on 2026-12-21.** Either only `checks`
+    stays required, or both stay required and the owner switches the rule off
+    in Settings → Branches before a revert merges. If CI itself is broken, the
+    owner can switch the rule off in the same way.
   - **Seen right after it was set:** pull request #164, with its `checks` job
     still running, changed from "unstable" to "blocked"; pull request #159, with
     both jobs green, stayed "clean". **Not shown:** a pull request with a red
