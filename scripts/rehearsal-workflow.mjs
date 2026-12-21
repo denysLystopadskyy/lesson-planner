@@ -326,7 +326,7 @@ async function readGitHub(fetch, token, url) {
 
 /**
  * Whether a required-reviewers rule with at least one reviewer is in the list
- * of protection rules.
+ * of protection rules. An entry that is not an object is not a reviewer.
  *
  * @param {unknown} rules
  */
@@ -336,7 +336,7 @@ const asksReviewer = (rules) =>
       isRecord(rule) &&
       rule["type"] === "required_reviewers" &&
       Array.isArray(rule["reviewers"]) &&
-      rule["reviewers"].length > 0,
+      rule["reviewers"].some(isRecord),
   );
 
 /**
