@@ -452,7 +452,13 @@ in [deployment.md](deployment.md).
   `neon-rehearsal`, **not** as a repository secret. Only a job of that
   environment gets it, and only after the owner approved the run; the
   environment allows the branch `main` only, so a workflow file changed on
-  another branch never gets it. `NEON_PROJECT_ID` is a secret of the same
+  another branch never gets it. **Rule: no repository or organization secret
+  is named `NEON_API_KEY`, ever.** When an environment has no secret of a
+  name, GitHub gives the job the repository's or the organization's one, and
+  that one needs no approval. So #144 must use another name for its key.
+  **The environment holds no key between releases:** the owner makes a new one
+  just before a run and revokes it after (two clicks in the Neon console each
+  time). `NEON_PROJECT_ID` is a secret of the same
   environment: not because it opens anything, but because the runner prints a
   step's `env:` values in the log header and masks only secrets.
 - **What the key can do — said plainly.** Take the narrowest key the Neon
@@ -471,25 +477,31 @@ in [deployment.md](deployment.md).
   GitHub cannot tell the owner from a session that uses the owner's login,
   and its API can approve a pending run. **Rule: a session never starts,
   approves or re-runs this workflow.** It may prepare the owner's steps.
-- **What the code of the chosen branch can reach (fix round 1, HIGH 1).**
-  It runs only in `docker run` containers that the helper starts: a non-root
-  user, `--cap-drop ALL`, `no-new-privileges`, no Docker socket, no runner
-  command files, and the values it needs passed by name. No container writes
-  the checkout, because `actions/checkout` runs `git` in it at the end of the
-  job on the runner: it is mounted read-only and copied into a work folder,
-  where `npm ci` and the rehearsal run. The host never opens a file of the
-  checkout and never runs code from it; every `run:` step of the workflow
-  calls the helper of the workflow's own commit. Never GitHub's `container:`, `services:` or `docker://` for that
-  code: GitHub mounts the Docker socket and the command files into them. The
-  key and that code are on one machine, in separate containers, with a shared
-  kernel: a kernel or Docker escape would cross the boundary. Three jobs on
-  three machines would not share a machine, at the cost of one more secret and
-  a second approval; the batch page compares the two.
+- **What the code of the chosen branch can reach (fix rounds 1 and 2).** It
+  runs only in `docker run` containers that the helper starts: uid and gid
+  `65534:65534`, a constant and never the runner's own, so a way out that
+  gives file access is not the runner; `--cap-drop ALL`, `no-new-privileges`,
+  memory and process limits, no Docker socket, no runner command files, and
+  the values it needs passed by name. The tests compare the whole `docker run`
+  line of every container. No container writes the checkout, because
+  `actions/checkout` runs `git` in it at the end of the job on the runner: it
+  is mounted read-only and copied into a work folder, where `npm ci` and the
+  rehearsal run. The host never opens a file of the checkout and never runs
+  code from it; every `run:` step of the workflow calls the helper of the
+  workflow's own commit. Never GitHub's `container:`, `services:` or
+  `docker://` for that code: GitHub mounts the Docker socket and the command
+  files into them. The key and that code are on one machine, in separate
+  containers, with a shared kernel: a kernel or Docker escape would cross the
+  boundary. Three jobs on three machines would not share a machine, at the
+  cost of one more secret and a second approval; the batch page compares the
+  two.
 - **What the chosen code can always do:** it holds a connection to a copy of
   her data and has network access, so it can send that copy away. Only the
   rule "run `main` or a reviewed branch of this repository" protects the copy;
   the workflow refuses `refs/pull/…` and checks that the branch is at the
-  commit the owner named.
+  commit the owner named. The containers with a network can also reach the
+  runner's Docker host gateway and the cloud's metadata address; nobody has
+  checked what answers there.
 - **A branch of production carries production's password (fix round 1,
   HIGH 2).** On Neon's Free plan a child branch's roles keep the parent's
   passwords (protected branches, which change them, are a paid feature). So
@@ -498,17 +510,21 @@ in [deployment.md](deployment.md).
   unless the string carries the new password. **The same is true of every
   Vercel preview branch today:** its connection string opens production. It
   belongs to DEF-035 (#102).
-- **What the log shows** (the log is public): "N of N accounts equal", the
-  names of failed checks, the states of `moved_at` and `locked`, whether the
-  branch was deleted, and whether a snapshot was taken. Every Neon call is in
-  `scripts/rehearsal-workflow.mjs`, which masks the connection string, the
-  passwords, the host, the endpoint and branch ids and every user id of the
-  branch before anything could print them, prints none of them, reads the
-  rehearsal's output by fixed lists of its own lines (its hashes are dropped;
-  a line not on the lists is withheld), and prints a Neon API error as the
-  step and the status only. psql gets its password in `PGPASSWORD`, never on a
-  command line. The project id is masked as a secret. The branch name and the
-  commit are printed.
+- **What the log shows** (the log is public): fixed texts only. "N of N
+  accounts equal" (the helper counts them before the chosen code runs), the
+  names of failed checks, known statuses and exit codes, the states of
+  `moved_at` and `locked`, whether the branch was deleted, and whether a
+  snapshot was taken. Every Neon call is in `scripts/rehearsal-workflow.mjs`,
+  which masks the connection string, the passwords, the host, the endpoint and
+  branch ids and every user id of the branch before anything could print them
+  (the user ids before the chosen code runs, and none after it), prints none
+  of them, reads the rehearsal's output by fixed lists of its own lines (its
+  hashes are dropped; a line not on the lists is withheld), and prints a Neon
+  API error as the step and the status only. psql gets its password in
+  `PGPASSWORD`, never on a command line. The chosen code can still choose
+  which of the fixed texts appear and the five characters of an SQLSTATE. The
+  project id is masked as a secret. The branch name and the commit are
+  printed.
 - **Not used:** Neon's `create-branch-action` (its outputs are not masked)
   and `delete-branch-action` (it installs `neonctl@v2` unpinned with the key
   in its environment). Details on the batch page.

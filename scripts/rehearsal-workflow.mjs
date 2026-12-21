@@ -19,8 +19,8 @@
  *
  * THE KEY AND THE CHOSEN CODE (fix round 1, HIGH 1). The code of the chosen
  * branch and of its packages runs only in containers that this helper starts
- * with `docker run`: uid and gid 65534 (nobody: it owns nothing on the host
- * and is in no other group), no capabilities, no new privileges, no Docker
+ * with `docker run`: uid and gid 65534 (nobody, never the runner's own, and
+ * in no other group), no capabilities, no new privileges, no Docker
  * socket, limits on memory and processes, and the values it needs passed by
  * name. The checkout is mounted read-only; npm ci and the rehearsal run in a
  * copy. This host never opens a file of the checkout and never runs code from
@@ -76,7 +76,10 @@ const ROLE = "neondb_owner";
 /** A branch this workflow makes is named `rehearsal/run-<id>-<attempt>`. */
 const BRANCH_NAME = /^rehearsal\/run-[0-9]{1,20}-[0-9]{1,20}$/;
 
-/** The branch deletes itself after this time if no step could delete it. */
+/**
+ * The expiry asked of Neon for the branch, in case no step could delete it.
+ * Neon calls it Early Access: `rehearse` prints whether Neon confirmed it.
+ */
 const LIFETIME_MS = 2 * 60 * 60 * 1000;
 
 /** How long to wait for Neon to finish making the branch or the snapshot. */
@@ -102,7 +105,8 @@ export const IMAGES = {
 /**
  * The user and group of every container: `nobody`. A fixed value, never the
  * runner's own: a way out of a container that gives only file access on the
- * host would then land as a user that owns nothing there. The runner's uid can
+ * host would then not be the runner, but a user that should own nothing there
+ * (the page: not checked on a runner). The runner's uid can
  * read the helper's environment and use sudo.
  */
 const CONTAINER_USER = "65534:65534";

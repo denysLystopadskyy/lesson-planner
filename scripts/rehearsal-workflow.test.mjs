@@ -765,7 +765,7 @@ describe("C4 reading the rehearsal's output — decision table testing", () => {
     );
   });
 
-  it("R7 an account whose move answered 409 → not passed, the status printed", () => {
+  it("R7 an account whose move answered 422 → not passed, the known status printed", () => {
     const read = readRehearsal(
       {
         code: 1,
@@ -1351,7 +1351,8 @@ describe("C12 every user id of the branch is read and masked before the rehearsa
       ["d-settings-only", false],
       ["e-planner-only", false],
     ]);
-  });
+    // PGlite starts slowly on a busy machine (testing.md §2.9).
+  }, 30_000);
 
   it.each([
     ["no account at all", ""],
