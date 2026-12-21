@@ -299,13 +299,16 @@ conflict with what the server holds:
 | It replaced the whole planner (an import or an undo)  | Not offered                                                             | Reload: the saved planner is shown, and my unsaved changes on this device are lost |
 
 The sixth row: **Decided by the owner on 2026-12-21, in chat: "Add the column"** (batch
-8.6c, DEF-059). A replacement can give every item a new id, so rows 2 and 4 would apply
-to every item the other device still holds, and "Keep mine" would save each group again
-beside its new copy. So the planner keeps the revision of its last replacement
-(`replaced_revision`), every request names the one its planner is from, and a different
-one is refused whole. She is told that her unsaved changes on this device are lost, and
-she can only reload. Clear All counts too, and so does a file that keeps its ids. A
-device with nothing unsaved sees no dialog and loads the planner as after any save.
+8.6c, DEF-059): the planner keeps the revision of its last replacement
+(`replaced_revision`), a device sends the value it knows with every request, an older
+value is refused, and the device offers only Reload. The reason: a replacement can give
+every item a new id, so rows 2 and 4 would apply to every item the other device still
+holds, and "Keep mine" would save each group again beside its new copy.
+
+Not the owner's words: the planning session's answers of 2026-12-19 (Clear All and a file
+that keeps its ids count too; the dialog says "your unsaved changes on this device"; a
+device with nothing unsaved sees no dialog and loads as after any save), and the
+builder's call that a **different** value is refused, not only an older one.
 
 The fifth row was decided by the owner on 2026-12-19 ("Make it a conflict"). The
 words in its two columns are the builder's (batch 8.5). A group deletion names every

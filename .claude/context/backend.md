@@ -88,8 +88,11 @@ research and the options that were rejected are on the batch page.
 ## Built in batch 8.6c (2026-12-21, on its branch) — a device from before a replacement saves nothing
 
 Batch [8.6c](../../docs/plan/p8-06c-replaced-on-another-device.md), DEF-059.
-**Decided by the owner on 2026-12-21, in chat: "Add the column".** Not merged:
-it waits for batch 8.6b on production.
+**Decided by the owner on 2026-12-21, in chat: "Add the column"**: the column,
+raised by a replacement; the value sent with every request; an older value
+refused; only Reload offered. The details below that go further are the
+planning session's answers or the builder's calls, listed on the batch page.
+Not merged: it waits for batch 8.6b on production.
 
 - **`planners.replaced_revision`** is the revision of the last replacement of
   the whole planner; 0 means never. `PUT /api/planner` sets it to the
@@ -97,7 +100,8 @@ it waits for batch 8.6b on production.
 - **`POST /api/planner/changes` takes `replacedRevision`**, the value that
   came with the sender's planner. A **different** value (not only an older
   one: an erased account starts again at 0) is a `409` with no conflicts and
-  `replaced: true`, before any item is compared; nothing is written. The
+  `replaced: true`, before any item is compared; nothing is written. `PUT`
+  needs no such value: it already refuses every old revision. The
   order of the checks: no row, `locked` (`503`), not moved, replaced, items.
 - **A tab from before this batch sends no value.** It is refused only when
   the planner was ever replaced, with words that say "Reload the page". Two

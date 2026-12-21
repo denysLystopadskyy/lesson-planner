@@ -156,12 +156,15 @@ as above.
 4. **Reload closes an open editor.** She can open an editor between her edit
    and the answer. The editor holds a copy of the old planner, and the Reload
    gives the tab the new versions, so its Done would write the old copy over
-   the new planner without a question. This holds for both dialogs that have
-   only Reload.
+   the new planner without a question. **This also changes the older dialog of
+   8.6b** (her own import met a newer revision), which had the same gap; it is
+   outside DEF-059, so the planning session may refuse it.
 5. **The check is `replaced_revision >= 0`, no upper bound.** "Not above the
    revision" was built first and removed (`9405133`): a negative revision then
    broke two rules at once, and an older test names the one it expects.
 6. **No fallback for a missing column** (see "Release steps").
+7. **`PUT` sends no such value.** It already refuses every old revision, and a
+   replacement always raises the revision.
 
 **What the rehearsal script compares:** groups, dates, month rows, messages
 and the old documents. It never reads the revision or the new value, so its
@@ -226,17 +229,17 @@ safe side.
 
 The rows for DEF-059:
 
-| ID  | Test condition                                                  | Test level | Test type  | Technique                              | Coverage items                                                                                                                                                                                       | File                                                        |
-| --- | --------------------------------------------------------------- | ---------- | ---------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| C4  | The migration adds the column and changes nothing that is there | CIT        | functional | equivalence partitioning, 2-value BVA  | 5: -1, 0 and 1; a row from before it; the insert and update of the code before it                                                                                                                    | `api/planner-schema.test.ts`                                |
-| C5  | The planner keeps the revision of its last replacement          | CIT        | functional | state transition testing               | 6: new; import; import then undo; Clear All; an ordinary save that deletes the last group; a refused replacement                                                                                     | `api/planner-replaced.test.ts`                              |
-| C6  | What a device knows against what the planner holds              | CIT        | functional | decision table testing; error guessing | 7 rules (never or once replaced × nothing, equal, older, other); 3 kinds of change; locked and deleted come first (2)                                                                                | `api/planner-replaced.test.ts`                              |
-| C7  | The form of the value in a request                              | CT         | functional | 2-value BVA, equivalence partitioning  | 8: 0, 1, 2147483647; -1, 2147483648, 1.5, text, empty                                                                                                                                                | `api/planner-changes.test.ts`                               |
-| C8  | What the device sends                                           | CT         | functional | equivalence partitioning, 2-value BVA  | 3: every request of a split save; the view keeps it after a save; the byte limit counts it                                                                                                           | `app/src/planner-sync.test.ts`                              |
-| C9  | The save loop: which value it says, and what "replaced" does    | CT         | functional | state transition testing               | 9: first load; drawn load; **overtaken load keeps the old value**; own replacement; the dialog stops everything; no keep and no saved; Reload; a failed Reload; a replacement under an open conflict | `app/src/planner-save-loop.test.ts`                         |
-| C10 | The ways to replace a planner outside `PUT`                     | CIT        | functional | state transition testing               | 3: the second move; restore part A; restore part B                                                                                                                                                   | `api/return-runbook.test.ts`, `api/planner-history.test.ts` |
-| C11 | Two devices against the real server (DEF-059, confirmation)     | CIT        | functional | scenario-based testing                 | 4: a group edit; a new lesson; after an Undo; the devices that hold the new planner save on                                                                                                          | `api/planner-replace-conflict.test.ts`                      |
-| C12 | Two tabs                                                        | ST         | functional | scenario-based testing                 | 2: a rename; an editor opened before the answer                                                                                                                                                      | `e2e/features/two-tabs.spec.ts`                             |
+| ID  | Test condition                                                  | Test level | Test type  | Technique                              | Coverage items                                                                                                                                                                                       | File                                                                  |
+| --- | --------------------------------------------------------------- | ---------- | ---------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| C4  | The migration adds the column and changes nothing that is there | CIT        | functional | equivalence partitioning, 2-value BVA  | 5: -1, 0 and 1; a row from before it; the insert and update of the code before it                                                                                                                    | `api/planner-schema.test.ts`                                          |
+| C5  | The planner keeps the revision of its last replacement          | CIT        | functional | state transition testing               | 6: new; import; import then undo; Clear All; an ordinary save that deletes the last group; a refused replacement                                                                                     | `api/planner-replaced.test.ts`                                        |
+| C6  | What a device knows against what the planner holds              | CIT        | functional | decision table testing; error guessing | 7 rules (never or once replaced × nothing, equal, older, other); 3 kinds of change; locked and deleted come first (2)                                                                                | `api/planner-replaced.test.ts`                                        |
+| C7  | The form of the value in a request                              | CT         | functional | 2-value BVA, equivalence partitioning  | 8: 0, 1, 2147483647; -1, 2147483648, 1.5, text, empty                                                                                                                                                | `api/planner-changes.test.ts`                                         |
+| C8  | What the device sends                                           | CT         | functional | equivalence partitioning, 2-value BVA  | 3: every request of a split save; the view keeps it after a save; the byte limit counts it                                                                                                           | `app/src/planner-sync.test.ts`                                        |
+| C9  | The save loop: which value it says, and what "replaced" does    | CT         | functional | state transition testing               | 9: first load; drawn load; **overtaken load keeps the old value**; own replacement; the dialog stops everything; no keep and no saved; Reload; a failed Reload; a replacement under an open conflict | `app/src/planner-save-loop.test.ts`                                   |
+| C10 | The ways to replace a planner outside `PUT`                     | CIT        | functional | state transition testing               | 3: the second move; restore part A; restore part B                                                                                                                                                   | `api/return-runbook.test.ts`, `api/planner-history.test.ts`           |
+| C11 | Two devices against the real server (DEF-059, confirmation)     | CIT        | functional | scenario-based testing                 | 4: a group edit; a new lesson; after an Undo; the devices that hold the new planner save on                                                                                                          | `api/planner-replace-conflict.test.ts`                                |
+| C12 | Two tabs                                                        | ST         | functional | scenario-based testing                 | 3: a rename; an editor opened before the answer; an editor open while her own import is refused                                                                                                      | `e2e/features/two-tabs.spec.ts`, `e2e/features/remote-import.spec.ts` |
 
 **How the three pinned tests change.** In batch 8.6b,
 `api/planner-replace-conflict.test.ts` pinned the defect: the reasons
@@ -264,23 +267,24 @@ was edited.**
 
 ## TDD log
 
-| Step  | Commit    | Command                                                  | Result                                                     |
-| ----- | --------- | -------------------------------------------------------- | ---------------------------------------------------------- |
-| Red   | `89a3ff4` | `npx vitest run app/src/store.test.ts`                   | fails with: `expected undefined to be 1`                   |
-| Red   | `89a3ff4` | `npx vitest run app/src/planner-save-loop.test.ts`       | fails with: `expected undefined to be 1`                   |
-| Green | `8b75980` | `npm run test:unit`                                      | passes                                                     |
-| Test  | `e331f2c` | `npx playwright test e2e/features/remote-import.spec.ts` | passes (a load from elsewhere before the import, after G5) |
-| Red   | `984906f` | `npx vitest run api/planner-replace-conflict.test.ts`    | fails with: `to deeply equal ObjectContaining`             |
-| Red   | `984906f` | `npx vitest run api/planner-replaced.test.ts`            | fails with: `expected 400 to be 409`                       |
-| Red   | `984906f` | `npx vitest run api/planner-schema.test.ts`              | fails with: `to have a length of 3 but got 2`              |
-| Red   | `984906f` | `npx vitest run api/planner-changes.test.ts`             | fails with: `expected { Object (error) } to deeply equal`  |
-| Red   | `984906f` | `npx vitest run api/planner-history.test.ts`             | fails with: `to have property "replacedRevision"`          |
-| Red   | `984906f` | `npx vitest run api/return-runbook.test.ts`              | fails with: `to have property "replacedRevision"`          |
-| Red   | `984906f` | `npx vitest run app/src/planner-sync.test.ts`            | fails with: `to match object { replacedRevision: 12 }`     |
-| Red   | `984906f` | `npx vitest run app/src/planner-save-loop.test.ts`       | fails with: `expected undefined to be 4`                   |
-| Green | `ef83134` | `npm run test:unit`                                      | the column alone (see the notes)                           |
-| Green | `9405133` | `npm run test:unit`                                      | the column alone, the check without an upper bound         |
-| Green | `5253e01` | `npm run test:unit`                                      | passes                                                     |
+| Step  | Commit    | Command                                                  | Result                                                                                                   |
+| ----- | --------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Red   | `89a3ff4` | `npx vitest run app/src/store.test.ts`                   | fails with: `expected undefined to be 1`                                                                 |
+| Red   | `89a3ff4` | `npx vitest run app/src/planner-save-loop.test.ts`       | fails with: `expected undefined to be 1`                                                                 |
+| Green | `8b75980` | `npm run test:unit`                                      | passes                                                                                                   |
+| Test  | `e331f2c` | `npx playwright test e2e/features/remote-import.spec.ts` | passes (a load from elsewhere before the import, after G5)                                               |
+| Red   | `984906f` | `npx vitest run api/planner-replace-conflict.test.ts`    | fails with: `to deeply equal ObjectContaining`                                                           |
+| Red   | `984906f` | `npx vitest run api/planner-replaced.test.ts`            | fails with: `expected 400 to be 409`                                                                     |
+| Red   | `984906f` | `npx vitest run api/planner-schema.test.ts`              | fails with: `to have a length of 3 but got 2`                                                            |
+| Red   | `984906f` | `npx vitest run api/planner-changes.test.ts`             | fails with: `expected { Object (error) } to deeply equal`                                                |
+| Red   | `984906f` | `npx vitest run api/planner-history.test.ts`             | fails with: `to have property "replacedRevision"`                                                        |
+| Red   | `984906f` | `npx vitest run api/return-runbook.test.ts`              | fails with: `to have property "replacedRevision"`                                                        |
+| Red   | `984906f` | `npx vitest run app/src/planner-sync.test.ts`            | fails with: `to match object { replacedRevision: 12 }`                                                   |
+| Red   | `984906f` | `npx vitest run app/src/planner-save-loop.test.ts`       | fails with: `expected undefined to be 4`                                                                 |
+| Green | `ef83134` | `npm run test:unit`                                      | the column alone: the 42 new-behaviour tests and 1 older one fail (notes)                                |
+| Green | `9405133` | `npm run test:unit`                                      | the column alone: 1721 pass; the 42 new-behaviour tests still fail (notes)                               |
+| Green | `5253e01` | `npm run test:unit`                                      | passes                                                                                                   |
+| Test  | `4a09d72` | `npx playwright test e2e/features/remote-import.spec.ts` | passes (the older dialog's editor, after the Green; it fails when the code is limited to the new dialog) |
 
 Notes on the evidence:
 
@@ -332,7 +336,8 @@ merged, and this branch is on top of `main`. Every Neon write needs the
 owner's yes in the chat, asked for that write.
 
 1. **Read first** (read only): `planners` on production has no column
-   `replaced_revision`, and note the number of its rows in the chat only.
+   `replaced_revision`; note the number of its rows in the chat only. Count
+   the Neon branches: step 2 makes one more, and the Free plan stops at 10.
 2. **The migration on a Neon branch** (owner's yes):
    `prepare_database_migration` with the text of
    `db/migrations/0002_replaced_revision.sql`, which makes a temporary branch
@@ -355,7 +360,8 @@ owner's yes in the chat, asked for that write.
    `preview/claude/p8-06c-replaced-on-another-device` of 2026-12-19 is a copy
    from before the column, and a preview on it would answer `500`. Delete it
    first (owner's yes). Not verified: whether the integration would use it
-   again.
+   again. The same holds for the preview branch of any other open pull request
+   made before step 3, once that one takes this code from `main`.
 6. **The owner's go, and the merge** on green CI, before batch 8.7.
 7. **After the deployment, every open tab and device is reloaded.** A tab of
    8.6b that stays open sends no value, so it is refused after any import or
@@ -390,13 +396,12 @@ replaced_revision` also drops its check. Only while no deployed code reads
 - [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 locally. CI has no run: no
       pull request yet.
-- [x] Coverage: DEF-062 8 / 8, DEF-059 52 / 52 coverage items have a passing
+- [x] Coverage: DEF-062 8 / 8, DEF-059 53 / 53 coverage items have a passing
       test.
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page (the
       one failed unit run is in the TDD log notes).
-- [x] Counts: `test:unit` 1763 passed, 12 skipped (58 files); `test:e2e` 306
-      passed, 4 skipped.
+- [x] Counts: `test:unit` 1763 passed, 12 skipped (58 files); `test:e2e` 307 passed, 4 skipped.
 - [ ] The release steps are done, and the migration id is on this page.
 
 ## Confirmation and regression testing
@@ -446,15 +451,18 @@ For DEF-059, on 2026-12-21; all 18 were caught at the first run:
 
 - **DEF-059, local checks** (code at `5253e01`): `format:check`, `lint`, the
   three typechecks and `check:pii` exit 0; `test:unit` 1763 passed, 12 skipped (58 files);
-  `test:e2e` 306 passed, 4 skipped.
-- **The TDD evidence check:** COUNT_TDD
+  `test:e2e` 307 passed, 4 skipped.
+- **The TDD evidence check** (`BASE_SHA=a8c3d69`, at `16f5aa8`): exit 0; all
+  10 Red rows fail at their commit with their message and pass at the head.
 - **Pictures:** no screenshot baseline changed. The new dialog has no
   screenshot test.
 - **Not verified:** the migration on Neon (it has run only on PGlite); the new
   code on a preview or on production; two saves of one user at the same moment
   (PGlite runs one transaction at a time; the check runs under the row lock
   every save takes first, which is Postgres's documented behaviour); the words
-  of the dialog with the teacher.
+  of the dialog with the teacher; a tab that runs the real build of 8.6b
+  against this server (what it shows is read from its code and from the API
+  test, not tried).
 - **When the branch is brought onto `main`:** the plan hub's line on open
   items still calls the wanted result of DEF-059 "TBD", and step 12 of the
   8.6b page says "Until the owner decides DEF-059". Both are changed then,
