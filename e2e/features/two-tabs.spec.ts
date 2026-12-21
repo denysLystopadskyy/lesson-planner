@@ -14,6 +14,7 @@ import {
   openGroupCard,
 } from "../ui/screenplay/tasks/group-tasks";
 import { importBackup } from "../ui/screenplay/tasks/csv-tasks";
+import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
 
 /**
  * Batch 8.6b, test condition C25: **two tabs** of the switched-on app on one
@@ -348,69 +349,167 @@ signedIn.describe(
 );
 
 /**
- * Batch 8.6c, test condition C17 (DEF-064): a group's form is open under the
- * conflict dialog. She takes the saved version, which puts the other
- * device's values and versions on this screen. The form still held a copy of
- * the old values, so its Save wrote them over the other device's save,
- * without a question.
+ * Batch 8.6c, test condition C17 (DEF-064): something is open under the
+ * conflict dialog that was made from the old values: a group's form, the
+ * calendar, a payment message. She takes the saved version, which puts the
+ * other device's values and versions on this screen. The old copy went on: a
+ * Save wrote it over the other device's change without a question, and a
+ * payment message could be copied with the old price.
  */
-signedIn.describe(
-  "C17 an editor open under the conflict dialog — scenario-based testing",
+const withLessons = configureTest({
+  serverState: plannerState({
+    groups: [
+      buildGroup({
+        name: "Monday Beginners",
+        price: 300,
+        currency: "UAH",
+        monthlyOverrides: {
+          "2026-06": { price: 300, dates: ["2026-06-15", "2026-06-22"] },
+        },
+      }),
+    ],
+    defaultCurrency: "UAH",
+  }),
+});
+
+/**
+ * The first tab saves a price of 450. The other tab renames the group on the
+ * old version, and its save is on its way: `release` lets it arrive, and the
+ * answer is a conflict. The group's dialog is open there.
+ */
+const renameOnItsWay = async (
+  first: { page: Page; actor: Actor },
+  other: { page: Page; actor: Actor },
+) => {
+  await first.actor.attemptsTo(
+    openGroupCard("Monday Beginners"),
+    editGroupInfo({ name: "Monday Beginners", price: 450, currency: "UAH" }),
+    closeModalWithEscape(),
+  );
+  await expect(first.page.locator("#syncIndicator")).toHaveText(SAVED);
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await other.page.route("**/api/planner/changes", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const sent = other.page.waitForRequest("**/api/planner/changes");
+  await other.actor.attemptsTo(
+    openGroupCard("Monday Beginners"),
+    editGroupInfo({ name: "Renamed", price: 300, currency: "UAH" }),
+  );
+  await sent;
+  return { release };
+};
+
+/** The one group on the server, as the first tab saved it. */
+const FIRST_TAB_SAVED = {
+  name: "Monday Beginners",
+  price: 450,
+  dates: ["2026-06-15", "2026-06-22"],
+};
+
+const theGroups = async (
+  request: Parameters<typeof readServer>[0],
+  token: string,
+) =>
+  (
+    (await readServer(request, token)).data?.body as {
+      name: string;
+      price: number;
+      dates: string[];
+    }[]
+  ).map(({ name, price, dates }) => ({ name, price, dates }));
+
+const useSaved = (page: Page) =>
+  page.getByRole("button", { name: "Use the saved version" });
+
+withLessons.describe(
+  "C17 an old copy open under the conflict dialog — scenario-based testing",
   () => {
-    signedIn(
-      "Use the saved version closes it, so the other device's price is not written over",
+    withLessons(
+      "Use the saved version closes a group's form, so the other device's price is not written over",
       async ({ actor, page, context, request, sessionToken }) => {
         const token = tokenOf(sessionToken);
         const other = await secondTab(context, page.url(), token);
-
-        // Given the first tab saves a new price,
-        await actor.attemptsTo(
-          openGroupCard("Monday Beginners"),
-          editGroupInfo({
-            name: "Monday Beginners",
-            price: 450,
-            currency: "UAH",
-          }),
-          closeModalWithEscape(),
-        );
-        await expect(page.locator("#syncIndicator")).toHaveText(SAVED);
-
-        // and the other tab renames the group; while that save is out,
-        let release = (): void => undefined;
-        const held = new Promise<void>((resolve) => {
-          release = resolve;
-        });
-        await other.page.route("**/api/planner/changes", async (route) => {
-          await held;
-          await route.continue();
-        });
-        const sent = other.page.waitForRequest("**/api/planner/changes");
-        await other.actor.attemptsTo(
-          openGroupCard("Monday Beginners"),
-          editGroupInfo({ name: "Renamed", price: 300, currency: "UAH" }),
-        );
-        await sent;
-        // she opens the form again, which copies the price of this screen,
+        const { release } = await renameOnItsWay({ page, actor }, other);
+        // Given she opens the form again, which copies this screen's price,
         await other.page.locator("#editGroupInfoBtn").click();
         await expect(other.page.locator("#groupPriceInput")).toHaveValue("300");
 
         // when the conflict comes and she takes the saved version,
         release();
-        await other.page
-          .getByRole("button", { name: "Use the saved version" })
-          .click();
+        await useSaved(other.page).click();
         await expect(other.page.locator("#conflictModal")).toHaveCount(0);
 
         // then no form with the old price is left to save.
         await expect(other.page.locator("#groupModal")).toHaveCount(0);
         await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
-        const groups = (await readServer(request, token)).data?.body as {
-          name: string;
-          price: number;
-        }[];
-        expect(groups.map(({ name, price }) => ({ name, price }))).toEqual([
-          { name: "Monday Beginners", price: 450 },
-        ]);
+        expect(await theGroups(request, token)).toEqual([FIRST_TAB_SAVED]);
+      },
+    );
+
+    // The dialog and the form go in one step. The Back that ends the form's
+    // route is a task of its own, some milliseconds later.
+    withLessons(
+      "There is no moment in which the form can be saved without the dialog over it",
+      async ({ actor, page, context, request, sessionToken }) => {
+        const token = tokenOf(sessionToken);
+        const other = await secondTab(context, page.url(), token);
+        const { release } = await renameOnItsWay({ page, actor }, other);
+        await other.page.locator("#editGroupInfoBtn").click();
+        release();
+        await expect(useSaved(other.page)).toBeVisible();
+
+        // When a script takes the saved version and tries to save the form
+        // at every step that comes before the next task of the page,
+        const saved = await other.page.evaluate(async () => {
+          const button = [
+            ...document.querySelectorAll<HTMLElement>("#conflictModal button"),
+          ].find((item) => item.textContent === "Use the saved version");
+          button?.click();
+          for (let i = 0; i < 200; i += 1) {
+            await Promise.resolve();
+            const save = document.querySelector<HTMLElement>("#saveGroupBtn");
+            if (save && !document.querySelector("#conflictModal")) {
+              save.click();
+              return true;
+            }
+          }
+          return false;
+        });
+
+        // then it never finds the form uncovered, and nothing is saved.
+        expect(saved).toBe(false);
+        await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
+        expect(await theGroups(request, token)).toEqual([FIRST_TAB_SAVED]);
+      },
+    );
+
+    withLessons(
+      "Use the saved version closes a payment message made from the old price",
+      async ({ actor, page, context, sessionToken }) => {
+        const token = tokenOf(sessionToken);
+        const other = await secondTab(context, page.url(), token);
+        const { release } = await renameOnItsWay({ page, actor }, other);
+        await other.actor.attemptsTo(openPaymentMessageForMonth("2026-06"));
+        const message = other.page.locator("#reviewModal");
+        await expect(other.page.locator("#reviewTextarea")).toHaveValue(/600/);
+
+        release();
+        await useSaved(other.page).click();
+
+        await expect(other.page.locator("#conflictModal")).toHaveCount(0);
+        await expect(message).toHaveCount(0);
+        await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
+        // and the message she opens now has the saved price.
+        await other.actor.attemptsTo(
+          openGroupCard("Monday Beginners"),
+          openPaymentMessageForMonth("2026-06"),
+        );
+        await expect(other.page.locator("#reviewTextarea")).toHaveValue(/900/);
       },
     );
   },

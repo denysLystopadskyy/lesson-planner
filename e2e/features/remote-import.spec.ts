@@ -510,3 +510,87 @@ nonEmpty.describe(
     );
   },
 );
+
+/* ---------------------------------------------------------------------------
+ * Batch 8.6c, C18 (second review, point 4): a file is read in a task of its own, so
+ * the planner can be loaded between her choice of the file and the import.
+ * ------------------------------------------------------------------------- */
+
+type HeldRead = Window & { readTheFile?: () => void };
+
+nonEmpty.describe(
+  "C18 An import and a load at the same time — scenario-based testing",
+  () => {
+    nonEmpty(
+      "A load while a CSV file is read: the import keeps the template that was loaded, and Undo gives the loaded planner back",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const read = () => readServer(request, token);
+        const file = testInfo.outputPath("groups.csv");
+        await writeCsv(file);
+        await expect(indicator(page)).toHaveText(SAVED);
+        answerConfirms(page);
+
+        // Given another device saves a new template and a new group,
+        await putServerDocument(request, token, "template", "From elsewhere");
+        const before = await read();
+        await putServerDocument(request, token, "data", [
+          ...((before.data?.body as unknown[] | undefined) ?? []),
+          buildGroup({ name: "From Another Device", dates: [] }),
+        ]);
+        // and this tab's next save shows it: the load is on its way,
+        let release = (): void => undefined;
+        const held = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        await page.route("**/api/planner/open", async (route) => {
+          await held;
+          await route.continue();
+        });
+        const loading = page.waitForRequest("**/api/planner/open");
+        await actor.attemptsTo(
+          addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
+          closeModalWithEscape(),
+        );
+        await loading;
+
+        // when she chooses a CSV file, and the load is drawn while it is read,
+        await page.evaluate(() => {
+          const readAsText = Object.getOwnPropertyDescriptor(
+            FileReader.prototype,
+            "readAsText",
+          )?.value as (this: FileReader, blob: Blob) => void;
+          FileReader.prototype.readAsText = function (blob) {
+            (window as HeldRead).readTheFile = () => {
+              readAsText.call(this, blob);
+            };
+          };
+        });
+        await actor.attemptsTo(importCsv(file));
+        release();
+        await expect(page.getByTestId("group-card-name")).toContainText([
+          "From Another Device",
+        ]);
+        await page.evaluate(() => {
+          (window as HeldRead).readTheFile?.();
+        });
+
+        // then the import replaces the groups and keeps the new template,
+        await expect.poll(() => namesOnServer(read)).toEqual(["From Csv"]);
+        expect((await read()).template?.body).toBe("From elsewhere");
+
+        // and Undo gives back the planner she saw when she said yes.
+        await actor.attemptsTo(undoImport());
+        await expect
+          .poll(async () => (await namesOnServer(read)).sort())
+          .toEqual([
+            "Friday Juniors",
+            "From Another Device",
+            "Monday Beginners",
+            "Thursday Advanced",
+          ]);
+        expect((await read()).template?.body).toBe("From elsewhere");
+      },
+    );
+  },
+);
