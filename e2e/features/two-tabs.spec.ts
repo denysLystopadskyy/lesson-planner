@@ -267,7 +267,7 @@ withLessons.describe(
   "C29 an old copy open under the conflict dialog — scenario-based testing",
   () => {
     withLessons(
-      "Use the saved version closes a group's form, so the other device's price is not written over",
+      "Use the saved version closes a group's form with the old price",
       async ({ actor, page, context, request, sessionToken }) => {
         const token = tokenOf(sessionToken);
         const other = await secondTab(context, page.url(), token);
@@ -328,7 +328,7 @@ withLessons.describe(
     // The editor she uses most. The form of a new group is the same dialog on
     // another route, and has no case of its own.
     withLessons(
-      "Use the saved version closes the calendar, and a day marked in it is not saved",
+      "Use the saved version closes the calendar with a day marked in it",
       async ({ actor, page, context, request, sessionToken }) => {
         const token = tokenOf(sessionToken);
         const other = await secondTab(context, page.url(), token);
@@ -433,6 +433,49 @@ withLessons.describe(
         expect(
           (await theGroups(request, token)).map(({ name }) => name).sort(),
         ).toEqual(["Friday Juniors", "Monday Beginners"]);
+      },
+    );
+
+    // Closing an editor is the browser's Back. With no editor open, a Back
+    // would take her off the page she is on.
+    withLessons(
+      "Use the saved version with no editor open leaves her on the week she was looking at",
+      async ({ actor, page, context, sessionToken }) => {
+        const token = tokenOf(sessionToken);
+        const other = await secondTab(context, page.url(), token);
+        const { release } = await renameOnItsWay({ page, actor }, other);
+        await other.actor.attemptsTo(closeModalWithEscape());
+        await expect(other.page.locator("#groupModal")).toHaveCount(0);
+        await other.page.getByRole("button", { name: "Next week" }).click();
+        await expect(other.page).toHaveURL(/#\/week\//);
+        const week = other.page.url();
+
+        release();
+        await useSaved(other.page).click();
+
+        await expect(other.page.locator("#conflictModal")).toHaveCount(0);
+        await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
+        await expect(other.page).toHaveURL(week);
+      },
+    );
+
+    // Her screen stays, so nothing on it is an old copy.
+    withLessons(
+      "Keep this screen leaves a group's form open",
+      async ({ actor, page, context, sessionToken }) => {
+        const token = tokenOf(sessionToken);
+        const other = await secondTab(context, page.url(), token);
+        const { release } = await renameOnItsWay({ page, actor }, other);
+        await other.page.locator("#editGroupInfoBtn").click();
+
+        release();
+        await other.page
+          .getByRole("button", { name: "Keep this screen" })
+          .click();
+
+        await expect(other.page.locator("#conflictModal")).toHaveCount(0);
+        await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
+        await expect(other.page.locator("#groupPriceInput")).toHaveValue("300");
       },
     );
   },
