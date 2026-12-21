@@ -615,6 +615,43 @@ nonEmpty.describe(
         );
       },
     );
+
+    // The browser's Back is done in a later task. A Back that is still on its
+    // way is slowed here to 300 ms, to make the gap long enough to hit.
+    nonEmpty(
+      "An editor closed by her while the load is drawn takes her one step back, not two",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        nonEmpty.fixme(
+          true,
+          "DEF-068: the load is drawn before her Back lands, so the drop calls close() a second time and she leaves the app",
+        );
+        const token = tokenOf(sessionToken);
+        const file = testInfo.outputPath("her-backup.json");
+        await refusedImport({ actor, page, request, token, file }, async () => {
+          await openTemplateEditor(page);
+        });
+        await page.goBack();
+        const { answer } = await reloadOnItsWay(page);
+        await page.goForward();
+        await expect(page.locator("#templateModal")).toBeVisible();
+        await page.evaluate(() => {
+          const back = window.history.back.bind(window.history);
+          window.history.back = () => {
+            setTimeout(back, 300);
+          };
+        });
+
+        // When she cancels the editor and the load is drawn at once,
+        await page.locator("#cancelTemplateBtn").click();
+        answer();
+        await expect(page.locator("#conflictModal")).toHaveCount(0);
+
+        // then she is still in the app, on the planner.
+        await page.waitForTimeout(1000);
+        expect(page.url()).toMatch(/^http:\/\/localhost:4173\//);
+        await expect(page.getByTestId("group-card-name")).toHaveCount(2);
+      },
+    );
   },
 );
 
