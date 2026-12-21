@@ -708,9 +708,14 @@ export const App = () => {
             setUndoMemory(null);
             remote.useSaved();
           }}
-          onReload={() => {
+          onReload={async () => {
             setUndoMemory(null);
-            return remote.reload();
+            const problem = await remote.reload();
+            // An editor opened before the answer holds a copy of the planner
+            // that is gone. Its Done would write that copy over the loaded
+            // planner on the new versions, so it closes (batch 8.6c).
+            if (problem === null && editing) close();
+            return problem;
           }}
         />
       )}

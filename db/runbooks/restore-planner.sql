@@ -20,6 +20,9 @@
 -- and a row they insert gets a new created_at (as after a PUT), so a restore
 -- can itself be undone with PART B. Both move updated_at forward and raise
 -- the revision, so an open tab meets a conflict or loads the planner again.
+-- Part B is a replacement of the whole planner, so it also sets
+-- replaced_revision (batch 8.6c): a tab with an unsent change from before it
+-- can only reload. Part A puts back one row and leaves that value alone.
 --
 -- What they do not do:
 --   - the settings and the template live in documents; restore them with
@@ -269,7 +272,8 @@ update planners
 set time_zone = (select time_zone from restore_zone),
     updated_at = greatest(date_trunc('milliseconds', clock_timestamp()),
       updated_at + interval '1 millisecond'),
-    revision = revision + 1
+    revision = revision + 1,
+    replaced_revision = revision + 1
 where user_id = '{{SUB}}';
 
 commit;

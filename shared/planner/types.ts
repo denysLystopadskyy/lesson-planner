@@ -80,6 +80,12 @@ export type Versioned<T> = { value: T; updatedAt: string };
 
 export type Planner = {
   revision: number;
+  /**
+   * The revision of the last replacement of the whole planner, 0 for never
+   * (batch 8.6c, DEF-059). A device sends back the value that came with the
+   * planner it holds.
+   */
+  replacedRevision: number;
   timeZone: Versioned<string>;
   confirmFrom: DateKey | null;
   groups: Versioned<GroupItem>[];

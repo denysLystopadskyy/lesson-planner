@@ -194,7 +194,12 @@ const move = async (
   if (difference !== null) throw new MoveRefused([difference]);
 
   await tx.execute(
-    sql`update planners set moved_at = ${NOW}, updated_at = ${NOW}
+    // A move gives every item a new id. The first one is of a planner no
+    // device holds yet (revision 0). One after the way back
+    // (`return-to-documents.sql`) replaces a planner that an open tab may
+    // still hold, so it counts as a replacement (batch 8.6c, DEF-059).
+    sql`update planners set moved_at = ${NOW}, updated_at = ${NOW},
+          replaced_revision = revision
         where user_id = ${userId}`,
   );
 };

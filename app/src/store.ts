@@ -70,12 +70,20 @@ export type SyncProblem =
   | { kind: "closed" };
 
 /**
- * An open conflict: the items the server holds in another version (she
- * chooses once for all of them), or a replacement that met a newer revision
- * (nothing was replaced; she reloads).
+ * An open conflict:
+ *
+ * - `items`: the server holds items in another version; she chooses once for
+ *   all of them;
+ * - `replaced`: **her** replacement met a newer revision; nothing was
+ *   replaced, and she reloads;
+ * - `replaced-elsewhere` (batch 8.6c, DEF-059): **another device** replaced
+ *   the whole planner, so her unsent changes have nothing left to change;
+ *   she reloads, and they are lost.
  */
 export type SyncConflict =
-  { kind: "items"; conflicts: Conflict[] } | { kind: "replaced" };
+  | { kind: "items"; conflicts: Conflict[] }
+  | { kind: "replaced" }
+  | { kind: "replaced-elsewhere" };
 
 export type SyncState = {
   status: SyncStatus;

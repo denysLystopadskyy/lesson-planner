@@ -34,8 +34,12 @@ export type Change = { kind: ItemKind; id: string; base: string | null } & (
   { value: unknown } | { deleted: true; lessons?: KnownLesson[] }
 );
 
-/** The body of `POST /api/planner/changes`. */
-export type ChangesRequest = { changes: Change[] };
+/**
+ * The body of `POST /api/planner/changes`. `replacedRevision` is the last
+ * replacement the sender's planner is from (batch 8.6c, DEF-059). A tab from
+ * before that batch does not send it.
+ */
+export type ChangesRequest = { changes: Change[]; replacedRevision?: number };
 
 /** The body of `PUT /api/planner`; the server gives every item a new version. */
 export type ReplaceRequest = {
@@ -78,11 +82,16 @@ export type Conflict =
       lessons: Versioned<LessonItem>[];
     };
 
-/** The body of every `409` of the saving routes. */
+/**
+ * The body of every `409` of the saving routes. `replaced` (batch 8.6c): the
+ * whole planner was replaced since the sender loaded it, so nothing it holds
+ * can be saved, and there is nothing to choose; it can only load again.
+ */
 export type ConflictAnswer = {
   revision: number | null;
   conflicts: Conflict[];
   error?: string;
+  replaced?: true;
 };
 
 /** 256 KB and 500 items for one `changes` request, 2 MB for a replacement. */
@@ -476,8 +485,16 @@ export const parseChanges = (
   body: unknown,
 ): { request: ChangesRequest } | { error: string } => {
   if (!isRecord(body)) return { error: "the request is not an object" };
-  const fields = fieldProblem(body, ["changes"]);
+  const tellsReplaced = "replacedRevision" in body;
+  const fields = fieldProblem(body, [
+    "changes",
+    ...(tellsReplaced ? ["replacedRevision"] : []),
+  ]);
   if (fields !== null) return { error: fields };
+  const { replacedRevision } = body;
+  if (tellsReplaced && !isWhole(replacedRevision, 0, INT_MAX)) {
+    return { error: "replacedRevision must be a whole number, 0 or more" };
+  }
   const list = body["changes"];
   if (!Array.isArray(list)) return { error: "changes must be a list" };
   if (list.length > CHANGES_MAX_ITEMS) {
@@ -498,7 +515,11 @@ export const parseChanges = (
     seen.add(key);
     changes.push(change);
   }
-  return { request: { changes } };
+  return {
+    request: tellsReplaced
+      ? { changes, replacedRevision: replacedRevision as number }
+      : { changes },
+  };
 };
 
 /**
