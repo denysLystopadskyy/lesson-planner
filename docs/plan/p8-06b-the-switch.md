@@ -99,9 +99,8 @@ The risk levels are the design's proposals; the owner has not rated them.
 - [x] The batch can pass its own exit criteria with only what it ships. The
       release-day steps are conditions of the merge, not of the exit criteria.
 - [x] #101 (a required CI check) is set: **done on 2026-12-21** (release-day
-      step 1). It was not set when read on 2026-12-19 (`gh api
-    …/branches/main/protection` answered "Branch not protected";
-      `…/rulesets` answered `[]`).
+      step 1). On 2026-12-19 the branch protection read answered "Branch not
+      protected" and the list of rulesets was empty.
 
 ## Test conditions
 
