@@ -740,14 +740,15 @@ and deletes (and for the snapshot of step 5, when the run says `yes`).
    **A session never starts, approves or re-runs this workflow**
    (`.claude/context/security-auth.md`); it prepares the owner's steps and
    reads the result afterwards.
-   - **Entry conditions.** Both must hold before the owner starts the run.
+   - **Entry conditions.** Both must hold before the owner starts the run. The
+     second is met; the first is read again on the day.
      1. **The environment, read by the planning session on the day** (GitHub's
         settings of the repository, a read): `neon-rehearsal` lists a **branch
         policy for `main` only**, **one required reviewer**, and **no
         administrators' bypass**. If one of the three is missing, the run does
         not start until the owner has set it. **Dated facts:**
         - The branch policy was still missing when read on 2026-12-21 at 16:10
-          UTC (after the trial run; `deployment_branch_policy` was `null`).
+          UTC (after the first trial run; `deployment_branch_policy` was `null`).
         - **It is set.** On 2026-12-21 at 16:31 UTC the planning session set it
           through GitHub's API, on the owner's word "Set the rule", and read it
           back: custom branch policies on; exactly one policy, `main` (a
@@ -755,23 +756,22 @@ and deletes (and for the snapshot of step 5, when the run says `yes`).
           bypass; one secret, `NEON_REHEARSAL_PROJECT_ID`. Evidence on issue
           [#124](https://github.com/denysLystopadskyy/lesson-planner/issues/124#issuecomment-7919146527).
           **Not shown:** that GitHub refuses a run from another branch.
-     2. **A second trial run by the owner has passed. It has not happened
-        yet (open).** Batch 8.6e
+     2. **A second trial run by the owner has passed: met on 2026-12-21.** Run
+        50854536989 (below), with the stricter first check of batch 8.6e
         ([page](p8-06e-environment-branch-rule.md), merged on 2026-12-21 at
-        16:45 UTC as #164) made the workflow's first check refuse a run when
-        administrators can bypass the environment's rules, or when the
-        environment is not limited to the branch `main`. So the first check
-        **does** look at the branch policy now; before 8.6e it looked only at
-        the reviewer, and the trial run passed without the rule. **Not
-        verified:** the stricter check has never run on GitHub. It reads
-        `can_admins_bypass`, a field that GitHub's documentation does not list,
-        and the list of branch policies, both with the job's own token. If the
-        token does not get them, the check refuses every run. The planning
-        session still reads the environment on the day.
+        16:45 UTC as #164). That check refuses a run when administrators can
+        bypass the environment's rules, or when the environment is not limited
+        to the branch `main`; before 8.6e it looked only at the reviewer. It
+        passed on the real setup, so the job's own token gets
+        `can_admins_bypass`, a field that GitHub's documentation does not
+        list, and can read the list of branch policies. **Not shown:** that
+        the check refuses a wrong setup on GitHub (the unit tests cover the
+        refusals).
    - **Run it:** Actions → Rehearse the move → Run workflow, from `main`,
      with **ref** = the branch of this pull request, **sha** = its head
      commit (all 40 digits, read from the pull request page on the day; this
-     page holds no sha) and **snapshot** = `yes` (step 5). Approve the run
+     page holds no sha) and **snapshot** = `yes` or `no`, as step 5 says; read
+     step 5 before you start the run. Approve the run
      when GitHub asks. The run checks that the branch is at that commit,
      makes a Neon branch of production with a password of its own, runs
      `scripts/rehearse-move.mts --on-a-branch` on it in a container (the
@@ -793,16 +793,20 @@ and deletes (and for the snapshot of step 5, when the run says `yes`).
      `NEON_REHEARSAL_API_KEY` (8.6d page, "The owner's setup", step 4). After
      the last run of the day, look at the Neon branch list, then revoke the
      key in Neon and delete the environment secret (same page, step 5). The
-     environment holds no key between runs.
+     environment should hold no key between runs. **Dated fact:** when read on
+     2026-12-21 at 17:12 UTC, after the second trial run, it still held
+     `NEON_REHEARSAL_API_KEY` (set at 17:09:38 UTC). Revoking that key and
+     deleting the secret were the owner's open steps; **not verified** as done
+     ([#124](https://github.com/denysLystopadskyy/lesson-planner/issues/124#issuecomment-7920311524)).
    - **Decided by the owner on 2026-12-21, in chat: "Workflow replaces".**
      The run of the workflow replaces the by-hand run of the two return
      runbooks in the Neon SQL editor. The by-hand way stays only as the
      fallback for a day when the workflow cannot run (below). **The known
      rest of the risk:** the two files have run whole, as text, through psql
-     on a Neon copy of production (the trial run); they have never run in the
+     on a Neon copy of production (both trial runs); they have never run in the
      Neon SQL editor, where the way back of step 11 would run them. Source:
      [issue #124](https://github.com/denysLystopadskyy/lesson-planner/issues/124#issuecomment-7918564181).
-   - **The trial run (done on 2026-12-21).** Run 50836724478, from `main`
+   - **The first trial run (done on 2026-12-21).** Run 50836724478, from `main`
      at `583852f` (batch 8.6d), snapshot `no`, started and approved by the
      owner, green; the planning session read the result afterwards (reads
      only). The full result is on issue
@@ -815,21 +819,36 @@ and deletes (and for the snapshot of step 5, when the run says `yes`).
        afterwards; production's only role kept its `updated_at` of
        2026-09-17, and `/api/health` answered `db: ok` after production's
        compute started again. So the password reset left production alone.
-     - **It did not show:** the snapshot step (skipped, so it has never run on
-       GitHub); that Neon **honours** the expiry (the branch lived 34
+     - **It did not show:** the snapshot step (skipped; the second trial run
+       has it); that Neon **honours** the expiry (the branch lived 34
        seconds); a cancel, a time-out or a kill with no signal; whether
        GitHub's approval dialog shows the run's inputs; the other lines of
        "Not verified by anyone" on the 8.6d page that a green run cannot show.
        The trial also did not show that the branch policy works, because the
-       policy was missing then. It was run with the first check of 8.6d; the
-       check of 8.6e has not run on GitHub (entry condition 2).
-     - **After the trial (2026-12-21):** the owner says the trial key is
+       policy was missing then. It ran with the first check of 8.6d.
+     - **After this trial (2026-12-21):** the owner says its key is
        revoked in the Neon console; a session cannot see that, so it is not
        verified by a read. The environment secret `NEON_REHEARSAL_API_KEY` is
        deleted: the environment listed one secret,
-       `NEON_REHEARSAL_PROJECT_ID`, when read at 16:10 UTC. The branch policy
+       `NEON_REHEARSAL_PROJECT_ID`, when read at 16:10 UTC (the second trial
+       run set a new one). The branch policy
        for `main` was still missing at that time; it was set at 16:31 UTC (entry
        condition 1).
+   - **The second trial run (done on 2026-12-21).** Run 50854536989, from
+     `main` at `3a4518b` (batch 8.6e), snapshot `yes`, started and approved by
+     the owner, green, from 17:10:04 to 17:11:04 UTC; the planning session read
+     the result afterwards (reads only). The full result is on issue
+     [#124](https://github.com/denysLystopadskyy/lesson-planner/issues/124#issuecomment-7920311524).
+     - **It showed:** the stricter first check passes on the real setup (entry
+       condition 2); the rehearsal as in the first trial ("Rehearsal: 2 of 2
+       accounts equal.", both runbook lines, the branch deleted, no
+       `rehearsal/…` branch left); **the snapshot step works** (step 5);
+       production's only role kept its `updated_at` of 2026-09-17, and
+       `/api/health` answered `db: ok`.
+     - **It did not show:** that GitHub refuses a run of an edited workflow
+       file from another branch; that the first check refuses a wrong setup
+       on GitHub; a cancel, a time-out or a kill with no signal; that Neon
+       honours the expiry (this branch lived 30 seconds).
    - **If the workflow cannot run: the by-hand way (the fallback only).**
      Use it only on a day when the workflow cannot run. It is the way of
      this page before batch 8.6d; since the owner's decision it does not run
@@ -855,19 +874,26 @@ and deletes (and for the snapshot of step 5, when the run says `yes`).
          each. This shows that the files run in the editor the way-back step
          11 uses.
        - Then delete the branch (owner's yes).
-5. **One Neon snapshot of production** (owner's approval of the run). Choose
-   **snapshot** = `yes` in the run of step 4: one approval covers both. The
-   workflow takes the snapshot only after a passing rehearsal, and only when
-   the project holds no manual snapshot yet (the Free plan allows one). The
-   log then says "A snapshot of production was taken:
-   before-the-switch-<date>."
-   - **Not verified:** the snapshot step has **never run on GitHub**; the
-     trial run used `no`. The project held no manual snapshot when read on
-     2026-12-21, so the one place of the Free plan was free.
-   - **The fallback:** if the snapshot step fails or is skipped, take the
-     snapshot by hand in the Neon console (owner's yes; the Free plan allows
-     one manual snapshot), as this step said before batch 8.6d. Take it
-     before step 7, the merge.
+5. **One Neon snapshot of production.** The snapshot is part of the run of
+   step 4. **One exists already:** `before-the-switch-2026-12-21`, of the
+   production branch, taken by the second trial run at 17:10:15 UTC on
+   2026-12-21 ([#124](https://github.com/denysLystopadskyy/lesson-planner/issues/124#issuecomment-7920311524)).
+   It is the only manual one, and the Free plan allows one. The planning
+   session advises to keep it until release day.
+   - **On release day, before step 4 starts,** the planning session reads
+     whether production changed since 17:10:15 UTC on 2026-12-21 (read only).
+     - **Not changed:** this snapshot is the one before the switch. The run of
+       step 4 uses **snapshot** = `no`.
+     - **Changed:** the owner has this snapshot deleted first (a Neon write,
+       the owner's yes in the chat), and the run of step 4 uses **snapshot** =
+       `yes`: one approval covers both. The workflow takes a snapshot only
+       when the project holds no manual one, and only after a passing
+       rehearsal. So from the deletion until the run has passed there is no
+       manual snapshot. The log then says "A snapshot of production was
+       taken: before-the-switch-<date>."
+   - **The fallback:** if the snapshot step fails or is skipped when it was
+     needed, take the snapshot by hand in the Neon console (owner's yes), as
+     this step said before batch 8.6d. Take it before step 7, the merge.
 6. **Each account's backup file and a private note, before the merge.** The
    owner cannot sign in as the teacher, so she saves her backup file from the
    Backup menu and gives it to the owner; the owner saves one of the owner's
