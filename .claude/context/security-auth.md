@@ -825,10 +825,11 @@ frame-ancestors 'none'; base-uri 'none'; object-src 'none'`. RP-10 called a
   see "Decided in batch 8.6d".)
   (2) The review found that `main` had **no branch protection**, so a red
   suite could merge and deploy, and the CI gate deployment.md chose was not in
-  force. **The rule was set on 2026-12-21:** `main` requires the `checks` and
-  `tdd-evidence` jobs and binds administrators (deployment.md, "CI is a
-  required check on `main`"); which jobs stay required is still an open
-  decision of the owner. (3) Neon's trusted-origin
+  force. **The rule was set on 2026-12-21:** at first with `checks` and
+  `tdd-evidence` and administrators bound ("bind everyone"), then, decided by
+  the owner in chat the same day ("Checks only"), with `checks` as the one
+  required job, administrators still bound (deployment.md, "The `checks` job
+  is a required check on `main`"). (3) Neon's trusted-origin
   list has grown to **ten entries**, seven of them per-deployment URLs that
   something adds automatically; all are ours, but an unbounded list stops being
   auditable.

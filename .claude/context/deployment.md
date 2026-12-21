@@ -113,15 +113,16 @@ Owner decisions, in chat, 2026-12-10.
   2026-12-09). It could only run on the old site, which is off. Her old copy
   stays in her own browser under the `github.io` origin.
 - **Rollback is now Vercel's only:** Instant Rollback to the previous
-  deployment, plus `git revert`. (A revert pull request cannot merge under the
-  required checks today; see "A revert pull request cannot merge" below, TBD.)
+  deployment, plus `git revert`. (The revert is a pull request: it merges when
+  its `checks` job is green, the time of one CI run; see "The `checks` job is a
+  required check on `main`" below.)
 - **After the switch (batch 8.6b), rollback has a first step in the
   database** (batch [8.6a](../../docs/plan/p8-06a-server-ready-for-the-move.md),
   2026-12-19). `db/runbooks/return-to-documents.sql` takes each
   moved account back to its `data` document and locks it; then `git revert`
-  of the switch, merged and deployed (**that revert cannot merge under the
-  required checks today**; see "A revert pull request cannot merge" below,
-  TBD). **Not Instant Rollback**: it reaches
+  of the switch, merged and deployed (the revert is a pull request and merges
+  when its `checks` job is green, the time of one CI run; a direct push to
+  `main` is refused). **Not Instant Rollback**: it reaches
   only the deployment directly before, and every merge to `main` makes a new
   one. The way back exists only until batch 8.7 merges. The order of the
   release day is on the 8.6a page.
@@ -259,8 +260,8 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
   request itself (squash), through the pull-request activity subscription. This
   is the owner's "merge automatically when CI passes". **GitHub auto-merge stays
   off:** when this was written `main` had no required checks, so GitHub would
-  merge at once (since 2026-12-21 it has two; see "CI is a required check on
-  `main`"), and CLAUDE.md forbids it. A red pull request is never merged.
+  merge at once (since 2026-12-21 it has one, `checks`; see "The `checks` job is a
+  required check on `main`"), and CLAUDE.md forbids it. A red pull request is never merged.
 - **The order is now:** Step 0, 6.0, {6.1 and 6.4 in parallel}, 6.2, 6.3, 6.5,
   6.6, then **4.3** (the teacher moves), then 4.4. The teacher moves after the
   data layer exists, so she moves once, into her account.
@@ -311,11 +312,11 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
   action, recommended), or deploy from GitHub Actions with `vercel build` and
   `vercel deploy --prebuilt`, gated on the verify job. Batch 4.3 recorded no
   choice. **Chosen on 2026-12-21:** the first way, a required status check; see
-  "CI is a required check on `main`" below.
+  "The `checks` job is a required check on `main`" below.
 - **Rollback on Vercel:** Instant Rollback to the immediately previous
-  deployment (the Hobby limit), plus `git revert` of the offending PR (which
-  cannot merge under the required checks today; see "A revert pull request
-  cannot merge", TBD). The
+  deployment (the Hobby limit), plus `git revert` of the offending PR (a pull
+  request that merges when its `checks` job is green; see "The `checks` job is a
+  required check on `main`"). The
   Pages-era rollback (`PAGES_ACTIONS=false`) ended on 2026-12-10 (4.4).
 - **Build settings** (also in the 4.1 runbook): root = repository root; build
   `npm run build:app`; output `app/dist`; install `npm ci`; Node 24.
@@ -411,42 +412,52 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
   from the teacher's data. Never remove it before the cutover in batch
   [2a.4](../../docs/plan/p2a-04-cutover.md), which is where the prefix is
   dropped deliberately and the app moves to `/`.
-- **CI is a required check on `main`** (set on 2026-12-21; it was advisory
-  before). Option 1 of [#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101). **Decided by the owner on 2026-12-21, in chat:
-  "bind everyone".** The planning session set it through GitHub's API on that
-  word at 16:12 UTC and read it back
-  ([the record](https://github.com/denysLystopadskyy/lesson-planner/issues/101#issuecomment-7918563205)). It is classic branch
-  protection on `main`, with no rule set:
-  - required status checks `checks` and `tdd-evidence`, accepted only from
-    GitHub Actions;
-  - **administrators are bound too** (`enforce_admins` on). Every session works
-    through the owner's account, which is an administrator, so only this form
-    stops a session;
+- **The `checks` job is a required check on `main`** (since 2026-12-21; CI was
+  advisory before). Option 1 of [#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101).
+  **History, all on 2026-12-21.** At 16:12 UTC the planning session set
+  classic branch protection on `main` on the owner's word in chat, "bind
+  everyone", with two required checks, `checks` and `tdd-evidence`
+  ([the record](https://github.com/denysLystopadskyy/lesson-planner/issues/101#issuecomment-7918563205)).
+  **Decided by the owner on 2026-12-21, in chat: "Checks only".** At 16:37 UTC
+  the planning session changed the rule and read it back
+  ([the record](https://github.com/denysLystopadskyy/lesson-planner/issues/101#issuecomment-7919318164)). What `main` has now (classic
+  branch protection, no rule set):
+  - **one** required status check, `checks`, accepted only from GitHub
+    Actions;
+  - **administrators are bound too** (`enforce_admins` on, from "bind
+    everyone"). Every session works through the owner's account, which is an
+    administrator, so only this form stops a session;
   - no required review (the owner is the only person here), and a pull request
     need not be up to date with `main` first (`strict` off);
   - force pushes to `main` and deleting `main` are off.
   - **What it changes for the work:** a direct push to `main` is refused, so
-    everything goes through a pull request. If a job is renamed or split,
-    change the required check with it (see testing.md).
-  - **A revert pull request cannot merge under this rule** (read from
+    everything goes through a pull request, and it merges when its `checks`
+    job is green. If the job `checks` is renamed or split, change the required
+    check with it (see testing.md). If CI itself is broken, the owner can
+    switch the rule off in Settings → Branches.
+  - **`tdd-evidence` is not required.** It was required from 16:12 to 16:37
+    UTC. It still runs on every pull request, and the planning session reads
+    its result before every merge. **Why:** the way back after a bad release
+    is a revert pull request, and `tdd-evidence` fails on a revert (read from
     `scripts/check-tdd-evidence.mjs` on `main` on 2026-12-21; **not run**). A
     revert of a merged batch changes production code, and it deletes that
     batch's page when the page was new in the batch. The script leaves out a
     page the branch deleted ("A page the branch deleted has no log to read"),
     so rule R2 of its decision table applies (production code changed, no batch
-    page changed) and the `tdd-evidence` job fails. When the revert touches an
-    older page, rule R9 fails it. `tdd-evidence` is required and administrators
-    are bound, so GitHub refuses the merge. This is the way back of batch 8.6b
-    ("merge the revert"). testing.md §1.5 has no exception for a revert.
-    **TBD: the owner's decision, asked on 2026-12-21.** Either only `checks`
-    stays required, or both stay required and the owner switches the rule off
-    in Settings → Branches before a revert merges. If CI itself is broken, the
-    owner can switch the rule off in the same way.
-  - **Seen right after it was set:** pull request #164, with its `checks` job
-    still running, changed from "unstable" to "blocked"; pull request #159, with
-    both jobs green, stayed "clean". **Not shown:** a pull request with a red
-    job was not tried, and how a Dependabot pull request stands under the rule
-    is not verified (none was open, and `tdd-evidence` has never run on one).
+    page changed) and the job fails; when the revert touches an older page,
+    rule R9 fails it. With only `checks` required, a revert whose suite is
+    green can merge: that is the way back of batch 8.6b ("merge the revert"),
+    and it takes the time of one CI run. testing.md §1.5 has no exception for a
+    revert. **An idea, not a decision:** the evidence check could learn what a
+    revert is, and then `tdd-evidence` could be required too.
+  - **Seen right after each change:** with both jobs required, pull request
+    #164, with its `checks` job still running, changed from "unstable" to
+    "blocked", and #159, with both jobs green, stayed "clean". After "Checks
+    only", #164 with a running `checks` job stayed "blocked" and #159 with
+    `checks` green stayed "clean". **Not shown:** a pull request with a red
+    `checks` job was not tried, no revert pull request was opened, and how a
+    Dependabot pull request stands under the rule is not verified (none was
+    open, and `tdd-evidence` has never run on one).
 - **CI runs every typecheck; `deploy.yml` does not.** This used to read the
   other way round, and was corrected in batch
   [4.2](../../docs/plan/p4-02-api-skeleton-local-server.md). `typecheck:app`
@@ -465,14 +476,13 @@ and the owner chose to retire GitHub Pages at once (in chat, 2026-12-09).
 
 Each open item names its owner and the date it was raised (batch 6.6 rule,
 2026-12-08). The last one, raised on 2026-09-09 and tracked as GitHub issue
-#101, was decided on 2026-12-21, **but the issue stays open**: until its
-records are merged, and until the owner decides which jobs stay required (the
-TBD about reverts under "CI is a required check on `main`", asked on
-2026-12-21):
+#101, was decided on 2026-12-21. **The issue closes when pull request #164
+is merged**, which carries its records:
 
 - ~~The CI-gate choice: required status check, or CLI deploy from Actions —
   batch 4.3. Needed by: 4.3; still open after 4.3 closed on 2026-12-09. Once
   4.4 deletes `deploy.yml`, nothing stops a red suite from deploying to
-  her.~~ **Decided on 2026-12-21 (owner, in chat, "bind everyone"):** the
-  required status check, with administrators bound; see "CI is a required
-  check on `main`" above. **Open: which jobs stay required** (the TBD there).
+  her.~~ **Decided by the owner on 2026-12-21, in chat: "bind everyone"** (the
+  required status check, with administrators bound) **and "Checks only"**
+  (only `checks` is required); see "The `checks` job is a required check on
+  `main`" above. Nothing is open here.

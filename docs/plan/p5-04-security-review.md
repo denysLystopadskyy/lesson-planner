@@ -41,12 +41,15 @@ saw. Every row got a result.
 | 23  | Non-sensitive env vars; account recovery path written         | Partly — owner: delete the dead variables, write the recovery path                                                                      |
 
 **Check 6, checked again on 2026-12-21** ([#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101), [the record](https://github.com/denysLystopadskyy/lesson-planner/issues/101#issuecomment-7918563205)):
-`main` now has classic branch protection that requires the `checks` and
-`tdd-evidence` jobs and binds administrators, so a pull request needs both
-jobs green to merge. **Seen:** pull request #164, with its `checks` job
-still running, changed from "unstable" to "blocked", and #159, with both jobs
-green, stayed "clean". **Not shown:** a pull request with a red job was not
-tried, and Dependabot's pull requests are not verified. The row above is the
+`main` now has classic branch protection that binds administrators and
+requires one job, `checks`, so a pull request needs it green to merge. It was
+set at 16:12 UTC with `checks` and `tdd-evidence`, and changed at 16:37 UTC to
+`checks` only (owner, in chat: "Checks only"; [the record](https://github.com/denysLystopadskyy/lesson-planner/issues/101#issuecomment-7919318164)), because
+`tdd-evidence` fails a revert. **Seen:** pull request #164, with its `checks`
+job still running, was "blocked" under both settings, and #159, with `checks`
+green, stayed "clean". **Not shown:** a pull request with a red `checks` job
+was not tried, no revert pull request was opened, and Dependabot's pull
+requests are not verified. The row above is the
 earlier result and is left as it was.
 
 **Rotating a credential.** The database password: reset in the Neon console,

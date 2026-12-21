@@ -237,9 +237,10 @@ red-green cycle has one Red row per red commit.
   "dead-code deletion" and "tests for existing behaviour" pass with a note: the
   check cannot verify them, so the owner reviews them.
 
-The job is a required check on `main` since 2026-12-21, like the `checks` job
-([#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101)). It
-does not prove that the test checks the right thing; a review of the test still does that.
+The job is not a required check on `main`: since 2026-12-21 only `checks` is
+(owner: "Checks only",
+[#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101)). It
+runs on every pull request, and its result is read before a merge. It does not prove that the test checks the right thing; a review of the test still does that.
 
 **Named exceptions.** When no test can fail first, the TDD log names one of the
 exceptions below. They are the owner's answer given in advance, so where
@@ -268,13 +269,11 @@ pull request for a later review.
 **A revert is not covered by any exception (2026-12-21).** A revert of a
 merged batch changes production code and may delete that batch's page. The
 `tdd-evidence` job leaves a deleted page out, so it sees no page of the pull
-request (rule R2) or only a merged batch's rows (rule R9), and it fails. Since
-the job became a required check on 2026-12-21 (administrators bound), GitHub
-refuses to merge such a revert. This is read from `scripts/check-tdd-evidence.mjs`
-and not run. **TBD: the owner's decision, asked on 2026-12-21**: either only
-`checks` stays required, or both stay required and the owner switches the rule
-off before a revert merges. No new exception is invented here. See
-[deployment.md](deployment.md).
+request (rule R2) or only a merged batch's rows (rule R9), and it fails. This
+is read from `scripts/check-tdd-evidence.mjs` and not run. No new exception is
+invented. **Decided by the owner on 2026-12-21, in chat: "Checks only":** the
+job is not a required check, so a revert whose `checks` job is green can merge
+(see [deployment.md](deployment.md)).
 
 **TBD for the owner: a comment-only change to production code** (owner: owner;
 raised 2026-10-17; needed by: the next batch that has only a comment change).
