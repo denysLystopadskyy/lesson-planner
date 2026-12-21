@@ -670,6 +670,14 @@ round changed no non-test file of the app, the server or `shared/`.
   ([#160](https://github.com/denysLystopadskyy/lesson-planner/issues/160)),
   on its branch, where the test is too. Until 8.6c is live: after a conflict
   dialog, close an open form without saving, and open it again.
+- **H. Found on 2026-12-21, in the second review of 8.6c: an import is built
+  from the render before its file was read.** DEF-065 (medium, proposed):
+  `importCsv` and `importBackup` in `app/src/App.tsx`. If a load is drawn
+  while the file is read, the CSV import writes the old template over the
+  other device's, and the Undo of either import holds the planner from before
+  the load. Older than 8.6b, so it is here too. Not fixed here: **fixed in
+  batch 8.6c**, on its branch, where the test is too. Until 8.6c is live: do
+  not import a file while another device is open.
 
 ## Release-day list
 
