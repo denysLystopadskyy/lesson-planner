@@ -231,6 +231,7 @@ in the full hub at `39106ad`.
 | [8.6a](p8-06a-server-ready-for-the-move.md)                       | The server is ready for the move, not switched on                                         | In progress, #124               |
 | [8.6d](p8-06d-rehearsal-workflow.md)                              | The rehearsal of the move and the snapshot run as one workflow                            | Merged 2026-12-21, #162         |
 | [8.6e](p8-06e-environment-branch-rule.md)                         | The first check of that workflow asks for "main only" and no administrator bypass         | In progress, #163               |
+| [DEF-066](def-066-hook-time-limit.md)                             | A hook that starts a database gets 60 seconds, not 10                                     | In progress                     |
 | 8.6b – 8.10                                                       | Lessons and week view: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned                         |
 
 ## Phase gates
