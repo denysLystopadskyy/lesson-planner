@@ -303,6 +303,53 @@ describe("C13 a new start after everything was deleted — state transition test
   });
 });
 
+/**
+ * The same tab can also replace: an import, or an Undo that brings the
+ * deleted planner back. `PUT` is guarded by the revision, and a new planner
+ * starts at revision 0 again, so the revision alone does not tell.
+ */
+describe("C13 a replacement from a tab with a deleted planner — decision table testing", () => {
+  const replaceAs = async (token: string, known: number | undefined) =>
+    replace(token, {
+      revision: (await readOpen(token)).revision,
+      ...(known === undefined ? {} : { replacedRevision: known }),
+      timeZone: "Europe/Warsaw",
+      groups: [group({ name: "Deleted, and back" })],
+      lessons: [],
+      settings: { defaultCurrency: "UAH" },
+      template: null,
+    });
+
+  it("the revision fits by chance, the number does not: 409, and nothing is replaced", async () => {
+    const { token } = await newUser();
+    const old = replacedOf(await readOpen(token)) as number;
+    await remove(token);
+    const fresh = await readOpen(token);
+
+    const response = await replaceAs(token, old);
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      revision: fresh.revision,
+      conflicts: [],
+      error: expect.stringContaining("Reload") as unknown,
+    });
+    expect(await readOpen(token)).toEqual(fresh);
+  });
+
+  it.each([
+    ["the number fits too", true],
+    ["a tab from before this batch does not say it", false],
+  ])("the revision fits, and %s: replaced", async (_title, says) => {
+    const { token } = await newUser();
+    const number = replacedOf(await readOpen(token)) as number;
+
+    const response = await replaceAs(token, says ? number : undefined);
+
+    expect(response.status).toBe(200);
+  });
+});
+
 describe("C6 the checks that come before it — error guessing", () => {
   it("a locked planner still answers 503, not a replacement", async () => {
     const { sub, token } = await newUser();

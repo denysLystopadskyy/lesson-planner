@@ -346,3 +346,72 @@ signedIn.describe(
     );
   },
 );
+
+/**
+ * Batch 8.6c, test condition C17 (DEF-064): a group's form is open under the
+ * conflict dialog. She takes the saved version, which puts the other
+ * device's values and versions on this screen. The form still held a copy of
+ * the old values, so its Save wrote them over the other device's save,
+ * without a question.
+ */
+signedIn.describe(
+  "C17 an editor open under the conflict dialog — scenario-based testing",
+  () => {
+    signedIn(
+      "Use the saved version closes it, so the other device's price is not written over",
+      async ({ actor, page, context, request, sessionToken }) => {
+        const token = tokenOf(sessionToken);
+        const other = await secondTab(context, page.url(), token);
+
+        // Given the first tab saves a new price,
+        await actor.attemptsTo(
+          openGroupCard("Monday Beginners"),
+          editGroupInfo({
+            name: "Monday Beginners",
+            price: 450,
+            currency: "UAH",
+          }),
+          closeModalWithEscape(),
+        );
+        await expect(page.locator("#syncIndicator")).toHaveText(SAVED);
+
+        // and the other tab renames the group; while that save is out,
+        let release = (): void => undefined;
+        const held = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        await other.page.route("**/api/planner/changes", async (route) => {
+          await held;
+          await route.continue();
+        });
+        const sent = other.page.waitForRequest("**/api/planner/changes");
+        await other.actor.attemptsTo(
+          openGroupCard("Monday Beginners"),
+          editGroupInfo({ name: "Renamed", price: 300, currency: "UAH" }),
+        );
+        await sent;
+        // she opens the form again, which copies the price of this screen,
+        await other.page.locator("#editGroupInfoBtn").click();
+        await expect(other.page.locator("#groupPriceInput")).toHaveValue("300");
+
+        // when the conflict comes and she takes the saved version,
+        release();
+        await other.page
+          .getByRole("button", { name: "Use the saved version" })
+          .click();
+        await expect(other.page.locator("#conflictModal")).toHaveCount(0);
+
+        // then no form with the old price is left to save.
+        await expect(other.page.locator("#groupModal")).toHaveCount(0);
+        await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
+        const groups = (await readServer(request, token)).data?.body as {
+          name: string;
+          price: number;
+        }[];
+        expect(groups.map(({ name, price }) => ({ name, price }))).toEqual([
+          { name: "Monday Beginners", price: 450 },
+        ]);
+      },
+    );
+  },
+);

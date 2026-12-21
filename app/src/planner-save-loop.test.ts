@@ -1125,6 +1125,15 @@ describe("C9 which replacement the tab says it knows — state transition testin
     expect(knownIn(2)).toBe(4);
   });
 
+  it("a replacement says the value too", async () => {
+    const h = startLoop(plannerOf(5, 10000, 4));
+    h.replace([groupOf(20000)]);
+    await advance(1000);
+
+    expect(request(0).method).toBe("PUT");
+    expect(knownIn(0)).toBe(4);
+  });
+
   it("the tab's own replacement brings its value", async () => {
     const h = startLoop(plannerOf(4));
     h.replace([groupOf(20000)]);

@@ -595,6 +595,15 @@ describe("parseReplace — equivalence partitioning", () => {
     expect(parseReplace(body)).toEqual({ request: body });
   });
 
+  // Batch 8.6c, C7: the last replacement the device knows, as in `changes`.
+  it("accepts a known replacement, and refuses one that is not a number", () => {
+    const told = { ...body, replacedRevision: 7 };
+    expect(parseReplace(told)).toEqual({ request: told });
+    expect(parseReplace({ ...body, replacedRevision: -1 })).toEqual({
+      error: "replacedRevision must be a whole number, 0 or more",
+    });
+  });
+
   it("accepts Clear All: no groups and no lessons", () => {
     const empty = { ...body, groups: [], lessons: [] };
     expect(parseReplace(empty)).toEqual({ request: empty });
