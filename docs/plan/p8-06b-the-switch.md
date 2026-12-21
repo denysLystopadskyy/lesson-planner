@@ -585,6 +585,9 @@ the move, the store, the screen adapter and the dialog.
   session's round: 57 files, 1716 passed and 12 skipped, the two new skips
   being DEF-060 and DEF-061); `test:e2e` 301 passed
   and 4 skipped, run at `0aefc2d` (at `c2eb144`: 291 passed and 5 skipped).
+- **Local checks at `35f80f3`** (the code is still `a74c7f6`; 2026-12-21):
+  `test:unit` 60 files, 1952 passed and 12 skipped; `test:e2e` 315 passed and
+  5 skipped (the new skip is the pinned DEF-068 case).
 - **Local checks at `d95cdf5`** (the leftover path of DEF-064 fixed,
   2026-12-21): `test:unit` 60 files, 1952 passed and 12 skipped; `test:e2e` 313 passed and 4 skipped.
 - **Local checks at `6ee1110`** (DEF-064 fixed, 2026-12-21): `test:unit` 60
