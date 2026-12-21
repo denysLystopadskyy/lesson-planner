@@ -76,6 +76,13 @@ const SECRETS = [
   HASH,
 ];
 
+/** The two fixed lines about the new branch, and the two about its expiry. */
+const MADE = "A Neon branch of production was made for this run.";
+const OWN_PASSWORD = "The Neon branch has a password of its own.";
+const EXPIRES = "It expires in two hours if no step deletes it.";
+const NO_EXPIRY =
+  "Neon did not confirm an expiry: if no step deletes it, delete it in the Neon console.";
+
 /** The values that the helper must mask before any later step can print them. */
 const MASKED = [
   PROD_BRANCH,
@@ -606,19 +613,51 @@ describe("C2 the branch of the run is always deleted — state transition testin
     expect(rehearsalBranches(result.neon.branches)).toEqual([]);
   });
 
+  it("a passing run prints exactly these lines, in this order", async () => {
+    const result = await run();
+    expect(visible(result.printed)).toEqual([
+      `Chosen: main at ${SHA}.`,
+      `${MADE} ${EXPIRES}`,
+      OWN_PASSWORD,
+      "Rehearsal: 2 of 2 accounts equal.",
+      "return-to-documents.sql on one moved account: moved_at is empty: yes; locked: yes.",
+      "reopen-after-return.sql on that account: moved_at is empty: yes; locked: no.",
+      "The Neon branch of this run was deleted.",
+    ]);
+    expect(result.summaries).toEqual(visible(result.printed));
+  });
+
+  // The branch is made and its expiry said before anything else can stop the
+  // run; "a password of its own" only when Neon has finished the reset.
   it.each([
-    [{}, "It expires in two hours if no step deletes it."],
     [
-      { noExpiry: true },
-      "Neon did not confirm an expiry: if no step deletes it, delete it in the Neon console.",
+      "the branch's operation fails",
+      { operationStatus: "failed" },
+      EXPIRES,
+      "Stopped: waiting for the branch: the operation ended as failed.",
+    ],
+    [
+      "the same, and Neon's answer has no expiry",
+      { operationStatus: "failed", noExpiry: true },
+      NO_EXPIRY,
+      "Stopped: waiting for the branch: the operation ended as failed.",
+    ],
+    [
+      "the reset's operation cannot be read",
+      { fail: { "GET /operations/op-reset": 500 } },
+      EXPIRES,
+      "Stopped: giving the branch its own password: the Neon API answered 500.",
     ],
   ])(
-    "the log claims an expiry only when Neon's answer has one (%j)",
-    async (neon, text) => {
+    "%s: the log says the branch was made, and nothing of a password of its own",
+    async (_label, neon, expiry, stopped) => {
       const result = await run({ neon });
-      expect(visible(result.printed)).toContain(
-        `A Neon branch of production was made for this run, with a password of its own. ${text}`,
-      );
+      expect(visible(result.printed)).toEqual([
+        `Chosen: main at ${SHA}.`,
+        `${MADE} ${expiry}`,
+        stopped,
+        "The Neon branch of this run was deleted.",
+      ]);
     },
   );
 
