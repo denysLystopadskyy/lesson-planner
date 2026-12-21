@@ -36,18 +36,20 @@ Decided by the batch, for the owner's review in its pull request. Page:
   the file exists on the default branch, and then a run can be started on any
   branch and uses that branch's copy of the file. The environment's branch
   rule is what keeps an edited copy away from the key.
-- **The branch of a run is deleted with the run:** the helper deletes it in a
-  `finally` block and on SIGINT or SIGTERM (a cancel or a time-out; the step
-  runs `exec node`, because GitHub signals a `run:` step's bash, and no run on
-  GitHub has shown it yet), a clean-up step with `if: always()` finds it by
-  its name and deletes it again, and a delete that meets a `423` is tried once
-  more. A kill with no signal, or a second `423` in both places, can leave it.
-  The run asks Neon for an expiry of two hours, but Neon calls `expires_at`
-  "Early Access", so it may be refused or ignored; the log says whether Neon
-  confirmed it. **After a run that did not end normally, look for a
-  `rehearsal/…` branch in the Neon console.** It is not a Vercel preview
-  branch, so the rule "delete the preview branch after every merge" does not
-  apply to it.
+- **The branch of a run is deleted with the run, by the helper or by the
+  clean-up step:** the helper deletes it in a `finally` block and on SIGINT or
+  SIGTERM (a cancel or a time-out; the step runs `exec node`, because GitHub
+  signals a `run:` step's bash, and no run on GitHub has shown it yet), a
+  clean-up step with `if: always()` finds it by its name and deletes it again,
+  and a delete that meets a `423` is tried once more. On a signal the helper
+  may not manage it (a signal while Neon makes the branch, or two failed
+  tries), and then the clean-up step deletes it. A kill with no signal, or a
+  second `423` in both places, can leave it. The run asks Neon for an expiry
+  of two hours, but Neon calls `expires_at` "Early Access", so it may be
+  refused or ignored; the log says whether Neon confirmed it. **After a run
+  that did not end normally, look for a `rehearsal/…` branch in the Neon
+  console.** It is not a Vercel preview branch, so the rule "delete the
+  preview branch after every merge" does not apply to it.
 - **The first real run is a trial:** on `main`, with `snapshot: no`, before
   release day. `/api/health` is read after it, because the password reset on
   the branch is documented as leaving production alone, not seen. The batch

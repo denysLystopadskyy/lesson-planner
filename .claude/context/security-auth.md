@@ -449,18 +449,21 @@ Decided by the batch, for the owner's review in its pull request. Page:
 in [deployment.md](deployment.md).
 
 - **The secret:** `NEON_API_KEY`, stored as a secret of the GitHub environment
-  `neon-rehearsal`, **not** as a repository secret. Only a job of that
-  environment gets it, and only after the owner approved the run; the
-  environment allows the branch `main` only, so a workflow file changed on
-  another branch never gets it. **Rule: no repository or organization secret
-  is named `NEON_API_KEY`, ever.** When an environment has no secret of a
-  name, GitHub gives the job the repository's or the organization's one, and
-  that one needs no approval. So #144 must use another name for its key.
-  **The environment holds no key between releases:** the owner makes a new one
-  just before a run and revokes it after (two clicks in the Neon console each
-  time). `NEON_PROJECT_ID` is a secret of the same
-  environment: not because it opens anything, but because the runner prints a
-  step's `env:` values in the log header and masks only secrets.
+  `neon-rehearsal`, **not** as a repository secret. **The environment and its
+  rules are made before the merge of this batch:** a run that starts first
+  makes the environment with no rules (it holds no key, so nothing reaches
+  Neon). Only a job of that environment gets it, and only after the owner
+  approved the run; the environment allows the branch `main` only, so a
+  workflow file changed on another branch never gets it. **Rule: no repository
+  or organization secret is named `NEON_API_KEY`, ever.** When an environment
+  has no secret of a name, GitHub gives the job the repository's or the
+  organization's one, and that one needs no approval. So #144 must use another
+  name for its key. **The environment holds no key between releases:** the
+  owner makes a new one just before a run, checks after it that no
+  `rehearsal/…` branch is left, and revokes the key (two clicks in the Neon
+  console each time). `NEON_PROJECT_ID` is a secret of the same environment:
+  not because it opens anything, but because the runner prints a step's `env:`
+  values in the log header and masks only secrets.
 - **What the key can do — said plainly.** Take the narrowest key the Neon
   console offers: a project-scoped key of the organization has Editor access
   to this project and cannot delete it. Editor access is still a lot. The key
@@ -499,7 +502,11 @@ in [deployment.md](deployment.md).
   her data and has network access, so it can send that copy away. Only the
   rule "run `main` or a reviewed branch of this repository" protects the copy;
   the workflow refuses `refs/pull/…` and checks that the branch is at the
-  commit the owner named. The containers with a network can also reach the
+  commit the owner named. The copy holds the sign-in tables too
+  (`neon_auth.session` and the others). Whether a session token from it could
+  be used on production is not confirmed either way; Better Auth signs its
+  cookie with a secret that is not in the database, so probably not directly.
+  The containers with a network can also reach the
   runner's Docker host gateway and the cloud's metadata address; nobody has
   checked what answers there.
 - **A branch of production carries production's password (fix round 1,
@@ -522,9 +529,9 @@ in [deployment.md](deployment.md).
   hashes are dropped; a line not on the lists is withheld), and prints a Neon
   API error as the step and the status only. psql gets its password in
   `PGPASSWORD`, never on a command line. The chosen code can still choose
-  which of the fixed texts appear and the five characters of an SQLSTATE. The
-  project id is masked as a secret. The branch name and the commit are
-  printed.
+  which of the fixed texts appear and up to two SQLSTATEs of five characters
+  each. The project id is masked as a secret. The branch name and the commit
+  are printed.
 - **Not used:** Neon's `create-branch-action` (its outputs are not masked)
   and `delete-branch-action` (it installs `neonctl@v2` unpinned with the key
   in its environment). Details on the batch page.
