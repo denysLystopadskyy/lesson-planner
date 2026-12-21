@@ -2,7 +2,7 @@
  * The helper of `.github/workflows/rehearse-move.yml` (batch 8.6d): release-day
  * steps 4 and 5 of batch 8.6b as one run that the owner starts and approves.
  *
- *   node scripts/rehearsal-workflow.mjs check-environment  # a reviewer is asked
+ *   node scripts/rehearsal-workflow.mjs check-environment  # reviewer, no bypass, main only
  *   node scripts/rehearsal-workflow.mjs check-inputs  # REF and SHA, whole strings
  *   node scripts/rehearsal-workflow.mjs check-commit  # the branch is at SHA
  *   node scripts/rehearsal-workflow.mjs install       # npm ci, in a container
@@ -276,44 +276,143 @@ export function branchName(runId, runAttempt) {
 /** The environment of the workflow's job. */
 const ENVIRONMENT = "neon-rehearsal";
 
+/** Where the owner's setup is written. */
+const SETUP = "(the owner's setup, docs/plan/p8-06d-rehearsal-workflow.md)";
+
 /**
- * Whether the job's environment has a required reviewer. GitHub makes an
- * environment that does not exist, with no rules, and then the job waits for
- * nobody. Returns why not, or `null`; an answer it cannot read is a "no".
+ * The fixed lines of `check-environment`. Each names what is wrong and what
+ * the owner does. Nothing GitHub answered is ever printed.
+ */
+const ENVIRONMENT_LINES = {
+  allowed: `The environment ${ENVIRONMENT} asks a reviewer to approve each run, lets no administrator bypass its rules and takes only the branch main.`,
+  unread: `Refused: the rules of the environment ${ENVIRONMENT} could not be read.`,
+  unreadBranches: `Refused: the branch rules of the environment ${ENVIRONMENT} could not be read.`,
+  noReviewer: `Refused: the environment ${ENVIRONMENT} asks no reviewer, so nobody approved this run. Set its rules first ${SETUP}.`,
+  bypass: `Refused: administrators can bypass the rules of the environment ${ENVIRONMENT}, so the approval of a run can be skipped. Untick "Allow administrators to bypass configured protection rules" ${SETUP}.`,
+  bypassUnknown: `Refused: the answer does not say whether administrators can bypass the rules of the environment ${ENVIRONMENT}.`,
+  notMain: `Refused: the environment ${ENVIRONMENT} is not limited to the branch main, so a changed copy of the workflow file on another branch could get the key. Choose "Selected branches and tags" and add main only ${SETUP}.`,
+};
+
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+const isRecord = (value) =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * One read of GitHub's API with the job's token. Any failure is `undefined`:
+ * the caller treats an answer it cannot read as a refusal.
  *
- * @param {{ fetch: typeof globalThis.fetch, repository: string, token: string }} options
+ * @param {typeof globalThis.fetch} fetch
+ * @param {string} token
+ * @param {string} url
+ * @returns {Promise<unknown>}
+ */
+async function readGitHub(fetch, token, url) {
+  try {
+    const response = await fetch(url, {
+      headers: {
+        accept: "application/vnd.github+json",
+        authorization: `Bearer ${token}`,
+      },
+    });
+    if (!response.ok) return undefined;
+    return await response.json();
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Whether a required-reviewers rule with at least one reviewer is in the list
+ * of protection rules. An entry that is not an object is not a reviewer.
+ *
+ * @param {unknown} rules
+ */
+const asksReviewer = (rules) =>
+  (Array.isArray(rules) ? rules : []).some(
+    (rule) =>
+      isRecord(rule) &&
+      rule["type"] === "required_reviewers" &&
+      Array.isArray(rule["reviewers"]) &&
+      rule["reviewers"].some(isRecord),
+  );
+
+/**
+ * The line that refuses the environment's branch rule, or `null` when exactly
+ * one deployment branch policy exists and it is the branch `main`. The list of
+ * policies exists only for custom branch policies (GitHub's page, "List
+ * deployment branch policies"), so it is read only then.
+ *
+ * @param {Record<string, unknown>} environment
+ * @param {string} base  the URL of the environment
+ * @param {(url: string) => Promise<unknown>} read
  * @returns {Promise<string | null>}
  */
-async function checkEnvironment({ fetch, repository, token }) {
-  const unread = `Refused: the rules of the environment ${ENVIRONMENT} could not be read.`;
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) return unread;
-  /** @type {any} */
-  let environment;
-  try {
-    const response = await fetch(
-      `https://api.github.com/repos/${repository}/environments/${ENVIRONMENT}`,
-      {
-        headers: {
-          accept: "application/vnd.github+json",
-          authorization: `Bearer ${token}`,
-        },
-      },
-    );
-    if (!response.ok) return unread;
-    environment = await response.json();
-  } catch {
-    return unread;
+async function branchRuleRefusal(environment, base, read) {
+  const policy = environment["deployment_branch_policy"];
+  if (policy === null) return ENVIRONMENT_LINES.notMain;
+  if (
+    !isRecord(policy) ||
+    typeof policy["custom_branch_policies"] !== "boolean"
+  ) {
+    return ENVIRONMENT_LINES.unreadBranches;
   }
-  const rules = environment?.protection_rules;
-  const asks = (Array.isArray(rules) ? rules : []).some(
-    (rule) =>
-      rule?.type === "required_reviewers" &&
-      Array.isArray(rule.reviewers) &&
-      rule.reviewers.length > 0,
-  );
-  return asks
-    ? null
-    : `Refused: the environment ${ENVIRONMENT} asks no reviewer, so nobody approved this run. Set its rules first (the owner's setup, docs/plan/p8-06d-rehearsal-workflow.md).`;
+  if (!policy["custom_branch_policies"]) return ENVIRONMENT_LINES.notMain;
+  const list = await read(`${base}/deployment-branch-policies`);
+  if (
+    !isRecord(list) ||
+    !Number.isInteger(list["total_count"]) ||
+    !Array.isArray(list["branch_policies"])
+  ) {
+    return ENVIRONMENT_LINES.unreadBranches;
+  }
+  const [only] = list["branch_policies"];
+  const isMain =
+    list["total_count"] === 1 &&
+    list["branch_policies"].length === 1 &&
+    isRecord(only) &&
+    only["name"] === "main" &&
+    only["type"] === "branch";
+  return isMain ? null : ENVIRONMENT_LINES.notMain;
+}
+
+/**
+ * Whether the job's environment is the one the owner set up: a required
+ * reviewer, no bypass for administrators, and the branch `main` as its only
+ * deployment branch. GitHub makes an environment that does not exist, with no
+ * rules, and then the job waits for nobody; a missing branch rule lets an
+ * edited copy of the workflow file on another branch get the key.
+ *
+ * Returns the lines that refuse it, all of them, so the owner fixes every gap
+ * at once; an empty list means all is well. It fails closed: an answer it
+ * cannot read, a missing field or a failed request is a refusal.
+ *
+ * @param {{ fetch: typeof globalThis.fetch, repository: string, token: string }} options
+ * @returns {Promise<string[]>}
+ */
+async function checkEnvironment({ fetch, repository, token }) {
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
+    return [ENVIRONMENT_LINES.unread];
+  }
+  const base = `https://api.github.com/repos/${repository}/environments/${ENVIRONMENT}`;
+  /** @param {string} url */
+  const read = (url) => readGitHub(fetch, token, url);
+  const environment = await read(base);
+  if (!isRecord(environment)) return [ENVIRONMENT_LINES.unread];
+
+  /** @type {string[]} */
+  const refusals = [];
+  if (!asksReviewer(environment["protection_rules"])) {
+    refusals.push(ENVIRONMENT_LINES.noReviewer);
+  }
+  const bypass = environment["can_admins_bypass"];
+  if (bypass === true) refusals.push(ENVIRONMENT_LINES.bypass);
+  else if (bypass !== false) refusals.push(ENVIRONMENT_LINES.bypassUnknown);
+  const branches = await branchRuleRefusal(environment, base, read);
+  if (branches !== null) refusals.push(branches);
+  return refusals;
 }
 
 /**
@@ -1520,16 +1619,14 @@ export async function main({ command, env: given, run, print, ...system }) {
   const env = (name) => given[name] ?? "";
 
   if (command === "check-environment") {
-    const refused = await checkEnvironment({
+    const refusals = await checkEnvironment({
       fetch: system.fetch,
       repository: env("GITHUB_REPOSITORY"),
       token: env("GITHUB_TOKEN"),
     });
-    print(
-      refused ??
-        `The environment ${ENVIRONMENT} asks a reviewer to approve each run.`,
-    );
-    return refused === null ? 0 : 1;
+    if (refusals.length === 0) print(ENVIRONMENT_LINES.allowed);
+    for (const line of refusals) print(line);
+    return refusals.length === 0 ? 0 : 1;
   }
 
   if (command === "check-inputs") {
