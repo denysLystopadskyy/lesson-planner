@@ -128,6 +128,7 @@ otherwise.
 | C26 | The backup of a failed move keeps her documents as stored when the old loader cannot read them cleanly (finding 7) | CT         | functional | equivalence partitioning                                           | 4: readable (a version 1 backup); mended (a group with no dates); unreadable (not a list); a template that is not text: the stored documents, said so. ST 1: the screen says so (`stored-limit-values.spec.ts`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `app/src/move-failed-backup.test.ts`                                                                                                                                 |
 | C27 | A load never replaces what an open editor or an unsent edit holds (findings 1 to 3, 5, 6)                          | CT, ST     | functional | state transition testing                                           | CT 13: while an editor is open a load waits and runs when it closes; a load already out when an editor opens stays off the screen; Done and the close in one render send the edit before any load; an edit undone while behind lets the tab load; an edit made in such an editor is sent on the old version; an edit dispatched and not drawn stays; a load drawn with a later edit still sends it; a load overtaken by an edit or by a replacement is ignored (store, 2); a forced load replaces; an unchanged screen gives the same items, and a deletion moves no other group (screen, 2); Reload that fails keeps the dialog and answers false. ST 3: a Reload that fails says so (`remote-import.spec.ts`); a group dialog opened before another device's save gets a conflict; a price edit keeps every lesson's id on the server | `app/src/store.test.ts`, `app/src/planner-save-loop.test.ts`, `api/planner-screen.test.ts`, `e2e/features/remote-save.spec.ts`, `e2e/features/remote-import.spec.ts` |
 | C28 | Known defects of a replacement, pinned (the planning session's round): DEF-059, DEF-060, DEF-061                   | CIT, CT    | functional | scenario-based testing; error guessing                             | CIT 3, today's result pinned (DEF-059: a group edit answered `deleted`, a new lesson answered `group-deleted`, after an Undo; each: Keep this screen saves the old group beside its copy). CT 2, skipped with the wanted result (DEF-060, DEF-061)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | `api/planner-replace-conflict.test.ts`, `app/src/planner-save-loop.test.ts`                                                                                          |
+| C29 | An old copy open under the conflict dialog (DEF-064)                                                               | ST         | functional | scenario-based testing                                             | 6. With "Use the saved version", 5: a group's form; no moment in which the form stands uncovered; the calendar with a day marked; a payment message; the load that waited runs, and waits again for a form opened on the same group. With Reload, 1: the template editor, after her own import was refused                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `e2e/features/two-tabs.spec.ts`, `e2e/features/remote-import.spec.ts`                                                                                                |
 | C8  | An unmoved account gets today's answers from the deployed app (8.6a; last case changed)                            | CIT        | functional | equivalence partitioning                                           | 13; the last now: the first signed-in `open` moves the account, and only then do the old routes answer `410`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `api/documents-unmoved.test.ts`                                                                                                                                      |
 | C7  | Everything else answers as before, through the move                                                                | CIT, ST    | functional | regression testing                                                 | the existing suites; every browser spec that seeds runs the move at its first `open`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | existing files                                                                                                                                                       |
 
@@ -211,6 +212,9 @@ the runbooks. Condition 2 runs both files on a Neon branch on release day.
 | Green    | `0aefc2d` | `npm run test:unit`                                                                                  | passes                                                                                                          |
 | Test     | `a2a928f` | `npx vitest run api/planner-replace-conflict.test.ts`                                                | passes (DEF-059, today's result pinned; F55, F56)                                                               |
 | Test     | `9fcf185` | `npx vitest run app/src/planner-save-loop.test.ts`                                                   | passes, DEF-060 and DEF-061 skipped (without the flag they fail)                                                |
+| Red      | `a77b7e7` | `npx playwright test e2e/features/two-tabs.spec.ts`                                                  | fails with: `toHaveCount(expected) failed`                                                                      |
+| Red      | `a77b7e7` | `npx playwright test e2e/features/remote-import.spec.ts`                                             | fails with: `toHaveCount(expected) failed`                                                                      |
+| Green    | `6ee1110` | `npx playwright test e2e/features/two-tabs.spec.ts e2e/features/remote-import.spec.ts`               | passes                                                                                                          |
 
 Notes on the evidence, so that nothing reads stronger than it is:
 
@@ -271,6 +275,14 @@ Notes on the evidence, so that nothing reads stronger than it is:
   the Red commit, "a load not drawn yet when an editor opens is dropped, …",
   was removed in the Green: finding 3 of that review is not a defect (see
   Reviews), so the case asserted the wrong thing.
+- **The sixth cycle** (DEF-064, C29): at `a77b7e7` six browser tests fail,
+  each on an assertion. Five fail with `Expected: 0` and `Received: 1` (the
+  form, the calendar, the message or the template editor is still there).
+  "There is no moment …" fails with `Expected: false` and `Received: true`:
+  its script saved the form. Five of the six tests and the code were written
+  first on the branch of batch 8.6c and copied by hand, so the code existed
+  before this Red commit. The sixth test, about the load that waited, is new
+  here.
 - **`Test:` commits** hold tests of behaviour that the commits before them
   built (the browser specs, C24, C25, C23's time zone), and C18, the
   characterization of today's app. Their fault seeding is below.
@@ -354,7 +366,7 @@ Notes on the evidence, so that nothing reads stronger than it is:
 - [x] The TDD log is complete, with its notes.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
 - [x] Counts (local, after the planning session's round; the last code
-      commit is still `0aefc2d`): `test:unit` 1716 passed and 12 skipped (57
+      commit was then still `0aefc2d`): `test:unit` 1716 passed and 12 skipped (57
       files); `test:e2e` 301 passed and 4 skipped.
 
 ## The comparison of test titles
@@ -408,6 +420,8 @@ the switch, which the head no longer builds. It is not in the base list.
   passes (`remote-save.spec.ts`), and `store.test.ts` covers the rule.
 - **DEF-048, confirmation:** C23 sends `Europe/Warsaw` from a browser set to
   Warsaw, and the account keeps it.
+- **DEF-064, confirmation:** C29. Its six tests failed at `a77b7e7` and pass
+  at `6ee1110`.
 - **DEF-057 and DEF-058, confirmation:** their pinned `it.skip` tests run
   and pass (C9).
 - **Impact analysis.** The server changed one line (`planner: true`); every
@@ -433,7 +447,9 @@ all caught, F46 only after its case was added (`8bbf78e`). The fourth cycle's co
 2, finding 2) has no fault here: no test can hold a window of milliseconds. The
 fifth cycle's code was seeded at `0aefc2d` (F54): caught. `flushSync` has no
 fault here, for the same reason. The characterization tests of DEF-059
-(`a2a928f`) were proven at `9fcf185` by F55 and F56: all three fail.
+(`a2a928f`) were proven at `9fcf185` by F55 and F56: all three fail. The
+sixth cycle's code (DEF-064) was seeded on 2026-12-21 at `6ee1110` (F57 to
+F63): all caught.
 
 | #   | Defect put in on purpose                                                                     | Tests run                               | Result                                                                                                                    |
 | --- | -------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -493,6 +509,13 @@ fault here, for the same reason. The characterization tests of DEF-059
 | F54 | The loader reads a missing `settings` key as present (scoped review 3, finding 1 back)       | C26                                     | caught: 1 fails                                                                                                           |
 | F55 | "Keep this screen" on a `deleted` conflict leaves the item in the view (no create is sent)   | C28 (DEF-059)                           | caught: 2 fail (the group edit and the Undo case)                                                                         |
 | F56 | "Keep this screen" on a `group-deleted` conflict leaves the group in the view                | C28 (DEF-059)                           | caught: 1 fails (the new lesson case)                                                                                     |
+| F57 | "Use the saved version" closes nothing (DEF-064 back)                                        | C29                                     | caught: 5 fail                                                                                                            |
+| F58 | Reload closes nothing (DEF-064 back)                                                         | C29                                     | caught: 1 fails                                                                                                           |
+| F59 | The editor goes only with its route, a moment after her choice                               | C29                                     | caught: 1 fails (no moment)                                                                                               |
+| F60 | The payment message stays open                                                               | C29                                     | caught: 1 fails                                                                                                           |
+| F61 | A dropped route is known by its view, not as an object: a form opened next does not show     | C29                                     | caught: 2 fail                                                                                                            |
+| F62 | The editor goes, and its address stays                                                       | C29                                     | caught: 1 fails (the form comes back after the next one closes)                                                           |
+| F63 | As F43, in the browser: a load's answer is drawn while a form is open                        | C29                                     | caught: 1 fails                                                                                                           |
 
 **A limit of C24, recorded.** Its oracle is the app's own `message.ts`, which
 the old and the new version share. A fault inside `message.ts` changes both
@@ -508,6 +531,9 @@ the move, the store, the screen adapter and the dialog.
   session's round: 57 files, 1716 passed and 12 skipped, the two new skips
   being DEF-060 and DEF-061); `test:e2e` 301 passed
   and 4 skipped, run at `0aefc2d` (at `c2eb144`: 291 passed and 5 skipped).
+- **Local checks at `6ee1110`** (DEF-064 fixed, 2026-12-21): `test:unit` 60
+  files, 1952 passed and 12 skipped; `test:e2e` 307 passed and 4 skipped (the
+  six new ones are C29).
 - **The TDD evidence check** (`scripts/check-tdd-evidence.mjs`, run locally
   with `BASE_SHA=c2eb144` at `99a786f`): exit 0, every Red row fails at its
   commit with its message and passes at the head.
@@ -661,15 +687,13 @@ round changed no non-test file of the app, the server or `shared/`.
   time or `earned`: the planning session posts them on the issues of those
   batches. Not in this pull request.
 - **G. Found after this round, on 2026-12-21: an editor under the conflict
-  dialog keeps old values.** DEF-064 (medium, proposed): `onUseSaved` and
-  `onReload` in `app/src/App.tsx`. She saves a group, opens its form again
-  before the answer, and the answer is a conflict. She takes the saved
-  version, the form still shows her old values, and its Save writes them over
-  the other device's change without a question. Reproduced in the browser on
-  this branch at `9437352`. Not fixed here: **fixed in batch 8.6c**
-  ([#160](https://github.com/denysLystopadskyy/lesson-planner/issues/160)),
-  on its branch, where the test is too. Until 8.6c is live: after a conflict
-  dialog, close an open form without saving, and open it again.
+  dialog kept old values. Fixed here.** DEF-064 (medium, proposed):
+  `onUseSaved` and `onReload` in `app/src/App.tsx`. She saved a group, opened
+  its form again before the answer, and the answer was a conflict. She took
+  the saved version, the form still showed her old values, and its Save wrote
+  them over the other device's change without a question. Reproduced in the
+  browser on this branch at `9437352`. Fixed first in batch 8.6c; moved here
+  on the owner's decision. See "DEF-064, fixed after the reviews".
 - **H. Found on 2026-12-21, in the second review of 8.6c: an import is built
   from the render before its file was read.** DEF-065 (medium, proposed):
   `importCsv` and `importBackup` in `app/src/App.tsx`. If a load is drawn
@@ -678,6 +702,55 @@ round changed no non-test file of the app, the server or `shared/`.
   the load. Older than 8.6b, so it is here too. Not fixed here: **fixed in
   batch 8.6c**, on its branch, where the test is too. Until 8.6c is live: do
   not import a file while another device is open.
+
+## DEF-064, fixed after the reviews
+
+**Decided by the owner on 2026-12-21, in chat: "Fix 064 first".** The fix
+moved from the branch of batch 8.6c into this pull request (recorded on
+[#124](https://github.com/denysLystopadskyy/lesson-planner/issues/124#issuecomment-7926645745)).
+
+**The code of this pull request changed after its reviews.** The reviews and
+the planning session's round above end at `a8c3d69`. The Green commit
+`6ee1110` is later, so none of them covers it. **A fresh reader reviews this
+change before release day.** On the branch of 8.6c, two review rounds led to this
+form of the code. Its last form came after the second of them, and only the
+planning session has read it.
+
+- [ ] The fresh review of `c729258..6ee1110` is done.
+
+**What changed.** One non-test file, `app/src/App.tsx`. Both choices that
+replace the screen, **Use the saved version** and **Reload**, now call
+`dropOldCopies`. It closes an open payment message and an open editor (a
+group's form, the calendar, a new group, the template). What she typed there
+and did not save is lost; the dialog does not say so.
+
+**Why not only `close()`.** `close` is the browser's Back, and the route
+changes in a later task. For some milliseconds the old form would stand with
+no dialog over it, and its Save would work. So the route is also marked as
+dropped, and the editor goes in the same render as her choice.
+
+**A route is compared as an object.** Checked on this branch: every caller of
+`go` and `replace` in `App.tsx` gives a new object, and `parseRoute` makes a
+new one for each editor. Only `MAIN` is one shared object, and it is not an
+editor. So the same group opened again is another route, and its form shows
+(C29, F61).
+
+**The load that waits for an editor.** While an editor is open, no load
+reaches the screen (C27). Her choice now ends `editing` in the same render
+that takes the editor away, so no old copy is left for a load to pass under.
+`App` tells the save loop in a layout effect after that render, and only then
+can the load that waited start. C29 shows it: no load before her choice, one
+after it; the answer is not drawn while a form she opened next is open, and
+it is drawn when she closes that form.
+
+**Reload can be reached here** with an editor open: she loads a backup file,
+opens the template editor before the answer, and the answer is that another
+device saved. C29 has this case, and it failed first. The other way to a
+Reload, "Replaced on another device", exists only in batch 8.6c.
+
+**Covered by reading only, not by a test:** Reload with a payment message
+open; Reload with a group's form or the calendar open; the form of a new
+group. They use the same function and the same condition as the tested cases.
 
 ## Release-day list
 
