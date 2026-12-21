@@ -27,10 +27,13 @@
 # a `docker://` step for that code: GitHub mounts the Docker socket and the
 # runner's command files into those.
 #
-# THE KEY. NEON_API_KEY is a secret of the environment only, made just before
-# a run and revoked after it. Never make a repository or organization secret
-# of that name: GitHub falls back to it when the environment has none, and
-# then no approval stands before the key.
+# THE KEY. This workflow reads two secrets and no others:
+# NEON_REHEARSAL_API_KEY (made just before a run, revoked after it) and
+# NEON_REHEARSAL_PROJECT_ID. Both exist only as secrets of the environment
+# neon-rehearsal. Never make a repository or organization secret with either
+# name: GitHub falls back to it when the environment has none, and then no
+# approval stands before the key. The names are this workflow's own because
+# the repository already has a NEON_API_KEY, made by Neon's integration.
 #
 # THE LOG IS PUBLIC. The helper masks each value before anything could print
 # it and prints only fixed texts: "N of N accounts equal" (counted by the
@@ -63,6 +66,8 @@ on:
 
 permissions:
   contents: read
+  # Only to read the rules of the environment, in check-environment.
+  actions: read
 
 concurrency:
   group: rehearse-move
@@ -94,6 +99,13 @@ jobs:
         with:
           node-version: "24"
           package-manager-cache: false
+
+      # GitHub makes a missing environment with no rules, and then the job
+      # waits for nobody. This stops such a run before anything else.
+      - name: The environment asks a reviewer
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node trusted/scripts/rehearsal-workflow.mjs check-environment
 
       # Only a branch of this repository by name (never refs/pull/…, which
       # could be a fork's code), and its commit as 40 hex digits.
@@ -129,8 +141,8 @@ jobs:
       - name: Rehearse the move on a new Neon branch
         timeout-minutes: 20
         env:
-          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-          NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
+          NEON_API_KEY: ${{ secrets.NEON_REHEARSAL_API_KEY }}
+          NEON_PROJECT_ID: ${{ secrets.NEON_REHEARSAL_PROJECT_ID }}
           REF: ${{ inputs.ref }}
           SHA: ${{ inputs.sha }}
           REHEARSAL_DIR: ${{ github.workspace }}/chosen
@@ -146,14 +158,14 @@ jobs:
       - name: Delete the Neon branch of this run
         if: always()
         env:
-          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-          NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
+          NEON_API_KEY: ${{ secrets.NEON_REHEARSAL_API_KEY }}
+          NEON_PROJECT_ID: ${{ secrets.NEON_REHEARSAL_PROJECT_ID }}
         run: node trusted/scripts/rehearsal-workflow.mjs cleanup
 
       - name: One snapshot of production, if asked
         if: success() && inputs.snapshot == 'yes'
         env:
-          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-          NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
+          NEON_API_KEY: ${{ secrets.NEON_REHEARSAL_API_KEY }}
+          NEON_PROJECT_ID: ${{ secrets.NEON_REHEARSAL_PROJECT_ID }}
           SNAPSHOT: ${{ inputs.snapshot }}
         run: node trusted/scripts/rehearsal-workflow.mjs snapshot

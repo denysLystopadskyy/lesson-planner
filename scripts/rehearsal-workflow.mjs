@@ -2,6 +2,7 @@
  * The helper of `.github/workflows/rehearse-move.yml` (batch 8.6d): release-day
  * steps 4 and 5 of batch 8.6b as one run that the owner starts and approves.
  *
+ *   node scripts/rehearsal-workflow.mjs check-environment  # a reviewer is asked
  *   node scripts/rehearsal-workflow.mjs check-inputs  # REF and SHA, whole strings
  *   node scripts/rehearsal-workflow.mjs check-commit  # the branch is at SHA
  *   node scripts/rehearsal-workflow.mjs install       # npm ci, in a container
@@ -270,6 +271,49 @@ export function branchName(runId, runAttempt) {
     throw new Stop("the run id and the attempt must be numbers");
   }
   return `rehearsal/run-${runId}-${runAttempt}`;
+}
+
+/** The environment of the workflow's job. */
+const ENVIRONMENT = "neon-rehearsal";
+
+/**
+ * Whether the job's environment has a required reviewer. GitHub makes an
+ * environment that does not exist, with no rules, and then the job waits for
+ * nobody. Returns why not, or `null`; an answer it cannot read is a "no".
+ *
+ * @param {{ fetch: typeof globalThis.fetch, repository: string, token: string }} options
+ * @returns {Promise<string | null>}
+ */
+async function checkEnvironment({ fetch, repository, token }) {
+  const unread = `Refused: the rules of the environment ${ENVIRONMENT} could not be read.`;
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) return unread;
+  /** @type {any} */
+  let environment;
+  try {
+    const response = await fetch(
+      `https://api.github.com/repos/${repository}/environments/${ENVIRONMENT}`,
+      {
+        headers: {
+          accept: "application/vnd.github+json",
+          authorization: `Bearer ${token}`,
+        },
+      },
+    );
+    if (!response.ok) return unread;
+    environment = await response.json();
+  } catch {
+    return unread;
+  }
+  const rules = environment?.protection_rules;
+  const asks = (Array.isArray(rules) ? rules : []).some(
+    (rule) =>
+      rule?.type === "required_reviewers" &&
+      Array.isArray(rule.reviewers) &&
+      rule.reviewers.length > 0,
+  );
+  return asks
+    ? null
+    : `Refused: the environment ${ENVIRONMENT} asks no reviewer, so nobody approved this run. Set its rules first (the owner's setup, docs/plan/p8-06d-rehearsal-workflow.md).`;
 }
 
 /**
@@ -1475,6 +1519,19 @@ export async function main({ command, env: given, run, print, ...system }) {
   /** @param {string} name */
   const env = (name) => given[name] ?? "";
 
+  if (command === "check-environment") {
+    const refused = await checkEnvironment({
+      fetch: system.fetch,
+      repository: env("GITHUB_REPOSITORY"),
+      token: env("GITHUB_TOKEN"),
+    });
+    print(
+      refused ??
+        `The environment ${ENVIRONMENT} asks a reviewer to approve each run.`,
+    );
+    return refused === null ? 0 : 1;
+  }
+
   if (command === "check-inputs") {
     const refused = checkInputs(given["REF"], given["SHA"]);
     print(refused ?? `Chosen: ${env("REF")} at ${env("SHA")}.`);
@@ -1530,7 +1587,7 @@ export async function main({ command, env: given, run, print, ...system }) {
 
   if (!["rehearse", "cleanup", "snapshot"].includes(command ?? "")) {
     print(
-      "Usage: node scripts/rehearsal-workflow.mjs check-inputs | check-commit | install | rehearse | cleanup | snapshot",
+      "Usage: node scripts/rehearsal-workflow.mjs check-environment | check-inputs | check-commit | install | rehearse | cleanup | snapshot",
     );
     return 2;
   }
@@ -1538,7 +1595,7 @@ export async function main({ command, env: given, run, print, ...system }) {
   const projectId = env("NEON_PROJECT_ID");
   if (apiKey === "" || projectId === "") {
     print(
-      "Set NEON_API_KEY and NEON_PROJECT_ID, both secrets of the environment neon-rehearsal.",
+      "Set NEON_REHEARSAL_API_KEY and NEON_REHEARSAL_PROJECT_ID, both secrets of the environment neon-rehearsal and of nothing else.",
     );
     return 2;
   }
