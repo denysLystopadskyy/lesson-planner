@@ -71,7 +71,7 @@ function valueOf(node) {
  * @typedef {{ name?: string, uses?: string, run?: string, if?: string,
  *   env?: Record<string, string>, with?: Record<string, unknown>,
  *   "timeout-minutes"?: number }} Step
- * @typedef {{ on: Record<string, any>, permissions: unknown,
+ * @typedef {{ on: Record<string, any>, permissions: unknown, concurrency: unknown,
  *   jobs: Record<string, Record<string, any>> }} Workflow
  */
 
@@ -218,6 +218,34 @@ describe("C16 the workflow file, parsed — static testing (review of the parsed
     expect(steps[indexOfCommand("rehearse")]?.run?.trim()).toBe(
       "exec node trusted/scripts/rehearsal-workflow.mjs rehearse",
     );
+  });
+
+  it("W11 no other key anywhere: nothing at workflow or job level can reach every step", () => {
+    // `env:` here would give the key to the install step; `defaults:` could
+    // change the shell; `continue-on-error:` would let the snapshot run after
+    // a failed rehearsal, because success() would then be true.
+    expect(Object.keys(workflow).sort()).toEqual(
+      ["name", "on", "permissions", "concurrency", "jobs"].sort(),
+    );
+    expect(Object.keys(job).sort()).toEqual(
+      ["name", "runs-on", "timeout-minutes", "environment", "steps"].sort(),
+    );
+    for (const step of steps) {
+      for (const key of Object.keys(step)) {
+        expect(
+          ["name", "uses", "with", "env", "run", "if", "timeout-minutes"],
+          step.name,
+        ).toContain(key);
+      }
+    }
+  });
+
+  it("W12 a GitHub-hosted runner, and one run at a time that is never cancelled by the next", () => {
+    expect(job["runs-on"]).toBe("ubuntu-24.04");
+    expect(workflow.concurrency).toEqual({
+      group: "rehearse-move",
+      "cancel-in-progress": false,
+    });
   });
 
   it("W9 the helper comes from the workflow's own commit; the chosen branch by name", () => {

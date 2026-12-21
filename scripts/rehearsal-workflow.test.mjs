@@ -9,6 +9,10 @@
  * repository and its Actions logs are public: test condition C8 checks that
  * no printed line holds a secret value. Every value below is made up.
  */
+import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import {
@@ -21,6 +25,8 @@ import {
   containerArgs,
   deleteBranch,
   findProduction,
+  main,
+  makeWorkDir,
   neonClient,
   readRehearsal,
   rehearse,
@@ -100,7 +106,8 @@ const MASKED = [
  * @param {{ fail?: Record<string, number>, operationStatus?: string,
  *   snapshots?: string[], defaultBranch?: boolean,
  *   productionEndpoint?: string, newEndpoint?: string,
- *   newName?: string, uriPassword?: string, locked?: number }} [options]
+ *   newName?: string, uriPassword?: string, locked?: number,
+ *   deleteGate?: Promise<void>, noExpiry?: boolean }} [options]
  */
 function fakeNeon(options = {}) {
   /** @type {Call[]} */
@@ -187,7 +194,12 @@ function fakeNeon(options = {}) {
       };
       endpoints[NEW_BRANCH] = [endpoint];
       return answer(201, {
-        branch,
+        branch: {
+          ...branch,
+          ...(options.noExpiry === true
+            ? {}
+            : { expires_at: "2026-12-20T12:00:00Z" }),
+        },
         endpoints: [endpoint],
         operations: [{ id: "op-create", status: "running" }],
       });
@@ -225,6 +237,7 @@ function fakeNeon(options = {}) {
       const index = branches.findIndex((branch) => branch.id === one[2]);
       if (index === -1) return answer(404, { message: "not found" });
       const branch = branches[index];
+      if (one[1] === "DELETE") await options.deleteGate;
       if (one[1] === "DELETE" && locked > 0) {
         locked -= 1;
         return answer(423, { message: "locked" });
@@ -250,7 +263,7 @@ function fakeNeon(options = {}) {
     apiKey: API_KEY,
     projectId: PROJECT,
   });
-  return { api, calls, branches, snapshots };
+  return { api, fetch: fakeFetch, calls, branches, snapshots };
 }
 
 /** @param {{ name: string, result: string }[]} checks */
@@ -288,7 +301,8 @@ const rehearsalOutput = (options = {}) => {
  * The fake database of the runbook check: one moved account. `psql` answers
  * the helper's queries and runs the two runbooks on this state.
  *
- * @param {{ lockAfterReturn?: boolean, returnFails?: boolean, movedAccounts?: number }} [options]
+ * @param {{ lockAfterReturn?: boolean, returnFails?: boolean,
+ *   movedAccounts?: number, accounts?: string }} [options]
  */
 function fakeDatabase(options = {}) {
   const state = { moved: true, locked: false };
@@ -297,8 +311,12 @@ function fakeDatabase(options = {}) {
   /** @type {(uri: string, sql: string) => Promise<import("./rehearsal-workflow.mjs").ProcessResult>} */
   const psql = async (uri, sql) => {
     expect(uri).toBe(URI);
-    if (sql.includes("select distinct user_id from documents")) {
-      return { code: 0, stdout: `${USER_ID}\n${USER_ID_2}\n`, stderr: "" };
+    if (sql.startsWith("with ids as")) {
+      return {
+        code: 0,
+        stdout: options.accounts ?? `${USER_ID}|t\n${USER_ID_2}|t\n`,
+        stderr: "",
+      };
     }
     scripts.push(sql);
     if (sql.includes("{{SUB}}"))
@@ -326,10 +344,10 @@ function fakeDatabase(options = {}) {
         stderr: "",
       };
     }
-    if (sql.includes("select user_id from planners")) {
+    if (sql.includes("moved_at is not null")) {
       return {
         code: 0,
-        stdout: (options.movedAccounts ?? 1) === 0 ? "" : `${USER_ID}\n`,
+        stdout: (options.movedAccounts ?? 1) === 0 ? "" : "t\n",
         stderr: "",
       };
     }
@@ -353,7 +371,7 @@ function fakeDatabase(options = {}) {
  * @param {{ neon?: Parameters<typeof fakeNeon>[0],
  *   database?: Parameters<typeof fakeDatabase>[0],
  *   rehearsal?: import("./rehearsal-workflow.mjs").ProcessResult | Error,
- *   chosen?: { ref: string, sha: string }, signal?: boolean }} [options]
+ *   chosen?: { ref: string, sha: string }, signal?: boolean | "background" }} [options]
  */
 async function run(options = {}) {
   const neon = fakeNeon(options.neon);
@@ -393,6 +411,9 @@ async function run(options = {}) {
       if (options.signal === true) {
         for (const stop of stops) await stop();
         branchesDuringStop = rehearsalBranches(neon.branches).map((b) => b.id);
+      }
+      if (options.signal === "background") {
+        for (const stop of stops) void stop();
       }
       const result = options.rehearsal ?? {
         code: 0,
@@ -464,7 +485,7 @@ describe("C2 the branch of the run is always deleted — state transition testin
       branch: {
         name: "rehearsal/run-77-2",
         parent_id: PROD_BRANCH,
-        expires_at: "2026-12-20T12:00:00.000Z",
+        expires_at: "2026-12-20T12:00:00Z",
       },
       endpoints: [{ type: "read_write" }],
     });
@@ -535,6 +556,54 @@ describe("C2 the branch of the run is always deleted — state transition testin
     expect(result.stops).toHaveLength(1);
     expect(result.branchesDuringStop).toEqual([]);
   });
+
+  it("a run that got a signal never passes, whatever the rehearsal says", async () => {
+    expect((await run({ signal: true })).code).toBe(1);
+  });
+
+  it("the signal's delete failed (two 423s): the run tries its own delete again", async () => {
+    const result = await run({ signal: true, neon: { locked: 3 } });
+    expect(result.branchesDuringStop).toEqual([NEW_BRANCH]);
+    expect(rehearsalBranches(result.neon.branches)).toEqual([]);
+  });
+
+  it("the signal's delete is still under way: the run waits for it, and sends no second one", async () => {
+    /** @type {() => void} */
+    let release = () => undefined;
+    /** @type {Promise<void>} */
+    const deleteGate = new Promise((resolve) => {
+      release = resolve;
+    });
+    let ended = false;
+    const running = run({ signal: "background", neon: { deleteGate } });
+    void running.then(() => {
+      ended = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(ended).toBe(false);
+    release();
+    const result = await running;
+    expect(
+      result.neon.calls.filter((call) => call.method === "DELETE"),
+    ).toHaveLength(1);
+    expect(rehearsalBranches(result.neon.branches)).toEqual([]);
+  });
+
+  it.each([
+    [{}, "It expires in two hours if no step deletes it."],
+    [
+      { noExpiry: true },
+      "Neon did not confirm an expiry: if no step deletes it, delete it in the Neon console.",
+    ],
+  ])(
+    "the log claims an expiry only when Neon's answer has one (%j)",
+    async (neon, text) => {
+      const result = await run({ neon });
+      expect(visible(result.printed)).toContain(
+        `A Neon branch of production was made for this run, with a password of its own. ${text}`,
+      );
+    },
+  );
 
   it("production cannot be read: no branch is made, exit 1", async () => {
     const result = await run({ neon: { fail: { "GET /branches": 503 } } });
@@ -609,36 +678,45 @@ describe("C3 the rehearsal process sees no API key and the two endpoint ids from
 
 describe("C4 reading the rehearsal's output — decision table testing", () => {
   it("R1 exit 0, two accounts, every check equal, Result: all equal → passed, 2 of 2", () => {
-    const read = readRehearsal({
-      code: 0,
-      stdout: rehearsalOutput(),
-      stderr: "",
-    });
-    expect(read).toMatchObject({ passed: true, accounts: 2, equal: 2 });
+    const read = readRehearsal(
+      {
+        code: 0,
+        stdout: rehearsalOutput(),
+        stderr: "",
+      },
+      2,
+    );
+    expect(read).toMatchObject({ passed: true, equal: 2 });
     expect(read.lines).toEqual(["Rehearsal: 2 of 2 accounts equal."]);
   });
 
   it("R2 a non-zero exit code → not passed, even when every line says equal", () => {
-    const read = readRehearsal({
-      code: 1,
-      stdout: rehearsalOutput(),
-      stderr: "",
-    });
+    const read = readRehearsal(
+      {
+        code: 1,
+        stdout: rehearsalOutput(),
+        stderr: "",
+      },
+      2,
+    );
     expect(read.passed).toBe(false);
   });
 
   it("R3 one check NOT EQUAL → not passed, 1 of 2, the failed check named without hashes", () => {
     const failed = [...EQUAL_BLOCK];
     failed[1] = `  payment messages after the move: NOT EQUAL (before ${HASH}, after fedcba9876543210)`;
-    const read = readRehearsal({
-      code: 1,
-      stdout: rehearsalOutput({
-        blocks: [EQUAL_BLOCK, failed],
-        result: "Result: NOT all equal",
-      }),
-      stderr: "",
-    });
-    expect(read).toMatchObject({ passed: false, accounts: 2, equal: 1 });
+    const read = readRehearsal(
+      {
+        code: 1,
+        stdout: rehearsalOutput({
+          blocks: [EQUAL_BLOCK, failed],
+          result: "Result: NOT all equal",
+        }),
+        stderr: "",
+      },
+      2,
+    );
+    expect(read).toMatchObject({ passed: false, equal: 1 });
     expect(read.lines).toContain(
       "Account 2: payment messages after the move: NOT EQUAL",
     );
@@ -647,20 +725,26 @@ describe("C4 reading the rehearsal's output — decision table testing", () => {
   });
 
   it("R4 no account to move → not passed", () => {
-    const read = readRehearsal({
-      code: 0,
-      stdout: rehearsalOutput({ blocks: [], result: "Result: all equal" }),
-      stderr: "",
-    });
-    expect(read).toMatchObject({ passed: false, accounts: 0 });
+    const read = readRehearsal(
+      {
+        code: 0,
+        stdout: rehearsalOutput({ blocks: [], result: "Result: all equal" }),
+        stderr: "",
+      },
+      2,
+    );
+    expect(read).toMatchObject({ passed: false, equal: 0 });
   });
 
   it("R5 fewer account blocks than accounts → not passed", () => {
-    const read = readRehearsal({
-      code: 0,
-      stdout: rehearsalOutput({ accounts: 3 }),
-      stderr: "",
-    });
+    const read = readRehearsal(
+      {
+        code: 0,
+        stdout: rehearsalOutput({ accounts: 3 }),
+        stderr: "",
+      },
+      2,
+    );
     expect(read.passed).toBe(false);
   });
 
@@ -673,31 +757,38 @@ describe("C4 reading the rehearsal's output — decision table testing", () => {
     expect(read.passed).toBe(false);
     expect(read.lines.join("\n")).not.toContain("Fake Group");
     expect(read.lines).toContain(
-      "1 line of the rehearsal's output withheld (unknown shape).",
+      "Some of the rehearsal's output was withheld: not one of the script's own lines.",
     );
   });
 
   it("R7 an account whose move answered 409 → not passed, the status printed", () => {
-    const read = readRehearsal({
-      code: 1,
-      stdout: rehearsalOutput({
-        blocks: [EQUAL_BLOCK, []],
-        result: "Result: NOT all equal",
-      }).replace("Account 2:\n", "Account 2: the move answered 409\n"),
-      stderr: "",
-    });
+    const read = readRehearsal(
+      {
+        code: 1,
+        stdout: rehearsalOutput({
+          blocks: [EQUAL_BLOCK, []],
+          result: "Result: NOT all equal",
+        }).replace("Account 2:\n", "Account 2: the move answered 422\n"),
+        stderr: "",
+      },
+      2,
+    );
     expect(read.passed).toBe(false);
-    expect(read.lines).toContain("Account 2: the move answered 409");
+    expect(read.lines).toContain("Account 2: the move answered 422");
   });
 
   it("R8 a last line that is not 'Result: all equal' → not passed", () => {
-    const read = readRehearsal({
-      code: 0,
-      stdout: rehearsalOutput({
-        result: "Result: NOTHING COMPARED (no payment message in any account)",
-      }),
-      stderr: "",
-    });
+    const read = readRehearsal(
+      {
+        code: 0,
+        stdout: rehearsalOutput({
+          result:
+            "Result: NOTHING COMPARED (no payment message in any account)",
+        }),
+        stderr: "",
+      },
+      2,
+    );
     expect(read.passed).toBe(false);
   });
 
@@ -712,11 +803,14 @@ describe("C4 reading the rehearsal's output — decision table testing", () => {
   });
 
   it("R10 a result line the script does not write → withheld", () => {
-    const read = readRehearsal({
-      code: 1,
-      stdout: rehearsalOutput({ result: "Result: Fake Group differs" }),
-      stderr: "",
-    });
+    const read = readRehearsal(
+      {
+        code: 1,
+        stdout: rehearsalOutput({ result: "Result: Fake Group differs" }),
+        stderr: "",
+      },
+      2,
+    );
     expect(read.passed).toBe(false);
     expect(read.lines.join("\n")).not.toContain("Fake Group");
     expect(read.lines).toContain("Rehearsal result: withheld");
@@ -732,7 +826,7 @@ describe("C4 reading the rehearsal's output — decision table testing", () => {
       const read = readRehearsal({ code: 2, stdout: "", stderr: line });
       expect(read.lines.join("\n")).not.toContain("Fake");
       expect(read.lines).toContain(
-        "1 line of the rehearsal's error output withheld.",
+        "Some of the rehearsal's error output was withheld.",
       );
     },
   );
@@ -743,20 +837,23 @@ describe("C4 reading the rehearsal's output — decision table testing", () => {
     "Set REHEARSAL_DATABASE_URL.",
     "The rehearsal stopped: TypeError.",
   ])("stderr: the script's own line %s is printed", (line) => {
-    const read = readRehearsal({ code: 2, stdout: "", stderr: line });
+    const read = readRehearsal({ code: 2, stdout: "", stderr: line }, 2);
     expect(read.lines).toContain(line);
   });
 
   it("stderr: the script's own safe lines are printed, anything else is withheld", () => {
-    const read = readRehearsal({
-      code: 1,
-      stdout: "",
-      stderr: [
-        "The rehearsal stopped: DatabaseError (SQLSTATE 22P02).",
-        "Refused: add --on-a-branch to say that the database is a Neon branch. The script moves the data.",
-        `error: invalid input syntax near "${USER_ID}"`,
-      ].join("\n"),
-    });
+    const read = readRehearsal(
+      {
+        code: 1,
+        stdout: "",
+        stderr: [
+          "The rehearsal stopped: DatabaseError (SQLSTATE 22P02).",
+          "Refused: add --on-a-branch to say that the database is a Neon branch. The script moves the data.",
+          `error: invalid input syntax near "${USER_ID}"`,
+        ].join("\n"),
+      },
+      2,
+    );
     expect(read.passed).toBe(false);
     expect(read.lines).toContain(
       "The rehearsal stopped: DatabaseError (SQLSTATE 22P02).",
@@ -766,7 +863,76 @@ describe("C4 reading the rehearsal's output — decision table testing", () => {
     );
     expect(read.lines.join("\n")).not.toContain(USER_ID);
     expect(read.lines).toContain(
-      "1 line of the rehearsal's error output withheld.",
+      "Some of the rehearsal's error output was withheld.",
+    );
+  });
+
+  it("R11 another number of accounts than the helper read from the branch → not passed, its number not printed", () => {
+    const read = readRehearsal(
+      { code: 0, stdout: rehearsalOutput(), stderr: "" },
+      3,
+    );
+    expect(read.passed).toBe(false);
+    expect(read.lines).toContain(
+      "The rehearsal counted another number of accounts than the branch holds.",
+    );
+    expect(read.lines).toContain("Rehearsal: 2 of 3 accounts equal.");
+  });
+
+  it("R12 digits of the script's choice never reach the log: account numbers, statuses, counts, exit codes", () => {
+    const stdout = [
+      "Accounts to move: 481516",
+      ...Array.from(
+        { length: 500 },
+        (_, index) =>
+          `Account ${String(700000 + index)}: the move answered ${String(100 + index)}`,
+      ),
+      ...Array.from({ length: 2342 }, () => "unknown"),
+      "Result: NOT all equal",
+    ].join("\n");
+    const read = readRehearsal(
+      { code: 137, stdout, stderr: "x\n".repeat(815) },
+      2,
+    );
+    expect(read.passed).toBe(false);
+    expect(read.lines).toEqual([
+      "Account 1: the move answered another status",
+      "Account 2: the move answered another status",
+      "The rehearsal counted another number of accounts than the branch holds.",
+      "Rehearsal result: NOT all equal",
+      "Rehearsal: 0 of 2 accounts equal.",
+      "The rehearsal exited with another code than 0, 1 or 2.",
+      "Some of the rehearsal's output was withheld: not one of the script's own lines.",
+      "Some of the rehearsal's error output was withheld.",
+    ]);
+  });
+
+  it("R13 a repeated line is printed once, and only one 'stopped' line", () => {
+    const failed = "  old documents unchanged by the move: NOT EQUAL";
+    const read = readRehearsal(
+      {
+        code: 1,
+        stdout: rehearsalOutput({
+          blocks: [EQUAL_BLOCK, Array.from({ length: 300 }, () => failed)],
+          result: "Result: NOT all equal",
+        }),
+        stderr: [
+          "The rehearsal stopped: Error (SQLSTATE AAAAA).",
+          "The rehearsal stopped: Error (SQLSTATE BBBBB).",
+          "Set REHEARSAL_DATABASE_URL.",
+          "Set REHEARSAL_DATABASE_URL.",
+        ].join("\n"),
+      },
+      2,
+    );
+    expect(
+      read.lines.filter((line) => line.includes("NOT EQUAL")),
+    ).toHaveLength(1);
+    expect(read.lines.filter((line) => line.includes("SQLSTATE"))).toEqual([
+      "The rehearsal stopped: Error (SQLSTATE AAAAA).",
+    ]);
+    expect(read.lines.filter((line) => line.startsWith("Set "))).toHaveLength(
+      1,
     );
   });
 });
@@ -1122,13 +1288,48 @@ describe("C11 the clean-up step finds the branch by its name — equivalence par
   });
 });
 
-describe("C12 every user id of the branch is masked before the rehearsal starts — error guessing", () => {
+describe("C12 every user id of the branch is read and masked before the rehearsal starts — error guessing", () => {
   it("both accounts' ids are masked before the rehearsal process starts", async () => {
     const result = await run();
     const before = masks(
       result.printed.slice(0, result.printedBeforeRehearsal),
     );
     expect(before).toEqual(expect.arrayContaining([USER_ID, USER_ID_2]));
+  });
+
+  it("nothing is masked after the chosen code ran: a planted id cannot hide a word of the log", async () => {
+    const result = await run();
+    expect(result.code).toBe(0);
+    expect(masks(result.printed.slice(result.printedBeforeRehearsal))).toEqual(
+      [],
+    );
+  });
+
+  it("the runbooks use an account that was to move before the rehearsal, not the first id", async () => {
+    const result = await run({
+      database: { accounts: `${USER_ID_2}|f\n${USER_ID}|t\n` },
+      rehearsal: {
+        code: 0,
+        stdout: rehearsalOutput({ blocks: [EQUAL_BLOCK] }),
+        stderr: "",
+      },
+    });
+    expect(result.code).toBe(0);
+    expect(
+      result.database.scripts.every((sql) => !sql.includes(USER_ID_2)),
+    ).toBe(true);
+  });
+
+  it.each([
+    ["no account at all", ""],
+    ["no account to move", `${USER_ID}|f\n`],
+    ["an id of an unexpected shape", "a'; drop|t\n"],
+    ["a line of an unexpected shape", `${USER_ID}\n`],
+  ])("%s: no rehearsal, exit 1, branch deleted", async (_label, accounts) => {
+    const result = await run({ database: { accounts } });
+    expect(result.code).toBe(1);
+    expect(result.childEnvs).toEqual([]);
+    expect(rehearsalBranches(result.neon.branches)).toEqual([]);
   });
 });
 
@@ -1179,28 +1380,109 @@ describe("C13 the chosen branch and commit — equivalence partitioning", () => 
   });
 });
 
+/** The runner's folders, and an environment full of things to leak. */
+const DIR = "/home/runner/work/repo/repo/chosen";
+const TEMP = "/home/runner/work/_temp";
+const WORK = `${TEMP}/rehearsal-work`;
+const PARENT = {
+  PATH: "/usr/bin",
+  HOME: "/home/runner",
+  NEON_API_KEY: API_KEY,
+  NEON_PROJECT_ID: PROJECT,
+  GITHUB_ENV: `${TEMP}/_runner_file_commands/set_env_x`,
+  GITHUB_TOKEN: "ghs_FAKE",
+  GITHUB_RUN_ID: "77",
+  GITHUB_RUN_ATTEMPT: "2",
+  RUNNER_TEMP: TEMP,
+  REHEARSAL_DIR: DIR,
+  REF: "main",
+  SHA,
+};
+const PLAIN = { PATH: "/usr/bin", HOME: "/home/runner" };
+
+/**
+ * The whole `docker run` line of each container, written out here and not
+ * taken from the code: one more flag, one changed flag or one more mount
+ * fails the test.
+ */
+const POSTGRES =
+  "postgres@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579";
+const NODE =
+  "node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202";
+/** @param {string} name @param {string} memory */
+const START = (name, memory) => [
+  "run",
+  "--rm",
+  "-i",
+  "--name",
+  name,
+  "--user",
+  "65534:65534",
+  "--cap-drop",
+  "ALL",
+  "--security-opt",
+  "no-new-privileges",
+  "--pids-limit",
+  "512",
+  "--memory",
+  memory,
+];
+/** @param {number} n */
+const COPY = (n) => [
+  ...START(`rehearsal-77-2-copy-${String(n)}`, "512m"),
+  ...["--network", "none", "-e", "HOME=/tmp"],
+  ...["-v", `${DIR}:/src:ro`, "-v", `${WORK}:/work`, "-w", "/work"],
+  ...[POSTGRES, "cp", "-R", "/src/.", "/work/"],
+];
+/** @param {number} n */
+const INSTALL = (n) => [
+  ...START(`rehearsal-77-2-install-${String(n)}`, "4g"),
+  ...["-e", "HOME=/tmp", "-v", `${WORK}:/work`, "-w", "/work"],
+  ...[NODE, "npm", "ci", "--no-audit", "--no-fund"],
+];
+/** @param {number} n */
+const REHEARSAL = (n) => [
+  ...START(`rehearsal-77-2-rehearsal-${String(n)}`, "4g"),
+  ...["-e", "HOME=/tmp", "-v", `${WORK}:/work`, "-w", "/work"],
+  ...["-e", "REHEARSAL_DATABASE_URL"],
+  ...["-e", "REHEARSAL_PRODUCTION_ENDPOINT"],
+  ...["-e", "REHEARSAL_BRANCH_ENDPOINT"],
+  ...[NODE, "node_modules/.bin/tsx"],
+  ...["scripts/rehearse-move.mts", "--on-a-branch"],
+];
+/** @param {number} n */
+const PSQL = (n) => [
+  ...START(`rehearsal-77-2-psql-${String(n)}`, "512m"),
+  ...["-e", "HOME=/tmp", "-e", "PGPASSWORD"],
+  ...[POSTGRES, "psql", "-X", "-q", "-A", "-t"],
+  ...["-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=sqlstate"],
+  ...["-v", "SHOW_CONTEXT=never", "-d", URI_NO_PASSWORD],
+];
+/** @param {number} n @param {string} file */
+const CAT = (n, file) => [
+  ...START(`rehearsal-77-2-runbook-${String(n)}`, "512m"),
+  ...["--network", "none", "-e", "HOME=/tmp"],
+  ...["-v", `${DIR}:/work:ro`, "-w", "/work"],
+  ...[POSTGRES, "cat", `/work/db/runbooks/${file}`],
+];
+const PS = ["ps", "-aq", "--filter", "name=^rehearsal-77-2-"];
+
+/**
+ * @typedef {{ command: string, args: string[], env: Record<string, string>,
+ *   input?: string, cwd?: string }} RunCall
+ */
+
 describe("C14 the chosen code runs only in containers the helper starts — equivalence partitioning", () => {
-  const DIR = "/home/runner/work/repo/repo/chosen";
-  const WORK = "/home/runner/work/_temp/rehearsal-work";
-  /** @type {Record<string, string | undefined>} */
-  const PARENT = {
-    PATH: "/usr/bin",
-    HOME: "/home/runner",
-    NEON_API_KEY: API_KEY,
-    NEON_PROJECT_ID: PROJECT,
-    GITHUB_ENV: "/home/runner/work/_temp/_runner_file_commands/set_env_x",
-    GITHUB_TOKEN: "ghs_FAKE",
-  };
-  const fakeSystem = () => {
-    /** @type {{ command: string, args: string[], env: Record<string, string>, input?: string, cwd?: string }[]} */
+  /** @param {{ dir?: string, work?: string }} [folders] */
+  const fakeSystem = (folders = {}) => {
+    /** @type {RunCall[]} */
     const calls = [];
     const deps = systemDeps({
       env: PARENT,
-      dir: DIR,
-      work: WORK,
+      dir: folders.dir ?? DIR,
+      work: folders.work ?? WORK,
       runId: "77",
       runAttempt: "2",
-      user: "1001:118",
       run: async (command, args, options) => {
         calls.push({ command, args, ...options });
         if (args.includes("cat"))
@@ -1210,195 +1492,67 @@ describe("C14 the chosen code runs only in containers the helper starts — equi
     });
     return { deps, calls };
   };
-
-  it("containerArgs: one mount, a non-root user, no capabilities, no new privileges, values by name", () => {
-    const args = containerArgs({
-      name: "rehearsal-77-2-x",
-      image: IMAGES.node,
-      mounts: [{ host: WORK, path: "/work", readOnly: false }],
-      user: "1001:118",
-      envNames: ["REHEARSAL_DATABASE_URL"],
-      command: ["node", "--version"],
-    });
-    expect(args.slice(0, 3)).toEqual(["run", "--rm", "-i"]);
-    expect(args).toEqual(
-      expect.arrayContaining(["--user", "1001:118", "--cap-drop", "ALL"]),
-    );
-    expect(args).toEqual(
-      expect.arrayContaining(["--security-opt", "no-new-privileges"]),
-    );
-    expect(args.filter((arg) => arg === "-v")).toHaveLength(1);
-    expect(args[args.indexOf("-v") + 1]).toBe(`${WORK}:/work`);
-    expect(args).toEqual(
-      expect.arrayContaining(["-e", "REHEARSAL_DATABASE_URL"]),
-    );
-    for (const arg of args) {
-      expect(arg).not.toMatch(
-        /docker\.sock|_runner_file_commands|^--privileged|^--pid|^--network=host/,
-      );
-      expect(arg).not.toMatch(/^REHEARSAL_[A-Z_]+=/);
-    }
-    expect(args.slice(-3)).toEqual([IMAGES.node, "node", "--version"]);
+  const CHILD = childEnv(PARENT, {
+    url: URI,
+    productionEndpoint: PROD_EP,
+    branchEndpoint: NEW_EP,
   });
 
-  it.each([
-    [
-      "a relative mount",
-      { mounts: [{ host: "chosen", path: "/work", readOnly: true }] },
-    ],
-    [
-      "a path in the container other than /src or /work",
-      { mounts: [{ host: DIR, path: "/var/run", readOnly: true }] },
-    ],
-    ["a user that is root", { user: "0:0" }],
-    ["a name with a space", { name: "a b" }],
-    ["an env value in a name", { envNames: ["A=1"] }],
-  ])("containerArgs refuses %s", (_label, change) => {
-    expect(() =>
-      containerArgs({
-        name: "rehearsal-77-2-x",
-        image: IMAGES.node,
-        mounts: [{ host: DIR, path: "/work", readOnly: true }],
-        user: "1001:118",
-        envNames: [],
-        command: ["true"],
-        ...change,
-      }),
-    ).toThrow(/Refused/);
+  it("the images are the two pinned digests", () => {
+    expect(IMAGES).toEqual({ node: NODE, postgres: POSTGRES });
   });
 
-  it("the images are pinned by digest", () => {
-    for (const image of Object.values(IMAGES))
-      expect(image).toMatch(/@sha256:[0-9a-f]{64}$/);
-  });
-
-  it("install: the checkout is copied read-only into a work folder, then npm ci runs there, with PATH and HOME only", async () => {
+  it("install: the exact copy container, then the exact npm ci container; Docker gets PATH and HOME only", async () => {
     const { deps, calls } = fakeSystem();
     await deps.install();
-    expect(calls).toHaveLength(2);
-    const [copy, install] = calls;
-    expect(copy?.command).toBe("docker");
-    expect(copy?.args).toEqual(
-      expect.arrayContaining([
-        "-v",
-        `${DIR}:/src:ro`,
-        "-v",
-        `${WORK}:/work`,
-        IMAGES.postgres,
-        "cp",
-        "-a",
-        "/src/.",
-        "/work/",
-      ]),
-    );
-    expect(install?.args).toEqual(
-      expect.arrayContaining(["-v", `${WORK}:/work`]),
-    );
-    expect(install?.args.slice(-5)).toEqual([
-      IMAGES.node,
-      "npm",
-      "ci",
-      "--no-audit",
-      "--no-fund",
+    expect(calls).toEqual([
+      { command: "docker", args: COPY(1), env: PLAIN },
+      { command: "docker", args: INSTALL(2), env: PLAIN },
     ]);
-    for (const call of calls) {
-      expect(Object.keys(call.env).sort()).toEqual(["HOME", "PATH"]);
-    }
   });
 
-  it("no container can write the checkout: every mount of it is read-only", async () => {
+  it("the rehearsal: the exact container; Docker gets PATH, HOME and the three values only", async () => {
     const { deps, calls } = fakeSystem();
-    await deps.install();
-    await deps.runRehearsal(
-      childEnv(PARENT, {
-        url: URI,
-        productionEndpoint: PROD_EP,
-        branchEndpoint: NEW_EP,
-      }),
-    );
-    await deps.psql(URI, "select 1;");
-    await deps.readRunbook("return-to-documents.sql");
-    const mounts = calls.flatMap((call) =>
-      call.args.flatMap((arg, index) =>
-        call.args[index - 1] === "-v" ? [arg] : [],
-      ),
-    );
-    const ofCheckout = mounts.filter((mount) => mount.startsWith(`${DIR}:`));
-    expect(ofCheckout.length).toBeGreaterThan(0);
-    for (const mount of ofCheckout) expect(mount).toMatch(/:ro$/);
-  });
-
-  it("runRehearsal: tsx in the node image; the three values by name; Docker gets PATH, HOME and them only", async () => {
-    const { deps, calls } = fakeSystem();
-    await deps.runRehearsal(
-      childEnv(PARENT, {
-        url: URI,
-        productionEndpoint: PROD_EP,
-        branchEndpoint: NEW_EP,
-      }),
-    );
-    const call = calls[0];
-    expect(call?.args).toEqual(expect.arrayContaining(["-v", `${WORK}:/work`]));
-    expect(call?.args).not.toContain(`${DIR}:/work`);
-    expect(call?.args).toEqual(
-      expect.arrayContaining([
-        IMAGES.node,
-        "node_modules/.bin/tsx",
-        "scripts/rehearse-move.mts",
-        "--on-a-branch",
-        "REHEARSAL_DATABASE_URL",
-        "REHEARSAL_PRODUCTION_ENDPOINT",
-        "REHEARSAL_BRANCH_ENDPOINT",
-      ]),
-    );
-    expect(Object.keys(call?.env ?? {}).sort()).toEqual([
-      "HOME",
-      "PATH",
-      "REHEARSAL_BRANCH_ENDPOINT",
-      "REHEARSAL_DATABASE_URL",
-      "REHEARSAL_PRODUCTION_ENDPOINT",
+    await deps.runRehearsal({ ...CHILD, NEON_API_KEY: API_KEY });
+    expect(calls).toEqual([
+      {
+        command: "docker",
+        args: REHEARSAL(1),
+        env: {
+          ...PLAIN,
+          REHEARSAL_DATABASE_URL: URI,
+          REHEARSAL_PRODUCTION_ENDPOINT: PROD_EP,
+          REHEARSAL_BRANCH_ENDPOINT: NEW_EP,
+        },
+      },
     ]);
-    expect(JSON.stringify(call?.args)).not.toContain(PASSWORD);
   });
 
-  it("psql: in the postgres image, the password in PGPASSWORD by name, the string without it", async () => {
+  it("psql: the exact container, no mount; the password by name, never on the command line", async () => {
     const { deps, calls } = fakeSystem();
     await deps.psql(URI, "select 1;");
-    const call = calls[0];
-    expect(call?.args).toEqual(
-      expect.arrayContaining([
-        IMAGES.postgres,
-        "psql",
-        "-e",
-        "PGPASSWORD",
-        URI_NO_PASSWORD,
-      ]),
-    );
-    expect(JSON.stringify(call?.args)).not.toContain(PASSWORD);
-    expect(call?.env).toEqual({
-      PATH: "/usr/bin",
-      HOME: "/home/runner",
-      PGPASSWORD: PASSWORD,
-    });
-    expect(call?.input).toBe("select 1;");
-    expect(call?.args.some((arg) => arg.includes(":/work"))).toBe(false);
+    expect(calls).toEqual([
+      {
+        command: "docker",
+        args: PSQL(1),
+        env: { ...PLAIN, PGPASSWORD: PASSWORD },
+        input: "select 1;",
+      },
+    ]);
   });
 
-  it("readRunbook: cat inside a container that mounts the checkout read-only; the host opens no file of it", async () => {
+  it("a runbook: the exact container, the checkout read-only, no network", async () => {
     const { deps, calls } = fakeSystem();
     await expect(deps.readRunbook("return-to-documents.sql")).resolves.toBe(
       "-- a runbook\n",
     );
-    const call = calls[0];
-    expect(call?.args).toEqual(
-      expect.arrayContaining([
-        "-v",
-        `${DIR}:/work:ro`,
-        "cat",
-        "/work/db/runbooks/return-to-documents.sql",
-      ]),
-    );
-    expect(Object.keys(call?.env ?? {}).sort()).toEqual(["HOME", "PATH"]);
+    expect(calls).toEqual([
+      {
+        command: "docker",
+        args: CAT(1, "return-to-documents.sql"),
+        env: PLAIN,
+      },
+    ]);
   });
 
   it("readRunbook refuses a name that is not one of the two runbooks", async () => {
@@ -1409,49 +1563,267 @@ describe("C14 the chosen code runs only in containers the helper starts — equi
     expect(calls).toEqual([]);
   });
 
-  it("no call to Docker ever gets the API key, the project id or a GitHub file", async () => {
-    const { deps, calls } = fakeSystem();
-    await deps.install();
-    await deps.runRehearsal(
-      childEnv(PARENT, {
-        url: URI,
-        productionEndpoint: PROD_EP,
-        branchEndpoint: NEW_EP,
-      }),
-    );
-    await deps.psql(URI, "select 1;");
-    await deps.readRunbook("reopen-after-return.sql");
-    await deps.removeContainers();
-    for (const call of calls) {
-      const text = JSON.stringify(call);
-      expect(text).not.toContain(API_KEY);
-      expect(text).not.toContain(PROJECT);
-      expect(text).not.toContain("_runner_file_commands");
-      expect(text).not.toContain("ghs_FAKE");
-    }
+  it.each([
+    ["the workspace as the checkout", { dir: "/home/runner/work/repo/repo" }],
+    ["a relative checkout", { dir: "chosen" }],
+    ["the runner's temp folder as the work folder", { work: TEMP }],
+    ["the host's /var/run as the work folder", { work: "/var/run" }],
+    ["a second mount hidden in a path", { work: `/x:/y,${WORK}` }],
+  ])("systemDeps refuses %s", (_label, folders) => {
+    expect(() => fakeSystem(folders)).toThrow(/Refused/);
   });
 
-  it("the containers are named for the run, and removeContainers removes them", async () => {
+  it.each([
+    ["a name with a space", { name: "a b" }],
+    ["an env value in a name", { envNames: ["A=1"] }],
+    [
+      "a path in the container other than /src or /work",
+      { mounts: [{ host: DIR, path: "/var/run", readOnly: true }] },
+    ],
+  ])("containerArgs refuses %s", (_label, change) => {
+    expect(() =>
+      containerArgs({
+        name: "rehearsal-77-2-x",
+        image: IMAGES.node,
+        mounts: [{ host: DIR, path: "/work", readOnly: true }],
+        network: false,
+        memory: "512m",
+        envNames: [],
+        command: ["true"],
+        ...change,
+      }),
+    ).toThrow(/Refused/);
+  });
+
+  it("removeContainers removes the containers this process started, by name", async () => {
     const { deps, calls } = fakeSystem();
     await deps.install();
     await deps.removeContainers();
-    const name = calls[1]?.args[calls[1].args.indexOf("--name") + 1];
-    expect(name).toMatch(/^rehearsal-77-2-/);
-    expect(calls[2]?.args.slice(0, 2)).toEqual(["rm", "-f"]);
-    expect(calls[2]?.args).toContain(name);
+    expect(calls[2]).toEqual({
+      command: "docker",
+      args: ["rm", "-f", "rehearsal-77-2-copy-1", "rehearsal-77-2-install-2"],
+      env: PLAIN,
+    });
   });
 });
 
-describe("C15 a child that does not read its input — error guessing", () => {
+describe("C15 a child that does not read its input, or writes too much — error guessing", () => {
+  const env = { PATH: process.env["PATH"] ?? "" };
+
   it("runProcess survives a child that exits before reading 2 MB of input", async () => {
     const result = await runProcess(
       process.execPath,
       ["-e", "process.exit(0)"],
-      {
-        env: { PATH: process.env["PATH"] ?? "" },
-        input: "x".repeat(2 * 1024 * 1024),
-      },
+      { env, input: "x".repeat(2 * 1024 * 1024) },
     );
     expect(result.code).toBe(0);
+  });
+
+  it.each(["stdout", "stderr"])(
+    "a child that writes without end to %s is stopped, and its result is a failure",
+    async (stream) => {
+      const result = await runProcess(
+        process.execPath,
+        [
+          "-e",
+          `const b = "x".repeat(65536); const w = () => { while (process.${stream}.write(b)); process.${stream}.once("drain", w); }; w();`,
+        ],
+        { env },
+      );
+      expect(result.code).not.toBe(0);
+      expect(result.stdout.length + result.stderr.length).toBeLessThan(
+        10 * 1024 * 1024,
+      );
+    },
+  );
+});
+
+describe("C17 main(): the wiring of the commands — scenario-based testing", () => {
+  /**
+   * `main` with a fake Neon API, a fake Docker and a fake process.
+   *
+   * @param {string} command
+   * @param {{ env?: Record<string, string | undefined>,
+   *   neon?: Parameters<typeof fakeNeon>[0], signal?: boolean,
+   *   branches?: Branch[], containers?: string, head?: string,
+   *   installFails?: boolean }} [options]
+   */
+  const runMain = async (command, options = {}) => {
+    const neon = fakeNeon(options.neon);
+    neon.branches.push(...(options.branches ?? []));
+    const database = fakeDatabase();
+    /** @type {string[]} */
+    const events = [];
+    /** @type {string[]} */
+    const printed = [];
+    /** @type {string[]} */
+    const summaries = [];
+    /** @type {RunCall[]} */
+    const calls = [];
+    /** @type {string[]} */
+    const workDirs = [];
+    /** @type {number[]} */
+    const exits = [];
+    /** @type {(() => Promise<void>) | undefined} */
+    let signalled;
+    const code = await main({
+      command,
+      env: { ...PARENT, ...options.env },
+      fetch: async (input, init) => {
+        const answer = await neon.fetch(input, init);
+        if (init?.method === "DELETE") events.push("branch deleted");
+        return answer;
+      },
+      run: async (program, args, given) => {
+        calls.push({ command: program, args, ...given });
+        const ok = { code: 0, stdout: "", stderr: "" };
+        if (program === "git")
+          return { ...ok, stdout: `${options.head ?? SHA}\n` };
+        if (args[0] === "ps")
+          return { ...ok, stdout: options.containers ?? "" };
+        if (args[0] === "rm") {
+          events.push("containers removed");
+          return ok;
+        }
+        if (args.includes("npm") && options.installFails === true)
+          return { code: 9, stdout: "Fake Group", stderr: "Fake Group" };
+        if (args.includes("cat"))
+          return {
+            ...ok,
+            stdout: await database.readRunbook(
+              (args.at(-1) ?? "").split("/").at(-1) ?? "",
+            ),
+          };
+        if (args.includes("psql")) return database.psql(URI, given.input ?? "");
+        if (args.includes("scripts/rehearse-move.mts")) {
+          if (options.signal === true) await signalled?.();
+          return { ...ok, stdout: rehearsalOutput() };
+        }
+        return ok;
+      },
+      now: () => NOW,
+      sleep: async () => {},
+      print: (line) => printed.push(line),
+      writeSummary: (text) => summaries.push(text),
+      makeWorkDir: (path) => workDirs.push(path),
+      onSignal: (handler) => {
+        signalled = handler;
+      },
+      exit: (value) => {
+        events.push(`exit ${String(value)}`);
+        exits.push(value);
+      },
+    });
+    return {
+      ...{ code, neon, events, printed, summaries, calls, workDirs, exits },
+    };
+  };
+
+  it("rehearse: exactly these containers, in this order, and the branch deleted", async () => {
+    const result = await runMain("rehearse");
+    expect(visible(result.printed)).toContain(
+      "Rehearsal: 2 of 2 accounts equal.",
+    );
+    expect(result.code).toBe(0);
+    expect(result.calls.map((call) => call.args)).toEqual([
+      PSQL(1),
+      REHEARSAL(2),
+      PSQL(3),
+      CAT(4, "return-to-documents.sql"),
+      PSQL(5),
+      PSQL(6),
+      CAT(7, "reopen-after-return.sql"),
+      PSQL(8),
+      PSQL(9),
+      ["rm", "-f", ...result.calls.slice(0, 9).map((call) => call.args[4])],
+    ]);
+    for (const call of result.calls) {
+      const text = JSON.stringify(call);
+      for (const secret of [API_KEY, PROJECT, "ghs_FAKE", "_runner_file"]) {
+        expect(text).not.toContain(secret);
+      }
+    }
+    expect(rehearsalBranches(result.neon.branches)).toEqual([]);
+    expect(result.summaries.join("")).toContain(`- Chosen: main at ${SHA}.`);
+  });
+
+  it("a signal during the rehearsal: the branch deleted, then the containers removed, then exit 1", async () => {
+    const result = await runMain("rehearse", { signal: true });
+    expect(result.events.slice(0, 3)).toEqual([
+      "branch deleted",
+      "containers removed",
+      "exit 1",
+    ]);
+    expect(result.code).toBe(1);
+  });
+
+  it("install: the work folder is made under RUNNER_TEMP, then the two containers", async () => {
+    const result = await runMain("install");
+    expect(result.code).toBe(0);
+    expect(result.workDirs).toEqual([WORK]);
+    expect(result.calls.map((call) => call.args)).toEqual([
+      COPY(1),
+      INSTALL(2),
+    ]);
+  });
+
+  it("install fails: exit 1, and nothing it wrote is printed", async () => {
+    const result = await runMain("install", { installFails: true });
+    expect(result.code).toBe(1);
+    expect(result.printed.join("\n")).not.toContain("Fake Group");
+  });
+
+  it("cleanup: asks Docker for exactly this run's containers, removes them, and deletes the branch by name", async () => {
+    const result = await runMain("cleanup", {
+      containers: "0123456789ab\nba9876543210\n",
+      branches: [
+        { id: NEW_BRANCH, name: "rehearsal/run-77-2", default: false },
+      ],
+    });
+    expect(result.code).toBe(0);
+    expect(result.calls.map((call) => call.args)).toEqual([
+      PS,
+      ["rm", "-f", "0123456789ab", "ba9876543210"],
+    ]);
+    expect(rehearsalBranches(result.neon.branches)).toEqual([]);
+  });
+
+  it("snapshot: taken only when SNAPSHOT is yes", async () => {
+    expect(
+      (await runMain("snapshot", { env: { SNAPSHOT: "no" } })).neon.calls,
+    ).toEqual([]);
+    const asked = await runMain("snapshot", { env: { SNAPSHOT: "yes" } });
+    expect(asked.code).toBe(0);
+    expect(asked.neon.snapshots.map((one) => one.name)).toEqual([
+      "before-the-switch-2026-12-20",
+    ]);
+  });
+
+  it.each([
+    ["check-inputs", {}, 0],
+    ["check-inputs", { env: { REF: "refs/pull/1/head" } }, 1],
+    ["check-commit", {}, 0],
+    ["check-commit", { head: "b".repeat(40) }, 1],
+    ["rehearse", { env: { REHEARSAL_DIR: undefined } }, 2],
+    ["rehearse", { env: { RUNNER_TEMP: undefined } }, 2],
+    ["rehearse", { env: { NEON_API_KEY: "" } }, 2],
+    ["cleanup", { env: { NEON_PROJECT_ID: undefined } }, 2],
+    ["nothing", {}, 2],
+  ])("%s %j → exit %i, no Neon call", async (command, options, code) => {
+    const result = await runMain(command, options);
+    expect(result.code).toBe(code);
+    expect(result.neon.calls).toEqual([]);
+  });
+
+  it("makeWorkDir: a new folder that any user may write, and never one that exists", () => {
+    const parent = mkdtempSync(join(tmpdir(), "rehearsal-test-"));
+    try {
+      const path = join(parent, "rehearsal-work");
+      makeWorkDir(path);
+      expect(statSync(path).mode & 0o777).toBe(0o777);
+      expect(() => makeWorkDir(path)).toThrow();
+    } finally {
+      rmSync(parent, { recursive: true });
+    }
   });
 });

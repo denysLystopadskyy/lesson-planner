@@ -1308,7 +1308,25 @@ export function systemDeps({ env, dir, work, runId, runAttempt, user, run }) {
   };
 }
 
-async function main() {
+/**
+ * @param {string} path
+ * @returns {void}
+ */
+export function makeWorkDir(path) {
+  void path;
+  throw new Error("not implemented");
+}
+
+/**
+ * @param {unknown} system
+ * @returns {Promise<number>}
+ */
+export async function main(system) {
+  void system;
+  throw new Error("not implemented");
+}
+
+async function runFromCommandLine() {
   const command = process.argv[2];
   /** @param {string} line */
   const print = (line) => process.stdout.write(`${line}\n`);
@@ -1463,7 +1481,7 @@ async function main() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  main().catch((error) => {
+  runFromCommandLine().catch((error) => {
     process.stdout.write(`${stopText(error)}\n`);
     process.exit(1);
   });
