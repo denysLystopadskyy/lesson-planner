@@ -1,10 +1,11 @@
-import type { APIRequestContext } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { openServer, tokenOf } from "../ui/support/server-state";
 import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { quietFor, slowHistoryBack } from "../ui/support/history-back";
 
 /**
  * Views have URLs.
@@ -266,3 +267,144 @@ reload.describe("Routes — state transition testing", () => {
     await expect(groupModal.nameDisplay).toHaveText("Wednesday Advanced");
   });
 });
+
+/* ---------------------------------------------------------------------------
+ * C30 — a close while a Back that close() started is on its way (DEF-068)
+ *
+ * `close()` goes back when the app pushed the entry, and the browser's Back
+ * is done in a later task. Two rules: a close made before that Back has
+ * landed starts no second Back, and no close is swallowed when no Back is
+ * out. "Landed" is when the route of the entry it arrived on is drawn.
+ * ------------------------------------------------------------------------- */
+
+const closing = configureTest({ serverState: twoGroups() });
+
+const editTemplate = (page: Page) =>
+  page.getByRole("button", { name: "Edit Template" });
+
+/** She is on the app's first entry: one step back from one dialog. */
+const onFirstEntry = async (page: Page, origin: string) => {
+  expect(new URL(page.url()).origin).toBe(origin);
+  expect(new URL(page.url()).hash).toBe("");
+  expect(await page.evaluate(() => window.history.state as unknown)).toBe(null);
+};
+
+closing.describe(
+  "C30 a close while a Back of close() is out — state transition testing",
+  () => {
+    closing(
+      "Two Cancels while the Back of the first is on its way take one step back",
+      async ({ page, resolvedBaseURL }) => {
+        const editor = page.locator("#templateModal");
+        await editTemplate(page).click();
+        await expect(editor).toBeVisible();
+        await slowHistoryBack(page);
+
+        await page.locator("#cancelTemplateBtn").click();
+        await page.locator("#cancelTemplateBtn").click();
+
+        await expect(editor).toBeHidden();
+        await quietFor(page, 1000);
+        await onFirstEntry(page, new URL(resolvedBaseURL).origin);
+      },
+    );
+
+    closing(
+      "Two Escapes while the Back of the first is on its way take one step back",
+      async ({ actor, page, resolvedBaseURL }) => {
+        const { groupModal } = actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(openGroupCard("Monday Beginners"));
+        await expect(groupModal.modal).toBeVisible();
+        await slowHistoryBack(page);
+
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Escape");
+
+        await expect(groupModal.modal).toBeHidden();
+        await quietFor(page, 1000);
+        await onFirstEntry(page, new URL(resolvedBaseURL).origin);
+      },
+    );
+
+    // A close in the gap between `popstate` and `hashchange`: the browser is
+    // on the week already, and the route is still the editor's. The test
+    // clicks Cancel inside `popstate`, which is in that gap.
+    closing(
+      "A Cancel between the landing and its hashchange does not go back from the week",
+      async ({ page }) => {
+        await page.getByRole("button", { name: "Next week" }).click();
+        await expect(page).toHaveURL(/#\/week\//);
+        const weekUrl = page.url();
+        await editTemplate(page).click();
+        await page.evaluate(() => {
+          window.addEventListener(
+            "popstate",
+            () => {
+              document
+                .querySelector<HTMLElement>("#cancelTemplateBtn")
+                ?.click();
+            },
+            { once: true },
+          );
+        });
+
+        await page.locator("#cancelTemplateBtn").click();
+
+        await expect(page.locator("#templateModal")).toBeHidden();
+        await quietFor(page, 500);
+        expect(page.url()).toBe(weekUrl);
+      },
+    );
+
+    // A marked entry keeps its mark through a reload, and the entry before
+    // it too. In Chromium the Back from it stays in the document.
+    closing(
+      "After a reload, two Cancels while the Back is on its way take one step back",
+      async ({ page, resolvedBaseURL }) => {
+        const editor = page.locator("#templateModal");
+        await editTemplate(page).click();
+        await expect(editor).toBeVisible();
+        await page.reload();
+        await expect(editor).toBeVisible();
+        await slowHistoryBack(page);
+
+        await page.locator("#cancelTemplateBtn").click();
+        await page.locator("#cancelTemplateBtn").click();
+
+        await expect(editor).toBeHidden();
+        await quietFor(page, 1000);
+        await onFirstEntry(page, new URL(resolvedBaseURL).origin);
+      },
+    );
+
+    // The browser keeps 50 entries (Chromium) and drops the oldest. After
+    // many pushes, the oldest kept entry can be one the app pushed, with no
+    // entry before it: `history.back()` does nothing there, and no Back
+    // starts. The pushes are made as the app makes them.
+    closing(
+      "Cancel on a pushed entry with nothing before it closes the editor",
+      async ({ page }) => {
+        const editor = page.locator("#templateModal");
+        await page.evaluate(() => {
+          for (let i = 0; i < 60; i += 1) {
+            window.history.pushState(
+              { pushedByApp: true },
+              "",
+              i % 2 === 0 ? "#/template" : "#/",
+            );
+          }
+          window.history.go(-(window.history.length - 1));
+        });
+        await expect(editor).toBeVisible();
+        expect(await page.evaluate(() => window.navigation.canGoBack)).toBe(
+          false,
+        );
+
+        await page.locator("#cancelTemplateBtn").click();
+
+        await expect(editor).toBeHidden();
+        expect(new URL(page.url()).hash).toBe("#/");
+      },
+    );
+  },
+);
