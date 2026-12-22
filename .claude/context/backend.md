@@ -86,12 +86,38 @@ research and the options that were rejected are on the batch page.
   until a Vitest project for `shared/` exists (none collects
   `shared/**/*.test.ts` yet).
 
+## Built in batch 8.6b (2026-12-19) — the switch: `planner: true`
+
+Batch [8.6b](../../docs/plan/p8-06b-the-switch.md).
+
+- **The deployed entry is `createApp({ planner: true })`** (`server/app.ts`,
+  `api/[...all].js` rebuilt). Every planner route of batches 8.3 and 8.4 is
+  live: `POST /api/planner/open`, `POST /api/planner/changes`,
+  `PUT /api/planner` and `DELETE /api/planner`. `api/deployed-entry.test.ts`
+  (C16) checks that each exists and refuses a request with no token.
+- **The app uses only the planner routes to save.** No app file imports the
+  documents save or delete (`app/src/planner-switched-off.test.ts`, C13).
+  The one read of `/api/documents` left is the backup that the screen of a
+  failed move offers, for an account that has not moved.
+- **Erasure is `DELETE /api/planner`**: the planner, its history and the old
+  documents with their versions; then the Neon Auth user, then sign-out
+  (batch 6.5's order).
+- **A planner closed after a return** (`locked`) answers `503` on `open` and
+  on the saving routes. The app says "Your planner is closed for a few
+  minutes" at start, and retries a save on its timer. After the way back she
+  reloads the page (release-day list).
+- **The rehearsal guard** (`scripts/rehearsal-guard.mts`) refuses a
+  connection string with a space, a tab or a new line (DEF-057), an endpoint
+  id written with `-pooler` (DEF-058), and `localhost` without
+  `--on-a-local-container`; before it moves anything the script asks the
+  server whether it is Neon (`neon.timeline_id`), so a tunnel to production
+  through `localhost` is refused.
+
 ## Built in batch 8.6a (2026-12-19) — the old routes close after the move, and the way back
 
 Batch [8.6a](../../docs/plan/p8-06a-server-ready-for-the-move.md), the server
-half of the switch. The deployed entry still uses `planner: false`, so no
-account can move yet, and for an account that has not moved nothing below
-changes an answer.
+half of the switch. The deployed entry used `planner: false` until batch 8.6b;
+for an account that has not moved nothing below changes an answer.
 
 - **`410` on the old routes after the move.** For an account whose
   `planners.moved_at` is set, `GET /api/documents`, `PUT /api/documents/:key`

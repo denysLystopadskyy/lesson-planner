@@ -111,66 +111,35 @@ describe("the entry, loaded alone, answers — equivalence partitioning: shallow
   });
 
   /**
-   * Batch 8.3, test condition C16: her data must not move before batch 8.6.
-   * The deployed entry is built with `createApp({ planner: false })`, so no
-   * planner route exists in production. Asked with and without a token, the
-   * route must be absent, not only refused: a `401` would mean the route is
-   * there and a signed-in request could move her data. Batch 8.6 changes the
-   * entry and this test together.
+   * Batch 8.3, test condition C16, changed on purpose by batch 8.6b, the
+   * switch: the deployed entry is built with `createApp({ planner: true })`,
+   * so the planner routes exist in production. Until 8.6b each answered
+   * `404`, with and without a token. Now each is there and refuses a request
+   * with no token (`401`), like every documents route: the first signed-in
+   * `open` moves her data.
    */
-  it.each([
-    ["with no token", {}],
-    ["with a token header", { authorization: "Bearer any.token.here" }],
-  ])("answers POST /api/planner/open %s with 404", async (_title, headers) => {
-    vi.stubEnv("NEON_AUTH_BASE_URL", "https://auth.example.test/neondb/auth");
-    const entry = (await loadEntry()) as Entry;
-
-    const response = await entry.fetch(
-      new Request("https://example.test/api/planner/open", {
-        method: "POST",
-        headers: { "content-type": "application/json", ...headers },
-        body: JSON.stringify({ timeZone: "Europe/Warsaw" }),
-      }),
-    );
-
-    expect(response.status).toBe(404);
-  });
-
-  /**
-   * Batch 8.4, test condition C16: the saving routes are off too. Each route
-   * is asked with and without a token header; each must be absent (`404`),
-   * not refused (`401`).
-   */
-  const TOKEN_CASES: [string, Record<string, string>][] = [
-    ["with no token", {}],
-    ["with a token header", { authorization: "Bearer any.token.here" }],
-  ];
-  const SAVING_ROUTES = [
+  const PLANNER_ROUTES = [
+    ["POST", "/api/planner/open", { timeZone: "Europe/Warsaw" }],
     ["POST", "/api/planner/changes", { changes: [] }],
     ["PUT", "/api/planner", { revision: 0 }],
     ["DELETE", "/api/planner", null],
   ] as const;
-  it.each(
-    SAVING_ROUTES.flatMap(([method, path, body]) =>
-      TOKEN_CASES.map(
-        ([title, headers]) => [method, path, title, headers, body] as const,
-      ),
-    ),
-  )(
-    "answers %s %s %s with 404",
-    async (method, path, _title, headers, body) => {
+  it.each(PLANNER_ROUTES)(
+    "has %s %s, and answers it with no token with 401",
+    async (method, path, body) => {
       vi.stubEnv("NEON_AUTH_BASE_URL", "https://auth.example.test/neondb/auth");
       const entry = (await loadEntry()) as Entry;
 
       const response = await entry.fetch(
         new Request(`https://example.test${path}`, {
           method,
-          headers: { "content-type": "application/json", ...headers },
+          headers: { "content-type": "application/json" },
           body: body === null ? null : JSON.stringify(body),
         }),
       );
 
-      expect(response.status).toBe(404);
+      expect(response.status).toBe(401);
+      expect(await response.json()).toEqual({ error: "no token" });
     },
   );
 });

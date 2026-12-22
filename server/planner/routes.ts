@@ -22,11 +22,11 @@ import { deletePlanner, replacePlanner, saveChanges } from "./save.ts";
  * `POST /api/planner/changes`, `PUT /api/planner` and `DELETE /api/planner`
  * (batch 8.4).
  *
- * **Mounted only by `createApp({ planner: true })`.** The deployed entry is
- * built with `false` until batch 8.6, so in production every `/api/planner`
- * route answers `404` and her data cannot move early: if `open` ran before
- * 8.6, the app would keep saving to the old document, and the move would then
- * show old data. `api/deployed-entry.test.ts` checks the built file.
+ * **Mounted by `createApp({ planner: true })`.** The deployed entry has them
+ * since batch 8.6b, the switch, which also made the app open and save
+ * through them; until then every `/api/planner` route answered `404` in
+ * production, so her data could not move early. `api/deployed-entry.test.ts`
+ * checks the built file.
  *
  * Sign-in, the allowlist and `WHERE user_id` work as for the documents.
  */

@@ -1063,9 +1063,10 @@ var readPlanner = async (db, userId) => {
 	for (const key of Object.keys(reads)) rows[key] = rowsOf(await db.execute(reads[key]));
 	return plannerFromRows(rows);
 };
-// server/planner/open.ts
+// shared/planner/messages.ts
 var MOVE_FAILED = "Your planner could not be opened in the new version. Nothing was changed.";
 var CLOSED = "The planner is closed for a few minutes.";
+// server/planner/open.ts
 var NOW$1 = sql.raw("date_trunc('milliseconds', now())");
 var MoveRefused = class extends Error {
 	reasons;
@@ -1857,7 +1858,7 @@ var createApp = ({ planner }) => {
 	built.route("/", healthRoutes);
 	return built;
 };
-var app = createApp({ planner: false });
+var app = createApp({ planner: true });
 // server/index.ts
 var server_default = app;
 export { app, authHealth, createApp, decideSignUp, server_default as default, getDb, isAllowed, parseAllowlist, pingDb, resetJwksCache, setDb, validateDocument, verifyNeonWebhook, verifyUserToken };

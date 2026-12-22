@@ -5,19 +5,14 @@ import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { importBackup, importCsv } from "../ui/screenplay/tasks/csv-tasks";
 import { expectAccountKeeps } from "../ui/support/account-oracle";
-import {
-  readServer,
-  seedStored,
-  serverGroups,
-  tokenOf,
-} from "../ui/support/server-state";
+import { tokenOf } from "../ui/support/server-state";
 
 /**
  * An import with a value that breaks a limit (batch 8.2).
  *
  * ISTQB technique: equivalence partitioning on the file — a CSV file with a new
- * break, a backup file with a new break, and a file that holds only values
- * already in the planner.
+ * break, and a backup file with a new break. (A file that holds only values
+ * already in the planner went in batch 8.6b: see the note at the end.)
  */
 
 const HEADER = "Name,Default Price,Currency,Month,Month Price,Dates";
@@ -103,9 +98,12 @@ backup.describe("Import limits — equivalence partitioning", () => {
         actor.attemptsTo(importBackup(file)),
       );
 
+      // Since batch 8.6b a version 1 file is converted as the move converts
+      // the old document, and that conversion names the refused value.
       expect(asked[0]).toContain(
-        "“Kunze”: the price 1000000.01 is not allowed.",
+        'In group 1 ("Kunze"), the price 1000000.01 is not allowed.',
       );
+      expect(asked[0]).toContain("Nothing has been changed.");
       await expectAccountKeeps(page, request, tokenOf(sessionToken), [
         "KeepMe",
       ]);
@@ -113,74 +111,12 @@ backup.describe("Import limits — equivalence partitioning", () => {
   );
 });
 
-const stored = configureTest();
-
-stored.describe("Import limits — equivalence partitioning", () => {
-  stored(
-    "A file that holds only the stored value is loaded",
-    async ({ actor, page, request, sessionToken }, testInfo) => {
-      const token = tokenOf(sessionToken);
-      await seedStored(request, token, "data", [
-        { name: "Kunze", price: -5, currency: "UAH", dates: [] },
-      ]);
-      await seedStored(request, token, "settings", { defaultCurrency: "UAH" });
-      await page.reload();
-      await expect(page.getByTestId("group-card-name")).toHaveCount(1);
-      const file = testInfo.outputPath("stored.csv");
-
-      const asked = await importFile(
-        page,
-        file,
-        `${HEADER}\r\n"Kunze","-5","UAH","","",""\r\n"Fine","5","UAH","","",""`,
-        () => actor.attemptsTo(importCsv(file)),
-      );
-
-      expect(asked[0]).toContain("Replace everything");
-      await expect
-        .poll(async () =>
-          (await serverGroups(request, token)).map((group) => group.name),
-        )
-        .toEqual(["Kunze", "Fine"]);
-    },
-  );
-});
-
-/**
- * A CSV file has no default currency of its own: the app takes the first
- * group's. A stored bad code there must not make her own export unloadable.
+/*
+ * Batch 8.6b removed two cases of batch 8.2 here: "A file that holds only the
+ * stored value is loaded" and "Her own CSV loads when the first group holds a
+ * stored bad currency". Both started from an account that already holds a
+ * value that breaks a limit. The move refuses such a value
+ * (`stored-limit-values.spec.ts`), so after the switch no planner holds one,
+ * and a file with it is refused like any other new break. The 8.6b page
+ * lists the titles.
  */
-const ownExport = configureTest();
-
-ownExport.describe("Import limits — equivalence partitioning", () => {
-  ownExport(
-    "Her own CSV loads when the first group holds a stored bad currency",
-    async ({ actor, page, request, sessionToken }, testInfo) => {
-      const token = tokenOf(sessionToken);
-      await seedStored(request, token, "data", [
-        { name: "Kunze", price: 5, currency: "zł", dates: [] },
-      ]);
-      await seedStored(request, token, "settings", { defaultCurrency: "UAH" });
-      await page.reload();
-      await expect(page.getByTestId("group-card-name")).toHaveCount(1);
-      const file = testInfo.outputPath("own.csv");
-
-      const asked = await importFile(
-        page,
-        file,
-        `${HEADER}\r\n"Kunze","5","zł","","",""\r\n"Fine","5","UAH","","",""`,
-        () => actor.attemptsTo(importCsv(file)),
-      );
-
-      expect(asked[0]).toContain("Replace everything");
-      await expect
-        .poll(async () =>
-          (await serverGroups(request, token)).map((group) => group.name),
-        )
-        .toEqual(["Kunze", "Fine"]);
-      await expect(page.locator("#syncIndicator")).toContainText("Saved");
-      expect((await readServer(request, token)).settings?.body).toEqual({
-        defaultCurrency: "UAH",
-      });
-    },
-  );
-});

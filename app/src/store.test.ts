@@ -1,263 +1,357 @@
 import { describe, expect, it } from "vitest";
+import type { Planner } from "../../shared/planner/types";
+import { itemsOf, viewOf } from "./planner-sync";
 import {
   initialState,
+  isUnsaved,
   plannerReducer,
   type Action,
-  type LoadedData,
-  type Pending,
   type PlannerState,
   type SyncState,
   type SyncStatus,
 } from "./store";
-import type { Group } from "./types";
 
 /**
- * The store.
+ * The store, after the switch (batch 8.6b).
  *
- * ISTQB technique: state transition testing. The interesting machine is not the
- * data — it is `pending`, the field that tells the persistence subscriber what
- * to do. It has three states and four events, so the whole table fits in one
- * test and every cell is asserted, including the ones that must do nothing.
+ * The state holds the planner's items (`items`, what the screen shows) and
+ * the last version the server gave (`view`). The screens read `groups`, made
+ * from the items (`planner-screen.ts`). What is waiting to be sent is worked
+ * out from the two (`isUnsaved`), never kept in a flag: the fix of DEF-043.
  *
- * Two transitions carry the batch's real risk. `data/clear` must ask for a
- * **clear** rather than a write, or the cleared keys would be written straight
- * back; and the initial state must ask for **nothing**, or the app would
- * overwrite a corrupt stored value on mount and destroy the data the user came
- * to recover.
+ * ISTQB techniques: state transition testing for the sync status (C3, every
+ * cell of the table, the ignored ones included) and for the replacement;
+ * equivalence partitioning for the start.
+ *
+ * The stamp ("Saved hh:mm") is the newest version of her data: groups,
+ * lessons, settings and template. The time zone is written by the first
+ * `open`, not by her, so an empty account says nothing is saved yet, as it
+ * did before the switch (`sign-in.spec.ts`).
  */
 
-const groupOf = (name: string, price = 100): Group => ({
-  name,
-  price,
-  currency: "UAH",
-  dates: [],
-  monthlyOverrides: {},
-});
+const T0 = "2026-06-15T09:00:00.000Z";
+const G1 = "aaaaaaaa-0000-4000-8000-aaaaaaaaaaa1";
+const L1 = "aaaaaaaa-0000-4000-8000-aaaaaaaaaaa2";
 
-const loaded = (over: Partial<LoadedData> = {}): LoadedData => ({
-  groups: { ok: true, value: [groupOf("Monday Beginners")] },
-  settings: { ok: true, value: { defaultCurrency: "PLN" } },
-  template: "Lessons for {{month}}.",
+const plannerOf = (over: Partial<Planner> = {}): Planner => ({
+  revision: 3,
+  timeZone: { value: "Europe/Warsaw", updatedAt: T0 },
+  confirmFrom: null,
+  groups: [
+    {
+      value: {
+        id: G1,
+        name: "Monday Beginners",
+        priceMinor: 10000,
+        currency: "PLN",
+        participants: null,
+        usualTimes: {},
+        usualMinutes: 60,
+        position: 0,
+        months: { "2026-06": 10000 },
+      },
+      updatedAt: T0,
+    },
+  ],
+  lessons: [
+    {
+      value: {
+        id: L1,
+        groupId: G1,
+        localDate: "2026-06-15",
+        startTime: null,
+        minutes: 60,
+        timeZone: "Europe/Warsaw",
+        status: "planned",
+        movedTo: null,
+        chargedMonth: "2026-06",
+        stillPaid: false,
+        closedAt: null,
+        earned: null,
+      },
+      updatedAt: "2026-06-15T09:30:00.000Z",
+    },
+  ],
+  settings: { value: { defaultCurrency: "PLN" }, updatedAt: T0 },
+  template: { value: "Lessons for {{month}}.", updatedAt: T0 },
   ...over,
 });
 
 const stateOf = (over: Partial<PlannerState> = {}): PlannerState => ({
-  ...initialState(loaded()),
+  ...initialState(plannerOf()),
   ...over,
 });
 
-describe("initialState — equivalence partitioning on the stored values", () => {
-  it("Readable data becomes the state, and asks for no write", () => {
-    const state = initialState(loaded());
+describe("initialState — equivalence partitioning on the opened planner", () => {
+  it("The planner becomes the items and the view, and nothing is unsaved", () => {
+    const state = initialState(plannerOf());
 
-    expect(state.groups).toEqual([groupOf("Monday Beginners")]);
-    expect(state.settings).toEqual({ defaultCurrency: "PLN" });
-    expect(state.template).toBe("Lessons for {{month}}.");
-    expect(state.loadError).toBeNull();
-    // The one that protects the corrupt-storage case below.
-    expect(state.pending).toBe("none");
+    expect(state.items.groups.map((group) => group.id)).toEqual([G1]);
+    expect(state.items.lessons.map((lesson) => lesson.id)).toEqual([L1]);
+    expect(state.view).toEqual(viewOf(plannerOf()));
+    expect(isUnsaved(state)).toBe(false);
   });
 
-  it("Unreadable groups become an empty planner and a reported error", () => {
-    const state = initialState(
-      loaded({
-        groups: { ok: false, raw: "not json at all {{{", error: "Bad token" },
-      }),
-    );
-
-    // DEF-001 is what happens when this throws instead: a page that looks
-    // normal and does nothing.
-    expect(state.groups).toEqual([]);
-    expect(state.loadError).toBe("Bad token");
-    // And still no write, so the unreadable value is left where the user can
-    // still get at it.
-    expect(state.pending).toBe("none");
+  it("The screen's groups are made from the items, each with its id", () => {
+    expect(initialState(plannerOf()).groups).toEqual([
+      {
+        id: G1,
+        name: "Monday Beginners",
+        price: 100,
+        currency: "PLN",
+        dates: ["2026-06-15"],
+        monthlyOverrides: { "2026-06": { price: 100, dates: ["2026-06-15"] } },
+      },
+    ]);
   });
 
-  it("Unreadable settings fall back silently", () => {
-    const state = initialState(
-      loaded({ settings: { ok: false, raw: "{{{", error: "Bad token" } }),
-    );
+  it("No settings row means the default currency, no template row the default template", () => {
+    const state = initialState(plannerOf({ settings: null, template: null }));
 
-    // No banner for this one: the currency has a sane default and no screen
-    // depends on knowing the stored value was broken.
-    expect(state.settings).toEqual({ defaultCurrency: "UAH" });
-    expect(state.loadError).toBeNull();
+    expect(state.items.settings).toEqual({ defaultCurrency: "UAH" });
+    expect(state.items.template).toBeNull();
   });
 
-  it("A missing template key stays null rather than becoming a default", () => {
-    // The distinction is load-bearing: null means "nothing stored, so the app
-    // supplies its default", and the subscriber must not write anything.
-    expect(initialState(loaded({ template: null })).template).toBeNull();
+  it("The stamp shown is the newest version of her data, the time zone left out", () => {
+    expect(initialState(plannerOf()).sync).toEqual({
+      status: "off",
+      savedAt: "2026-06-15T09:30:00.000Z",
+      conflict: null,
+      problem: null,
+    });
+    expect(
+      initialState(
+        plannerOf({
+          groups: [],
+          lessons: [],
+          settings: null,
+          template: null,
+        }),
+      ).sync.savedAt,
+    ).toBeNull();
   });
 });
 
-describe("plannerReducer — state transition testing", () => {
-  it("A commit replaces the groups and asks for a write", () => {
-    const next = plannerReducer(stateOf(), {
-      type: "groups/commit",
-      groups: [groupOf("Wednesday Advanced", 500)],
-    });
-
-    expect(next.groups).toEqual([groupOf("Wednesday Advanced", 500)]);
-    expect(next.pending).toBe("write");
+describe("plannerReducer — state transition testing of an edit and a replacement", () => {
+  const renamed = (state: PlannerState, name: string) => ({
+    ...state.items,
+    groups: state.items.groups.map((group) => ({ ...group, name })),
   });
 
-  it("A commit without settings leaves the currency alone", () => {
-    // Deleting a group or saving a schedule carries no settings, and the
-    // legacy app writes the settings key only when the select changed.
-    const next = plannerReducer(stateOf(), {
-      type: "groups/commit",
-      groups: [],
-    });
-
-    expect(next.settings).toEqual({ defaultCurrency: "PLN" });
-  });
-
-  it("A commit with settings changes the default currency", () => {
-    const next = plannerReducer(stateOf(), {
-      type: "groups/commit",
-      groups: [],
-      settings: { defaultCurrency: "USD" },
-    });
-
-    expect(next.settings).toEqual({ defaultCurrency: "USD" });
-  });
-
-  it("Saving the template touches nothing else", () => {
+  it("An edit changes the items and the screen, not the view: it is unsaved at once (DEF-043)", () => {
     const before = stateOf();
-    const next = plannerReducer(before, {
-      type: "template/save",
-      template: "New {{month}}",
+    const after = plannerReducer(before, {
+      type: "items/edit",
+      items: renamed(before, "Tuesday"),
     });
 
-    expect(next.template).toBe("New {{month}}");
-    expect(next.groups).toBe(before.groups);
-    expect(next.settings).toBe(before.settings);
-    expect(next.pending).toBe("write");
+    expect(after.groups[0]?.name).toBe("Tuesday");
+    expect(after.view).toBe(before.view);
+    expect(isUnsaved(after)).toBe(true);
   });
 
-  it("Clearing empties the planner and asks for a clear, not a write", () => {
-    const next = plannerReducer(stateOf(), { type: "data/clear" });
+  it("A saved answer takes the view, and the edit is no longer unsaved", () => {
+    const edited = plannerReducer(stateOf({ sync: syncOf("saving") }), {
+      type: "items/edit",
+      items: renamed(stateOf(), "Tuesday"),
+    });
+    const view = {
+      ...edited.view,
+      groups: edited.items.groups.map((value) => ({
+        value,
+        updatedAt: "2026-06-15T10:00:00.000Z",
+      })),
+    };
+    const after = plannerReducer(edited, {
+      type: "remote/saved",
+      at: "2026-06-15T10:00:00.000Z",
+      view,
+    });
 
-    expect(next.groups).toEqual([]);
-    expect(next.settings).toEqual({ defaultCurrency: "UAH" });
-    // "clear" removes the keys. Asking for a write here would put an empty
-    // planner back into storage, so a cleared planner would no longer be
-    // indistinguishable from one that was never used.
-    expect(next.pending).toBe("clear");
+    expect(after.view).toBe(view);
+    expect(isUnsaved(after)).toBe(false);
+    expect(after.sync.savedAt).toBe("2026-06-15T10:00:00.000Z");
   });
 
-  it("Clearing drops the template, because clearing storage drops its key", () => {
-    // DEF-013, fixed in batch 3.4b. State and storage have to agree: keeping
-    // the template here would show the old message in the editor until the
-    // next reload, after the app had said it was gone.
+  it("A replacement is unsaved until the server answers it, even when nothing differs", () => {
+    const before = stateOf();
+    const replaced = plannerReducer(before, {
+      type: "items/replace",
+      items: before.items,
+    });
+    expect(isUnsaved(replaced)).toBe(true);
+    expect(replaced.replace.wanted).toBe(before.replace.wanted + 1);
+
+    const done = plannerReducer(replaced, {
+      type: "remote/replaced",
+      upTo: replaced.replace.wanted,
+      at: "2026-06-15T10:00:00.000Z",
+      view: before.view,
+    });
+    expect(isUnsaved(done)).toBe(false);
+  });
+
+  it("An answer to an older replacement leaves a newer one unsaved", () => {
+    let state = stateOf();
+    state = plannerReducer(state, {
+      type: "items/replace",
+      items: state.items,
+    });
+    const first = state.replace.wanted;
+    state = plannerReducer(state, {
+      type: "items/replace",
+      items: state.items,
+    });
+    state = plannerReducer(state, {
+      type: "remote/replaced",
+      upTo: first,
+      at: T0,
+      view: state.view,
+    });
+
+    expect(isUnsaved(state)).toBe(true);
+  });
+
+  it("A load puts the server's planner on screen and ends every replacement", () => {
+    let state = stateOf();
+    state = plannerReducer(state, {
+      type: "items/replace",
+      items: { ...state.items, groups: [], lessons: [] },
+    });
+    const view = viewOf(plannerOf({ revision: 9 }));
+    state = plannerReducer(state, {
+      type: "remote/loaded",
+      upTo: state.replace.wanted,
+      view,
+      items: itemsOf(view),
+      basedOn: state.items,
+    });
+
+    expect(state.items.groups).toHaveLength(1);
+    expect(state.view).toBe(view);
+    expect(isUnsaved(state)).toBe(false);
+  });
+
+  // Second cycle (final review, finding 2): a load answered after an edit
+  // reached the reducer, but before React drew it, must not replace it.
+  it("A load based on items that changed since is ignored", () => {
+    const before = stateOf();
+    const based = before.items;
+    const edited = plannerReducer(before, {
+      type: "items/edit",
+      items: { ...before.items, template: "Mine" },
+    });
+    const view = viewOf(plannerOf({ revision: 9 }));
+    const after = plannerReducer(edited, {
+      type: "remote/loaded",
+      upTo: 0,
+      view,
+      items: itemsOf(view),
+      basedOn: based,
+    });
+
+    expect(after.items.template).toBe("Mine");
+    expect(after.view).toBe(edited.view);
+  });
+
+  it("A load is ignored when a replacement was asked for since", () => {
+    const before = stateOf();
+    const replaced = plannerReducer(before, {
+      type: "items/replace",
+      items: before.items,
+    });
+    const view = viewOf(plannerOf({ revision: 9 }));
+    const after = plannerReducer(replaced, {
+      type: "remote/loaded",
+      upTo: 0,
+      view,
+      items: itemsOf(view),
+      basedOn: replaced.items,
+    });
+
+    expect(after.view).toBe(replaced.view);
+    expect(isUnsaved(after)).toBe(true);
+  });
+
+  it("A forced load (Reload) replaces what the screen holds", () => {
+    const before = plannerReducer(stateOf(), {
+      type: "items/edit",
+      items: { ...stateOf().items, template: "Mine" },
+    });
+    const view = viewOf(plannerOf({ revision: 9 }));
+    const after = plannerReducer(before, {
+      type: "remote/loaded",
+      upTo: 0,
+      view,
+      items: itemsOf(view),
+      basedOn: null,
+    });
+
+    expect(after.view).toBe(view);
+    expect(after.items.template).toBe("Lessons for {{month}}.");
+  });
+
+  // Second cycle (final review, finding 5).
+  it("An edit with the same items changes nothing", () => {
+    const before = stateOf();
     expect(
-      plannerReducer(stateOf(), { type: "data/clear" }).template,
-    ).toBeNull();
+      plannerReducer(before, { type: "items/edit", items: before.items }),
+    ).toBe(before);
   });
 
-  it("A load error survives every action", () => {
-    const broken = stateOf({ loadError: "Bad token" });
+  it("Resolving a conflict puts the chosen screen and view in place", () => {
+    const before = stateOf({ sync: syncOf("conflict") });
+    const items = { ...before.items, template: "Mine" };
+    const after = plannerReducer(before, {
+      type: "remote/resolved",
+      items,
+      view: before.view,
+    });
 
-    for (const action of [
-      { type: "groups/commit", groups: [] },
-      { type: "template/save", template: "x" },
-      { type: "data/clear" },
-      { type: "storage/flushed" },
-    ] satisfies Action[]) {
-      expect(plannerReducer(broken, action).loadError).toBe("Bad token");
-    }
+    expect(after.items).toBe(items);
+    expect(after.sync).toMatchObject({ status: "saved", conflict: null });
+    expect(isUnsaved(after)).toBe(true);
   });
 
   it("The reducer does not mutate the state it is given", () => {
-    const before = Object.freeze(stateOf());
+    const before = stateOf();
+    const frozen = JSON.stringify(before);
+    plannerReducer(before, {
+      type: "items/edit",
+      items: renamed(before, "Tuesday"),
+    });
+    plannerReducer(before, { type: "items/replace", items: before.items });
 
-    // Frozen, so a mutating reducer throws here rather than passing every
-    // assertion above and corrupting a later render.
-    expect(() =>
-      plannerReducer(before, { type: "groups/commit", groups: [] }),
-    ).not.toThrow();
-    expect(before.groups).toEqual([groupOf("Monday Beginners")]);
-  });
-
-  /**
-   * The whole transition table, including the cells that must do nothing.
-   *
-   * `storage/flushed` is the only event that returns to "none", and it is sent
-   * by the subscriber once it has written. Without that edge the effect would
-   * fire again on the next unrelated render.
-   */
-  it("Every state and event pair leads where the table says", () => {
-    const table: { from: Pending; action: Action; to: Pending }[] = [
-      {
-        from: "none",
-        action: { type: "groups/commit", groups: [] },
-        to: "write",
-      },
-      {
-        from: "none",
-        action: { type: "template/save", template: "x" },
-        to: "write",
-      },
-      { from: "none", action: { type: "data/clear" }, to: "clear" },
-      { from: "none", action: { type: "storage/flushed" }, to: "none" },
-      {
-        from: "write",
-        action: { type: "groups/commit", groups: [] },
-        to: "write",
-      },
-      { from: "write", action: { type: "data/clear" }, to: "clear" },
-      { from: "write", action: { type: "storage/flushed" }, to: "none" },
-      // A commit while a clear is still pending wins: the user did something
-      // new, and the keys it writes are the ones the clear would have removed.
-      {
-        from: "clear",
-        action: { type: "groups/commit", groups: [] },
-        to: "write",
-      },
-      {
-        from: "clear",
-        action: { type: "template/save", template: "x" },
-        to: "write",
-      },
-      { from: "clear", action: { type: "storage/flushed" }, to: "none" },
-    ];
-
-    for (const row of table) {
-      expect(
-        plannerReducer(stateOf({ pending: row.from }), row.action).pending,
-      ).toBe(row.to);
-    }
+    expect(JSON.stringify(before)).toBe(frozen);
   });
 });
 
-/**
- * Test condition C3 of batch 6.2: the sync status machine.
- *
- * ISTQB technique: state transition testing, **all transitions** (risk R4 is
- * high). Five states and six events give 30 cells. Every cell is asserted,
- * including the 20 that must change nothing: an answer that arrives when no
- * request is in flight is a stale answer, and acting on it would claim a save
- * that did not happen. `idle` (added after the batch 6.2 review) is the one
- * answer that has no server stamp: a save that found nothing to send.
- */
+const syncOf = (status: SyncStatus): SyncState => ({
+  status,
+  savedAt: "2026-06-15T08:00:00.000Z",
+  conflict: status === "conflict" ? { kind: "replaced" } : null,
+  problem: status === "retrying" ? { kind: "network" } : null,
+});
+
 describe("C3 sync status — state transition testing, all transitions", () => {
-  const document = {
-    body: [],
-    schemaVersion: 1,
-    updatedAt: "2026-06-15T09:00:00.000Z",
-  };
+  const view = viewOf(plannerOf());
   const events: Record<string, Action> = {
     saving: { type: "remote/saving" },
-    saved: { type: "remote/saved", at: "2026-06-15T10:00:00.000Z" },
+    saved: { type: "remote/saved", at: "2026-06-15T10:00:00.000Z", view },
     failed: { type: "remote/failed", problem: { kind: "network" } },
-    conflict: { type: "remote/conflict", key: "data", document },
-    resolved: { type: "remote/resolved" },
+    conflict: {
+      type: "remote/conflict",
+      conflict: { kind: "items", conflicts: [] },
+    },
+    resolved: {
+      type: "remote/resolved",
+      items: initialState(plannerOf()).items,
+      view,
+    },
     idle: { type: "remote/idle" },
   };
 
-  // from → event → to. "=" means the event is ignored in that state.
+  // from → event → to. "=" means the status is left as it is.
   const table: Record<SyncStatus, Record<string, SyncStatus | "=">> = {
     off: {
       saving: "saving",
@@ -301,14 +395,6 @@ describe("C3 sync status — state transition testing, all transitions", () => {
     },
   };
 
-  const syncOf = (status: SyncStatus): SyncState => ({
-    status,
-    savedAt: "2026-06-15T08:00:00.000Z",
-    conflict:
-      status === "conflict" ? { key: "settings", document: null } : null,
-    problem: status === "retrying" ? { kind: "network" } : null,
-  });
-
   for (const [from, row] of Object.entries(table) as [
     SyncStatus,
     Record<string, SyncStatus | "=">,
@@ -340,6 +426,13 @@ describe("C3 sync status — state transition testing, all transitions", () => {
       conflict: null,
       problem: null,
     });
+  });
+
+  it("A save that wrote nothing keeps the last stamp", () => {
+    let state = stateOf({ sync: syncOf("saving") });
+    state = plannerReducer(state, { type: "remote/saved", at: null, view });
+
+    expect(state.sync.savedAt).toBe("2026-06-15T08:00:00.000Z");
   });
 
   it("retrying + idle settles at saved, keeps the last stamp and clears the problem", () => {
@@ -376,7 +469,7 @@ describe("C3 sync status — state transition testing, all transitions", () => {
   it("saving → conflict → resolved opens and then closes the conflict", () => {
     let state = stateOf({ sync: syncOf("saving") });
     state = plannerReducer(state, events["conflict"] as Action);
-    expect(state.sync.conflict).toEqual({ key: "data", document });
+    expect(state.sync.conflict).toEqual({ kind: "items", conflicts: [] });
 
     state = plannerReducer(state, events["resolved"] as Action);
     expect(state.sync).toMatchObject({ status: "saved", conflict: null });
@@ -391,40 +484,24 @@ describe("C3 sync status — state transition testing, all transitions", () => {
     expect(state.sync.savedAt).toBe("2026-06-15T08:00:00.000Z");
   });
 
-  it("No remote action changes the planner's data or the local directive", () => {
-    const before = stateOf({ pending: "write", sync: syncOf("saving") });
-    for (const action of Object.values(events)) {
-      const after = plannerReducer(before, action);
+  it("No status action changes the planner's data", () => {
+    const before = stateOf({ sync: syncOf("saving") });
+    for (const type of ["saving", "failed", "conflict", "idle"]) {
+      const after = plannerReducer(before, events[type] as Action);
+      expect(after.items).toBe(before.items);
+      expect(after.view).toBe(before.view);
       expect(after.groups).toBe(before.groups);
-      expect(after.settings).toBe(before.settings);
-      expect(after.template).toBe(before.template);
-      expect(after.pending).toBe("write");
     }
   });
 
-  it("No local action changes the sync state", () => {
+  it("No edit changes the sync state", () => {
     const before = stateOf({ sync: syncOf("retrying") });
-    const locals: Action[] = [
-      { type: "groups/commit", groups: [] },
-      { type: "template/save", template: "x" },
-      { type: "data/clear" },
-      { type: "storage/flushed" },
-      { type: "storage/failed", error: "full" },
+    const edits: Action[] = [
+      { type: "items/edit", items: { ...before.items, template: "x" } },
+      { type: "items/replace", items: before.items },
     ];
-    for (const action of locals) {
+    for (const action of edits) {
       expect(plannerReducer(before, action).sync).toBe(before.sync);
     }
-  });
-
-  it("The initial state is off, with the stamp it was given", () => {
-    expect(initialState(loaded()).sync).toEqual({
-      status: "off",
-      savedAt: null,
-      conflict: null,
-      problem: null,
-    });
-    expect(
-      initialState(loaded(), "2026-06-15T07:00:00.000Z").sync.savedAt,
-    ).toBe("2026-06-15T07:00:00.000Z");
   });
 });

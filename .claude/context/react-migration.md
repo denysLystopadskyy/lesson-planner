@@ -124,6 +124,10 @@ because it pairs with Vitest for unit tests.
   real, or a year outside 2000–2100, shows the main screen. Previous week and
   Next week push a history entry, and This week goes to `#/`. While a dialog is
   open, the page behind it keeps the week she came from.
+  The hook has no guard against a second `close()` while its Back is out
+  (DEF-068, open); two designs were tried in batch 8.6b and rejected by the
+  owner on 2026-12-22 ([the batch page](../../docs/plan/p8-06b-the-switch.md),
+  "DEF-068: two fixes tried and taken out").
 - Group identity is an array index today. Routes may use the index; the
   limitation is documented in the routing batch. ~~A stable id arrives with the
   schema change in plan batch 6.1; routes then use `#/group/<id>`.~~

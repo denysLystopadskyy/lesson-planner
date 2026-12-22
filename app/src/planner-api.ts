@@ -13,8 +13,8 @@ import { ApiError } from "./documents-api";
  * the replacement and the deletion. The server half is
  * `server/planner/routes.ts` (batches 8.3 and 8.4).
  *
- * **Not switched on.** Only tests import this module until batch 8.6
- * (`planner-switched-off.test.ts`).
+ * **Switched on in batch 8.6b**: the gate opens the planner, and the save
+ * loop sends it, through this module (`planner-switched-off.test.ts`, C13).
  *
  * Like `documents-api.ts`, it only speaks HTTP: it knows the paths, the
  * bodies and what each status means. What to send and when is

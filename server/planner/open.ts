@@ -40,9 +40,9 @@ import { readPlanner } from "./store.ts";
  * behind (`server/documents/moved.ts`).
  */
 
-export const MOVE_FAILED =
-  "Your planner could not be opened in the new version. Nothing was changed.";
-export const CLOSED = "The planner is closed for a few minutes.";
+// The app recognises these words, so they live in `shared/` (batch 8.6b).
+export { CLOSED, MOVE_FAILED } from "../../shared/planner/messages.ts";
+import { MOVE_FAILED } from "../../shared/planner/messages.ts";
 
 /** The moment of this transaction, to the millisecond, for every new row. */
 const NOW = sql.raw("date_trunc('milliseconds', now())");
