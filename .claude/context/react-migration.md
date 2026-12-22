@@ -124,24 +124,10 @@ because it pairs with Vitest for unit tests.
   real, or a year outside 2000–2100, shows the main screen. Previous week and
   Next week push a history entry, and This week goes to `#/`. While a dialog is
   open, the page behind it keeps the week she came from.
-  **A Back of `close()` is out until it has landed** (batch 8.6b, DEF-068;
-  decided by the owner on 2026-12-22 that it is fixed before the switch). The
-  browser does `history.back()` in a later task, so a second close would go
-  back a second step. **The guard is read when `close()` is called, never
-  latched** (the first guard, released by events, failed closed: the fresh
-  reader of `0056846`). `close()` stamps the entry it leaves with a fresh id
-  (`replaceState`) just before `history.back()`; a later close does nothing
-  only while that Back is younger than `BACK_BOUND_MS` (1 s) and either the
-  browser is still on the stamped entry (not left by a landing or a route
-  since) or the address is not the one whose route was last drawn. After
-  the bound, a close on the stamped entry replaces it instead of going back. A push
-  still writes `{ pushedByApp: true }`, and the route is set only by `go`,
-  `replace`, `close` and `hashchange`, so one entry gives one route object.
-  Where the browser has the Navigation API, `close()` on an entry with
-  nothing before it replaces the entry with `#/`; without the API it calls
-  `history.back()`, which does nothing there, as before. Every ending of a
-  Back: [the batch page](../../docs/plan/p8-06b-the-switch.md), "DEF-068,
-  fixed before the switch".
+  The hook has no guard against a second `close()` while its Back is out
+  (DEF-068, open); two designs were tried in batch 8.6b and rejected by the
+  owner on 2026-12-22 ([the batch page](../../docs/plan/p8-06b-the-switch.md),
+  "DEF-068: two fixes tried and taken out").
 - Group identity is an array index today. Routes may use the index; the
   limitation is documented in the routing batch. ~~A stable id arrives with the
   schema change in plan batch 6.1; routes then use `#/group/<id>`.~~
