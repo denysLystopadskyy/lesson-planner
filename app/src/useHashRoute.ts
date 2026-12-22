@@ -36,6 +36,10 @@ import { MAIN, formatRoute, parseRoute, type Route } from "./route";
  *   moved away from since), or the address is not the one whose route was
  *   last drawn (the Back has landed and its route is not drawn yet).
  *
+ * After the bound, a close on the entry that Back has still not moved off
+ * replaces the entry instead of going back: a Back that slow may still
+ * land, and a second one would be a second step.
+ *
  * A pushed entry is still `{ pushedByApp: true }`, as in the version before;
  * the stamp is written only on the entry a close leaves.
  */
@@ -54,7 +58,8 @@ const PUSHED = { pushedByApp: true };
  * document lands in about 1 ms (Chromium, a probe), and the tests slow it
  * to 300 and 700 ms. A Back that never moves the browser (no entry before,
  * a Back to another document that she cancels, one that Firefox cancels for
- * a push) holds a close for this long at most.
+ * a push) holds a close for this long at most; after it, a close on that
+ * entry replaces it.
  */
 export const BACK_BOUND_MS = 1000;
 
@@ -138,15 +143,21 @@ export const useHashRoute = (): Navigation => {
     };
   }, [show]);
 
-  const backIsOut = useCallback((): boolean => {
+  /**
+   * What a close does about a Back of an earlier close: `"wait"` while that
+   * Back is out, `"replace"` when it has not moved the browser for longer
+   * than the bound (a second Back could be a second step), else `"free"`.
+   */
+  const earlierBack = useCallback((): "wait" | "replace" | "free" => {
     const out = leaving.current;
-    if (out === null || performance.now() - out.at > BACK_BOUND_MS) {
-      return false;
-    }
+    if (out === null) return "free";
     const onTheEntryItLeft =
       !out.left && stampOf(window.history.state) === out.stamp;
     const routeNotDrawn = window.location.hash !== drawnHash.current;
-    return onTheEntryItLeft || routeNotDrawn;
+    if (performance.now() - out.at <= BACK_BOUND_MS) {
+      return onTheEntryItLeft || routeNotDrawn ? "wait" : "free";
+    }
+    return onTheEntryItLeft ? "replace" : "free";
   }, []);
 
   const go = useCallback(
@@ -172,8 +183,9 @@ export const useHashRoute = (): Navigation => {
   );
 
   const close = useCallback(() => {
+    const earlier = earlierBack();
     // The dialog is closed already; its Back is on the way.
-    if (backIsOut()) return;
+    if (earlier === "wait") return;
     leaving.current = null;
     const state: unknown = window.history.state;
     const pushedByApp =
@@ -182,7 +194,7 @@ export const useHashRoute = (): Navigation => {
       "pushedByApp" in state &&
       state.pushedByApp === true;
 
-    if (pushedByApp && canGoBack()) {
+    if (pushedByApp && canGoBack() && earlier === "free") {
       const stamp = crypto.randomUUID();
       window.history.replaceState({ ...state, leaving: stamp }, "");
       leaving.current = { stamp, at: performance.now(), left: false };
@@ -191,10 +203,11 @@ export const useHashRoute = (): Navigation => {
     }
     // The dialog was the entry point, or the browser dropped the entries
     // before it (it keeps a fixed number), so there is nothing of ours to go
-    // back to. Replace rather than push, or Back would reopen the dialog.
+    // back to; or a Back of an earlier close is still on this entry after the
+    // bound. Replace rather than push, or Back would reopen the dialog.
     window.history.replaceState(null, "", formatRoute(MAIN));
     show(MAIN);
-  }, [backIsOut, show]);
+  }, [earlierBack, show]);
 
   return { route: shown.route, go, replace, close };
 };
