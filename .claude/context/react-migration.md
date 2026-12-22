@@ -124,6 +124,18 @@ because it pairs with Vitest for unit tests.
   real, or a year outside 2000–2100, shows the main screen. Previous week and
   Next week push a history entry, and This week goes to `#/`. While a dialog is
   open, the page behind it keeps the week she came from.
+  **A Back of `close()` is out until it has landed** (batch 8.6b, DEF-068;
+  decided by the owner on 2026-12-22 that it is fixed before the switch). The
+  browser does `history.back()` in a later task, so `close()` does nothing
+  while its own Back is out: a second close would go back a second step. The
+  guard is a ref of `useHashRoute`, released where the route of the landing
+  is set (`hashchange`; `popstate` when the address is the same, since no
+  `hashchange` follows), and at `beforeunload` and `pagehide`. The route is
+  set at `hashchange` only, so one entry gives one route object. When the
+  browser has dropped the entries before a marked one, `close()` replaces the
+  entry with `#/` (`navigation.canGoBack`). Every ending of a Back and its
+  release: [the batch page](../../docs/plan/p8-06b-the-switch.md), "DEF-068,
+  fixed before the switch".
 - Group identity is an array index today. Routes may use the index; the
   limitation is documented in the routing batch. ~~A stable id arrives with the
   schema change in plan batch 6.1; routes then use `#/group/<id>`.~~
