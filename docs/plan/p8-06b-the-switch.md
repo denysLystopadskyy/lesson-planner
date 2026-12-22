@@ -684,6 +684,13 @@ the move, the store, the screen adapter and the dialog.
   session's round: 57 files, 1716 passed and 12 skipped, the two new skips
   being DEF-060 and DEF-061); `test:e2e` 301 passed
   and 4 skipped, run at `0aefc2d` (at `c2eb144`: 291 passed and 5 skipped).
+- **Local checks at `973cde4`** (DEF-068's second design, 2026-12-22):
+  `format:check`, `lint`, the three typechecks and `check:pii` exit 0;
+  `test:unit` 60 files, 1952 passed and 12 skipped; `test:e2e` 358 passed
+  and 5 skipped (the new skip: the first kept entry without the API); C30
+  alone: with the Navigation API 21 passed, without it 20 passed and 1
+  skipped; the TDD evidence check (`BASE_SHA=f56d0b1`) exit 0, all 26 Red
+  rows.
 - **Local checks at `f2501bc`** (DEF-068 fixed, 2026-12-22): `format:check`,
   `lint`, the three typechecks and `check:pii` exit 0; `test:unit` 60 files,
   1952 passed and 12 skipped; `test:e2e` 329 passed and 4 skipped (the
