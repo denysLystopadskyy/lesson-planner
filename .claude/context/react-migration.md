@@ -126,15 +126,20 @@ because it pairs with Vitest for unit tests.
   open, the page behind it keeps the week she came from.
   **A Back of `close()` is out until it has landed** (batch 8.6b, DEF-068;
   decided by the owner on 2026-12-22 that it is fixed before the switch). The
-  browser does `history.back()` in a later task, so `close()` does nothing
-  while its own Back is out: a second close would go back a second step. The
-  guard is a ref of `useHashRoute`, released where the route of the landing
-  is set (`hashchange`; `popstate` when the address is the same, since no
-  `hashchange` follows), and at `beforeunload` and `pagehide`. The route is
-  set at `hashchange` only, so one entry gives one route object. When the
-  browser has dropped the entries before a marked one, `close()` replaces the
-  entry with `#/` (`navigation.canGoBack`). Every ending of a Back and its
-  release: [the batch page](../../docs/plan/p8-06b-the-switch.md), "DEF-068,
+  browser does `history.back()` in a later task, so a second close would go
+  back a second step. **The guard is read when `close()` is called, never
+  latched** (the first guard, released by events, failed closed: the fresh
+  reader of `0056846`). `close()` stamps the entry it leaves with a fresh id
+  (`replaceState`) just before `history.back()`; a later close does nothing
+  only while that Back is younger than `BACK_BOUND_MS` (1 s) and either the
+  browser is still on the stamped entry (not left by a landing or a route
+  since) or the address is not the one whose route was last drawn. A push
+  still writes `{ pushedByApp: true }`, and the route is set only by `go`,
+  `replace`, `close` and `hashchange`, so one entry gives one route object.
+  Where the browser has the Navigation API, `close()` on an entry with
+  nothing before it replaces the entry with `#/`; without the API it calls
+  `history.back()`, which does nothing there, as before. Every ending of a
+  Back: [the batch page](../../docs/plan/p8-06b-the-switch.md), "DEF-068,
   fixed before the switch".
 - Group identity is an array index today. Routes may use the index; the
   limitation is documented in the routing batch. ~~A stable id arrives with the
