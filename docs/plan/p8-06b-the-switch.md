@@ -611,6 +611,14 @@ the move, the store, the screen adapter and the dialog.
 
 ## Results
 
+- **Local checks at `9243c06`** (DEF-068's two designs taken out; the code is
+  as at `eee9c40`; 2026-12-22): `format:check`, `lint`, the three typechecks
+  and `check:pii` exit 0; `test:unit` 60 files, 1952 passed and 12 skipped;
+  `test:e2e` 315 passed and 5 skipped (one skip is the pinned DEF-068 case),
+  as at `35f80f3`. The TDD evidence check (`BASE_SHA=f56d0b1`) exit 0: each
+  of the 22 Red rows fails at its commit with its message and passes at the
+  head; the rows marked "taken out" are not run, and 6 rows of the merged
+  8.6a page are skipped.
 - **Local checks at `99a786f`** (code as at `0aefc2d`): `format:check`,
   `lint`, `typecheck`, `typecheck:app`, `typecheck:api` and `check:pii` exit
   0; `test:unit` 56 files, 1713 passed and 10 skipped (after the planning
