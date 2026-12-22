@@ -696,6 +696,28 @@ for (const api of ["with", "without"] as const) {
         },
       );
 
+      // Rule 1 past the bound: a Back slower than the bound is still out when
+      // the second Cancel comes, and a second Back would take her out of the
+      // app. The browser has not moved off the entry, so the close replaces
+      // it instead of going back again.
+      closing(
+        "A Cancel after the bound, while a slow Back is still out, keeps her in the app",
+        async ({ page, resolvedBaseURL }) => {
+          const editor = page.locator("#templateModal");
+          await editTemplate(page).click();
+          await expect(editor).toBeVisible();
+          await slowHistoryBack(page, 1500);
+
+          await page.locator("#cancelTemplateBtn").click();
+          await quietFor(page, 1200);
+          await page.locator("#cancelTemplateBtn").click();
+
+          await expect(editor).toBeHidden();
+          await quietFor(page, 1500);
+          await onFirstEntry(page, new URL(resolvedBaseURL).origin);
+        },
+      );
+
       // A marked entry keeps its mark through a reload, and the entry before
       // it too. In Chromium the Back from it stays in the document.
       closing(
