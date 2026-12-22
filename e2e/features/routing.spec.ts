@@ -380,10 +380,13 @@ for (const api of ["with", "without"] as const) {
         },
       );
 
-      // The same at `hashchange`: the route is set there, and a Cancel clicked
-      // before the new route is drawn still finds the editor.
+      // At the `hashchange` of a landing the route is set, and React draws it
+      // in the microtask after the hook's listener (an update in `hashchange`
+      // has the discrete priority). So a listener that runs later in that
+      // task finds no editor, and no Cancel can be clicked there. The guard
+      // does not rely on this: it compares the address with the route drawn.
       closing(
-        "A Cancel at the hashchange of the landing does not go back from the week",
+        "At the hashchange of a landing the editor is already gone",
         async ({ page }) => {
           await page.getByRole("button", { name: "Next week" }).click();
           await expect(page).toHaveURL(/#\/week\//);
@@ -393,9 +396,8 @@ for (const api of ["with", "without"] as const) {
             window.addEventListener(
               "hashchange",
               () => {
-                document
-                  .querySelector<HTMLElement>("#cancelTemplateBtn")
-                  ?.click();
+                (window as Window & { editorThere?: boolean }).editorThere =
+                  document.querySelector("#templateModal") !== null;
               },
               { once: true },
             );
@@ -404,8 +406,94 @@ for (const api of ["with", "without"] as const) {
           await page.locator("#cancelTemplateBtn").click();
 
           await expect(page.locator("#templateModal")).toBeHidden();
-          await quietFor(page, 500);
+          expect(
+            await page.evaluate(
+              () => (window as Window & { editorThere?: boolean }).editorThere,
+            ),
+          ).toBe(false);
           expect(page.url()).toBe(weekUrl);
+        },
+      );
+
+      // Rule 1 for a slow Back: one that takes 0.7 s still holds a close made
+      // after 0.4 s (the bound is 1 s).
+      closing(
+        "A Cancel 0.4 s into a Back that takes 0.7 s starts no second Back",
+        async ({ page, resolvedBaseURL }) => {
+          const editor = page.locator("#templateModal");
+          await editTemplate(page).click();
+          await expect(editor).toBeVisible();
+          await slowHistoryBack(page, 700);
+
+          await page.locator("#cancelTemplateBtn").click();
+          await quietFor(page, 400);
+          await page.locator("#cancelTemplateBtn").click();
+
+          await expect(editor).toBeHidden();
+          await quietFor(page, 1000);
+          await onFirstEntry(page, new URL(resolvedBaseURL).origin);
+        },
+      );
+
+      // Rule 2 at once after a landing: Forward goes back to the stamped
+      // entry within the bound, and its Cancel works.
+      closing(
+        "Back to the stamped entry with Forward, and its Cancel works at once",
+        async ({ page, resolvedBaseURL }) => {
+          const editor = page.locator("#templateModal");
+          await editTemplate(page).click();
+          await page.locator("#cancelTemplateBtn").click();
+          await expect(editor).toBeHidden();
+
+          await page.goForward();
+          await expect(editor).toBeVisible();
+          await page.locator("#cancelTemplateBtn").click();
+
+          await expect(editor).toBeHidden();
+          await onFirstEntry(page, new URL(resolvedBaseURL).origin);
+        },
+      );
+
+      // The same at one address: the landing gives no `hashchange`, so only
+      // `popstate` shows that the stamped entry was left.
+      closing(
+        "Forward to a stamped entry at the same address, and its close works at once",
+        async ({ page }) => {
+          const account = page.getByTestId("account-link");
+          await account.click();
+          await account.click();
+          await backToPlannerOf(page).click();
+          await expect(page).toHaveURL(/#\/account$/);
+
+          await page.goForward();
+          await backToPlannerOf(page).click();
+          await expect(page).toHaveURL(/#\/account$/);
+          await backToPlannerOf(page).click();
+
+          await expect(backToPlannerOf(page)).toBeHidden();
+        },
+      );
+
+      // Rule 2 on the replace path: a dialog that was the entry point closes
+      // by replacing the entry, which starts no Back; the next dialog's
+      // Cancel works at once.
+      closing(
+        "After a dialog that was the entry point is closed, the next Cancel works at once",
+        async ({ page, request, sessionToken, basePath, resolvedBaseURL }) => {
+          const editor = page.locator("#templateModal");
+          const id = await groupIdOf(request, sessionToken, "Monday Beginners");
+          await page.goto(
+            new URL(`${basePath}#/group/${id}`, resolvedBaseURL).toString(),
+          );
+          await expect(page.locator("#groupModal")).toBeVisible();
+          await page.keyboard.press("Escape");
+          await expect(page.locator("#groupModal")).toBeHidden();
+
+          await editTemplate(page).click();
+          await page.locator("#cancelTemplateBtn").click();
+
+          await expect(editor).toBeHidden();
+          expect(new URL(page.url()).hash).toBe("#/");
         },
       );
 
