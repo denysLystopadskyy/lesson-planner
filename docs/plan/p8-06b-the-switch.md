@@ -959,7 +959,7 @@ and the same condition as the tested cases.
 `close()` while the Back of the first has not landed still goes back a second
 step (DEF-068, open, low). C29's case "An editor closed by her while the load
 is drawn takes her one step back, not two" is pinned with `test.fixme` again.
-No C30 is in this pull request.
+No C30 is in the tree.
 
 **What happened** (2026-12-22).
 
@@ -998,7 +998,7 @@ No C30 is in this pull request.
   of events came, and the list was wrong.
 - The second still held closes with no Back out: for up to 1 s after a Back
   that did nothing, and a Cancel in the `popstate` gap of her own Back within
-  1 s of a close (the reader's D18). It was worse than the hook on `main` in
+  1 s of a close. It was worse than the hook on `main` in
   two cases (run): in Playwright's WebKit 26.0 build every close replaced the
   entry, so the history grew and Forward no longer reopened a dialog; and
   where `crypto.randomUUID` is missing, Cancel and Escape threw a `TypeError`
@@ -1047,8 +1047,7 @@ code, a standard or a record was read and nothing ran.
   in Chromium and WebKit; Firefox took the replace path (run).
 - **A guard that waits for an event can stay on for ever** (R2-A, R2-D; run:
   Chromium).
-- **A guard read when `close()` is called still held closes** (D18; run:
-  Chromium 153), and it needed a bound. With the bound alone, a Back slowed
+- **A guard read when `close()` is called still held closes** (run: Chromium 153), and it needed a bound. With the bound alone, a Back slowed
   to 1.5 s and a second Cancel after 1.2 s took her out of the app (run:
   Chromium, at `e598a2c`); past the bound, such a close had to replace the
   entry.
@@ -1056,9 +1055,7 @@ code, a standard or a record was read and nothing ran.
   in a secure context (read). With the function deleted, Cancel threw a
   `TypeError` (run: Chromium 153). Add Group already needs it, with both
   hooks (run).
-- **The weak spot was the tests.** The second reader seeded 13 faults (M1 to
-  M9, E1 to E3 and F91b); 10 passed every test, and only M2, M6 and E2 were
-  caught (run: Chromium 153). One that passed, a stamp that is not unique,
+- **The weak spot was the tests.** The second reader seeded 13 faults in the hook; 10 passed every test (run: Chromium 153). Only three were caught: `canGoBack` always true, a close that still waits past the bound, and a hook that never marks the stamped entry as left. One that passed, a stamp that is not unique,
   changed what she sees in a sequence of real clicks. No test ran in WebKit
   or Firefox. A test helper that slows `history.back` delays the call, not
   the traversal, so it cannot show the real order of her own Back and the
