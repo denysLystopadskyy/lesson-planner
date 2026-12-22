@@ -133,7 +133,8 @@ because it pairs with Vitest for unit tests.
   (`replaceState`) just before `history.back()`; a later close does nothing
   only while that Back is younger than `BACK_BOUND_MS` (1 s) and either the
   browser is still on the stamped entry (not left by a landing or a route
-  since) or the address is not the one whose route was last drawn. A push
+  since) or the address is not the one whose route was last drawn. After
+  the bound, a close on the stamped entry replaces it instead of going back. A push
   still writes `{ pushedByApp: true }`, and the route is set only by `go`,
   `replace`, `close` and `hashchange`, so one entry gives one route object.
   Where the browser has the Navigation API, `close()` on an entry with
