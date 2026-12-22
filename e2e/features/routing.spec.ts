@@ -356,6 +356,111 @@ closing.describe(
       },
     );
 
+    // The same at `hashchange`: the route is set there, and a Cancel clicked
+    // before the new route is drawn still finds the editor.
+    closing(
+      "A Cancel at the hashchange of the landing does not go back from the week",
+      async ({ page }) => {
+        await page.getByRole("button", { name: "Next week" }).click();
+        await expect(page).toHaveURL(/#\/week\//);
+        const weekUrl = page.url();
+        await editTemplate(page).click();
+        await page.evaluate(() => {
+          window.addEventListener(
+            "hashchange",
+            () => {
+              document
+                .querySelector<HTMLElement>("#cancelTemplateBtn")
+                ?.click();
+            },
+            { once: true },
+          );
+        });
+
+        await page.locator("#cancelTemplateBtn").click();
+
+        await expect(page.locator("#templateModal")).toBeHidden();
+        await quietFor(page, 500);
+        expect(page.url()).toBe(weekUrl);
+      },
+    );
+
+    // Rule 2: the guard is released, so the next close is not swallowed.
+    for (const slowed of [true, false]) {
+      closing(
+        `A close after the Back of an earlier close has landed takes its own step${slowed ? ", with the Back slowed" : ""}`,
+        async ({ actor, page, resolvedBaseURL }) => {
+          const { groupModal } = actor.abilityTo(BrowseTheWeb);
+          const editor = page.locator("#templateModal");
+          if (slowed) await slowHistoryBack(page);
+          await editTemplate(page).click();
+          await page.locator("#cancelTemplateBtn").click();
+          await expect(editor).toBeHidden();
+
+          await actor.attemptsTo(openGroupCard("Monday Beginners"));
+          await expect(groupModal.modal).toBeVisible();
+          await page.keyboard.press("Escape");
+
+          await expect(groupModal.modal).toBeHidden();
+          await quietFor(page, 1000);
+          await onFirstEntry(page, new URL(resolvedBaseURL).origin);
+        },
+      );
+    }
+
+    // Two entries in a row with the same address: the account button stays
+    // in the header of the account view, and each click pushes `#/account`.
+    // The Back between them gives `popstate` and no `hashchange`.
+    closing(
+      "A close that lands on an entry with the same address leaves the next close working",
+      async ({ page, resolvedBaseURL }) => {
+        const account = page.getByTestId("account-link");
+        const backToPlanner = page.getByRole("button", {
+          name: "Back to the planner",
+        });
+        await account.click();
+        await account.click();
+        await expect(page).toHaveURL(/#\/account$/);
+
+        await backToPlanner.click();
+        await quietFor(page, 500);
+        await expect(page).toHaveURL(/#\/account$/);
+        await expect(backToPlanner).toBeVisible();
+
+        await backToPlanner.click();
+        await expect(backToPlanner).toBeHidden();
+        await onFirstEntry(page, new URL(resolvedBaseURL).origin);
+      },
+    );
+
+    // Her own Back while the Back of a close is out. The slowed Back starts
+    // 300 ms late, so hers lands first here (see `slowHistoryBack`): the test
+    // asserts only that the next close works.
+    closing(
+      "Her own Back while the Back of a close is out leaves the next close working",
+      async ({ page, resolvedBaseURL }) => {
+        const editor = page.locator("#templateModal");
+        await page.getByRole("button", { name: "Next week" }).click();
+        await expect(page).toHaveURL(/#\/week\//);
+        await editTemplate(page).click();
+        await expect(editor).toBeVisible();
+        await slowHistoryBack(page);
+
+        await page.locator("#cancelTemplateBtn").click();
+        await page.goBack();
+        await expect(editor).toBeHidden();
+        await quietFor(page, 1000);
+
+        await editTemplate(page).click();
+        await expect(editor).toBeVisible();
+        await page.locator("#cancelTemplateBtn").click();
+        await expect(editor).toBeHidden();
+        expect(new URL(page.url()).origin).toBe(
+          new URL(resolvedBaseURL).origin,
+        );
+      },
+    );
+
     // A marked entry keeps its mark through a reload, and the entry before
     // it too. In Chromium the Back from it stays in the document.
     closing(
