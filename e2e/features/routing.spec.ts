@@ -628,6 +628,47 @@ for (const api of ["with", "without"] as const) {
         },
       );
 
+      // R2-D on a week: the Back lands on the week while the route is still
+      // the account view the push drew. A close at that landing (clicked inside
+      // `popstate`) must not go back from the week.
+      closing(
+        "After a push in the task of a Cancel, a close at the landing does not go back from the week",
+        async ({ page }) => {
+          await page.getByRole("button", { name: "Next week" }).click();
+          await expect(page).toHaveURL(/#\/week\//);
+          const weekUrl = page.url();
+          await editTemplate(page).click();
+          await expect(page.locator("#templateModal")).toBeVisible();
+
+          await page.evaluate(() => {
+            window.addEventListener(
+              "popstate",
+              () => {
+                const back = [...document.querySelectorAll("button")].find(
+                  (button) => button.textContent === "Back to the planner",
+                );
+                (window as Window & { clicked?: boolean }).clicked =
+                  back !== undefined;
+                back?.click();
+              },
+              { once: true },
+            );
+            document.querySelector<HTMLElement>("#cancelTemplateBtn")?.click();
+            document
+              .querySelector<HTMLElement>("[data-testid=account-link]")
+              ?.click();
+          });
+
+          await quietFor(page, 1000);
+          expect(
+            await page.evaluate(
+              () => (window as Window & { clicked?: boolean }).clicked,
+            ),
+          ).toBe(true);
+          expect(page.url()).toBe(weekUrl);
+        },
+      );
+
       // A `go` while the Back of a close is out (slowed): the dialog it opens
       // is another entry, and its close is a close of its own. Both Backs
       // land in turn, and nothing stays open.
