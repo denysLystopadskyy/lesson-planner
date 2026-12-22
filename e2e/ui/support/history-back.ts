@@ -29,3 +29,22 @@ export const quietFor = async (page: Page, ms: number) => {
   // eslint-disable-next-line playwright/no-wait-for-timeout
   await page.waitForTimeout(ms);
 };
+
+/**
+ * Takes the Navigation API away, as in a browser without it (Firefox 146
+ * has none: a probe, 2026-12-22). Done for this document and for every
+ * later load of the page, so a reload keeps it away.
+ */
+export const withoutNavigationApi = async (page: Page) => {
+  const remove = () => {
+    const holders: object[] = [Window.prototype, window];
+    for (const holder of holders) {
+      Reflect.deleteProperty(holder, "navigation");
+    }
+  };
+  await page.addInitScript(remove);
+  await page.evaluate(remove);
+  if (await page.evaluate(() => "navigation" in window)) {
+    throw new Error("the Navigation API is still there");
+  }
+};
