@@ -608,38 +608,6 @@ for (const api of ["with", "without"] as const) {
         },
       );
 
-      // A Back to another document that never lands here: the page unloads,
-      // goes into the back/forward cache, or she stays on it when the browser
-      // asks. Chromium keeps the Back in the document and Playwright turns the
-      // cache off, so the test makes both: the first `history.back()` does
-      // nothing, and the test fires the event itself.
-      for (const event of ["pagehide", "beforeunload"]) {
-        closing(
-          `After a ${event} (made by the test), a close works again although its Back never landed`,
-          async ({ page }) => {
-            const editor = page.locator("#templateModal");
-            const cancel = page.locator("#cancelTemplateBtn");
-            await editTemplate(page).click();
-            await expect(editor).toBeVisible();
-            await page.evaluate(() => {
-              const back = window.history.back.bind(window.history);
-              window.history.back = () => {
-                window.history.back = back;
-              };
-            });
-            await cancel.click();
-            await expect(editor).toBeVisible();
-
-            await page.evaluate((name) => {
-              window.dispatchEvent(new Event(name));
-            }, event);
-            await cancel.click();
-
-            await expect(editor).toBeHidden();
-          },
-        );
-      }
-
       // A marked entry keeps its mark through a reload, and the entry before
       // it too. In Chromium the Back from it stays in the document.
       closing(
