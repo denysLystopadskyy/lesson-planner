@@ -36,6 +36,13 @@ calls the new rules yet.
   wrong is sent. The server keeps today's checks: valid fields, one active lesson per group and
   day, a move points to one lesson of the same group. […] No live route changes in this batch."
 
+The rules come from the
+[design of 2026-12-17](../superpowers/specs/2026-12-17-lessons-and-week-view-design.md). The
+decisions are recorded in [backend.md](../../.claude/context/backend.md),
+[data-modeling.md](../../.claude/context/data-modeling.md) (DM-35) and
+[state-management.md](../../.claude/context/state-management.md). The full text holds the table
+of steps, the builder's calls and what "late" means.
+
 ## Use the saved version on a whole unit
 
 `app/src/use-saved.ts`: what else a dropped change touched goes back with it (the other half
@@ -74,38 +81,6 @@ No rule was changed for the redesign. **Undo of a move has three limits that 8.8
 "Done when" of issue #126 is met here at component level. The lines that need a screen (her
 click completes a lesson, the late question, the message on screen, a step that is not offered)
 moved to 8.8b.
-
-### What issue #126 lists and this batch does not do
-
-The issue's comments were written before the split. The task of this batch names five defects.
-The app still writes no move and no state, so none of these can happen before 8.8b. **Each one
-must be done before the first button of 8.8b writes a state:**
-
-- **DEF-050 and DEF-051:** a `400` instead of a `409`. Both are on the server or in "keep mine".
-  An earlier comment on the issue says they come first; the split comment and the plan name only
-  the five. They stay open and pinned.
-- **The five conditions from the review of batch 8.6b:** the calendar editor deletes a completed
-  lesson without a word; the same for deleting a date or a group; a month whose lessons are all
-  not held loses its price; "keep mine" on a taken day resets a completed lesson of the other
-  device; a version 1 backup file resets every field that it cannot hold.
-- `withScreenGroups` must use the rule of `remove`, so that a lesson whose new day is unticked
-  becomes postponed.
-- `App.tsx` must take the payment message from `paymentMessageOf`, and the month rows must count the
-  charged lessons.
-- **Earlier, in batch 10.4:** a month with no price of its own ("The month a lesson is charged in"). The approved
-  plan gives 10.4 **Add lesson** and **Payment messages**, before 8.8b. "Add lesson" can make such a month, and the old
-  function has no message for it. So 10.4 must use `paymentMessageOf`, or give the month a price.
-- **DEF-080:** "Keep this screen" on a lesson that the other device **moved** leaves the other device's new
-  lesson, so one lesson becomes two. The conflict does not show that lesson, so the screen cannot remove it:
-  the answer of the server must carry it, as DEF-051 needs too.
-- **DEF-081:** "Keep this screen" on a taken day, and then "Use the saved version" of the other device's lesson:
-  the lesson that she had moved stays "moved" to it and is charged in no month.
-- The **Undo** of a move has three limits ("The redesign note against the life table"): it gives `planned` also
-  for a lesson that was postponed; it is refused when the old day is taken; it is refused when the new lesson is no
-  longer planned.
-
-Not a condition: **a database rule for DEF-046.** It needs a migration, and the server check does the
-work.
 
 ## Test conditions
 
@@ -155,7 +130,7 @@ the documents route `401` without a token. The issue was closed at 22:31.
 | R3, the planner opens and saves                      | "Group rename"       | The database at 22:31:06, the owner's account, comparisons only: one change since the deployment, an update of one group at 22:29:58; the planner's revision went up by one; no lesson changed; the planner is not locked. |
 | R4, "Use the saved version" in two windows (DEF-071) | "Two windows - skip" | Nothing. **The step was not done.**                                                                                                                                                                                        |
 
-The teacher's planner was not changed since the deployment.
+When that was recorded, the teacher's planner had not changed since the deployment.
 
 **Not verified:**
 
@@ -186,6 +161,38 @@ The list below is the one that issues
 [#173](https://github.com/denysLystopadskyy/lesson-planner/issues/173) and
 [#179](https://github.com/denysLystopadskyy/lesson-planner/issues/179) point to. Where it
 names a section, that section has a short form above.
+
+### What issue #126 lists and this batch does not do
+
+The issue's comments were written before the split. The task of this batch names five defects.
+The app still writes no move and no state, so none of these can happen before 8.8b. **Each one
+must be done before the first button of 8.8b writes a state:**
+
+- **DEF-050 and DEF-051:** a `400` instead of a `409`. Both are on the server or in "keep mine".
+  An earlier comment on the issue says they come first; the split comment and the plan name only
+  the five. They stay open and pinned.
+- **The five conditions from the review of batch 8.6b:** the calendar editor deletes a completed
+  lesson without a word; the same for deleting a date or a group; a month whose lessons are all
+  not held loses its price; "keep mine" on a taken day resets a completed lesson of the other
+  device; a version 1 backup file resets every field that it cannot hold.
+- `withScreenGroups` must use the rule of `remove`, so that a lesson whose new day is unticked
+  becomes postponed.
+- `App.tsx` must take the payment message from `paymentMessageOf`, and the month rows must count the
+  charged lessons.
+- **Earlier, in batch 10.4:** a month with no price of its own ("The month a lesson is charged in"). The approved
+  plan gives 10.4 **Add lesson** and **Payment messages**, before 8.8b. "Add lesson" can make such a month, and the old
+  function has no message for it. So 10.4 must use `paymentMessageOf`, or give the month a price.
+- **DEF-080:** "Keep this screen" on a lesson that the other device **moved** leaves the other device's new
+  lesson, so one lesson becomes two. The conflict does not show that lesson, so the screen cannot remove it:
+  the answer of the server must carry it, as DEF-051 needs too.
+- **DEF-081:** "Keep this screen" on a taken day, and then "Use the saved version" of the other device's lesson:
+  the lesson that she had moved stays "moved" to it and is charged in no month.
+- The **Undo** of a move has three limits ("The redesign note against the life table"): it gives `planned` also
+  for a lesson that was postponed; it is refused when the old day is taken; it is refused when the new lesson is no
+  longer planned.
+
+Not a condition: **a database rule for DEF-046.** It needs a migration, and the server check does the
+work.
 
 ## TDD log
 
