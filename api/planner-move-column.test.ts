@@ -227,6 +227,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   setDb(null);
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -300,5 +301,28 @@ describe("C19 the move and the column, in every order — state transition testi
     // The next open moves nothing and keeps the number.
     expect(await openOn(pg)).toEqual(opened);
     expect(await tablesOf(pg)).toEqual(after);
+  });
+
+  // The state of an account that has not moved when the code is deployed
+  // before the migration. C15 (`planner-replaced.test.ts`) has a moved one.
+  it("this code without the column: 500 and no row is written, and with the column the move works", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const pg = new PGlite();
+    await apply(pg, BEFORE_COLUMN);
+    await storeDocuments(pg);
+    const before = await tablesOf(pg);
+
+    setDb(drizzle(pg));
+    const token = await mint(SUB);
+    const body = { timeZone: "Europe/Warsaw" };
+    const refused = await call("POST", "/api/planner/open", token, body);
+
+    expect(refused.status).toBe(500);
+    expect(await tablesOf(pg)).toEqual(before);
+    await apply(pg, [COLUMN]);
+    const opened = await call("POST", "/api/planner/open", token, body);
+    expect(opened.status).toBe(200);
+    const after = await tablesOf(pg);
+    expect(alike(after)).toEqual(alike({ ...after, ...MOVED }));
   });
 });
