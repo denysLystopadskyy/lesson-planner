@@ -103,11 +103,13 @@ Every other pair of state and step is refused.
 ### The redesign note against the life table
 
 No line of the note asks for a rule that the approved table forbids, so no rule was changed. Each
-line that the note needs is served. **Undo of a move has two limits that 8.8b must show**, because the note gives
-every move an **Undo** bar. Both follow the table:
+line that the note needs is served. **Undo of a move has three limits that 8.8b must show**, because the note gives
+every move an **Undo** bar. All follow the table:
 
 - A lesson that was **postponed** and then moved is **planned** after the undo, not postponed.
 - The undo is **refused** (`day-taken`) when the old day has another active lesson by then.
+- The undo is **refused** (`new-lesson-not-planned`) when the new lesson is no longer planned: she marked it
+  as given, cancelled or postponed it, or moved it on. She must undo that step first.
 
 | Line of the note                                                                          | Served by                                                                                 |
 | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -216,7 +218,11 @@ must be done before the first button of 8.8b writes a state:**
 - **DEF-080:** "Keep this screen" on a lesson that the other device **moved** leaves the other device's new
   lesson, so one lesson becomes two. The conflict does not show that lesson, so the screen cannot remove it:
   the answer of the server must carry it, as DEF-051 needs too.
-- The **Undo** of a move has two limits ("The redesign note against the life table").
+- **DEF-081:** "Keep this screen" on a taken day, and then "Use the saved version" of the other device's lesson:
+  the lesson that she had moved stays "moved" to it and is charged in no month.
+- The **Undo** of a move has three limits ("The redesign note against the life table"): it gives `planned` also
+  for a lesson that was postponed; it is refused when the old day is taken; it is refused when the new lesson is no
+  longer planned.
 
 Not a condition: **a database rule for DEF-046.** It needs a migration, and the server check does the
 work.
@@ -269,6 +275,7 @@ real server code on PGlite), ST is system testing. All are functional and black-
 | Red      | `7d9f461`            | `npx vitest run app/src/use-saved.test.ts`                                                       | Fix round 1. fails with: `AssertionError: expected [ { …(12) }, { …(12) }, { …(12) } ] to deeply equal [ { …(12) }, { …(12) } ]` (2 failed). The new test "I only renamed the group" passes at once: it covers behaviour that `970d1a7` brought |
 | Green    | `d0fd36c`            | the same                                                                                         | passes                                                                                                                                                                                                                                          |
 | Test     | `6288fac`            | `npx vitest run api/planner-life.test.ts app/src/message-charged.test.ts`                        | C10, second property; the February test of C8 reaches February                                                                                                                                                                                  |
+| Test     | `5aee4c5`            | `npx vitest run api/planner-sync.test.ts`                                                        | Round 2. DEF-081, pinned with `it.skip`. Without the skip it fails with `expected { …(12) } to deeply equal { …(12) }`: the lesson is still `moved`, not `planned`                                                                              |
 
 ## Acceptance criteria
 
@@ -288,16 +295,16 @@ real server code on PGlite), ST is system testing. All are functional and black-
       same text, byte for byte, before and after this batch (C1, and the golden e2e file).
 - [x] Coverage: 243 / 243 coverage items.
 - [x] The TDD log is complete.
-- [x] Every new anomaly has a DEF row: DEF-078 (fixed), DEF-079 and DEF-080 (open, pinned).
+- [x] Every new anomaly has a DEF row: DEF-078 (fixed), DEF-079, DEF-080 and DEF-081 (open, pinned).
 - [x] No `.tsx` file, no CSS module, no `styles.css`, no pixel baseline, no route, no migration and
       no server file changed. `npm run build:api` changes nothing.
-- [x] Counts, on the builder's machine: `test:unit` 2387 passed and 11 skipped; `test:e2e` 398 passed and
+- [x] Counts, on the builder's machine: `test:unit` 2387 passed and 12 skipped; `test:e2e` 398 passed and
       12 skipped.
 
 ## Confirmation and regression testing
 
 - **Confirmation testing:** the nine skipped tests of DEF-052 to DEF-055 and DEF-071 run and pass.
-  DEF-050 and DEF-051 stay skipped, and DEF-079 and DEF-080 are new pins.
+  DEF-050 and DEF-051 stay skipped, and DEF-079, DEF-080 and DEF-081 are new pins.
 - **What else could break:** every conflict dialog, because `resolve` changed. The suites of the save
   loop, the store and the two-tab specs cover it, and no expected result in them changed. The payment
   message, because its text is now filled in by a shared function: C1, `message.test.ts` and the golden
@@ -345,7 +352,11 @@ four days, and prefer moves and undos.
   the same. It is not contained: the repair needs a lesson that the conflict does not name.
 - **C10 was run wider by hand,** with four other seeds each time: 4,800 cases in its first form, 3,600 from a
   saved move, and 3,600 with edits while the save is out. Both properties of its final form ran 1,600 cases each. No save was refused, no lesson became two.
-  DEF-050 did not come up: no step of the life table changes a moved lesson except its undo.
+  DEF-050 did not come up in these runs. **That is not a proof that it cannot.** The second reader of the review ran
+  another mix of steps and got four `400` answers, all right after "Keep this screen" and the same in the old and the
+  new code: three with the message of DEF-051 and one with the message of DEF-050.
+- **C10 cannot see DEF-081:** its second property skips every lesson that another one has moved to, and in DEF-081 the
+  other device's lesson is such a target. The second reader found the case.
 - **Not verified:** anything on production; two real devices at the same time; Safari and Firefox
   (`Intl` is asked for the offset of a zone, and only Node and Chromium ran it).
 
