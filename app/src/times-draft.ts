@@ -32,12 +32,29 @@ const NEW_GROUP: GroupTimes = {
   usualMinutes: DEFAULT_USUAL_MINUTES,
 };
 
+/** What the conversion wrote on every group before batch 8.7. */
+const CONVERTED_MINUTES = 60;
+
+/**
+ * The length a form proposes. A group that she never set up and that holds 60
+ * has it from the conversion, and nobody chose it, so the form shows the usual
+ * 90 and her Save writes it (the owner, 2026-12-31). A form must therefore
+ * show the length of every group that it saves.
+ */
+const proposedMinutes = (group: GroupTimes): number =>
+  group.usualMinutes === CONVERTED_MINUTES &&
+  group.participants === null &&
+  Object.keys(group.usualTimes).length === 0
+    ? DEFAULT_USUAL_MINUTES
+    : group.usualMinutes;
+
 /** A group's values as the form shows them; `null` is a new group. */
 export const draftOfTimes = (group: GroupTimes | null): TimesDraft => {
-  const { participants, usualTimes, usualMinutes } = group ?? NEW_GROUP;
+  const shown = group ?? NEW_GROUP;
+  const { participants, usualTimes } = shown;
   return {
     participants: participants === null ? "" : String(participants),
-    minutes: String(usualMinutes),
+    minutes: String(proposedMinutes(shown)),
     times: Object.fromEntries(
       WEEKDAYS.map((day) => [day, usualTimes[day] ?? ""]),
     ) as Record<Weekday, string>,
