@@ -4,7 +4,13 @@ Phase 8 · [Plan home](README.md) · Prev: [8.6c](p8-06c-replaced-on-another-dev
 · Next: 8.8 (not written yet) · Issue:
 [#125](https://github.com/denysLystopadskyy/lesson-planner/issues/125)
 
-**Status (2026-12-31):** built. The owner answered question 1 on the same day ("Decided by
+**Status (2026-12-31): the screens are on hold.** The owner saw five pictures of `82d64a9` and said, about
+13:00 UTC: "UI looks too complex, spawn another session to investigate how similar services are done, note it,
+then return to this session and implement", and "For now focus on UX improvements, With UI redesign in future
+(code design, etc.)". A research session writes report RP-14. The owner then chooses the changes, and they
+are built in this batch. Until then no screen changes and no picture is made ("What a new layout touches").
+
+Everything else is built, and a first form of every screen. The owner answered question 1 on the same day ("Decided by
 the owner" below), and the dialog for one lesson is in. **One part is not built and waits
 for a decision:** how the groups that hold 60 minutes today get to 90 (question 4). The
 Linux pictures wait for the owner (question 2), so the `checks` job is red on the pixel
@@ -221,7 +227,25 @@ closes the list **and** the dialog. That is how `main` is too, and this batch do
 and [Chromium's notes on close requests](https://groups.google.com/a/chromium.org/g/blink-dev/c/jM5au7yYzHM).
 No report of exactly this was found. It has no DEF row, because it never reached `main`.
 
-### 10. A conflict can undo half of a changed usual time (DEF-071, new)
+### 10. What a new layout touches
+
+The rules are pure functions, apart from the screens, with their own unit tests: which lessons follow a usual
+time or length, one lesson's time, today and the zone (`lesson-times.ts`); what a form holds, saves and refuses,
+and which groups miss a value (`times-draft.ts`, `limits.ts`); the order of the week (`week.ts`); a date added
+in the calendar (`planner-screen.ts`). A new layout changes components, CSS and page objects, and none of these.
+
+Four small rules live in a component. A new layout must keep them, or move them:
+
+| Rule                                                                                                  | Where                                                                                                   |
+| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| One Save checks all groups and stops at the first refusal; closing asks only when something was typed | `GroupSetupForm.tsx`, `save` and `requestClose`                                                         |
+| A time typed only in part is refused; an empty field is "no time"                                     | `LessonDialog.tsx`, `save`; `unreadableField` in `GroupTimesFields.tsx` reads the same from the browser |
+| Only a planned lesson opens its dialog. `withLessonTime` refuses the others too                       | `App.tsx`, `openLesson`                                                                                 |
+| The list of zones always holds the stored zone and `UTC`                                              | `TimeZoneDialog.tsx`, `zonesWith`                                                                       |
+
+Every new edit must stay an editor in `App.tsx` (decision 6). An edit directly in the week would lose that guard.
+
+### 11. A conflict can undo half of a changed usual time (DEF-071, new)
 
 **Found while writing this page, and reproduced** with a temporary test of `resolve` on `d5f2e2d`.
 She changes Monday from 17:00 to 18:00, and the lessons follow. Another device renamed the group
@@ -266,10 +290,9 @@ A revert pull request fails the `tdd-evidence` job, which is not required (testi
 2. **The Linux pictures.** The week section, the group dialog and its form change, so the Linux baselines must
    be made again. The `checks` job stays red until then. **Recommended: the owner allows one run of
    `baselines.yml` on this branch**, after approving the pictures. It reads no secret and commits nothing.
-3. **A snapshot of the planner tables before the merge.** The Free plan holds one manual snapshot, and today's
-   shows the time before the switch. **Recommended: yes, replace it on the day of the merge** (a Neon write,
-   the owner's yes), because the owner accepted the switch and the old documents are still in the database.
-
+3. **A snapshot of the planner tables before the merge. Answered by the owner on 2026-12-31: "yes"**, to "On
+   the merge day: a yes for replacing the Neon snapshot of 30 December with a new one" (recorded on #125). The
+   planning session does it on that day, before the merge.
 4. **How do the groups that hold 60 minutes today get to 90?** Every group and lesson of both accounts holds
    the 60 that the conversion wrote. Nothing is built for this; the ways are compared below.
 
@@ -294,6 +317,9 @@ date or time depends on the length in this batch. Batch 8.9 is the first to read
   for every value of this batch, so step 1 after the merge already says: reload every open tab.
 - _Way B:_ the same, but at a moment that nobody chose.
 - _Way C:_ the same, and more likely: the step runs before the merge, when every open tab is an old one.
+
+**What way A needs from a new layout:** the length must stand on the form, for every group that the Save writes.
+If the new form hides it, she would save a number that she did not see, and A loses its main advantage over B.
 
 **Not tried:** the three ways themselves. Known from tests: a changed length reaches the planned lessons from
 today on and no others (C7), the old build keeps a length it does not show (C18). **Work for A:** one rule in
@@ -537,7 +563,8 @@ Second round (C13, C21, C22). All eleven were caught:
 
 **Before the merge**
 
-1. **The owner sees the pictures** of the new and changed screens, made from made-up data.
+1. **The owner sees the pictures** of the new and changed screens, made from made-up data. The five pictures of
+   2026-12-31 were a first look and not this approval. It comes after the changes from RP-14.
 2. **The Linux baselines**, by the loop in [testing.md](../../.claude/context/testing.md) ("Making baselines").
    The run of `baselines.yml` needs the owner's yes, and it comes after step 1.
 3. **The stored time zone of both accounts.** The planning session reads `planners.time_zone` on production,
@@ -549,8 +576,8 @@ Second round (C13, C21, C22). All eleven were caught:
      corrects it herself with **Change time zone** on the account page.
    - **If it is a zone one hour ahead of hers:** the same for the hour before midnight, one day too early.
    - No date, price or message is wrong in either case, and no lesson has a time yet.
-4. **The snapshot** (question 3). Two Neon writes on the day of the merge, each with the owner's yes by name,
-   asked by the planning session: delete `before-the-switch-2026-12-30`, then create a new one. Between the two
+4. **The snapshot** (question 3: the owner said yes on 2026-12-31). Two Neon writes on the day of the merge, by
+   the planning session: delete `before-the-switch-2026-12-30`, then create a new one. Between the two
    there is no manual snapshot.
 5. **The merge**, by the planning session, on a green `checks` job, after reading `tdd-evidence`.
 
