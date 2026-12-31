@@ -97,6 +97,9 @@ Batch [8.8a](../../docs/plan/p8-08a-lesson-rules.md).
   undo is two lessons. A new usual time or time zone is one item and the lessons
   that follow it. "Use the saved version" drops the whole edit
   (`app/src/use-saved.ts`), and keeps every unsaved change that is not part of it.
+  One small exception: a lesson that was never saved takes the usual time and
+  length of the saved group when it still has the old ones (DM-33), also when
+  she changed something else on the group.
 - **An edit that changes two items together needs a rule there.** Whoever adds
   one says what else goes back, and tests it with two devices
   (`api/planner-life.test.ts`).
