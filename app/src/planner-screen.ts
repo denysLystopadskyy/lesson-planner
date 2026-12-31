@@ -5,6 +5,7 @@ import type {
   Id,
   LessonItem,
 } from "../../shared/planner/types";
+import { usualTimeOn } from "./lesson-times";
 import type { PlannerItems } from "./planner-sync";
 
 /**
@@ -23,8 +24,9 @@ import type { PlannerItems } from "./planner-sync";
  *   the move proved equal (batch 8.6a, C4);
  * - `withScreenGroups` takes an edited list back into the items. **A lesson
  *   is matched by its group and day.** A day that stays keeps its lesson,
- *   unchanged; a day that is added is a new lesson with a new id; a day that
- *   goes deletes its lesson. So no edit gives a kept lesson another day, and
+ *   unchanged; a day that is added is a new lesson with a new id and the
+ *   group's usual time of that weekday (batch 8.7); a day that goes deletes
+ *   its lesson, with a time she set by hand. So no edit gives a kept lesson another day, and
  *   none writes `movedTo` (the condition that DEF-050 to DEF-055 rest on).
  *
  * The month rows of the screen give the month prices; their dates are not
@@ -130,7 +132,8 @@ export const withScreenGroups = (
         id: newId(),
         groupId: group.id,
         localDate: date,
-        startTime: null,
+        // The usual time of its weekday (batch 8.7), also for a past date.
+        startTime: usualTimeOn(item, date),
         minutes: item.usualMinutes,
         timeZone: items.timeZone,
         status: "planned",
