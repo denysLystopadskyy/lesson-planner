@@ -1,0 +1,92 @@
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+/**
+ * The names and sizes of the design system — plan batch 10.1.
+ *
+ * The colours are in `contrast.test.ts`, which compares each with the ratio
+ * that the design system records. This file has the rest, and one rule for
+ * every stylesheet: use a name that exists, and no colour of your own.
+ */
+
+const read = (file: string): string =>
+  readFileSync(path.join(__dirname, file), "utf-8").replace(
+    /\/\*[\s\S]*?\*\//g,
+    "",
+  );
+
+const SHEETS = readdirSync(__dirname).filter((file) => file.endsWith(".css"));
+
+/** Every custom property of the token blocks: its name and its value. */
+const TOKENS = new Map(
+  [...read("styles.css").matchAll(/^\s*--([\w-]+):\s*([^;]+);/gm)].map(
+    (match) => [match[1] ?? "", (match[2] ?? "").trim()],
+  ),
+);
+
+/** The tables of "Space, corners, depth, size, time" in the design system. */
+const SIZES: [string, string][] = [
+  ["space-1", "2px"],
+  ["space-2", "4px"],
+  ["space-3", "8px"],
+  ["space-4", "12px"],
+  ["space-5", "16px"],
+  ["space-6", "24px"],
+  ["space-7", "32px"],
+  ["space-8", "48px"],
+  ["radius-sm", "2px"],
+  ["radius-md", "3px"],
+  ["radius-round", "999px"],
+  ["shadow-menu", "0 4px 12px rgba(33, 31, 26, 0.16)"],
+  ["shadow-dialog", "0 12px 40px rgba(33, 31, 26, 0.28)"],
+  ["control-height", "44px"],
+  ["control-height-compact", "32px"],
+  ["target-min", "24px"],
+  ["badge-height", "18px"],
+  ["dialog-width", "600px"],
+  ["duration-fast", "100ms"],
+  ["duration-normal", "200ms"],
+];
+
+describe("Size tokens of the design system — checklist-based testing", () => {
+  it.each(SIZES)("--%s is %s", (name, value) => {
+    expect(TOKENS.get(name)).toBe(value);
+  });
+});
+
+describe("What a stylesheet may use — equivalence partitioning", () => {
+  it("Finds the stylesheets", () => {
+    // A guard for the two tests below: no file, no finding.
+    expect(SHEETS).toContain("styles.css");
+    expect(SHEETS.length).toBeGreaterThan(10);
+  });
+
+  it("Every name that a stylesheet uses exists", () => {
+    // The account page used four names that no sheet declares, so its card had
+    // no edge and no background, and nothing said so.
+    const unknown = SHEETS.flatMap((file) =>
+      [...read(file).matchAll(/var\(--([\w-]+)/g)]
+        .map((match) => match[1] ?? "")
+        .filter((name) => !TOKENS.has(name))
+        .map((name) => `${file}: --${name}`),
+    );
+
+    expect([...new Set(unknown)]).toEqual([]);
+  });
+
+  it("No rule has a colour of its own", () => {
+    const own = SHEETS.flatMap((file) =>
+      read(file)
+        // The tokens are the one place for a value.
+        .replace(/^\s*--[\w-]+:[^;]+;/gm, "")
+        .split("\n")
+        .filter((line) =>
+          /:.*(#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|\b(white|black)\b)/i.test(line),
+        )
+        .map((line) => `${file}: ${line.trim()}`),
+    );
+
+    expect(own).toEqual([]);
+  });
+});
