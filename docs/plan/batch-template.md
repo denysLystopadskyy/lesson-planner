@@ -48,6 +48,15 @@ changelog and the issue tracker of the libraries the project uses, at known
 patterns, and at small, well-kept libraries. For a small or documents-only
 batch write "Not needed" and the reason._
 
+## UI research, demo and approval
+
+_For a batch that adds or changes a UI element, follow
+[ui-design.md](../../.claude/context/ui-design.md). Record here: the research
+with its sources (or the link to it), the link to the demo in Claude design, and
+the owner's approval word for word, with its date. The approval comes before any
+screen code. A batch with no UI change writes "no UI change". A defect fix that
+changes no look and no flow says so by name._
+
 ## Product risks
 
 _Which risks from [testing.md §1.8](../../.claude/context/testing.md#18-product-risks)
