@@ -214,6 +214,52 @@ twoGroups.describe(
       },
     );
 
+    // Chromium sends `cancel` twice for one Escape in a time field, and the
+    // second cannot be refused: the app went back twice and left the planner.
+    twoGroups(
+      "Escape in a time field, nothing typed: only the form closes",
+      async ({ actor }) => {
+        const { groupSetup } = actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(openGroupSetup());
+        await groupSetup.group("Alpha").getByLabel("Monday").focus();
+        await actor.attemptsTo(closeModalWithEscape());
+        await expect(await actor.asks(weekLessons())).toHaveText(UNTOUCHED);
+        await expect(groupSetup.dialog).toBeHidden();
+      },
+    );
+
+    twoGroups(
+      "Escape in a time field, a time typed: one question, and she can stay",
+      async ({ actor, page }) => {
+        const { groupSetup } = actor.abilityTo(BrowseTheWeb);
+        const field = groupSetup.group("Alpha").getByLabel("Monday");
+        await actor.attemptsTo(
+          openGroupSetup(),
+          typeGroupTimes("Alpha", { times: { Monday: "17:00" } }),
+        );
+        const asked: string[] = [];
+        page.on("dialog", (dialog) => {
+          asked.push(dialog.message());
+          void dialog.dismiss();
+        });
+        await field.press("Escape");
+        expect(asked).toHaveLength(1);
+        await expect(field).toBeVisible();
+        await expect(field).toHaveValue("17:00");
+      },
+    );
+
+    twoGroups(
+      "Escape in a time field of the group form: only the form closes",
+      async ({ actor }) => {
+        const { groupModal } = actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(openAddGroupModal());
+        await groupModal.modal.getByLabel("Monday").press("Escape");
+        await expect(await actor.asks(weekLessons())).toHaveText(UNTOUCHED);
+        await expect(groupModal.modal).toBeHidden();
+      },
+    );
+
     for (const way of ["Cancel", "Escape"] as const) {
       twoGroups(
         `Something typed: ${way} asks, and she can stay or leave`,
