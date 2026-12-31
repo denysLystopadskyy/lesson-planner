@@ -665,6 +665,73 @@ twoGroups.describe(
       );
     }
 
+    twoGroups(
+      "Something typed: the browser's Back asks too",
+      async ({ actor, page }) => {
+        twoGroups.fixme(
+          true,
+          "DEF-072: the browser's Back leaves an editor with no question",
+        );
+        const asked = answering(page, "stay");
+        await actor.attemptsTo(
+          startGroupSetup(),
+          typeTimes({ participants: "4" }),
+          goBackInHistory(),
+        );
+        await expect.poll(() => asked).toEqual([ASKS]);
+      },
+    );
+
+    twoGroups(
+      "Something typed: she stays in the dialog, however often she presses Escape",
+      async ({ actor, page }) => {
+        twoGroups.fixme(
+          true,
+          "DEF-074: after three refused closes the browser closes the dialog itself",
+        );
+        const { groupModal } = actor.abilityTo(BrowseTheWeb);
+        const asked = answering(page, "stay");
+        await actor.attemptsTo(
+          startGroupSetup(),
+          typeTimes({ participants: "4" }),
+        );
+        for (let press = 1; press <= 4; press += 1) {
+          await page.keyboard.press("Escape");
+          await expect(groupModal.modal).toBeVisible();
+        }
+        expect(asked).toEqual([ASKS, ASKS, ASKS, ASKS]);
+      },
+    );
+
+    twoGroups(
+      "A save that the server refuses during the setup is told inside the dialog",
+      async ({ actor, page }) => {
+        twoGroups.fixme(
+          true,
+          "DEF-073: the message is on the page behind the dialog",
+        );
+        const { groupModal } = actor.abilityTo(BrowseTheWeb);
+        await page.route("**/api/planner/changes", (route) =>
+          route.fulfill({
+            status: 401,
+            contentType: "application/json",
+            body: JSON.stringify({ error: "invalid token" }),
+          }),
+        );
+        await actor.attemptsTo(
+          startGroupSetup(),
+          typeTimes({ participants: "4" }),
+          saveEditor(),
+        );
+        // The page behind the dialog says it, and she cannot reach the page.
+        await expect(page.getByText("Sign in to save")).toHaveCount(1);
+        await expect(groupModal.title).toHaveText("Beta");
+        await expect(groupModal.modal).toContainText(
+          /not saved|sign in to save/i,
+        );
+      },
+    );
+
     // The months stay under the open editor, and their buttons open the
     // calendar in its place.
     twoGroups(
@@ -1136,6 +1203,30 @@ twoGroups.describe(
         // People, two days, the length, Add a day with five days, Save, Skip.
         expect(measured.controls).toHaveLength(12);
         expect(Math.min(...measured.controls)).toBeGreaterThanOrEqual(24);
+      },
+    );
+
+    twoGroups(
+      "At 375 pixels the calendar does not scroll sideways",
+      async ({ actor, page }) => {
+        twoGroups.fixme(
+          true,
+          "DEF-076: the calendar is 4 pixels wider than a phone of 375",
+        );
+        const { groupModal } = actor.abilityTo(BrowseTheWeb);
+        await page.setViewportSize({ width: 375, height: 812 });
+        await actor.attemptsTo(openGroupCard("Alpha"), openScheduleEditor());
+        const wider = await groupModal.modal
+          .locator("*")
+          .evaluateAll((elements) =>
+            elements
+              .filter((element) =>
+                /auto|scroll/.test(getComputedStyle(element).overflowX),
+              )
+              .map((element) => element.scrollWidth - element.clientWidth)
+              .filter((pixels) => pixels > 0),
+          );
+        expect(wider).toEqual([]);
       },
     );
   },
