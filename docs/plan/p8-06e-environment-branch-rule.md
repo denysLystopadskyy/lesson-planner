@@ -1,7 +1,7 @@
 # Batch 8.6e — The first check of the rehearsal workflow also asks for "main only" and no administrator bypass
 
 Phase 8 · [Plan home](README.md) · Prev: [8.6d](p8-06d-rehearsal-workflow.md)
-· Next: 8.6b (pull request #159, not merged)
+· Next: [8.6b](p8-06b-the-switch.md)
 · Issue: [#163](https://github.com/denysLystopadskyy/lesson-planner/issues/163)
 
 ## Goal
@@ -252,6 +252,11 @@ the owner; this batch did not widen them.
   the tests use. It does for `github-pages` on the owner's login, read once.
 - That the owner's setup (OT1) is done: it was not done when this batch was
   written.
+
+**Shown later (2026-12-21):** the second trial run
+[50854536989](https://github.com/denysLystopadskyy/lesson-planner/actions/runs/50854536989)
+was green with this check. The job's token read `can_admins_bypass` and the list
+of branch policies, and the owner's setup (OT1) was done.
 
 ## Limits
 

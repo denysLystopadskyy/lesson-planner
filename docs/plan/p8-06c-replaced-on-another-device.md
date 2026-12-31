@@ -36,7 +36,7 @@ This branch is on top of `main` (see "Onto `main`: a merge, not a rebase").
 production since 11:01 UTC, the teacher's rows were compared with her old
 document, and the owner answered "Merge on green" (the conditions are in
 release step 7). **It merged at 11:33:57 as `d5f2e2d` (#168),
-and production runs it.** Release step 8 is open.
+and production runs it.** Release step 8 is done.
 
 ## Onto `main`: a merge, not a rebase
 
@@ -504,8 +504,7 @@ builders above, which add the new field (read again in the diff against
       pinned, the replacing device saves on.
 - [x] 2026-12-31: release steps 1 to 4. The column is on production. Step 5 is
       skipped.
-- [ ] Release steps 7 and 8: the merge, then a reload of every tab and device.
-      (2026-12-31: step 7 is done, step 8 is open.)
+- [x] 2026-12-31: release steps 7 and 8, the merge and then a reload.
 
 ## TDD log
 
@@ -746,8 +745,7 @@ with two connections.
 
 ## Release steps for the column
 
-**Steps 1 to 4 and 7 are done (2026-12-31), step 5 is skipped, and step 8 is
-open.** The planning session ran the steps and read the results; this page
+**Steps 1 to 4, 7 and 8 are done (2026-12-31), and step 5 is skipped.** The planning session ran the steps and read the results; this page
 repeats its record on
 [#160](https://github.com/denysLystopadskyy/lesson-planner/issues/160#issuecomment-8252554984).
 All times are UTC. **The migration id is
@@ -854,6 +852,9 @@ used; it is skipped.
 8. **After the deployment, every open tab and device is reloaded.** A tab of
    8.6b that stays open says no number, so its edits are refused after any
    import or Undo, also its own, with words that say "Reload the page".
+   **Done, about 11:44:** the owner reloaded. The teacher is signed out, so she
+   has no open tab; the owner confirmed this. Not verified: her first sign-in
+   and save with this code.
 9. **The migration changes no file of the way back**, but from here on
    part B of `restore-planner.sql` needs the column.
 
@@ -899,8 +900,7 @@ replaced_revision` also drops its check. Only while no deployed code reads
       the browser's 6 is C16, by hand; one is DEF-068; DEF-069 is in the unit suite).
 - [x] Release steps 1 to 4 are done, and the migration id is on this page. Step 5
       is skipped.
-- [ ] Release steps 7 and 8 are done. They come with the merge and after it.
-      Step 7 is done (2026-12-31); step 8 is open.
+- [x] Release steps 7 and 8 are done (2026-12-31).
 
 ## Confirmation and regression testing
 
