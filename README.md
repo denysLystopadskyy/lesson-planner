@@ -119,7 +119,7 @@ they are unit-tested without either.
 - **[docs/plan/](docs/plan/README.md)** — the phased execution plan, one page
   per pull request, plus the [defect registry](docs/plan/def-registry.md) and
   [what executing it taught us](docs/plan/lessons-learned.md).
-- **[docs/research/](docs/research/README.md)** — twelve research reports the plan
+- **[docs/research/](docs/research/README.md)** — fourteen research reports the plan
   was built from.
 - **[CLAUDE.md](CLAUDE.md)** — how to work in this repository, and where each
   kind of decision is recorded.
