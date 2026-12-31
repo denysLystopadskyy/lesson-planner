@@ -45,6 +45,6 @@
 /* Rendered only while the calendar is open, which is the same condition that
  * hides the section it sits in — DEF-017. */
 .perLesson {
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: 11px;
 }

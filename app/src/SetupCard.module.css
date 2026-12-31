@@ -19,7 +19,7 @@
 
 .card p {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 
 .card button {

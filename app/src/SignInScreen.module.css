@@ -19,7 +19,7 @@
 
 .line {
   margin: 0 0 8px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 
 /* "Cannot reach sign-in" (batch 7.5): the line and Try again, centred like

@@ -62,7 +62,7 @@
 /* "1 of 12", in the first setup. */
 .counter {
   flex: none;
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 
 .infoForm {

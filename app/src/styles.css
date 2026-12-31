@@ -30,55 +30,113 @@
  * ------------------------------------------------------------------------- */
 
 :root {
-  /* Surfaces */
-  --surface-page: #f8fafc;
-  --surface-panel: #fff;
-  --surface-sunken: #f8fafc;
-  --surface-sunken-hover: #f1f5f9;
-  /* A real tint, so the weekend column can be seen. It was #f8fafc on a
-   * #f8fafc container: 1.00:1, a rule that painted nothing (RP-08's A15). */
-  --surface-weekend: #e9edf3;
+  /* Base values: the colours. A rule never uses one of these names; it uses a
+   * token by meaning, below. A dark theme would give those other base values. */
+  --paper-50: #fffdf7;
+  --paper-100: #f5efe0;
+  --paper-200: #ece4d0;
+  --paper-300: #ddd2b6;
+  --stone-500: #857a5c;
+  --stone-700: #5f5846;
+  --ink-900: #211f1a;
+  --green-900: #142c22;
+  --green-700: #1f4032;
+  --green-600: #2d5744;
+  --green-100: #e3e6d2;
+  --brass-400: #c9a55a;
+  --red-900: #6b1411;
+  --red-700: #8f1f1b;
+  --red-100: #f7e0d8;
+  --amber-800: #74460a;
+  --amber-100: #f6e5bd;
+  --slate-700: #2f4a5c;
+  --slate-100: #e2e8e6;
 
-  /* Text. --text-secondary replaces #94a3b8 on the 11px labels, where it was
-   * 2.45:1. It is the value the icons already used, so the palette loses a
-   * colour rather than gaining one. */
-  --text-strong: #0f172a;
-  --text-muted: #64748b;
-  --text-secondary: #475569;
+  /* Surfaces */
+  --surface-page: var(--paper-100);
+  --surface-panel: var(--paper-50);
+  --surface-sunken: var(--paper-200);
+  --surface-sunken-hover: var(--paper-300);
+  --surface-weekend: var(--paper-100);
+  /* The header of the app, and the line at its foot. */
+  --surface-cover: var(--green-700);
+  --cover-line: var(--brass-400);
+
+  /* Text */
+  --text-strong: var(--ink-900);
+  --text-muted: var(--stone-700);
+  --text-on-cover: var(--paper-100);
+  --text-on-accent: var(--paper-50);
 
   /* Lines. `--border-subtle` divides blocks of content and is exempt from
-   * 1.4.11 on purpose: remove it and nothing becomes ambiguous, only plainer.
-   * `contrast.test.ts` records that exemption rather than omitting the token. */
-  --border-subtle: #e2e8f0;
-  /* DEF-025, closed in batch 3.6. `#ccc` was 1.61:1 on a panel and 1.53:1 on
-   * the page, where 1.4.11 asks 3:1 of a boundary that says where a control
-   * ends. `#868f9e` is 3.26:1 and 3.12:1 — the smallest step that clears both
-   * grounds, because this token outlines every button, input and select in the
-   * app and a darker line would redraw the whole interface. 2b.7 measured it
-   * and deferred it; the arithmetic is now a test, not a note. */
-  --border-control: #868f9e;
+   * WCAG 1.4.11 on purpose: remove it and nothing becomes ambiguous.
+   * `--border-control` is the edge of a control and has to clear 3:1. */
+  --border-subtle: var(--paper-300);
+  --border-control: var(--stone-500);
 
-  /* Accent. #4caf50 gave white text 2.78:1 on the primary button and on a
-   * selected day (DEF-024). #2e7d32 gives 5.13:1 and the fill still clears
-   * 3:1 against the sunken surface. */
-  --accent: #2e7d32;
-  /* An explicit hover colour instead of `filter: brightness(0.95)`. A filter
-   * scales the label with the fill, so the hover pair failed too. */
-  --accent-hover: #2b762f;
+  /* Bottle green: the main button, links, today and what is checked. Never a
+   * group and never the state of a lesson. */
+  --accent: var(--green-700);
+  --accent-hover: var(--green-600);
+  --accent-pressed: var(--green-900);
+  --accent-surface: var(--green-100);
 
-  /* Danger. #ef4444 was 3.08:1 on its own hover surface. */
-  --danger: #b91c1c;
-  --danger-surface: #fee2e2;
+  /* Dark red: deleting, and errors. */
+  --danger: var(--red-700);
+  --danger-pressed: var(--red-900);
+  --danger-surface: var(--red-100);
 
-  /* Warning, for the repaired-data notice (batch 3.1, DEF-021). Computed the
-   * same way as the pairs above: #92400e on #fef3c7 is 6.37:1, so the notice
-   * clears 1.4.3 at any size. */
-  --warn: #92400e;
-  --warn-surface: #fef3c7;
+  --warn: var(--amber-800);
+  --warn-surface: var(--amber-100);
+  --info: var(--slate-700);
+  --info-surface: var(--slate-100);
 
-  --focus: #0f172a;
-  --scrim: rgba(0, 0, 0, 0.4);
-  --shadow-card: rgba(0, 0, 0, 0.1);
+  /* The focus mark is two rings outside the control: paper, then ink. On the
+   * green header ink does not show, so the outer ring is paper there. */
+  --focus: var(--ink-900);
+  --focus-gap: var(--paper-50);
+  --focus-on-cover: var(--paper-50);
+
+  --scrim: #211f1a80;
+  --shadow-menu: 0 4px 12px rgba(33, 31, 26, 0.16);
+  --shadow-dialog: 0 12px 40px rgba(33, 31, 26, 0.28);
+
+  /* The colours of the groups, in the order in which new groups get them.
+   * No screen uses them before the calendar (batch 10.4). */
+  --group-sea: #175fa4;
+  --group-copper: #c87436;
+  --group-aubergine: #5b0745;
+  --group-olive: #566602;
+  --group-lavender: #897ed6;
+  --group-teal: #1c989c;
+  --group-navy: #1b2874;
+  --group-rosewood: #876371;
+
+  /* Space between things */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-5: 16px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 48px;
+
+  /* Corners */
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-round: 999px;
+
+  /* Sizes. Compact is for a toolbar on a laptop, never for a phone. */
+  --control-height: 44px;
+  --control-height-compact: 32px;
+  --target-min: 24px;
+  --badge-height: 18px;
+  --dialog-width: 600px;
+
+  /* Time */
+  --duration-fast: 100ms;
+  --duration-normal: 200ms;
 }
 body {
   font-family:
@@ -104,7 +162,7 @@ button {
 }
 button.primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--text-on-accent);
   border-color: var(--accent);
 }
 button.primary:hover {
@@ -124,7 +182,7 @@ button:hover {
 
 /* Modals */
 .modal {
-  background: #fff;
+  background: var(--surface-panel);
   padding: 20px;
   border-radius: 8px;
   max-width: 600px;
@@ -173,7 +231,7 @@ textarea {
    * because a hard-coded colour is in no token pair. `--text-secondary` is
    * 7.24:1 there and is already the answer batch 2b.7 reached for the other
    * small text on this surface. Found by the axe scan, batch 3.6. */
-  color: var(--text-secondary);
+  color: var(--text-muted);
   margin-top: 4px;
   height: 1em;
 }

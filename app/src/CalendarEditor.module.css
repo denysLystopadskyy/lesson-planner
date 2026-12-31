@@ -31,14 +31,14 @@
 
 .calendar .day.selected {
   background: var(--accent);
-  color: #fff;
+  color: var(--text-on-accent);
   font-weight: 600;
 }
 
 /* Without this the today cue disappears the moment the day is selected: an
  * accent border on an accent fill. White on the darkened accent is 5.13:1. */
 .calendar .day.today.selected {
-  border-color: #fff;
+  border-color: var(--text-on-accent);
 }
 
 .calendar .day.today {
@@ -100,7 +100,7 @@
 
 .helper {
   font-size: 11px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 
 /* Why a value was refused (batch 8.2). The text colour of `.danger`. */

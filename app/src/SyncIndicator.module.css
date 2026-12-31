@@ -5,7 +5,7 @@
   align-self: center;
   margin-right: 10px;
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 
 /* Not saved, or changed elsewhere: the same warning colour a stale backup

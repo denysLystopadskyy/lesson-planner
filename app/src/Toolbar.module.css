@@ -22,7 +22,7 @@
   border: 1px solid var(--border-control);
   border-radius: 8px;
   background: var(--surface-panel);
-  box-shadow: 0 4px 12px var(--shadow-card);
+  box-shadow: var(--shadow-menu);
 }
 
 .panel button {

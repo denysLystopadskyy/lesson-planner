@@ -24,7 +24,7 @@
 }
 
 .card:hover {
-  box-shadow: 0 4px 12px var(--shadow-card);
+  box-shadow: var(--shadow-menu);
   transform: translateY(-2px);
 }
 

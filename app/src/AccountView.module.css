@@ -8,9 +8,9 @@
   max-width: 32rem;
   margin: 1.5rem auto;
   padding: 1.25rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
 }
 
 .account h2 {
@@ -27,7 +27,7 @@
 .label {
   display: block;
   margin-bottom: 0.25rem;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .actions {
