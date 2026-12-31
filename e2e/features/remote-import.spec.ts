@@ -6,6 +6,7 @@ import { plannerKeys } from "../ui/support/planner-keys";
 import {
   putServerDocument,
   readServer,
+  replaceServer,
   tokenOf,
 } from "../ui/support/server-state";
 import { buildGroup } from "../ui/support/test-data";
@@ -769,6 +770,58 @@ nonEmpty.describe(
         ]);
 
         // then Undo is no longer offered: it would replace that change.
+        await expect(page.locator("#undoImportBtn")).toHaveCount(0);
+      },
+    );
+
+    // Independent review, finding 1: the revision of a new planner starts at
+    // 0 again, so it is below what this tab knows. Undo would put the deleted
+    // planner back over the new one.
+    nonEmpty(
+      "Everything was deleted on another device and started new: once this tab loads that, Undo is gone",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const file = testInfo.outputPath("her-backup.json");
+        await writeBackup(file);
+        await expect(indicator(page)).toHaveText(SAVED);
+        answerConfirms(page);
+        await actor.attemptsTo(importBackup(file));
+        await expect(page.locator("#undoImportBtn")).toBeVisible();
+        await expect(indicator(page)).toHaveText(SAVED);
+
+        // Given she left the tab, and on another device she deleted her data
+        // and opened a new planner,
+        await page.evaluate(() => {
+          const state = window as unknown as { shownState: string };
+          state.shownState = "hidden";
+          Object.defineProperty(document, "visibilityState", {
+            configurable: true,
+            get: () => state.shownState,
+          });
+          document.dispatchEvent(new Event("visibilitychange"));
+        });
+        await replaceServer(
+          request,
+          token,
+          plannerState({
+            groups: [buildGroup({ name: "New Start", dates: [] })],
+            defaultCurrency: "UAH",
+          }),
+        );
+        await readServer(request, token);
+
+        // when she comes back after more than a minute, and the tab loads it,
+        await page.evaluate(() => {
+          const now = Date.now.bind(Date);
+          Date.now = () => now() + 61_000;
+          (window as unknown as { shownState: string }).shownState = "visible";
+          document.dispatchEvent(new Event("visibilitychange"));
+        });
+        await expect(page.getByTestId("group-card-name")).toHaveText([
+          "New Start",
+        ]);
+
+        // then Undo is no longer offered.
         await expect(page.locator("#undoImportBtn")).toHaveCount(0);
       },
     );

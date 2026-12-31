@@ -1030,11 +1030,21 @@ describe("C21 a locked planner — equivalence partitioning of the answer", () =
 /**
  * Batch 8.6c, test condition C2 (DEF-062): a load brings another device's
  * changes when the planner's revision in its answer is above what this tab
- * knows from its own saves. Equivalence partitioning: a load after the answer
- * showed another device's save, and a load after a minute hidden when nothing
- * changed.
+ * knows from its own saves, or when its number (`replacedRevision`) is
+ * another: then it is a different planner, whose revision counts from 0
+ * again and says nothing. Decision table:
+ *
+ * | Revision in the answer | The number | From elsewhere           |
+ * | ---------------------- | ---------- | ------------------------ |
+ * | higher                 | the same   | yes: another device saved |
+ * | the same               | the same   | no: nothing is new        |
+ * | lower                  | another    | yes                      |
+ * | the same               | another    | yes                      |
+ * | higher                 | another    | yes, counted once        |
+ *
+ * "Lower, the same" cannot happen: in one planner the revision only rises.
  */
-describe("C2 a load from another device — equivalence partitioning", () => {
+describe("C2 a load from another device — decision table testing", () => {
   it("a load after another device saved is marked as from elsewhere", async () => {
     const h = startLoop(plannerOf(1));
     h.setPrice(11000);
@@ -1063,6 +1073,38 @@ describe("C2 a load from another device — equivalence partitioning", () => {
 
     expect(h.screen.elsewhere).toBe(0);
   });
+
+  // Independent review of 8.6c, finding 1: everything was deleted on another
+  // device and a new planner was started, and this tab loads it by itself.
+  it.each([
+    ["lower", 0],
+    ["the same", 6],
+    ["higher", 9],
+  ])(
+    "after her import, a load of another planner whose revision is %s is from elsewhere",
+    async (_, revision) => {
+      const h = startLoop(plannerOf(5, 10000, 40));
+      h.replace([groupOf(20000)]); // the import
+      await advance(1000);
+      request(0).answer(200, plannerOf(6, 20000, 41));
+      await settle();
+      h.render();
+      expect(h.screen.elsewhere).toBe(0);
+
+      Object.assign(document, { visibilityState: "hidden" });
+      document.dispatchEvent(new Event("visibilitychange"));
+      await advance(60_001);
+      Object.assign(document, { visibilityState: "visible" });
+      document.dispatchEvent(new Event("visibilitychange"));
+      await settle();
+      request(1).answer(200, plannerOf(revision, 30000, 7));
+      await settle();
+      h.render();
+
+      expect(h.screen.items.groups[0]?.priceMinor).toBe(30000);
+      expect(h.screen.elsewhere).toBe(1);
+    },
+  );
 });
 
 /**
@@ -1214,6 +1256,20 @@ describe("C9 the planner was replaced on another device — state transition tes
     h.setPrice(31000);
     await advance(1000);
     expect(request(2).body).toMatchObject({ replacedRevision: 7 });
+  });
+
+  it("Reload ends an Undo also when the planner started new, with a lower revision", async () => {
+    const h = await refused();
+
+    const done = h.loop.controls.reload();
+    await settle();
+    request(1).answer(200, plannerOf(0, 30000, 7));
+    await settle();
+    h.render();
+
+    expect(await done).toBeNull();
+    expect(h.screen.items.groups[0]?.priceMinor).toBe(30000);
+    expect(h.screen.elsewhere).toBe(1);
   });
 
   it("a Reload whose load fails keeps the dialog, and a second one works", async () => {
