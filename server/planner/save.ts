@@ -48,12 +48,19 @@ import {
  *   writes an older stamp than the one it replaces.
  * - **Every update or deletion writes the old row to `row_history`** first,
  *   in the same transaction (DM-21). A group's body holds its month prices.
+ * - **A device that holds the planner from before a replacement saves
+ *   nothing** (DEF-059, batch 8.6c). A replacement can give every item a new
+ *   id, so its changes would be answered item by item as "deleted", and
+ *   "Keep this screen" would save each group beside its new copy.
  * - **Every query names `user_id = ${userId}`** (DM-23,
  *   `api/documents-scope.test.ts`).
  */
 
 export const NOT_OPEN = "Open the planner first.";
 export const RELOAD = "The planner was saved on another device. Reload it.";
+/** A tab from before batch 8.6c shows these words, so they say what to do. */
+export const REPLACED =
+  "Your planner was replaced on another device. Reload the page.";
 
 export type SaveOutcome =
   | { status: 200; answer: ChangesAnswer }
@@ -102,6 +109,7 @@ const idsIn = (ids: readonly string[]): SQL =>
 
 type PlannerState = {
   revision: number;
+  replaced_revision: number;
   moved: boolean;
   locked: boolean;
   time_zone: string;
@@ -115,7 +123,8 @@ const lockPlanner = async (
 ): Promise<PlannerState | null> => {
   const [state] = rowsOf<PlannerState>(
     await tx.execute(
-      sql`select revision, moved_at is not null as moved, locked, time_zone,
+      sql`select revision, replaced_revision, moved_at is not null as moved,
+            locked, time_zone,
             ${iso("updated_at")} as updated_at
           from planners where user_id = ${userId} for update`,
     ),
@@ -424,15 +433,23 @@ const writeTimeZone = async (
   return row.updated_at;
 };
 
-/** Raises the revision by one and removes old history; the new revision. */
+/**
+ * Raises the revision by one and removes old history; the new revision.
+ * `replaced`: this save replaced the whole planner, so the number of its
+ * last replacement rises by one too (batch 8.6c, DEF-059).
+ */
 const finishSave = async (
   tx: DbExecutor,
   userId: string,
   now: Date,
+  replaced: boolean,
 ): Promise<number> => {
   const [row] = rowsOf<{ revision: number }>(
     await tx.execute(
-      sql`update planners set revision = revision + 1
+      sql`update planners
+          set revision = revision + 1,
+              replaced_revision = case when ${replaced}::boolean
+                then replaced_revision + 1 else replaced_revision end
           where user_id = ${userId} returning revision`,
     ),
   );
@@ -825,6 +842,19 @@ const writeChanges = async (
   return versions;
 };
 
+/**
+ * Is the sender's planner from before the last replacement (DEF-059)?
+ *
+ * **Different, not older.** After "Delete my account and data" a new planner
+ * starts at a random number, above or below what an old tab knows. A tab from
+ * before batch 8.6c says nothing: it is saved only while the planner holds
+ * the 0 of the migration, because its items may be from before anything else.
+ */
+const isReplaced = (planner: PlannerState, known: number | undefined) =>
+  known === undefined
+    ? planner.replaced_revision > 0
+    : known !== planner.replaced_revision;
+
 const notOpen = (
   revision: number | null,
 ): { status: 409; answer: ConflictAnswer } => ({
@@ -882,6 +912,18 @@ export const saveChanges = async (
       if (planner.locked) throw new Closed();
       if (!planner.moved) return notOpen(planner.revision);
 
+      if (isReplaced(planner, request.replacedRevision)) {
+        return {
+          status: 409,
+          answer: {
+            revision: planner.revision,
+            conflicts: [],
+            replaced: true,
+            error: REPLACED,
+          },
+        };
+      }
+
       const { changes } = request;
       const stored = await readStored(tx, userId, changes, planner);
       const decisions = decide(stored, changes);
@@ -901,7 +943,7 @@ export const saveChanges = async (
       const versions = await writeChanges(tx, userId, stored, writes);
       const revision =
         writes.length > 0
-          ? await finishSave(tx, userId, now)
+          ? await finishSave(tx, userId, now, false)
           : planner.revision;
       const saved = changes.map((change, index) => {
         const decision = decisions[index];
@@ -945,7 +987,15 @@ export const replacePlanner = async (
       if (planner === null) return notOpen(null);
       if (planner.locked) throw new Closed();
       if (!planner.moved) return notOpen(planner.revision);
-      if (request.revision !== planner.revision) {
+      // The revision guards a replacement against every other save. After a
+      // deletion it starts at 0 again, so a tab with the deleted planner can
+      // name one that fits; its number of the last replacement does not. A
+      // tab from before batch 8.6c does not say it.
+      if (
+        request.revision !== planner.revision ||
+        (request.replacedRevision !== undefined &&
+          isReplaced(planner, request.replacedRevision))
+      ) {
         return {
           status: 409,
           answer: { revision: planner.revision, conflicts: [], error: RELOAD },
@@ -988,7 +1038,7 @@ export const replacePlanner = async (
       if (request.timeZone !== planner.time_zone) {
         await writeTimeZone(tx, userId, request.timeZone);
       }
-      await finishSave(tx, userId, now);
+      await finishSave(tx, userId, now, true);
       return { status: 200, planner: await readPlanner(tx, userId) };
     });
   } catch (error) {

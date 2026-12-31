@@ -791,7 +791,8 @@ round changed no non-test file of the app, the server or `shared/`.
   the switch made false. Each now says what it rests on: no action writes
   `movedTo` or gives a lesson that keeps its id another day (C20).
 - **E.** The release-day list below: walked once for each account, the
-  checks at the first `open`, and no import or Undo with another device open.
+  checks at the first `open`, and a warning about imports that batch
+  [8.6c](p8-06c-replaced-on-another-device.md) made unnecessary.
 - **F.** Findings that become real only when a later batch writes a status, a
   time or `earned`: the planning session posts them on the issues of those
   batches. Not in this pull request.
@@ -812,8 +813,7 @@ round changed no non-test file of the app, the server or `shared/`.
   while the file is read, the CSV import writes the old template over the
   other device's, and the Undo of either import holds the planner from before
   the load. Older than 8.6b, so it is here too. Not fixed here: **fixed in
-  batch 8.6c**, on its branch, where the test is too. Until 8.6c is live: do
-  not import a file while another device is open.
+  batch [8.6c](p8-06c-replaced-on-another-device.md)**, where the test is too.
 
 ## DEF-064, fixed after the reviews
 
@@ -1405,9 +1405,9 @@ and deletes (and for the snapshot of step 5, when the run says `yes`).
     locked planner (`503`) until it is reloaded, and an edit made there is
     lost at the reload. Later, after a repaired release is
     deployed, `db/runbooks/reopen-after-return.sql` opens each planner again.
-12. **After the deployment, she reloads every open tab and device.** Until
-    the owner decides DEF-059: no import and no Undo of an import while
-    another tab or device of hers is open.
+12. **After the deployment, she reloads every open tab and device.** (DEF-059,
+    which this step warned about, is fixed in batch
+    [8.6c](p8-06c-replaced-on-another-device.md).)
 13. **Batch 8.7 merges only after step 10 passed for both accounts.** After 8.7 there is no way
     back: the return runbook refuses lessons with a time and groups with
     participants.
@@ -1455,23 +1455,26 @@ No new rehearsal, snapshot or backup file was made.
 
 **After the merge.**
 
-| Step | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| B1   | **Passed** (moved at 04:34:02). One account moved, the owner's; not locked. Compared in Neon, old document against new rows: the same number of groups; the same set of lesson dates, none twice; the same number of months with their own price, no price different; the same group price; every lesson `planned`. **Limit, corrected at 04:43:** the comparison was by one group. For an account with several groups it must pair each date with its group. |
-| B2   | **No result recorded.** The comments name the owner's comparison on the screen as the next step and do not report it.                                                                                                                                                                                                                                                                                                                                         |
-| B3   | **Passed** (04:38). Two lessons added in one save at 04:37:52, one in a month that had lessons and one in a month that had none, which got its month row. Before that, a save at 04:35:46 removed two lessons (2 `row_history` rows) and a save at 04:37:23 changed a group's currency; the owner confirmed all as their own actions. `revision` 3. No comment records that the two added days were taken out again.                                          |
-| B4   | **Not done.** The owner wrote "Hers is equal", but at 04:40 there was no `planners` row for the teacher's account and no `/api/planner/open` record for it. What was compared was an old tab or a cached page (it reads the old documents, which are untouched), or the site was not opened. Nothing is lost: an account moves at its first load of the new version, and after a move the old routes answer `410`.                                            |
-| B5   | **Open.** Every tab and device reloads. The message with the rule about imports was part of this step.                                                                                                                                                                                                                                                                                                                                                        |
-| B6   | **Open.** "Accept the switch" has not been said.                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Step | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| B1   | **Passed** (moved at 04:34:02). One account moved, the owner's; not locked. Compared in Neon, old document against new rows: the same number of groups; the same set of lesson dates, none twice; the same number of months with their own price, no price different; the same group price; every lesson `planned`. **Limit, corrected at 04:43:** the comparison was by one group. For an account with several groups it must pair each date with its group.                                                                                                                                                                                                                                                                                                                          |
+| B2   | **No result recorded.** The comments name the owner's comparison on the screen as the next step and do not report it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| B3   | **Passed** (04:38). Two lessons added in one save at 04:37:52, one in a month that had lessons and one in a month that had none, which got its month row. Before that, a save at 04:35:46 removed two lessons (2 `row_history` rows) and a save at 04:37:23 changed a group's currency; the owner confirmed all as their own actions. `revision` 3. No comment records that the two added days were taken out again.                                                                                                                                                                                                                                                                                                                                                                   |
+| B4   | **Done.** First try, about 04:40: the owner wrote "Hers is equal", but there was no `planners` row for the teacher's account and no `/api/planner/open` record for it. What was compared was an old tab or a cached page (it reads the old documents, which are untouched), or the site was not opened. **Her account moved at 10:39:01.** A session compared the new rows with her old `data` document, group by group (paired by position, names checked), and every check was true: groups, names, currencies, prices, the set of lesson dates in each group, every lesson planned with no time, the months with an own price and their prices. Her old documents are untouched ([record](https://github.com/denysLystopadskyy/lesson-planner/issues/124#issuecomment-8251714764)). |
+| B5   | **Open.** Every tab and device reloads once, after the deployment of batch 8.6c (`d5f2e2d`, #168). Until batch 8.6c was deployed, the message of this step also said: no import and no Undo while another device is open.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| B6   | **Open.** "Accept the switch" has not been said.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
-**The owner's decision after B4: "Go on, hold the merges"** (2026-12-31).
-Work on batch 8.6c and on the closing records starts now. **Nothing merges on
-top of the switch until the teacher has opened the new version once and a
-session has compared her rows with her old document.** The rehearsal proved
-that move with the code of `f7ce230`; a later change to that code would not be
-covered.
+**The owner's decision at the first try of B4: "Go on, hold the merges"**
+(2026-12-31). Work on batch 8.6c and on the closing records started. Nothing was
+to merge on top of the switch until the teacher had opened the new version once
+and a session had compared her rows with her old document: the rehearsal proved
+that move with the code of `f7ce230`, and a later change to that code would not
+be covered. **The hold ended with B4** (10:39). Batch 8.6c merged at 11:33:57
+(#168).
 
-**The teacher's account has not moved (last read 2026-12-31 04:40 UTC).** Batch 8.6 is not closed: B4, B5 and B6 are open. The merge of #159 closed issue #124 (at 04:30:10 UTC) through the line "Closes #124", so the issue's state does not show that the batch is open.
+**Batch 8.6 is not closed: B5 and B6 are open (2026-12-31).** The merge of #159
+closed issue #124 (at 04:30:10 UTC) through the line "Closes #124", so the
+issue's state does not show that the batch is open.
 
 ## Merge order and dependencies
 

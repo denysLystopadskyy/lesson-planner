@@ -86,6 +86,48 @@ research and the options that were rejected are on the batch page.
   until a Vitest project for `shared/` exists (none collects
   `shared/**/*.test.ts` yet).
 
+## Built in batch 8.6c (2026-12-21 to 2026-12-31) — a device from before a replacement saves nothing
+
+Batch [8.6c](../../docs/plan/p8-06c-replaced-on-another-device.md), DEF-059.
+**Decided by the owner on 2026-12-21, in chat: "Add the column"**: the column,
+raised by a replacement; the value sent with every request; an older value
+refused; only Reload offered. The details below that go further are the
+planning session's answers or the builder's calls, listed on the batch page.
+
+- **`planners.replaced_revision`** is the **number of the last replacement**
+  of the whole planner. Every replacement adds one. A new planner starts at a
+  random number from 1 to 2^30 (`FIRST_NUMBER` in `server/planner/open.ts`),
+  so after "Delete my account and data" and a new start it is not the number
+  that an old tab knows. 0 is a planner from before the column that was not
+  replaced since. Only "the same or not" means something. `open` and `PUT`
+  answer it as `replacedRevision`.
+- **`POST /api/planner/changes` takes `replacedRevision`**, the value that
+  came with the sender's planner. A **different** value, not only an older
+  one, is a `409` with no conflicts and
+  `replaced: true`, before any item is compared; nothing is written. `PUT`
+  takes it too, because after a deletion the revision starts at 0 again and
+  an old one can fit; a different value is the `409` of an old revision. The
+  order of the checks: no row, `locked` (`503`), not moved, replaced, items.
+- **A tab from before this batch sends no value.** Its changes are
+  saved only while the planner holds the 0 of the migration; else it is
+  refused, with words that say "Reload the page". Such a tab can read a
+  reason that is not true for it: it loaded after the replacement, it made it,
+  or it opened a new planner. A reload ends all three. Its `PUT` is checked
+  by the revision alone.
+- **Two more ways to replace a planner add one:** every move
+  (`server/planner/open.ts`; it matters after `return-to-documents.sql`), and
+  part B of `restore-planner.sql`.
+- **The migration, `db/migrations/0002_replaced_revision.sql`, goes to
+  production before the code** (the steps are in the section "Decided on
+  2026-11-15" below, and as a list on the batch page). The code before it
+  works with the column. The code after it does **not** work without it: every
+  planner route answers `500`, and an account that has not moved stays as it is.
+- **The move writes the same rows as before** (`groups`, `group_months`,
+  `lessons`). Only the row of `planners` is written differently: the number.
+  An account that moved before the migration, or after it with the code of
+  8.6b, holds 0. `api/planner-move-column.test.ts` compares every order of the
+  move and the column with rows that the deployed code of 8.6b wrote.
+
 ## Built in batch 8.6b (2026-12-19) — the switch: `planner: true`
 
 Batch [8.6b](../../docs/plan/p8-06b-the-switch.md).

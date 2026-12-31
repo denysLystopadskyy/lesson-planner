@@ -363,9 +363,10 @@ describe("C6 the size limits — 2-value BVA", () => {
   });
 
   /** A changes body of exactly `size` bytes: one template change, padded. */
-  const templateBody = (size: number): string => {
+  const templateBody = (size: number, replacedRevision: number): string => {
     const shell = JSON.stringify({
       changes: [{ kind: "template", id: "template", base: null, value: "" }],
+      replacedRevision,
     });
     return shell.replace(
       '"value":""',
@@ -375,12 +376,13 @@ describe("C6 the size limits — 2-value BVA", () => {
 
   it(`a body of ${String(CHANGES_MAX_BYTES)} bytes → 200; one byte more → 413`, async () => {
     const { token } = await newUser();
-    const exact = templateBody(CHANGES_MAX_BYTES);
+    const { replacedRevision } = await readOpen(token);
+    const exact = templateBody(CHANGES_MAX_BYTES, replacedRevision);
     expect(exact.length).toBe(CHANGES_MAX_BYTES);
     expect(
       (await call("POST", "/api/planner/changes", token, exact)).status,
     ).toBe(200);
-    const over = templateBody(CHANGES_MAX_BYTES + 1);
+    const over = templateBody(CHANGES_MAX_BYTES + 1, replacedRevision);
     expect(
       (await call("POST", "/api/planner/changes", token, over)).status,
     ).toBe(413);

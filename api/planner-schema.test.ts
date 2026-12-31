@@ -262,6 +262,10 @@ describe("C6 every check holds its limit — 3-value boundary value analysis and
     it.each([
       [{}, "accepted"],
       [{ revision: -1 }, "planners_revision_check"],
+      // Batch 8.6c, C4.
+      [{ replaced_revision: -1 }, "planners_replaced_revision_check"],
+      [{ replaced_revision: 0 }, "accepted"],
+      [{ replaced_revision: 1 }, "accepted"],
       [{ time_zone: "" }, "planners_time_zone_check"],
       [{ confirm_from: null, moved_at: null }, "accepted"],
     ])("%j: %s", async (overrides, expected) => {
@@ -423,9 +427,48 @@ describe("C8 the migration only adds — equivalence partitioning: old tables / 
     ).rows,
   });
 
-  it("finds the first migration and this batch's", () => {
-    expect(files).toHaveLength(2);
+  it("finds the first migration, batch 8.3's and batch 8.6c's", () => {
+    expect(files).toHaveLength(3);
     expect(files[0]).toBe("0000_furry_justice.sql");
+  });
+
+  // Batch 8.6c, C4: the column goes to production before the code that reads
+  // it, so the rows and the statements of the code before it must not notice.
+  it("the column of 8.6c leaves every planner as it was and counts it as never replaced", async () => {
+    expect(files).toHaveLength(3);
+    const pg = new PGlite();
+    for (const file of files.slice(0, 2)) {
+      for (const text of statements(file)) await pg.exec(text);
+    }
+    await pg.query(
+      `insert into planners (user_id, time_zone, revision, moved_at, updated_at)
+       values ('user-a', 'Europe/Warsaw', 7, '${NOW}', '${NOW}')`,
+    );
+    const before = (await pg.query<object>("select * from planners")).rows;
+
+    for (const text of statements(files[2] ?? "")) await pg.exec(text);
+    // The insert and the update of the code before this batch still work.
+    await pg.query(
+      `insert into planners (user_id, time_zone, revision, locked, updated_at)
+       values ('user-b', 'UTC', 0, false, '${NOW}')`,
+    );
+    await pg.query(
+      "update planners set revision = revision + 1 where user_id = 'user-b'",
+    );
+
+    const after = await pg.query<object>(
+      "select * from planners order by user_id",
+    );
+    expect(after.rows[0]).toEqual({ ...before[0], replaced_revision: 0 });
+    expect(after.rows[1]).toMatchObject({ revision: 1, replaced_revision: 0 });
+    const column = await pg.query(
+      `select data_type, is_nullable, column_default
+       from information_schema.columns
+       where table_name = 'planners' and column_name = 'replaced_revision'`,
+    );
+    expect(column.rows).toEqual([
+      { data_type: "integer", is_nullable: "NO", column_default: "0" },
+    ]);
   });
 
   it("leaves the schema and the rows of documents and document_versions as they were", async () => {

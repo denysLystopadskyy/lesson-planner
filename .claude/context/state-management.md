@@ -308,6 +308,27 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md).
   the in-memory undo before it calls the store. Otherwise Undo would send the
   planner from before the import over the newer version she chose to keep.
   **Keep this screen** leaves the undo alone: the screen is what she kept.
+- **The undo offer also ends when the tab loads another device's changes**
+  (batch 8.6c, DEF-062). A load brings them when the planner's `revision` in
+  its answer is above what the tab knows from its own saves, or when its
+  `replacedRevision` is another one: then it is another planner, and its
+  revision cannot be compared. The offer can end too early (DEF-069, open,
+  low); the store counts
+  such loads (`elsewhere`), and `App` offers Undo only while the count is the
+  one it had at the import. **The planning session's call, changeable by the
+  owner** (asked 2026-12-19; the owner answered "Continue").
+- **After another device replaced the planner, the tab can only reload**
+  (batch 8.6c, DEF-059). **Decided by the owner on 2026-12-21, in chat: "Add
+  the column"**, with only Reload offered. How it is built is the builder's
+  call: the value that names the replacement
+  (`replacedRevision`) is a field of `SavedView`, not a variable of the save
+  loop. So it changes only together with the ids it belongs to: when a load
+  is drawn, or after the tab's own replacement. A `409` with `replaced` opens
+  the conflict `replaced-elsewhere`, with Reload as its one button. The point
+  below holds for it as for her own refused import.
+- **A callback that runs later than its render reads `latest`** (`App`,
+  batch 8.6c). A file is read in a task of its own, and a load can be drawn
+  before it ends; the import then works on the planner on screen now.
 - **What was made from the old values goes when the conflict dialog replaces
   them** (batch 8.6b, DEF-064). An open editor holds a copy, and its Done
   would write that copy over the new versions; an open payment message holds
@@ -315,11 +336,11 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md).
   the new values, so there is no moment in which an old copy stands without
   the dialog over it. With **Use the saved version** that render is the one of
   her click. With **Reload** it is the render of the drawn load, the first one
-  without the refused replacement's conflict, whatever she opened while the
-  load was out; a load that fails drops nothing. **Keep this screen** drops
-  nothing. The editor's route is marked as dropped (`droppedRoute`) and goes
-  a moment later, from a layout effect: with the browser's Back for an entry
-  the app pushed, and by replacing the entry for any other. A Back that has
+  without the conflict that offers only Reload (both kinds since batch 8.6c),
+  whatever she opened while the load was out; a load that fails drops
+  nothing. **Keep this screen** drops nothing. The editor's route is marked
+  as dropped (`droppedRoute`) and goes a moment later, from a layout effect:
+  with the browser's Back for an entry the app pushed, and by replacing the entry for any other. A Back that has
   not landed when a second `close()` runs can take her out of the app
   (DEF-068, open).
 - **Trigger 2 (middleware) still did not fire.** Nothing in this batch needs to

@@ -12,6 +12,7 @@ import {
 import { createPgliteDb } from "@lesson-planner/db/testing";
 
 import {
+  deletePlanner,
   openPlanner,
   replacePlanner,
   sendChanges,
@@ -22,29 +23,23 @@ import {
   itemsOf,
   replaceRequestOf,
   requestsOf,
-  resolve,
   startRevision,
   viewOf,
   type PlannerItems,
   type SavedView,
 } from "../app/src/planner-sync.ts";
 import { setDb } from "../server/index.ts";
-import type { Conflict } from "../shared/planner/changes.ts";
+import type { ConflictAnswer } from "../shared/planner/changes.ts";
 import { fromDocument, toDocument } from "../shared/planner/convert.ts";
 
-import {
-  countsOf,
-  group,
-  lesson,
-  mint,
-  planner,
-  stubSignIn,
-} from "./planner-harness.ts";
+import { group, lesson, mint, planner, stubSignIn } from "./planner-harness.ts";
 
 /**
- * DEF-059 (batch 8.6b, records round): a replacement on one device gives
- * every item a new id, and another device that still holds the old ids
- * chooses "Keep this screen" in the conflict that follows.
+ * DEF-059: a replacement on one device gives every item a new id, and
+ * another device still holds the old ids. Batch 8.6b pinned what happened
+ * then: "Keep this screen" saved the old group again beside its new copy.
+ * Since batch 8.6c the server refuses every change of such a device, and the
+ * device can only reload.
  *
  * A replacement with new ids is what the app sends for a CSV import and for
  * a version 1 backup file (`fromDocument(…, newId)` in `App.tsx` and
@@ -53,12 +48,11 @@ import {
  *
  * Two devices of one user against the real server on PGlite, with the
  * browser modules (`planner-api`, `planner-sync`), as `planner-sync.test.ts`
- * does. The tests pin **today's** result. The wanted result is the owner's
- * decision (TBD), so these tests describe the defect, not a fix.
+ * does. **Confirmation tests** of DEF-059: the three ways in are the three
+ * of batch 8.6b, with the wanted result in place of the pinned one.
  *
- * Technique: scenario-based testing, one scenario per way in (a group edit
- * answered `deleted`, a new lesson answered `group-deleted`, and the same
- * after an Undo).
+ * Technique: scenario-based testing, one scenario per way in (a group edit,
+ * a new lesson, and the same after an Undo).
  */
 
 let db: Awaited<ReturnType<typeof createPgliteDb>>;
@@ -106,17 +100,16 @@ const device = async (token: string): Promise<Device> => {
 
 /**
  * Sends every change of a device. Returns the device after the save, or the
- * conflicts of the first request the server refused.
+ * answer of the first request the server refused.
  */
 const send = async (
   token: string,
   from: Device,
-): Promise<{ device: Device } | { conflicts: Conflict[] }> => {
+): Promise<{ device: Device } | { refused: ConflictAnswer }> => {
   let { view, revision } = from;
   for (const request of requestsOf(changesOf(from.items, view), view)) {
     const result = await sendChanges(token, request);
-    if (result.kind === "conflict")
-      return { conflicts: result.answer.conflicts };
+    if (result.kind === "conflict") return { refused: result.answer };
     view = afterSave(view, request.changes, result.answer);
     revision = result.answer.revision;
   }
@@ -125,8 +118,8 @@ const send = async (
 
 const saved = async (token: string, from: Device): Promise<Device> => {
   const result = await send(token, from);
-  if ("conflicts" in result) {
-    throw new Error(`a conflict: ${JSON.stringify(result.conflicts)}`);
+  if ("refused" in result) {
+    throw new Error(`refused: ${JSON.stringify(result.refused)}`);
   }
   return result.device;
 };
@@ -134,8 +127,12 @@ const saved = async (token: string, from: Device): Promise<Device> => {
 /**
  * Replaces the planner with the same groups and dates under new ids, as a
  * CSV import or a version 1 file does: through the old document shape.
+ * Returns the device as the answer leaves it, as the save loop takes it.
  */
-const importWithNewIds = async (token: string, from: Device) => {
+const importWithNewIds = async (
+  token: string,
+  from: Device,
+): Promise<Device> => {
   const converted = fromDocument(
     toDocument(from.items.groups, from.items.lessons),
     TIME_ZONE,
@@ -147,11 +144,13 @@ const importWithNewIds = async (token: string, from: Device) => {
     replaceRequestOf(items, startRevision(from.revision).base),
   );
   if (result.kind !== "saved") throw new Error("the import was refused");
+  const view = viewOf(result.planner);
+  return { items: itemsOf(view), view, revision: result.planner.revision };
 };
 
 /** Group G with two dates, saved by the laptop; the phone opens after. */
 const twoDevices = async () => {
-  const { sub, token } = await user();
+  const { token } = await user();
   const g = group({ name: "Tuesday Group" });
   let laptop = await device(token);
   laptop = await saved(token, {
@@ -166,16 +165,17 @@ const twoDevices = async () => {
     },
   });
   const phone = await device(token);
-  return { sub, token, g, laptop, phone };
+  return { token, g, laptop, phone };
 };
 
-/** The laptop keeps its screen in every conflict, and sends again. */
-const keepMine = async (token: string, laptop: Device) => {
-  const first = await send(token, laptop);
-  if (!("conflicts" in first)) throw new Error("expected a conflict");
-  const next = resolve(laptop.items, laptop.view, first.conflicts, "mine");
-  await saved(token, { ...laptop, ...next });
-  return first.conflicts.map((conflict) => conflict.reason);
+/** What the server says to a device whose changes it refuses. */
+const refusalOf = async (
+  token: string,
+  laptop: Device,
+): Promise<ConflictAnswer> => {
+  const result = await send(token, laptop);
+  if (!("refused" in result)) throw new Error("expected a refusal");
+  return result.refused;
 };
 
 /** The group names the server holds, and the dates of each. */
@@ -199,12 +199,18 @@ const serverGroups = async (token: string) => {
   );
 };
 
-describe("DEF-059 a replacement on another device, then Keep this screen — scenario-based testing", () => {
-  it("DEF-059: a group edit answered `deleted`, kept: the old group is saved again beside its imported copy", async () => {
-    const { sub, token, g, laptop, phone } = await twoDevices();
+describe("C11 DEF-059 a replacement on another device, then an unsent change — scenario-based testing", () => {
+  /** Nothing to choose from, only "replaced": the device can only reload. */
+  const REPLACED = expect.objectContaining({
+    conflicts: [],
+    replaced: true,
+  }) as unknown;
+
+  it("DEF-059: a group edit is refused as replaced, and the group is there once", async () => {
+    const { token, g, laptop, phone } = await twoDevices();
     await importWithNewIds(token, phone);
 
-    const reasons = await keepMine(token, {
+    const answer = await refusalOf(token, {
       ...laptop,
       items: {
         ...laptop.items,
@@ -212,19 +218,17 @@ describe("DEF-059 a replacement on another device, then Keep this screen — sce
       },
     });
 
-    expect(reasons).toEqual(["deleted"]);
+    expect(answer).toEqual(REPLACED);
     expect(await serverGroups(token)).toEqual([
-      { name: "Renamed on the laptop", dates: ["2027-01-12", "2027-01-19"] },
       { name: "Tuesday Group", dates: ["2027-01-12", "2027-01-19"] },
     ]);
-    expect((await countsOf(db, sub))?.["groups"]).toBe(2);
   });
 
-  it("DEF-059: a new lesson answered `group-deleted`, kept: the old group is saved again beside its imported copy", async () => {
+  it("DEF-059: a new lesson is refused as replaced, and the group is there once", async () => {
     const { token, g, laptop, phone } = await twoDevices();
     await importWithNewIds(token, phone);
 
-    const reasons = await keepMine(token, {
+    const answer = await refusalOf(token, {
       ...laptop,
       items: {
         ...laptop.items,
@@ -235,20 +239,13 @@ describe("DEF-059 a replacement on another device, then Keep this screen — sce
       },
     });
 
-    expect(reasons).toContain("group-deleted");
+    expect(answer).toEqual(REPLACED);
     expect(await serverGroups(token)).toEqual([
-      {
-        name: "Tuesday Group",
-        dates: ["2027-01-12", "2027-01-19"],
-      },
-      {
-        name: "Tuesday Group",
-        dates: ["2027-01-12", "2027-01-19", "2027-01-26"],
-      },
+      { name: "Tuesday Group", dates: ["2027-01-12", "2027-01-19"] },
     ]);
   });
 
-  it("DEF-059: after an Undo on another device, a kept edit of the imported group saves it again beside the restored one", async () => {
+  it("DEF-059: after an Undo on another device, an edit of the imported group is refused, and the restored one is there once", async () => {
     const { token, phone: first } = await twoDevices();
     const before = first.items;
     await importWithNewIds(token, first);
@@ -265,7 +262,7 @@ describe("DEF-059 a replacement on another device, then Keep this screen — sce
 
     const [imported] = laptop.items.groups;
     if (imported === undefined) throw new Error("expected the imported group");
-    const reasons = await keepMine(token, {
+    const answer = await refusalOf(token, {
       ...laptop,
       items: {
         ...laptop.items,
@@ -273,10 +270,54 @@ describe("DEF-059 a replacement on another device, then Keep this screen — sce
       },
     });
 
-    expect(reasons).toEqual(["deleted"]);
+    expect(answer).toEqual(REPLACED);
     expect((await serverGroups(token)).map((entry) => entry.name)).toEqual([
-      "Renamed on the laptop",
       "Tuesday Group",
     ]);
+  });
+
+  // Review of 8.6c, finding 1.
+  it("everything was deleted and she started again: an open tab writes nothing of the old planner back", async () => {
+    const { token, g, laptop } = await twoDevices();
+    await deletePlanner(token);
+    await device(token); // the new start
+
+    const answer = await refusalOf(token, {
+      ...laptop,
+      items: {
+        ...laptop.items,
+        groups: [
+          { ...g, name: "Renamed on the laptop" },
+          group({ name: "Added on the laptop", position: 1 }),
+        ],
+      },
+    });
+
+    expect(answer).toEqual(REPLACED);
+    expect(await serverGroups(token)).toEqual([]);
+  });
+
+  it("the device that replaced, and a device that loaded it, both save on", async () => {
+    const { token, phone } = await twoDevices();
+    const renamed = async (from: Device, name: string): Promise<Device> => {
+      const [only] = from.items.groups;
+      if (only === undefined) throw new Error("expected the imported group");
+      return saved(token, {
+        ...from,
+        items: { ...from.items, groups: [{ ...only, name }] },
+      });
+    };
+    const names = async () =>
+      (await serverGroups(token)).map((entry) => entry.name);
+
+    // The device that replaced goes on from the answer of its own `PUT`.
+    const replacing = await importWithNewIds(token, phone);
+    await renamed(await renamed(replacing, "Renamed once"), "Renamed twice");
+    expect(await names()).toEqual(["Renamed twice"]);
+
+    // A device that loads the planner after that saves on too.
+    const loaded = await device(token);
+    await renamed(await renamed(loaded, "Renamed again"), "Renamed last");
+    expect(await names()).toEqual(["Renamed last"]);
   });
 });

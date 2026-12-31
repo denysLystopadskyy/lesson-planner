@@ -136,6 +136,13 @@ Owner decision, in chat, 2026-12-17, after reading RP-12.
   - **`DELETE /api/planner` deletes the documents too** (DM-21's safety net
     included), so `open` cannot move the old document back.
 
+- **Built in batch 8.6c (2026-12-21).** `planners` has
+  `replaced_revision integer not null default 0`: the number of the last
+  replacement of the whole planner. **Decided by the owner on
+  2026-12-21, in chat: "Add the column"** (DEF-059;
+  [8.6c page](../../docs/plan/p8-06c-replaced-on-another-device.md)). The
+  rule it brings is DM-32.
+
 ## Changes and history
 
 - **DM-18. Do not delete a lesson that was cancelled or moved.** Change its
@@ -146,6 +153,15 @@ Owner decision, in chat, 2026-12-17, after reading RP-12.
 - **DM-19. A save names the version it changes**, and the server refuses an old
   version with `409`, as `baseUpdatedAt` does today. With one row per item, the
   conflict is about that item only. [G2]
+- **DM-32. Whatever changes the ids of a whole planner must say so.** A
+  version per item (DM-19) works only while the ids stay. A replacement, a
+  move, and "everything at a moment" in `restore-planner.sql` add one to
+  `replaced_revision`, in the same transaction. **A planner that starts new
+  starts at a random number**, because the one before it may have been
+  deleted while a tab still holds it, and a counter that starts at 0 again
+  would match. A new way to replace or to start a planner must do the same, or
+  a device with the old ids saves every group twice (DEF-059). **(ours**, from
+  the pattern of IMAP's `UIDVALIDITY`; sources on the 8.6c page**)**
 - **DM-20. A change to more than one row runs in one transaction**, so it
   happens completely or not at all. **(ours)**
 - **DM-21. A table that replaces a document keeps a history.**

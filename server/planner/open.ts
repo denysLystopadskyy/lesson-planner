@@ -47,6 +47,17 @@ import { MOVE_FAILED } from "../../shared/planner/messages.ts";
 /** The moment of this transaction, to the millisecond, for every new row. */
 const NOW = sql.raw("date_trunc('milliseconds', now())");
 
+/**
+ * The number a new planner starts at (batch 8.6c, DEF-059): random, from 1
+ * to 2^30. After "Delete my account and data" the same user can start again,
+ * and a tab may still hold the deleted planner. It says that planner's
+ * number, and the new one must be another. The database cannot remember the
+ * old number, because the deletion leaves nothing behind. The first move adds
+ * one, and the column ends at 2^31 - 1, so the highest start still leaves
+ * 2^30 - 2 replacements.
+ */
+const FIRST_NUMBER = sql.raw("1 + floor(random() * (1 << 30))::integer");
+
 /** Thrown inside the transaction, so that it rolls back. */
 class MoveRefused extends Error {
   constructor(readonly reasons: string[]) {
@@ -194,7 +205,12 @@ const move = async (
   if (difference !== null) throw new MoveRefused([difference]);
 
   await tx.execute(
-    sql`update planners set moved_at = ${NOW}, updated_at = ${NOW}
+    // A move gives every item a new id, so it counts as a replacement (batch
+    // 8.6c, DEF-059). That matters after the way back
+    // (`return-to-documents.sql`), when an open tab may hold the ids of the
+    // first move.
+    sql`update planners set moved_at = ${NOW}, updated_at = ${NOW},
+          replaced_revision = replaced_revision + 1
         where user_id = ${userId}`,
   );
 };
@@ -208,8 +224,10 @@ export const openPlanner = async (
   try {
     const planner = await db.transaction(async (tx) => {
       await tx.execute(
-        sql`insert into planners (user_id, time_zone, revision, locked, updated_at)
-            values (${userId}, ${request.timeZone}, 0, false, ${NOW})
+        sql`insert into planners (user_id, time_zone, revision,
+              replaced_revision, locked, updated_at)
+            values (${userId}, ${request.timeZone}, 0, ${FIRST_NUMBER}, false,
+              ${NOW})
             on conflict (user_id) do nothing`,
       );
       const [state] = rowsOf<{

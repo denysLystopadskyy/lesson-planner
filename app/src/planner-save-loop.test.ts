@@ -47,8 +47,13 @@ const groupOf = (priceMinor: number): GroupItem => ({
   months: {},
 });
 
-const plannerOf = (revision = 1, priceMinor = 10000): Planner => ({
+const plannerOf = (
+  revision = 1,
+  priceMinor = 10000,
+  replacedRevision = 0,
+): Planner => ({
   revision,
+  replacedRevision,
   timeZone: { value: "Europe/Warsaw", updatedAt: T0 },
   confirmFrom: null,
   groups: [{ value: groupOf(priceMinor), updatedAt: T0 }],
@@ -1023,6 +1028,298 @@ describe("C21 a locked planner — equivalence partitioning of the answer", () =
 });
 
 /**
+ * Batch 8.6c, test condition C2 (DEF-062): a load brings another device's
+ * changes when the planner's revision in its answer is above what this tab
+ * knows from its own saves, or when its number (`replacedRevision`) is
+ * another: then it is a different planner, whose revision counts from 0
+ * again and says nothing. Decision table:
+ *
+ * | Revision in the answer | The number | From elsewhere           |
+ * | ---------------------- | ---------- | ------------------------ |
+ * | higher                 | the same   | yes: another device saved |
+ * | the same               | the same   | no: nothing is new        |
+ * | lower                  | another    | yes                      |
+ * | the same               | another    | yes                      |
+ * | higher                 | another    | yes, counted once        |
+ *
+ * "Lower, the same" cannot happen: in one planner the revision only rises.
+ */
+describe("C2 a load from another device — decision table testing", () => {
+  it("a load after another device saved is marked as from elsewhere", async () => {
+    const h = startLoop(plannerOf(1));
+    h.setPrice(11000);
+    await advance(1000);
+    request(0).answer(200, savedAnswer(0, 5, T1)); // another device saved
+    await settle();
+    request(1).answer(200, plannerOf(5, 11000));
+    await settle();
+    h.render();
+
+    expect(h.screen.elsewhere).toBe(1);
+  });
+
+  it("a load after a minute hidden, with nothing new, is not", async () => {
+    const h = startLoop(plannerOf(1));
+    Object.assign(document, { visibilityState: "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await advance(60_001);
+    Object.assign(document, { visibilityState: "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await settle();
+    expect(request(0).path).toBe("/api/planner/open");
+    request(0).answer(200, plannerOf(1)); // the same revision: nothing new
+    await settle();
+    h.render();
+
+    expect(h.screen.elsewhere).toBe(0);
+  });
+
+  // Independent review of 8.6c, finding 1: everything was deleted on another
+  // device and a new planner was started, and this tab loads it by itself.
+  it.each([
+    ["lower", 0],
+    ["the same", 6],
+    ["higher", 9],
+  ])(
+    "after her import, a load of another planner whose revision is %s is from elsewhere",
+    async (_, revision) => {
+      const h = startLoop(plannerOf(5, 10000, 40));
+      h.replace([groupOf(20000)]); // the import
+      await advance(1000);
+      request(0).answer(200, plannerOf(6, 20000, 41));
+      await settle();
+      h.render();
+      expect(h.screen.elsewhere).toBe(0);
+
+      Object.assign(document, { visibilityState: "hidden" });
+      document.dispatchEvent(new Event("visibilitychange"));
+      await advance(60_001);
+      Object.assign(document, { visibilityState: "visible" });
+      document.dispatchEvent(new Event("visibilitychange"));
+      await settle();
+      request(1).answer(200, plannerOf(revision, 30000, 7));
+      await settle();
+      h.render();
+
+      expect(h.screen.items.groups[0]?.priceMinor).toBe(30000);
+      expect(h.screen.elsewhere).toBe(1);
+    },
+  );
+});
+
+/**
+ * DEF-059 (batch 8.6c, C9): another device replaced the whole planner. The
+ * tab says in every request which replacement its planner is from, and a
+ * `409` that says "replaced" leaves only Reload: nothing it holds can be
+ * kept, because every item may have a new id.
+ *
+ * The value is adopted only with the planner it belongs to (a drawn load, or
+ * the tab's own replacement). With a newer value beside older ids the server
+ * could not tell, and a group would be saved twice again.
+ */
+describe("C9 which replacement the tab says it knows — state transition testing", () => {
+  const knownIn = (index: number) =>
+    (request(index).body as { replacedRevision?: unknown }).replacedRevision;
+
+  it("the first load's value goes with an edit", async () => {
+    const h = startLoop(plannerOf(5, 10000, 4));
+    h.setPrice(11000);
+    await advance(1000);
+
+    expect(knownIn(0)).toBe(4);
+  });
+
+  it("a load drawn on screen brings its value", async () => {
+    const h = startLoop(plannerOf(5, 10000, 4));
+    h.setPrice(11000);
+    await advance(1000);
+    request(0).answer(200, savedAnswer(0, 9, T1)); // another device saved
+    await settle();
+    request(1).answer(200, plannerOf(9, 11000, 8));
+    await settle();
+    h.render();
+
+    h.setPrice(12000);
+    await advance(1000);
+    expect(knownIn(2)).toBe(8);
+  });
+
+  it("a load that an edit overtook does not: the edit still says the old value", async () => {
+    const h = startLoop(plannerOf(5, 10000, 4));
+    h.setPrice(11000);
+    await advance(1000);
+    request(0).answer(200, savedAnswer(0, 9, T1));
+    await settle();
+    // Her edit reaches the reducer before the load's answer, and React has
+    // not drawn it: the reducer ignores the load, the loop cannot see why.
+    h.reduce({
+      type: "items/edit",
+      items: { ...h.screen.items, groups: [groupOf(12000)] },
+    });
+    request(1).answer(200, plannerOf(9, 30000, 8));
+    await settle();
+    h.render();
+    await advance(1000);
+
+    expect(changesOf(2)).toEqual([
+      { kind: "group", id: G1, base: T1, value: groupOf(12000) },
+    ]);
+    expect(knownIn(2)).toBe(4);
+  });
+
+  it("a replacement says the value too", async () => {
+    const h = startLoop(plannerOf(5, 10000, 4));
+    h.replace([groupOf(20000)]);
+    await advance(1000);
+
+    expect(request(0).method).toBe("PUT");
+    expect(knownIn(0)).toBe(4);
+  });
+
+  it("the tab's own replacement brings its value", async () => {
+    const h = startLoop(plannerOf(4));
+    h.replace([groupOf(20000)]);
+    await advance(1000);
+    request(0).answer(200, plannerOf(5, 20000, 5));
+    await settle();
+    h.render();
+
+    h.setPrice(21000);
+    await advance(1000);
+    expect(knownIn(1)).toBe(5);
+  });
+});
+
+describe("C9 the planner was replaced on another device — state transition testing", () => {
+  const REPLACED = {
+    revision: 7,
+    conflicts: [],
+    replaced: true,
+    error: "Your planner was replaced on another device. Reload the page.",
+  };
+
+  const refused = async () => {
+    const h = startLoop(plannerOf(5, 10000, 0));
+    h.setPrice(11000);
+    await advance(1000);
+    request(0).answer(409, REPLACED);
+    await settle();
+    h.render();
+    return h;
+  };
+
+  it("the save stops with a dialog of its own, and later edits send nothing", async () => {
+    const h = await refused();
+
+    expect(h.screen.sync).toMatchObject({
+      status: "conflict",
+      conflict: { kind: "replaced-elsewhere" },
+    });
+    h.setPrice(12000);
+    await advance(60_000);
+    window.dispatchEvent(new Event("online"));
+    await settle();
+    expect(sent).toHaveLength(1);
+  });
+
+  it("keep mine and use the saved one do nothing: neither is offered", async () => {
+    const h = await refused();
+    h.loop.controls.keepMine();
+    h.loop.controls.useSaved();
+    await advance(60_000);
+
+    expect(sent).toHaveLength(1);
+    expect(h.screen.sync.status).toBe("conflict");
+  });
+
+  it("Reload shows the replaced planner, keeps nothing to send, and ends an Undo", async () => {
+    const h = await refused();
+
+    const done = h.loop.controls.reload();
+    await settle();
+    expect(sent.map((one) => one.path)).toEqual([
+      "/api/planner/changes",
+      "/api/planner/open",
+    ]);
+    request(1).answer(200, plannerOf(7, 30000, 7));
+    await settle();
+    h.render();
+
+    expect(await done).toBeNull();
+    expect(h.screen.items.groups[0]?.priceMinor).toBe(30000);
+    expect(h.screen.sync).toMatchObject({ status: "saved", conflict: null });
+    expect(isUnsaved(h.screen)).toBe(false);
+    expect(h.screen.elsewhere).toBe(1);
+    await advance(60_000);
+    expect(sent).toHaveLength(2);
+    // and the next edit is one of the planner she now sees.
+    h.setPrice(31000);
+    await advance(1000);
+    expect(request(2).body).toMatchObject({ replacedRevision: 7 });
+  });
+
+  it("Reload ends an Undo also when the planner started new, with a lower revision", async () => {
+    const h = await refused();
+
+    const done = h.loop.controls.reload();
+    await settle();
+    request(1).answer(200, plannerOf(0, 30000, 7));
+    await settle();
+    h.render();
+
+    expect(await done).toBeNull();
+    expect(h.screen.items.groups[0]?.priceMinor).toBe(30000);
+    expect(h.screen.elsewhere).toBe(1);
+  });
+
+  it("a Reload whose load fails keeps the dialog, and a second one works", async () => {
+    const h = await refused();
+    const first = h.loop.controls.reload();
+    await settle();
+    request(1).fail();
+    expect(await first).toEqual({ kind: "network" });
+    h.render();
+    expect(h.screen.sync.conflict).toEqual({ kind: "replaced-elsewhere" });
+
+    void h.loop.controls.reload();
+    await settle();
+    request(2).answer(200, plannerOf(7, 30000, 7));
+    await settle();
+    h.render();
+    expect(h.screen.sync.conflict).toBeNull();
+  });
+
+  it("a conflict of items open during the replacement: Keep this screen meets it, and saves nothing", async () => {
+    const h = startLoop(plannerOf(5, 10000, 0));
+    h.setPrice(11000);
+    await advance(1000);
+    request(0).answer(409, {
+      revision: 6,
+      conflicts: [
+        {
+          kind: "group",
+          id: G1,
+          reason: "newer",
+          current: { value: groupOf(13000), updatedAt: T2 },
+        },
+      ],
+    });
+    await settle();
+    h.render();
+
+    h.loop.controls.keepMine();
+    h.render();
+    await settle();
+    expect(request(1).body).toMatchObject({ replacedRevision: 0 });
+    request(1).answer(409, REPLACED);
+    await settle();
+    h.render();
+
+    expect(h.screen.sync.conflict).toEqual({ kind: "replaced-elsewhere" });
+  });
+});
+
+/**
  * Known defects of the save loop, recorded in the round after the reviews
  * (batch 8.6b) and not fixed there. Each test holds the wanted result and is
  * skipped, as the registry asks: a test never asserts a defect as expected.
@@ -1067,5 +1364,40 @@ describe("Known defects of the replacement, pinned — error guessing", () => {
         message: "A rule of the database refused the change: x.",
       },
     });
+  });
+
+  // DEF-069: her own save is answered while the tab is "behind" (it was
+  // hidden, and an editor holds the load off), so the tab does not take the
+  // save's revision as its own. The load that follows then looks like another
+  // device's, and the Undo of her import ends too early. Nothing is lost.
+  it.skip("DEF-069: her own save while a load waits for the editor does not end the Undo of her import", async () => {
+    const h = startLoop(plannerOf(4));
+    h.replace([groupOf(20000)]); // the import
+    await advance(1000);
+    request(0).answer(200, plannerOf(5, 20000, 1));
+    await settle();
+    h.render();
+
+    h.loop.controls.setEditing(true);
+    Object.assign(document, { visibilityState: "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await advance(60_001);
+    Object.assign(document, { visibilityState: "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    h.setPrice(21000); // Done
+    h.loop.controls.setEditing(false);
+    await advance(1000);
+    request(1).answer(200, savedAnswer(1, 6, T1)); // only her save
+    await settle();
+    request(2).answer(200, plannerOf(6, 21000, 1));
+    await settle();
+    h.render();
+
+    expect(sent.map((one) => one.path)).toEqual([
+      "/api/planner",
+      "/api/planner/changes",
+      "/api/planner/open",
+    ]);
+    expect(h.screen.elsewhere).toBe(0);
   });
 });

@@ -54,6 +54,10 @@ import {
  *   An old revision is a `409` with no items: nothing was replaced, and she
  *   is asked to reload.
  *
+ * **After another device's replacement** (batch 8.6c, DEF-059) an edit is a
+ * `409` that says `replaced`. The items it changes are gone, or are others
+ * under the same ids, so there is no choice to offer: she reloads.
+ *
  * **The revision rule** (batch 8.5) decides when to load the planner again
  * (`open`): when another device saved and nothing is unsent, and when the tab
  * becomes visible after more than a minute with nothing unsent. A load whose
@@ -108,8 +112,9 @@ export type PlannerControls = {
   /** Her answer to a conflict of items: show what the server holds. */
   useSaved: () => void;
   /**
-   * After a replacement met a newer revision: show the saved planner. `null`
-   * when the load succeeded; else why it failed, and the dialog stays.
+   * After a replacement, hers that met a newer revision or another device's:
+   * show the saved planner. `null` when the load succeeded; else why it
+   * failed, and the dialog stays.
    */
   reload: () => Promise<SyncProblem | null>;
   /**
@@ -236,6 +241,14 @@ export const createPlannerSync = ({
       view: pending.view,
       items: pending.items,
       basedOn: pending.basedOn,
+      // Another device saved since this tab's last load and its own saves:
+      // the revision rises only when something is saved (DEF-062). With
+      // another number it is another planner, for example a new one after
+      // everything was deleted: its revision starts at 0 again, so it cannot
+      // be compared, and an Undo would write over that planner.
+      elsewhere:
+        planner.revision > revision.base ||
+        planner.replacedRevision !== view.replacedRevision,
     });
   };
 
@@ -264,7 +277,7 @@ export const createPlannerSync = ({
   const sendReplacement = async (): Promise<boolean> => {
     const upTo = state.replace.wanted;
     const result = await withToken(getToken, (token) =>
-      replacePlanner(token, replaceRequestOf(state.items, revision.base)),
+      replacePlanner(token, replaceRequestOf(state.items, revision.base, view)),
     );
     if (result.kind === "conflict") {
       conflict = { kind: "replaced" };
@@ -297,6 +310,12 @@ export const createPlannerSync = ({
           sendChanges(token, request),
         );
         if (result.kind === "conflict") {
+          if (result.answer.replaced === true) {
+            conflict = { kind: "replaced-elsewhere" };
+            step({ type: "conflicted", revision: result.answer.revision });
+            dispatch({ type: "remote/conflict", conflict });
+            return false;
+          }
           if (!needsDialog(result.answer)) {
             // A rule of the database refused it: no choice can help, and
             // the same request would be refused again.
@@ -483,7 +502,7 @@ export const createPlannerSync = ({
         // The dialog stays until the load succeeds (finding 6): a failed
         // load leaves it, so she can try again, and nothing is sent. The
         // answer tells the dialog which (scoped review 1, finding 4).
-        if (conflict?.kind !== "replaced") {
+        if (conflict === null || conflict.kind === "items") {
           return Promise.resolve({ kind: "network" });
         }
         if (reloading !== null) return reloading;

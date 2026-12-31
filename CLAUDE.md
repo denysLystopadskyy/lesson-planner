@@ -20,7 +20,8 @@ built with Vite, in `app/`.
   `f7ce230`): an account moves from the `documents` table into the planner
   tables at its first open of the new version. Settings and the message
   template stay in `documents`. The owner's account has moved.
-  **The teacher's account has not moved (last read 2026-12-31 04:40 UTC).** Until it moves, her planner is in her `data` document, as before.
+  The teacher's account moved on 2026-12-31 at 10:39 UTC, and her rows were
+  compared with her old `data` document, which is untouched.
 - **GitHub Pages is retired** (batch 4.4): disabled on 2026-12-10. The old site
   had no sign-in and kept data only in `localStorage`.
 - **Every preview copies her data.** A Vercel preview gets a Neon branch, and a
@@ -75,14 +76,10 @@ The phases, the merge order and every batch page are in the
   ([deployment.md](.claude/context/deployment.md)). Merge only on green CI.
 - **The next work is Phases 7 and 8** (lesson tracking, approved 2026-12-17): the
   [plan](docs/superpowers/plans/2026-12-17-lesson-tracking.md) has every batch.
-  Merged: 8.1 to 8.5, 8.6a, 8.6d, 8.6e and 8.6b. **Batch 8.6 is not closed**
-  (release-day steps B4 to B6 of the
-  [8.6b page](docs/plan/p8-06b-the-switch.md) are open). **Nothing merges on
-  top of the switch until the teacher has opened the new version once and her
-  rows were compared** (owner, 2026-12-31). Open after that: 8.6c
-  ([#160](https://github.com/denysLystopadskyy/lesson-planner/issues/160)),
-  then 8.7 to 8.10. Until 8.6c is live: no import and no Undo while another
-  device is open.
+  Merged: 8.1 to 8.5, 8.6a, 8.6d, 8.6e, 8.6b and 8.6c. **Batch 8.6 is not
+  closed:** release-day steps B5 (every open tab and device reloads once after
+  the deployment of 8.6c) and B6 (the owner accepts the switch) of the
+  [8.6b page](docs/plan/p8-06b-the-switch.md) are open. Then 8.7 to 8.10.
   **Each batch has a GitHub issue, and the issue holds its status.** The batch
   page holds the design and the test evidence. The repository is public, so an
   issue holds no name, price, earning or lesson count of a real planner. **Only

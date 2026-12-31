@@ -777,7 +777,9 @@ been blocked.`
   not opened.
 - **Why it matters:** the old version and the new one look the same by design.
   A comparison of screens cannot tell them apart.
-- **Cost:** step B4 is still open.
+- **Cost:** step B4 stayed open for about six hours. It was closed on
+  2026-12-31 by a read in Neon: the account had moved at 10:39 UTC, and every
+  compared item was equal.
 - **How to apply:** a check after a move reads the storage first (is the
   account moved?) and compares second. A comparison in storage must also pair
   items with their parents: the one of the release day was by one group.

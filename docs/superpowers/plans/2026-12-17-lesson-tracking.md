@@ -113,6 +113,7 @@ type Versioned<T> = { value: T; updatedAt: string };
 
 type Planner = {
   revision: number;
+  replacedRevision: number; // batch 8.6c: the number of the last replacement
   timeZone: Versioned<string>;
   confirmFrom: DateKey | null;
   groups: Versioned<GroupItem>[];
@@ -140,9 +141,13 @@ type Change = { kind: ItemKind; id: string; base: string | null } & (
   // a group deletion lists every lesson of the group it knows (batch 8.5)
   | { deleted: true; lessons?: { id: Id; base: string }[] }
 ); // a template of null is a value, not a deletion
+// the body of POST /api/planner/changes; batch 8.6c: the replacement the
+// sender's planner is from (a tab from before 8.6c does not send it)
+type ChangesRequest = { changes: Change[]; replacedRevision?: number };
 // the body of PUT /api/planner; the server gives every item a new version
 type ReplaceRequest = {
   revision: number;
+  replacedRevision?: number; // batch 8.6c, as in ChangesRequest
   timeZone: string;
   groups: GroupItem[];
   lessons: LessonItem[];
@@ -169,6 +174,14 @@ type Conflict =
       current: Versioned<GroupItem>;
       lessons: Versioned<LessonItem>[]; // every lesson of the group, as stored
     };
+// the body of every 409 of the saving routes; `replaced` (batch 8.6c): another
+// device replaced the whole planner, so the sender can only load again
+type ConflictAnswer = {
+  revision: number | null;
+  conflicts: Conflict[];
+  error?: string;
+  replaced?: true;
+};
 
 // shared/planner/lesson-life.ts — batch 8.8
 type LessonAction =

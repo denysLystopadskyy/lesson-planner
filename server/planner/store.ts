@@ -57,6 +57,7 @@ export type PlannerRows = Record<keyof PlannerReads, Record<string, unknown>[]>;
 /** The five reads of one user's planner, in a fixed order. */
 export const plannerReads = (userId: string): PlannerReads => ({
   planner: sql`select time_zone, confirm_from::text as confirm_from, revision,
+                 replaced_revision,
                  ${iso("updated_at")} as updated_at
                from planners
                where user_id = ${userId}`,
@@ -82,6 +83,7 @@ type PlannerRow = {
   time_zone: string;
   confirm_from: string | null;
   revision: number;
+  replaced_revision: number;
   updated_at: string;
 };
 export type GroupRow = {
@@ -186,6 +188,7 @@ export const plannerFromRows = (rows: PlannerRows): Planner => {
   const documents = typed<DocumentRow>(rows.documents);
   return {
     revision: planner.revision,
+    replacedRevision: planner.replaced_revision,
     timeZone: { value: planner.time_zone, updatedAt: planner.updated_at },
     confirmFrom: planner.confirm_from,
     groups: typed<GroupRow>(rows.groups).map((row) => groupOf(row, months)),

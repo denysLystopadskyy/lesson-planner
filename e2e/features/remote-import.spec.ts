@@ -6,6 +6,7 @@ import { plannerKeys } from "../ui/support/planner-keys";
 import {
   putServerDocument,
   readServer,
+  replaceServer,
   tokenOf,
 } from "../ui/support/server-state";
 import { buildGroup } from "../ui/support/test-data";
@@ -15,7 +16,11 @@ import {
   importCsv,
   undoImport,
 } from "../ui/screenplay/tasks/csv-tasks";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import {
+  addGroup,
+  closeModalWithEscape,
+  openGroupCard,
+} from "../ui/screenplay/tasks/group-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
 
 /**
@@ -727,3 +732,240 @@ emptyAccount.describe("C7 The teacher's cutover path — scenario-based", () => 
     },
   );
 });
+
+/* ---------------------------------------------------------------------------
+ * Batch 8.6c, C3 (DEF-062): the Undo of an import ends when the tab loads
+ * another device's changes, and only then.
+ * ------------------------------------------------------------------------- */
+
+nonEmpty.describe(
+  "C3 The Undo of an import and another device — state transition testing",
+  () => {
+    nonEmpty(
+      "Another device saves after her import: once this tab loads it, Undo is gone",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const file = testInfo.outputPath("her-backup.json");
+        await writeBackup(file);
+        await expect(indicator(page)).toHaveText(SAVED);
+        answerConfirms(page);
+        await actor.attemptsTo(importBackup(file));
+        await expect(page.locator("#undoImportBtn")).toBeVisible();
+        await expect(indicator(page)).toHaveText(SAVED);
+
+        // Given another device saves after her import,
+        const before = await readServer(request, token);
+        await putServerDocument(request, token, "data", [
+          ...((before.data?.body as unknown[] | undefined) ?? []),
+          buildGroup({ name: "From Another Device", dates: [] }),
+        ]);
+
+        // when her next save shows it and the tab loads it,
+        await actor.attemptsTo(
+          addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
+          closeModalWithEscape(),
+        );
+        await expect(page.getByTestId("group-card-name")).toContainText([
+          "From Another Device",
+        ]);
+
+        // then Undo is no longer offered: it would replace that change.
+        await expect(page.locator("#undoImportBtn")).toHaveCount(0);
+      },
+    );
+
+    // Independent review, finding 1: the revision of a new planner starts at
+    // 0 again, so it is below what this tab knows. Undo would put the deleted
+    // planner back over the new one.
+    nonEmpty(
+      "Everything was deleted on another device and started new: once this tab loads that, Undo is gone",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const file = testInfo.outputPath("her-backup.json");
+        await writeBackup(file);
+        await expect(indicator(page)).toHaveText(SAVED);
+        answerConfirms(page);
+        await actor.attemptsTo(importBackup(file));
+        await expect(page.locator("#undoImportBtn")).toBeVisible();
+        await expect(indicator(page)).toHaveText(SAVED);
+
+        // Given she left the tab, and on another device she deleted her data
+        // and opened a new planner,
+        await page.evaluate(() => {
+          const state = window as unknown as { shownState: string };
+          state.shownState = "hidden";
+          Object.defineProperty(document, "visibilityState", {
+            configurable: true,
+            get: () => state.shownState,
+          });
+          document.dispatchEvent(new Event("visibilitychange"));
+        });
+        await replaceServer(
+          request,
+          token,
+          plannerState({
+            groups: [buildGroup({ name: "New Start", dates: [] })],
+            defaultCurrency: "UAH",
+          }),
+        );
+        await readServer(request, token);
+
+        // when she comes back after more than a minute, and the tab loads it,
+        await page.evaluate(() => {
+          const now = Date.now.bind(Date);
+          Date.now = () => now() + 61_000;
+          (window as unknown as { shownState: string }).shownState = "visible";
+          document.dispatchEvent(new Event("visibilitychange"));
+        });
+        await expect(page.getByTestId("group-card-name")).toHaveText([
+          "New Start",
+        ]);
+
+        // then Undo is no longer offered.
+        await expect(page.locator("#undoImportBtn")).toHaveCount(0);
+      },
+    );
+
+    nonEmpty(
+      "A load from another device before her import does not end its Undo",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        await expect(indicator(page)).toHaveText(SAVED);
+
+        // Given the tab loaded another device's save before the import,
+        const before = await readServer(request, token);
+        await putServerDocument(request, token, "data", [
+          ...((before.data?.body as unknown[] | undefined) ?? []),
+          buildGroup({ name: "From Another Device", dates: [] }),
+        ]);
+        await actor.attemptsTo(
+          addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
+          closeModalWithEscape(),
+        );
+        await expect(page.getByTestId("group-card-name")).toContainText([
+          "From Another Device",
+        ]);
+        await expect(indicator(page)).toHaveText(SAVED);
+
+        // when she imports a file and edits on,
+        const file = testInfo.outputPath("her-backup.json");
+        await writeBackup(file);
+        answerConfirms(page);
+        await actor.attemptsTo(importBackup(file));
+        await expect(indicator(page)).toHaveText(SAVED);
+        await actor.attemptsTo(
+          addGroup({ name: "Saturday Seniors", price: 250, currency: "UAH" }),
+          closeModalWithEscape(),
+        );
+        await expect(indicator(page)).toHaveText(SAVED);
+
+        // then Undo is still offered.
+        await expect(page.locator("#undoImportBtn")).toBeVisible();
+      },
+    );
+
+    nonEmpty(
+      "Only she edits after her import: Undo is still offered",
+      async ({ actor, page }, testInfo) => {
+        const file = testInfo.outputPath("her-backup.json");
+        await writeBackup(file);
+        await expect(indicator(page)).toHaveText(SAVED);
+        answerConfirms(page);
+        await actor.attemptsTo(importBackup(file));
+        await expect(indicator(page)).toHaveText(SAVED);
+
+        await actor.attemptsTo(
+          addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
+          closeModalWithEscape(),
+        );
+        await expect(indicator(page)).toHaveText(SAVED);
+
+        await expect(page.locator("#undoImportBtn")).toBeVisible();
+      },
+    );
+  },
+);
+
+/* ---------------------------------------------------------------------------
+ * Batch 8.6c, C18 (second review, point 4): a file is read in a task of its own, so
+ * the planner can be loaded between her choice of the file and the import.
+ * ------------------------------------------------------------------------- */
+
+type HeldRead = Window & { readTheFile?: () => void };
+
+nonEmpty.describe(
+  "C18 An import and a load at the same time — scenario-based testing",
+  () => {
+    nonEmpty(
+      "A load while a CSV file is read: the import keeps the template that was loaded, and Undo gives the loaded planner back",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const read = () => readServer(request, token);
+        const file = testInfo.outputPath("groups.csv");
+        await writeCsv(file);
+        await expect(indicator(page)).toHaveText(SAVED);
+        answerConfirms(page);
+
+        // Given another device saves a new template and a new group,
+        await putServerDocument(request, token, "template", "From elsewhere");
+        const before = await read();
+        await putServerDocument(request, token, "data", [
+          ...((before.data?.body as unknown[] | undefined) ?? []),
+          buildGroup({ name: "From Another Device", dates: [] }),
+        ]);
+        // and this tab's next save shows it: the load is on its way,
+        let release = (): void => undefined;
+        const held = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        await page.route("**/api/planner/open", async (route) => {
+          await held;
+          await route.continue();
+        });
+        const loading = page.waitForRequest("**/api/planner/open");
+        await actor.attemptsTo(
+          addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
+          closeModalWithEscape(),
+        );
+        await loading;
+
+        // when she chooses a CSV file, and the load is drawn while it is read,
+        await page.evaluate(() => {
+          const readAsText = Object.getOwnPropertyDescriptor(
+            FileReader.prototype,
+            "readAsText",
+          )?.value as (this: FileReader, blob: Blob) => void;
+          FileReader.prototype.readAsText = function (blob) {
+            (window as HeldRead).readTheFile = () => {
+              readAsText.call(this, blob);
+            };
+          };
+        });
+        await actor.attemptsTo(importCsv(file));
+        release();
+        await expect(page.getByTestId("group-card-name")).toContainText([
+          "From Another Device",
+        ]);
+        await page.evaluate(() => {
+          (window as HeldRead).readTheFile?.();
+        });
+
+        // then the import replaces the groups and keeps the new template,
+        await expect.poll(() => namesOnServer(read)).toEqual(["From Csv"]);
+        expect((await read()).template?.body).toBe("From elsewhere");
+
+        // and Undo gives back the planner she saw when she said yes.
+        await actor.attemptsTo(undoImport());
+        await expect
+          .poll(async () => (await namesOnServer(read)).sort())
+          .toEqual([
+            "Friday Juniors",
+            "From Another Device",
+            "Monday Beginners",
+            "Thursday Advanced",
+          ]);
+        expect((await read()).template?.body).toBe("From elsewhere");
+      },
+    );
+  },
+);

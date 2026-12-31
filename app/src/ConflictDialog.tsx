@@ -23,6 +23,11 @@ import type { SyncConflict, SyncProblem } from "./store";
  * planner, then do it again. A Reload whose load fails keeps the dialog and
  * says so, so she knows to try again.
  *
+ * **Another device replaced the whole planner** (batch 8.6c, DEF-059): she
+ * can only Reload too, and the dialog says that her unsaved changes on this
+ * device are lost. "Keep this screen" is not offered, because it would save
+ * every group beside its new copy.
+ *
  * Escape and the backdrop do nothing: closing without a choice would leave
  * the save stopped with nothing on screen saying why.
  */
@@ -37,6 +42,12 @@ type Props = {
   onReload: () => Promise<SyncProblem | null>;
 };
 
+const TITLE = {
+  items: "Changed on another device",
+  replaced: "Changed on another device",
+  "replaced-elsewhere": "Replaced on another device",
+} as const;
+
 export const ConflictDialog = ({
   conflict,
   items,
@@ -49,21 +60,27 @@ export const ConflictDialog = ({
     setReloadProblem(null);
     void onReload().then(setReloadProblem);
   };
+  const title = TITLE[conflict.kind];
   return (
-    <Dialog
-      id="conflictModal"
-      label="Changed on another device"
-      onClose={() => undefined}
-    >
+    <Dialog id="conflictModal" label={title} onClose={() => undefined}>
       <div className="modal">
-        <h3>Changed on another device</h3>
-        {conflict.kind === "replaced" ? (
+        <h3>{title}</h3>
+        {conflict.kind !== "items" ? (
           <>
-            <p>
-              Your planner was saved from another device or tab since this page
-              loaded it, so nothing was replaced. Reload to see the saved
-              planner, then do it again if you still want to.
-            </p>
+            {conflict.kind === "replaced" ? (
+              <p>
+                Your planner was saved from another device or tab since this
+                page loaded it, so nothing was replaced. Reload to see the saved
+                planner, then do it again if you still want to.
+              </p>
+            ) : (
+              <p>
+                Your whole planner was replaced from another device or tab since
+                this page loaded it, for example with a file or with Undo. So
+                your unsaved changes on this device cannot be saved, and they
+                will be lost. Reload to see the saved planner.
+              </p>
+            )}
             <div className="dialog-actions no-rule">
               <button type="button" className="primary" onClick={reload}>
                 Reload

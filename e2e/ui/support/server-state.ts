@@ -146,7 +146,10 @@ export const putServerDocument = async (
         : { ...items, template: body as string | null };
   const response = await request.post("/api/planner/changes", {
     headers: auth(token),
-    data: { changes: changesOf(next, view) },
+    data: {
+      changes: changesOf(next, view),
+      replacedRevision: planner.replacedRevision,
+    },
   });
   if (response.status() !== 200) {
     throw new Error(
