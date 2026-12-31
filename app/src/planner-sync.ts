@@ -556,9 +556,10 @@ const resolveOne = (
       const holder = conflict.current as Versioned<LessonItem> | null;
       if (holder === null) return { items, view };
       const nextView = withItem(view, "lesson", holder);
+      if (!mine) return { items, view: nextView };
       const myLesson = items.lessons.find((l) => l.id === conflict.id);
       const others = items.lessons.filter((l) => l.id !== conflict.id);
-      if (mine && myLesson) {
+      if (myLesson) {
         // The saved lesson takes my values and keeps its id; a move to
         // my lesson now points to it.
         const taken = { ...myLesson, id: holder.value.id };
@@ -575,7 +576,11 @@ const resolveOne = (
           view: nextView,
         };
       }
-      return { items, view: nextView };
+      // She took her lesson off while the save was out, so there is nothing of
+      // hers to keep: theirs is shown, or the next save would delete it.
+      const stored = savedLessons(view).get(conflict.id);
+      const back = stored ? [stored, holder.value] : [holder.value];
+      return { items: shown(items, [], back), view: nextView };
     }
     case "group-deleted": {
       const groupId = items.lessons.find((l) => l.id === conflict.id)?.groupId;
