@@ -164,17 +164,31 @@ Owner decision, in chat, 2026-12-17, after reading RP-12.
     writes it (the owner, the same day), so a form must show the length of
     every group that it saves.
   - **"Today" is the date in the time zone of the account**, from one function,
-    `todayIn` in `app/src/lesson-times.ts`. Never read a date from the device's
+    `todayIn` in `shared/planner/clock.ts` (until batch 8.8a in
+    `app/src/lesson-times.ts`, which still exports it). Never read a date from the device's
     clock directly. One exception, inside `todayIn`: when the browser does
     not know the zone, it is the date on the device. The account page and the
     group editor say so (`unknownZoneNote`); the time zone dialog, which she
     opens from the account page, does not.
   - **Never compare two time zone names to decide something.** Browsers name
     one zone differently (`Europe/Kiev`, `Europe/Kyiv`).
-  - **A local time is not turned into a moment yet.** `Intl` turns a moment
-    into a date, which is all that batch 8.7 needs. Batch 8.9 needs the other
-    direction ("has this lesson ended?"), where 02:30 can be missing or there
-    twice; look at `Temporal` and at small libraries again then.
+
+- **Built in batch 8.8a (2026-12-31).** The rules of a lesson's life
+  ([8.8a page](../../docs/plan/p8-08a-lesson-rules.md)). No table changed.
+  - **DM-35. A lesson keeps the month it was first planned for**
+    (`charged_month`). The new lesson of a move takes it from the old one, so a
+    move changes the cost of no month. Never work it out from the day of the
+    lesson, and count the lessons of a payment message by it. **(the design of
+    2026-12-17)**
+  - **DM-36. A local time becomes a moment in one function**, `momentIn` in
+    `shared/planner/clock.ts`. When the clocks change, a time that is there twice
+    is the first one, and a missing one is as much later as the clocks jumped
+    (what `Temporal` calls "compatible"). It uses `Intl`: on 2026-12-31 stable
+    Safari and Node 24 have no `Temporal`, and a polyfill is about 20 kB for one
+    question. Batch 8.9 uses the same function for "has this lesson ended?".
+    Replace it by `Temporal` when both have it. **(ours)**
+  - **The steps of a lesson are checked in the app only** (the owner):
+    [backend.md](backend.md).
 
 ## Changes and history
 

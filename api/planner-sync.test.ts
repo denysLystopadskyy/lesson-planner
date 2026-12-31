@@ -330,12 +330,13 @@ describe("C11 the browser modules against the real server — scenario-based tes
 });
 
 /**
- * Two known defects of moves, pinned with the answer they should give
- * (testing.md: a known defect gets a DEF row and a pinned test). Vitest has no
- * `fixme`, so they are skipped, as DEF-049's pin is. Moves are first written
- * by the app in batch 8.8, so neither can happen before it.
+ * Defects of moves, each pinned with the answer it should give (testing.md: a
+ * known defect gets a DEF row and a pinned test). DEF-052, DEF-053 and DEF-055
+ * are fixed in batch 8.8a, so their tests run. DEF-050, DEF-051,
+ * DEF-079, DEF-080 and DEF-081 are open: Vitest has no `fixme`, so they are skipped. The
+ * app first writes moves in batch 8.8b, so only DEF-079 can happen before it.
  */
-describe("Known defects of moves, pinned — error guessing", () => {
+describe("Defects of moves, fixed and pinned — error guessing", () => {
   /** A group with lessons, saved by one device; a second device opens. */
   const twoDevices = async (lessons: (groupId: string) => LessonItem[]) => {
     const { token } = await user();
@@ -436,7 +437,7 @@ describe("Known defects of moves, pinned — error guessing", () => {
     });
   };
 
-  it.skip("DEF-052: use the saved one on an undone move keeps the next save acceptable", async () => {
+  it("DEF-052: use the saved one on an undone move keeps the next save acceptable", async () => {
     const { token, g, phone, laptop, a, m } = await aMovedPair();
     await addOn(token, phone, lesson(g.id, { localDate: a.localDate }));
     // The laptop undoes the move: A is planned again, its target removed.
@@ -448,7 +449,7 @@ describe("Known defects of moves, pinned — error guessing", () => {
     expect(await useSaved(token, items, laptop.view)).not.toContain("conflict");
   });
 
-  it.skip("DEF-052: use the saved one does not leave two moves to one lesson", async () => {
+  it("DEF-052: use the saved one does not leave two moves to one lesson", async () => {
     const { token, g, phone, laptop, a, m } = await aMovedPair();
     await addOn(token, phone, lesson(g.id, { localDate: a.localDate }));
     // The laptop undoes A's move and moves a new lesson B to M instead.
@@ -464,7 +465,7 @@ describe("Known defects of moves, pinned — error guessing", () => {
     expect(await useSaved(token, items, laptop.view)).not.toContain("conflict");
   });
 
-  it.skip("DEF-053: use the saved one on a never-saved move keeps one active lesson per day", async () => {
+  it("DEF-053: use the saved one on a never-saved move keeps one active lesson per day", async () => {
     const { token, g, phone, laptop } = await twoDevices(() => []);
     await addOn(token, phone, lesson(g.id, { localDate: "2027-02-10" }));
     // M is new on 1 February and moved to a new N; a new P takes 1 February.
@@ -484,7 +485,7 @@ describe("Known defects of moves, pinned — error guessing", () => {
     expect(await useSaved(token, items, laptop.view)).not.toContain("conflict");
   });
 
-  it.skip("DEF-053: use the saved one on a changed day meets no second conflict", async () => {
+  it("DEF-053: use the saved one on a changed day meets no second conflict", async () => {
     const { token, g, phone, laptop, first } = await twoDevices((groupId) => [
       lesson(groupId, { localDate: "2027-02-01" }),
     ]);
@@ -502,7 +503,7 @@ describe("Known defects of moves, pinned — error guessing", () => {
     expect(await useSaved(token, items, laptop.view)).not.toContain("conflict");
   });
 
-  it.skip("DEF-055: use the saved one on a lesson deleted elsewhere keeps the next save acceptable", async () => {
+  it("DEF-055: use the saved one on a lesson deleted elsewhere keeps the next save acceptable", async () => {
     const { token, phone, laptop, first } = await twoDevices((groupId) => [
       lesson(groupId, { localDate: "2027-02-05" }),
       lesson(groupId, { localDate: "2027-02-20" }),
@@ -552,5 +553,97 @@ describe("Known defects of moves, pinned — error guessing", () => {
     const [again] = requestsOf(changesOf(next.items, next.view), next.view);
     if (!again) throw new Error("expected one request");
     expect((await sendChanges(token, again)).kind).toBe("saved");
+  });
+
+  /** Sends the first request of a device that must meet a conflict. */
+  const conflictsOf = async (
+    token: string,
+    items: PlannerItems,
+    view: SavedView,
+  ) => {
+    const [request] = requestsOf(changesOf(items, view), view);
+    if (!request) throw new Error("expected one request");
+    const result = await sendChanges(token, request);
+    if (result.kind !== "conflict") throw new Error("expected a conflict");
+    return result.answer.conflicts;
+  };
+
+  it.skip("DEF-079: keep mine, after I deleted the group while the save was out, asks no second time", async () => {
+    const { token, g, phone, laptop } = await twoDevices(() => []);
+    await addOn(token, phone, lesson(g.id, { localDate: "2027-02-10" }));
+    // The laptop adds a lesson on the same day and sends it.
+    const sent = {
+      ...laptop.items,
+      lessons: [lesson(g.id, { localDate: "2027-02-10" })],
+    };
+    const conflicts = await conflictsOf(token, sent, laptop.view);
+    // Meanwhile she deletes the whole group, and then keeps her screen.
+    const now = { ...sent, groups: [], lessons: [] };
+    const next = resolve(now, laptop.view, conflicts, "mine");
+    expect(next.items.lessons).toEqual([]);
+    const after = await save(token, { ...laptop, ...next });
+    expect(changesOf(after.items, after.view)).toEqual([]);
+  });
+
+  it.skip("DEF-080: keep mine on a lesson that the other device moved leaves one lesson, not two", async () => {
+    const { token, g, phone, laptop, first } = await twoDevices((groupId) => [
+      lesson(groupId, { localDate: "2027-02-05" }),
+    ]);
+    const [a] = first;
+    if (!a) throw new Error("expected a lesson");
+    const x = lesson(g.id, { localDate: "2027-02-20" });
+    await save(token, {
+      ...phone,
+      items: {
+        ...phone.items,
+        lessons: [{ ...a, status: "moved", movedTo: x.id }, x],
+      },
+    });
+    // The laptop postpones the same lesson, and she keeps her screen.
+    const items = {
+      ...laptop.items,
+      lessons: [{ ...a, status: "postponed" as const }],
+    };
+    const conflicts = await conflictsOf(token, items, laptop.view);
+    const next = resolve(items, laptop.view, conflicts, "mine");
+    await save(token, { ...laptop, ...next });
+    expect((await device(token)).items.lessons).toEqual([
+      { ...a, status: "postponed" },
+    ]);
+  });
+
+  it.skip("DEF-081: keep mine on a taken day, then the saved version of the other lesson, gives the moved lesson back", async () => {
+    const { token, g, phone, laptop, first } = await twoDevices((groupId) => [
+      lesson(groupId, { localDate: "2027-01-05", chargedMonth: "2027-01" }),
+    ]);
+    const [a] = first;
+    if (!a) throw new Error("expected a lesson");
+    const day = { localDate: "2027-02-01" };
+    const h = lesson(g.id, { ...day, chargedMonth: "2027-02" });
+    const withH = await save(token, {
+      ...phone,
+      items: { ...phone.items, lessons: [a, h] },
+    });
+    // The laptop moves A to that day, and she keeps her screen: A moves to H.
+    const m = lesson(g.id, { ...day, chargedMonth: "2027-01" });
+    const mine = {
+      ...laptop.items,
+      lessons: [{ ...a, status: "moved" as const, movedTo: m.id }, m],
+    };
+    const taken = await conflictsOf(token, mine, laptop.view);
+    const kept = resolve(mine, laptop.view, taken, "mine");
+    // Before her next save the phone changes H, and she takes the saved one.
+    const theirs = { ...h, startTime: "11:00" };
+    await save(token, {
+      ...withH,
+      items: { ...withH.items, lessons: [a, theirs] },
+    });
+    const newer = await conflictsOf(token, kept.items, kept.view);
+    const next = resolve(kept.items, kept.view, newer, "saved");
+    await save(token, { ...laptop, ...next });
+    // H is the phone's own lesson, so A must be charged in January again.
+    const stored = (await device(token)).items.lessons;
+    expect(stored.find(({ id }) => id === h.id)).toEqual(theirs);
+    expect(stored.find(({ id }) => id === a.id)).toEqual(a);
   });
 });

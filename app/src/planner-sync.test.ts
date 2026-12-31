@@ -653,11 +653,11 @@ describe("C5 the view takes each saved version — equivalence partitioning", ()
 });
 
 /**
- * A known defect of moves, pinned with the screen it should give
- * (testing.md: a known defect gets a DEF row and a pinned test). Vitest has no
- * `fixme`, so it is skipped. The app first writes moves in batch 8.8.
+ * A defect of moves, fixed in batch 8.8a: these two were pinned (skipped)
+ * until then, so running them is its confirmation testing. The other cases of
+ * a whole unit are in `use-saved.test.ts`.
  */
-describe("Known defect of moves, pinned — error guessing", () => {
+describe("Fixed defect of moves — error guessing", () => {
   const g = group();
   const l = lesson(g.id, { localDate: "2027-04-02" });
   const view = viewWith([g], [l]);
@@ -681,7 +681,7 @@ describe("Known defect of moves, pinned — error guessing", () => {
       "saved",
     );
 
-  it.skip("DEF-054: use the saved one keeps a new lesson's move to a lesson that stays", () => {
+  it("DEF-054: use the saved one keeps a new lesson's move to a lesson that stays", () => {
     const m = lesson(g.id, {
       localDate: "2027-04-05",
       status: "moved",
@@ -690,7 +690,7 @@ describe("Known defect of moves, pinned — error guessing", () => {
     expect(resolved(m, view).items.lessons).toContainEqual(m);
   });
 
-  it.skip("DEF-054: use the saved one keeps a saved lesson's new move to a lesson that stays", () => {
+  it("DEF-054: use the saved one keeps a saved lesson's new move to a lesson that stays", () => {
     const planned = lesson(g.id, { localDate: "2027-04-05" });
     const m = { ...planned, status: "moved" as const, movedTo: l.id };
     expect(
@@ -700,14 +700,15 @@ describe("Known defect of moves, pinned — error guessing", () => {
 });
 
 describe("8.7 a new usual time meets another device — error guessing", () => {
-  // DEF-071: the conflict names only the group. "Use the saved version" puts
-  // the group back, but the lessons that had followed its new usual time stay
-  // on the screen and are sent. The time zone has the same gap.
+  // DEF-071, fixed in batch 8.8a: the conflict names only the group. "Use the
+  // saved version" put the group back, but the lessons that had followed its
+  // new usual time stayed on the screen and were sent. The time zone had the
+  // same gap.
   const monday = "2027-01-04";
   const g = group({ usualTimes: { "1": "17:00" } });
   const l = lesson(g.id, { localDate: monday, startTime: "17:00" });
 
-  it.skip("DEF-071: use the saved one also takes back the lessons that followed the group", () => {
+  it("DEF-071: use the saved one also takes back the lessons that followed the group", () => {
     const view = viewWith([g], [l]);
     const mine = withGroupTimes(
       itemsOf(view),
@@ -734,7 +735,7 @@ describe("8.7 a new usual time meets another device — error guessing", () => {
     expect(changesOf(next.items, next.view)).toEqual([]);
   });
 
-  it.skip("DEF-071: use the saved one also takes back the lessons that followed the time zone", () => {
+  it("DEF-071: use the saved one also takes back the lessons that followed the time zone", () => {
     const view = viewWith([g], [l]);
     const mine = withTimeZone(
       itemsOf(view),
@@ -1076,6 +1077,15 @@ describe("C7 keep mine or use the saved one, for each reason — decision table 
         },
       ]);
     });
+
+    it.each(["mine", "saved"] as const)(
+      "%s, after I removed my lesson while the save was out: theirs is shown, and is not deleted",
+      (choice) => {
+        const next = resolve(itemsFrom(view), view, conflicts, choice);
+        expect(next.items.lessons).toEqual([l, theirs]);
+        expect(changesOf(next.items, next.view)).toEqual([]);
+      },
+    );
 
     it("use the saved one: my lesson goes, theirs is shown, and the move goes back", () => {
       const next = resolve(items, withMove, conflicts, "saved");

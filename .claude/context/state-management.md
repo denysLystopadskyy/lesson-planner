@@ -85,9 +85,25 @@ Batch [8.7](../../docs/plan/p8-07-lesson-times.md).
   three kinds of data in one Save, so they are two dialogs.
 - **Trigger 2 did not fire.** The lessons that follow a usual time are worked
   out before the dispatch (`withGroupTimes`), in the same edit.
-- **Known gap:** a conflict resolves one item at a time, so "Use the saved
-  version" can put a group back and leave the lessons that followed it
-  ([DEF-071](../../docs/plan/def-registry.md), open, for 8.8).
+- **Known gap, closed in batch 8.8a:** a conflict resolved one item at a time,
+  so "Use the saved version" could put a group back and leave the lessons that
+  followed it ([DEF-071](../../docs/plan/def-registry.md)).
+
+## Built in batch 8.8a (2026-12-31) — "Use the saved version" drops a whole edit
+
+Batch [8.8a](../../docs/plan/p8-08a-lesson-rules.md).
+
+- **A conflict names one item; the edit behind it can be larger.** A move or its
+  undo is two lessons. A new usual time or time zone is one item and the lessons
+  that follow it. "Use the saved version" drops the whole edit
+  (`app/src/use-saved.ts`), and keeps every unsaved change that is not part of it.
+  One small exception: a lesson that was never saved takes the usual time and
+  length of the saved group when it still has the old ones (DM-33), also when
+  she changed something else on the group.
+- **An edit that changes two items together needs a rule there.** Whoever adds
+  one says what else goes back, and tests it with two devices
+  (`api/planner-life.test.ts`).
+- **"Keep this screen" is not changed.** It still answers item by item.
 
 ## Built in batch 8.6b (2026-12-19) — the switch: the store holds the planner's items
 

@@ -18,6 +18,7 @@ import {
   type Settings,
   type Versioned,
 } from "../../shared/planner/types";
+import { withoutDropped, withoutFollowed, withoutZone } from "./use-saved";
 
 /**
  * The pure half of saving the planner (batch 8.5): what to send, how to split
@@ -460,7 +461,38 @@ const lessonsOfGroup = (view: SavedView, groupId: string): LessonItem[] =>
     .filter((lesson) => lesson.value.groupId === groupId)
     .map((lesson) => lesson.value);
 
-/** The screen without an item that the server no longer holds. */
+/** The saved value of each lesson, by its id. */
+const savedLessons = (view: SavedView): Map<string, LessonItem> =>
+  new Map(view.lessons.map((lesson) => [lesson.value.id, lesson.value]));
+
+/**
+ * The screen with the saved version of a group. Her dropped change of a usual
+ * time or length goes from the lessons too (DEF-071). A group she deleted
+ * comes back with the lessons the view holds.
+ */
+const withSavedGroup = (
+  items: PlannerItems,
+  view: SavedView,
+  group: GroupItem,
+): PlannerItems => {
+  const mine = items.groups.find((item) => item.id === group.id);
+  if (mine === undefined) {
+    return shown(items, [group], lessonsOfGroup(view, group.id));
+  }
+  const was = byId(view.groups).get(group.id)?.value;
+  return {
+    ...shown(items, [group], []),
+    lessons:
+      was === undefined
+        ? items.lessons
+        : withoutFollowed(items.lessons, savedLessons(view), was, mine, group),
+  };
+};
+
+/**
+ * The screen without an item that the server no longer holds. A lesson is
+ * taken off by `resolve`, with what hangs on it.
+ */
 const withoutOnScreen = (
   items: PlannerItems,
   conflict: Conflict,
@@ -468,22 +500,22 @@ const withoutOnScreen = (
   switch (conflict.kind) {
     case "group":
       return hidden(items, conflict.id);
-    case "lesson":
-      return {
-        ...items,
-        lessons: items.lessons.filter((l) => l.id !== conflict.id),
-      };
     // No row means the default, as `itemsOf` reads it.
     case "settings":
       return { ...items, settings: DEFAULT_SETTINGS };
     case "template":
       return { ...items, template: null };
+    case "lesson":
     case "timeZone":
       return items;
   }
 };
 
-/** One conflict answered; the decision table on the batch page. */
+/**
+ * One conflict answered; the decision table on the batch page. For "use the
+ * saved one" on a lesson only the view changes here: `resolve` puts back the
+ * lessons of the whole answer at once.
+ */
 const resolveOne = (
   { items, view }: Pictures,
   conflict: Conflict,
@@ -496,19 +528,19 @@ const resolveOne = (
       if (current === null) return { items, view };
       const nextView = withItem(view, conflict.kind, current);
       if (mine) return { items, view: nextView };
+      if (conflict.kind === "lesson") return { items, view: nextView };
       if (conflict.kind === "group") {
-        // A group deleted here comes back with the lessons the view holds.
         const group = current.value as GroupItem;
-        const lessons = items.groups.some((item) => item.id === group.id)
-          ? []
-          : lessonsOfGroup(view, group.id);
-        return { items: shown(items, [group], lessons), view: nextView };
+        return { items: withSavedGroup(items, view, group), view: nextView };
       }
-      if (conflict.kind === "lesson") {
-        return {
-          items: shown(items, [], [current.value as LessonItem]),
-          view: nextView,
-        };
+      if (conflict.kind === "timeZone") {
+        const timeZone = current.value as string;
+        const lessons = withoutZone(
+          items.lessons,
+          savedLessons(view),
+          timeZone,
+        );
+        return { items: { ...items, timeZone, lessons }, view: nextView };
       }
       return {
         items: { ...items, [conflict.kind]: current.value },
@@ -524,9 +556,10 @@ const resolveOne = (
       const holder = conflict.current as Versioned<LessonItem> | null;
       if (holder === null) return { items, view };
       const nextView = withItem(view, "lesson", holder);
+      if (!mine) return { items, view: nextView };
       const myLesson = items.lessons.find((l) => l.id === conflict.id);
       const others = items.lessons.filter((l) => l.id !== conflict.id);
-      if (mine && myLesson) {
+      if (myLesson) {
         // The saved lesson takes my values and keeps its id; a move to
         // my lesson now points to it.
         const taken = { ...myLesson, id: holder.value.id };
@@ -543,29 +576,11 @@ const resolveOne = (
           view: nextView,
         };
       }
-      // My lesson goes back to what the view holds (a saved lesson I moved
-      // to the taken day returns to its day), or goes when it was never
-      // saved. A move to it goes back to what the view holds, or, when it
-      // was never saved, becomes planned again.
-      const saved = byId(view.lessons);
-      const back = others.map((l) =>
-        l.movedTo === conflict.id
-          ? (saved.get(l.id)?.value ?? {
-              ...l,
-              status: "planned" as const,
-              movedTo: null,
-            })
-          : l,
-      );
-      const mineSaved = saved.get(conflict.id)?.value;
-      return {
-        items: shown(
-          { ...items, lessons: back },
-          [],
-          mineSaved ? [mineSaved, holder.value] : [holder.value],
-        ),
-        view: nextView,
-      };
+      // She took her lesson off while the save was out, so there is nothing of
+      // hers to keep: theirs is shown, or the next save would delete it.
+      const stored = savedLessons(view).get(conflict.id);
+      const back = stored ? [stored, holder.value] : [holder.value];
+      return { items: shown(items, [], back), view: nextView };
     }
     case "group-deleted": {
       const groupId = items.lessons.find((l) => l.id === conflict.id)?.groupId;
@@ -600,22 +615,51 @@ const resolveOne = (
   }
 };
 
+/** The lessons whose unsaved change "use the saved one" drops. */
+const droppedBy = (conflict: Conflict): string[] => {
+  if (conflict.kind !== "lesson") return [];
+  switch (conflict.reason) {
+    case "newer":
+    case "deleted":
+      return [conflict.id];
+    case "day-taken": {
+      const holder = conflict.current?.value as LessonItem | undefined;
+      return holder === undefined ? [] : [conflict.id, holder.id];
+    }
+    case "group-deleted":
+      return [];
+  }
+};
+
 /**
  * Her answer to a `409`, the same choice for every conflict of the answer
  * (the design). The result is what to show and what the server holds; the
  * next `changesOf` is what to send: for "keep mine" her version on the
  * stored one, for "use the saved one" nothing of those items.
+ *
+ * "Use the saved one" drops the whole edit that a lesson in conflict was part
+ * of, not only that lesson (batch 8.8a, `use-saved.ts`). That is done after
+ * every conflict of the answer, when the view holds all that the server said.
  */
 export const resolve = (
   items: PlannerItems,
   view: SavedView,
   conflicts: Conflict[],
   choice: Choice,
-): Pictures =>
-  conflicts.reduce<Pictures>(
+): Pictures => {
+  const answered = conflicts.reduce<Pictures>(
     (pictures, conflict) => resolveOne(pictures, conflict, choice),
     { items, view },
   );
+  const dropped = choice === "saved" ? conflicts.flatMap(droppedBy) : [];
+  if (dropped.length === 0) return answered;
+  const lessons = withoutDropped(
+    answered.items.lessons,
+    savedLessons(answered.view),
+    dropped,
+  );
+  return { ...answered, items: { ...answered.items, lessons } };
+};
 
 // --- The revision rule ------------------------------------------------------
 

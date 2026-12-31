@@ -1,4 +1,5 @@
 import { isTimeZone } from "../../shared/planner/changes.ts";
+import { todayIn } from "../../shared/planner/clock.ts";
 import type {
   DateKey,
   GroupItem,
@@ -21,6 +22,9 @@ import type { PlannerItems } from "./planner-sync";
  * of batch 8.9.
  */
 
+/** "Today" for the screens: the rules of a lesson's life use it too. */
+export { todayIn };
+
 /** "1" is Monday, as in `GroupItem.usualTimes`. */
 export type Weekday = keyof GroupItem["usualTimes"];
 
@@ -31,25 +35,6 @@ export type GroupTimes = Pick<
   GroupItem,
   "id" | "participants" | "usualTimes" | "usualMinutes"
 >;
-
-/**
- * The date in a time zone at a moment: "today" when the moment is now.
- *
- * The server's list of zones and this browser's can differ, and `Intl` throws
- * for a name it does not have. The date is then the one on the device, which
- * is what the planner showed before batch 8.7 (`unknownZoneNote`).
- */
-export const todayIn = (now: Date, timeZone: string): DateKey => {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    ...(isTimeZone(timeZone) && { timeZone }),
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(now);
-  const part = (type: Intl.DateTimeFormatPartTypes): string =>
-    parts.find((entry) => entry.type === type)?.value ?? "";
-  return `${part("year")}-${part("month")}-${part("day")}`;
-};
 
 /** What a screen that shows the zone must add when `todayIn` cannot use it. */
 export const unknownZoneNote = (timeZone: string): string | null =>

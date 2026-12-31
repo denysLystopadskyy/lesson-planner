@@ -1,3 +1,5 @@
+import { monthPriceMinor } from "../../shared/planner/lesson-life.ts";
+import type { GroupItem, LessonItem } from "../../shared/planner/types";
 import { formatCurrency } from "./format";
 import type { MonthKey, MonthOverride } from "./types";
 
@@ -39,6 +41,23 @@ Payment details:
 Thank you!
 `;
 
+/** The template with the month, the number of lessons and the total filled in. */
+const filled = (
+  template: string,
+  monthKey: MonthKey,
+  lessons: number,
+  price: number,
+  currency: string,
+): string => {
+  const monthName = new Date(`${monthKey}-02`).toLocaleString("en-US", {
+    month: "long",
+  });
+  return template
+    .replace(/{{month}}/g, monthName)
+    .replace(/{{lessons}}/g, String(lessons))
+    .replace(/{{total}}/g, formatCurrency(price * lessons, currency));
+};
+
 /**
  * Builds the message for one group-month pair.
  *
@@ -54,16 +73,70 @@ export const generateMonthlyPaymentMessage = (
   const monthData = overrides[monthKey];
   if (monthData === undefined || monthData.dates.length === 0) return "";
 
-  const lessons = monthData.dates.length;
-  const total = monthData.price * lessons;
-  const monthName = new Date(`${monthKey}-02`).toLocaleString("en-US", {
-    month: "long",
-  });
+  return filled(
+    template,
+    monthKey,
+    monthData.dates.length,
+    monthData.price,
+    currency,
+  );
+};
 
-  return template
-    .replace(/{{month}}/g, monthName)
-    .replace(/{{lessons}}/g, String(lessons))
-    .replace(/{{total}}/g, formatCurrency(total, currency));
+/**
+ * Does this lesson count in the payment message of its charged month? Planned,
+ * completed and postponed lessons do, and one that the participants cancelled
+ * late. A moved lesson does not: its new lesson has the same charged month and
+ * counts for it, so a move never changes what a month costs (the design of
+ * 2026-12-17, "The payment message").
+ */
+export const isCharged = (
+  lesson: Pick<LessonItem, "status" | "stillPaid">,
+): boolean => {
+  switch (lesson.status) {
+    case "planned":
+    case "completed":
+    case "postponed":
+      return true;
+    case "cancelled":
+      return lesson.stillPaid;
+    case "moved":
+      return false;
+  }
+};
+
+/** The lessons of a group that are charged in a month, on any day. */
+export const chargedLessons = (
+  lessons: readonly LessonItem[],
+  groupId: string,
+  monthKey: MonthKey,
+): LessonItem[] =>
+  lessons.filter(
+    (lesson) =>
+      lesson.groupId === groupId &&
+      lesson.chargedMonth === monthKey &&
+      isCharged(lesson),
+  );
+
+/**
+ * The payment message of a group and month from the planner's own lessons
+ * (batch 8.8a). Empty when nothing is charged in the month.
+ *
+ * **Not on a screen yet.** `App.tsx` still calls
+ * `generateMonthlyPaymentMessage`, which counts the days of the month and so
+ * knows no postponed, moved or late cancelled lesson. Batch 8.8b must call
+ * this one before its first button writes such a state. For a planner with
+ * only planned lessons both give the same text (`api/planner-message.test.ts`).
+ */
+export const paymentMessageOf = (
+  template: string,
+  group: GroupItem,
+  lessons: readonly LessonItem[],
+  monthKey: MonthKey,
+): string => {
+  const count = chargedLessons(lessons, group.id, monthKey).length;
+  if (count === 0) return "";
+  const price = monthPriceMinor(group, monthKey) / 100;
+  return filled(template, monthKey, count, price, group.currency);
 };
 
 /**
