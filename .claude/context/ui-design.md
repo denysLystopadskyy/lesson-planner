@@ -6,7 +6,7 @@ experience.
 
 ## Research and a demo before code (decided 2026-12-31)
 
-The owner's words, in chat, word for word:
+The owner's words, word for word:
 
 > "Do update of rules, that UI elements upgrade or adding should start from
 > reseraching best practices of UI/UX in general and in similar projects and demo

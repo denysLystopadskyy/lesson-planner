@@ -97,6 +97,8 @@ since the deployment.
   "skip", and the step was not done. The teacher's first sign-in and first save
   with this version are not verified. The teacher's planner was last read at 17:04,
   before the merge.
+- That the planner's `revision` rose by one (part of release step 4): the read of
+  17:21 does not say it.
 - Release steps 5 and 6 of the full text (a date added in the calendar, another
   time zone on the device): no result is recorded.
 - Safari, Firefox, a real phone, a screen reader, a real double click or held key,
@@ -107,8 +109,9 @@ since the deployment.
 
 `db/runbooks/return-to-documents.sql` refuses a lesson with a time, and a group
 with participants, usual times or a length other than 60 or 90 minutes. So an
-account that has saved such a value **has no way back to the old document**. The
-owner's account has. A group whose only change is a length set to 60 or 90 goes
+account that has saved such a value **has no way back to the old document**. The owner's account saved such values (last change
+17:13:19 UTC), so it has no way back. The teacher's account held none at the 17:04
+read and was not read since. A group whose only change is a length set to 60 or 90 goes
 back without a refusal, and a later move gives it 90.
 
 | What went wrong              | What to do                                                                                                                           |
