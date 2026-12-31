@@ -46,13 +46,14 @@ again.
 **What the batch needs:** the calendar date of an instant in a named time zone.
 Nothing in it turns a local time into an instant.
 
-| Looked at                                                                                                                                                                 | Result                                                                                                                                                                                                                                                                                                            |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`Intl.DateTimeFormat`](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/formatToParts) with `timeZone` and `formatToParts` | **Chosen.** In every browser since 2018, and the app uses `Intl` already. Tried on Node 24 on 2026-12-31 for both clock changes of 2026 in Warsaw: the date changes at the right minute each time                                                                                                                 |
-| `Temporal` ([MDN compatibility data](https://github.com/mdn/browser-compat-data/blob/main/javascript/builtins/Temporal.json), read 2026-12-31)                            | Not yet. Chrome 144, Firefox 139, Safari only from 27.3, Node from 26. The project runs Node 24, and an iPhone that is not up to date would fail                                                                                                                                                                  |
-| `temporal-polyfill` 1.0.9, `@js-temporal/polyfill` 0.5.1, `@date-fns/tz` 1.5.0                                                                                            | Not needed for one conversion that the platform does. Look again in batch 8.9                                                                                                                                                                                                                                     |
-| [`Intl.supportedValuesOf("timeZone")`](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl/supportedValuesOf) for the list of zones           | **Chosen**, with one rule. Browsers give different lists ([ECMA-402 #778](https://github.com/tc39/ecma402/issues/778)): Node 24 has no `UTC` and says `Europe/Kiev`, Firefox says `Europe/Kyiv`. So the list always also holds the stored name and `UTC`, and no code compares two zone names to decide something |
-| [`<input type="time">`](https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/time)                                                                        | **Chosen.** Its value is always `HH:MM` in 24 hours, which is the stored form, and phones show their own picker. A time that is typed only in part gives an empty value with `validity.badInput`; the form must refuse it, or a half-typed time would be saved as "no time" (the same trap as DEF-044)            |
+| Looked at                                                                                                                                                                                                | Result                                                                                                                                                                                                                                                                                                            |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`Intl.DateTimeFormat`](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/formatToParts) with `timeZone` and `formatToParts`                                | **Chosen.** In every browser since 2018, and the app uses `Intl` already. Tried on Node 24 on 2026-12-31 for both clock changes of 2026 in Warsaw: the date changes at the right minute each time                                                                                                                 |
+| `Temporal` ([MDN compatibility data](https://github.com/mdn/browser-compat-data/blob/main/javascript/builtins/Temporal.json), read 2026-12-31)                                                           | Not yet. Chrome 144, Firefox 139, Safari only from 27.3, Node from 26. The project runs Node 24, and an iPhone that is not up to date would fail                                                                                                                                                                  |
+| `temporal-polyfill` 1.0.9, `@js-temporal/polyfill` 0.5.1, `@date-fns/tz` 1.5.0                                                                                                                           | Not needed for one conversion that the platform does. Look again in batch 8.9                                                                                                                                                                                                                                     |
+| [`Intl.supportedValuesOf("timeZone")`](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl/supportedValuesOf) for the list of zones                                          | **Chosen**, with one rule. Browsers give different lists ([ECMA-402 #778](https://github.com/tc39/ecma402/issues/778)): Node 24 has no `UTC` and says `Europe/Kiev`, Firefox says `Europe/Kyiv`. So the list always also holds the stored name and `UTC`, and no code compares two zone names to decide something |
+| [`<input type="time">`](https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/time)                                                                                                       | **Chosen.** Its value is always `HH:MM` in 24 hours, which is the stored form, and phones show their own picker. A time that is typed only in part gives an empty value with `validity.badInput`; the form must refuse it, or a half-typed time would be saved as "no time" (the same trap as DEF-044)            |
+| For "one press saves one group": Chromium's [`input_event_activation_protector.cc`](https://chromium.googlesource.com/chromium/src/+/lkgr/ui/views/input_event_activation_protector.cc), read 2026-12-31 | **Chosen, the same idea:** a new prompt ignores a press that comes within the time of a double click. Two other ways do not work here: a guard while the save runs, and a button that is off until the next group is drawn (decision 5)                                                                           |
 
 **Not solved here, on purpose.** A start time is stored as she typed it (DM-15). On
 29 March 2026 the time 02:30 does not exist in Warsaw, and on 25 October it exists
@@ -70,7 +71,7 @@ twice. That matters only when the app asks "has this lesson ended?", which is ba
 - **The setup ignores old groups:** "Ignore old groups". The start card and the round of the setup leave out a group
   whose lessons are all older than eight weeks (decision 5, C30).
 - **The new screens are approved:** "Looks right", at 14:48 UTC, to "Do the new screens look right to you?" (also on
-  #125), and "Yes, they're right" to the same question in the session that built them.
+  #125), and "Yes, they're right" to "Are the new screens right?" in the session that built them.
 
 The design said "60 at first" for the length and "change the time or the length" for one
 lesson. Both have a dated note there.
@@ -172,11 +173,11 @@ zone of the account once it is saved.
 
 **A stored zone that this browser does not know.** The server's list and the browser's can differ, and `Intl` throws a
 `RangeError` for a name it does not have: the page was empty. Now "today" is then the date on the device, as before
-this batch, the account page says so, and the dialog opens with the stored name (C32). The question "does this browser
+this batch, the account page and the group editor say so, and the dialog opens with the stored name (C32). The question "does this browser
 know it?" is the server's own rule, `isTimeZone` in `shared/planner/changes.ts`.
 
 **Why the dialog does not use `canonicalTimeZone`:** in Chromium 153 and Node 24 every name in the list of the browser
-is its canonical name already, so the call would change nothing.
+is its canonical name already, so the call would change nothing. Other browsers were not looked at.
 
 ### 5. Where she enters these values
 
@@ -471,9 +472,9 @@ black-box unless the row says something else.
 | C29 | The way to **Copy Payment Message**                           | ST                                | Scenario-based testing (characterization)                 | 2: a group that needs details, and one that does not: the card, then the button                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `e2e/features/group-setup.spec.ts`                                                                                       |
 | C30 | Old groups are not in the setup                               | CT, ST                            | Decision table testing, 3-value boundary value analysis   | 12: the newest lesson 57, 56 and 55 days ago; only later than today; long ago and lately; none at all; a complete group with each of them; the last recent date goes; the round passes an old group; the card and the round in the browser, and the old group keeps its editor; only an old group: no card, and `#/setup` is the main page; a group that gets old while its editor is open                                                                                                                                                                              | `app/src/times-draft.test.ts`, `e2e/features/group-setup.spec.ts`                                                        |
 | C31 | One press saves one group                                     | ST                                | Boundary value analysis, error guessing                   | 8: two clicks 0, 80 and 200 ms apart on **Save and next** and on **Skip**; two clicks 700 ms apart are two presses; a held Enter                                                                                                                                                                                                                                                                                                                                                                                                                                        | `e2e/features/group-setup.spec.ts`                                                                                       |
-| C32 | A stored zone that this browser does not know                 | CT, ST                            | Equivalence partitioning                                  | 5: the date on the device, in two zones; the planner opens and the account page says so; another zone can be chosen; with a zone that it knows nothing is said                                                                                                                                                                                                                                                                                                                                                                                                          | `app/src/lesson-times.test.ts`, `e2e/features/account-time-zone.spec.ts`                                                 |
+| C32 | A stored zone that this browser does not know                 | CT, ST                            | Equivalence partitioning                                  | 7: the date on the device, in two zones; the planner opens and the account page says so; another zone can be chosen; the group editor says it beside "from today on"; with a zone that the browser knows, neither screen says anything                                                                                                                                                                                                                                                                                                                                  | `app/src/lesson-times.test.ts`, `e2e/features/account-time-zone.spec.ts`                                                 |
 
-225 coverage items, all covered.
+227 coverage items, all covered.
 
 **The three "Done when" points of #125:** "one form sets all groups" was replaced by the owner on 2026-12-31: one
 editor sets a group, and **Start** leads through all of them — C12; a new usual time changes only
@@ -569,6 +570,8 @@ These describe today's behaviour, and the Red commits change them:
 | Green    | `e66980e` | the same, and `npx playwright test e2e/features/account-time-zone.spec.ts`                                                | pass                                                                                                                                                                                                                                          |
 | Test     | `f8ed5a4` | `npx playwright test e2e/features/group-setup.spec.ts`                                                                    | both questions of each way out are now checked (C13); a past day of a new group (C24)                                                                                                                                                         |
 | Test     | `c1eaf80` | the specs of the rows DEF-072 to DEF-076                                                                                  | skipped. Each was run once without the skip and failed for the reason in its row                                                                                                                                                              |
+| Red      | `a765bd4` | `npx playwright test e2e/features/account-time-zone.spec.ts --grep C32`                                                   | fails with: `Expected substring: "This browser does not know this time zone` (1 failed). The group editor names the zone too, and only the account page had the sentence                                                                      |
+| Green    | `bda547b` | the same                                                                                                                  | passes                                                                                                                                                                                                                                        |
 
 ## Acceptance criteria
 
@@ -598,11 +601,11 @@ These describe today's behaviour, and the Red commits change them:
 
 - [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 in CI.
-- [x] Coverage: 225 / 225.
+- [x] Coverage: 227 / 227.
 - [x] The TDD log is complete for what is built.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
 - [x] The owner has seen the pictures and approved the screens (2026-12-31).
-- [ ] Counts, on this machine: `test:unit` 2168 passed, 16 skipped, `test:e2e` 392 passed, 12 skipped.
+- [ ] Counts, on this machine: `test:unit` 2168 passed, 16 skipped, `test:e2e` 393 passed, 12 skipped.
 
 The batch closes only after a check on production. The pull request says "Part of #125".
 
@@ -615,9 +618,10 @@ No defect of `main` is fixed here. The confirmation tests of decision 9 are the 
   the older dialogs are unedited and pass;
 - saving: a new usual time can change many lessons in one save. `requestsOf` splits them, and the specs of batch
   8.5 cover the split. The groups go first;
-- the calendar editor, the CSV file and the backup: their specs, unedited. A version 2 backup already holds every
-  new field;
-- the conflict dialogs: `two-tabs.spec.ts`, unedited, and C19.
+- the calendar editor, the CSV file and the backup: the tests they had are unedited. The CSV and the backup spec each got
+  one new pinned test (DEF-075). A version 2 backup already holds every new field;
+- the conflict dialogs: the older tests of `two-tabs.spec.ts`, unedited, and C19 in the same file. One helper there got a
+  parameter.
 
 ## Fault seeding
 
@@ -689,7 +693,7 @@ the lesson dialog as an editor and its half-typed time, were put in again, becau
 | A new group forgets that it is new (browser)                             | 3 fail  |
 | The address of a lesson opens it in a group with no usual time (browser) | 1 fails |
 
-Fourth round, the fixes after the review (C13, C30 to C32). All twelve were caught:
+Fourth round, the fixes after the review (C13, C30 to C32). All thirteen were caught:
 
 | Defect put in on purpose                                   | Result  |
 | ---------------------------------------------------------- | ------- |
@@ -702,14 +706,15 @@ Fourth round, the fixes after the review (C13, C30 to C32). All twelve were caug
 | A repeat of Enter submits (browser)                        | 1 fails |
 | The pause also ignores values that she typed (browser)     | 6 fail  |
 | An unknown zone throws                                     | 2 fail  |
-| The account page is silent about an unknown zone (browser) | 1 fails |
+| Nothing is said about an unknown zone (browser)            | 2 fail  |
+| The group editor is silent about an unknown zone (browser) | 1 fails |
 | The account page always says it (browser)                  | 2 fail  |
 | The second question of a way out does not come (browser)   | 3 fail  |
 
 ## Results
 
-- **All checks on this machine, 2026-12-31, on the code of `c1eaf80`:** `format:check`, `lint`, the three typechecks
-  and `check:pii` exit 0. `test:unit`: 2168 passed, 16 skipped, in 66 files. `test:e2e`: 392 passed, 12 skipped. The
+- **All checks on this machine, 2026-12-31, on the code of `bda547b`:** `format:check`, `lint`, the three typechecks
+  and `check:pii` exit 0. `test:unit`: 2168 passed, 16 skipped, in 66 files. `test:e2e`: 393 passed, 12 skipped. The
   skipped tests are pinned defects. The first fix round changed no picture: the picture tests pass with the pictures of
   `dba11a4`.
 - **CI on `dba11a4`** (run 52988021112), the last head before the fix round: `checks` and `tdd-evidence` pass.
@@ -738,6 +743,8 @@ Fourth round, the fixes after the review (C13, C30 to C32). All twelve were caug
   English, as on the Linux pictures. The stored time and the week always say 17:00.
 - **Not changed, seen on the phone pictures:** the row of buttons above the calendar is wider than a phone of 375 pixels
   (DEF-076).
+- **Not verified, first fix round:** a real double click with a mouse, and the key repeat of a real keyboard. C31 uses clicks
+  made by a script and the key repeat of Playwright. The unknown time zone is a stub of `Intl`, in Chromium only.
 - **Not verified:** nothing was tried with the teacher. The counts of RP-14 (49 steps for 12 groups) are on paper.
 - **Not verified:** Escape in a time field in Safari, Firefox and a real Chrome, and Android's back gesture. The fix
   was seen in the Chromium of the suite only.
