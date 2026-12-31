@@ -47,7 +47,7 @@ const openEntry = (page: Page) =>
   page.getByRole("button", { name: "Delete my account and data" });
 
 const isDeleteRows = (url: string, method: string) =>
-  method === "DELETE" && new URL(url).pathname === "/api/documents";
+  method === "DELETE" && new URL(url).pathname === "/api/planner";
 
 /** Answers the auth client's `delete-user` call, and records that it came. */
 const stubDeleteUser = async (
@@ -270,7 +270,7 @@ signedIn.describe("C3 Delete my account and data — scenario-based", () => {
       page.on("request", (r) => {
         if (/\/sign-out/.test(r.url())) signOutCalls.push(r.url());
       });
-      await page.route("**/api/documents", async (route) => {
+      await page.route("**/api/planner", async (route) => {
         if (route.request().method() === "DELETE") {
           await route.fulfill({
             status: 500,
@@ -317,7 +317,7 @@ signedIn.describe("C3 Delete my account and data — scenario-based", () => {
         status: 200,
         body: { success: true, message: "User deleted" },
       });
-      await page.route("**/api/documents", async (route) => {
+      await page.route("**/api/planner", async (route) => {
         if (route.request().method() === "DELETE") await gate;
         await route.continue();
       });

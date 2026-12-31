@@ -295,6 +295,12 @@ conflict with what the server holds:
 | It added a lesson for the same group and day          | The saved lesson takes my values and keeps its id                       | My lesson is dropped                                             |
 | It deleted the group, and I have a lesson in it       | The group is created again as it is on my screen                        | The group and its lessons disappear                              |
 | It added or changed a lesson of a group that I delete | The group is deleted with all its lessons, also the ones I had not seen | My delete is dropped: the group stays, with its lessons as saved |
+| It replaced the whole planner (an import or an undo)  | **TBD, the owner's decision**                                           | **TBD, the owner's decision**                                    |
+
+The sixth row is open (batch 8.6b, 2026-12-19). A replacement gives every item
+a new id, so rows 2 and 4 apply to every item the other device still holds, and
+"Keep mine" saves the old group again beside its new copy (DEF-059). Which answer
+she gets here is the owner's decision; until then this design states none.
 
 The fifth row was decided by the owner on 2026-12-19 ("Make it a conflict"). The
 words in its two columns are the builder's (batch 8.5). A group deletion names every

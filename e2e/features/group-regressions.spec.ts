@@ -13,6 +13,7 @@ import { groupCardLessonCount } from "../ui/screenplay/questions/group-questions
 import { groupInfoUpdated } from "../ui/screenplay/assertions/group-assertions";
 import { emptyStateVisible } from "../ui/screenplay/assertions/planner-assertions";
 import {
+  readServer,
   serverGroupNames,
   serverGroups,
   serverPriceOf,
@@ -213,6 +214,44 @@ hookSubset.describe("Ported groups", () => {
       await expect(card.getByTestId("group-card-lesson-count")).toHaveText(
         "0 planned lessons",
       );
+    },
+  );
+});
+
+/**
+ * DEF-026 (batch 8.6b keeps it): a group edit changes the default currency
+ * only when the currency select changed. Until 8.6b the store's own test
+ * pinned the reducer's half of the rule; the rebuilt store has no such
+ * action, so the rule lives at App's call site alone, and this case pins it
+ * there.
+ */
+const otherCurrency = configureTest({
+  serverState: plannerState({
+    groups: [buildGroup({ name: "In Zloty", price: 100, currency: "PLN" })],
+    defaultCurrency: "UAH",
+  }),
+});
+
+otherCurrency.describe("Ported groups — DEF-026", () => {
+  otherCurrency(
+    "Renaming a group in another currency keeps the default currency",
+    async ({ actor, page, request, sessionToken }) => {
+      const token = tokenOf(sessionToken);
+      await actor.attemptsTo(
+        openGroupCard("In Zloty"),
+        editGroupInfo({ name: "Still Zloty", price: 100, currency: "PLN" }),
+        closeModalWithEscape(),
+      );
+      await expect
+        .poll(() => serverGroupNames(request, token))
+        .toEqual(["Still Zloty"]);
+      await expect(page.locator("#syncIndicator")).toHaveText(
+        /^Saved \d\d:\d\d$/,
+      );
+
+      expect((await readServer(request, token)).settings?.body).toEqual({
+        defaultCurrency: "UAH",
+      });
     },
   );
 });

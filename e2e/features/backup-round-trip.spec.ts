@@ -94,25 +94,32 @@ const contents = configureTest({ serverState: planner() });
 
 contents.describe("Backup file — content contract", () => {
   contents(
-    "Carries all three stored keys",
+    "Carries the whole planner: groups, lessons, settings, template and time zone",
     async ({ actor, page }, testInfo) => {
       // DEF-005 in one assertion, and the one the CSV could never satisfy.
+      // Version 2 since batch 8.6b (`planner-backup.ts`): the planner's items,
+      // ids and statuses included, in the envelope of version 1.
       const text = await exportedText(
         actor,
         page,
         testInfo.outputPath("backup.json"),
       );
-      const backup: unknown = JSON.parse(text);
+      const backup = JSON.parse(text) as {
+        data: { groups: unknown[]; lessons: unknown[] };
+      };
 
       expect(text).toContain(TEMPLATE);
       expect(backup).toMatchObject({
         format: "group-lesson-planner-backup",
-        schemaVersion: 1,
+        schemaVersion: 2,
         data: {
-          groupLessonPlannerSettings: { defaultCurrency: "UAH" },
-          paymentTemplate: TEMPLATE,
+          timeZone: expect.any(String) as unknown,
+          settings: { defaultCurrency: "UAH" },
+          template: TEMPLATE,
         },
       });
+      expect(backup.data.groups.length).toBeGreaterThan(0);
+      expect(backup.data.lessons.length).toBeGreaterThan(0);
     },
   );
 

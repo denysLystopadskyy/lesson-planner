@@ -24,8 +24,8 @@ import {
  * it, what an answer means, and when to load again. The design and the
  * decision tables are on docs/plan/p8-05-browser-side-of-saving.md.
  *
- * **Not switched on.** Only tests import this module until batch 8.6
- * (`planner-switched-off.test.ts`).
+ * **Switched on in batch 8.6b**: the store (`store.ts`) and the save loop
+ * (`planner-save-loop.ts`) use it (`planner-switched-off.test.ts`, C13).
  *
  * Every function is a plain function of its arguments: no `fetch`, no clock,
  * no `document`. The caller passes the time a tab was hidden and whether it

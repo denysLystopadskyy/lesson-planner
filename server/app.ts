@@ -28,15 +28,16 @@ export const createApp = ({ planner }: { planner: boolean }) => {
   const built = new Hono().basePath("/api");
   built.route("/", webhookRoutes);
   built.route("/", documentRoutes);
-  // The planner routes (batch 8.3) stay off in production until batch 8.6
-  // moves her data: see server/planner/routes.ts.
+  // The planner routes (batch 8.3). Tests of the old documents routes can
+  // still build the app without them; production mounts them since 8.6b.
   if (planner) built.route("/", plannerRoutes);
   built.route("/", healthRoutes);
   return built;
 };
 
 /**
- * The deployed application. `planner: false` until batch 8.6, which changes
- * this line and `api/deployed-entry.test.ts` together.
+ * The deployed application. `planner: true` since batch 8.6b, the switch: the
+ * first signed-in `open` moves her old document into the tables. This line
+ * and test condition C16 of `api/deployed-entry.test.ts` change together.
  */
-export const app = createApp({ planner: false });
+export const app = createApp({ planner: true });

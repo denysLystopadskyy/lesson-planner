@@ -1,85 +1,54 @@
+import { useState } from "react";
+import { conflictLine, reloadProblemText } from "./conflict-lines";
 import { Dialog } from "./Dialog";
-import { countsLine, type BackupData } from "./backup";
-import type { DocumentKey, RemoteDocument } from "./documents-api";
-import { loadedFromServer } from "./remote-sync";
-import { pad } from "./schedule";
+import type { PlannerItems } from "./planner-sync";
+import type { SyncConflict, SyncProblem } from "./store";
 
 /**
- * The planner changed on another device — plan batch 6.2, review focus 2.
+ * The planner changed on another device — plan batch 6.2, and since batch
+ * 8.6b item by item (the design, "Two devices").
  *
- * A save named a version the server no longer holds, so the server answered
- * 409 with its copy. Nothing is merged automatically (storage-data-contract.md,
- * "Conflicts"): she sees both sides and chooses.
+ * A save met a newer version on the server, so the server answered `409`
+ * with every item in conflict. Nothing is merged automatically: she sees
+ * what happened and chooses **once for all of them**.
  *
- * - **Keep this screen** sends what is on screen over the newer version,
- *   knowingly.
+ * - **Keep this screen** sends what is on screen again, knowingly.
  * - **Use the saved version** puts the account's version on screen.
+ *
+ * The five reasons each have their sentence (`conflict-lines.ts`); the fifth,
+ * `lessons-changed`, was made a conflict by the owner on 2026-12-19.
+ *
+ * A replacement (a restore, an import, an undo, Clear All) that met a newer
+ * revision replaced nothing: she can only **Reload** and see the saved
+ * planner, then do it again. A Reload whose load fails keeps the dialog and
+ * says so, so she knows to try again.
  *
  * Escape and the backdrop do nothing: closing without a choice would leave
  * the save stopped with nothing on screen saying why.
  */
 
 type Props = {
-  conflict: { key: DocumentKey; document: RemoteDocument | null };
-  /** What is on screen now. */
-  screen: BackupData;
+  conflict: SyncConflict;
+  /** What is on screen now, to name the groups. */
+  items: PlannerItems;
   onKeep: () => void;
   onUseSaved: () => void;
-};
-
-const WHAT: Record<DocumentKey, string> = {
-  data: "the groups and their lessons",
-  settings: "the default currency",
-  template: "the payment template",
-};
-
-const timeOf = (at: string): string => {
-  const date = new Date(at);
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
-};
-
-/** The screen, with the conflicting document replaced by the server's copy. */
-const accountSide = (
-  screen: BackupData,
-  key: DocumentKey,
-  document: RemoteDocument | null,
-): BackupData => {
-  const loaded = loadedFromServer({
-    data: null,
-    settings: null,
-    template: null,
-    [key]: document,
-  });
-  return {
-    groupLessonPlannerData:
-      key === "data"
-        ? loaded.groups.ok
-          ? loaded.groups.value
-          : []
-        : screen.groupLessonPlannerData,
-    groupLessonPlannerSettings:
-      key === "settings" && loaded.settings.ok
-        ? loaded.settings.value
-        : screen.groupLessonPlannerSettings,
-    paymentTemplate:
-      key === "template" ? loaded.template : screen.paymentTemplate,
-  };
+  /** `null` when the saved planner was loaded; else why the load failed. */
+  onReload: () => Promise<SyncProblem | null>;
 };
 
 export const ConflictDialog = ({
   conflict,
-  screen,
+  items,
   onKeep,
   onUseSaved,
+  onReload,
 }: Props) => {
-  const { key, document } = conflict;
-  const account =
-    document === null
-      ? "Saved in your account: nothing — it was removed there."
-      : `Saved in your account at ${timeOf(document.updatedAt)}: ${countsLine(
-          accountSide(screen, key, document),
-        )}`;
-
+  const [reloadProblem, setReloadProblem] = useState<SyncProblem | null>(null);
+  const reload = () => {
+    setReloadProblem(null);
+    void onReload().then(setReloadProblem);
+  };
   return (
     <Dialog
       id="conflictModal"
@@ -88,23 +57,46 @@ export const ConflictDialog = ({
     >
       <div className="modal">
         <h3>Changed on another device</h3>
-        <p>
-          Your planner was saved from another device or tab while you were
-          working here. The difference is in {WHAT[key]}. Nothing has been
-          overwritten — choose which version to keep.
-        </p>
-        <ul>
-          <li>This screen: {countsLine(screen)}</li>
-          <li>{account}</li>
-        </ul>
-        <div className="dialog-actions no-rule">
-          <button type="button" className="primary" onClick={onKeep}>
-            Keep this screen
-          </button>
-          <button type="button" onClick={onUseSaved}>
-            Use the saved version
-          </button>
-        </div>
+        {conflict.kind === "replaced" ? (
+          <>
+            <p>
+              Your planner was saved from another device or tab since this page
+              loaded it, so nothing was replaced. Reload to see the saved
+              planner, then do it again if you still want to.
+            </p>
+            <div className="dialog-actions no-rule">
+              <button type="button" className="primary" onClick={reload}>
+                Reload
+              </button>
+            </div>
+            {reloadProblem !== null && (
+              <p role="status">{reloadProblemText(reloadProblem)}</p>
+            )}
+          </>
+        ) : (
+          <>
+            <p>
+              Your planner was saved from another device or tab while you were
+              working here. Nothing has been overwritten — choose which version
+              to keep. The choice is the same for everything below.
+            </p>
+            <ul>
+              {conflict.conflicts.map((item) => (
+                <li key={`${item.kind}/${item.id}/${item.reason}`}>
+                  {conflictLine(items, item)}
+                </li>
+              ))}
+            </ul>
+            <div className="dialog-actions no-rule">
+              <button type="button" className="primary" onClick={onKeep}>
+                Keep this screen
+              </button>
+              <button type="button" onClick={onUseSaved}>
+                Use the saved version
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </Dialog>
   );

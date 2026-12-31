@@ -1,5 +1,4 @@
 import type { Page, Response } from "@playwright/test";
-import type { DocumentKey } from "./server-state";
 
 /**
  * The server's answer to the next save the page makes — DEF-040.
@@ -29,12 +28,13 @@ import type { DocumentKey } from "./server-state";
  * A spec that only needs the server's copy can use `expect.poll` on the
  * server instead, as `remote-save.spec.ts` and `remote-import.spec.ts` do.
  */
-export const nextSaveAnswer = (
-  page: Page,
-  key: DocumentKey = "data",
-): Promise<Response> =>
-  page.waitForResponse(
-    (response) =>
-      response.request().method() === "PUT" &&
-      new URL(response.url()).pathname === `/api/documents/${key}`,
-  );
+export const nextSaveAnswer = (page: Page): Promise<Response> =>
+  page.waitForResponse((response) => {
+    const { pathname } = new URL(response.url());
+    const method = response.request().method();
+    // Since batch 8.6b a save is a `changes` request, or a replacement.
+    return (
+      (method === "POST" && pathname === "/api/planner/changes") ||
+      (method === "PUT" && pathname === "/api/planner")
+    );
+  });

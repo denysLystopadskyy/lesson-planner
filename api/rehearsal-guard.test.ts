@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   safeErrorText,
+  serverRefusal,
   targetRefusal,
   verdict,
 } from "../scripts/rehearsal-guard.mts";
@@ -27,6 +28,7 @@ const PRODUCTION = at(`ep-prod-222222-pooler.${HOST.split("/")[0] ?? ""}`);
 const PROD = "ep-prod-222222";
 const MINE = "ep-branch-111111";
 const FLAG = ["--on-a-branch"];
+const LOCAL = ["--on-a-local-container"];
 
 describe("C9 the rehearsal runs only on the named branch — equivalence partitioning", () => {
   it("the named branch, production named, the flag given: allowed", () => {
@@ -51,13 +53,13 @@ describe("C9 the rehearsal runs only on the named branch — equivalence partiti
     ).toBeNull();
   });
 
-  it("a local container, named as localhost: allowed (for trying it)", () => {
+  it("a local container, named as localhost, with its own flag: allowed (for trying it)", () => {
     expect(
       targetRefusal(
         "postgres://postgres:test@localhost:55432/postgres",
         PROD,
         "localhost",
-        FLAG,
+        LOCAL,
       ),
     ).toBeNull();
   });
@@ -246,21 +248,59 @@ describe("C9 the verdict: nothing compared is not a pass — equivalence partiti
   });
 });
 
-describe("C9 known defects of the guard, pinned (fourth scoped review) — error guessing", () => {
+describe("C9 the guard's gaps of the fourth scoped review, closed in batch 8.6b — equivalence partitioning", () => {
   // DEF-057: `new URL` trims a leading space, `pg-connection-string` does not,
-  // so the guard and the driver read different hosts. Desired: refused.
-  it.skip("DEF-057: a connection string with a leading space is refused", () => {
-    expect(targetRefusal(` ${BRANCH}`, PROD, MINE, FLAG)).toEqual(
+  // so the guard and the driver read different hosts.
+  it.each([
+    ["a leading space", ` ${BRANCH}`],
+    ["a trailing space", `${BRANCH} `],
+    ["a leading new line", `\n${BRANCH}`],
+    ["a tab inside", BRANCH.replace("@", "@\t")],
+  ])("DEF-057: a connection string with %s is refused", (_title, url) => {
+    expect(targetRefusal(url, PROD, MINE, FLAG)).toEqual(expect.any(String));
+  });
+
+  // DEF-058: an endpoint id written with `-pooler` was accepted, and a
+  // production id with `-pooler` was never matched against the host.
+  it.each([
+    ["production", PRODUCTION, `${PROD}-pooler`, PROD],
+    ["the branch", BRANCH, PROD, `${MINE}-pooler`],
+  ])("DEF-058: %s named with -pooler is refused", (_title, url, prod, mine) => {
+    expect(targetRefusal(url, prod, mine, FLAG)).toEqual(expect.any(String));
+  });
+
+  // The open port for localhost: an SSH tunnel to production looks like a
+  // local container. localhost now needs its own flag, so a release-day run
+  // (`--on-a-branch`) never reaches localhost, and the script asks the server
+  // whether it is Neon (`serverRefusal`).
+  it("localhost with --on-a-branch: refused", () => {
+    expect(
+      targetRefusal(
+        "postgres://postgres:test@localhost:55432/postgres",
+        PROD,
+        "localhost",
+        FLAG,
+      ),
+    ).toEqual(expect.any(String));
+  });
+
+  it("a Neon branch with --on-a-local-container: refused", () => {
+    expect(targetRefusal(BRANCH, PROD, MINE, LOCAL)).toEqual(
       expect.any(String),
     );
   });
 
-  // DEF-058: an endpoint id written with `-pooler` is accepted, and a
-  // production id with `-pooler` is never matched against the host.
-  // Desired: refused.
-  it.skip("DEF-058: an endpoint id with -pooler is refused", () => {
-    expect(targetRefusal(PRODUCTION, `${PROD}-pooler`, PROD, FLAG)).toEqual(
-      expect.any(String),
-    );
+  it.each([
+    ["a local container that answers as Neon (a tunnel)", "localhost", true],
+    ["a branch that does not answer as Neon", MINE, false],
+  ])("the server check: %s is refused", (_title, branch, isNeon) => {
+    expect(serverRefusal(isNeon, branch)).toEqual(expect.any(String));
+  });
+
+  it.each([
+    ["a local container that is not Neon", "localhost", false],
+    ["a branch that answers as Neon", MINE, true],
+  ])("the server check: %s is allowed", (_title, branch, isNeon) => {
+    expect(serverRefusal(isNeon, branch)).toBeNull();
   });
 });

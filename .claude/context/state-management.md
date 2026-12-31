@@ -56,10 +56,47 @@ reducers written now port into `createSlice` almost verbatim. The migration
 is mechanical, not a rewrite. Record the trigger and the date here when it
 happens.
 
+## Built in batch 8.6b (2026-12-19) — the switch: the store holds the planner's items
+
+Batch [8.6b](../../docs/plan/p8-06b-the-switch.md).
+
+- **The state is two pictures of the planner** (`app/src/store.ts`):
+  `items`, what the screen holds, and `view`, the last version of each item
+  that the server gave. The screens keep the old group shape: `groups` is made
+  from the items by `screenGroupsOf` (`app/src/planner-screen.ts`) whenever
+  the items change, and an edit of the screen goes back through
+  `withScreenGroups`, which matches a lesson by its group and day. So the
+  screens, `schedule.ts`, `message.ts` and `csv.ts` did not change.
+- **Two edit actions, by how they are saved:** `items/edit` is sent as
+  changes; `items/replace` (a restore, an import, an undo, Clear All) is sent
+  whole with `PUT /api/planner`. `replace.wanted` and `replace.saved` count
+  replacements, so one that differs from nothing is still sent.
+- **DEF-043 is fixed.** "Unsaved" is worked out during the render
+  (`isUnsaved`: `hasUnsaved(items, view)` or a replacement not answered), so
+  the render that shows an edit says "Saving…".
+- **The unused state is gone:** `pending`, `writeError`, `loadError`,
+  `loadRepairs`, and the actions `groups/commit`, `template/save`,
+  `backup/restore`, `data/clear`, `storage/flushed` and `storage/failed`.
+- **The save loop is `app/src/planner-save-loop.ts`**, outside React, as
+  before. It keeps the rules of batch 6.2 (wait a second, an edit during a
+  request goes in the same run, a refusal is not repeated on a timer, a
+  failure is, a `409` waits for her choice, the unload warning) and adds the
+  revision rule of batch 8.5: it loads the planner again when another device
+  saved and nothing is unsent, and when the tab becomes visible after more
+  than a minute with nothing unsent. A load whose answer comes after a new
+  edit is dropped; the edit is sent first.
+- **Trigger 2 (middleware) did not fire, answered a third time
+  (2026-12-19).** The loop reads the state after the reducer and dispatches
+  plain actions; App's handlers make the new items before they dispatch
+  (an action creator, not middleware). Nothing changes an action before the
+  reducer sees it.
+- **Trigger 4 did not fire.** No edit of this batch changes three kinds of
+  data at once: deleting a group changes groups and lessons (two kinds).
+
 ## Built in batch 8.5 (2026-12-19) — the browser side of saving, not switched on
 
-Batch [8.5](../../docs/plan/p8-05-browser-side-of-saving.md). Only tests use
-these modules until batch 8.6.
+Batch [8.5](../../docs/plan/p8-05-browser-side-of-saving.md). Only tests used
+these modules until batch 8.6b switched them on (section above).
 
 - **Trigger 2 (middleware) did not fire, answered again (2026-12-19).** The
   new save loop splits requests, follows a revision and loads again, as the
@@ -271,6 +308,20 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md).
   the in-memory undo before it calls the store. Otherwise Undo would send the
   planner from before the import over the newer version she chose to keep.
   **Keep this screen** leaves the undo alone: the screen is what she kept.
+- **What was made from the old values goes when the conflict dialog replaces
+  them** (batch 8.6b, DEF-064). An open editor holds a copy, and its Done
+  would write that copy over the new versions; an open payment message holds
+  the old prices. `App` drops both (`dropOldCopies`) in the render that draws
+  the new values, so there is no moment in which an old copy stands without
+  the dialog over it. With **Use the saved version** that render is the one of
+  her click. With **Reload** it is the render of the drawn load, the first one
+  without the refused replacement's conflict, whatever she opened while the
+  load was out; a load that fails drops nothing. **Keep this screen** drops
+  nothing. The editor's route is marked as dropped (`droppedRoute`) and goes
+  a moment later, from a layout effect: with the browser's Back for an entry
+  the app pushed, and by replacing the entry for any other. A Back that has
+  not landed when a second `close()` runs can take her out of the app
+  (DEF-068, open).
 - **Trigger 2 (middleware) still did not fire.** Nothing in this batch needs to
   intercept an action.
 

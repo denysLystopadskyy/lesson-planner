@@ -1,7 +1,9 @@
 /**
  * Erasing the account — plan batch 6.5, in three steps and in this order.
  *
- * 1. **The rows.** `DELETE /api/documents`. If this fails, nothing else runs:
+ * 1. **The rows.** `DELETE /api/planner` since batch 8.6b (every row of the
+ *    account: the planner, its history and the old documents; before, it was
+ *    `DELETE /api/documents`). If this fails, nothing else runs:
  *    she is still signed in with her planner whole, and the dialog says
  *    nothing was deleted.
  * 2. **The Neon Auth user**, through the auth client. It can fail for reasons

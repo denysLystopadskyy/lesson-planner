@@ -9,14 +9,11 @@
  * because her bookmarks and shared links use it, and everything after the `#`
  * never reaches the server.
  *
- * **The group is addressed by its array position, and that is a known
- * weakness.** A group's identity today *is* its index — the stored data has no
- * id field (see .claude/context/storage-data-contract.md). So a link to
- * `#/group/1` points at whatever is second in the array, and a CSV import,
- * which replaces everything, can put a different group there. Deleting a group
- * shifts every link after it. A stable id needed a schema change, and Phase 6
- * dropped it (storage-data-contract.md, 2026-11-15: no group ids), so a link
- * stays reliable within a session and a guess between them.
+ * **A group is addressed by its id** (batch 8.6b; the design, "Links"). Until
+ * the switch the stored data had no ids, and a link named the group's place
+ * in the list, which an import or a deletion could change. Since the move
+ * every group has a stable id, so a link stays right across sessions and
+ * devices. An old link with a number opens the main page.
  */
 
 import { isRealDate, mondayOf } from "./week";
@@ -24,7 +21,7 @@ import type { DateKey } from "./types";
 
 export type Route =
   | { view: "main" }
-  | { view: "group"; index: number }
+  | { view: "group"; id: string }
   | { view: "newGroup" }
   | { view: "template" }
   | { view: "account" }
@@ -51,14 +48,16 @@ export const parseRoute = (hash: string): Route => {
     return { view: "week", monday: mondayOf(date) };
   }
 
-  const group = /^\/group\/(\d+)$/.exec(path);
-  if (group !== null) {
-    const index = Number(group[1]);
-    // A negative index cannot be written by the regexp, but a huge one can;
-    // whether the group exists is the caller's business, since only it knows
-    // how many there are.
-    return { view: "group", index };
-  }
+  // A lower-case UUID, as the app makes them (DM-7). Whether the group
+  // exists is the caller's business, since only it knows which do. An old
+  // link with a number falls through to the main screen (the design,
+  // "Links").
+  const group =
+    /^\/group\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.exec(
+      path,
+    );
+  const id = group?.[1];
+  if (id !== undefined) return { view: "group", id };
 
   return MAIN;
 };
@@ -67,7 +66,7 @@ export const parseRoute = (hash: string): Route => {
 export const formatRoute = (route: Route): string => {
   switch (route.view) {
     case "group":
-      return `#/group/${String(route.index)}`;
+      return `#/group/${route.id}`;
     case "newGroup":
       return "#/group/new";
     case "template":

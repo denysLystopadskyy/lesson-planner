@@ -18,9 +18,18 @@ describe("parseRoute — equivalence partitioning", () => {
     expect(parseRoute("#/")).toEqual(MAIN);
   });
 
-  it("A group route carries its index", () => {
-    expect(parseRoute("#/group/0")).toEqual({ view: "group", index: 0 });
-    expect(parseRoute("#/group/12")).toEqual({ view: "group", index: 12 });
+  // Batch 8.6b: a group is `#/group/<id>`, its id a lower-case UUID (the
+  // design, "Links").
+  it("A group route carries its id", () => {
+    expect(parseRoute("#/group/aaaaaaaa-0000-4000-8000-aaaaaaaaaaa1")).toEqual({
+      view: "group",
+      id: "aaaaaaaa-0000-4000-8000-aaaaaaaaaaa1",
+    });
+  });
+
+  it("An old link with a number opens the main page", () => {
+    expect(parseRoute("#/group/0")).toEqual(MAIN);
+    expect(parseRoute("#/group/12")).toEqual(MAIN);
   });
 
   it("The add flow is its own route, not index -1", () => {
@@ -33,7 +42,7 @@ describe("parseRoute — equivalence partitioning", () => {
     expect(parseRoute("#/template")).toEqual({ view: "template" });
   });
 
-  it("An index that is not a whole number is not a group route", () => {
+  it("A value that is not a lower-case UUID is not a group route", () => {
     // Each of these falls back to the main screen rather than opening a dialog
     // for a group that cannot exist.
     for (const hash of [
@@ -41,7 +50,9 @@ describe("parseRoute — equivalence partitioning", () => {
       "#/group/1.5",
       "#/group/",
       "#/group/one",
-      "#/group/0/extra",
+      "#/group/aaaaaaaa-0000-4000-8000-aaaaaaaaaaa1/extra",
+      "#/group/AAAAAAAA-0000-4000-8000-AAAAAAAAAAA1",
+      "#/group/aaaaaaaa-0000-4000-8000-aaaaaaaaaaa",
       "#/group",
     ]) {
       expect(parseRoute(hash), hash).toEqual(MAIN);
@@ -60,10 +71,13 @@ describe("parseRoute — equivalence partitioning", () => {
     }
   });
 
-  it("A large index parses, because only the app knows how many groups exist", () => {
+  it("Any well-formed id parses, because only the app knows which groups exist", () => {
     // `parseRoute` deliberately does not check whether the group is there:
     // it has no way to know. The component renders the empty dialog state.
-    expect(parseRoute("#/group/9999")).toEqual({ view: "group", index: 9999 });
+    expect(parseRoute("#/group/ffffffff-ffff-4fff-bfff-ffffffffffff")).toEqual({
+      view: "group",
+      id: "ffffffff-ffff-4fff-bfff-ffffffffffff",
+    });
   });
 });
 
@@ -93,8 +107,7 @@ describe("formatRoute — equivalence partitioning", () => {
       { view: "newGroup" },
       { view: "template" },
       { view: "account" },
-      { view: "group", index: 0 },
-      { view: "group", index: 7 },
+      { view: "group", id: "aaaaaaaa-0000-4000-8000-aaaaaaaaaaa1" },
       { view: "week", monday: "2026-06-15" },
     ];
     for (const route of routes) {

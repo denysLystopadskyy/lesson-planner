@@ -125,7 +125,10 @@ Owner decisions, in chat, 2026-12-10.
   `main` is refused). **Not Instant Rollback**: it reaches
   only the deployment directly before, and every merge to `main` makes a new
   one. The way back exists only until batch 8.7 merges. The order of the
-  release day is on the 8.6a page.
+  release day is on the [8.6b page](../../docs/plan/p8-06b-the-switch.md)
+  (it was drafted on the 8.6a page). After the return she reloads the page:
+  a tab of the new version retries its saves against a locked planner
+  (`503`) until then.
 
 Sections below that describe GitHub Pages, the transition window or the moved
 banner are history.

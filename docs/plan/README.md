@@ -103,21 +103,8 @@ record that holds the detail.
 - **Lesson tracking, from batch 8.1:** [#139](https://github.com/denysLystopadskyy/lesson-planner/issues/139) (fix DEF-036 to DEF-039),
   [#140](https://github.com/denysLystopadskyy/lesson-planner/issues/140) (DEF-040, the intermittent test),
   [#141](https://github.com/denysLystopadskyy/lesson-planner/issues/141) (the owner shows the week page to the teacher).
-- **From batch 8.3** ([page](p8-03-tables-and-conversion.md)): DEF-046 (`moved_to` is not tied to one group;
-  for 8.4 or 8.8), DEF-047 (`open` reads without a lock; fixed in 8.6a, proven on Postgres 18.7), DEF-048 (`timeZone` is stored as sent;
-  the browser's half is built in 8.5, and 8.6 sends it). Batch 8.6 must also name the default-currency change of legacy groups to the owner
-  before the move (DEF-003; the owner answered "Accepted" on 2026-12-19, recorded on the 8.6a page), and cover
-  an account with no `data` row (done in 8.6a). Two `open` calls on two connections were proven in 8.6a.
-  Not verified: a signed-in load on production after #151. Risks R10 and R2 are not rated.
-- **From batch 8.4** ([page](p8-04-saving-routes.md)): not verified are a signed-in save on production after
-  #154 (two `open` calls at the same time were proven in 8.6a). The Neon preview branch of #154 was deleted on
-  2026-12-19 with the owner's yes. DEF-047 (8.6), DEF-048 and DEF-049 stay open.
-- **From batch 8.5** ([page](p8-05-browser-side-of-saving.md)): for 8.6, wire in DEF-043's fix
-  (`hasUnsaved`) and remove the unused `store.ts` state; switch the three modules on; show a `413`
-  and a `400` of a save, never retry them; 8.6 and 8.7 confirm that no action of theirs writes
-  `movedTo` or changes the day of a lesson that keeps its id. For 8.8: DEF-050 to DEF-055 (move
-  defects of conflicts), pinned with skipped tests. Not verified: the state machine of the new
-  modules in a real browser (batch 8.6).
+- **From batches 8.3 to 8.6a** (pages [8.3](p8-03-tables-and-conversion.md), [8.4](p8-04-saving-routes.md), [8.5](p8-05-browser-side-of-saving.md), [8.6a](p8-06a-server-ready-for-the-move.md)): DEF-046 (`moved_to` is not tied to one group; for 8.8) and DEF-050 to DEF-055 (move defects of conflicts, pinned with skipped tests; for 8.8) are open. Batch 8.6b confirmed that none of DEF-050 to DEF-055 can happen until moves are written. DEF-056 (a very deep body is a `500` on the old `PUT`) is open on purpose; no file of the app sends to that route since 8.6b. Not verified: a signed-in load and save on production after #151 and #154. Risks R10 and R2 are not rated.
+- **From batch 8.6b** ([page](p8-06b-the-switch.md)): the release-day list on that page decides the merge: #101 (owner), a signed-in save on production with 8.6a live (done on 2026-12-21, evidence on #124), the limit count and the check that no account counts as moved, the rehearsal and both return runbooks on a Neon branch, a snapshot, the teacher's backup file, the owner's go. The list is walked once for each of the 2 accounts, the owner's first. Batch 8.7 merges only after a person compared both planners on production. DEF-043, DEF-048, DEF-057 and DEF-058 are fixed in 8.6b. Open from 8.6b: DEF-059 (a group saved twice after an import or an Undo on another device; the wanted result is **TBD, the owner's decision**; until then no import or Undo with another device open), DEF-060, DEF-061 (low) and DEF-062 (the Undo offer outlives a load).
 - **Housekeeping and friends:** [#116](https://github.com/denysLystopadskyy/lesson-planner/issues/116) (old branches and preview
   databases; the preview branches of #116 itself were deleted on 2026-12-18),
   [#144](https://github.com/denysLystopadskyy/lesson-planner/issues/144) (delete the Neon preview branch when a pull request closes),
@@ -228,11 +215,12 @@ in the full hub at `39106ad`.
 | [8.3](p8-03-tables-and-conversion.md)                             | Tables for groups and lessons, the conversion, and `open`                                 | Merged 2026-12-18, #151         |
 | [8.4](p8-04-saving-routes.md)                                     | The server saves changes, replaces and deletes the planner                                | Merged 2026-12-18, #154         |
 | [8.5](p8-05-browser-side-of-saving.md)                            | The browser side of saving, not switched on                                               | Merged 2026-12-19, #155         |
-| [8.6a](p8-06a-server-ready-for-the-move.md)                       | The server is ready for the move, not switched on                                         | In progress, #124               |
+| [8.6a](p8-06a-server-ready-for-the-move.md)                       | The server is ready for the move, not switched on                                         | Merged 2026-12-19, #158         |
 | [8.6d](p8-06d-rehearsal-workflow.md)                              | The rehearsal of the move and the snapshot run as one workflow                            | Merged 2026-12-21, #162         |
+| [8.6b](p8-06b-the-switch.md)                                      | The switch: her planner moves into the tables                                             | In progress, #124               |
 | [8.6e](p8-06e-environment-branch-rule.md)                         | The first check of that workflow asks for "main only" and no administrator bypass         | In progress, #163               |
 | [DEF-066](def-066-hook-time-limit.md)                             | A hook that starts a database gets 60 seconds, not 10                                     | In progress                     |
-| 8.6b – 8.10                                                       | Lessons and week view: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned                         |
+| 8.7 – 8.10                                                        | Lessons and week view: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned                         |
 
 ## Phase gates
 

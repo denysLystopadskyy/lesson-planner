@@ -1,5 +1,5 @@
 import { promises as fs } from "fs";
-import type { Page } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { plannerKeys } from "../ui/support/planner-keys";
@@ -9,11 +9,14 @@ import {
   tokenOf,
 } from "../ui/support/server-state";
 import { buildGroup } from "../ui/support/test-data";
+import type { Actor } from "../ui/screenplay/actor";
 import {
   importBackup,
   importCsv,
   undoImport,
 } from "../ui/screenplay/tasks/csv-tasks";
+import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
 
 /**
  * Import and undo in remote mode — plan batch 6.3, test conditions C6 and C7,
@@ -211,7 +214,7 @@ nonEmpty.describe(
   "C6 Undo cannot overwrite newer data — state transition testing",
   () => {
     nonEmpty(
-      "An import, a conflict, then 'Use the saved version': the undo is gone, and the newer data stays",
+      "An import, a conflict, then Reload: the undo is gone, and the newer data stays",
       async ({ actor, page, request, sessionToken }, testInfo) => {
         const token = tokenOf(sessionToken);
         const read = () => readServer(request, token);
@@ -220,40 +223,444 @@ nonEmpty.describe(
         await expect(indicator(page)).toHaveText(SAVED);
 
         // Given another device saves a newer planner to her account,
-        const stamp = (await read()).data?.updatedAt ?? null;
-        await putServerDocument(
-          request,
-          token,
-          "data",
-          [
-            {
-              name: "From Another Device",
-              price: 100,
-              currency: "UAH",
-              dates: [],
-              monthlyOverrides: {},
-            },
-          ],
-          stamp,
-        );
+        await putServerDocument(request, token, "data", [
+          {
+            name: "From Another Device",
+            price: 100,
+            currency: "UAH",
+            dates: [],
+            monthlyOverrides: {},
+          },
+        ]);
         answerConfirms(page);
 
-        // When she loads a backup, and her save meets the newer version,
+        // When she loads a backup, and its replacement meets the newer
+        // revision (batch 8.6b: a replacement names the revision it replaces),
         await actor.attemptsTo(importBackup(file));
         await expect(page.locator("#conflictModal")).toBeVisible();
+        await expect(page.locator("#conflictModal")).toContainText(
+          "nothing was replaced",
+        );
 
-        // and she chooses the saved version,
-        await page
-          .getByRole("button", { name: "Use the saved version" })
-          .click();
+        // and she reloads,
+        await page.getByRole("button", { name: "Reload" }).click();
 
         // Then there is nothing left to undo: an undo would send the planner
-        // from before the import over the newer data she just chose to keep.
+        // from before the import over the newer data she has just been shown.
         await expect(page.locator("#undoImportBtn")).toHaveCount(0);
         await expect(page.getByTestId("group-card-name")).toHaveText([
           "From Another Device",
         ]);
         expect(await namesOnServer(read)).toEqual(["From Another Device"]);
+      },
+    );
+
+    // Scoped review 1 of 8.6b, finding 4: a Reload whose load fails keeps
+    // the dialog, and says why nothing changed.
+    nonEmpty(
+      "A Reload whose load fails says so, and a second Reload shows the newer data",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const file = testInfo.outputPath("her-backup.json");
+        await writeBackup(file);
+        await expect(indicator(page)).toHaveText(SAVED);
+        await putServerDocument(request, token, "data", [
+          {
+            name: "From Another Device",
+            price: 100,
+            currency: "UAH",
+            dates: [],
+            monthlyOverrides: {},
+          },
+        ]);
+        answerConfirms(page);
+        await actor.attemptsTo(importBackup(file));
+        const dialog = page.locator("#conflictModal");
+        await expect(dialog).toContainText("nothing was replaced");
+
+        // When her first Reload gets no answer,
+        await page.route(
+          "**/api/planner/open",
+          (route) => route.abort("internetdisconnected"),
+          { times: 1 },
+        );
+        await dialog.getByRole("button", { name: "Reload" }).click();
+
+        // then the dialog stays and says the planner could not be loaded,
+        await expect(dialog).toContainText(
+          "The saved planner could not be loaded.",
+        );
+
+        // and a second Reload shows the newer data.
+        await dialog.getByRole("button", { name: "Reload" }).click();
+        await expect(dialog).toHaveCount(0);
+        await expect(page.getByTestId("group-card-name")).toHaveText([
+          "From Another Device",
+        ]);
+      },
+    );
+  },
+);
+
+/* ---------------------------------------------------------------------------
+ * C29 — an old copy and a Reload (DEF-064)
+ *
+ * Her import was refused, so the dialog offers only Reload. The states:
+ * refused, loading (she clicked Reload), then loaded or failed. The saved
+ * planner is drawn when the load answers, not at her click, so an editor can
+ * also be opened while it loads. Its copy is of the planner on screen then.
+ * ------------------------------------------------------------------------- */
+
+type RefusedImport = {
+  actor: Actor;
+  page: Page;
+  request: APIRequestContext;
+  token: string;
+  file: string;
+};
+
+/**
+ * Another device saved a template, and her import of a file is refused.
+ * `meanwhile` is what she does after the import and before its answer.
+ */
+const refusedImport = async (
+  { actor, page, request, token, file }: RefusedImport,
+  meanwhile: () => Promise<void>,
+) => {
+  await writeBackup(file);
+  await expect(indicator(page)).toHaveText(SAVED);
+  await putServerDocument(request, token, "template", "From elsewhere");
+  answerConfirms(page);
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/planner", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const sent = page.waitForRequest("**/api/planner");
+  await actor.attemptsTo(importBackup(file));
+  await sent;
+  await meanwhile();
+  release();
+  await expect(page.locator("#conflictModal")).toContainText(
+    "nothing was replaced",
+  );
+};
+
+const openTemplateEditor = async (page: Page) => {
+  await page.getByRole("button", { name: "Edit Template" }).click();
+  await expect(page.locator("#templateModal")).toBeVisible();
+};
+
+/** Clicks Reload; the load is out until `answer` is called. */
+const reloadOnItsWay = async (page: Page) => {
+  let answer = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/api/planner/open", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const loading = page.waitForRequest("**/api/planner/open");
+  await page.getByRole("button", { name: "Reload" }).click();
+  await loading;
+  return { answer };
+};
+
+type Watched = Window & { uncovered?: boolean };
+
+/**
+ * Waits `ms`, to show that something did *not* happen: no event marks that.
+ * The save loop sends an edit after a wait of one second, so the caller waits
+ * longer. A rule of ESLint forbids a fixed wait; this is the one place where
+ * the test is about the absence of a request.
+ */
+const quietFor = async (page: Page, ms: number) => {
+  // eslint-disable-next-line playwright/no-wait-for-timeout
+  await page.waitForTimeout(ms);
+};
+
+/** The requests to the planner routes from now on, as "METHOD /path". */
+const plannerRequests = (page: Page): string[] => {
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith("/api/planner")) {
+      sent.push(`${request.method()} ${pathname}`);
+    }
+  });
+  return sent;
+};
+
+nonEmpty.describe(
+  "C29 an old copy and a Reload after a refused import — state transition testing",
+  () => {
+    nonEmpty(
+      "An editor opened before the refusal of her import is closed by Reload",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const file = testInfo.outputPath("her-backup.json");
+        await refusedImport({ actor, page, request, token, file }, () =>
+          openTemplateEditor(page),
+        );
+
+        await page.getByRole("button", { name: "Reload" }).click();
+
+        await expect(page.locator("#conflictModal")).toHaveCount(0);
+        await expect(page.locator("#templateModal")).toHaveCount(0);
+        // and her address is the page's again, not the editor's.
+        await expect(page).not.toHaveURL(/#\/template/);
+        expect((await readServer(request, token)).template?.body).toBe(
+          "From elsewhere",
+        );
+      },
+    );
+
+    nonEmpty(
+      "A payment message made from the refused import is closed by Reload, with its group",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const file = testInfo.outputPath("her-backup.json");
+        const message = page.locator("#reviewTextarea");
+        await refusedImport({ actor, page, request, token, file }, async () => {
+          await actor.attemptsTo(
+            openGroupCard("Alpha"),
+            openPaymentMessageForMonth("2030-05"),
+          );
+          await expect(message).toHaveValue("From her file");
+        });
+
+        await page.getByRole("button", { name: "Reload" }).click();
+
+        await expect(page.locator("#conflictModal")).toHaveCount(0);
+        await expect(page.locator("#reviewModal")).toHaveCount(0);
+        await expect(page.locator("#groupModal")).toHaveCount(0);
+      },
+    );
+
+    nonEmpty(
+      "An editor opened with Forward while the planner loads cannot save its old copy",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const file = testInfo.outputPath("her-backup.json");
+        const editor = page.locator("#templateModal");
+        // Given the refused import, and an editor she left with Back,
+        await refusedImport({ actor, page, request, token, file }, () =>
+          openTemplateEditor(page),
+        );
+        await page.goBack();
+        await expect(editor).toHaveCount(0);
+
+        // when she clicks Reload, and goes Forward to the editor,
+        const { answer } = await reloadOnItsWay(page);
+        await page.goForward();
+        await expect(page.locator("#templateTextarea")).toHaveValue(
+          "From her file",
+        );
+        // and the load answers, and she presses Save if it is there,
+        answer();
+        await expect(page.locator("#conflictModal")).toHaveCount(0);
+        await page.evaluate(() => {
+          document.querySelector<HTMLElement>("#saveTemplateBtn")?.click();
+        });
+
+        // then the other device's template stays.
+        await expect(indicator(page)).toHaveText(SAVED);
+        expect((await readServer(request, token)).template?.body).toBe(
+          "From elsewhere",
+        );
+        await expect(editor).toHaveCount(0);
+        await expect(page).not.toHaveURL(/#\/template/);
+      },
+    );
+
+    // The dialog and the editor go in one step: a step later is a moment in
+    // which the old copy can be saved.
+    nonEmpty(
+      "There is no moment in which an editor opened from its address stands without the dialog",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const file = testInfo.outputPath("her-backup.json");
+        await refusedImport({ actor, page, request, token, file }, () =>
+          Promise.resolve(),
+        );
+        const { answer } = await reloadOnItsWay(page);
+        await page.evaluate(() => {
+          window.location.hash = "#/template";
+        });
+        await expect(page.locator("#templateModal")).toBeVisible();
+        await page.evaluate(() => {
+          (window as Watched).uncovered = false;
+          new MutationObserver(() => {
+            if (
+              document.querySelector("#conflictModal") === null &&
+              document.querySelector("#templateModal") !== null
+            ) {
+              (window as Watched).uncovered = true;
+            }
+          }).observe(document.body, { childList: true, subtree: true });
+        });
+
+        answer();
+        await expect(page.locator("#conflictModal")).toHaveCount(0);
+
+        expect(await page.evaluate(() => (window as Watched).uncovered)).toBe(
+          false,
+        );
+      },
+    );
+
+    nonEmpty(
+      "A Reload that fails replaces nothing, so the open editor keeps what she typed until a load is drawn",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const file = testInfo.outputPath("her-backup.json");
+        const text = page.locator("#templateTextarea");
+        await refusedImport({ actor, page, request, token, file }, async () => {
+          await openTemplateEditor(page);
+          await text.fill("Typed by her");
+        });
+        const dialog = page.locator("#conflictModal");
+
+        // When her first Reload gets no answer,
+        await page.route(
+          "**/api/planner/open",
+          (route) => route.abort("internetdisconnected"),
+          { times: 1 },
+        );
+        await dialog.getByRole("button", { name: "Reload" }).click();
+        await expect(dialog).toContainText(
+          "The saved planner could not be loaded.",
+        );
+
+        // then her text is still there,
+        await expect(page.locator("#templateModal")).toHaveCount(1);
+        await expect(text).toHaveValue("Typed by her");
+
+        // and it goes with the load that replaces the planner.
+        await dialog.getByRole("button", { name: "Reload" }).click();
+        await expect(dialog).toHaveCount(0);
+        await expect(page.locator("#templateModal")).toHaveCount(0);
+      },
+    );
+
+    // What she can do while the dialog is up: an editor opened from its
+    // address sits over the dialog and works. Its Save must reach nothing:
+    // not the server on the old versions, and not the new ones after the
+    // load. (Found by the scoped re-read of 043e259; it holds from the
+    // refusal on.)
+    nonEmpty(
+      "A Save pressed in an editor opened before her click on Reload sends nothing, and the load shows the other device's template",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const file = testInfo.outputPath("her-backup.json");
+        await refusedImport({ actor, page, request, token, file }, () =>
+          Promise.resolve(),
+        );
+        const sent = plannerRequests(page);
+
+        // Given an editor opened from its address, over the dialog,
+        await page.evaluate(() => {
+          window.location.hash = "#/template";
+        });
+        await page.locator("#templateTextarea").fill("Typed under the dialog");
+
+        // when she presses Save and then Reload,
+        await page.locator("#saveTemplateBtn").click();
+        await expect(page.locator("#templateModal")).toHaveCount(0);
+        // (an edit is sent after a wait of one second, so wait longer)
+        await quietFor(page, 1500);
+        await page.getByRole("button", { name: "Reload" }).click();
+        await expect(page.locator("#conflictModal")).toHaveCount(0);
+        await expect(indicator(page)).toHaveText(SAVED);
+
+        // then only the load went out, and nothing was written.
+        expect(sent).toEqual(["POST /api/planner/open"]);
+        expect((await readServer(request, token)).template?.body).toBe(
+          "From elsewhere",
+        );
+        await openTemplateEditor(page);
+        await expect(page.locator("#templateTextarea")).toHaveValue(
+          "From elsewhere",
+        );
+      },
+    );
+
+    nonEmpty(
+      "A Save pressed in an editor opened while the load is out sends nothing, and the load shows the other device's template",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const file = testInfo.outputPath("her-backup.json");
+        await refusedImport({ actor, page, request, token, file }, () =>
+          Promise.resolve(),
+        );
+        const sent = plannerRequests(page);
+
+        // Given her Reload is on its way and an editor is opened over the
+        // dialog,
+        const { answer } = await reloadOnItsWay(page);
+        await page.evaluate(() => {
+          window.location.hash = "#/template";
+        });
+        await page.locator("#templateTextarea").fill("Typed under the dialog");
+
+        // when she presses Save, and then the load answers,
+        await page.locator("#saveTemplateBtn").click();
+        await expect(page.locator("#templateModal")).toHaveCount(0);
+        await quietFor(page, 1500);
+        answer();
+        await expect(page.locator("#conflictModal")).toHaveCount(0);
+        await expect(indicator(page)).toHaveText(SAVED);
+
+        // then only the load went out, and nothing was written.
+        expect(sent).toEqual(["POST /api/planner/open"]);
+        expect((await readServer(request, token)).template?.body).toBe(
+          "From elsewhere",
+        );
+        await openTemplateEditor(page);
+        await expect(page.locator("#templateTextarea")).toHaveValue(
+          "From elsewhere",
+        );
+      },
+    );
+
+    // The browser's Back is done in a later task. A Back that is still on its
+    // way is slowed here to 300 ms, to make the gap long enough to hit.
+    nonEmpty(
+      "An editor closed by her while the load is drawn takes her one step back, not two",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        nonEmpty.fixme(
+          true,
+          "DEF-068: the load is drawn before her Back lands, so the drop calls close() a second time and she leaves the app",
+        );
+        const token = tokenOf(sessionToken);
+        const file = testInfo.outputPath("her-backup.json");
+        await refusedImport({ actor, page, request, token, file }, async () => {
+          await openTemplateEditor(page);
+        });
+        await page.goBack();
+        const { answer } = await reloadOnItsWay(page);
+        await page.goForward();
+        await expect(page.locator("#templateModal")).toBeVisible();
+        await page.evaluate(() => {
+          const back = window.history.back.bind(window.history);
+          window.history.back = () => {
+            setTimeout(back, 300);
+          };
+        });
+
+        // When she cancels the editor and the load is drawn at once,
+        await page.locator("#cancelTemplateBtn").click();
+        answer();
+        await expect(page.locator("#conflictModal")).toHaveCount(0);
+
+        // then she is still in the app, on the planner.
+        await quietFor(page, 1000);
+        expect(page.url()).toMatch(/^http:\/\/localhost:4173\//);
+        await expect(page.getByTestId("group-card-name")).toHaveCount(2);
       },
     );
   },
