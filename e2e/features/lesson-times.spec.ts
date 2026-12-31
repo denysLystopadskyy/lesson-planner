@@ -253,5 +253,47 @@ twoGroups.describe(
         ]);
       },
     );
+
+    // Batch 8.9 gives lessons other statuses; a backup can hold them today.
+    twoGroups(
+      "A completed lesson has no button, and a link to it opens no dialog",
+      async ({ actor, page, request, sessionToken }) => {
+        const { weekView } = actor.abilityTo(BrowseTheWeb);
+        const token = tokenOf(sessionToken);
+        await editServer(request, token, (items) => ({
+          ...items,
+          lessons: items.lessons.map((lesson) =>
+            lesson.localDate === "2026-06-15"
+              ? {
+                  ...lesson,
+                  status: "completed" as const,
+                  closedAt: "2026-06-15T18:30:00.000Z",
+                  earned: { priceMinor: 100, participants: 1, currency: "UAH" },
+                }
+              : lesson,
+          ),
+        }));
+        const saved = await serverItems(request, token);
+        const [planned, completed] = ["2026-06-17", "2026-06-15"].map(
+          (date) =>
+            saved.lessons.find((lesson) => lesson.localDate === date)?.id ?? "",
+        );
+        // The link works for a planned lesson, so the next step can fail.
+        await page.goto(`/#/lesson/${planned ?? ""}`);
+        await page.reload();
+        await expect(weekView.timeDialog).toBeVisible();
+
+        await page.goto(`/#/lesson/${completed ?? ""}`);
+        await expect(weekView.timeDialog).toBeHidden();
+        await expect(await actor.asks(weekLessons())).toHaveText([
+          "Mon 15 Jun 17:00 Alpha today",
+          "Wed 17 Jun 19:15 Alpha",
+          "Wed 17 Jun no time Beta",
+        ]);
+        await expect(
+          weekView.section.getByRole("button", { name: /^Change time:/ }),
+        ).toHaveCount(2);
+      },
+    );
   },
 );

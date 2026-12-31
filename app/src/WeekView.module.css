@@ -25,7 +25,9 @@
   min-height: 24px;
 }
 
+/* Not as wide as the page: the button of a lesson stands near its name. */
 .lessons {
+  max-width: 36rem;
   margin: 0;
   padding: 0;
   list-style: none;

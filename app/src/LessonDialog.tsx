@@ -67,6 +67,7 @@ export const LessonDialog = ({ lesson, groupName, onSave, onClose }: Props) => {
             id="lessonTime"
             ref={input}
             type="time"
+            className={styles.time}
             value={time}
             aria-invalid={refused}
             aria-describedby={refused ? "lessonTimeError" : undefined}

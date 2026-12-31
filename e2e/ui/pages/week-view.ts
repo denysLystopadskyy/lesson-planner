@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-/** The week section on the main page: a read-only list of one week's lessons. */
+/** The week section on the main page: one week of lessons, and the time of each. */
 export class WeekView {
   readonly page: Page;
   readonly section: Locator;
