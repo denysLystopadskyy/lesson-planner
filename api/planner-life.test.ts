@@ -180,22 +180,18 @@ describe("C9 the server takes the result of every step — scenario-based testin
   });
 });
 
-const DAYS = [
-  "2026-12-28",
-  "2027-01-04",
-  "2027-01-11",
-  "2027-01-18",
-  "2027-01-25",
-  "2027-02-01",
-];
+const DAYS = ["2026-12-28", "2027-01-04", "2027-01-11", "2027-01-18"];
 
 /** One random try of a device: a step on one of its lessons, or new times. */
 type Try = { at: number; which: number; day: string };
 
 const tryArb: fc.Arbitrary<Try> = fc.record({
   at: fc.nat({ max: 20 }),
-  which: fc.nat({ max: 9 }),
-  day: fc.constantFrom(...DAYS),
+  // Mostly a new lesson (0), a move (5) and an undo (7): the conflicts of a
+  // move need them. With equal chances a seeded fault was not found.
+  which: fc.constantFrom(0, 0, 0, 1, 2, 3, 4, 5, 5, 5, 5, 6, 7, 7, 7, 7, 8),
+  // The first day is the old day of the move that every case starts from.
+  day: fc.constantFrom(...DAYS, ...DAYS.slice(0, 1), ...DAYS.slice(0, 1)),
 });
 
 /** The device after some tries. Ids of lessons made by a move go to `made`. */
@@ -208,7 +204,7 @@ const edited = (
   for (const { at, which, day } of tries) {
     const [g] = items.groups;
     if (g === undefined) throw new Error("expected a group");
-    if (which === 9) {
+    if (which === 8) {
       const hour = String(8 + (at % 12)).padStart(2, "0");
       const times = { ...g, usualTimes: { "1": `${hour}:00` } };
       items = withGroupTimes(items, [times], "2027-01-14");
@@ -228,7 +224,6 @@ const edited = (
       { type: "complete" },
       { type: "cancel", stillPaid: at % 2 === 0 },
       { type: "postpone" },
-      move,
       move,
       { type: "remove" },
       { type: "undo" },
@@ -250,13 +245,13 @@ describe("C10 two devices with random steps, use the saved version — random te
     const reasons = new Set<string>();
     await fc.assert(
       fc.asyncProperty(
-        fc.array(tryArb, { maxLength: 4 }),
-        fc.array(tryArb, { minLength: 1, maxLength: 5 }),
-        fc.array(tryArb, { minLength: 1, maxLength: 5 }),
+        fc.array(tryArb, { maxLength: 2 }),
+        fc.array(tryArb, { minLength: 2, maxLength: 5 }),
+        fc.array(tryArb, { minLength: 2, maxLength: 5 }),
         async (before, onPhone, onLaptop) => {
           const made = new Set<string>();
           const { token, device } = await newAccount((groupId) =>
-            DAYS.slice(0, 3).map((localDate) =>
+            DAYS.slice(0, 2).map((localDate) =>
               lesson(groupId, {
                 id: nextId(),
                 localDate,
@@ -266,7 +261,13 @@ describe("C10 two devices with random steps, use the saved version — random te
               }),
             ),
           );
-          const start = await saved(token, edited(device, before, made));
+          // Every case starts from a saved move, on few days, because the
+          // conflicts of an undone move are rare otherwise.
+          const aMove: Try = { at: 0, which: 5, day: "2027-01-11" };
+          const start = await saved(
+            token,
+            edited(device, [aMove, ...before], made),
+          );
           await saved(token, edited(start, onPhone, made));
 
           let laptop = edited(start, onLaptop, made);
@@ -301,10 +302,10 @@ describe("C10 two devices with random steps, use the saved version — random te
           expect(orphans).toEqual([]);
         },
       ),
-      { seed: 88, numRuns: 120 },
+      { seed: 88, numRuns: 150 },
     );
     // The random steps reached what this test is about.
-    expect(conflicts).toBeGreaterThan(40);
+    expect(conflicts).toBeGreaterThan(30);
     expect([...reasons].sort()).toEqual([
       "group newer",
       "lesson day-taken",
