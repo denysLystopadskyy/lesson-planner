@@ -333,7 +333,7 @@ describe("C11 the browser modules against the real server — scenario-based tes
  * Defects of moves, each pinned with the answer it should give (testing.md: a
  * known defect gets a DEF row and a pinned test). DEF-052, DEF-053 and DEF-055
  * are fixed in batch 8.8a, so their tests run. DEF-050, DEF-051,
- * DEF-079 and DEF-080 are open: Vitest has no `fixme`, so they are skipped. The
+ * DEF-079, DEF-080 and DEF-081 are open: Vitest has no `fixme`, so they are skipped. The
  * app first writes moves in batch 8.8b, so only DEF-079 can happen before it.
  */
 describe("Defects of moves, fixed and pinned — error guessing", () => {
@@ -610,5 +610,40 @@ describe("Defects of moves, fixed and pinned — error guessing", () => {
     expect((await device(token)).items.lessons).toEqual([
       { ...a, status: "postponed" },
     ]);
+  });
+
+  it.skip("DEF-081: keep mine on a taken day, then the saved version of the other lesson, gives the moved lesson back", async () => {
+    const { token, g, phone, laptop, first } = await twoDevices((groupId) => [
+      lesson(groupId, { localDate: "2027-01-05", chargedMonth: "2027-01" }),
+    ]);
+    const [a] = first;
+    if (!a) throw new Error("expected a lesson");
+    const day = { localDate: "2027-02-01" };
+    const h = lesson(g.id, { ...day, chargedMonth: "2027-02" });
+    const withH = await save(token, {
+      ...phone,
+      items: { ...phone.items, lessons: [a, h] },
+    });
+    // The laptop moves A to that day, and she keeps her screen: A moves to H.
+    const m = lesson(g.id, { ...day, chargedMonth: "2027-01" });
+    const mine = {
+      ...laptop.items,
+      lessons: [{ ...a, status: "moved" as const, movedTo: m.id }, m],
+    };
+    const taken = await conflictsOf(token, mine, laptop.view);
+    const kept = resolve(mine, laptop.view, taken, "mine");
+    // Before her next save the phone changes H, and she takes the saved one.
+    const theirs = { ...h, startTime: "11:00" };
+    await save(token, {
+      ...withH,
+      items: { ...withH.items, lessons: [a, theirs] },
+    });
+    const newer = await conflictsOf(token, kept.items, kept.view);
+    const next = resolve(kept.items, kept.view, newer, "saved");
+    await save(token, { ...laptop, ...next });
+    // H is the phone's own lesson, so A must be charged in January again.
+    const stored = (await device(token)).items.lessons;
+    expect(stored.find(({ id }) => id === h.id)).toEqual(theirs);
+    expect(stored.find(({ id }) => id === a.id)).toEqual(a);
   });
 });
