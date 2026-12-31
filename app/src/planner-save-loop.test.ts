@@ -1401,3 +1401,23 @@ describe("Known defects of the replacement, pinned — error guessing", () => {
     expect(h.screen.elsewhere).toBe(0);
   });
 });
+
+describe("Known defects of the save indicator, pinned — error guessing", () => {
+  // DEF-070 (issue #169): a save that only removes something gives no new
+  // version, so "Saved hh:mm" keeps the time of an older save. The wanted
+  // result is not decided yet; this pins the simplest rule of the issue: the
+  // time moves with every save that the server confirmed.
+  it.skip("DEF-070: a save that only removes something moves the time of the last save", async () => {
+    const h = startLoop();
+    expect(h.screen.sync.savedAt).toBe(T0);
+    h.edit({ ...h.screen.items, groups: [], lessons: [] });
+    await advance(1000);
+    expect(changesOf(0)).toMatchObject([{ kind: "group", deleted: true }]);
+    request(0).answer(200, savedAnswer(0, 2, T1));
+    await settle();
+    h.render();
+
+    expect(h.screen.sync.status).toBe("saved");
+    expect(h.screen.sync.savedAt).not.toBe(T0);
+  });
+});
