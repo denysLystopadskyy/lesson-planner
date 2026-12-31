@@ -23,7 +23,10 @@ import {
   saveDateChanges,
   selectCalendarDays,
 } from "../ui/screenplay/tasks/schedule-tasks";
-import { goBackInHistory } from "../ui/screenplay/tasks/week-tasks";
+import {
+  goBackInHistory,
+  returnToThePageAt,
+} from "../ui/screenplay/tasks/week-tasks";
 import { weekLessons } from "../ui/screenplay/questions/week-questions";
 
 /**
@@ -389,6 +392,104 @@ fourGroups.describe(
     );
   },
 );
+
+const needy = (name: string, dates: string[]) => buildGroup({ name, dates });
+
+const withOldGroup = configureTest({
+  serverState: plannerState({
+    groups: [
+      needy("Old", ["2026-04-19"]),
+      needy("At the edge", ["2026-04-20"]),
+      needy("Current", ["2026-06-16"]),
+      needy("Empty", []),
+    ],
+  }),
+});
+
+withOldGroup.describe("C30 Old groups — decision table testing", () => {
+  // The owner, 2026-12-31: "Ignore old groups".
+  withOldGroup(
+    "The card and the round leave the old group out, and it keeps its dialog and its editor",
+    async ({ actor, page, request, sessionToken }) => {
+      const { groupModal, groupSetup } = actor.abilityTo(BrowseTheWeb);
+      await expect(groupSetup.card).toContainText("3 to go");
+      await actor.attemptsTo(startGroupSetup());
+      for (const [name, counter] of [
+        ["At the edge", "1 of 3"],
+        ["Current", "2 of 3"],
+        ["Empty", "3 of 3"],
+      ] as const) {
+        await expect(groupModal.title).toHaveText(name);
+        await expect(groupModal.counter).toHaveText(counter);
+        await actor.attemptsTo(typeTimes({ participants: "4" }), saveEditor());
+      }
+      await expect(groupModal.modal).toBeHidden();
+
+      const answer = nextSaveAnswer(page);
+      await actor.attemptsTo(openGroupCard("Old"));
+      await groupModal.enterEditMode();
+      await actor.attemptsTo(
+        typeTimes({ participants: "2", times: { Monday: "17:00" } }),
+        saveEditor(),
+      );
+      expect((await answer).status()).toBe(200);
+      expect(await savedGroups(request, tokenOf(sessionToken))).toContainEqual([
+        "Old",
+        2,
+        { "1": "17:00" },
+        90,
+      ]);
+    },
+  );
+});
+
+const onlyOldGroup = configureTest({
+  serverState: plannerState({ groups: [needy("Old", ["2026-04-19"])] }),
+});
+
+onlyOldGroup.describe("C30 Old groups — decision table testing", () => {
+  onlyOldGroup(
+    "With only an old group there is no card, and the address of the setup is the main page",
+    async ({ actor, page }) => {
+      const { groupModal, groupSetup, planner } = actor.abilityTo(BrowseTheWeb);
+      await page.goto("/#/setup");
+      await page.reload();
+      await expect(planner.groupCard("Old")).toBeVisible();
+      await expect(groupSetup.card).toHaveCount(0);
+      await expect(groupModal.modal).toHaveCount(0);
+    },
+  );
+});
+
+const edgeGroup = configureTest({
+  serverState: plannerState({
+    groups: [needy("At the edge", ["2026-04-20"])],
+  }),
+});
+
+edgeGroup.describe("C30 Old groups — decision table testing", () => {
+  edgeGroup(
+    "A group that gets old while its editor is open: the editor stays, and what she typed is saved",
+    async ({ actor, page, request, sessionToken }) => {
+      const { groupModal, groupSetup } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(
+        startGroupSetup(),
+        typeTimes({ participants: "4" }),
+        returnToThePageAt(new Date("2026-06-16T09:00:00Z")),
+      );
+      await expect(groupSetup.card).toHaveCount(0);
+      await expect(groupModal.participantsInput).toHaveValue("4");
+
+      const answer = nextSaveAnswer(page);
+      await actor.attemptsTo(saveEditor());
+      expect((await answer).status()).toBe(200);
+      await expect(groupModal.modal).toBeHidden();
+      expect(await savedGroups(request, tokenOf(sessionToken))).toEqual([
+        ["At the edge", 4, {}, 90],
+      ]);
+    },
+  );
+});
 
 twoGroups.describe(
   "C13 The ways out of the editor — decision table testing",

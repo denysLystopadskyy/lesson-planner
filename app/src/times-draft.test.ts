@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { GroupItem } from "../../shared/planner/types";
 import type { GroupTimes } from "./lesson-times";
 import {
   daysToShow,
@@ -8,6 +7,7 @@ import {
   nextToSetUp,
   timesOfDraft,
   timesRefusal,
+  type SetupGroup,
 } from "./times-draft";
 
 /**
@@ -120,13 +120,14 @@ describe("8.7 C11 the first refused field of a group — equivalence partitionin
 });
 
 describe("8.7 C12 how many groups still need values — decision table testing", () => {
-  const group = (over: Partial<GroupItem>): GroupItem => ({
+  const group = (over: Partial<SetupGroup>): SetupGroup => ({
     ...full,
     name: "A",
     priceMinor: 1,
     currency: "UAH",
     position: 0,
     months: {},
+    dates: ["2026-06-15"],
     ...over,
   });
 
@@ -136,7 +137,31 @@ describe("8.7 C12 how many groups still need values — decision table testing",
     ["no usual time", { usualTimes: {} }, 1],
     ["neither", { participants: null, usualTimes: {} }, 1],
   ])("a group with %s", (_title, over, count) => {
-    expect(groupsToSetUp([group({}), group(over)])).toBe(count);
+    expect(groupsToSetUp([group({}), group(over)], "2026-06-15")).toBe(count);
+  });
+
+  // The owner, 2026-12-31: "Ignore old groups". Monday 15 June 2026 minus 56
+  // days is Monday 20 April, as for the days that the editor shows (C25).
+  it.each<[string, string[], number]>([
+    ["only 57 days ago", ["2026-04-19"], 0],
+    ["56 days ago", ["2026-04-20"], 1],
+    ["55 days ago", ["2026-04-21"], 1],
+    ["only in the future", ["2027-01-06"], 1],
+    ["long ago and lately", ["2025-01-06", "2026-06-08"], 1],
+    ["none at all: a new group, not an old one", [], 1],
+  ])("C30 a group with no values and lessons %s", (_title, dates, count) => {
+    const needy = { participants: null, usualTimes: {}, dates };
+    expect(groupsToSetUp([group(needy)], "2026-06-15")).toBe(count);
+    expect(groupsToSetUp([group({ dates })], "2026-06-15")).toBe(0);
+  });
+
+  it("C30 a group whose last recent date goes stops counting; one whose last date of all goes still counts", () => {
+    const needy = { participants: null, dates: ["2025-01-06", "2026-06-15"] };
+    const count = (dates: string[]) =>
+      groupsToSetUp([group({ ...needy, dates })], "2026-06-15");
+    expect(count(needy.dates)).toBe(1);
+    expect(count(["2025-01-06"])).toBe(0);
+    expect(count([])).toBe(1);
   });
 });
 
@@ -177,9 +202,14 @@ describe("8.7 C25 the days the editor shows — 3-value boundary value analysis"
 });
 
 describe("8.7 C26 the next group of the round — equivalence partitioning", () => {
-  const item = (id: string, done: boolean): GroupItem => ({
+  const item = (
+    id: string,
+    done: boolean,
+    date = "2026-06-15",
+  ): SetupGroup => ({
     ...full,
     id,
+    dates: [date],
     participants: done ? 4 : null,
     name: id,
     priceMinor: 1,
@@ -192,14 +222,19 @@ describe("8.7 C26 the next group of the round — equivalence partitioning", () 
     item("b", false),
     item("c", true),
     item("d", false),
+    item("e", false, "2026-04-19"),
   ];
 
   it.each([
     ["the first that needs details", null, "b"],
     ["after it, without the complete one between", "b", "d"],
-    ["after the last: none, though b still needs details", "d", null],
+    [
+      "after the last: none, though b still needs details, and e is an old group",
+      "d",
+      null,
+    ],
     ["after a group that is not there: none", "x", null],
   ])("%s", (_title, after, next) => {
-    expect(nextToSetUp(groups, after)?.id ?? null).toBe(next);
+    expect(nextToSetUp(groups, after, "2026-06-15")?.id ?? null).toBe(next);
   });
 });

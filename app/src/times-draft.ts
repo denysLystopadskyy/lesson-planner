@@ -154,14 +154,19 @@ export const daysToShow = (
   );
 };
 
+/** A group with the dates of its lessons, as the setup needs it. */
+export type SetupGroup = GroupItem & { dates: readonly DateKey[] };
+
 /** A group with no number of participants or no usual time. */
 const needsDetails = (group: GroupItem): boolean =>
   group.participants === null ||
   WEEKDAYS.every((day) => group.usualTimes[day] === undefined);
 
 /** How many groups need details. */
-export const groupsToSetUp = (groups: readonly GroupItem[]): number =>
-  groups.filter(needsDetails).length;
+export const groupsToSetUp = (
+  groups: readonly SetupGroup[],
+  _today: DateKey,
+): number => groups.filter(needsDetails).length;
 
 /**
  * The next group of the setup: the first one after `after` that needs details,
@@ -169,9 +174,10 @@ export const groupsToSetUp = (groups: readonly GroupItem[]): number =>
  * that she saved with no number of participants does not come up again.
  */
 export const nextToSetUp = (
-  ordered: readonly GroupItem[],
+  ordered: readonly SetupGroup[],
   after: Id | null,
-): GroupItem | null => {
+  _today: DateKey,
+): SetupGroup | null => {
   const at = ordered.findIndex((group) => group.id === after);
   if (after !== null && at === -1) return null;
   return ordered.slice(at + 1).find(needsDetails) ?? null;

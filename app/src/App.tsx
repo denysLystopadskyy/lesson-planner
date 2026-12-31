@@ -208,7 +208,11 @@ export const App = () => {
   // the versions it was opened on, and a change made on another device
   // meanwhile comes back as a conflict, never as a silent overwrite.
   const changingTimeZone = showAccount && editorRoute.view === "timeZone";
-  const toSetUp = groupsToSetUp(items.groups);
+  const setupGroups = groups.flatMap(({ id, dates }) => {
+    const item = items.groups.find((group) => group.id === id);
+    return item === undefined ? [] : [{ ...item, dates }];
+  });
+  const toSetUp = groupsToSetUp(setupGroups, today);
   const settingUp = editorRoute.view === "setup" && toSetUp > 0;
   // The address of a lesson that is not there, or whose time the week does not
   // let her change, shows the page behind it.
@@ -807,7 +811,8 @@ export const App = () => {
       {settingUp && (
         <GroupSetup
           groups={groups}
-          items={items.groups}
+          setupGroups={setupGroups}
+          today={today}
           settings={settings}
           timeZone={items.timeZone}
           onSave={saveTimes}

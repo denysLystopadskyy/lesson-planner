@@ -1,8 +1,13 @@
 import { useState } from "react";
-import type { GroupItem, Id } from "../../shared/planner/types";
+import type { DateKey, Id } from "../../shared/planner/types";
 import { GroupModal } from "./GroupModal";
 import { inListOrder } from "./group-order";
-import { groupsToSetUp, nextToSetUp, type TimesDraft } from "./times-draft";
+import {
+  groupsToSetUp,
+  nextToSetUp,
+  type SetupGroup,
+  type TimesDraft,
+} from "./times-draft";
 import type { ScreenGroup } from "./planner-screen";
 import type { Settings } from "./types";
 
@@ -18,7 +23,9 @@ import type { Settings } from "./types";
  */
 type Props = {
   groups: readonly ScreenGroup[];
-  items: readonly GroupItem[];
+  /** The same groups, as the setup counts them. */
+  setupGroups: readonly SetupGroup[];
+  today: DateKey;
   settings: Settings;
   timeZone: string;
   onSave: (id: Id, times: TimesDraft) => void;
@@ -27,18 +34,17 @@ type Props = {
 
 export const GroupSetup = ({
   groups,
-  items,
+  setupGroups,
+  today,
   settings,
   timeZone,
   onSave,
   onClose,
 }: Props) => {
-  const ordered = inListOrder(
-    groups.flatMap(({ id }) => items.find((item) => item.id === id) ?? []),
-  );
-  const [total] = useState(() => groupsToSetUp(ordered));
+  const ordered = inListOrder(setupGroups);
+  const [total] = useState(() => groupsToSetUp(ordered, today));
   const [at, setAt] = useState(() => ({
-    id: nextToSetUp(ordered, null)?.id ?? null,
+    id: nextToSetUp(ordered, null, today)?.id ?? null,
     position: 1,
   }));
   const group = groups.find(({ id }) => id === at.id);
@@ -55,7 +61,7 @@ export const GroupSetup = ({
         onSave(group.id, times);
       }}
       onNextGroup={() => {
-        const next = nextToSetUp(ordered, at.id);
+        const next = nextToSetUp(ordered, at.id, today);
         if (next === null) onClose();
         else setAt({ id: next.id, position: at.position + 1 });
       }}
