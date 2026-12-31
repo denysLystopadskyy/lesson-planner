@@ -182,7 +182,7 @@ for an account that has not moved nothing below changes an answer.
   previous one becomes a version), keeps every lesson, group and the planner
   row in `row_history`, removes the rows, clears `moved_at` and sets
   `locked`. It refuses what the old document cannot hold: a lesson that is not
-  planned, has a time, is not 60 minutes or is charged in another month than
+  planned, has a time, is not 60 or 90 minutes (the two lengths a conversion wrote) or is charged in another month than
   its date, or a group with participants, usual times or another usual
   length (so it works only until the first such value of batch 8.7 is saved). **`db/runbooks/reopen-after-return.sql`**
   clears `locked` after a release that moves again; it is a file of its own,

@@ -152,6 +152,14 @@ Owner decision, in chat, 2026-12-17, after reading RP-12.
     work the same way (`cascadeDefaultPrice`). An emptied usual time empties
     the lessons that still have it. **(ours**; the first rule is the design's,
     the last two are the builder's calls, changeable by the owner**)**
+  - **DM-34. The length of a lesson belongs to its group; the start time can be
+    a lesson's own.** Decided by the owner on 2026-12-31, in chat: "Lesson has
+    stable duration in context of 1 group. Default is 90 min. Let's start with
+    it with possibility to customize per group", and "Time only" for the dialog
+    of one lesson. `DEFAULT_USUAL_MINUTES` in `shared/planner/types.ts` is the
+    one place for the 90. `lessons.minutes` stays, because a past lesson keeps
+    the length it had and a backup can hold another one: read the length from
+    the lesson, never from its group.
   - **"Today" is the date in the time zone of the account**, from one function,
     `todayIn` in `app/src/lesson-times.ts`. Never read a date from the device's
     clock directly.

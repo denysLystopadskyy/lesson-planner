@@ -4,10 +4,11 @@ Phase 8 · [Plan home](README.md) · Prev: [8.6c](p8-06c-replaced-on-another-dev
 · Next: 8.8 (not written yet) · Issue:
 [#125](https://github.com/denysLystopadskyy/lesson-planner/issues/125)
 
-**Status (2026-12-31):** built, except the dialog for one lesson, which waits for the
-owner (question 1). The planning session read this page at `2996059` and gave the go for
-the rest. The Linux pictures wait for the owner too (question 2), so the `checks` job is
-red on the pixel checks. Not reviewed yet, not merged.
+**Status (2026-12-31):** built. The owner answered question 1 on the same day ("Decided by
+the owner" below), and the dialog for one lesson is in. **One part is not built and waits
+for a decision:** how the groups that hold 60 minutes today get to 90 (question 4). The
+Linux pictures wait for the owner (question 2), so the `checks` job is red on the pixel
+checks. Not reviewed yet, not merged.
 
 ## Goal
 
@@ -53,6 +54,29 @@ Nothing in it turns a local time into an instant.
 29 March 2026 the time 02:30 does not exist in Warsaw, and on 25 October it exists
 twice. That matters only when the app asks "has this lesson ended?", which is batch 8.9.
 
+## Decided by the owner (2026-12-31, in chat)
+
+- **The small dialog for one lesson is in this batch:** "yes" (question 1).
+- **The length belongs to the group:** "Lesson has stable duration in context of 1 group.
+  Default is 90 min. Let's start with it with possibility to customize per group."
+- **The dialog for one lesson changes the start time only**, with no field for the length:
+  "Time only", on a question card.
+
+The design said "60 at first" for the length and "change the time or the length" for one
+lesson. Both have a dated note there.
+
+What follows from it here:
+
+- `DEFAULT_USUAL_MINUTES = 90` in `shared/planner/types.ts` is the one place. A new group on the
+  screen, the form of a new group and the conversion of an old document or a file read it. The column
+  default in `db/schema.ts` still says 60. It is never used, because the server always sends the value,
+  and changing it needs a migration.
+- She changes the length of a group in the setup dialog and in the group dialog. The limits stay: 5 to
+  1440 minutes (C11).
+- **A lesson can still hold another length than its group:** a past lesson after the group's length
+  changed, or a lesson from a version 2 backup. The app keeps it as it is, and decision 3 leaves it alone.
+  The dialog shows the length of the lesson, not of the group.
+
 ## Decisions
 
 ### 1. A date added in the calendar editor
@@ -91,13 +115,15 @@ usual value, get the new one. A lesson she changed by hand stays."
 | the old usual time             | stays    | new   | new   |
 | another time (changed by hand) | stays    | stays | stays |
 
-**The length** has no "none", so it has two rows: the old usual length, and another one.
+**The length** has no "none", so it has two rows: the old usual length, and another one. No screen
+gives one lesson a length of its own (the owner's decision), so the second row is only for a lesson from a
+backup or from an earlier usual length.
 
 The design does not say these. **The builder's calls, changeable.** The planning session
 accepted them as working decisions on 2026-12-31 and tells the owner about them:
 
-1. **Time and length are decided one by one.** She moves a lesson to 18:00 by hand and
-   leaves its length. A new usual length still reaches it; a new usual time does not.
+1. **Time and length are decided one by one.** She moves a lesson to 18:00 by hand. A new
+   usual length still reaches it, as the owner's rule wants; a new usual time does not.
    The design says "still have the old usual **value**", and the price rule
    (`cascadeDefaultPrice`) also looks at one value.
 2. **An emptied usual time empties the lessons that still have it.** She typed 17:00 for
@@ -132,13 +158,13 @@ zone of the account once it is saved.
 
 ### 5. Where she enters these values
 
-| Screen                                                 | What it holds                                                                                                                                                                                    |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Participants and times** (`GroupSetupForm.tsx`, new) | One dialog, one Save, all groups: participants, usual length, seven start times. It shows the time zone as text and says where to change it. Address `#/setup`, so Back closes it                |
-| The week section                                       | A button that opens that dialog, and a line with the number of groups that have no number of participants or no usual time. Each lesson shows its time, or "no time", as in the design's picture |
-| The group dialog (`GroupModal.tsx`)                    | The same fields for one group, in its form and its summary                                                                                                                                       |
-| The account page                                       | Shows the time zone, with **Change time zone**, which opens a small dialog. Address `#/account/time-zone`                                                                                        |
-| One lesson                                             | **Open** (question 1): a small dialog for the time and the length of one planned lesson                                                                                                          |
+| Screen                                                 | What it holds                                                                                                                                                                                                                                                                                           |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Participants and times** (`GroupSetupForm.tsx`, new) | One dialog, one Save, all groups: participants, usual length, seven start times. It shows the time zone as text and says where to change it. Address `#/setup`, so Back closes it                                                                                                                       |
+| The week section                                       | A button that opens that dialog, and a line with the number of groups that have no number of participants or no usual time. Each lesson shows its time, or "no time", as in the design's picture                                                                                                        |
+| The group dialog (`GroupModal.tsx`)                    | The same fields for one group, in its form and its summary                                                                                                                                                                                                                                              |
+| The account page                                       | Shows the time zone, with **Change time zone**, which opens a small dialog. Address `#/account/time-zone`                                                                                                                                                                                               |
+| One lesson (`LessonDialog.tsx`, new)                   | A button **Change time** beside each planned lesson of the week opens a small dialog with one field, the start time. An empty field is "no time". The length is shown and has no field: the owner decided "Time only". Address `#/lesson/<id>`; a lesson that is not there or not planned opens nothing |
 
 In a day, lessons with a time come first, by time. Lessons with no time come after them, by
 name **(builder's call)**.
@@ -171,12 +197,26 @@ only shows it.
 
 They need an action that writes `movedTo` or gives a lesson that keeps its id another day. This
 batch has five actions that change lessons: Done in the calendar, the setup dialog, the group form,
-the time zone and (if built) one lesson's time. **None does either.** They write `startTime`,
+the time zone and one lesson's time. **None does either.** They write `startTime`,
 `minutes` and `timeZone` of kept lessons, and nothing else. C9 shows it on random planners, for
 each action: of a kept lesson only those three may differ, and `localDate`, `movedTo`, `status` and
 `chargedMonth` are equal before and after.
 
-### 9. A conflict can undo half of a changed usual time (DEF-071, new)
+### 9. Escape in a time field left the planner (found and fixed here)
+
+**Found by a test of the lesson dialog.** Chromium 153 sends the `cancel` event of a dialog **twice** for
+one Escape while the focus is in a time field, and the second one cannot be refused. "Close" is one step back
+in the history, so the app went back twice and left the planner. After "Discard what you typed?" was answered
+with no, the browser closed the form anyway. The setup form and the group form of this batch had it too.
+Production does not: it has no time field.
+
+**The fix is in `Dialog.tsx`, for every dialog:** the Escape **key** is handled and stopped, so the browser
+starts no close request of its own. `onCancel` stays for a close request with no key, such as Android's back
+gesture. Looked at: the [`cancel` event on MDN](https://developer.mozilla.org/docs/Web/API/HTMLDialogElement/cancel_event)
+and [Chromium's notes on close requests](https://groups.google.com/a/chromium.org/g/blink-dev/c/jM5au7yYzHM).
+No report of exactly this was found. It has no DEF row, because it never reached `main`.
+
+### 10. A conflict can undo half of a changed usual time (DEF-071, new)
 
 **Found while writing this page, and reproduced** with a temporary test of `resolve` on `d5f2e2d`.
 She changes Monday from 17:00 to 18:00, and the lessons follow. Another device renamed the group
@@ -197,6 +237,10 @@ times or another length (`api/return-runbook.test.ts`, C3). The design says the 
 problem is repaired with a new version, not by going back." So once she has saved the first such value,
 **there is no way back to the old document.** Before that, the runbook still works.
 
+**The length.** The runbook accepts 60 and 90 minutes: a conversion wrote 60 before this batch and writes 90
+since, and nobody chose either. **One loss is possible:** a group whose only change is a length set by her to
+60 or to 90 goes back without a refusal, and a later move gives it 90.
+
 | What went wrong              | What to do                                                                                                                                        | Shown by                                                                                |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | The new screens are wrong    | `git revert` of this pull request. The build of 8.6c does not show times and participants, and it **keeps** them: it copies what it does not show | C18, on the code of `d5f2e2d`. A new date made by that build has no time                |
@@ -212,11 +256,8 @@ A revert pull request fails the `tdd-evidence` job, which is not required (testi
 
 ## Questions
 
-1. **Does this batch let her change the time of one lesson by hand?** The design has the row "planned, Change
-   time or length", and says nothing about the batch. The plan puts `LessonDialog.tsx` in 8.8. **Recommended:
-   yes, a small dialog with the time and the length only.** Without it "a lesson she changed by hand" cannot
-   exist on production, and until 8.8 she could not correct a lesson that is at another time once. Batch 8.8
-   then adds its actions to this dialog.
+1. **Answered by the owner on 2026-12-31: yes, and the start time only** ("Decided by the owner"). Batch 8.8
+   adds its actions to this dialog.
 2. **The Linux pictures.** The week section, the group dialog and its form change, so the Linux baselines must
    be made again. The `checks` job stays red until then. **Recommended: the owner allows one run of
    `baselines.yml` on this branch**, after approving the pictures. It reads no secret and commits nothing.
@@ -224,10 +265,34 @@ A revert pull request fails the `tdd-evidence` job, which is not required (testi
    shows the time before the switch. **Recommended: yes, replace it on the day of the merge** (a Neon write,
    the owner's yes), because the owner accepted the switch and the old documents are still in the database.
 
-If the answer to question 1 is "leave it to 8.8", one sentence of the setup dialog is wrong until then and must
-change: "A lesson that you changed by hand stays as it is."
+4. **How do the groups that hold 60 minutes today get to 90?** Every group and lesson of both accounts holds
+   the 60 that the conversion wrote. Nothing is built for this; the ways are compared below.
 
-Everything else is built.
+### Question 4: from 60 to 90
+
+Nobody could choose a length on production yet, so a 60 there is always the conversion's. **What stays wrong
+until it is solved:** the forms and the lesson dialog say 60, and a date she adds gets 60. No price, message,
+date or time depends on the length in this batch. Batch 8.9 is the first to read it ("has this lesson ended?").
+
+| Way                                           | How                                                                                                                                                                                                                              | For                                                                                                                                                                                                                        | Against                                                                                                                                                                                                                               |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A. The forms propose 90** (recommended)     | A group with 60, no participants and no usual times is one she never set up. For it the setup form and the group form show 90 in the length field. Her Save writes it, and its planned lessons from today on follow (decision 3) | She sees the number before it is saved. The app's own save path: history, versions and conflicts as for every edit. No Neon write and no order on the day of the merge. She must open this form anyway, to enter the times | Until her first Save the values stay 60. Planned lessons from before that day keep 60, and they have no start time, so 8.9 cannot use their length. If she wants 60 and enters nothing else, the form proposes 90 again the next time |
+| B. The app changes them itself at a load      | The first load of the new version sends 90 for every such group and lesson                                                                                                                                                       | Nothing to do for her                                                                                                                                                                                                      | A write that she did not make and does not see, for every group and lesson in one save. Two open tabs both send it, and one meets a conflict she cannot understand. The code must know for ever that it has run once                  |
+| C. An SQL step on production before the merge | One transaction for each account: old rows to `row_history`, 60 to 90 in both tables, `updated_at` and `revision` raised, under the planner's row lock                                                                           | Exact today, because no screen can write a length yet. Every lesson, also the past ones                                                                                                                                    | A Neon write by hand on her rows, with the owner's yes, a rehearsal on a branch and a file with its own tests, for a number that nothing reads yet. A date added between the step and the merge gets 60 again                         |
+
+**What an open tab with the build of 8.6c does.** It never shows a length and keeps the one it loaded (C18).
+
+- _Way A:_ nothing, until she saves the form in a new tab. Then the old tab is like any second device. With
+  nothing unsent it loads the planner again after its next save, or when it was hidden for more than a minute.
+  With an unsent change of the same group or lesson it meets a conflict, and "Keep this screen" would write
+  that row back as the old tab knows it: with 60, and also without the participants and times. This is the same
+  for every value of this batch, so step 1 after the merge already says: reload every open tab.
+- _Way B:_ the same, but at a moment that nobody chose.
+- _Way C:_ the same, and more likely: the step runs before the merge, when every open tab is an old one.
+
+**Not tried:** the three ways themselves. Known from tests: a changed length reaches the planned lessons from
+today on and no others (C7), the old build keeps a length it does not show (C18). **Work for A:** one rule in
+`draftOfTimes`, with its Red tests; no change on the server.
 
 ## Product risks
 
@@ -248,7 +313,7 @@ The numbers are the builder's proposals. The owner rates risks.
 - [x] The test basis above is written down.
 - [x] This batch can pass its own exit criteria with only what it ships, with one condition: the Linux baselines
       need one workflow run that the owner allows (question 2).
-- [ ] Question 1 is answered, before the lesson dialog is built.
+- [x] Question 1 is answered, before the lesson dialog is built.
 - [x] #167 is merged (`05083f9`), before the hub and the registry are changed here.
 
 ## Test conditions
@@ -256,32 +321,32 @@ The numbers are the builder's proposals. The owner rates risks.
 CT is component testing, CIT is component integration testing, ST is system testing. All are functional and
 black-box unless the row says something else.
 
-| ID  | Test condition                                                | Level                             | Technique                                                 | Coverage items                                                                                                                                                                               | File                                                            |
-| --- | ------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| C1  | Today in `Europe/Warsaw`                                      | CT                                | 3-value boundary value analysis                           | 15: the start and the end of 29 March, the start and the end of 25 October, the new year; each 1 ms before, at, and 1 ms after                                                               | `app/src/lesson-times.test.ts`                                  |
-| C2  | Today follows the zone it is given, not the machine           | CT                                | Equivalence partitioning                                  | 3: one instant in Warsaw, Los Angeles and UTC, on a machine in a fourth zone                                                                                                                 | the same                                                        |
-| C3  | The usual time of a date                                      | CT                                | Boundary value analysis                                   | 4: Monday, Sunday, a weekday with no time, a group with no times                                                                                                                             | the same                                                        |
-| C4  | A date added in the calendar                                  | CIT                               | Decision table testing                                    | 3: the weekday has a time; it has none; a past date. The length is the group's                                                                                                               | `api/planner-screen.test.ts`                                    |
-| C5  | A date removed and added again                                | CIT, ST                           | State transition testing                                  | 3: the rows of decision 2                                                                                                                                                                    | the same, and `e2e/features/lesson-times.spec.ts`               |
-| C6  | A new usual time                                              | CT                                | Decision table testing                                    | 14: the 9 rules of decision 3; an emptied time; an unchanged weekday; another weekday; another group; a lesson that is not planned                                                           | `app/src/lesson-times.test.ts`                                  |
-| C7  | A new usual length                                            | CT                                | Decision table testing                                    | 7: old length or another × past, today, later; a time set by hand with the old length                                                                                                        | the same                                                        |
-| C8  | A new time zone                                               | CT                                | Decision table testing                                    | 7: a planned lesson in the past, today, later; not planned; start times stay; today in the new zone; the same zone changes nothing                                                           | the same                                                        |
-| C9  | No action writes `movedTo` or gives a kept lesson another day | CIT                               | Checklist-based testing, on random planners               | 5: the actions of decision 8                                                                                                                                                                 | `api/planner-screen.test.ts`                                    |
-| C10 | No new value changes a payment message                        | CIT                               | Metamorphic testing                                       | 3: after the setup, after a new zone, after a changed lesson                                                                                                                                 | the same                                                        |
-| C11 | What the forms refuse                                         | CT                                | 2-value boundary value analysis, equivalence partitioning | 12: participants 0, 1, 500, 501, empty, 1.5, not a number; minutes 4, 5, 1440, 1441, empty                                                                                                   | `app/src/limits.test.ts`, `app/src/times-draft.test.ts`         |
-| C12 | One form sets all groups                                      | ST                                | Scenario-based testing                                    | 5: two groups in one Save, read on the server; the line with the number of groups goes; a refusal names the group and saves nothing; a time typed in part is refused; planned lessons follow | `e2e/features/group-setup.spec.ts`                              |
-| C13 | The ways out of the setup dialog                              | ST                                | State transition testing                                  | 5: Cancel and Escape with nothing typed; Escape after typing, stay and leave; Back                                                                                                           | the same                                                        |
-| C14 | The group dialog                                              | ST                                | CRUD testing                                              | 3: create with the new values, read them, change them                                                                                                                                        | the same                                                        |
-| C15 | The account and the device are in different zones             | ST                                | Decision table testing                                    | 4: today and the week; the calendar's marked day and Today button; the months of the price rule; the zone changes while the page is open                                                     | `e2e/features/account-time-zone.spec.ts`                        |
-| C16 | The time zone dialog                                          | ST                                | Equivalence partitioning                                  | 3: shows a stored zone the browser's list has; one it does not have; saves the zone and the planned lessons from today                                                                       | the same                                                        |
-| C17 | A time in the week                                            | CT, ST                            | Equivalence partitioning                                  | 4: order by time; no time comes last; the row shows the time; the row shows "no time"                                                                                                        | `app/src/week.test.ts`, `e2e/features/lesson-times.spec.ts`     |
-| C18 | The way back                                                  | CIT                               | Equivalence partitioning (characterization)               | 4: the build before this one keeps participants, usual times and length, and lesson times and lengths; part B of the runbook restores the new fields                                         | `api/planner-screen.test.ts`, `api/planner-history.test.ts`     |
-| C19 | A load and a conflict while a new editor is open              | ST                                | State transition testing                                  | 2: a load waits for the editor; "Use the saved version" closes it                                                                                                                            | `e2e/features/two-tabs.spec.ts`                                 |
-| C20 | Accessibility of the new dialogs and the week                 | ST, non-functional: accessibility | Checklist-based testing                                   | 4: an axe scan of the setup dialog and of the time zone dialog; every control is at least 24 × 24 pixels at 375 pixels; the page does not scroll sideways                                    | `e2e/features/a11y.spec.ts`, `e2e/features/group-setup.spec.ts` |
-| C21 | One lesson changed by hand (**open**, question 1)             | ST                                | State transition testing                                  | 3: a new time; no time again; the usual time changes later and this lesson stays                                                                                                             | `e2e/features/lesson-times.spec.ts`                             |
+| ID  | Test condition                                                | Level                             | Technique                                                 | Coverage items                                                                                                                                                                                                                                                                           | File                                                                                                                     |
+| --- | ------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| C1  | Today in `Europe/Warsaw`                                      | CT                                | 3-value boundary value analysis                           | 15: the start and the end of 29 March, the start and the end of 25 October, the new year; each 1 ms before, at, and 1 ms after                                                                                                                                                           | `app/src/lesson-times.test.ts`                                                                                           |
+| C2  | Today follows the zone it is given, not the machine           | CT                                | Equivalence partitioning                                  | 3: one instant in Warsaw, Los Angeles and UTC, on a machine in a fourth zone                                                                                                                                                                                                             | the same                                                                                                                 |
+| C3  | The usual time of a date                                      | CT                                | Boundary value analysis                                   | 4: Monday, Sunday, a weekday with no time, a group with no times                                                                                                                                                                                                                         | the same                                                                                                                 |
+| C4  | A date added in the calendar                                  | CIT                               | Decision table testing                                    | 3: the weekday has a time; it has none; a past date. The length is the group's                                                                                                                                                                                                           | `api/planner-screen.test.ts`                                                                                             |
+| C5  | A date removed and added again                                | CIT, ST                           | State transition testing                                  | 3: the rows of decision 2                                                                                                                                                                                                                                                                | the same, and `e2e/features/lesson-times.spec.ts`                                                                        |
+| C6  | A new usual time                                              | CT                                | Decision table testing                                    | 14: the 9 rules of decision 3; an emptied time; an unchanged weekday; another weekday; another group; a lesson that is not planned                                                                                                                                                       | `app/src/lesson-times.test.ts`                                                                                           |
+| C7  | A new usual length                                            | CT                                | Decision table testing                                    | 7: old length or another × past, today, later; a time set by hand with the old length                                                                                                                                                                                                    | the same                                                                                                                 |
+| C8  | A new time zone                                               | CT                                | Decision table testing                                    | 7: a planned lesson in the past, today, later; not planned; start times stay; today in the new zone; the same zone changes nothing                                                                                                                                                       | the same                                                                                                                 |
+| C9  | No action writes `movedTo` or gives a kept lesson another day | CIT                               | Checklist-based testing, on random planners               | 5: the actions of decision 8, one lesson's time included                                                                                                                                                                                                                                 | `api/planner-screen.test.ts`                                                                                             |
+| C10 | No new value changes a payment message                        | CIT                               | Metamorphic testing                                       | 3: after the setup, after a new zone, after a new time of one lesson                                                                                                                                                                                                                     | the same                                                                                                                 |
+| C11 | What the forms refuse                                         | CT                                | 2-value boundary value analysis, equivalence partitioning | 12: participants 0, 1, 500, 501, empty, 1.5, not a number; minutes 4, 5, 1440, 1441, empty                                                                                                                                                                                               | `app/src/limits.test.ts`, `app/src/times-draft.test.ts`                                                                  |
+| C12 | One form sets all groups                                      | ST                                | Scenario-based testing                                    | 5: two groups in one Save, read on the server; the line with the number of groups goes; a refusal names the group and saves nothing; a time typed in part is refused; planned lessons follow                                                                                             | `e2e/features/group-setup.spec.ts`                                                                                       |
+| C13 | The ways out of the setup dialog                              | ST                                | State transition testing                                  | 8: Cancel and Escape with nothing typed; Escape after typing, stay and leave; Back; Escape in a time field with nothing typed, with a time typed, and in the group form                                                                                                                  | the same                                                                                                                 |
+| C14 | The group dialog                                              | ST                                | CRUD testing                                              | 3: create with the new values, read them, change them                                                                                                                                                                                                                                    | the same                                                                                                                 |
+| C15 | The account and the device are in different zones             | ST                                | Decision table testing                                    | 4: today and the week; the calendar's marked day and Today button; the months of the price rule; the zone changes while the page is open                                                                                                                                                 | `e2e/features/account-time-zone.spec.ts`                                                                                 |
+| C16 | The time zone dialog                                          | ST                                | Equivalence partitioning                                  | 3: shows a stored zone the browser's list has; one it does not have; saves the zone and the planned lessons from today                                                                                                                                                                   | the same                                                                                                                 |
+| C17 | A time in the week                                            | CT, ST                            | Equivalence partitioning                                  | 4: order by time; no time comes last; the row shows the time; the row shows "no time"                                                                                                                                                                                                    | `app/src/week.test.ts`, `e2e/features/lesson-times.spec.ts`                                                              |
+| C18 | The way back                                                  | CIT                               | Equivalence partitioning (characterization)               | 4: the build before this one keeps participants, usual times and length, and lesson times and lengths; part B of the runbook restores the new fields                                                                                                                                     | `api/planner-screen.test.ts`, `api/planner-history.test.ts`                                                              |
+| C19 | A load and a conflict while a new editor is open              | ST                                | State transition testing                                  | 3: a load waits for the editor; "Use the saved version" closes it; the same for the lesson dialog                                                                                                                                                                                        | `e2e/features/two-tabs.spec.ts`                                                                                          |
+| C20 | Accessibility of the new dialogs and the week                 | ST, non-functional: accessibility | Checklist-based testing                                   | 5: an axe scan of the setup dialog, of the time zone dialog and of the lesson dialog; every control is at least 24 × 24 pixels at 375 pixels; the page does not scroll sideways                                                                                                          | `e2e/features/a11y.spec.ts`, `e2e/features/group-setup.spec.ts`                                                          |
+| C21 | One lesson changed by hand                                    | CT, ST                            | State transition testing, equivalence partitioning        | 10: a new time; no time again; the same time is no edit; the usual time changes later and this lesson stays; the length is shown and has no field; a time typed in part is refused; Cancel and Escape; a lesson that is not planned has no button; a link to it opens nothing; its route | `app/src/lesson-times.test.ts`, `app/src/route.test.ts`, `app/src/week.test.ts`, `e2e/features/lesson-times.spec.ts`     |
+| C22 | The length of a new group is 90 minutes                       | CT, CIT                           | Equivalence partitioning                                  | 5: a moved document; a group added on the screen, and its lessons; the form of a new group; the runbook returns a planner with 90; it returns one with 60                                                                                                                                | `api/planner-convert.test.ts`, `api/planner-screen.test.ts`, `app/src/times-draft.test.ts`, `api/return-runbook.test.ts` |
 
-113 coverage items. **108 are covered.** The other five wait for question 1: C21 (3), and the action
-"one lesson" in C9 and C10.
+130 coverage items, all covered.
 
 **The three "Done when" points of #125:** one form sets all groups — C12; a new usual time changes only
 planned lessons that she did not change by hand — C6, and C21 in the browser; "today" follows the account —
@@ -297,11 +362,14 @@ These describe today's behaviour, and the Red commits change them:
 
 - `api/planner-screen.test.ts` C20: a new lesson has no time. It still holds for a group with no usual times.
 - `app/src/week.test.ts`: `lessonsInWeek` and `dateKeyOf` get other arguments or go.
+- `api/planner-convert.test.ts`, `api/planner-move-column.test.ts` and `app/src/times-draft.test.ts`: the length
+  is 90, not 60. `api/return-runbook.test.ts` uses 45 as "another length".
 - `week-schedule.spec.ts` and `week-time-zone.spec.ts`: each row now also says "no time".
 - The lists of controls in `visual-layout`, `group-card-keyboard`, `smoke` and `a11y`.
 - The pictures `main-screen`, `group-dialog`, `group-edit-form` and `calendar-editor`. In `review-dialog`
   and `template-editor` only the week behind the dialog changed; the payment message in the first is the
-  same. Two pictures are new: `group-setup` and `time-zone-dialog`. So eight Linux pictures are needed.
+  same. Three pictures are new: `group-setup`, `time-zone-dialog` and `lesson-time`. So nine Linux pictures
+  are needed.
 
 ## Tasks
 
@@ -310,7 +378,10 @@ These describe today's behaviour, and the Red commits change them:
 - [x] C4, C5, C9, C10: `planner-screen.ts`.
 - [x] C15 to C17: the week with times, today, and the time zone dialog.
 - [x] C12 to C14, C19, C20: the setup dialog and the group dialog.
-- [ ] C21: one lesson's time, after the answer to question 1.
+- [x] C22: 90 minutes, and the return runbook.
+- [x] C21: one lesson's time.
+- [x] C13: Escape in a time field.
+- [ ] Question 4, after the answer.
 - [x] Skipped tests for DEF-070 and DEF-071. Each skip was removed once: each test fails for its reason ("Results").
 - [x] The comment "CI is advisory" in `api/deployed-entry.test.ts`.
 - [x] The macOS pictures, and screenshots for the owner from made-up data.
@@ -319,21 +390,28 @@ These describe today's behaviour, and the Red commits change them:
 
 ## TDD log
 
-| Step     | Commit    | Command                                                                         | Result                                                                                                                                                                                                   |
-| -------- | --------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Test     | `107f1cc` | `npx vitest run api/planner-screen.test.ts api/planner-history.test.ts`         | C18. Passes on the code of `d5f2e2d`; three seeded faults are caught ("Fault seeding")                                                                                                                   |
-| Red      | `df6c2d0` | `npx vitest run app/src/lesson-times.test.ts app/src/limits.test.ts`            | fails with: `not implemented` (73 failed)                                                                                                                                                                |
-| Green    | `f8efa7e` | the same                                                                        | passes                                                                                                                                                                                                   |
-| Red      | `5a04389` | `npx vitest run api/planner-screen.test.ts`                                     | fails with: `to match object { startTime: '17:00', minutes: 90 }` (3 failed). C9 and C10 are in this commit and pass at once: they watch what must not happen, and seeded faults show that they can fail |
-| Green    | `3e1ae4c` | the same                                                                        | passes                                                                                                                                                                                                   |
-| Red      | `1428624` | `npx vitest run app/src/week.test.ts app/src/route.test.ts`                     | fails with: `expected { view: 'main' } to deeply equal { view: 'setup' }` (6 failed; the five of the week say `groups.forEach is not a function`, because the function took another argument)            |
-| Red      | `1428624` | `npx playwright test e2e/features/account-time-zone.spec.ts --grep C15`         | fails with: `Received: "Week 15–21 Jun 2026"`                                                                                                                                                            |
-| Green    | `129b8fc` | both                                                                            | pass                                                                                                                                                                                                     |
-| Test     | `4f2c3a8` | `npx vitest run app/src/planner-save-loop.test.ts app/src/planner-sync.test.ts` | the skipped tests of DEF-070 and DEF-071                                                                                                                                                                 |
-| Red      | `cebe10b` | `npx vitest run app/src/times-draft.test.ts`                                    | fails with: `not implemented` (11 failed). `group-setup.spec.ts` of the same commit was run too: every test waits for a button that is not there                                                         |
-| Green    | `2056c82` | the same, and `npx playwright test e2e/features/group-setup.spec.ts`            | pass                                                                                                                                                                                                     |
-| Refactor | `1dd3f87` | `npx playwright test e2e/features/visual-layout.spec.ts`                        | space between two buttons, a taller select; passes with new pictures                                                                                                                                     |
-| Refactor | `4c5885a` | the same                                                                        | the days, times and names of the week stand in columns; passes with new pictures                                                                                                                         |
+| Step     | Commit    | Command                                                                                  | Result                                                                                                                                                                                                                  |
+| -------- | --------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Test     | `107f1cc` | `npx vitest run api/planner-screen.test.ts api/planner-history.test.ts`                  | C18. Passes on the code of `d5f2e2d`; three seeded faults are caught ("Fault seeding")                                                                                                                                  |
+| Red      | `df6c2d0` | `npx vitest run app/src/lesson-times.test.ts app/src/limits.test.ts`                     | fails with: `not implemented` (73 failed)                                                                                                                                                                               |
+| Green    | `f8efa7e` | the same                                                                                 | passes                                                                                                                                                                                                                  |
+| Red      | `5a04389` | `npx vitest run api/planner-screen.test.ts`                                              | fails with: `to match object { startTime: '17:00', minutes: 90 }` (3 failed). C9 and C10 are in this commit and pass at once: they watch what must not happen, and seeded faults show that they can fail                |
+| Green    | `3e1ae4c` | the same                                                                                 | passes                                                                                                                                                                                                                  |
+| Red      | `1428624` | `npx vitest run app/src/week.test.ts app/src/route.test.ts`                              | fails with: `expected { view: 'main' } to deeply equal { view: 'setup' }` (6 failed; the five of the week say `groups.forEach is not a function`, because the function took another argument)                           |
+| Red      | `1428624` | `npx playwright test e2e/features/account-time-zone.spec.ts --grep C15`                  | fails with: `Received: "Week 15–21 Jun 2026"`                                                                                                                                                                           |
+| Green    | `129b8fc` | both                                                                                     | pass                                                                                                                                                                                                                    |
+| Test     | `4f2c3a8` | `npx vitest run app/src/planner-save-loop.test.ts app/src/planner-sync.test.ts`          | the skipped tests of DEF-070 and DEF-071                                                                                                                                                                                |
+| Red      | `cebe10b` | `npx vitest run app/src/times-draft.test.ts`                                             | fails with: `not implemented` (11 failed). `group-setup.spec.ts` of the same commit was run too: every test waits for a button that is not there                                                                        |
+| Green    | `2056c82` | the same, and `npx playwright test e2e/features/group-setup.spec.ts`                     | pass                                                                                                                                                                                                                    |
+| Refactor | `1dd3f87` | `npx playwright test e2e/features/visual-layout.spec.ts`                                 | space between two buttons, a taller select; passes with new pictures                                                                                                                                                    |
+| Refactor | `4c5885a` | the same                                                                                 | the days, times and names of the week stand in columns; passes with new pictures                                                                                                                                        |
+| Red      | `f2c3103` | `npx vitest run api/planner-screen.test.ts`                                              | fails with: `expected 60 to be 90`. The five other tests of this commit that read the length fail too (6 failed over five files)                                                                                        |
+| Green    | `2b73d11` | the same                                                                                 | passes                                                                                                                                                                                                                  |
+| Red      | `1a1d20c` | `npx vitest run app/src/week.test.ts app/src/route.test.ts app/src/lesson-times.test.ts` | fails with: `expected [ undefined, undefined ] to deeply equal [ true, false ]`. The browser tests of C21 were run too: each waits for a button that is not there                                                       |
+| Red      | `25fa9f0` | `npx playwright test e2e/features/group-setup.spec.ts --grep Escape`                     | fails with: `Received length: 2` (3 failed: two leave the planner, one asks twice)                                                                                                                                      |
+| Green    | `65582fd` | the same                                                                                 | passes                                                                                                                                                                                                                  |
+| Green    | `81b278f` | the commands of `1a1d20c`, and `npx playwright test e2e/features/lesson-times.spec.ts`   | pass                                                                                                                                                                                                                    |
+| Refactor | `166f888` | `npx playwright test e2e/features/visual-layout.spec.ts`                                 | the button stands near its lesson on a wide screen, one time field has a normal width; new pictures. The same commit adds the test of a completed lesson, which passes at once; two seeded faults show that it can fail |
 
 ## Acceptance criteria
 
@@ -345,6 +423,9 @@ These describe today's behaviour, and the Red commits change them:
 - [ ] **Given** an account in `Europe/Warsaw` and a laptop in Los Angeles, **when** it is 00:30 on Tuesday in Warsaw,
       **then** the planner shows Tuesday as today.
 - [ ] **Given** a usual time for Monday, **when** she adds a Monday in the calendar, **then** the new lesson has that time.
+- [ ] **Given** a planned lesson at 17:00, **when** she gives it 16:30 with **Change time**, **then** only that lesson
+      changes, its length stays, and a later change of the usual time leaves it at 16:30.
+- [ ] **Given** no group, **when** she adds one, **then** its usual length is 90 minutes, and she can change it.
 - [ ] **Given** any planner, **when** she sets participants, times, lengths or the time zone, **then** every payment
       message is the same as before.
 
@@ -352,19 +433,21 @@ These describe today's behaviour, and the Red commits change them:
 
 - [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 in CI.
-- [ ] Coverage: 108 / 113.
+- [x] Coverage: 130 / 130.
 - [x] The TDD log is complete for what is built.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
 - [ ] The owner has seen the pictures.
-- [ ] Counts, on this machine: `test:unit` 2112 passed, 16 skipped, `test:e2e` 354 passed, 6 skipped.
+- [ ] Counts, on this machine: `test:unit` 2124 passed, 16 skipped, `test:e2e` 365 passed, 6 skipped.
 
 The batch closes only after a check on production. The pull request says "Part of #125".
 
 ## Confirmation and regression testing
 
-No defect is fixed here, so there is no confirmation testing. **What this batch could break:**
+No defect of `main` is fixed here. The confirmation tests of decision 9 are the three Escape tests of C13. **What this batch could break:**
 
 - the payment message and the price rule: C10, and the golden and pricing specs, unedited;
+- the ways out of **every** dialog: `Dialog.tsx` now handles the Escape key itself. The specs that press Escape in
+  the older dialogs are unedited and pass;
 - saving: a new usual time can change many lessons in one save. `requestsOf` splits them, and the specs of batch
   8.5 cover the split. The groups go first;
 - the calendar editor, the CSV file and the backup: their specs, unedited. A version 2 backup already holds every
@@ -402,11 +485,27 @@ Each fault was put in alone and taken out again. All were caught.
 | The stored zone is not added to the list (browser)                 | 1 fails       |
 | The select of the zone keeps its default height (browser)          | 1 fails       |
 
+Second round (C13, C21, C22). All ten were caught:
+
+| Defect put in on purpose                                  | Result            |
+| --------------------------------------------------------- | ----------------- |
+| The time of a completed lesson can change                 | 4 fail            |
+| A Save with no change is an edit                          | 1 fails           |
+| A new time of one lesson also changes its length          | 2 fail            |
+| A new time of one lesson also changes its charged month   | 1 fails (C9, C10) |
+| A new group starts at 60 minutes                          | 2 fail            |
+| The lesson dialog does not count as an editor (browser)   | 1 fails           |
+| A time typed only in part is saved as "no time" (browser) | 1 fails           |
+| Every lesson has the button (browser)                     | 1 fails           |
+| A link opens the time of a completed lesson (browser)     | 1 fails           |
+| Escape is left to the browser (browser)                   | 3 fail            |
+
 ## Results
 
-- **All checks on this machine, 2026-12-31, at `4c5885a`:** `format:check`, `lint`, the three typechecks and
-  `check:pii` exit 0. `test:unit`: 2112 passed, 16 skipped, in 64 files. `test:e2e`: 354 passed, 6 skipped. The skipped
-  tests are pinned defects; three of them are new (DEF-070, DEF-071).
+- **All checks on this machine, 2026-12-31, on the code of `166f888`:** `format:check`, `lint` and the three
+  typechecks exit 0. `test:unit`: 2124 passed, 16 skipped, in 64 files. `test:e2e`: 365 passed, 6 skipped. `check:pii`
+  failed once, on a made-up id with a long run of zeros in a test; the next commit changes that id, and the check
+  passes. The skipped tests are pinned defects; three of them are new (DEF-070, DEF-071).
 - **The pictures** showed two things that no test had asked for, and both are fixed: two buttons that touched, and
   days and times that did not stand in columns.
 
@@ -420,6 +519,8 @@ Each fault was put in alone and taken out again. All were caught.
   never came up; C10 on 100 for each property. They show that no counterexample was found, not that there is none.
 - **Not verified:** anything on production or on the Linux pictures; Safari and Firefox (the suite runs in
   Chromium), where a time field and the list of zones can look different; a real phone.
+- **Not verified:** Escape in a time field in Safari, Firefox and a real Chrome, and Android's back gesture. The fix
+  was seen in the Chromium of the suite only.
 - **Not verified, likelihood low:** a browser whose time field gives something else than `HH:MM`. The form checks
   only what the field itself cannot read. The server refuses any other form with a `400`, so nothing wrong would be
   stored, but the save would stay refused until she corrects the field.

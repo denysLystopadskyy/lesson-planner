@@ -166,6 +166,14 @@ A group gets three new fields.
   Thursday 18:30. A new lesson on that weekday gets this time.
 - **Usual length:** minutes, 60 at first.
 
+> **Decided by the owner on 2026-12-31, in chat:** "Lesson has stable duration in
+> context of 1 group. Default is 90 min. Let's start with it with possibility to
+> customize per group." And on a question card about the dialog for one lesson:
+> "Time only". So the usual length is **90** at first, she changes it for a group,
+> and one lesson has a start time of its own but no length of its own. This
+> replaces "60 at first" here and "change the time or the length" in "What she
+> sees" and in the life table. Built in batch 8.7.
+
 When she changes a usual time or the length, planned lessons from today on that
 have no time, or still have the old usual value, get the new one. A lesson she
 changed by hand stays. This is the rule the app already uses for a changed price

@@ -60,11 +60,16 @@ happens.
 
 Batch [8.7](../../docs/plan/p8-07-lesson-times.md).
 
-- **Every new edit is an editor.** The setup form (`#/setup`) and the time zone
-  dialog (`#/account/time-zone`) are routes, so Back closes them. They count as
+- **Every new edit is an editor.** The setup form (`#/setup`), the time zone
+  dialog (`#/account/time-zone`) and the time of one lesson (`#/lesson/<id>`)
+  are routes, so Back closes them. They count as
   "editing" in `App`, so no load replaces the planner under them, and
   `dropOldCopies` closes them. An edit outside a dialog would lose that guard
   (batch 8.6c); batch 8.8 must look at it for its buttons in the week.
+- **`Dialog` handles the Escape key, not only the `cancel` event.** Chromium
+  sends `cancel` twice for one Escape in a time field, and "close" is one step
+  back in the history, so the app left the planner. A new dialog must use
+  `Dialog` and must not listen for Escape itself.
 - **Trigger 4 did not fire.** The setup form changes groups and lessons; the
   time zone dialog changes the zone and lessons. One form for both would change
   three kinds of data in one Save, so they are two dialogs.
