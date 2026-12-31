@@ -196,13 +196,18 @@ must be done before the first button of 8.8b writes a state:**
 - **DEF-050 and DEF-051:** a `400` instead of a `409`. Both are on the server or in "keep mine".
   An earlier comment on the issue says they come first; the split comment and the plan name only
   the five. They stay open and pinned.
-- **A database rule for DEF-046.** It needs a migration. The server check stays.
 - **The five conditions from the review of batch 8.6b:** the calendar editor deletes a completed
   lesson without a word; the same for deleting a date or a group; a month whose lessons are all
   not held loses its price; "keep mine" on a taken day resets a completed lesson of the other
   device; a version 1 backup file resets every field that it cannot hold.
 - `withScreenGroups` must use the rule of `remove`, so that a lesson whose new day is unticked
   becomes postponed.
+- `App.tsx` must take the payment message from `paymentMessageOf`, and the month rows must count the
+  charged lessons. Decide there about a month with no price of its own ("The month a lesson is
+  charged in").
+
+Not a condition: **a database rule for DEF-046.** It needs a migration, and the server check does the
+work.
 
 ## Test conditions
 
@@ -271,8 +276,8 @@ real server code on PGlite), ST is system testing. All are functional and black-
 - [x] Every new anomaly has a DEF row: DEF-078.
 - [x] No `.tsx` file, no CSS module, no `styles.css`, no pixel baseline, no route, no migration and
       no server file changed. `npm run build:api` changes nothing.
-- [x] Counts, on the builder's machine: `test:unit` 2379 passed and 9 skipped; `test:e2e` 398 passed and 12 skipped (397 in one
-      run of the suite, and C11 in a run of its own).
+- [x] Counts, on the builder's machine: `test:unit` 2382 passed and 9 skipped; `test:e2e` 398 passed and
+      12 skipped.
 
 ## Confirmation and regression testing
 
