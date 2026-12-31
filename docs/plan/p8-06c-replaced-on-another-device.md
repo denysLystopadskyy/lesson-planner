@@ -505,6 +505,7 @@ builders above, which add the new field (read again in the diff against
 - [x] 2026-12-31: release steps 1 to 4. The column is on production. Step 5 is
       skipped.
 - [ ] Release steps 7 and 8: the merge, then a reload of every tab and device.
+      (2026-12-31: step 7 is done, step 8 is open.)
 
 ## TDD log
 
@@ -839,9 +840,10 @@ used; it is skipped.
    is on production; the save check is done, or skipped by the owner; the code
    is the reviewed code; CI is green on the exact commit. The first two are met.
    The planning session reads the other two on the last commit.
-   **Done, 11:33:57:** #168 merged (squash) as
+   **Done, 11:33:57** (read by the planning session): #168 merged (squash) as
    `d5f2e2d913a1912421b19aa8742f940fd031d88b`. The merged code equals the
-   reviewed code: the fingerprint of `f7ce230..d5f2e2d` is `1557b3a32cf382ca`.
+   reviewed code: the fingerprint of `f7ce230..d5f2e2d` is `1557b3a32cf382ca`. The
+   `checks` and `tdd-evidence` jobs of #168 had passed before the merge.
    At 11:35:56 `/api/health` reported `d5f2e2d`. Signed out,
    `POST /api/planner/open`, `POST /api/planner/changes`, `PUT /api/planner`
    and `GET /api/documents` answer `401`. Signed in as the owner in the
@@ -1029,6 +1031,9 @@ form has its own table in 8.6b, and M1 to M3 are its part here.
   moment on a real Postgres); Safari, iOS and Firefox; the words of the new
   dialog with the teacher. The older entries below say what was not verified
   before.
+  **Later that day, after the merge:** production runs this code, and one
+  signed-in load answered `200` (release step 7). A save, an import and an Undo
+  with it on production are still not verified.
 
 - **The second review, local checks** (code at `383c9a7`, plus one comment in
   `server/planner/open.ts`): `format:check`, `lint`, the three typechecks and
