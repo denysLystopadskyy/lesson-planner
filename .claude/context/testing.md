@@ -237,8 +237,10 @@ red-green cycle has one Red row per red commit.
   "dead-code deletion" and "tests for existing behaviour" pass with a note: the
   check cannot verify them, so the owner reviews them.
 
-The job is advisory, like the rest of CI. It does not prove that the test
-checks the right thing; a review of the test still does that.
+The job is not a required check on `main`: since 2026-12-21 only `checks` is
+(owner: "Checks only",
+[#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101)). It
+runs on every pull request, and its result is read before a merge. It does not prove that the test checks the right thing; a review of the test still does that.
 
 **Named exceptions.** When no test can fail first, the TDD log names one of the
 exceptions below. They are the owner's answer given in advance, so where
@@ -263,6 +265,15 @@ pull request for a later review.
   The commit uses the prefix `Test:` and has no Red row. The `tdd-evidence`
   job reads only the TDD log, so it needs no change: it does not read commit
   prefixes, and a page with Red rows is judged by those rows.
+
+**A revert is not covered by any exception (2026-12-21).** A revert of a
+merged batch changes production code and may delete that batch's page. The
+`tdd-evidence` job leaves a deleted page out, so it sees no page of the pull
+request (rule R2) or only a merged batch's rows (rule R9), and it fails. This
+is read from `scripts/check-tdd-evidence.mjs` and not run. No new exception is
+invented. **Decided by the owner on 2026-12-21, in chat: "Checks only":** the
+job is not a required check, so a revert whose `checks` job is green can merge
+(see [deployment.md](deployment.md)).
 
 **TBD for the owner: a comment-only change to production code** (owner: owner;
 raised 2026-10-17; needed by: the next batch that has only a comment change).
@@ -616,6 +627,16 @@ by accident.
   the state the test saw.** In batch 1.10 a failure that happened half the time
   looked like slowness. It was the app taking focus 100 ms after a dialog
   opened, so one field's text landed in another.
+- **A test limit has a twin for hooks.** `testTimeout` does not apply to
+  `beforeAll` and `afterAll`: `hookTimeout` does, and its default is 10
+  seconds. A project whose tests start a database (PGlite) in `beforeAll` sets
+  `hookTimeout` too: 60 seconds in `api/` and `scripts/` (batch
+  [DEF-066](../../docs/plan/def-066-hook-time-limit.md), 2026-12-21).
+  This is not the rule above broken. The failure message named the limit
+  ("Hook timed out in 10000ms"), the failed files were exactly the files that
+  start a database, and the same load with the longer limit gave no failure. A
+  longer limit reports a real hang later, not never: a hook that does not end
+  still fails after 60 seconds.
 - **Waits key on a signal the app emits** — a value appears, focus arrives —
   never on elapsed time.
 - **After an edit, wait for the answer to that save, not for the indicator's
@@ -750,10 +771,6 @@ The first rules here were decided on 2026-09-09 for Phases 4–6.
   - **They are slow on purpose.** The first database in a process takes about
     3.8 seconds and each one after about 1.5, so `api/vitest.config.ts` allows
     30 seconds a test. Share one database unless the test is about isolation.
-  - **A hook has a limit of its own.** A project whose tests start a database
-    in `beforeAll` sets `hookTimeout` too (60 seconds, batch 8.6c). With the
-    default of 10 seconds a busy machine failed whole files in setup, and
-    their tests counted as skipped, not failed (`scripts/hook-timeout.test.mjs`).
 - **An API route gets three tests, and they check different things:**
   1. A Vitest test calls the Hono application object directly. It is fast and
      can stub the environment, but it would stay green with the server

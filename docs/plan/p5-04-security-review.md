@@ -40,6 +40,18 @@ saw. Every row got a result.
 | 22  | Only the listed account data is stored                        | Pass — `neon_auth.user` columns listed; no planner data on a server then                                                                |
 | 23  | Non-sensitive env vars; account recovery path written         | Partly — owner: delete the dead variables, write the recovery path                                                                      |
 
+**Check 6, checked again on 2026-12-21** ([#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101), [the record](https://github.com/denysLystopadskyy/lesson-planner/issues/101#issuecomment-7918563205)):
+`main` now has classic branch protection that binds administrators and
+requires one job, `checks`, so a pull request needs it green to merge. It was
+set at 16:12 UTC with `checks` and `tdd-evidence`, and changed at 16:37 UTC to
+`checks` only (owner, in chat: "Checks only"; [the record](https://github.com/denysLystopadskyy/lesson-planner/issues/101#issuecomment-7919318164)), because
+`tdd-evidence` fails a revert. **Seen:** pull request #164, with its `checks`
+job still running, was "blocked" under both settings, and #159, with `checks`
+green, stayed "clean". **Not shown:** a pull request with a red `checks` job
+was not tried, no revert pull request was opened, and Dependabot's pull
+requests are not verified. The row above is the
+earlier result and is left as it was.
+
 **Rotating a credential.** The database password: reset in the Neon console,
 redeploy, check `db: "ok"`. `ALLOWED_EMAILS`: edit on Vercel, redeploy, test a
 refused sign-up and an allowed one. `NEON_AUTH_BASE_URL` / `VITE_NEON_AUTH_URL`:

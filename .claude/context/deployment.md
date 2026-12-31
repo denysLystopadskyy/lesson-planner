@@ -6,6 +6,72 @@ for the GitHub Pages era; the
 [RP-10 hosting page](../../docs/research/rp10-service-evaluation/hosting.md)
 for the move to Vercel.
 
+## Decided in batch 8.6d (2026-12-19) — the rehearsal of the move runs as a workflow
+
+Decided by the batch, for the owner's review in its pull request. Page:
+[8.6d](../../docs/plan/p8-06d-rehearsal-workflow.md). The key itself is in
+[security-auth.md](security-auth.md).
+
+- **Release-day steps 4 and 5 of batch 8.6b can run as one workflow,**
+  `.github/workflows/rehearse-move.yml` ("Rehearse the move"). It makes a Neon
+  branch of production (`rehearsal/run-<id>-<attempt>`), runs
+  `scripts/rehearse-move.mts --on-a-branch` of the chosen branch on it, runs
+  the two return runbooks through psql on one moved account and reads back
+  `moved_at` and `locked`, deletes the Neon branch, and, if asked, takes one
+  snapshot of production. Since fix round 1 the branch's role gets a password
+  of its own first, and the chosen branch's code (`npm ci`, the rehearsal,
+  psql) runs only in `docker run` containers that the helper starts, since fix
+  round 2 as uid and gid 65534; see
+  [security-auth.md](security-auth.md).
+- **Started by hand only:** `workflow_dispatch`, with the inputs `ref` (a
+  branch name, default `main`), `sha` (the commit that branch must be at; the
+  run stops if the branch moved) and `snapshot` (`no` or `yes`). No
+  `pull_request` or `pull_request_target` trigger.
+- **Approved by the owner:** the job uses the environment `neon-rehearsal`,
+  whose required reviewer is the owner, with "Allow administrators to bypass
+  configured protection rules" unticked, and whose only deployment branch is
+  `main`. That approval is the owner's yes for the Neon writes of the run (a
+  branch made and deleted, its password reset, and the snapshot if asked).
+- **Why "main only" matters:** GitHub lets a hand-started workflow run once
+  the file exists on the default branch, and then a run can be started on any
+  branch and uses that branch's copy of the file. The environment's branch
+  rule is what keeps an edited copy away from the key. Since batch 8.6e
+  ([page](../../docs/plan/p8-06e-environment-branch-rule.md)) the first step of
+  the run, `check-environment`, reads the environment and refuses the run
+  unless it has a required reviewer, no administrator bypass and exactly one
+  deployment branch policy, the branch `main`. The workflow gives it only `actions: read`: GitHub's page of permissions for
+  fine-grained tokens lists both reads under "Actions" at read, but that the
+  job's token with `actions: read` gets them is an inference. The trial run
+  showed it for the first read only; the list of policies has never run with
+  the job's token.
+  The first trial run (2026-12-21) passed with no branch rule, because the
+  check did not look for it (DEF-063).
+- **The branch of a run is deleted with the run, by the helper or by the
+  clean-up step:** the helper deletes it in a `finally` block and on SIGINT or
+  SIGTERM (a cancel or a time-out; the step runs `exec node`, because GitHub
+  signals a `run:` step's bash, and no run on GitHub has shown it yet), a
+  clean-up step with `if: always()` finds it by its name and deletes it again,
+  and a delete that meets a `423` is tried once more. On a signal the helper
+  may not manage it (a signal while Neon makes the branch, or two failed
+  tries), and then the clean-up step deletes it. A kill with no signal, or a
+  second `423` in both places, can leave it. The run asks Neon for an expiry
+  of two hours, but Neon calls `expires_at` "Early Access", so it may be
+  refused or ignored; the log says whether Neon confirmed it. **After a run
+  that did not end normally, look for a `rehearsal/…` branch in the Neon
+  console.** It is not a Vercel preview branch, so the rule "delete the
+  preview branch after every merge" does not apply to it.
+- **The first real run is a trial:** on `main`, with `snapshot: no`, before
+  release day. `/api/health` is read after it, because the password reset on
+  the branch is documented as leaving production alone, not seen. The batch
+  page lists what only a real run can show.
+- **The Neon key is made just before a run and revoked after it** (the rule is
+  in [security-auth.md](security-auth.md)).
+- **The snapshot runs only after a passing run and only when no manual
+  snapshot exists.** The Free plan allows one manual snapshot per project; the
+  workflow never deletes or replaces one.
+- **Limits of the Free plan:** 10 branches per project (7 on 2026-12-19, after
+  this batch's push); one manual snapshot (none on 2026-12-19).
+
 ## Decided on 2026-12-10 — Phase 4 closes
 
 Owner decisions, in chat, 2026-12-10.
@@ -47,12 +113,16 @@ Owner decisions, in chat, 2026-12-10.
   2026-12-09). It could only run on the old site, which is off. Her old copy
   stays in her own browser under the `github.io` origin.
 - **Rollback is now Vercel's only:** Instant Rollback to the previous
-  deployment, plus `git revert`.
+  deployment, plus `git revert`. (The revert is a pull request: it merges when
+  its `checks` job is green, the time of one CI run; see "The `checks` job is a
+  required check on `main`" below.)
 - **After the switch (batch 8.6b), rollback has a first step in the
   database** (batch [8.6a](../../docs/plan/p8-06a-server-ready-for-the-move.md),
   2026-12-19). `db/runbooks/return-to-documents.sql` takes each
   moved account back to its `data` document and locks it; then `git revert`
-  of the switch, merged and deployed. **Not Instant Rollback**: it reaches
+  of the switch, merged and deployed (the revert is a pull request and merges
+  when its `checks` job is green, the time of one CI run; a direct push to
+  `main` is refused). **Not Instant Rollback**: it reaches
   only the deployment directly before, and every merge to `main` makes a new
   one. The way back exists only until batch 8.7 merges. The order of the
   release day is on the [8.6b page](../../docs/plan/p8-06b-the-switch.md)
@@ -192,8 +262,9 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
 - **Merging.** When CI is green, the orchestrating session merges the pull
   request itself (squash), through the pull-request activity subscription. This
   is the owner's "merge automatically when CI passes". **GitHub auto-merge stays
-  off:** `main` has no required checks, so GitHub would merge at once, and
-  CLAUDE.md forbids it. A red pull request is never merged.
+  off:** when this was written `main` had no required checks, so GitHub would
+  merge at once (since 2026-12-21 it has one, `checks`; see "The `checks` job is a
+  required check on `main`"), and CLAUDE.md forbids it. A red pull request is never merged.
 - **The order is now:** Step 0, 6.0, {6.1 and 6.4 in parallel}, 6.2, 6.3, 6.5,
   6.6, then **4.3** (the teacher moves), then 4.4. The teacher moves after the
   data layer exists, so she moves once, into her account.
@@ -242,10 +313,13 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
   integration deploys `main` whatever CI says. Two ways to keep the property:
   make the CI `checks` job a **required status check** for `main` (owner
   action, recommended), or deploy from GitHub Actions with `vercel build` and
-  `vercel deploy --prebuilt`, gated on the verify job. Batch 4.3 records the
-  choice here.
+  `vercel deploy --prebuilt`, gated on the verify job. Batch 4.3 recorded no
+  choice. **Chosen on 2026-12-21:** the first way, a required status check; see
+  "The `checks` job is a required check on `main`" below.
 - **Rollback on Vercel:** Instant Rollback to the immediately previous
-  deployment (the Hobby limit), plus `git revert` of the offending PR. The
+  deployment (the Hobby limit), plus `git revert` of the offending PR (a pull
+  request that merges when its `checks` job is green; see "The `checks` job is a
+  required check on `main`"). The
   Pages-era rollback (`PAGES_ACTIONS=false`) ended on 2026-12-10 (4.4).
 - **Build settings** (also in the 4.1 runbook): root = repository root; build
   `npm run build:app`; output `app/dist`; install `npm ci`; Node 24.
@@ -341,12 +415,52 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
   from the teacher's data. Never remove it before the cutover in batch
   [2a.4](../../docs/plan/p2a-04-cutover.md), which is where the prefix is
   dropped deliberately and the app moves to `/`.
-- **CI is advisory until the owner makes it required.** The workflow runs on
-  every pull request, but a red run does not block a merge. Turning it into a
-  required status check is Settings → Branches → rule for `main` → Require
-  status checks → select `checks`. Owner-only, like the Pages switch above.
-  Batch 4.3 makes this the recommended way to keep "a red suite cannot
-  publish" on Vercel.
+- **The `checks` job is a required check on `main`** (since 2026-12-21; CI was
+  advisory before). Option 1 of [#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101).
+  **History, all on 2026-12-21.** At 16:12 UTC the planning session set
+  classic branch protection on `main` on the owner's word in chat, "bind
+  everyone", with two required checks, `checks` and `tdd-evidence`
+  ([the record](https://github.com/denysLystopadskyy/lesson-planner/issues/101#issuecomment-7918563205)).
+  **Decided by the owner on 2026-12-21, in chat: "Checks only".** At 16:37 UTC
+  the planning session changed the rule and read it back
+  ([the record](https://github.com/denysLystopadskyy/lesson-planner/issues/101#issuecomment-7919318164)). What `main` has now (classic
+  branch protection, no rule set):
+  - **one** required status check, `checks`, accepted only from GitHub
+    Actions;
+  - **administrators are bound too** (`enforce_admins` on, from "bind
+    everyone"). Every session works through the owner's account, which is an
+    administrator, so only this form stops a session;
+  - no required review (the owner is the only person here), and a pull request
+    need not be up to date with `main` first (`strict` off);
+  - force pushes to `main` and deleting `main` are off.
+  - **What it changes for the work:** a direct push to `main` is refused, so
+    everything goes through a pull request, and it merges when its `checks`
+    job is green. If the job `checks` is renamed or split, change the required
+    check with it (see testing.md). If CI itself is broken, the owner can
+    switch the rule off in Settings → Branches.
+  - **`tdd-evidence` is not required.** It was required from 16:12 to 16:37
+    UTC. It still runs on every pull request, and the planning session reads
+    its result before every merge. **Why:** the way back after a bad release
+    is a revert pull request, and `tdd-evidence` fails on a revert (read from
+    `scripts/check-tdd-evidence.mjs` on `main` on 2026-12-21; **not run**). A
+    revert of a merged batch changes production code, and it deletes that
+    batch's page when the page was new in the batch. The script leaves out a
+    page the branch deleted ("A page the branch deleted has no log to read"),
+    so rule R2 of its decision table applies (production code changed, no batch
+    page changed) and the job fails; when the revert touches an older page,
+    rule R9 fails it. With only `checks` required, a revert whose suite is
+    green can merge: that is the way back of batch 8.6b ("merge the revert"),
+    and it takes the time of one CI run. testing.md §1.5 has no exception for a
+    revert. **An idea, not a decision:** the evidence check could learn what a
+    revert is, and then `tdd-evidence` could be required too.
+  - **Seen right after each change:** with both jobs required, pull request
+    #164, with its `checks` job still running, changed from "unstable" to
+    "blocked", and #159, with both jobs green, stayed "clean". After "Checks
+    only", #164 with a running `checks` job stayed "blocked" and #159 with
+    `checks` green stayed "clean". **Not shown:** a pull request with a red
+    `checks` job was not tried, no revert pull request was opened, and how a
+    Dependabot pull request stands under the rule is not verified (none was
+    open, and `tdd-evidence` has never run on one).
 - **CI runs every typecheck; `deploy.yml` does not.** This used to read the
   other way round, and was corrected in batch
   [4.2](../../docs/plan/p4-02-api-skeleton-local-server.md). `typecheck:app`
@@ -364,9 +478,14 @@ above), and there is **no transition window**: the teacher moved on 2026-12-09
 and the owner chose to retire GitHub Pages at once (in chat, 2026-12-09).
 
 Each open item names its owner and the date it was raised (batch 6.6 rule,
-2026-12-08). The one left was raised on 2026-09-09. Its owner is the owner. It
-is tracked as GitHub issue #101.
+2026-12-08). The last one, raised on 2026-09-09 and tracked as GitHub issue
+#101, was decided on 2026-12-21. **The issue closes when pull request #164
+is merged**, which carries its records:
 
-- The CI-gate choice: required status check, or CLI deploy from Actions — batch
-  4.3. Needed by: 4.3; **still open after 4.3 closed on 2026-12-09.** Once 4.4
-  deletes `deploy.yml`, nothing stops a red suite from deploying to her.
+- ~~The CI-gate choice: required status check, or CLI deploy from Actions —
+  batch 4.3. Needed by: 4.3; still open after 4.3 closed on 2026-12-09. Once
+  4.4 deletes `deploy.yml`, nothing stops a red suite from deploying to
+  her.~~ **Decided by the owner on 2026-12-21, in chat: "bind everyone"** (the
+  required status check, with administrators bound) **and "Checks only"**
+  (only `checks` is required); see "The `checks` job is a required check on
+  `main`" above. Nothing is open here.

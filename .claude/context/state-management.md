@@ -321,17 +321,24 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md).
   (`replacedRevision`) is a field of `SavedView`, not a variable of the save
   loop. So it changes only together with the ids it belongs to: when a load
   is drawn, or after the tab's own replacement. A `409` with `replaced` opens
-  the conflict `replaced-elsewhere`, with Reload as its one button. On
-  "Use the saved version" and on Reload, `App` takes away everything that was
-  made from the old values (`dropOldCopies`, DEF-064): an open editor, whose
-  Done would write its copy over the new values, and an open payment message.
-  They go in the same render as her choice. With "Use the saved version" that
-  render also shows the new values and removes the dialog; with Reload the
-  dialog stays over the page until the load is drawn. The editor's route ends
-  a moment later, with the browser's Back.
+  the conflict `replaced-elsewhere`, with Reload as its one button.
 - **A callback that runs later than its render reads `latest`** (`App`,
   batch 8.6c). A file is read in a task of its own, and a load can be drawn
   before it ends; the import then works on the planner on screen now.
+- **What was made from the old values goes when the conflict dialog replaces
+  them** (batch 8.6b, DEF-064). An open editor holds a copy, and its Done
+  would write that copy over the new versions; an open payment message holds
+  the old prices. `App` drops both (`dropOldCopies`) in the render that draws
+  the new values, so there is no moment in which an old copy stands without
+  the dialog over it. With **Use the saved version** that render is the one of
+  her click. With **Reload** it is the render of the drawn load, the first one
+  without the refused replacement's conflict, whatever she opened while the
+  load was out; a load that fails drops nothing. **Keep this screen** drops
+  nothing. The editor's route is marked as dropped (`droppedRoute`) and goes
+  a moment later, from a layout effect: with the browser's Back for an entry
+  the app pushed, and by replacing the entry for any other. A Back that has
+  not landed when a second `close()` runs can take her out of the app
+  (DEF-068, open).
 - **Trigger 2 (middleware) still did not fire.** Nothing in this batch needs to
   intercept an action.
 

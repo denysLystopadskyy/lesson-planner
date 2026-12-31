@@ -44,7 +44,8 @@ research and the options that were rejected are on the batch page.
   builds into a scratch folder and compares the bytes. `npm run build:app`,
   Vercel's build command, starts with `node scripts/build-api.mjs --check`,
   so a stale entry fails the Vercel build and the live deployment stays. The
-  second guard exists because CI is advisory.
+  second guard was added when CI was advisory (CI is a required check since
+  2026-12-21); it stays as a second guard.
 - **The entry is checked as the deployment has it.** It is loaded alone from
   a folder with only `node_modules` around it, and asked `GET /api/health`
   and `GET /api/documents` (C2). Every import must be a `node:` builtin or a
@@ -184,7 +185,10 @@ for an account that has not moved nothing below changes an answer.
   so that running the return file whole can never clear the lock.
   `api/return-runbook.test.ts` runs both files on PGlite. After the return
   comes `git revert` of the switch, not Vercel's Instant Rollback
-  ([deployment.md](deployment.md)).
+  ([deployment.md](deployment.md)). The revert is a pull request: it merges when
+  its `checks` job is green, the time of one CI run, and a direct push to
+  `main` is refused (see "The `checks` job is a required check on `main`"
+  there).
 - **The rehearsal: `scripts/rehearse-move.mts`.** Run by the owner on a Neon
   branch of production. The connection string is read with `read -s` into
   `REHEARSAL_DATABASE_URL` (never printed, not in the shell history);
@@ -844,6 +848,14 @@ push`.** PGlite has to run the same migrations the deployment does, in Vitest
   below. PGlite costs 3794 ms for the first database in a process and ~1500 ms
   for each one after, which is why `api/vitest.config.ts` sets
   `testTimeout: 30000` — a measurement, not a workaround for a flaky test.
+  **A hook has its own limit** (decided in batch
+  [DEF-066](../../docs/plan/def-066-hook-time-limit.md), 2026-12-21):
+  `hookTimeout` is 10 seconds by default and `testTimeout` does not change it.
+  Thirteen test files start a PGlite database in `beforeAll`. On a busy machine
+  they failed in setup, with all their tests skipped. So `api/vitest.config.ts`
+  and `scripts/vitest.config.mjs` both set `hookTimeout: 60000`, and
+  `scripts/hook-timeout.test.mjs` pins it. A new project whose tests start a
+  database in `beforeAll` sets `hookTimeout` as well.
 - **`pg` 8.23 connects under a stricter SSL mode than the string asks for.** It
   warns that "'prefer', 'require', and 'verify-ca' are treated as aliases for
   'verify-full'". Neon's string says `require`; the connection is made and
