@@ -46,12 +46,12 @@ describe("8.7 C11 a group in the form and back — equivalence partitioning", ()
       id: "a",
       participants: null,
       usualTimes: {},
-      usualMinutes: 60,
+      usualMinutes: 45,
     };
     const draft = draftOfTimes(none);
     expect(draft).toEqual({
       participants: "",
-      minutes: "60",
+      minutes: "45",
       times: EMPTY_WEEK,
     });
     expect(timesOfDraft("a", draft)).toEqual(none);
@@ -63,6 +63,30 @@ describe("8.7 C11 a group in the form and back — equivalence partitioning", ()
       minutes: "90",
       times: EMPTY_WEEK,
     });
+  });
+});
+
+describe("8.7 C23 the length a form proposes — decision table testing", () => {
+  // Until batch 8.7 the conversion wrote 60 on every group, and nobody chose
+  // it. The owner decided on 2026-12-31 that the forms propose 90 for it.
+  const none = { participants: null, usualTimes: {} };
+  it.each<[string, Partial<GroupTimes>, string]>([
+    ["60, never set up", { ...none, usualMinutes: 60 }, "90"],
+    [
+      "60, with participants",
+      { ...none, participants: 4, usualMinutes: 60 },
+      "60",
+    ],
+    [
+      "60, with a usual time",
+      { ...none, usualTimes: { "1": "17:00" }, usualMinutes: 60 },
+      "60",
+    ],
+    ["60, with both", { usualMinutes: 60 }, "60"],
+    ["59, never set up", { ...none, usualMinutes: 59 }, "59"],
+    ["61, never set up", { ...none, usualMinutes: 61 }, "61"],
+  ])("%s", (_title, over, minutes) => {
+    expect(draftOfTimes({ ...full, ...over }).minutes).toBe(minutes);
   });
 });
 

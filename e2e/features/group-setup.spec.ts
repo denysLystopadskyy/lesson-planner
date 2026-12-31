@@ -113,6 +113,62 @@ twoGroups.describe(
       },
     );
 
+    // The groups of both real accounts hold the 60 that the conversion wrote
+    // before batch 8.7 (C23).
+    twoGroups(
+      "Groups that hold 60 from before: the form shows 90, only her Save writes it, and lessons from today on follow",
+      async ({ actor, page, request, sessionToken }) => {
+        const { groupSetup } = actor.abilityTo(BrowseTheWeb);
+        const token = tokenOf(sessionToken);
+        const lengths = async () => {
+          const items = await serverItems(request, token);
+          return {
+            groups: items.groups.map((group) => group.usualMinutes),
+            lessons: items.lessons
+              .map((lesson) => `${lesson.localDate} ${String(lesson.minutes)}`)
+              .sort(),
+          };
+        };
+        await editServer(request, token, (items) => ({
+          ...items,
+          groups: items.groups.map((group) => ({ ...group, usualMinutes: 60 })),
+          lessons: items.lessons.map((lesson) => ({ ...lesson, minutes: 60 })),
+        }));
+        await page.reload();
+        const before = await lengths();
+
+        // Looking at the form and closing it asks nothing and writes nothing.
+        const asked: string[] = [];
+        page.on("dialog", (dialog) => {
+          asked.push(dialog.message());
+          void dialog.accept();
+        });
+        await actor.attemptsTo(openGroupSetup());
+        for (const name of ["Alpha", "Beta"]) {
+          await expect(
+            groupSetup.group(name).getByLabel("Usual length (minutes)"),
+          ).toHaveValue("90");
+        }
+        await groupSetup.cancelButton.click();
+        await expect(groupSetup.dialog).toBeHidden();
+        expect(asked).toEqual([]);
+        expect(await lengths()).toEqual(before);
+
+        const answer = nextSaveAnswer(page);
+        await actor.attemptsTo(openGroupSetup(), saveGroupSetup());
+        expect((await answer).status()).toBe(200);
+        expect(await lengths()).toEqual({
+          groups: [90, 90],
+          lessons: [
+            "2026-06-08 60",
+            "2026-06-15 90",
+            "2026-06-17 90",
+            "2026-06-18 90",
+          ],
+        });
+      },
+    );
+
     twoGroups(
       "One group is still missing its values, and the line counts it",
       async ({ actor }) => {
