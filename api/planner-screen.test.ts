@@ -826,7 +826,7 @@ describe("8.7 C22 the length of a new group — equivalence partitioning", () =>
       movedItems([]),
       [
         {
-          id: "00000000-0000-4000-8000-000000000099",
+          id: "aaaaaaaa-0000-4000-8000-aaaaaaaaaaa9",
           name: "Added",
           price: 10,
           currency: "PLN",
