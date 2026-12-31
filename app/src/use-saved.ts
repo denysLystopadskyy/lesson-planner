@@ -88,16 +88,17 @@ export const withoutDropped = (
       }
     }
 
-    // The new lesson that her dropped move made goes with it.
-    const made = before.get(id)?.movedTo ?? null;
+    // The new lesson that her dropped move made goes with it. After "keep
+    // mine" on a taken day that is the other device's lesson with her values:
+    // it takes its own back.
+    const made = screen.get(before.get(id)?.movedTo ?? "");
     if (
-      made !== null &&
-      made !== target &&
-      screen.has(made) &&
-      !saved.has(made) &&
-      movesTo(made).length === 0
+      made !== undefined &&
+      made.id !== target &&
+      !isSaved(made) &&
+      movesTo(made.id).length === 0
     ) {
-      drop(made);
+      drop(made.id);
     }
 
     // A move of hers to a lesson that is gone.
