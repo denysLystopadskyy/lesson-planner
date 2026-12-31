@@ -112,8 +112,7 @@ these modules until batch 8.6b switched them on (section above).
 - **"Unsent" is worked out from the state, never kept in a flag.**
   `hasUnsaved(items, view)` is the fix of DEF-043: the indicator can work it
   out during rendering, as React's documentation advises, instead of an
-  effect that runs one render late. Batch 8.6 wires it in; DEF-043 stays open
-  until then.
+  effect that runs one render late. Batch 8.6 wires it in; DEF-043 stays open until then (it was fixed in 8.6b).
 - **Moved to batch 8.6:** the unused state of `store.ts` (`pending`,
   `writeError` and two save actions; issue #123). Both items change code that
   runs today, and 8.6 rebuilds `store.ts` and `StoreProvider.tsx` anyway.

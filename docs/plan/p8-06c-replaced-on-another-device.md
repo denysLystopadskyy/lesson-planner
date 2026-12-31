@@ -5,7 +5,7 @@ Phase 8 · [Plan home](README.md) · Prev: [8.6b](p8-06b-the-switch.md) · Next:
 
 **Merged** on 2026-12-31 at 11:33:57 UTC in
 [#168](https://github.com/denysLystopadskyy/lesson-planner/pull/168) as squash commit
-`d5f2e2d`. **Closed** the same day, with release step 8. Shortened on 2026-12-31.
+`d5f2e2d`. **Closed** the same day, with release step 8. Shortened on 2026-12-31. Full text: `aaed2b2` (see the end of this page).
 
 ## Goal
 

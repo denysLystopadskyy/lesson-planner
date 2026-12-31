@@ -6,7 +6,7 @@ Phase 8 · [Plan home](README.md) · Prev: [8.6a](p8-06a-server-ready-for-the-mo
 
 **Merged** on 2026-12-21 in
 [#162](https://github.com/denysLystopadskyy/lesson-planner/pull/162). **Closed**;
-shortened on 2026-12-31.
+shortened on 2026-12-31. Full text: `aaed2b2` (see the end of this page).
 
 ## Goal
 
@@ -212,9 +212,15 @@ checked". One real run is a release-day step, not an exit criterion.
   `main` or a reviewed branch; the approval cannot tell the owner from a session;
   a branch can outlive a run that did not end normally, so look at the Neon branch
   list after such a run.
-- **Not verified** (the list is in the full text): that Neon honours
-  `expires_at`, what a cancel or a time-out on GitHub does, and several details of
-  the runner and of Neon's answers.
+- **Not verified:** that Neon honours `expires_at`; the shapes of Neon's answers
+  beyond its documentation; the runner's own uid and gid, and that uid 65534 owns
+  nothing on the runner image; that uid 65534 reads the whole checkout under Linux
+  ownership; what the runner says when it cleans the work folder; that
+  `docker ps --filter name=^…` finds this run's containers there; that the two
+  image digests are the right images; whether GitHub's approval dialog shows the
+  run's inputs; that a cancel or a time-out on GitHub deletes the branch in time;
+  what GitHub does with a step killed with no signal; whether artifacts of a
+  public repository can be downloaded by anyone.
 
 ## Where the full text is
 

@@ -6,8 +6,7 @@ Next: 8.7 (not written yet) · Issue:
 
 **Merged** on 2026-12-31 at 04:30:08 UTC in
 [#159](https://github.com/denysLystopadskyy/lesson-planner/pull/159) as squash commit
-`f7ce230`. **Closed** the same day, with the owner's "Accept the switch". Shortened on
-2026-12-31.
+`f7ce230`. **Closed** the same day, with the owner's "Accept the switch". Shortened on 2026-12-31. Full text: `aaed2b2` (see the end of this page).
 
 ## Goal
 
@@ -25,6 +24,8 @@ Every payment message stays the same, byte for byte.
 - Both accounts have moved: the owner's at 04:34:02, the teacher's at 10:39:01.
   Both were compared with their old documents. The old `documents` rows are in
   place.
+- CI: `checks` and `tdd-evidence` passed on head `5012f99` (run 51052721425), and
+  `checks` passed on the merge commit (run 52901704112).
 - Decisions: DEF-003 "Accepted" (2026-12-19); "Checks only"
   ([#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101)). They are
   recorded in [backend.md](../../.claude/context/backend.md),
@@ -54,12 +55,12 @@ the table with every time is in the full text. All times are UTC.
 
 ## Release-day list: the way back
 
-The full list, steps 1 to 14, is in the full text. **The way back still works
-until batch 8.7 is merged:** `db/runbooks/return-to-documents.sql` for each
+The full list, steps 1 to 14, is in the full text. **The way back exists until batch 8.7 is merged:** `db/runbooks/return-to-documents.sql` for each
 moved account (a Neon write, with the owner's yes), then a `git revert`, merged
-and deployed. Batch 8.6c is now on top, so what a revert must undo is more than
-on release day: read the "How the step is undone" part of the
-[8.6c page's full text](p8-06c-replaced-on-another-device.md#where-the-full-text-is) too.
+and deployed. Batch 8.6c is now on top: read its
+[release steps](p8-06c-replaced-on-another-device.md#release-steps-for-the-column) too.
+The list was written before 8.6c merged, and a revert of 8.6b with 8.6c on top
+has not been described or tried.
 After the return, every open tab is reloaded. Later,
 `db/runbooks/reopen-after-return.sql` opens each planner again.
 

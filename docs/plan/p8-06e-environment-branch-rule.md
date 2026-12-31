@@ -6,7 +6,7 @@ Phase 8 · [Plan home](README.md) · Prev: [8.6d](p8-06d-rehearsal-workflow.md)
 
 **Merged** on 2026-12-21 in
 [#164](https://github.com/denysLystopadskyy/lesson-planner/pull/164). **Closed**;
-shortened on 2026-12-31.
+shortened on 2026-12-31. Full text: `aaed2b2` (see the end of this page).
 
 ## Goal
 
