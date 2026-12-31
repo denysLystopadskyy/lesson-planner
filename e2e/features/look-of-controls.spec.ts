@@ -1,0 +1,407 @@
+import type { Locator, Page } from "@playwright/test";
+import { configureTest, expect } from "../ui/fixtures/test";
+import { plannerState } from "../ui/support/planner-state";
+import { giveUsualTimes, tokenOf } from "../ui/support/server-state";
+import { buildGroup } from "../ui/support/test-data";
+import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
+import type { Task } from "../ui/screenplay/actor";
+import {
+  openAccount,
+  openTimeZoneDialog,
+} from "../ui/screenplay/tasks/account-tasks";
+import { openBackupMenu } from "../ui/screenplay/tasks/backup-menu-tasks";
+import { startGroupSetup } from "../ui/screenplay/tasks/group-setup-tasks";
+import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
+import { openScheduleEditor } from "../ui/screenplay/tasks/schedule-tasks";
+import { openTemplateEditor } from "../ui/screenplay/tasks/template-tasks";
+import { openLessonTime } from "../ui/screenplay/tasks/week-tasks";
+
+/**
+ * The look of the shared controls — plan batch 10.1.
+ *
+ * The design system gives each control a size and a look in every state
+ * (docs/superpowers/specs/2026-12-31-design-system.md). `visual-layout.spec.ts`
+ * holds pictures; this file holds the rules that a picture cannot explain: 44
+ * pixels on a phone, no sideways scrolling, no text under 13 pixels, the states
+ * of a button and a field, and which font draws the letters.
+ *
+ * A colour is compared with the token of the page, never with a value written
+ * here. The values themselves are in `contrast.test.ts`.
+ */
+
+const MONTH = "2026-06";
+const GROUP = "Monday Beginners";
+
+const planner = (template = "Lessons for {{month}}: {{total}}.") =>
+  plannerState({
+    groups: [
+      buildGroup({
+        name: GROUP,
+        price: 250,
+        currency: "UAH",
+        monthlyOverrides: {
+          [MONTH]: { price: 250, dates: ["2026-06-08", "2026-06-15"] },
+        },
+      }),
+      buildGroup({ name: "Wednesday Advanced", price: 300, currency: "UAH" }),
+    ],
+    template,
+  });
+
+const PHONE = { width: 375, height: 812 };
+const LAPTOP = { width: 1280, height: 720 };
+
+const openEditForm = (): Task => async (actor) => {
+  await actor.attemptsTo(openGroupCard(GROUP));
+  await actor.abilityTo(BrowseTheWeb).groupModal.enterEditMode();
+};
+
+const openWholeSetup = (): Task => async (actor) => {
+  // The setup with everything that it can show at once.
+  const { groupModal } = actor.abilityTo(BrowseTheWeb);
+  await actor.attemptsTo(startGroupSetup());
+  await groupModal.addDayButton.click();
+  await groupModal.changeLengthButton.click();
+};
+
+const SCREENS: [string, Task[]][] = [
+  ["The main screen", []],
+  ["The Backup menu", [openBackupMenu()]],
+  ["The group dialog", [openGroupCard(GROUP)]],
+  ["The group edit form", [openEditForm()]],
+  ["The setup of a group", [openWholeSetup()]],
+  ["The calendar", [openGroupCard(GROUP), openScheduleEditor()]],
+  ["The template editor", [openTemplateEditor()]],
+  [
+    "The review dialog",
+    [openGroupCard(GROUP), openPaymentMessageForMonth(MONTH)],
+  ],
+  ["The time of a lesson", [openLessonTime(GROUP, "Mon 15 Jun")]],
+  ["The account page", [openAccount()]],
+  ["The time zone dialog", [openAccount(), openTimeZoneDialog()]],
+];
+
+/** What breaks a rule of the system on the screen as it is now. */
+const measure = (page: Page) =>
+  page.evaluate(() => {
+    // The review dialog opens above the group dialog: take the top one.
+    const scope =
+      [...document.querySelectorAll("dialog[open]")].at(-1) ?? document.body;
+    const all = [scope, ...scope.querySelectorAll("*")].filter((element) => {
+      const { width, height } = element.getBoundingClientRect();
+      return width > 1 && height > 1;
+    });
+    const named = (element: Element): string =>
+      (element.textContent.trim() || element.id).slice(0, 40);
+    const controls = all.filter((element) =>
+      element.matches("button, input, select, textarea"),
+    );
+    // The heading of a card holds a button that covers the whole card.
+    const boxes = controls.filter((element) => !element.closest("h2"));
+    const inAToolbar = (element: Element): boolean =>
+      element.closest("header") !== null ||
+      element.closest('[aria-labelledby="week-heading"]') !== null;
+    // The week list goes with the redesign, so its rows keep their height.
+    const inTheWeekList = (element: Element): boolean =>
+      element.closest('[data-testid="week-lesson"]') !== null;
+    const under = (limit: number, elements: Element[]): string[] =>
+      elements
+        .map((element) => ({
+          name: named(element),
+          height: element.getBoundingClientRect().height,
+        }))
+        .filter(({ height }) => height < limit - 0.5)
+        .map(({ name, height }) => `${name}: ${String(height)}`);
+    return {
+      sideways: [document.documentElement, ...all]
+        .filter(
+          (element) =>
+            element === document.documentElement ||
+            /auto|scroll/.test(getComputedStyle(element).overflowX),
+        )
+        .filter((element) => element.scrollWidth > element.clientWidth)
+        .map(
+          (element) =>
+            `${element.tagName}: ${String(element.scrollWidth - element.clientWidth)}`,
+        ),
+      smallText: all
+        .filter((element) =>
+          [...element.childNodes].some(
+            (node) =>
+              node.nodeType === Node.TEXT_NODE &&
+              (node.textContent ?? "").trim() !== "",
+          ),
+        )
+        .filter(
+          (element) => parseFloat(getComputedStyle(element).fontSize) < 13,
+        )
+        .map(named),
+      controls: controls.length,
+      under24: under(24, controls),
+      under44: under(
+        44,
+        boxes.filter((element) => !inTheWeekList(element)),
+      ),
+      under44OutsideAToolbar: under(
+        44,
+        boxes.filter((element) => !inAToolbar(element)),
+      ),
+      under32: under(
+        32,
+        boxes.filter((element) => !inTheWeekList(element)),
+      ),
+    };
+  });
+
+const screens = configureTest({ serverState: planner() });
+
+screens.describe("Sizes on every screen — checklist-based testing", () => {
+  for (const [name, tasks] of SCREENS) {
+    screens(name, async ({ actor, page, request, sessionToken }) => {
+      // Given a group with a usual time, so that its lesson has a button
+      await giveUsualTimes(request, tokenOf(sessionToken), GROUP, {
+        "1": "17:00",
+      });
+      await page.reload();
+      await expect(
+        page.getByRole("heading", { level: 2, name: GROUP }),
+      ).toBeVisible();
+
+      // When she opens the screen on a phone
+      await page.setViewportSize(PHONE);
+      await actor.attemptsTo(...tasks);
+
+      // Then every control is easy to touch, and nothing goes sideways
+      const phone = await measure(page);
+      expect(phone.controls).toBeGreaterThan(0);
+      expect(phone.sideways).toEqual([]);
+      expect(phone.smallText).toEqual([]);
+      expect(phone.under44).toEqual([]);
+      expect(phone.under24).toEqual([]);
+
+      // And on a laptop only the two toolbars are lower
+      await page.setViewportSize(LAPTOP);
+      const laptop = await measure(page);
+      expect(laptop.sideways).toEqual([]);
+      expect(laptop.smallText).toEqual([]);
+      expect(laptop.under44OutsideAToolbar).toEqual([]);
+      expect(laptop.under32).toEqual([]);
+    });
+  }
+});
+
+/** The colour of a token on this page, in the form that a style reports. */
+const colourOf = (page: Page, token: string): Promise<string> =>
+  page.evaluate((name) => {
+    const probe = document.createElement("span");
+    probe.style.color = `var(--${name})`;
+    document.body.append(probe);
+    const { color } = getComputedStyle(probe);
+    probe.remove();
+    return color;
+  }, token);
+
+const styleOf = (control: Locator, property: string): Promise<string> =>
+  control.evaluate(
+    (element, name) => getComputedStyle(element).getPropertyValue(name),
+    property,
+  );
+
+const states = configureTest({ serverState: planner() });
+
+states.describe("States of a control — state transition testing", () => {
+  states(
+    "The main button: at rest, under the pointer, pressed",
+    async ({ actor, page }) => {
+      const { planner: screen } = actor.abilityTo(BrowseTheWeb);
+      const button = screen.addGroupButton;
+      const fill = () => styleOf(button, "background-color");
+
+      expect(await fill()).toBe(await colourOf(page, "accent"));
+
+      await button.hover();
+      await expect.poll(fill).toBe(await colourOf(page, "accent-hover"));
+
+      await page.mouse.down();
+      await expect.poll(fill).toBe(await colourOf(page, "accent-pressed"));
+    },
+  );
+
+  states(
+    "A quiet button has no edge and a line under its word",
+    async ({ actor, page }) => {
+      const { groupModal } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openEditForm());
+      const cancel = groupModal.cancelButton;
+
+      expect(await styleOf(cancel, "border-top-color")).toBe(
+        "rgba(0, 0, 0, 0)",
+      );
+      expect(await styleOf(cancel, "text-decoration-line")).toBe("underline");
+      expect(await styleOf(cancel, "color")).toBe(
+        await colourOf(page, "accent"),
+      );
+    },
+  );
+
+  states("A disabled button has a dashed edge", async ({ actor, page }) => {
+    // Given a group with no lesson, so there is no message to copy
+    const { groupModal } = actor.abilityTo(BrowseTheWeb);
+    await actor.attemptsTo(openGroupCard("Wednesday Advanced"));
+    const copy = groupModal.modal.getByTestId("copy-payment-message");
+
+    await expect(copy.first()).toBeDisabled();
+    expect(await styleOf(copy.first(), "border-top-style")).toBe("dashed");
+    expect(await styleOf(copy.first(), "background-color")).toBe(
+      await colourOf(page, "surface-sunken"),
+    );
+  });
+
+  states(
+    "A refused field has a thicker red edge, and its words are red",
+    async ({ actor, page }) => {
+      const { groupModal } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openEditForm());
+      const price = groupModal.groupPriceInput;
+      expect(await styleOf(price, "border-top-width")).toBe("1px");
+
+      await price.fill("-1");
+      await groupModal.saveButton.click();
+
+      const danger = await colourOf(page, "danger");
+      await expect(groupModal.priceError).toBeVisible();
+      await expect(price).toHaveAttribute("aria-invalid", "true");
+      expect(await styleOf(price, "border-top-width")).toBe("2px");
+      expect(await styleOf(price, "border-top-color")).toBe(danger);
+      expect(await styleOf(groupModal.priceError, "color")).toBe(danger);
+    },
+  );
+
+  states(
+    "The focus mark is two rings, and the header has a light one",
+    async ({ actor, page }) => {
+      const { planner: screen } = actor.abilityTo(BrowseTheWeb);
+      const start = page.getByRole("button", { name: "Start" });
+
+      // Focus arrives by Tab, or Chromium shows no ring.
+      await page.keyboard.press("Tab");
+      await expect(screen.addGroupButton).toBeFocused();
+      expect(await styleOf(screen.addGroupButton, "outline-color")).toBe(
+        await colourOf(page, "focus-on-cover"),
+      );
+
+      // Five more: Edit Template, Backup, Clear All Data, account, Start.
+      for (let press = 0; press < 5; press++) {
+        await page.keyboard.press("Tab");
+      }
+      await expect(start).toBeFocused();
+      expect(await styleOf(start, "outline-color")).toBe(
+        await colourOf(page, "focus"),
+      );
+      expect(await styleOf(start, "outline-width")).toBe("2px");
+      expect(await styleOf(start, "outline-offset")).toBe("2px");
+      expect(await styleOf(start, "box-shadow")).toContain(
+        await colourOf(page, "focus-gap"),
+      );
+    },
+  );
+
+  states(
+    "Nothing moves for a person who asked for less motion",
+    async ({ actor, page }) => {
+      const { planner: screen } = actor.abilityTo(BrowseTheWeb);
+      expect(
+        parseFloat(await styleOf(screen.addGroupButton, "transition-duration")),
+      ).toBeGreaterThan(0);
+
+      await page.emulateMedia({ reducedMotion: "reduce" });
+
+      expect(await styleOf(screen.addGroupButton, "transition-duration")).toBe(
+        "0s",
+      );
+    },
+  );
+});
+
+/**
+ * The fonts that drew the letters of an element, as Chromium reports them. A
+ * `unicode-range` only claims a letter; this shows that the file has it.
+ */
+const fontsOf = async (page: Page, selector: string): Promise<string[]> => {
+  await page.evaluate(() => document.fonts.ready);
+  const browser = await page.context().newCDPSession(page);
+  await browser.send("DOM.enable");
+  await browser.send("CSS.enable");
+  const { root } = await browser.send("DOM.getDocument");
+  const { nodeId } = await browser.send("DOM.querySelector", {
+    nodeId: root.nodeId,
+    selector,
+  });
+  const { fonts } = await browser.send("CSS.getPlatformFontsForNode", {
+    nodeId,
+  });
+  return fonts.map(
+    ({ familyName, isCustomFont }) =>
+      `${familyName}${isCustomFont ? "" : " (of the computer)"}`,
+  );
+};
+
+const LETTERS =
+  "Оплата за уроки: Ґанок, їжак, єдність. Łódź, żółw. 100 ₴, 20 €";
+const letters = configureTest({
+  serverState: plannerState({
+    groups: [
+      buildGroup({
+        name: LETTERS,
+        price: 250,
+        currency: "UAH",
+        monthlyOverrides: { [MONTH]: { price: 250, dates: ["2026-06-15"] } },
+      }),
+    ],
+    template: LETTERS,
+  }),
+});
+
+letters.describe(
+  "Which font draws the letters — equivalence partitioning",
+  () => {
+    letters(
+      "The app's own fonts draw Latin, Ukrainian and Polish letters",
+      async ({ actor, page }) => {
+        // Given the files that the page asks for
+        const asked: string[] = [];
+        page.on("request", (request) => {
+          if (request.resourceType() === "font") asked.push(request.url());
+        });
+        await page.reload();
+        await expect(
+          page.getByRole("heading", { level: 2, name: LETTERS }),
+        ).toBeVisible();
+
+        // Then the name of a group is drawn by the serif, and text by the sans
+        const title = '[data-testid="group-card-name"] button';
+        expect(await fontsOf(page, title)).toEqual([
+          expect.stringMatching(/^EB Garamond[^(]*$/),
+        ]);
+        expect(await fontsOf(page, '[data-testid="week-lesson"]')).toEqual([
+          expect.stringMatching(/^Source Sans 3[^(]*$/),
+        ]);
+
+        // And the payment message has the same letters in its own field
+        await actor.attemptsTo(
+          openGroupCard(LETTERS),
+          openPaymentMessageForMonth(MONTH),
+        );
+        await expect(
+          page.getByRole("textbox", { name: "Payment message" }),
+        ).toHaveValue(LETTERS);
+
+        // And every font file is the app's own
+        expect(asked.length).toBeGreaterThan(0);
+        const own = new URL(page.url()).origin;
+        expect(asked.filter((url) => !url.startsWith(`${own}/`))).toEqual([]);
+      },
+    );
+  },
+);

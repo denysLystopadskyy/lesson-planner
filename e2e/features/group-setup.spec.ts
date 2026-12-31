@@ -1268,10 +1268,6 @@ twoGroups.describe(
     twoGroups(
       "At 375 pixels the calendar does not scroll sideways",
       async ({ actor, page }) => {
-        twoGroups.fixme(
-          true,
-          "DEF-076: the calendar is 4 pixels wider than a phone of 375",
-        );
         const { groupModal } = actor.abilityTo(BrowseTheWeb);
         await page.setViewportSize({ width: 375, height: 812 });
         await actor.attemptsTo(openGroupCard("Alpha"), openScheduleEditor());

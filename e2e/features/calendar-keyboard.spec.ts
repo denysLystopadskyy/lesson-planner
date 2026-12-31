@@ -265,8 +265,9 @@ focusRing.describe("Calendar keyboard access — boundary value analysis", () =>
       await calendarEditor.clearMonthButton.focus();
       await page.keyboard.press("Tab");
 
-      // WCAG 2.2 AA 2.4.7 and 1.4.11. #0f172a is 17.06:1 on the container and
-      // 6.42:1 on a selected day's green, so the ring is visible on either fill.
+      // WCAG 2.2 AA 2.4.7 and 1.4.11. Since batch 10.1 the ring is the ink of
+      // the design system, #211f1a: 12.99:1 on the container. It lies outside
+      // the cell, so it never stands on a selected day's green.
       const outline = await calendarEditor
         .dayCell(2026, 5, 15)
         .evaluate((el) => {
@@ -279,7 +280,7 @@ focusRing.describe("Calendar keyboard access — boundary value analysis", () =>
         });
       expect(outline.style).toBe("solid");
       expect(outline.width).toBe("2px");
-      expect(outline.color).toBe("rgb(15, 23, 42)");
+      expect(outline.color).toBe("rgb(33, 31, 26)");
     },
   );
 });

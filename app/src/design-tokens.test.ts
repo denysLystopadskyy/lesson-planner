@@ -49,6 +49,25 @@ const SIZES: [string, string][] = [
   ["duration-normal", "200ms"],
 ];
 
+/** The table "Type": weight, size, line and font of each step. */
+const TYPE: [string, string][] = [
+  ["type-title-page", "500 2.125rem/2.5rem var(--font-serif)"],
+  ["type-title-section", "500 1.75rem/2.125rem var(--font-serif)"],
+  ["type-title-card", "500 1.375rem/1.75rem var(--font-serif)"],
+  ["type-money-total", "500 2.5rem/2.875rem var(--font-serif)"],
+  ["type-money-figure", "500 1.75rem/2.125rem var(--font-serif)"],
+  ["type-body", "400 1rem/1.5rem var(--font-sans)"],
+  ["type-body-strong", "600 1rem/1.5rem var(--font-sans)"],
+  ["type-caption", "400 0.875rem/1.25rem var(--font-sans)"],
+  ["type-small", "600 0.8125rem/1rem var(--font-sans)"],
+];
+
+describe("Type steps of the design system — checklist-based testing", () => {
+  it.each(TYPE)("--%s is %s", (name, value) => {
+    expect(TOKENS.get(name)).toBe(value);
+  });
+});
+
 describe("Size tokens of the design system — checklist-based testing", () => {
   it.each(SIZES)("--%s is %s", (name, value) => {
     expect(TOKENS.get(name)).toBe(value);
