@@ -355,11 +355,24 @@ have the old commit; C19 holds rows that the old bundle wrote.
 
 ## The mechanism for DEF-062
 
-A load **brings changes from another device** when the planner's `revision`
-in the answer is above `revision.base`: the revision of the tab's last
-complete load plus its own saves. The revision rises only when something is
-saved, so this is exact. A load after the tab was hidden for more than a
-minute, when nothing changed, has the same revision and brings nothing new.
+A load **brings changes from another device** in two cases:
+
+- the planner's `revision` in the answer is above `revision.base`, the revision
+  of the tab's last complete load plus its own saves. The revision rises only
+  when something is saved;
+- its number (`replacedRevision`) differs from the one the tab holds, whatever
+  the revisions are. Then it is another planner, or the same one after a
+  replacement. After "Delete my account and data" a new planner starts at
+  revision 0 again, so its revision says nothing to this tab (the independent
+  review, finding 1).
+
+A load after the tab was hidden for more than a minute, when nothing changed,
+has the same revision and the same number, and brings nothing new.
+
+**The rule errs on the side of ending the offer.** It can end too early, in two
+known cases in which only she saved (below). To miss another planner it needs a new planner
+that got the old number by chance: 1 in about 1.07 billion ("A new start after
+a deletion").
 
 - The save loop sends `remote/loaded` with `elsewhere: true` for such a load.
 - The store counts the loads from elsewhere that it takes (`elsewhere` in
@@ -369,9 +382,17 @@ minute, when nothing changed, has the same revision and brings nothing new.
   count has not changed. "Use the saved version" and Reload still end the
   offer, as before.
 
-One case ends the offer although no other device saved: a save of this tab
-whose answer was lost raises the revision too. Ending the offer then is the
-safe side.
+**Two known cases end the offer although no other device saved.** Nothing is lost
+in either, and ending the offer is the safe side:
+
+- a save of this tab whose answer was lost raises the revision too;
+- **DEF-069:** she imports, opens an editor, and the tab is hidden for more than
+  a minute. The load waits for the editor, so the tab is "behind". Her Done is
+  then saved, but a tab that is behind does not take the revision of its own
+  save (`nextRevision` in `app/src/planner-sync.ts`), and the load that follows
+  looks like another device's. **The planning session's decision of
+  2026-12-31:** the sync machine is not changed for an offer that ends too
+  early. The case is pinned, skipped, with the wanted result.
 
 ## Product risks
 
@@ -392,30 +413,30 @@ safe side.
 
 ## Test conditions
 
-| ID  | Test condition                                                                   | Test level | Test type  | Technique                | Coverage items                                                                                                                                                                                            | File                                 |
-| --- | -------------------------------------------------------------------------------- | ---------- | ---------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| C1  | The store counts the loads from another device that it takes (DEF-062)           | CT         | functional | state transition testing | 3: a load from elsewhere raises the count; a load that brings nothing new does not; a load that an edit overtook does not                                                                                 | `app/src/store.test.ts`              |
-| C2  | The save loop marks a load from another device by its revision (DEF-062)         | CT         | functional | equivalence partitioning | 2: a load after another device's save (the answer jumped) is from elsewhere; a load after a minute hidden, with nothing new, is not                                                                       | `app/src/planner-save-loop.test.ts`  |
-| C3  | The Undo of an import ends when the tab loads another device's changes (DEF-062) | ST         | functional | state transition testing | 3: an import, another device saves, her next save loads it: no Undo; an import, then an edit of hers alone: the Undo stays; a load from elsewhere before the import, then an edit of hers: the Undo stays | `e2e/features/remote-import.spec.ts` |
+| ID  | Test condition                                                                          | Test level | Test type  | Technique                | Coverage items                                                                                                                                                                                                                                                                                                 | File                                 |
+| --- | --------------------------------------------------------------------------------------- | ---------- | ---------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| C1  | The store counts the loads from another device that it takes (DEF-062)                  | CT         | functional | state transition testing | 3: a load from elsewhere raises the count; a load that brings nothing new does not; a load that an edit overtook does not                                                                                                                                                                                      | `app/src/store.test.ts`              |
+| C2  | The save loop marks a load from another device by its revision and its number (DEF-062) | CT         | functional | decision table testing   | 5 rules: revision higher, the same number (another device saved); the same, the same number (nothing new); lower, the same and higher, each with another number (another planner). "Lower, the same number" cannot happen                                                                                      | `app/src/planner-save-loop.test.ts`  |
+| C3  | The Undo of an import ends when the tab loads another device's changes (DEF-062)        | ST         | functional | state transition testing | 4: an import, another device saves, her next save loads it: no Undo; an import, then an edit of hers alone: the Undo stays; a load from elsewhere before the import, then an edit of hers: the Undo stays; an import, then everything deleted and started new on another device, and the tab loads it: no Undo | `e2e/features/remote-import.spec.ts` |
 
 The rows for DEF-059:
 
-| ID  | Test condition                                                     | Test level | Test type  | Technique                                        | Coverage items                                                                                                                                                                                                                                   | File                                                        |
-| --- | ------------------------------------------------------------------ | ---------- | ---------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
-| C4  | The migration adds the column and changes nothing that is there    | CIT        | functional | equivalence partitioning, 2-value BVA            | 5: -1, 0 and 1; a row from before it; the insert and update of the code before it                                                                                                                                                                | `api/planner-schema.test.ts`                                |
-| C5  | The planner keeps the number of its last replacement               | CIT        | functional | state transition testing                         | 6: a new planner's start (its limits, five starts differ); open twice; three replacements in a row (import, Undo, Clear All); the first of a planner from before the column; an ordinary save that deletes the last group; a refused replacement | `api/planner-replaced.test.ts`                              |
-| C6  | What a device knows against what the planner holds                 | CIT        | functional | decision table testing; error guessing           | 7 rules (a counted number or the migration's 0 × the same, lower, higher, nothing said); 3 kinds of change; locked and deleted come first (2)                                                                                                    | `api/planner-replaced.test.ts`                              |
-| C7  | The form of the value in a request                                 | CT         | functional | 2-value BVA, equivalence partitioning            | 10: 0, 1, 2147483647; -1, 2147483648, 1.5, text, empty; in a replacement: a number, -1                                                                                                                                                           | `api/planner-changes.test.ts`                               |
-| C8  | What the device sends                                              | CT         | functional | equivalence partitioning, 2-value BVA            | 3: every request of a split save; the view keeps it after a save; the byte limit counts it                                                                                                                                                       | `app/src/planner-sync.test.ts`                              |
-| C9  | The save loop: which value it says, and what "replaced" does       | CT         | functional | state transition testing                         | 10: first load; drawn load; **overtaken load keeps the old value**; a replacement says it; own replacement; the dialog stops everything; no keep and no saved; Reload; a failed Reload; a replacement under an open conflict                     | `app/src/planner-save-loop.test.ts`                         |
-| C10 | The ways to replace a planner outside `PUT`                        | CIT        | functional | state transition testing                         | 3: the second move; restore part A; restore part B                                                                                                                                                                                               | `api/return-runbook.test.ts`, `api/planner-history.test.ts` |
-| C11 | Two devices against the real server (DEF-059, confirmation)        | CIT        | functional | scenario-based testing                           | 5: a group edit; a new lesson; after an Undo; a new start after a deletion; the devices that hold the new planner save on                                                                                                                        | `api/planner-replace-conflict.test.ts`                      |
-| C12 | Two tabs, and an old copy under the dialog that offers only Reload | ST         | functional | scenario-based testing, state transition testing | 4: a rename; an editor opened before the answer (it stays while the load is out and goes with it); an editor opened while the load is out; a Reload that fails                                                                                   | `e2e/features/two-tabs.spec.ts`                             |
-| C13 | A new start after everything was deleted (review, finding 1)       | CIT        | functional | state transition testing, decision table testing | 7: changes from a tab whose deleted planner was never replaced, was from before the column, was replaced; as many replacements on both sides; `PUT` with a fitting revision and another number, the same number, no number                       | `api/planner-replaced.test.ts`                              |
-| C15 | The code is live before its column (review, finding 7)             | CIT        | functional | error guessing                                   | 6: `open`, `changes`, `PUT` and `DELETE` answer 500; health says ok; the column repairs it                                                                                                                                                       | `api/planner-replaced.test.ts`                              |
-| C16 | An edit around a load (review, finding 2)                          | ST         | functional | random testing                                   | by hand: 120 rounds, not in the coverage count                                                                                                                                                                                                   | `e2e/features/edit-after-load.spec.ts`                      |
-| C18 | An import while a load is drawn (second review, point 4)           | ST         | functional | scenario-based testing                           | 2: the import keeps the template that was loaded; Undo gives the loaded planner back                                                                                                                                                             | `e2e/features/remote-import.spec.ts`                        |
-| C19 | The move of an account and the new column, in every order (R19)    | CIT        | functional | state transition testing; error guessing         | 4: moved by the code of 8.6b, then the column; the column, then moved by the code of 8.6b; the column, then moved by this code; this code without the column, on an account that has not moved                                                   | `api/planner-move-column.test.ts`                           |
+| ID  | Test condition                                                     | Test level | Test type  | Technique                                        | Coverage items                                                                                                                                                                                                                                                     | File                                                        |
+| --- | ------------------------------------------------------------------ | ---------- | ---------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| C4  | The migration adds the column and changes nothing that is there    | CIT        | functional | equivalence partitioning, 2-value BVA            | 5: -1, 0 and 1; a row from before it; the insert and update of the code before it                                                                                                                                                                                  | `api/planner-schema.test.ts`                                |
+| C5  | The planner keeps the number of its last replacement               | CIT        | functional | state transition testing                         | 6: a new planner's start (its limits, five starts differ); open twice; three replacements in a row (import, Undo, Clear All); the first of a planner from before the column; an ordinary save that deletes the last group; a refused replacement                   | `api/planner-replaced.test.ts`                              |
+| C6  | What a device knows against what the planner holds                 | CIT        | functional | decision table testing; error guessing           | 7 rules (a counted number or the migration's 0 × the same, lower, higher, nothing said); 3 kinds of change; locked and deleted come first (2)                                                                                                                      | `api/planner-replaced.test.ts`                              |
+| C7  | The form of the value in a request                                 | CT         | functional | 2-value BVA, equivalence partitioning            | 10: 0, 1, 2147483647; -1, 2147483648, 1.5, text, empty; in a replacement: a number, -1                                                                                                                                                                             | `api/planner-changes.test.ts`                               |
+| C8  | What the device sends                                              | CT         | functional | equivalence partitioning, 2-value BVA            | 3: every request of a split save; the view keeps it after a save; the byte limit counts it                                                                                                                                                                         | `app/src/planner-sync.test.ts`                              |
+| C9  | The save loop: which value it says, and what "replaced" does       | CT         | functional | state transition testing                         | 11: first load; drawn load; **overtaken load keeps the old value**; a replacement says it; own replacement; the dialog stops everything; no keep and no saved; Reload; Reload to a planner that started new; a failed Reload; a replacement under an open conflict | `app/src/planner-save-loop.test.ts`                         |
+| C10 | The ways to replace a planner outside `PUT`                        | CIT        | functional | state transition testing                         | 3: the second move; restore part A; restore part B                                                                                                                                                                                                                 | `api/return-runbook.test.ts`, `api/planner-history.test.ts` |
+| C11 | Two devices against the real server (DEF-059, confirmation)        | CIT        | functional | scenario-based testing                           | 6: a group edit; a new lesson; after an Undo; a new start after a deletion; the device that replaced saves on; a device that loaded it saves on                                                                                                                    | `api/planner-replace-conflict.test.ts`                      |
+| C12 | Two tabs, and an old copy under the dialog that offers only Reload | ST         | functional | scenario-based testing, state transition testing | 4: a rename; an editor opened before the answer (it stays while the load is out and goes with it); an editor opened while the load is out; a Reload that fails                                                                                                     | `e2e/features/two-tabs.spec.ts`                             |
+| C13 | A new start after everything was deleted (review, finding 1)       | CIT        | functional | state transition testing, decision table testing | 7: changes from a tab whose deleted planner was never replaced, was from before the column, was replaced; as many replacements on both sides; `PUT` with a fitting revision and another number, the same number, no number                                         | `api/planner-replaced.test.ts`                              |
+| C15 | The code is live before its column (review, finding 7)             | CIT        | functional | error guessing                                   | 6: `open`, `changes`, `PUT` and `DELETE` answer 500; health says ok; the column repairs it                                                                                                                                                                         | `api/planner-replaced.test.ts`                              |
+| C16 | An edit around a load (review, finding 2)                          | ST         | functional | random testing                                   | by hand: 120 rounds, not in the coverage count                                                                                                                                                                                                                     | `e2e/features/edit-after-load.spec.ts`                      |
+| C18 | An import while a load is drawn (second review, point 4)           | ST         | functional | scenario-based testing                           | 2: the import keeps the template that was loaded; Undo gives the loaded planner back                                                                                                                                                                               | `e2e/features/remote-import.spec.ts`                        |
+| C19 | The move of an account and the new column, in every order (R19)    | CIT        | functional | state transition testing; error guessing         | 4: moved by the code of 8.6b, then the column; the column, then moved by the code of 8.6b; the column, then moved by this code; this code without the column, on an account that has not moved                                                                     | `api/planner-move-column.test.ts`                           |
 
 C14 (the time limit of a hook) and C17 (an old copy under "Use the saved
 version") are not in this list any more. They are on `main`: C14 as C1 of
@@ -456,6 +477,8 @@ builders above, which add the new field (read again in the diff against
       another device" closes old copies with the load (Red, then Green).
 - [x] 2026-12-31: the move path, before and after the column (C19), with
       fault seeding.
+- [x] 2026-12-31: the independent review's fix round: Red, Green, DEF-069
+      pinned, the replacing device saves on.
 - [ ] The release steps (below).
 
 ## TDD log
@@ -498,9 +521,18 @@ builders above, which add the new field (read again in the diff against
 | Green | `f7707bc` | `npx playwright test e2e/features/two-tabs.spec.ts`                            | passes                                                                                                   |
 | Test  | `a8d0f5b` | `npx vitest run api/planner-move-column.test.ts`                               | passes (C19, behaviour that exists; faults L1 to L8)                                                     |
 | Test  | `5013c36` | `npx vitest run api/planner-move-column.test.ts`                               | passes (C19, without the column; fault L9)                                                               |
+| Red   | `68ee72c` | `npx vitest run app/src/planner-save-loop.test.ts`                             | fails with: `expected +0 to be 1`                                                                        |
+| Green | `caf61bd` | `npx vitest run app/src/planner-save-loop.test.ts`                             | passes                                                                                                   |
+| Test  | `9e5d48e` | `npx vitest run api/planner-replace-conflict.test.ts`                          | passes (C11, the replacing device saves on; fault N4)                                                    |
 
 Notes on the evidence:
 
+- **Red `68ee72c`:** three cases of the save loop fail with this message (a
+  lower revision, the same revision, and Reload to a planner that started new).
+  "Higher, another number" passes there, and must. The browser case
+  "Everything was deleted on another device and started new: …" fails there on
+  the Undo button (`Expected: 0`, `Received: 1`), run by hand; it has no row,
+  because the commit has a Vitest row.
 - **Red `22e9513`:** all four cases of C12 fail, three with `Expected: 0`,
   `Received: 1` (the group's dialog or the editor is still there after the
   load) and "never stands without the dialog" with `Expected: false`,
@@ -553,7 +585,12 @@ Notes on the evidence:
 - [x] **Given** she imported a file on this device, **when** another device
       saves and this tab loads that save, **then** Undo is no longer offered.
 - [x] **Given** she imported a file and only she edits, **when** her edits
-      are saved, **then** Undo is still offered.
+      are saved, **then** Undo is still offered. **Exceptions:** DEF-069 (the
+      tab was hidden for more than a minute while an editor was open) and a
+      save whose answer was lost.
+- [x] **Given** she imported a file, **when** everything is deleted on another
+      device, a new planner is started and this tab loads it, **then** Undo is
+      no longer offered.
 - [x] **Given** another device replaced the whole planner, **when** this tab
       sends an edit from before it, **then** nothing is saved, she reads that
       her unsaved changes on this device are lost, and Reload is the one way
@@ -621,6 +658,42 @@ Another fresh reader reviewed `22ab75d..b2cf982`: accepted, with small changes.
 6. The range is said exactly now, and the question about the dialog's words is
    with call 4.
 
+### The independent review of the pull request (2026-12-31)
+
+A fresh reader, who had seen no earlier review, read `168fb96` against the live
+code (`f7ce230`) and ran temporary checks on PGlite, with the save loop, the
+store and the API client of both versions against both servers. **No blocker.**
+The full text and the decisions are on
+[#160](https://github.com/denysLystopadskyy/lesson-planner/issues/160#issuecomment-8245701590).
+
+**It found sound, in what it read and ran:** the server guard of DEF-059 (the
+number is compared and raised under one row lock, and every stale path of a
+device is refused as a whole), `main`'s behaviour for DEF-064 in `App.tsx`,
+`useHashRoute.ts`, the built entry, the migration on a live table and around an
+account's move, and the old code with the column. With the guard switched off,
+16 of 35 tests in the three API files fail.
+
+1. **The Undo of an import survived the load of another planner: right, and
+   fixed** (Red `68ee72c`, Green `caf61bd`). `main` has the same gap.
+2. **Undo disappears although only she saved: right, and not fixed**, by
+   decision. DEF-069, low; the text and the criterion are corrected.
+3. **After a revert, nothing tells her to reload:** the step is in "How the step
+   is undone" now.
+4. An old tab can read "replaced" when nothing was replaced. This was on the
+   page already ("An old tab"); release step 8 asks for the reload.
+5. **A test did less than its title: right, and corrected.** The case "the
+   device that replaced, and a device that loaded it, both save on" saves from
+   both now. The reader's fault (`PUT` answers the old number) passed all five
+   tests of the file before, and fails this case now (N4).
+
+**Not looked at by the reader:** a render in a browser (the dialog and the Undo
+button were read only), the whole unit suite, Playwright,
+`edit-after-load.spec.ts`, a real Postgres with two connections, and Neon.
+
+**This was the only fix round.** Another fresh reader reads its diff. If the
+round lets a stale device write, or an Undo write over another planner, it is
+taken out again, and finding 1 becomes a DEF row.
+
 ## Release steps for the column
 
 **Before the merge:** the teacher's account has moved and its rows were compared
@@ -687,8 +760,11 @@ to be right, and step 4 costs one read.
   add (DM-22), so it stays.
 - **After the merge:** `git revert` of the code, and the column stays. A tab
   of this batch then sends a value the older server does not know, and its
-  saves are refused (`400`) with the edit still on screen, until it is
-  reloaded. A replacement made meanwhile is not marked (Known limits). The
+  saves are refused (`400`, "replacedRevision is not a field the planner
+  holds") with the edit still on screen, until it is reloaded. **No words tell
+  her to reload, so this is a step of its own: when the revert is live, ask her
+  to reload every open tab and device,** and to look at her last edit after it,
+  because an edit that was refused is gone with the reload. A replacement made meanwhile is not marked (Known limits). The
   revert's pull request merges on a green `checks` job. Its `tdd-evidence` job
   fails and does not block: **Decided by the owner on 2026-12-21, in chat:
   "Checks only"**
@@ -702,13 +778,13 @@ replaced_revision` also drops its check. Only while no deployed code reads
 - [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 locally. CI: read on the
       pull request.
-- [x] Coverage: DEF-062 8 / 8; DEF-059, the reviews and the move path 77 / 77
+- [x] Coverage: DEF-062 12 / 12; DEF-059, the reviews and the move path 79 / 79
       coverage items have a passing test (C16 is by hand).
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page (the
       one failed unit run is in the TDD log notes).
-- [x] Counts: `test:unit` 2014 passed, 12 skipped (62 files); `test:e2e` 323
-      passed, 6 skipped (one of the 6 is C16, by hand; one is DEF-068).
+- [x] Counts: `test:unit` 2018 passed, 13 skipped (62 files); `test:e2e` 324 passed, 6 skipped (one of
+      the browser's 6 is C16, by hand; one is DEF-068; DEF-069 is in the unit suite).
 - [ ] The release steps are done, and the migration id is on this page.
 
 ## Confirmation and regression testing
@@ -803,8 +879,21 @@ form has its own table in 8.6b, and M1 to M3 are its part here.
 | M4: Undo is offered whatever the count                         | caught: 1 fails (C3)         |
 | M5: `latest` is never brought up to date                       | caught: 2 fail (C3, C18)     |
 
+**The fix round of the independent review, 2026-12-31:**
+
+| Defect put in on purpose                                 | Result                                                        |
+| -------------------------------------------------------- | ------------------------------------------------------------- |
+| N1: only the number tells that a load is from elsewhere  | caught: 1 fails (C2)                                          |
+| N2: a higher revision and another number are both needed | caught: 4 fail (C2, C9)                                       |
+| N3: only a higher number counts, not a different one     | caught: 2 fail (C2)                                           |
+| N4: `PUT` answers the number from before the replacement | caught: 1 fails (C11); with the file of `168fb96`: not caught |
+
 ## Results
 
+- **The fix round, local checks, 2026-12-31** (at `9e5d48e`; the commits after
+  it change documents only): `format:check`, `lint`, the three typechecks and
+  `check:pii` exit 0; `test:unit` 2018 passed, 13 skipped (62 files); `test:e2e` 324 passed, 6 skipped. `npm run build:api` changes nothing. No
+  change in `server/`, `shared/`, `db/` or `app/src/useHashRoute.ts`.
 - **On top of `main`, local checks, 2026-12-31** (at `5b69272`; the
   commits after it change this page only): `format:check`, `lint`, the three typechecks and `check:pii` exit
   0; `test:unit` 2014 passed, 12 skipped (62 files); `test:e2e` 323 passed, 6

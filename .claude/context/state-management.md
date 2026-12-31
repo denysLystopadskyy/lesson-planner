@@ -310,7 +310,10 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md).
   **Keep this screen** leaves the undo alone: the screen is what she kept.
 - **The undo offer also ends when the tab loads another device's changes**
   (batch 8.6c, DEF-062). A load brings them when the planner's `revision` in
-  its answer is above what the tab knows from its own saves; the store counts
+  its answer is above what the tab knows from its own saves, or when its
+  `replacedRevision` is another one: then it is another planner, and its
+  revision cannot be compared. The offer can end too early (DEF-069, open,
+  low); the store counts
   such loads (`elsewhere`), and `App` offers Undo only while the count is the
   one it had at the import. **The planning session's call, changeable by the
   owner** (asked 2026-12-19; the owner answered "Continue").
