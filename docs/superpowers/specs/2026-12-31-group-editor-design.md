@@ -1,6 +1,6 @@
 # One group editor, three uses — design
 
-**Status:** the owner chose this way on 2026-12-31. This text is not approved yet.
+**Status:** approved by the owner on 2026-12-31, on a question card ("Approve as written"), with the calls listed under "Calls I made".
 **Where it lands:** batch 8.7 (pull request
 [#170](https://github.com/denysLystopadskyy/lesson-planner/pull/170)). It changes
 screens only: no table, route of the server or saved value changes.
