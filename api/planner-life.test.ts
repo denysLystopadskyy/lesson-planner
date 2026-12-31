@@ -248,7 +248,8 @@ describe("C10 two devices with random steps, use the saved version — random te
         fc.array(tryArb, { maxLength: 2 }),
         fc.array(tryArb, { minLength: 2, maxLength: 5 }),
         fc.array(tryArb, { minLength: 2, maxLength: 5 }),
-        async (before, onPhone, onLaptop) => {
+        fc.array(tryArb, { maxLength: 2 }),
+        async (before, onPhone, onLaptop, meanwhile) => {
           const made = new Set<string>();
           const { token, device } = await newAccount((groupId) =>
             DAYS.slice(0, 2).map((localDate) =>
@@ -281,12 +282,13 @@ describe("C10 two devices with random steps, use the saved version — random te
               reasons.add(`${conflict.kind} ${conflict.reason}`),
             );
             const { view } = answer.device;
-            laptop = resolve(
-              answer.device.items,
-              view,
-              answer.conflicts,
-              "saved",
+            // She goes on working while the save is out.
+            const now = edited(
+              answer.device,
+              rounds === 1 ? meanwhile : [],
+              made,
             );
+            laptop = resolve(now.items, view, answer.conflicts, "saved");
             answer = await send(token, laptop);
           }
           if (rounds > 0) conflicts += 1;

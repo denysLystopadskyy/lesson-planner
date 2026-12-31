@@ -259,6 +259,16 @@ describe("C2 use the saved version on one half of a move — decision table test
     });
   });
 
+  describe("I took a date off and put it on again, as the calendar can do today", () => {
+    it("the old lesson was changed elsewhere: it keeps the day, and my new lesson goes, with no second question (DEF-053)", () => {
+      const again = lesson({ localDate: a.localDate });
+      const theirs = { ...a, startTime: "18:00" };
+      expect(
+        afterSaved([a], [again], [aboutLesson(a.id, "newer", theirs)]),
+      ).toEqual({ screen: [theirs], toSend: [] });
+    });
+  });
+
   describe("what the dropped change does not touch", () => {
     it("another unsaved move and another unsaved time stay, and are sent", () => {
       const other = lesson({ localDate: "2027-02-20" });
