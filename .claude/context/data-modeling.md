@@ -136,7 +136,7 @@ Owner decision, in chat, 2026-12-17, after reading RP-12.
   - **`DELETE /api/planner` deletes the documents too** (DM-21's safety net
     included), so `open` cannot move the old document back.
 
-- **Built in batch 8.6c (2026-12-21, on its branch).** `planners` has
+- **Built in batch 8.6c (2026-12-21).** `planners` has
   `replaced_revision integer not null default 0`: the number of the last
   replacement of the whole planner. **Decided by the owner on
   2026-12-21, in chat: "Add the column"** (DEF-059;

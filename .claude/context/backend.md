@@ -86,14 +86,13 @@ research and the options that were rejected are on the batch page.
   until a Vitest project for `shared/` exists (none collects
   `shared/**/*.test.ts` yet).
 
-## Built in batch 8.6c (2026-12-21, on its branch) — a device from before a replacement saves nothing
+## Built in batch 8.6c (2026-12-21 to 2026-12-31) — a device from before a replacement saves nothing
 
 Batch [8.6c](../../docs/plan/p8-06c-replaced-on-another-device.md), DEF-059.
 **Decided by the owner on 2026-12-21, in chat: "Add the column"**: the column,
 raised by a replacement; the value sent with every request; an older value
 refused; only Reload offered. The details below that go further are the
 planning session's answers or the builder's calls, listed on the batch page.
-Not merged: it waits for batch 8.6b on production.
 
 - **`planners.replaced_revision`** is the **number of the last replacement**
   of the whole planner. Every replacement adds one. A new planner starts at a
@@ -122,7 +121,12 @@ Not merged: it waits for batch 8.6b on production.
   production before the code** (the steps are in the section "Decided on
   2026-11-15" below, and as a list on the batch page). The code before it
   works with the column. The code after it does **not** work without it: every
-  planner route answers `500`.
+  planner route answers `500`, and an account that has not moved stays as it is.
+- **The move writes the same rows as before** (`groups`, `group_months`,
+  `lessons`). Only the row of `planners` is written differently: the number.
+  An account that moved before the migration, or after it with the code of
+  8.6b, holds 0. `api/planner-move-column.test.ts` compares every order of the
+  move and the column with rows that the deployed code of 8.6b wrote.
 
 ## Built in batch 8.6b (2026-12-19) — the switch: `planner: true`
 

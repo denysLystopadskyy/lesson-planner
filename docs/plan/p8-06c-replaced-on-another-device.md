@@ -5,16 +5,19 @@ Phase 8 · [Plan home](README.md) · Prev: [8.6b](p8-06b-the-switch.md) · Next:
 
 ## Goal
 
-Two defects found in the last round of batch 8.6b are fixed:
+Two defects found in the last round of batch 8.6b are fixed, and two more
+found while this batch was built:
 
 - **DEF-059:** after another device replaced the whole planner, a device that
   still holds the old planner says so and offers only a reload. No group is
   saved twice.
 - **DEF-062:** once the tab has loaded changes from another device, the Undo
   of an import is no longer offered.
-- **DEF-064** (found in the review round, below): an editor that is open under
-  the conflict dialog can no longer write its old values over the other
-  device's change.
+- **DEF-065:** an import works on the planner that is on screen when the file
+  has been read, not on an older one.
+- **DEF-064** is fixed on `main` since 8.6b. This batch adds a second dialog
+  that offers only Reload, and brings it under the same rule: an old copy goes
+  with the load that replaces the planner.
 
 **Whose call.**
 
@@ -26,11 +29,50 @@ Two defects found in the last round of batch 8.6b are fixed:
   **the planning session's call, changeable by the owner.** It is not a
   decision of the owner.
 
-**No pull request yet.** This branch (`claude/p8-06c-replaced-on-another-device`,
-cut from `a8c3d69`, the head of [#159](https://github.com/denysLystopadskyy/lesson-planner/pull/159))
-opens into `main` only after #159 has merged. A pull request now would make a
-Vercel preview and one more Neon copy of production. Until then, the local
-checks below are the evidence.
+**Where it stands (2026-12-31).** Batch 8.6b is merged (`f7ce230`, #159), and
+production runs it. One of the two real accounts has moved; the teacher's has
+not. This branch is on top of `main` (see "Onto `main`: a merge, not a
+rebase"). **The pull request does not merge before three things:** the
+migration is on production, the teacher's account has moved and its rows were
+compared with her old document, and the owner says yes
+([#160](https://github.com/denysLystopadskyy/lesson-planner/issues/160)).
+
+## Onto `main`: a merge, not a rebase
+
+**Chosen: a merge of `main` (`f7ce230`) into the branch**, commit `d87fc56`,
+on 2026-12-31. The TDD log below names 20 Red rows by their commit. A rebase
+gives every commit a new SHA, and the `tdd-evidence` job accepts a Red row
+only when its commit is on the branch. testing.md §1.5 says the same: a merge
+keeps the SHAs. A rebase would also have needed a forced push.
+
+**The base of the three-way merge was named by hand.** `main` holds #159 as
+one squash commit, so git takes `c2eb144`, from before 8.6b, as the common
+commit and reports 17 files in conflict. The true common commit is `a8c3d69`:
+this branch was cut from it, it is an ancestor of `5012f99` (the last head of
+#159), and the tree of `5012f99` is the tree of `f7ce230`. With
+`git merge-tree --merge-base=a8c3d69` four files were in conflict.
+
+| File                                  | The conflict                                         | How it was resolved                                                                                                         |
+| ------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `docs/plan/def-registry.md`           | both sides changed the table                         | `main`'s table; this batch's rows DEF-059 and DEF-062                                                                       |
+| `.claude/context/state-management.md` | both sides added points at one place                 | both kept; what this branch said about closing an editor is left out, `main`'s text says it                                 |
+| `e2e/features/two-tabs.spec.ts`       | both sides had the tests of DEF-064                  | `main`'s file (its C29) and this batch's C12; this batch's C17 is left out, C29 holds the same cases                        |
+| `e2e/features/remote-import.spec.ts`  | the same                                             | `main`'s file and this batch's C3 and C18; the case of her own refused import is left out, C29 has it                       |
+| `app/src/App.tsx`                     | none reported, but **the result was wrong**          | git kept both versions of `dropOldCopies` and this branch's close at her click. This branch's version was taken out by hand |
+| `.claude/context/testing.md`          | none reported; the hook limit was then written twice | `main`'s file (DEF-066)                                                                                                     |
+
+After it, `App.tsx` differs from `main` only in the Undo offer (DEF-062) and
+in what an import reads (DEF-065), and `app/src/useHashRoute.ts` is the same
+as on `main`. **DEF-068 stays open** (owner, 2026-12-22: "Leave it open"). It
+can also be reached through this batch's dialog, in the same way (read in the
+code, not run).
+
+**What the merge left to do** was one line of code, with a Red commit of its
+own (`22e9513`, then `f7707bc`). `main` closes old copies when the load is
+drawn, but only after her own refused import. After "Replaced on another
+device" an editor stayed open over the new planner, with an old copy that
+could be saved. The rule now holds for every dialog that offers only
+Reload.
 
 ## Test basis
 
@@ -179,10 +221,11 @@ as above.
    moment") can bring back the ids from before an import, so it adds one too.
    Part A puts back one row and does not. `return-to-documents.sql` and
    `reopen-after-return.sql` need no change.
-4. **Reload and "Use the saved version" close an open editor** (DEF-064, see
-   "Finding 2"), in the same render as her choice, and an open payment message
-   with it. An editor of another
-   group closes too, with what she typed there: the choice is one for the
+4. **Reload and "Use the saved version" close an open editor** (DEF-064), and
+   an open payment message with it. The mechanism is `main`'s, from batch 8.6b:
+   with "Use the saved version" in the render of her click, with Reload in the
+   render that draws the loaded planner. A Reload that fails closes nothing.
+   An editor of another group closes too, with what she typed there: the choice is one for the
    whole screen, and the app cannot tell which copies are old. **A question
    for the mock-up round of batch 8.8:** the dialog does not tell her that
    what she typed in an open editor is lost. Its words are not changed here,
@@ -260,9 +303,52 @@ the answer is a conflict. "Use the saved version" then changes the items and
 versions under the form, and the form keeps the old copy. Its Save wrote 300
 over the other device's 450 with no question, on this branch and on #159
 (`9437352`). A Reload after her own refused import has the same gap in #159.
-Fixed here: both choices close the editor in the same render ("The second
-review", point 1). "Keep this screen" leaves it
+First fixed on this branch; the fix then moved to 8.6b and got better there, and
+`main`'s version is the one in the code. "Keep this screen" leaves the editor
 open, because the old values are what she chose to keep.
+
+## What this batch changes on the move path
+
+The move is what `POST /api/planner/open` does at the first open of an
+account: it copies the old document into the tables (`server/planner/open.ts`).
+The teacher's account has not moved yet, so this part is said exactly.
+
+**It changes two statements, both on the row of `planners`:**
+
+1. The `insert` of a new planner also sets `replaced_revision`, to a random
+   number from 1 to 2^30. Before, the statement did not know the column.
+2. The `update` at the end of the move, which sets `moved_at`, also adds one to
+   `replaced_revision`.
+
+Also, `open` reads the column and answers it as `replacedRevision`.
+
+**It does not change:** how the old document is read, checked and converted;
+the rows of `groups`, `group_months` and `lessons`; the comparison of the
+stored rows with the old document; the locks; what refuses a move; the
+documents, which are only read; and `revision`, which starts at 0. The files of
+the conversion (`shared/planner/convert.ts`) and of the old documents
+(`server/documents/`) are the same as on `main`.
+
+**What each account gets:**
+
+| The account                                                                | `replaced_revision`                     | Its rows                |
+| -------------------------------------------------------------------------- | --------------------------------------- | ----------------------- |
+| moved before the migration                                                 | 0, from the column's default            | not touched             |
+| moved after the migration, by the code of 8.6b (before this batch deploys) | 0, from the column's default            | as 8.6b writes them     |
+| moved by the code of this batch                                            | a number of its own, from 2 to 2^30 + 1 | the same as 8.6b writes |
+
+0 is right for the first two: the planner was not replaced since the column
+exists, and a tab of 8.6b, which sends no number, can go on saving.
+
+**The evidence:** C19 (four tests, nine seeded faults), and one comparison by
+hand on 2026-12-31. A script ran the bundle that production runs
+(`api/[...all].js` of `f7ce230`, on migrations 0000 and 0001) and the bundle
+of this branch (on 0000 to 0002) on the same 400 made-up planners, with 1268
+groups and 8016 lessons. Every row of all seven tables was equal, with ids and
+moments left out, except for the new column. The same script stopped at a
+price that is off by one and at a `revision` that starts at 1, so it can see a
+difference. It is not in the repository, because a checkout in CI does not
+have the old commit; C19 holds rows that the old bundle wrote.
 
 ## The mechanism for DEF-062
 
@@ -291,13 +377,12 @@ safe side.
 | R13 Two devices: a change is lost, or a screen stays old (DEF-062: an Undo replaces another device's later edits) | Low        | High   | Medium     | State transition testing at component level; one system test in the browser                               |
 | R16 A group is saved twice and charged twice (DEF-059)                                                            | Low        | High   | Medium     | A decision table of the server's rule; the three ways in against the real server; two tabs in the browser |
 | R17 A device is refused that should not be, and she loses an edit                                                 | Low        | Medium | Medium     | The equal and "never replaced" rows of the table; the tests of rows 1 to 5 of "Two devices" run unedited  |
+| R19 The move of the last real account writes other rows than the move that was rehearsed                          | Low        | High   | High       | State transition testing of every order of move and column, against rows the deployed code wrote (C19)    |
 | R18 The code is live before its column: no planner opens                                                          | Low        | High   | High       | Release steps 2 to 4; the older suite run with the column alone                                           |
 
 ## Entry criteria
 
-- [x] The batches this depends on: 8.6b (#159) is complete and green, not
-      merged. This branch starts from its head; the pull request waits for
-      its merge.
+- [x] The batches this depends on: 8.6b (#159) is merged (2026-12-31).
 - [x] The test basis above is written down.
 - [x] This batch can pass its own exit criteria with only what it ships.
 - [x] DEF-059: the owner's answer about the migration (2026-12-21).
@@ -312,23 +397,28 @@ safe side.
 
 The rows for DEF-059:
 
-| ID  | Test condition                                                     | Test level | Test type  | Technique                                        | Coverage items                                                                                                                                                                                                                                   | File                                                                  |
-| --- | ------------------------------------------------------------------ | ---------- | ---------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| C4  | The migration adds the column and changes nothing that is there    | CIT        | functional | equivalence partitioning, 2-value BVA            | 5: -1, 0 and 1; a row from before it; the insert and update of the code before it                                                                                                                                                                | `api/planner-schema.test.ts`                                          |
-| C5  | The planner keeps the number of its last replacement               | CIT        | functional | state transition testing                         | 6: a new planner's start (its limits, five starts differ); open twice; three replacements in a row (import, Undo, Clear All); the first of a planner from before the column; an ordinary save that deletes the last group; a refused replacement | `api/planner-replaced.test.ts`                                        |
-| C6  | What a device knows against what the planner holds                 | CIT        | functional | decision table testing; error guessing           | 7 rules (a counted number or the migration's 0 × the same, lower, higher, nothing said); 3 kinds of change; locked and deleted come first (2)                                                                                                    | `api/planner-replaced.test.ts`                                        |
-| C7  | The form of the value in a request                                 | CT         | functional | 2-value BVA, equivalence partitioning            | 10: 0, 1, 2147483647; -1, 2147483648, 1.5, text, empty; in a replacement: a number, -1                                                                                                                                                           | `api/planner-changes.test.ts`                                         |
-| C8  | What the device sends                                              | CT         | functional | equivalence partitioning, 2-value BVA            | 3: every request of a split save; the view keeps it after a save; the byte limit counts it                                                                                                                                                       | `app/src/planner-sync.test.ts`                                        |
-| C9  | The save loop: which value it says, and what "replaced" does       | CT         | functional | state transition testing                         | 10: first load; drawn load; **overtaken load keeps the old value**; a replacement says it; own replacement; the dialog stops everything; no keep and no saved; Reload; a failed Reload; a replacement under an open conflict                     | `app/src/planner-save-loop.test.ts`                                   |
-| C10 | The ways to replace a planner outside `PUT`                        | CIT        | functional | state transition testing                         | 3: the second move; restore part A; restore part B                                                                                                                                                                                               | `api/return-runbook.test.ts`, `api/planner-history.test.ts`           |
-| C11 | Two devices against the real server (DEF-059, confirmation)        | CIT        | functional | scenario-based testing                           | 5: a group edit; a new lesson; after an Undo; a new start after a deletion; the devices that hold the new planner save on                                                                                                                        | `api/planner-replace-conflict.test.ts`                                |
-| C12 | Two tabs                                                           | ST         | functional | scenario-based testing                           | 3: a rename; an editor opened before the answer; an editor open while her own import is refused                                                                                                                                                  | `e2e/features/two-tabs.spec.ts`, `e2e/features/remote-import.spec.ts` |
-| C13 | A new start after everything was deleted (review, finding 1)       | CIT        | functional | state transition testing, decision table testing | 7: changes from a tab whose deleted planner was never replaced, was from before the column, was replaced; as many replacements on both sides; `PUT` with a fitting revision and another number, the same number, no number                       | `api/planner-replaced.test.ts`                                        |
-| C14 | A hook that starts a database gets time for it (review, finding 6) | CT         | functional | error guessing                                   | 2: the `api` and the `scripts` project                                                                                                                                                                                                           | `scripts/hook-timeout.test.mjs`                                       |
-| C15 | The code is live before its column (review, finding 7)             | CIT        | functional | error guessing                                   | 6: `open`, `changes`, `PUT` and `DELETE` answer 500; health says ok; the column repairs it                                                                                                                                                       | `api/planner-replaced.test.ts`                                        |
-| C16 | An edit around a load (review, finding 2)                          | ST         | functional | random testing                                   | by hand: 120 rounds, not in the coverage count                                                                                                                                                                                                   | `e2e/features/edit-after-load.spec.ts`                                |
-| C17 | An old copy open under the conflict dialog (DEF-064)               | ST         | functional | scenario-based testing                           | 4, all with "Use the saved version": a group's form; no moment in which the form stands uncovered; the calendar with a day marked; a payment message (Reload with the template editor: C12)                                                      | `e2e/features/two-tabs.spec.ts`                                       |
-| C18 | An import while a load is drawn (second review, point 4)           | ST         | functional | scenario-based testing                           | 2: the import keeps the template that was loaded; Undo gives the loaded planner back                                                                                                                                                             | `e2e/features/remote-import.spec.ts`                                  |
+| ID  | Test condition                                                     | Test level | Test type  | Technique                                        | Coverage items                                                                                                                                                                                                                                   | File                                                        |
+| --- | ------------------------------------------------------------------ | ---------- | ---------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| C4  | The migration adds the column and changes nothing that is there    | CIT        | functional | equivalence partitioning, 2-value BVA            | 5: -1, 0 and 1; a row from before it; the insert and update of the code before it                                                                                                                                                                | `api/planner-schema.test.ts`                                |
+| C5  | The planner keeps the number of its last replacement               | CIT        | functional | state transition testing                         | 6: a new planner's start (its limits, five starts differ); open twice; three replacements in a row (import, Undo, Clear All); the first of a planner from before the column; an ordinary save that deletes the last group; a refused replacement | `api/planner-replaced.test.ts`                              |
+| C6  | What a device knows against what the planner holds                 | CIT        | functional | decision table testing; error guessing           | 7 rules (a counted number or the migration's 0 × the same, lower, higher, nothing said); 3 kinds of change; locked and deleted come first (2)                                                                                                    | `api/planner-replaced.test.ts`                              |
+| C7  | The form of the value in a request                                 | CT         | functional | 2-value BVA, equivalence partitioning            | 10: 0, 1, 2147483647; -1, 2147483648, 1.5, text, empty; in a replacement: a number, -1                                                                                                                                                           | `api/planner-changes.test.ts`                               |
+| C8  | What the device sends                                              | CT         | functional | equivalence partitioning, 2-value BVA            | 3: every request of a split save; the view keeps it after a save; the byte limit counts it                                                                                                                                                       | `app/src/planner-sync.test.ts`                              |
+| C9  | The save loop: which value it says, and what "replaced" does       | CT         | functional | state transition testing                         | 10: first load; drawn load; **overtaken load keeps the old value**; a replacement says it; own replacement; the dialog stops everything; no keep and no saved; Reload; a failed Reload; a replacement under an open conflict                     | `app/src/planner-save-loop.test.ts`                         |
+| C10 | The ways to replace a planner outside `PUT`                        | CIT        | functional | state transition testing                         | 3: the second move; restore part A; restore part B                                                                                                                                                                                               | `api/return-runbook.test.ts`, `api/planner-history.test.ts` |
+| C11 | Two devices against the real server (DEF-059, confirmation)        | CIT        | functional | scenario-based testing                           | 5: a group edit; a new lesson; after an Undo; a new start after a deletion; the devices that hold the new planner save on                                                                                                                        | `api/planner-replace-conflict.test.ts`                      |
+| C12 | Two tabs, and an old copy under the dialog that offers only Reload | ST         | functional | scenario-based testing, state transition testing | 4: a rename; an editor opened before the answer (it stays while the load is out and goes with it); an editor opened while the load is out; a Reload that fails                                                                                   | `e2e/features/two-tabs.spec.ts`                             |
+| C13 | A new start after everything was deleted (review, finding 1)       | CIT        | functional | state transition testing, decision table testing | 7: changes from a tab whose deleted planner was never replaced, was from before the column, was replaced; as many replacements on both sides; `PUT` with a fitting revision and another number, the same number, no number                       | `api/planner-replaced.test.ts`                              |
+| C15 | The code is live before its column (review, finding 7)             | CIT        | functional | error guessing                                   | 6: `open`, `changes`, `PUT` and `DELETE` answer 500; health says ok; the column repairs it                                                                                                                                                       | `api/planner-replaced.test.ts`                              |
+| C16 | An edit around a load (review, finding 2)                          | ST         | functional | random testing                                   | by hand: 120 rounds, not in the coverage count                                                                                                                                                                                                   | `e2e/features/edit-after-load.spec.ts`                      |
+| C18 | An import while a load is drawn (second review, point 4)           | ST         | functional | scenario-based testing                           | 2: the import keeps the template that was loaded; Undo gives the loaded planner back                                                                                                                                                             | `e2e/features/remote-import.spec.ts`                        |
+| C19 | The move of an account and the new column, in every order (R19)    | CIT        | functional | state transition testing                         | 4: moved by the code of 8.6b, then the column; the column, then moved by the code of 8.6b; the column, then moved by this code; this code without the column, on an account that has not moved                                                   | `api/planner-move-column.test.ts`                           |
+
+C14 (the time limit of a hook) and C17 (an old copy under "Use the saved
+version") are not in this list any more. They are on `main`: C14 as C1 of
+[DEF-066](def-066-hook-time-limit.md), C17 as C29 of
+[8.6b](p8-06b-the-switch.md). The TDD log and the fault tables below still name
+them, because this branch built them first.
 
 **How the three pinned tests change.** In batch 8.6b,
 `api/planner-replace-conflict.test.ts` pinned the defect: the reasons
@@ -357,7 +447,11 @@ was edited.**
 - [x] Fault seeding of DEF-059's code.
 - [x] The review round of 2026-12-21: findings 1 to 7 (see "The review round").
 - [x] The second review of 2026-12-21: six points (see "The second review").
-- [ ] The release steps (below), after 8.6b is on production.
+- [x] 2026-12-31: `main` merged into the branch; Reload after "Replaced on
+      another device" closes old copies with the load (Red, then Green).
+- [x] 2026-12-31: the move path, before and after the column (C19), with
+      fault seeding.
+- [ ] The release steps (below).
 
 ## TDD log
 
@@ -395,8 +489,21 @@ was edited.**
 | Red   | `1c08013` | `npx playwright test e2e/features/remote-import.spec.ts`                       | fails with: `Received: "Account template"`                                                               |
 | Green | `383c9a7` | `npm run test:e2e`                                                             | passes                                                                                                   |
 | Test  | `253f11c` | `npx playwright test e2e/features/two-tabs.spec.ts`                            | passes (the calendar)                                                                                    |
+| Red   | `22e9513` | `npx playwright test e2e/features/two-tabs.spec.ts`                            | fails with: `toHaveCount(expected) failed`                                                               |
+| Green | `f7707bc` | `npx playwright test e2e/features/two-tabs.spec.ts`                            | passes                                                                                                   |
+| Test  | `a8d0f5b` | `npx vitest run api/planner-move-column.test.ts`                               | passes (C19, behaviour that exists; faults L1 to L8)                                                     |
+| Test  | `5013c36` | `npx vitest run api/planner-move-column.test.ts`                               | passes (C19, without the column; fault L9)                                                               |
 
 Notes on the evidence:
+
+- **Red `22e9513`:** all four cases of C12 fail, three with `Expected: 0`,
+  `Received: 1` (the group's dialog or the editor is still there after the
+  load) and "never stands without the dialog" with `Expected: false`,
+  `Received: true`. The other nine cases of the file pass. At the merge commit
+  `d87fc56` the code is the same, so C12 fails there too (read, not run).
+- **The Red rows of DEF-064 (`f935c75` to `1c08013`)** show the first form of
+  the fix, on this branch. Their tests were replaced by `main`'s C29. The same
+  commands pass at the head.
 
 - **DEF-059, Red `984906f`:** the two browser cases of C12 fail there on the
   dialog "Replaced on another device" (not found), run by hand. They have
@@ -511,10 +618,17 @@ Another fresh reader reviewed `22ab75d..b2cf982`: accepted, with small changes.
 
 ## Release steps for the column
 
-For the day this batch goes out. **Before them:** #159 is merged, both
-accounts passed step 10 of [8.6b](p8-06b-the-switch.md), batch 8.7 is not
-merged, and this branch is on top of `main`. Every Neon write needs the
-owner's yes in the chat, asked for that write.
+**Before the merge:** the teacher's account has moved and its rows were compared
+with her old document ([#160](https://github.com/denysLystopadskyy/lesson-planner/issues/160)),
+and batch 8.7 is not merged. Every Neon write needs the owner's yes in the
+chat, asked for that write.
+
+**The order changed on 2026-12-31.** The plan was to push only after the
+migration. The planning session asked for the pull request first, so that CI
+and a review can read it. So **the preview of this pull request may run on a
+copy without the column, and then every planner route there answers `500`.**
+That says nothing about the code. After step 3, step 5 gives a preview that
+can be used.
 
 1. **Read first** (read only): `planners` on production has no column
    `replaced_revision`; note the number of its rows in the chat only. Count
@@ -529,22 +643,24 @@ owner's yes in the chat, asked for that write.
 3. **The migration on production** (owner's yes, asked again):
    `complete_database_migration`. Two short statements: a new column with a
    constant default does not write the table again, and the check reads the
-   rows once. Write the migration id on this page.
+   rows once. Write the migration id on this page. It can run before or after
+   the teacher's move: her rows are the same either way (C19).
 4. **Check production before anything deploys** (read only). This is the
    entry condition of the merge:
    `select count(*) from information_schema.columns where table_name = 'planners' and column_name = 'replaced_revision'`
    must be 1. **`/api/health` cannot tell:** it says `db: ok` without the
    column too. Then the owner opens the planner on the live app and saves one
    edit: the code of 8.6b works with the column.
-5. **Delete the old preview branch on Neon** (owner's yes):
-   `preview/claude/p8-06c-replaced-on-another-device` of 2026-12-19. It is a
-   copy of production from before the column, and a preview on it would answer
-   `500`. Not verified: whether the integration would use it again.
-6. **Only now push the branch and open the pull request.** Its preview runs
-   the new code on a new Neon branch, which has the column. The preview branch
-   of any other open pull request made before step 3 lacks it: once that pull
-   request takes this code from `main`, its preview answers `500`.
+5. **Delete the preview branch of this pull request on Neon** (owner's yes),
+   `preview/claude/p8-06c-replaced-on-another-device`. It is a copy of
+   production from before the column. Then deploy the preview again, and its new
+   Neon branch has the column. Not verified: whether the integration makes a
+   new branch then.
+6. **Open pull requests made before step 3** have a preview branch without the
+   column too: once such a pull request takes this code from `main`, its
+   preview answers `500`.
 7. **The owner's go, and the merge** on a green `checks` job, before batch 8.7.
+   The merge deploys, so step 4 is read once more just before it.
 8. **After the deployment, every open tab and device is reloaded.** A tab of
    8.6b that stays open says no number, so its edits are refused after any
    import or Undo, also its own, with words that say "Reload the page".
@@ -554,7 +670,8 @@ owner's yes in the chat, asked for that write.
 **If the code is live without the column:** `open`, `changes`, `PUT` and
 `DELETE` all answer `500`. She reads "Your planner could not be loaded.", or
 "Not saved — retrying" in an open tab. Nothing is written, and once the column
-is there everything works again with no other step (C15, on PGlite; the words
+is there everything works again with no other step. An account that has not
+moved is not moved then, and its old document is not touched (C15 and C19, on PGlite; the words
 she reads are from the code of the app, not tried). There is no fallback in the code on
 purpose: it would be a second path that no test on production could ever show
 to be right, and step 4 costs one read.
@@ -578,15 +695,15 @@ replaced_revision` also drops its check. Only while no deployed code reads
 ## Exit criteria
 
 - [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
-      `check:pii`, `test:unit`, `test:e2e` exit 0 locally. CI has no run: no
-      pull request yet.
-- [x] Coverage: DEF-062 8 / 8, DEF-059 and the two reviews 78 / 78
+      `check:pii`, `test:unit`, `test:e2e` exit 0 locally. CI: read on the
+      pull request.
+- [x] Coverage: DEF-062 8 / 8; DEF-059, the reviews and the move path 77 / 77
       coverage items have a passing test (C16 is by hand).
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page (the
       one failed unit run is in the TDD log notes).
-- [x] Counts: `test:unit` 1776 passed, 12 skipped (59 files); `test:e2e` 312
-      passed, 5 skipped (one more skip: C16, by hand).
+- [x] Counts: `test:unit` 2014 passed, 12 skipped (62 files); `test:e2e` 323
+      passed, 6 skipped (one of the 6 is C16, by hand; one is DEF-068).
 - [ ] The release steps are done, and the migration id is on this page.
 
 ## Confirmation and regression testing
@@ -658,7 +775,42 @@ H8 to H13, H15, H18): all caught. H1, H2, H6, H7 and H14 have a new form here.
 | K6: `latest` is never brought up to date           | caught: 1 fails (C18)                                                                               |
 | K7: Reload closes nothing                          | caught: 2 fail (C12)                                                                                |
 
+**After the merge with `main`, 2026-12-31.** L1 to L9 are the faults of the
+C19 tests, which could not fail first. M1 to M5 seed the merged `App.tsx`.
+In the tables above, the faults about closing an editor or a message (H14, J9
+to J11, K1 to K3, K7) are of the form of the fix that this branch had; `main`'s
+form has its own table in 8.6b, and M1 to M3 are its part here.
+
+| Defect put in on purpose                                       | Result                       |
+| -------------------------------------------------------------- | ---------------------------- |
+| L1: the default of the new column is 1                         | caught: 2 fail (C19)         |
+| L2: the migration also writes `updated_at`                     | caught: 1 fails (C19)        |
+| L3: `open` moves an account that has moved                     | caught: 3 fail (C19)         |
+| L4: a new planner starts at 0                                  | caught: 1 fails (C19)        |
+| L5: a new planner starts at `revision` 1                       | caught: 1 fails (C19)        |
+| L6: `open` gives a number to a planner from before the column  | caught: 2 fail (C19)         |
+| L7: a moved price is one unit too high                         | caught: 1 fails (C19)        |
+| L8: the move deletes the old documents                         | caught: 1 fails (C19)        |
+| L9: a missing column is answered as a refused document (`422`) | caught: 1 fails (C19)        |
+| M1: only her own refused import closes old copies              | caught: 4 fail (C12)         |
+| M2: only another device's replacement closes them              | caught: 5 fail (C29 of 8.6b) |
+| M3: Reload closes old copies at her click, not with the load   | caught: 3 fail (C12, C29)    |
+| M4: Undo is offered whatever the count                         | caught: 1 fails (C3)         |
+| M5: `latest` is never brought up to date                       | caught: 2 fail (C3, C18)     |
+
 ## Results
+
+- **On top of `main`, local checks, 2026-12-31** (code at `f7707bc`, tests at
+  `5013c36`): `format:check`, `lint`, the three typechecks and `check:pii` exit
+  0; `test:unit` 2014 passed, 12 skipped (62 files); `test:e2e` 323 passed, 6
+  skipped. `npm run build:api` changes nothing.
+- **The browser of the pinned Playwright (Chromium 153.0.8010.12) was not on
+  the machine any more** and was installed again for this run.
+- **No pixel baseline changed.**
+- **Not verified on 2026-12-31:** the migration on Neon, the new code on a
+  preview or on production, two saves at the same moment on a real Postgres,
+  and the words of the new dialog with the teacher. The older entries below say
+  what was not verified before.
 
 - **The second review, local checks** (code at `383c9a7`, plus one comment in
   `server/planner/open.ts`): `format:check`, `lint`, the three typechecks and
@@ -694,10 +846,9 @@ H8 to H13, H15, H18): all caught. H1, H2, H6, H7 and H14 have a new form here.
   of the dialog with the teacher; a tab that runs the real build of 8.6b
   against this server (what it shows is read from its code and from the API
   test, not tried).
-- **When the branch is brought onto `main`:** the plan hub's line on open
-  items still calls the wanted result of DEF-059 "TBD", and step 12 of the
-  8.6b page says "Until the owner decides DEF-059". Both are changed then,
-  because #159 is still changing those files.
+- **When the branch was brought onto `main`** (2026-12-31), the plan hub's line
+  on open items and step 12 of the 8.6b page were changed: both called the
+  wanted result of DEF-059 undecided.
 
 - **DEF-062, local checks** (code at `8b75980`, the browser case `e331f2c`):
   `format:check`, `lint`, the three typechecks and `check:pii` exit 0;
@@ -708,19 +859,20 @@ H8 to H13, H15, H18): all caught. H1, H2, H6, H7 and H14 have a new form here.
   `BASE_SHA=a8c3d69`, at `0619055`): exit 0, both Red rows fail at `89a3ff4`
   with their messages and pass at the head.
 - **Pictures:** no screenshot baseline changed.
-- **No pull request and no CI:** the branch opens into `main` only after
-  #159 has merged.
 - **A preview and a Neon copy were made anyway, by mistake.** Pushing this
   branch (at `4515bd2`, 2026-12-19 20:09 UTC) started a Vercel preview: the
   preview guard (`scripts/should-build-preview.mjs`) builds for a branch push
   that changes `app/`, as this one does, with or without a pull request. So
   Vercel made the Neon branch `preview/claude/p8-06c-replaced-on-another-device`
   (`br-purple-river-b120dyez`), a copy of production. Not deleted: that is a
-  Neon write and needs the owner's yes. The branch is not pushed again until
-  the planning session says so; later commits stay local.
+  Neon write and needs the owner's yes.
+  The branch was not pushed again until the planning session asked for the pull
+  request on 2026-12-31.
 
 ## Merge order and dependencies
 
-Depends on 8.6b (#159). The pull request opens into `main` only after #159
-has merged; it ends with `Closes #160` once DEF-059 is in it too, else
-`Refs #160`.
+Depends on 8.6b (#159, merged). Merges before batch 8.7, and only after the
+release steps 1 to 4 and the teacher's move. Deployable: **only with the column
+on production**; without it no planner opens.
+
+The pull request ends with `Closes #160`.

@@ -321,7 +321,8 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md).
   (`replacedRevision`) is a field of `SavedView`, not a variable of the save
   loop. So it changes only together with the ids it belongs to: when a load
   is drawn, or after the tab's own replacement. A `409` with `replaced` opens
-  the conflict `replaced-elsewhere`, with Reload as its one button.
+  the conflict `replaced-elsewhere`, with Reload as its one button. The point
+  below holds for it as for her own refused import.
 - **A callback that runs later than its render reads `latest`** (`App`,
   batch 8.6c). A file is read in a task of its own, and a load can be drawn
   before it ends; the import then works on the planner on screen now.
@@ -332,11 +333,11 @@ Batch [6.3](../../docs/plan/p6-03-move-local-data.md).
   the new values, so there is no moment in which an old copy stands without
   the dialog over it. With **Use the saved version** that render is the one of
   her click. With **Reload** it is the render of the drawn load, the first one
-  without the refused replacement's conflict, whatever she opened while the
-  load was out; a load that fails drops nothing. **Keep this screen** drops
-  nothing. The editor's route is marked as dropped (`droppedRoute`) and goes
-  a moment later, from a layout effect: with the browser's Back for an entry
-  the app pushed, and by replacing the entry for any other. A Back that has
+  without the conflict that offers only Reload (both kinds since batch 8.6c),
+  whatever she opened while the load was out; a load that fails drops
+  nothing. **Keep this screen** drops nothing. The editor's route is marked
+  as dropped (`droppedRoute`) and goes a moment later, from a layout effect:
+  with the browser's Back for an entry the app pushed, and by replacing the entry for any other. A Back that has
   not landed when a second `close()` runs can take her out of the app
   (DEF-068, open).
 - **Trigger 2 (middleware) still did not fire.** Nothing in this batch needs to

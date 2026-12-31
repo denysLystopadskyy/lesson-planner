@@ -809,8 +809,7 @@ round changed no non-test file of the app, the server or `shared/`.
   while the file is read, the CSV import writes the old template over the
   other device's, and the Undo of either import holds the planner from before
   the load. Older than 8.6b, so it is here too. Not fixed here: **fixed in
-  batch 8.6c**, on its branch, where the test is too. Until 8.6c is live: do
-  not import a file while another device is open.
+  batch [8.6c](p8-06c-replaced-on-another-device.md)**, where the test is too.
 
 ## DEF-064, fixed after the reviews
 
@@ -1383,9 +1382,9 @@ and deletes (and for the snapshot of step 5, when the run says `yes`).
     locked planner (`503`) until it is reloaded, and an edit made there is
     lost at the reload. Later, after a repaired release is
     deployed, `db/runbooks/reopen-after-return.sql` opens each planner again.
-12. **After the deployment, she reloads every open tab and device.** Until
-    the owner decides DEF-059: no import and no Undo of an import while
-    another tab or device of hers is open.
+12. **After the deployment, she reloads every open tab and device.** (DEF-059,
+    which this step warned about, is fixed in batch
+    [8.6c](p8-06c-replaced-on-another-device.md).)
 13. **Batch 8.7 merges only after step 10 passed for both accounts.** After 8.7 there is no way
     back: the return runbook refuses lessons with a time and groups with
     participants.
