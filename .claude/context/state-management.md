@@ -66,7 +66,7 @@ Batch [8.7](../../docs/plan/p8-07-lesson-times.md).
   "editing" in `App`, so no load replaces the planner under them, and
   `dropOldCopies` closes them. An edit outside a dialog would lose that guard
   (batch 8.6c); batch 8.8 must look at it for its buttons in the week.
-- **`Dialog` handles the Escape key, not only the `cancel` event.** Chromium
+- **In a time field, `Dialog` handles the Escape key itself.** Chromium
   sends `cancel` twice for one Escape in a time field, and "close" is one step
   back in the history, so the app left the planner. A new dialog must use
   `Dialog` and must not listen for Escape itself.
