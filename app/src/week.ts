@@ -1,4 +1,6 @@
-import type { DateKey, Group } from "./types";
+import type { Id, LessonItem, TimeKey } from "../../shared/planner/types";
+import type { PlannerItems } from "./planner-sync";
+import type { DateKey } from "./types";
 
 /**
  * Week arithmetic for the week schedule.
@@ -6,14 +8,18 @@ import type { DateKey, Group } from "./types";
  * A week runs from Monday to Sunday. Dates are "YYYY-MM-DD" keys.
  *
  * All calculation uses `Date.UTC` and whole days. UTC has no clock changes,
- * so a day can never be skipped or repeated. Only `dateKeyOf` reads local
- * time, because "today" is the date on the teacher's own clock.
+ * so a day can never be skipped or repeated. Nothing here reads a clock:
+ * "today" is `todayIn` in `lesson-times.ts`, in the zone of the account.
  */
 
 export type WeekLesson = {
+  id: Id;
   date: DateKey;
+  /** The start time, or `null` when the lesson has none. */
+  time: TimeKey | null;
   groupName: string;
-  groupIndex: number;
+  /** The place of its group in the list. */
+  position: number;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -58,10 +64,6 @@ export const mondayOf = (date: DateKey): DateKey => {
   return addDays(date, -sinceMonday);
 };
 
-/** The local date of the browser. */
-export const dateKeyOf = (now: Date): DateKey =>
-  `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-
 /** True for the exact shape YYYY-MM-DD, a real date, in the years 2000 to 2100. */
 export const isRealDate = (text: string): boolean => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
@@ -87,27 +89,49 @@ export const dayLabel = (date: DateKey): string => {
   return `${WEEKDAYS[toUtc(date).getUTCDay()] ?? ""} ${String(d)} ${monthName(m)}`;
 };
 
-/** The lessons from Monday to Sunday, by date, then by name as the group list does. */
+/** A lesson the week shows: planned or completed, as the group cards count. */
+const isShown = (lesson: LessonItem): boolean =>
+  lesson.status === "planned" || lesson.status === "completed";
+
+/** Earlier first; a lesson with no time comes after those that have one. */
+const byTime = (a: TimeKey | null, b: TimeKey | null): number =>
+  a === b ? 0 : a === null ? 1 : b === null ? -1 : a < b ? -1 : 1;
+
+/**
+ * The lessons from Monday to Sunday: by date, then by time, then by name as
+ * the group list does, then in the order of the groups.
+ */
 export const lessonsInWeek = (
-  groups: Group[],
+  { groups, lessons }: Pick<PlannerItems, "groups" | "lessons">,
   monday: DateKey,
 ): WeekLesson[] => {
   const sunday = addDays(monday, 6);
-  const lessons: WeekLesson[] = [];
-  groups.forEach((group, groupIndex) => {
-    for (const date of group.dates) {
-      if (date >= monday && date <= sunday) {
-        lessons.push({ date, groupName: group.name, groupIndex });
-      }
-    }
-  });
-  return lessons.sort(
-    (a, b) =>
-      a.date.localeCompare(b.date) ||
-      a.groupName.localeCompare(b.groupName, undefined, {
-        numeric: true,
-        sensitivity: "base",
-      }) ||
-      a.groupIndex - b.groupIndex,
-  );
+  const groupOf = new Map(groups.map((group) => [group.id, group]));
+  return lessons
+    .filter(
+      (lesson) =>
+        isShown(lesson) &&
+        lesson.localDate >= monday &&
+        lesson.localDate <= sunday,
+    )
+    .map((lesson) => {
+      const group = groupOf.get(lesson.groupId);
+      return {
+        id: lesson.id,
+        date: lesson.localDate,
+        time: lesson.startTime,
+        groupName: group?.name ?? "",
+        position: group?.position ?? 0,
+      };
+    })
+    .sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        byTime(a.time, b.time) ||
+        a.groupName.localeCompare(b.groupName, undefined, {
+          numeric: true,
+          sensitivity: "base",
+        }) ||
+        a.position - b.position,
+    );
 };

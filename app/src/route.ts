@@ -25,6 +25,10 @@ export type Route =
   | { view: "newGroup" }
   | { view: "template" }
   | { view: "account" }
+  /** The time zone dialog, over the account page (batch 8.7). */
+  | { view: "timeZone" }
+  /** Participants and usual times of all groups (batch 8.7). */
+  | { view: "setup" }
   | { view: "week"; monday: DateKey };
 
 export const MAIN: Route = { view: "main" };
@@ -40,6 +44,8 @@ export const parseRoute = (hash: string): Route => {
   const path = hash.replace(/^#/, "");
   if (path === "/template") return { view: "template" };
   if (path === "/account") return { view: "account" };
+  if (path === "/account/time-zone") return { view: "timeZone" };
+  if (path === "/setup") return { view: "setup" };
   if (path === "/group/new") return { view: "newGroup" };
 
   const week = /^\/week\/(.+)$/.exec(path);
@@ -73,6 +79,10 @@ export const formatRoute = (route: Route): string => {
       return "#/template";
     case "account":
       return "#/account";
+    case "timeZone":
+      return "#/account/time-zone";
+    case "setup":
+      return "#/setup";
     case "week":
       return `#/week/${route.monday}`;
     case "main":

@@ -137,8 +137,8 @@ atTheTurnOfTheMonth.describe(
         // Then June, which is over there, keeps its price. On the device it
         // is still June.
         const [group] = await serverGroups(request, tokenOf(sessionToken));
-        expect(group?.monthlyOverrides?.["2026-06"]?.price).toBe(250);
-        expect(group?.monthlyOverrides?.["2026-07"]?.price).toBe(300);
+        expect(group?.monthlyOverrides["2026-06"]?.price).toBe(250);
+        expect(group?.monthlyOverrides["2026-07"]?.price).toBe(300);
       },
     );
   },

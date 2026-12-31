@@ -40,6 +40,13 @@
   font-weight: 600;
 }
 
+/* One width for every time, so the names of a day start in one column. */
+.time {
+  display: inline-block;
+  min-width: 4em;
+  font-variant-numeric: tabular-nums;
+}
+
 /* A long name with no space must wrap, or the page scrolls sideways. */
 .name {
   overflow-wrap: anywhere;

@@ -44,7 +44,8 @@ import {
 } from "./limits";
 import { backupFilename, downloadFile } from "./download";
 import { DEFAULT_TEMPLATE, generateMonthlyPaymentMessage } from "./message";
-import { cascadeDefaultPrice, overridesOf, pad } from "./schedule";
+import { todayIn, withTimeZone } from "./lesson-times";
+import { cascadeDefaultPrice, monthKeyOf, overridesOf } from "./schedule";
 import { currencyOf } from "./storage";
 import {
   useGroups,
@@ -59,7 +60,8 @@ import {
 } from "./StoreProvider";
 import { useHashRoute } from "./useHashRoute";
 import { WeekView } from "./WeekView";
-import { dateKeyOf, mondayOf } from "./week";
+import { TimeZoneDialog } from "./TimeZoneDialog";
+import { mondayOf } from "./week";
 import { MAIN, type Route } from "./route";
 import {
   DEFAULT_CURRENCY,
@@ -130,13 +132,16 @@ export const App = () => {
   // button closes what it opened — see `route.ts` for why the routes are in
   // the hash and what the index-based group link cannot promise.
   const { route, go, replace, close } = useHashRoute();
-  // Today's date, read again whenever the page becomes visible: a tab left open
-  // overnight must show the new day, not the day it was opened.
-  const [today, setToday] = useState<DateKey>(() => dateKeyOf(new Date()));
+  // The clock, read again whenever the page becomes visible: a tab left open
+  // overnight must show the new day, not the day it was opened. Today is the
+  // date in the zone of the **account** (batch 8.7), worked out in the render,
+  // so another zone moves it at once.
+  const [now, setNow] = useState(() => new Date());
+  const today = todayIn(now, items.timeZone);
   useEffect(() => {
     const refresh = () => {
       if (document.visibilityState === "visible") {
-        setToday(dateKeyOf(new Date()));
+        setNow(new Date());
       }
     };
     document.addEventListener("visibilitychange", refresh);
@@ -174,7 +179,9 @@ export const App = () => {
   // the main screen for anything it cannot read; this is the same rule one
   // level up, where the route is real but the session is not.
   const showAccount =
-    route.view === "account" && session.isSignedIn && session.email !== null;
+    (route.view === "account" || route.view === "timeZone") &&
+    session.isSignedIn &&
+    session.email !== null;
 
   // The route of an editor that was closed because its copy got old
   // (`dropOldCopies`). `close` is the browser's Back, which changes the route
@@ -189,7 +196,9 @@ export const App = () => {
   // screen under it (final review of 8.6b, finding 1): its Done is sent on
   // the versions it was opened on, and a change made on another device
   // meanwhile comes back as a conflict, never as a silent overwrite.
-  const editing = dialogOpen || editorRoute.view === "template";
+  const changingTimeZone = showAccount && editorRoute.view === "timeZone";
+  const editing =
+    dialogOpen || editorRoute.view === "template" || changingTimeZone;
   // A layout effect runs before any answer of the network can: a passive
   // one left a few milliseconds in which a load could still reach the
   // screen under the editor that had just opened (scoped review 2,
@@ -316,8 +325,7 @@ export const App = () => {
       const openIndex = next.findIndex((group) => group.id === openGroup.id);
       const existing = next[openIndex];
       if (existing !== undefined) {
-        const now = new Date();
-        const currentMonthKey = `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}`;
+        const currentMonthKey = monthKeyOf(todayIn(new Date(), items.timeZone));
         next[openIndex] = {
           ...existing,
           name: draft.name.trim() || "Untitled",
@@ -664,9 +672,28 @@ export const App = () => {
       {showAccount && (
         <AccountView
           email={session.email ?? ""}
+          timeZone={items.timeZone}
+          onChangeTimeZone={() => {
+            go({ view: "timeZone" });
+          }}
           onSignOut={signOutWithConfirmation}
           onDeleteAccount={() => {
             setErasing(true);
+          }}
+          onClose={close}
+        />
+      )}
+      {changingTimeZone && (
+        <TimeZoneDialog
+          timeZone={items.timeZone}
+          onSave={(timeZone) => {
+            const at = new Date();
+            setNow(at);
+            dispatch({
+              type: "items/edit",
+              items: withTimeZone(items, timeZone, at),
+            });
+            close();
           }}
           onClose={close}
         />
@@ -695,7 +722,7 @@ export const App = () => {
 
       {!showAccount && groups.length > 0 && (
         <WeekView
-          groups={groups}
+          items={items}
           monday={shownMonday}
           today={today}
           onShowWeek={(monday) => {
@@ -722,6 +749,7 @@ export const App = () => {
         <GroupModal
           group={openGroup ?? null}
           settings={settings}
+          timeZone={items.timeZone}
           startInEditMode={isAdding}
           onSave={saveDraft}
           onDelete={deleteOpenGroup}

@@ -7,7 +7,8 @@ import styles from "./GroupModal.module.css";
 import { MonthlyOverrides } from "./MonthlyOverrides";
 import { showCurrency, SUPPORTED_CURRENCIES } from "./format";
 import { currencyRefusal, priceRefusal, scheduleRefusal } from "./limits";
-import { commitSelection, isoDate, overridesOf } from "./schedule";
+import { todayIn } from "./lesson-times";
+import { commitSelection, isoDate, monthOf, overridesOf } from "./schedule";
 import { currencyOf } from "./storage";
 import {
   DEFAULT_CURRENCY,
@@ -69,6 +70,8 @@ type Props = {
   /** The group being edited, or null when adding a new one. */
   group: Group | null;
   settings: Settings;
+  /** The account's time zone: the calendar's today is the date there. */
+  timeZone: string;
   startInEditMode: boolean;
   onSave: (draft: GroupDraft) => void;
   onDelete: () => void;
@@ -88,6 +91,7 @@ type Props = {
 export const GroupModal = ({
   group,
   settings,
+  timeZone,
   startInEditMode,
   onSave,
   onDelete,
@@ -108,10 +112,12 @@ export const GroupModal = ({
   const [calendarRefusal, setCalendarRefusal] = useState<string | null>(null);
 
   // Schedule editing state. Nothing here touches the group until Done.
-  const now = new Date();
+  const getToday = () => todayIn(new Date(), timeZone);
   const [isEditingDates, setIsEditingDates] = useState(false);
-  const [calYear, setCalYear] = useState(now.getFullYear());
-  const [calMonth, setCalMonth] = useState(now.getMonth());
+  const [calYear, setCalYear] = useState(() => monthOf(getToday()).year);
+  const [calMonth, setCalMonth] = useState(
+    () => monthOf(getToday()).monthIndex,
+  );
   const [pendingDates, setPendingDates] = useState<Set<DateKey>>(new Set());
   const [pendingOverrides, setPendingOverrides] = useState<
     Record<MonthKey, MonthOverride>
@@ -126,8 +132,9 @@ export const GroupModal = ({
       setCalYear(Number(year));
       setCalMonth(Number(month) - 1);
     } else {
-      setCalYear(now.getFullYear());
-      setCalMonth(now.getMonth());
+      const now = monthOf(getToday());
+      setCalYear(now.year);
+      setCalMonth(now.monthIndex);
     }
     setCalendarRefusal(null);
     setIsEditingDates(true);
@@ -422,6 +429,7 @@ export const GroupModal = ({
                 }}
                 groupPrice={group.price}
                 currency={currencyOf(group, settings)}
+                getToday={getToday}
                 refusal={calendarRefusal}
                 onDone={saveSchedule}
                 onCancel={() => {

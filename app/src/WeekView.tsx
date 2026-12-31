@@ -1,6 +1,7 @@
 import styles from "./WeekView.module.css";
 import { addDays, dayLabel, lessonsInWeek, weekTitle } from "./week";
-import type { DateKey, Group } from "./types";
+import type { PlannerItems } from "./planner-sync";
+import type { DateKey } from "./types";
 
 /**
  * One week of lessons, from Monday to Sunday, for all groups together.
@@ -10,7 +11,7 @@ import type { DateKey, Group } from "./types";
  * today. The buttons only ask `App` to change the week.
  */
 type Props = {
-  groups: Group[];
+  items: Pick<PlannerItems, "groups" | "lessons">;
   monday: DateKey;
   today: DateKey;
   onShowWeek: (monday: DateKey) => void;
@@ -18,13 +19,13 @@ type Props = {
 };
 
 export const WeekView = ({
-  groups,
+  items,
   monday,
   today,
   onShowWeek,
   onShowThisWeek,
 }: Props) => {
-  const lessons = lessonsInWeek(groups, monday);
+  const lessons = lessonsInWeek(items, monday);
   return (
     <section className={styles.week} aria-labelledby="week-heading">
       <h2 id="week-heading" data-testid="week-title">
@@ -55,15 +56,14 @@ export const WeekView = ({
         <p className={styles.empty}>No lessons this week.</p>
       ) : (
         <ul className={styles.lessons}>
-          {lessons.map((lesson, position) => (
+          {lessons.map((lesson) => (
             <li
-              // A group can hold the same date twice, so the position is part
-              // of the key.
-              key={`${lesson.date}-${String(lesson.groupIndex)}-${String(position)}`}
+              key={lesson.id}
               data-testid="week-lesson"
               className={styles.lesson}
             >
               <span className={styles.day}>{dayLabel(lesson.date)}</span>{" "}
+              <span className={styles.time}>{lesson.time ?? "no time"}</span>{" "}
               <span className={styles.name}>{lesson.groupName}</span>
               {lesson.date === today && (
                 <>
