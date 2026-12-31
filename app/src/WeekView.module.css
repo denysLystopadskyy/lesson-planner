@@ -25,31 +25,15 @@
   min-height: 24px;
 }
 
-/* Not as wide as the page: the button of a lesson stands near its name. */
 .lessons {
-  max-width: 36rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .lesson {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
   padding: 4px 0;
   border-top: 1px solid var(--border-subtle);
-}
-
-/* The day, the time and the name; the button stands beside them. */
-.text {
-  min-width: 0;
-}
-
-.lesson button {
-  flex: none;
-  min-height: 24px;
 }
 
 /* One width for every day and for every time, so that the times and the names
@@ -62,8 +46,20 @@
 
 .time {
   display: inline-block;
-  min-width: 4em;
+  box-sizing: border-box;
+  min-width: 5.5em;
+  min-height: 24px;
+  /* As far in as the text of a button, so all times stand in one column. */
+  padding: 3px 9px;
+  border: 1px solid transparent;
+  font: inherit;
   font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+/* The time of a lesson that she can change is a button (batch 8.7). */
+button.time {
+  border-color: var(--border-control);
 }
 
 /* A long name with no space must wrap, or the page scrolls sideways. */
@@ -79,22 +75,4 @@
 .empty {
   margin: 0;
   color: var(--text-muted);
-}
-
-/* What is missing, and the form that fills it (batch 8.7). */
-.setup {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.setup p {
-  margin: 0;
-  color: var(--text-secondary);
-}
-
-.setup button {
-  min-height: 24px;
 }

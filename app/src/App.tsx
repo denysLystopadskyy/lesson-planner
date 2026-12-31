@@ -12,13 +12,15 @@ import {
 } from "./auth-client";
 import { CalendarIcon } from "./icons";
 import { GroupList } from "./GroupList";
-import { GroupSetupForm } from "./GroupSetupForm";
-import { GroupModal, type GroupDraft } from "./GroupModal";
+import { GroupSetup } from "./GroupSetup";
+import { GroupModal } from "./GroupModal";
+import type { GroupDraft } from "./GroupEditor";
 import { LessonDialog } from "./LessonDialog";
 import { ImportUndo } from "./StorageError";
 import { SyncIndicator, SyncNotice } from "./SyncIndicator";
 import { Toolbar } from "./Toolbar";
 import { ReviewModal } from "./ReviewModal";
+import { SetupCard } from "./SetupCard";
 import { TemplateModal } from "./TemplateModal";
 import { countsLine, type BackupData } from "./backup";
 import {
@@ -68,9 +70,9 @@ import {
 } from "./StoreProvider";
 import { useHashRoute } from "./useHashRoute";
 import { WeekView } from "./WeekView";
-import { timesOfDraft } from "./times-draft";
+import { groupsToSetUp, timesOfDraft, type TimesDraft } from "./times-draft";
 import { TimeZoneDialog } from "./TimeZoneDialog";
-import { mondayOf } from "./week";
+import { canChangeTime, mondayOf } from "./week";
 import { MAIN, type Route } from "./route";
 import {
   DEFAULT_CURRENCY,
@@ -206,14 +208,19 @@ export const App = () => {
   // the versions it was opened on, and a change made on another device
   // meanwhile comes back as a conflict, never as a silent overwrite.
   const changingTimeZone = showAccount && editorRoute.view === "timeZone";
-  const settingUp = editorRoute.view === "setup" && groups.length > 0;
-  // The time of a lesson that is not there, or that is no longer planned,
-  // cannot be changed: the page behind it shows.
+  const toSetUp = groupsToSetUp(items.groups);
+  const settingUp = editorRoute.view === "setup" && toSetUp > 0;
+  // The address of a lesson that is not there, or whose time the week does not
+  // let her change, shows the page behind it.
   const openLesson =
     editorRoute.view === "lesson"
       ? items.lessons.find(
           (lesson) =>
-            lesson.id === editorRoute.id && lesson.status === "planned",
+            lesson.id === editorRoute.id &&
+            canChangeTime(
+              lesson,
+              items.groups.find((group) => group.id === lesson.groupId),
+            ),
         )
       : undefined;
   const editing =
@@ -350,7 +357,8 @@ export const App = () => {
         dates: [],
         monthlyOverrides: {},
       });
-      // Stay open on the new group, as the legacy app does — and replace the
+      // Stay open on the new group: the dialog goes on to the calendar (batch
+      // 8.7, the approved design). And replace the
       // history entry rather than pushing, so Back returns to the list instead
       // of to the add form the group was just created from.
       replace({ view: "group", id: savedId });
@@ -399,6 +407,11 @@ export const App = () => {
         : { defaultCurrency: draft.currency },
       [timesOfDraft(savedId, draft.times)],
     );
+  };
+
+  /** People and times alone, from the setup and the last step of Add Group. */
+  const saveTimes = (id: string, times: TimesDraft) => {
+    commitGroups(groups, undefined, [timesOfDraft(id, times)]);
   };
 
   const exportCsv = () => {
@@ -754,6 +767,15 @@ export const App = () => {
         />
       )}
 
+      {!showAccount && toSetUp > 0 && (
+        <SetupCard
+          toGo={toSetUp}
+          onStart={() => {
+            go({ view: "setup" });
+          }}
+        />
+      )}
+
       {!showAccount && groups.length > 0 && (
         <WeekView
           items={items}
@@ -764,9 +786,6 @@ export const App = () => {
           }}
           onShowThisWeek={() => {
             go(MAIN);
-          }}
-          onSetUp={() => {
-            go({ view: "setup" });
           }}
           onChangeTime={(id) => {
             go({ view: "lesson", id });
@@ -786,15 +805,12 @@ export const App = () => {
       )}
 
       {settingUp && (
-        <GroupSetupForm
-          groups={groups.flatMap(
-            ({ id }) => items.groups.find((group) => group.id === id) ?? [],
-          )}
+        <GroupSetup
+          groups={groups}
+          items={items.groups}
+          settings={settings}
           timeZone={items.timeZone}
-          onSave={(times) => {
-            commitGroups(groups, undefined, times);
-            close();
-          }}
+          onSave={saveTimes}
           onClose={close}
         />
       )}
@@ -819,12 +835,15 @@ export const App = () => {
 
       {dialogOpen && (
         <GroupModal
+          use={isAdding ? "add" : "open"}
           group={openGroup ?? null}
           times={items.groups.find((group) => group.id === openId) ?? null}
           settings={settings}
           timeZone={items.timeZone}
-          startInEditMode={isAdding}
           onSave={saveDraft}
+          onSaveTimes={(times) => {
+            if (openId !== null) saveTimes(openId, times);
+          }}
           onDelete={deleteOpenGroup}
           onClose={close}
           onScheduleSave={(next) => {

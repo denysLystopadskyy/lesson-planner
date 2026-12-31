@@ -6,9 +6,7 @@
  * component's. The rules here that reach them do so through `:global`, which is
  * the honest signal that the boundary is being crossed.
  *
- * `.icon-button` is also global — it is the shared round icon control — but its
- * placement inside this dialog is this component's business, so that one rule
- * lives here.
+ * The rules of the form (`GroupEditor.tsx`) are here too: it is one dialog.
  */
 
 .infoContainer {
@@ -42,9 +40,29 @@
   color: var(--text-strong);
 }
 
-.infoContainer :global(.icon-button) {
+/* The way into the editor (batch 8.7: a word, where a pencil was). */
+.edit {
+  min-height: 24px;
   margin-left: auto;
-  align-self: center;
+  align-self: flex-start;
+}
+
+.titleRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.titleRow h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* "1 of 12", in the first setup. */
+.counter {
+  flex: none;
+  color: var(--text-secondary);
 }
 
 .infoForm {

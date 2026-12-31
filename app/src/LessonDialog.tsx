@@ -57,8 +57,8 @@ export const LessonDialog = ({ lesson, groupName, onSave, onClose }: Props) => {
             {groupName}, {dayLabel(lesson.localDate)}
           </p>
           <p>
-            This lesson takes {lesson.minutes} minutes. You set the usual length
-            of a group under “Participants and times”.
+            This lesson takes {lesson.minutes} minutes. To change the usual
+            length, open the group and press “Edit”.
           </p>
         </div>
         <div className="field">

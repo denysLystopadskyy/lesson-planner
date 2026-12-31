@@ -1,0 +1,65 @@
+import { useState } from "react";
+import type { GroupItem, Id } from "../../shared/planner/types";
+import { GroupModal } from "./GroupModal";
+import { inListOrder } from "./group-order";
+import { groupsToSetUp, nextToSetUp, type TimesDraft } from "./times-draft";
+import type { ScreenGroup } from "./planner-screen";
+import type { Settings } from "./types";
+
+/**
+ * The first setup (`#/setup`, batch 8.7): the group dialog for one group after
+ * another, in the order of the group list.
+ *
+ * The round lives in this state and not in the browser's history, so Back
+ * closes the dialog at every group. The dialog stays open between two groups,
+ * so the guard of `App` against a load covers the whole round.
+ *
+ * `App` mounts it only while a group needs details.
+ */
+type Props = {
+  groups: readonly ScreenGroup[];
+  items: readonly GroupItem[];
+  settings: Settings;
+  timeZone: string;
+  onSave: (id: Id, times: TimesDraft) => void;
+  onClose: () => void;
+};
+
+export const GroupSetup = ({
+  groups,
+  items,
+  settings,
+  timeZone,
+  onSave,
+  onClose,
+}: Props) => {
+  const ordered = inListOrder(
+    groups.flatMap(({ id }) => items.find((item) => item.id === id) ?? []),
+  );
+  const [total] = useState(() => groupsToSetUp(ordered));
+  const [at, setAt] = useState(() => ({
+    id: nextToSetUp(ordered, null)?.id ?? null,
+    position: 1,
+  }));
+  const group = groups.find(({ id }) => id === at.id);
+  if (group === undefined) return null;
+  return (
+    <GroupModal
+      use="setup"
+      progress={{ position: at.position, total }}
+      group={group}
+      times={ordered.find(({ id }) => id === at.id) ?? null}
+      settings={settings}
+      timeZone={timeZone}
+      onSaveTimes={(times) => {
+        onSave(group.id, times);
+      }}
+      onNextGroup={() => {
+        const next = nextToSetUp(ordered, at.id);
+        if (next === null) onClose();
+        else setAt({ id: next.id, position: at.position + 1 });
+      }}
+      onClose={onClose}
+    />
+  );
+};

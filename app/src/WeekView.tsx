@@ -1,5 +1,4 @@
 import styles from "./WeekView.module.css";
-import { groupsToSetUp } from "./times-draft";
 import { addDays, dayLabel, lessonsInWeek, weekTitle } from "./week";
 import type { Id } from "../../shared/planner/types";
 import type { PlannerItems } from "./planner-sync";
@@ -18,9 +17,7 @@ type Props = {
   today: DateKey;
   onShowWeek: (monday: DateKey) => void;
   onShowThisWeek: () => void;
-  /** Opens the form of all groups (batch 8.7). */
-  onSetUp: () => void;
-  /** Opens the start time of one planned lesson (batch 8.7). */
+  /** Opens the start time of one lesson (batch 8.7). */
   onChangeTime: (id: Id) => void;
 };
 
@@ -30,11 +27,9 @@ export const WeekView = ({
   today,
   onShowWeek,
   onShowThisWeek,
-  onSetUp,
   onChangeTime,
 }: Props) => {
   const lessons = lessonsInWeek(items, monday);
-  const missing = groupsToSetUp(items.groups);
   return (
     <section className={styles.week} aria-labelledby="week-heading">
       <h2 id="week-heading" data-testid="week-title">
@@ -66,44 +61,38 @@ export const WeekView = ({
       ) : (
         <ul className={styles.lessons}>
           {lessons.map((lesson) => (
-            <li key={lesson.id} className={styles.lesson}>
-              <span data-testid="week-lesson" className={styles.text}>
-                <span className={styles.day}>{dayLabel(lesson.date)}</span>{" "}
-                <span className={styles.time}>{lesson.time ?? "no time"}</span>{" "}
-                <span className={styles.name}>{lesson.groupName}</span>
-                {lesson.date === today && (
-                  <>
-                    {" "}
-                    <span className={styles.today}>today</span>
-                  </>
-                )}
-              </span>
-              {lesson.canChangeTime && (
+            <li
+              key={lesson.id}
+              data-testid="week-lesson"
+              className={styles.lesson}
+            >
+              <span className={styles.day}>{dayLabel(lesson.date)}</span>{" "}
+              {lesson.canChangeTime ? (
                 <button
                   type="button"
-                  aria-label={`Change time: ${lesson.groupName}, ${dayLabel(lesson.date)}`}
+                  className={styles.time}
+                  // It starts with the time that it shows (WCAG 2.5.3).
+                  aria-label={`${lesson.time ?? "no time"}, change time: ${lesson.groupName}, ${dayLabel(lesson.date)}`}
                   onClick={() => {
                     onChangeTime(lesson.id);
                   }}
                 >
-                  Change time
+                  {lesson.time ?? "no time"}
                 </button>
+              ) : (
+                <span className={styles.time}>{lesson.time ?? "no time"}</span>
+              )}{" "}
+              <span className={styles.name}>{lesson.groupName}</span>
+              {lesson.date === today && (
+                <>
+                  {" "}
+                  <span className={styles.today}>today</span>
+                </>
               )}
             </li>
           ))}
         </ul>
       )}
-      <div className={styles.setup}>
-        {missing > 0 && (
-          <p>
-            {missing === 1 ? "1 group has" : `${String(missing)} groups have`}{" "}
-            no number of participants or no usual time.
-          </p>
-        )}
-        <button type="button" onClick={onSetUp}>
-          Participants and times
-        </button>
-      </div>
     </section>
   );
 };
