@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import styles from "./GroupTimesFields.module.css";
-import { WEEKDAYS, type Weekday } from "./lesson-times";
+import { unknownZoneNote, WEEKDAYS, type Weekday } from "./lesson-times";
 import {
   dayName,
   type TimesDraft,
@@ -188,7 +188,7 @@ export const GroupTimesFields = ({
       )}
       <p className={styles.note}>
         Times are in {timeZone}. Planned lessons from today on get these times,
-        except those that you changed yourself.
+        except those that you changed yourself. {unknownZoneNote(timeZone)}
       </p>
     </div>
   );

@@ -1,6 +1,6 @@
-import { isTimeZone } from "../../shared/planner/changes.ts";
 import { cx } from "./cx";
 import styles from "./AccountView.module.css";
+import { unknownZoneNote } from "./lesson-times";
 
 /**
  * Which account is signed in, and the way out.
@@ -53,12 +53,7 @@ export const AccountView = ({
         Change time zone
       </button>
     </p>
-    {!isTimeZone(timeZone) && (
-      <p>
-        This browser does not know this time zone, so “today” is the date on
-        this device.
-      </p>
-    )}
+    {unknownZoneNote(timeZone) !== null && <p>{unknownZoneNote(timeZone)}</p>}
 
     {/* Signed in is remote mode since batch 6.2: the planner lives in her
         account, and this browser keeps no copy of it. */}

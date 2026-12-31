@@ -36,7 +36,7 @@ export type GroupTimes = Pick<
  *
  * The server's list of zones and this browser's can differ, and `Intl` throws
  * for a name it does not have. The date is then the one on the device, which
- * is what the planner showed before batch 8.7; the account page says so.
+ * is what the planner showed before batch 8.7 (`unknownZoneNote`).
  */
 export const todayIn = (now: Date, timeZone: string): DateKey => {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -49,6 +49,12 @@ export const todayIn = (now: Date, timeZone: string): DateKey => {
     parts.find((entry) => entry.type === type)?.value ?? "";
   return `${part("year")}-${part("month")}-${part("day")}`;
 };
+
+/** What a screen that shows the zone must add when `todayIn` cannot use it. */
+export const unknownZoneNote = (timeZone: string): string | null =>
+  isTimeZone(timeZone)
+    ? null
+    : "This browser does not know this time zone, so “today” is the date on this device.";
 
 /** The weekday of a date. `Date.UTC` has no clock changes. */
 export const weekdayOn = (date: DateKey): Weekday => {
