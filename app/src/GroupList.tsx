@@ -1,4 +1,5 @@
 import { GroupCard } from "./GroupCard";
+import { inListOrder } from "./group-order";
 import styles from "./GroupList.module.css";
 import type { Group, Settings } from "./types";
 
@@ -16,16 +17,6 @@ import type { Group, Settings } from "./types";
  * list of short items.
  */
 
-const sortGroups = (groups: Group[]): { group: Group; index: number }[] =>
-  groups
-    .map((group, index) => ({ group, index }))
-    .sort((a, b) =>
-      a.group.name.localeCompare(b.group.name, undefined, {
-        numeric: true,
-        sensitivity: "base",
-      }),
-    );
-
 type Props = {
   groups: Group[];
   settings: Settings;
@@ -39,7 +30,9 @@ export const GroupList = ({ groups, settings, onOpen }: Props) => (
         No groups yet. Click &apos;+ Add Group&apos; to get started!
       </div>
     ) : (
-      sortGroups(groups).map(({ group, index }) => (
+      inListOrder(
+        groups.map((group, index) => ({ name: group.name, group, index })),
+      ).map(({ group, index }) => (
         <GroupCard
           // Keyed by position, not by name. A group's identity IS its array
           // position today, and keying by name would replace the whole card

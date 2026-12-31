@@ -44,7 +44,7 @@ export const todayIn = (now: Date, timeZone: string): DateKey => {
 };
 
 /** The weekday of a date. `Date.UTC` has no clock changes. */
-const weekdayOn = (date: DateKey): Weekday => {
+export const weekdayOn = (date: DateKey): Weekday => {
   const [year = 0, month = 0, day = 0] = date.split("-").map(Number);
   const sinceMonday =
     (new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7;

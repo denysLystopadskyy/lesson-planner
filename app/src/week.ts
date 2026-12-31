@@ -100,11 +100,19 @@ export const dayLabel = (date: DateKey): string => {
 const isShown = (lesson: LessonItem): boolean =>
   lesson.status === "planned" || lesson.status === "completed";
 
-/** Stub of the Red commit: the rule of the first form of the week. */
+/**
+ * Whether she can change the time of this one lesson: it is planned, and its
+ * group has a usual time. A group with none gets its times in the group editor
+ * first (batch 8.7, the approved design), so the week never invites her to
+ * start with a single lesson.
+ */
 export const canChangeTime = (
   lesson: Pick<LessonItem, "status">,
-  _group: Pick<GroupItem, "usualTimes"> | undefined,
-): boolean => lesson.status === "planned";
+  group: Pick<GroupItem, "usualTimes"> | undefined,
+): boolean =>
+  lesson.status === "planned" &&
+  group !== undefined &&
+  Object.keys(group.usualTimes).length > 0;
 
 /** Earlier first; a lesson with no time comes after those that have one. */
 const byTime = (a: TimeKey | null, b: TimeKey | null): number =>

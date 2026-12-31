@@ -4,9 +4,15 @@ import {
   type GroupItem,
   type Id,
 } from "../../shared/planner/types";
-import { WEEKDAYS, type GroupTimes, type Weekday } from "./lesson-times";
+import {
+  WEEKDAYS,
+  weekdayOn,
+  type GroupTimes,
+  type Weekday,
+} from "./lesson-times";
 import { minutesRefusal, participantsRefusal } from "./limits";
 import { DAY_NAMES, FULL_DAY_NAMES } from "./schedule";
+import { addDays } from "./week";
 
 /**
  * What the forms hold while she types a group's participants, usual times and
@@ -124,22 +130,49 @@ export const timesRefusal = (
   };
 };
 
-/** Stub of the Red commit. */
+/** How far back a lesson still says on which weekdays a group meets. */
+const DAYS_BACK = 56;
+
+/**
+ * The weekdays the editor asks for (batch 8.7): those with a lesson of the
+ * group in the last eight weeks or later, and those that have a usual time.
+ * The draft always holds all seven, so a day that is not shown loses nothing.
+ */
 export const daysToShow = (
-  _group: { dates: readonly DateKey[]; usualTimes: GroupTimes["usualTimes"] },
-  _today: DateKey,
-): Weekday[] => [];
+  {
+    dates,
+    usualTimes,
+  }: { dates: readonly DateKey[]; usualTimes: GroupTimes["usualTimes"] },
+  today: DateKey,
+): Weekday[] => {
+  const from = addDays(today, -DAYS_BACK);
+  const taught = new Set(
+    dates.filter((date) => date >= from).map((date) => weekdayOn(date)),
+  );
+  return WEEKDAYS.filter(
+    (day) => taught.has(day) || usualTimes[day] !== undefined,
+  );
+};
 
-/** Stub of the Red commit. */
-export const nextToSetUp = (
-  _ordered: readonly GroupItem[],
-  _after: Id | null,
-): GroupItem | null => null;
+/** A group with no number of participants or no usual time. */
+const needsDetails = (group: GroupItem): boolean =>
+  group.participants === null ||
+  WEEKDAYS.every((day) => group.usualTimes[day] === undefined);
 
-/** How many groups have no number of participants or no usual time. */
+/** How many groups need details. */
 export const groupsToSetUp = (groups: readonly GroupItem[]): number =>
-  groups.filter(
-    (group) =>
-      group.participants === null ||
-      WEEKDAYS.every((day) => group.usualTimes[day] === undefined),
-  ).length;
+  groups.filter(needsDetails).length;
+
+/**
+ * The next group of the setup: the first one after `after` that needs details,
+ * or the first of all when `after` is null. It never goes back, so a group
+ * that she saved with no number of participants does not come up again.
+ */
+export const nextToSetUp = (
+  ordered: readonly GroupItem[],
+  after: Id | null,
+): GroupItem | null => {
+  const at = ordered.findIndex((group) => group.id === after);
+  if (after !== null && at === -1) return null;
+  return ordered.slice(at + 1).find(needsDetails) ?? null;
+};

@@ -10,9 +10,34 @@ export type GroupStep = "summary" | "details" | "calendar" | "editor";
 
 export type GroupAction = "edit" | "schedule" | "done" | "cancel" | "skip";
 
-/** Stub of the Red commit. */
+/** Where an action leads, for each use and step. What is not here cannot happen. */
+const STEPS: Record<
+  GroupUse,
+  Partial<
+    Record<
+      GroupStep,
+      Partial<Record<GroupAction, GroupStep | "closed" | "next group">>
+    >
+  >
+> = {
+  open: {
+    summary: { edit: "editor", schedule: "calendar" },
+    editor: { done: "summary", cancel: "summary" },
+    calendar: { done: "summary", cancel: "summary" },
+  },
+  add: {
+    details: { done: "calendar", cancel: "closed" },
+    calendar: { done: "editor", cancel: "closed" },
+    editor: { done: "closed", cancel: "closed" },
+  },
+  setup: {
+    editor: { done: "next group", skip: "next group" },
+  },
+};
+
+/** An action that a step does not have leaves the dialog where it is. */
 export const nextStep = (
-  _use: GroupUse,
-  _step: GroupStep,
-  _action: GroupAction,
-): GroupStep | "closed" | "next group" => "summary";
+  use: GroupUse,
+  step: GroupStep,
+  action: GroupAction,
+): GroupStep | "closed" | "next group" => STEPS[use][step]?.[action] ?? step;
