@@ -143,6 +143,25 @@ Owner decision, in chat, 2026-12-17, after reading RP-12.
   [8.6c page](../../docs/plan/p8-06c-replaced-on-another-device.md)). The
   rule it brings is DM-32.
 
+- **Built in batch 8.7 (2026-12-31).** Participants, usual times and lesson
+  times ([8.7 page](../../docs/plan/p8-07-lesson-times.md)). No table changed.
+  - **DM-33. A value that follows a default follows it only while it still has
+    the old one.** A planned lesson from today on takes a new usual time or
+    length when it has no time, or still has the old usual value; a value she
+    set by hand stays. Time and length are decided one by one. Month prices
+    work the same way (`cascadeDefaultPrice`). An emptied usual time empties
+    the lessons that still have it. **(ours**; the first rule is the design's,
+    the last two are the builder's calls, changeable by the owner**)**
+  - **"Today" is the date in the time zone of the account**, from one function,
+    `todayIn` in `app/src/lesson-times.ts`. Never read a date from the device's
+    clock directly.
+  - **Never compare two time zone names to decide something.** Browsers name
+    one zone differently (`Europe/Kiev`, `Europe/Kyiv`).
+  - **A local time is not turned into a moment yet.** `Intl` turns a moment
+    into a date, which is all that batch 8.7 needs. Batch 8.9 needs the other
+    direction ("has this lesson ended?"), where 02:30 can be missing or there
+    twice; look at `Temporal` and at small libraries again then.
+
 ## Changes and history
 
 - **DM-18. Do not delete a lesson that was cancelled or moved.** Change its

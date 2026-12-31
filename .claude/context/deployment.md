@@ -146,7 +146,12 @@ Owner decisions, in chat, 2026-12-10.
   when its `checks` job is green, the time of one CI run; a direct push to
   `main` is refused). **Not Instant Rollback**: it reaches
   only the deployment directly before, and every merge to `main` makes a new
-  one. The way back exists only until batch 8.7 merges. The order of the
+  one. **The way back exists only until the first value of batch 8.7 is saved**
+  (a number of participants, a usual time or length, a lesson time): the runbook
+  refuses such a planner. From then on a problem is repaired forward: `git revert`
+  of the batch (the build of 8.6c keeps the values it does not show) or
+  `restore-planner.sql`
+  ([8.7 page](../../docs/plan/p8-07-lesson-times.md), "The way back"). The order of the
   release day is in the "Release-day list" of the
   [8.6b page](../../docs/plan/p8-06b-the-switch.md) (its full text; it was drafted
   on the 8.6a page). After the return she reloads the page:

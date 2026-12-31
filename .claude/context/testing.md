@@ -594,6 +594,9 @@ How the tests are built and run. Each rule names the batch that decided it.
   `configureTest`:
   - `serverState` fills the account, through the API;
   - `signedIn: false` for the signed-out screen;
+  - `accountTimeZone` opens the account in one zone before the page loads
+    (batch 8.7). With another `timezoneId` for the browser, a spec can tell the
+    zone of the account from the zone of the device;
   - `oldBrowser` (or `storageOverride`, for raw entries) leaves what an older
     version of the app kept in `localStorage`. The app reads none of it.
 
@@ -641,6 +644,12 @@ by accident.
   code went with the page.
 - **A spec chooses another zone** with `configureTest({ timezoneId })`, as it
   chooses the time.
+- **"Today" is the account's, not the browser's** (batch 8.7). Without
+  `accountTimeZone` the account takes the zone of the browser that opens it
+  first, so the two are the same in most specs.
+  `account-time-zone.spec.ts` is the one where they differ.
+- **What the old documents cannot hold** (participants, times) is seeded with
+  `editServer`, which saves through the API as another device would.
 - **A test of a date, a week or "today" runs in `Europe/Warsaw`.** Choose an
   instant where the date there differs from the date in UTC, so a browser that
   ignores the zone fails the test. Cover midnight from Sunday to Monday, the

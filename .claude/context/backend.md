@@ -184,7 +184,7 @@ for an account that has not moved nothing below changes an answer.
   `locked`. It refuses what the old document cannot hold: a lesson that is not
   planned, has a time, is not 60 minutes or is charged in another month than
   its date, or a group with participants, usual times or another usual
-  length (so it works only until batch 8.7). **`db/runbooks/reopen-after-return.sql`**
+  length (so it works only until the first such value of batch 8.7 is saved). **`db/runbooks/reopen-after-return.sql`**
   clears `locked` after a release that moves again; it is a file of its own,
   so that running the return file whole can never clear the lock.
   `api/return-runbook.test.ts` runs both files on PGlite. After the return

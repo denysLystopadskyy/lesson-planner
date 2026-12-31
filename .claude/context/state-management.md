@@ -56,6 +56,24 @@ reducers written now port into `createSlice` almost verbatim. The migration
 is mechanical, not a rewrite. Record the trigger and the date here when it
 happens.
 
+## Built in batch 8.7 (2026-12-31) — times and the zone, as editors
+
+Batch [8.7](../../docs/plan/p8-07-lesson-times.md).
+
+- **Every new edit is an editor.** The setup form (`#/setup`) and the time zone
+  dialog (`#/account/time-zone`) are routes, so Back closes them. They count as
+  "editing" in `App`, so no load replaces the planner under them, and
+  `dropOldCopies` closes them. An edit outside a dialog would lose that guard
+  (batch 8.6c); batch 8.8 must look at it for its buttons in the week.
+- **Trigger 4 did not fire.** The setup form changes groups and lessons; the
+  time zone dialog changes the zone and lessons. One form for both would change
+  three kinds of data in one Save, so they are two dialogs.
+- **Trigger 2 did not fire.** The lessons that follow a usual time are worked
+  out before the dispatch (`withGroupTimes`), in the same edit.
+- **Known gap:** a conflict resolves one item at a time, so "Use the saved
+  version" can put a group back and leave the lessons that followed it
+  ([DEF-071](../../docs/plan/def-registry.md), open, for 8.8).
+
 ## Built in batch 8.6b (2026-12-19) — the switch: the store holds the planner's items
 
 Batch [8.6b](../../docs/plan/p8-06b-the-switch.md).
