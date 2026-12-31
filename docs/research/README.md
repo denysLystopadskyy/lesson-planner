@@ -47,6 +47,7 @@ across four pages and 277 cited sources, each with the access date 2026-09-09.
 
 ## Conventions used throughout
 
+- RP-13 links its sources in the text and records no access date per source.
 - Any figure that could not be verified against a primary source is labelled `TBD` with the
   action that would resolve it. Nothing is estimated.
 - Findings distinguish **runtime-verified** (observed in a browser), **statically read**, and

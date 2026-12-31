@@ -62,10 +62,10 @@ Decided by the batch, for the owner's review in its pull request. Page:
   the run, `check-environment`, reads the environment and refuses the run
   unless it has a required reviewer, no administrator bypass and exactly one
   deployment branch policy, the branch `main`. The workflow gives it only `actions: read`: GitHub's page of permissions for
-  fine-grained tokens lists both reads under "Actions" at read, but that the
-  job's token with `actions: read` gets them is an inference. The trial run
-  showed it for the first read only; the list of policies has never run with
-  the job's token.
+  fine-grained tokens lists both reads under "Actions" at read. That the
+  job's token with `actions: read` gets both was an inference; the trial runs
+  of 2026-12-21 showed it (the rules in run 50836724478, the list of policies
+  in run 50854536989).
   The first trial run (2026-12-21) passed with no branch rule, because the
   check did not look for it (DEF-063).
 - **The branch of a run is deleted with the run, by the helper or by the
@@ -82,10 +82,10 @@ Decided by the batch, for the owner's review in its pull request. Page:
   that did not end normally, look for a `rehearsal/…` branch in the Neon
   console.** It is not a Vercel preview branch, so the rule "delete the
   preview branch after every merge" does not apply to it.
-- **The first real run is a trial:** on `main`, with `snapshot: no`, before
-  release day. `/api/health` is read after it, because the password reset on
-  the branch is documented as leaving production alone, not seen. The batch
-  page lists what only a real run can show.
+- **The first real run was a trial** (2026-12-21): on `main`, with
+  `snapshot: no`. After it, production's role kept its `updated_at` and
+  `/api/health` answered `db: ok`, so the password reset on the branch left
+  production alone. The batch page lists what no run has shown yet.
 - **The Neon key is made just before a run and revoked after it** (the rule is
   in [security-auth.md](security-auth.md)).
 - **The snapshot runs only after a passing run and only when no manual

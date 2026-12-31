@@ -748,8 +748,9 @@ switch's own script).
 - **That `docker ps --filter name=^…` finds this run's containers on the
   runner.** It did on this machine.
 - **That the two image digests are the right images on the runner.** They were
-  read from the registry on 2026-12-19. The runs pulled and ran them; nothing
-  compared their content.
+  read from the registry on 2026-12-19. The runs pulled and ran them.
+- That `npm ci` and `tsx` run as uid 65534 in the node image: it was not
+  pulled here. (Steps 8 and 9 were green in run 50836724478.)
 - Whether GitHub's approval dialog shows the run's inputs (the branch and the
   commit).
 - That a cancel or a time-out on GitHub reaches the helper and the branch is

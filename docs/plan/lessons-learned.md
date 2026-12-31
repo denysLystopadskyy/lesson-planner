@@ -743,7 +743,7 @@ been blocked.`
 - **Cost:** no manual snapshot existed from 20:29 until 23:52 UTC, and the
   merge moved to the next morning.
 - **How to apply:** read the provider's status before a step that needs it, and
-  before you delete what you cannot make again without it. Now a rule in
+  before you delete a backup that the next step is meant to replace. Now a rule in
   [deployment.md](../../.claude/context/deployment.md).
 
 ### 38. A read right before an action counts; an earlier one does not
@@ -762,8 +762,8 @@ been blocked.`
 - **What:** at about 04:23 UTC on 2026-12-31 the go was given with the
   teacher's planner closed. The owner's own account was saved twice in that
   minute, by the owner.
-- **Why it matters:** the plan told the teacher to stop editing. Nothing told
-  the owner, whose account is in the rehearsal too.
+- **Why it matters:** step A4 of the owner's plan for the day asked only the
+  teacher to stop editing. The owner's account is in the rehearsal too.
 - **Cost:** the rehearsal and the snapshot did not cover that account's state,
   and the release rule had to be replaced.
 - **How to apply:** with the question for the go, ask every account holder, the

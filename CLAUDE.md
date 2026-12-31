@@ -20,7 +20,7 @@ built with Vite, in `app/`.
   `f7ce230`): an account moves from the `documents` table into the planner
   tables at its first open of the new version. Settings and the message
   template stay in `documents`. The owner's account has moved.
-  **The teacher's account has not moved (last read 2026-12-31 04:40 UTC).** Until then her planner is in her `data` document, as before.
+  **The teacher's account has not moved (last read 2026-12-31 04:40 UTC).** Until it moves, her planner is in her `data` document, as before.
 - **GitHub Pages is retired** (batch 4.4): disabled on 2026-12-10. The old site
   had no sign-in and kept data only in `localStorage`.
 - **Every preview copies her data.** A Vercel preview gets a Neon branch, and a

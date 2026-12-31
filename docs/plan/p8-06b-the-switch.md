@@ -1139,7 +1139,7 @@ and deletes (and for the snapshot of step 5, when the run says `yes`).
      in by hand in a browser started by Playwright, and Google refused it. So
      a session does the signed-in checks of the owner's account on production
      in that built-in pane, each write on the owner's word.
-3. **Two read-only checks on production** (Neon `run_sql`). Read early by the
+3. **Read-only checks: two on production** (Neon `run_sql`) **and GitHub's status.** Read early by the
    planning session on 2026-12-19 at 17:58 UTC: all six rows of
    `count-limit-breaks.sql` are 0, and no account counts as moved. **Read
    again on the day.**
@@ -1434,7 +1434,7 @@ December, so that snapshot was out of date.
 | 31 Dec, 04:18         | The owner wrote "Key gone". The environment holds only the project id; the revoke in Neon rests on the owner's word. GitHub was operational again. Production, the head of #159 and `main` were unchanged.                                                                                                   |
 | 31 Dec, about 04:23   | The owner gave the go ("Merge 159 now") and said the teacher kept the planner closed.                                                                                                                                                                                                                        |
 | 31 Dec, 04:24         | **The read before the merge failed.** The owner's own `data` document had been saved twice, at 04:23:01 and 04:23:22, after the snapshot and the rehearsal. The teacher's account had not changed. The six limit counts were 0 (04:25). No merge.                                                            |
-| 31 Dec, about 04:29   | **The owner's decision: "Merge without a repeat".** The two saves were the owner's own edits.                                                                                                                                                                                                                |
+| 31 Dec, about 04:30   | **The owner's decision: "Merge without a repeat".** The two saves were the owner's own edits. (The comment was posted at 04:29:17.)                                                                                                                                                                          |
 | 31 Dec, 04:29:50      | Read right before the merge: #159 at `5012f99`, clean, both CI jobs green, code fingerprint `d6ef8664a3193c0b`; `main` and the live site at `f56d0b1`; GitHub operational; the teacher's account unchanged; the owner's account in the state of the decision, with no save since 04:23:22; 0 accounts moved. |
 | 31 Dec, 04:30:08      | #159 squash-merged, with the head matched, as `f7ce230e006e2dcd5cb6034839c3e184066319f5`.                                                                                                                                                                                                                    |
 | 31 Dec, 04:31:52      | Production reported that commit (`db: ok`, `auth: ready`). The planner routes answered `401` without a token. 4 documents, unchanged by the deploy.                                                                                                                                                          |
@@ -1471,7 +1471,7 @@ session has compared her rows with her old document.** The rehearsal proved
 that move with the code of `f7ce230`; a later change to that code would not be
 covered.
 
-**The teacher's account has not moved (last read 2026-12-31 04:40 UTC).** Batch 8.6 is not closed: B4, B5 and B6 are open.
+**The teacher's account has not moved (last read 2026-12-31 04:40 UTC).** Batch 8.6 is not closed: B4, B5 and B6 are open. The merge of #159 closed issue #124 (at 04:30:10 UTC) through the line "Closes #124", so the issue's state does not show that the batch is open.
 
 ## Merge order and dependencies
 

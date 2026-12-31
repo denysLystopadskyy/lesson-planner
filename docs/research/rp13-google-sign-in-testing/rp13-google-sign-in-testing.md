@@ -5,8 +5,8 @@
 | Report id | RP-13 |
 | Date | 2026-12-19 (the day of the research, [issue #131](https://github.com/denysLystopadskyy/lesson-planner/issues/131)); added to the repository on 2026-12-31 |
 | Question | Can a person sign in by hand once, so that automated checks on production reuse that session? |
-| Result | **Experiment 1 below failed on 2026-12-21:** Google refused a sign-in typed by the owner into a browser that Playwright 1.63 started ([#131](https://github.com/denysLystopadskyy/lesson-planner/issues/131)). Experiments 2 to 6 were not run. Signed-in checks are done by a session in the built-in browser pane ([testing.md](../../../.claude/context/testing.md) §1.2); that is not Route A of this report. |
-| Method | Vendor documentation and issue trackers. No code was run. The sources are linked in the text; no access date per source was recorded. |
+| Result | **Experiment 1 below failed on 2026-12-21:** Google refused a sign-in typed by the owner into a browser that Playwright 1.63 started ([#131](https://github.com/denysLystopadskyy/lesson-planner/issues/131)). No run of experiments 2 to 6 is recorded. Signed-in checks are done by a session in the built-in browser pane ([testing.md](../../../.claude/context/testing.md) §1.2); that is not Route A of this report. |
+| Method | Vendor documentation and issue trackers. The report's own words for its main claims: "inferred, not tested". The sources are linked in the text; no access date per source was recorded. |
 | Not verified | See "Six unknowns" and "About the sources". The text below is as it was written before the experiment. |
 
 ## Short answer
