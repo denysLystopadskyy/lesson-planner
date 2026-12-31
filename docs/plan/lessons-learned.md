@@ -732,5 +732,67 @@ been blocked.`
   CommonJS and a package with two builds resolves to the wrong types.
 - **Cost:** none realised. The preview answered on the first try.
 
+### 37. Read the service's own status before a step that depends on it
+
+- **What:** on 2026-12-30 (release day of [8.6b](p8-06b-the-switch.md)) GitHub
+  had an open incident on Actions runners from 20:05 UTC. No read looked at it.
+  At 20:29 the old Neon snapshot was deleted, and at 20:30 the rehearsal run
+  was started. It waited 3 hours and 20 minutes for a runner.
+- **Why it matters:** the plan's reads covered our own repository, database and
+  site, and not the service that the next step ran on.
+- **Cost:** no manual snapshot existed from 20:29 until 23:52 UTC, and the
+  merge moved to the next morning.
+- **How to apply:** read the provider's status before a step that needs it, and
+  before you delete what you cannot make again without it. Now a rule in
+  [deployment.md](../../.claude/context/deployment.md).
+
+### 38. A read right before an action counts; an earlier one does not
+
+- **What:** at 04:18 UTC on 2026-12-31 every read for the merge passed. At 04:24,
+  right before the merge, the last document change had moved: an account had
+  been saved at 04:23.
+- **Why it matters:** a merge on the 04:18 reads would have shipped a state
+  that was not rehearsed, with nobody knowing.
+- **Cost:** one more decision by the owner before the merge.
+- **How to apply:** repeat the reads that the action rests on as the last thing
+  before it. Now a rule in [deployment.md](../../.claude/context/deployment.md).
+
+### 39. Ask everyone to keep the app closed at the moment of the go
+
+- **What:** at about 04:23 UTC on 2026-12-31 the go was given with the
+  teacher's planner closed. The owner's own account was saved twice in that
+  minute, by the owner.
+- **Why it matters:** the plan told the teacher to stop editing. Nothing told
+  the owner, whose account is in the rehearsal too.
+- **Cost:** the rehearsal and the snapshot did not cover that account's state,
+  and the release rule had to be replaced.
+- **How to apply:** with the question for the go, ask every account holder, the
+  owner included, to keep the app closed until the deploy is checked.
+
+### 40. "Equal on the screen" proves nothing until storage shows the account moved
+
+- **What:** after the switch the owner reported that the teacher's planner was
+  equal. Neon showed that the account had not moved: an old tab or a cached
+  page reads the old documents, which the move leaves in place. Or the site was
+  not opened.
+- **Why it matters:** the old version and the new one look the same by design.
+  A comparison of screens cannot tell them apart.
+- **Cost:** step B4 is still open.
+- **How to apply:** a check after a move reads the storage first (is the
+  account moved?) and compares second. A comparison in storage must also pair
+  items with their parents: the one of the release day was by one group.
+
+### 41. When a rule cannot be met, write the replacement before acting
+
+- **What:** "production has not changed since the rehearsal" could no longer be
+  met. The session did not merge on the go it had. It asked the owner and wrote
+  the three points that replaced the rule to issue
+  [#124](https://github.com/denysLystopadskyy/lesson-planner/issues/124), with what was not covered, before the merge.
+- **Why it matters:** anyone can later see which check was skipped, who decided
+  it and what it left open.
+- **Cost:** about six minutes between the failed read and the merge.
+- **How to apply:** this is the working rule "a rule that cannot be honoured
+  gets the record changed" (lesson 6), applied during a release.
+
 When a batch teaches something that changes how later batches are run, add an
 entry here in the same PR, and promote it to a context file if it is a rule.

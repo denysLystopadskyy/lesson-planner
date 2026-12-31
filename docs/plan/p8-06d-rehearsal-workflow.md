@@ -1,7 +1,7 @@
 # Batch 8.6d — The rehearsal of the move and the snapshot run as one workflow
 
 Phase 8 · [Plan home](README.md) · Prev: [8.6a](p8-06a-server-ready-for-the-move.md)
-· Next: 8.6b (pull request #159, not merged)
+· Next: [8.6b](p8-06b-the-switch.md) (#159, merged 2026-12-31)
 · Issue: [#161](https://github.com/denysLystopadskyy/lesson-planner/issues/161)
 
 ## Goal
@@ -704,43 +704,54 @@ branches per project, and the project had 7 after this pull request's push.
 
 ## Not verified by anyone
 
-None of this can be shown without a real run. The first run is therefore a
+None of this could be shown without a real run. The first run was therefore a
 **trial**: on `main`, with `snapshot: no` (see the proposed wording above).
+
+**Updated on 2026-12-31** with what three real runs showed. The source is the
+comments of [issue #124](https://github.com/denysLystopadskyy/lesson-planner/issues/124). The runs are
+[50836724478](https://github.com/denysLystopadskyy/lesson-planner/actions/runs/50836724478) and
+[50854536989](https://github.com/denysLystopadskyy/lesson-planner/actions/runs/50854536989) (both trials, 2026-12-21) and
+[52834158829](https://github.com/denysLystopadskyy/lesson-planner/actions/runs/52834158829) (release day, 2026-12-30, the first with the
+switch's own script).
+
+**Shown, and taken out of the list below:**
+
+- **Neon accepts `expires_at`** (50836724478: "It expires in two hours if no
+  step deletes it."). That Neon **honours** it is not shown; see below.
+- **The job's token reads the environment's rules** with `actions: read`
+  (50836724478), **and the list of deployment branch policies** that batch
+  8.6e added (50854536989: "… takes only the branch main.").
+- **`reset_password` on the branch leaves production's password alone**
+  (read after 50836724478 and 50854536989: production's only role kept its
+  `updated_at` of 2026-09-17, and `/api/health` answered `db: ok`).
+- **Both images are pulled on the runner, and the install and the rehearsal
+  run in their containers** (50836724478). The helper runs those containers
+  as uid 65534.
+- **The snapshot step works** (50854536989 and 52834158829: "A snapshot of
+  production was taken: …").
 
 - The shapes of Neon's answers beyond its documentation: whether the delete
   and the snapshot answer with a JSON body, whether the branch list is paginated
   (the Free plan allows 10 branches), and whether the snapshot list holds only
   manual snapshots.
-- **That Neon accepts and honours `expires_at`.** Its API reference says that
-  access is "limited to participants in the Early Access Program". A refusal
-  would stop the run at "making the branch"; an ignored value shows as the log
-  line "Neon did not confirm an expiry".
-- **That the job's token can read the environment's rules** with
-  `actions: read`. If it cannot, the run stops at the first check ("could not
-  be read") and no key is used. **The trial run of 2026-12-21 showed that it
-  can**; it did not show the same for the list of deployment branch policies
-  that [batch 8.6e](p8-06e-environment-branch-rule.md) added.
-- **That `reset_password` on the branch leaves production's password alone.**
-  Neon says "Resets are branch-scoped" and states the rule for a reset on the
-  parent, not word for word for a reset on the child. The check of
-  `/api/health` after the trial run shows it.
+- **That Neon honours `expires_at`.** Its API reference says that access is
+  "limited to participants in the Early Access Program". The branches of the
+  two trial runs lived 34 and 30 seconds, and the release-day job took 72
+  seconds, so no expiry was reached.
 - **The runner's own uid and gid**, and that uid 65534 owns nothing on the
   runner image.
 - **That uid 65534 can read the whole checkout, with `.git`, and that `cp -R`
   works under Linux ownership.** The local check ran in Docker on macOS, which
   maps owners itself and does not show this.
-- **That Docker Hub gives the runner both images:** it limits pulls without a
-  sign-in.
 - **What the runner says about the work folder** when it cleans its temporary
   folder at the end: files of uid 65534 may give warnings.
 - **That `docker ps --filter name=^…` finds this run's containers on the
   runner.** It did on this machine.
 - **That the two image digests are the right images on the runner.** They were
-  read from the registry on 2026-12-19; only the postgres one ran here.
+  read from the registry on 2026-12-19. The runs pulled and ran them; nothing
+  compared their content.
 - Whether GitHub's approval dialog shows the run's inputs (the branch and the
   commit).
-- That `npm ci` and `tsx` run as uid 65534 in the node image: it was not
-  pulled here.
 - That a cancel or a time-out on GitHub reaches the helper and the branch is
   deleted in time, by the helper or by the clean-up step (7500 ms to SIGTERM,
   2500 ms more to the kill): the documentation says how the runner signals, and

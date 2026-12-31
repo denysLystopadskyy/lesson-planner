@@ -6,6 +6,28 @@ for the GitHub Pages era; the
 [RP-10 hosting page](../../docs/research/rp10-service-evaluation/hosting.md)
 for the move to Vercel.
 
+## Release reads added on 2026-12-30 (from the release day of batch 8.6b)
+
+Source: [issue #124](https://github.com/denysLystopadskyy/lesson-planner/issues/124), comments of 2026-12-30 and 2026-12-31. The
+full list is on the
+[8.6b page](../../docs/plan/p8-06b-the-switch.md), "Release-day list".
+
+- **Read GitHub's status before the rehearsal run and again before the merge:**
+  "GitHub reports Actions as operational, with no open incident". **Why:** the
+  run needs a GitHub runner, and the way back is a revert pull request that
+  needs one `checks` run. On 2026-12-30 an open incident made the run wait
+  3 hours and 20 minutes, while no manual snapshot existed. A rule of the
+  planning session.
+- **A rehearsal and its snapshot stay valid while three reads hold:** the last
+  document change on production, the head of the pull request and `main` are
+  what the run saw. Then the merge needs no second run, also on a later day. If
+  one changes, the owner's steps repeat (notes, backup files, key, snapshot,
+  run). This is the planning session's reading; the owner decides. On
+  2026-12-31 the owner replaced it for that one release, after the owner's own
+  account had been saved ("Merge without a repeat").
+- **Read right before the action.** Reads that passed at 04:18 UTC on
+  2026-12-31 did not hold at 04:24.
+
 ## Decided in batch 8.6d (2026-12-19) — the rehearsal of the move runs as a workflow
 
 Decided by the batch, for the owner's review in its pull request. Page:
@@ -479,8 +501,8 @@ and the owner chose to retire GitHub Pages at once (in chat, 2026-12-09).
 
 Each open item names its owner and the date it was raised (batch 6.6 rule,
 2026-12-08). The last one, raised on 2026-09-09 and tracked as GitHub issue
-#101, was decided on 2026-12-21. **The issue closes when pull request #164
-is merged**, which carries its records:
+#101, was decided on 2026-12-21. The issue closed with pull request #164,
+merged on 2026-12-21, which carries its records:
 
 - ~~The CI-gate choice: required status check, or CLI deploy from Actions —
   batch 4.3. Needed by: 4.3; still open after 4.3 closed on 2026-12-09. Once
