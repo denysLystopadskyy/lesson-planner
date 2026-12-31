@@ -1078,6 +1078,15 @@ describe("C7 keep mine or use the saved one, for each reason — decision table 
       ]);
     });
 
+    it.each(["mine", "saved"] as const)(
+      "%s, after I removed my lesson while the save was out: theirs is shown, and is not deleted",
+      (choice) => {
+        const next = resolve(itemsFrom(view), view, conflicts, choice);
+        expect(next.items.lessons).toEqual([l, theirs]);
+        expect(changesOf(next.items, next.view)).toEqual([]);
+      },
+    );
+
     it("use the saved one: my lesson goes, theirs is shown, and the move goes back", () => {
       const next = resolve(items, withMove, conflicts, "saved");
       expect(next.items.lessons).toEqual(
