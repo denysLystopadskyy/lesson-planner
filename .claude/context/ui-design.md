@@ -74,8 +74,32 @@ reference for the look, the icons or the fonts: the planner is a web page, not a
 Apple app. [Apple's guidelines, applied](../../docs/research/rp15-app-redesign/apple-guidelines.md)
 has the rules with their sources, and the rules that we do not follow.
 
+## The design system (decided 2026-12-31)
+
+The owner chose "Old money notebook", then "D1. Bottle green (Recommended)", and
+approved the full system on a question card: "Approve it as shown".
+
+- **The tokens, the rules, the parts and the sources:**
+  [the design system](../../docs/superpowers/specs/2026-12-31-design-system.md).
+  Every part in every state: [in Claude design](https://claude.ai/artifact/DzEVewJjMuavPAPH9Qfw8Q)
+  (private to the owner).
+- **It is not in the app yet.** A later batch applies it, with tests and new pixel
+  baselines. Until then the values in `app/src/styles.css` stay.
+- **New UI uses it.** A demo in Claude design starts from these tokens and parts.
+- **Four rules to know before you draw:**
+  1. Colour says which group. Shape and words say which state.
+  2. An outline fills in when the lesson is given. A dashed edge means cancelled.
+  3. The double line under an amount means a final total. Only
+     "Earned" has it. The redesign calls that amount "Given"; the session proposes to
+     keep the line there.
+  4. Bottle green and dark red belong to buttons, today and errors. They are never
+     a group colour or a state.
+- **Light theme only.** A dark theme is not decided; the tokens by meaning allow it.
+- **Where it meets the redesign** (the names of the amounts, "To confirm"): a table in
+  the design system proposes which one decides. It was added after the approval.
+
 ## Not decided yet
 
-- **The design system** (colours, buttons, controls): `TBD`. A session is making
-  it on 2026-12-31 for the owner's approval. Owner: owner. Raised 2026-12-31. No
-  due date recorded.
+- **The look of three parts that the redesign needs:** the bar with Undo, the panel
+  of a lesson, and a lesson while she drags it. `TBD`. The batch that builds them
+  shows a demo first. Owner: owner. Raised 2026-12-31. No due date recorded.
