@@ -122,33 +122,6 @@ button:hover {
   background: var(--danger-surface);
 }
 
-.icon-button {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  font-size: 20px;
-  line-height: 1;
-  padding: 6px;
-  border-radius: 50%;
-  transition: background-color 0.2s;
-  /* Tokenised in batch 3.6. These were the literal values of
-   * `--text-secondary` and `--border-subtle`, which meant `contrast.test.ts`
-   * could not see them: a hard-coded colour belongs to no token pair, so it is
-   * checked by nothing until axe happens to render it. */
-  color: var(--text-secondary);
-}
-.icon-button:hover {
-  background: var(--border-subtle);
-}
-/* One focus colour for the whole app. The accent is 2.78:1 against a panel,
- * below the 3:1 WCAG 2.2 AA 1.4.11 asks of an indicator; --focus is 17.85:1.
- * This ring is the first thing a keyboard user sees, because a dialog focuses
- * the pencil when it opens. */
-.icon-button:focus {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
 /* Modals */
 .modal {
   background: #fff;

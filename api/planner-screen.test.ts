@@ -6,6 +6,12 @@ import {
   generateMonthlyPaymentMessage,
 } from "../app/src/message.ts";
 import {
+  withGroupTimes,
+  withLessonTime,
+  withTimeZone,
+  type GroupTimes,
+} from "../app/src/lesson-times.ts";
+import {
   screenGroupsOf,
   withScreenGroups,
   type ScreenGroup,
@@ -337,7 +343,8 @@ describe("C20 no edit writes a move or gives a kept lesson another day — check
                 expect(lesson).toMatchObject({
                   status: "planned",
                   startTime: null,
-                  minutes: 60,
+                  // The usual length of its group: 90 since batch 8.7.
+                  minutes: 90,
                   timeZone: ZONE,
                   chargedMonth: lesson.localDate.slice(0, 7),
                   stillPaid: false,
@@ -442,5 +449,394 @@ describe("C19 what an edit leaves alone — equivalence partitioning (second cyc
         ).toBe(items);
       }),
     );
+  });
+});
+
+/**
+ * The planner after batch 8.7 was used: participants, usual times and lengths
+ * on the groups, and times and lengths on the lessons, as `raw` says.
+ */
+type Times = {
+  participants: number | null;
+  usualTime: string;
+  usualMinutes: number;
+  lessonTime: string | null;
+  minutes: number;
+};
+
+const clockArb = fc
+  .record({
+    hour: fc.integer({ min: 0, max: 23 }),
+    minute: fc.integer({ min: 0, max: 59 }),
+  })
+  .map(({ hour, minute }) => `${two(hour)}:${two(minute)}`);
+
+const timesArb: fc.Arbitrary<Times[]> = fc.array(
+  fc.record({
+    participants: fc.option(fc.integer({ min: 1, max: 500 })),
+    usualTime: clockArb,
+    usualMinutes: fc.integer({ min: 5, max: 1440 }),
+    lessonTime: fc.option(clockArb),
+    minutes: fc.integer({ min: 5, max: 1440 }),
+  }),
+  { minLength: 7, maxLength: 7 },
+);
+
+const withTimes = (
+  items: PlannerItems,
+  raw: readonly Times[],
+): PlannerItems => {
+  const at = (index: number): Times => {
+    const times = raw[index % raw.length];
+    if (times === undefined) throw new Error("no times");
+    return times;
+  };
+  return {
+    ...items,
+    groups: items.groups.map((group, index) => ({
+      ...group,
+      participants: at(index).participants,
+      usualTimes: {
+        "1": at(index).usualTime,
+        [String((index % 7) + 1)]: at(index + 1).usualTime,
+      },
+      usualMinutes: at(index).usualMinutes,
+    })),
+    lessons: items.lessons.map((lesson, index) => ({
+      ...lesson,
+      startTime: at(index).lessonTime,
+      minutes: at(index).minutes,
+    })),
+  };
+};
+
+describe("C18 an edit of the old screens keeps what they do not show — equivalence partitioning", () => {
+  // The way back of batch 8.7 is a revert to a build whose screens do not show
+  // these values. These tests ran first on that build (`d5f2e2d`), unchanged.
+  const afterEdits = (
+    check: (was: PlannerItems, now: PlannerItems) => void,
+  ) => {
+    fc.assert(
+      fc.property(
+        plannerArb,
+        timesArb,
+        fc.array(editArb, { minLength: 1, maxLength: 4 }),
+        (data, raw, edits) => {
+          let items = withTimes(movedItems(data), raw);
+          const newId = counter(1e6);
+          for (const { edit } of edits) {
+            const next = withScreenGroups(
+              items,
+              edit(screenGroupsOf(items), () => ({
+                id: newId(),
+                name: "Added",
+                price: 10,
+                currency: "PLN",
+                dates: [],
+                monthlyOverrides: {},
+              })),
+              newId,
+            );
+            check(items, next);
+            items = next;
+          }
+        },
+      ),
+    );
+  };
+
+  it("a kept group keeps its participants, usual times and usual length", () => {
+    afterEdits((was, now) => {
+      const before = new Map(was.groups.map((group) => [group.id, group]));
+      for (const group of now.groups) {
+        const old = before.get(group.id);
+        if (old === undefined) continue;
+        expect(group.participants).toBe(old.participants);
+        expect(group.usualTimes).toEqual(old.usualTimes);
+        expect(group.usualMinutes).toBe(old.usualMinutes);
+      }
+    });
+  });
+
+  it("a kept lesson keeps its time and its length", () => {
+    afterEdits((was, now) => {
+      const before = new Map(was.lessons.map((lesson) => [lesson.id, lesson]));
+      for (const lesson of now.lessons) {
+        const old = before.get(lesson.id);
+        if (old !== undefined) expect(lesson).toEqual(old);
+      }
+    });
+  });
+});
+
+/** One group with Monday 17:00 and 75 minutes, its lessons set by hand. */
+const mondays = (): PlannerItems => {
+  const items = movedItems([
+    {
+      name: "A",
+      price: 10,
+      currency: "PLN",
+      dates: ["2026-06-15", "2026-06-22"],
+      // The month row that a first Done writes, so that a Done with no change
+      // changes nothing at all.
+      monthlyOverrides: {
+        "2026-06": { price: 10, dates: ["2026-06-15", "2026-06-22"] },
+      },
+    },
+  ]);
+  return {
+    ...items,
+    groups: items.groups.map((group) => ({
+      ...group,
+      usualTimes: { "1": "17:00" },
+      usualMinutes: 75,
+    })),
+    lessons: items.lessons.map((lesson) => ({
+      ...lesson,
+      startTime: "19:15",
+      minutes: 45,
+    })),
+  };
+};
+
+/** Done in the calendar with exactly these dates chosen. */
+const calendarDone = (
+  items: PlannerItems,
+  dates: string[],
+  newId: () => string,
+): PlannerItems =>
+  withScreenGroups(
+    items,
+    screenGroupsOf(items).map((group) => ({
+      ...group,
+      ...commitSelection(group, new Set(dates), group.monthlyOverrides ?? {}),
+    })),
+    newId,
+  );
+
+const lessonOn = (items: PlannerItems, date: string) =>
+  items.lessons.find((lesson) => lesson.localDate === date);
+
+describe("8.7 C4 a date added in the calendar — decision table testing", () => {
+  it.each([
+    ["a weekday with a usual time", "2026-06-29", "17:00"],
+    ["a weekday with no usual time", "2026-06-30", null],
+    ["a date in the past", "2020-06-01", "17:00"],
+  ])(
+    "%s (%s) starts at %s and has the group's length",
+    (_title, date, time) => {
+      const next = calendarDone(
+        mondays(),
+        ["2026-06-15", "2026-06-22", date],
+        counter(500),
+      );
+      expect(lessonOn(next, date)).toMatchObject({
+        startTime: time,
+        minutes: 75,
+        status: "planned",
+        movedTo: null,
+      });
+    },
+  );
+});
+
+describe("8.7 C5 a date removed and added again — state transition testing", () => {
+  const BOTH = ["2026-06-15", "2026-06-22"];
+
+  it("in two Dones it is a new lesson with the usual time, and the time set by hand is lost", () => {
+    const items = mondays();
+    const newId = counter(500);
+    const without = calendarDone(items, ["2026-06-15"], newId);
+    expect(lessonOn(without, "2026-06-22")).toBeUndefined();
+
+    const again = lessonOn(calendarDone(without, BOTH, newId), "2026-06-22");
+    expect(again?.id).not.toBe(lessonOn(items, "2026-06-22")?.id);
+    expect(again).toMatchObject({ startTime: "17:00", minutes: 75 });
+  });
+
+  it("before Done it changes nothing", () => {
+    const items = mondays();
+    expect(calendarDone(items, [...BOTH].reverse(), counter(500))).toBe(items);
+  });
+});
+
+/** The actions of batch 8.7 that change lessons, on a random planner. */
+const groupTimesOf = (
+  items: PlannerItems,
+  raw: readonly Times[],
+): GroupTimes[] => withTimes(items, raw).groups;
+
+const actionArb: fc.Arbitrary<{
+  title: string;
+  act: (items: PlannerItems, newId: () => string) => PlannerItems;
+}> = fc.oneof(
+  editArb.map(({ title, edit }) => ({
+    title: `calendar or group form: ${title}`,
+    act: (items: PlannerItems, newId: () => string) =>
+      withScreenGroups(
+        items,
+        edit(screenGroupsOf(items), () => ({
+          id: newId(),
+          name: "Added",
+          price: 10,
+          currency: "PLN",
+          dates: [],
+          monthlyOverrides: {},
+        })),
+        newId,
+      ),
+  })),
+  timesArb.map((raw) => ({
+    title: "the setup form, all groups",
+    act: (items: PlannerItems) =>
+      withGroupTimes(items, groupTimesOf(items, raw), "2025-06-15"),
+  })),
+  timesArb.map((raw) => ({
+    title: "the group form, one group",
+    act: (items: PlannerItems) =>
+      withGroupTimes(items, groupTimesOf(items, raw).slice(0, 1), "2025-06-15"),
+  })),
+  fc
+    .record({ at: fc.nat(), time: fc.option(clockArb) })
+    .map(({ at, time }) => ({
+      title: "one lesson",
+      act: (items: PlannerItems) =>
+        withLessonTime(
+          items,
+          items.lessons[at % Math.max(items.lessons.length, 1)]?.id ?? "",
+          time,
+        ),
+    })),
+  fc
+    .constantFrom("UTC", "Asia/Tokyo", "America/Los_Angeles", ZONE)
+    .map((zone) => ({
+      title: `the time zone ${zone}`,
+      act: (items: PlannerItems) =>
+        withTimeZone(items, zone, new Date("2025-06-15T21:30:00.000Z")),
+    })),
+);
+
+describe("8.7 C9 what an action may change on a kept lesson — checklist-based testing, on random planners", () => {
+  it("only the start time, the length and the zone; never the day, the move, the status or the month", () => {
+    const seen = new Set<string>();
+    fc.assert(
+      fc.property(
+        plannerArb,
+        timesArb,
+        fc.array(actionArb, { minLength: 1, maxLength: 5 }),
+        (data, raw, actions) => {
+          let items = withTimes(movedItems(data), raw);
+          const newId = counter(1e6);
+          for (const { title, act } of actions) {
+            seen.add(title.split(":")[0] ?? "");
+            const before = new Map(items.lessons.map((l) => [l.id, l]));
+            const next = act(items, newId);
+            const days = new Set<string>();
+            for (const lesson of next.lessons) {
+              const day = `${lesson.groupId}/${lesson.localDate}`;
+              expect(days.has(day), title).toBe(false);
+              days.add(day);
+              expect(lesson.movedTo, title).toBeNull();
+              const was = before.get(lesson.id);
+              if (was === undefined) continue;
+              // Everything but the three fields is equal: the day, the move,
+              // the status and the charged month with it.
+              expect(
+                {
+                  ...lesson,
+                  startTime: was.startTime,
+                  minutes: was.minutes,
+                  timeZone: was.timeZone,
+                },
+                title,
+              ).toEqual(was);
+            }
+            items = next;
+          }
+        },
+      ),
+      { numRuns: 300, seed: 87 },
+    );
+    // Every kind of action ran, so no kind is green because it never came up.
+    expect(
+      [...seen].filter((title) => title.startsWith("the time zone")),
+    ).toHaveLength(4);
+    expect(seen).toContain("the setup form, all groups");
+    expect(seen).toContain("the group form, one group");
+    expect(seen).toContain("one lesson");
+    expect(seen).toContain("calendar or group form");
+  });
+});
+
+describe("8.7 C10 the new values change no payment message — metamorphic testing, on random planners", () => {
+  const messages = (items: PlannerItems): string[] =>
+    messagesOf(withoutIds(screenGroupsOf(items)));
+
+  it("not the participants, the usual times and the lengths", () => {
+    fc.assert(
+      fc.property(plannerArb, timesArb, (data, raw) => {
+        const items = movedItems(data);
+        const next = withGroupTimes(
+          items,
+          groupTimesOf(items, raw),
+          "2025-06-15",
+        );
+        expect(messages(next)).toEqual(messages(items));
+      }),
+    );
+  });
+
+  it("not the start time of one lesson", () => {
+    fc.assert(
+      fc.property(
+        plannerArb,
+        fc.nat(),
+        fc.option(clockArb),
+        (data, at, time) => {
+          const items = movedItems(data);
+          const id =
+            items.lessons[at % Math.max(items.lessons.length, 1)]?.id ?? "";
+          expect(messages(withLessonTime(items, id, time))).toEqual(
+            messages(items),
+          );
+        },
+      ),
+    );
+  });
+
+  it("not the time zone", () => {
+    fc.assert(
+      fc.property(plannerArb, (data) => {
+        const items = movedItems(data);
+        const next = withTimeZone(
+          items,
+          "Asia/Tokyo",
+          new Date("2025-06-15T21:30:00.000Z"),
+        );
+        expect(messages(next)).toEqual(messages(items));
+      }),
+    );
+  });
+});
+
+describe("8.7 C22 the length of a new group — equivalence partitioning", () => {
+  // Decided by the owner on 2026-12-31: "Default is 90 min".
+  it("a group added on the screen starts with 90 minutes, and so do its lessons", () => {
+    const next = withScreenGroups(
+      movedItems([]),
+      [
+        {
+          id: "aaaaaaaa-0000-4000-8000-aaaaaaaaaaa9",
+          name: "Added",
+          price: 10,
+          currency: "PLN",
+          dates: ["2026-06-15"],
+          monthlyOverrides: {},
+        },
+      ],
+      counter(500),
+    );
+    expect(next.groups[0]?.usualMinutes).toBe(90);
+    expect(next.lessons[0]?.minutes).toBe(90);
   });
 });

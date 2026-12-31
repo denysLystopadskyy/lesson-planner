@@ -169,6 +169,25 @@ const confirmBeforeReplace = configureTest({
 
 confirmBeforeReplace.describe("CSV import — equivalence partitioning", () => {
   confirmBeforeReplace(
+    "The question names everything that a CSV does not hold",
+    async ({ actor, page }, testInfo) => {
+      confirmBeforeReplace.fixme(
+        true,
+        "DEF-075: usual times and the usual length are not named",
+      );
+      const dialog = await importText(
+        actor,
+        page,
+        testInfo.outputPath("named.csv"),
+        `${HEADER}\r\n${VALID_ROW}`,
+      );
+      await expect.poll(dialog).toContain("participants");
+      expect(dialog()).toContain("usual times");
+      expect(dialog()).toContain("usual length");
+    },
+  );
+
+  confirmBeforeReplace(
     "Importing over existing data asks first",
     async ({ actor, page, request, sessionToken }, testInfo) => {
       await fs.writeFile(

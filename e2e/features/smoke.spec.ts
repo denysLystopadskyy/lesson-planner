@@ -56,10 +56,14 @@ const ACCOUNT_BUTTON = E2E_EMAIL;
 
 const WEEK_BUTTONS = ["Previous week", "This week", "Next week"];
 
+/** Batch 8.7: the card above the week, while a group needs details. */
+const SETUP_BUTTON = "Start";
+
 const REACHABLE_WITH_ONE_GROUP = [
   ...TOOLBAR_BUTTONS,
   ACCOUNT_BUTTON,
   // The week section (batch 8.1) shows for any group, even one without dates.
+  SETUP_BUTTON,
   ...WEEK_BUTTONS,
   "Reachability Group",
 ];

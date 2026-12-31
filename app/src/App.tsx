@@ -12,11 +12,15 @@ import {
 } from "./auth-client";
 import { CalendarIcon } from "./icons";
 import { GroupList } from "./GroupList";
-import { GroupModal, type GroupDraft } from "./GroupModal";
+import { GroupSetup } from "./GroupSetup";
+import { GroupModal } from "./GroupModal";
+import type { GroupDraft } from "./GroupEditor";
+import { LessonDialog } from "./LessonDialog";
 import { ImportUndo } from "./StorageError";
 import { SyncIndicator, SyncNotice } from "./SyncIndicator";
 import { Toolbar } from "./Toolbar";
 import { ReviewModal } from "./ReviewModal";
+import { SetupCard } from "./SetupCard";
 import { TemplateModal } from "./TemplateModal";
 import { countsLine, type BackupData } from "./backup";
 import {
@@ -44,7 +48,14 @@ import {
 } from "./limits";
 import { backupFilename, downloadFile } from "./download";
 import { DEFAULT_TEMPLATE, generateMonthlyPaymentMessage } from "./message";
-import { cascadeDefaultPrice, overridesOf, pad } from "./schedule";
+import {
+  todayIn,
+  withGroupTimes,
+  withLessonTime,
+  withTimeZone,
+  type GroupTimes,
+} from "./lesson-times";
+import { cascadeDefaultPrice, monthKeyOf, overridesOf } from "./schedule";
 import { currencyOf } from "./storage";
 import {
   useGroups,
@@ -59,7 +70,9 @@ import {
 } from "./StoreProvider";
 import { useHashRoute } from "./useHashRoute";
 import { WeekView } from "./WeekView";
-import { dateKeyOf, mondayOf } from "./week";
+import { groupsToSetUp, timesOfDraft, type TimesDraft } from "./times-draft";
+import { TimeZoneDialog } from "./TimeZoneDialog";
+import { canChangeTime, mondayOf } from "./week";
 import { MAIN, type Route } from "./route";
 import {
   DEFAULT_CURRENCY,
@@ -130,13 +143,16 @@ export const App = () => {
   // button closes what it opened — see `route.ts` for why the routes are in
   // the hash and what the index-based group link cannot promise.
   const { route, go, replace, close } = useHashRoute();
-  // Today's date, read again whenever the page becomes visible: a tab left open
-  // overnight must show the new day, not the day it was opened.
-  const [today, setToday] = useState<DateKey>(() => dateKeyOf(new Date()));
+  // The clock, read again whenever the page becomes visible: a tab left open
+  // overnight must show the new day, not the day it was opened. Today is the
+  // date in the zone of the **account** (batch 8.7), worked out in the render,
+  // so another zone moves it at once.
+  const [now, setNow] = useState(() => new Date());
+  const today = todayIn(now, items.timeZone);
   useEffect(() => {
     const refresh = () => {
       if (document.visibilityState === "visible") {
-        setToday(dateKeyOf(new Date()));
+        setNow(new Date());
       }
     };
     document.addEventListener("visibilitychange", refresh);
@@ -174,7 +190,9 @@ export const App = () => {
   // the main screen for anything it cannot read; this is the same rule one
   // level up, where the route is real but the session is not.
   const showAccount =
-    route.view === "account" && session.isSignedIn && session.email !== null;
+    (route.view === "account" || route.view === "timeZone") &&
+    session.isSignedIn &&
+    session.email !== null;
 
   // The route of an editor that was closed because its copy got old
   // (`dropOldCopies`). `close` is the browser's Back, which changes the route
@@ -189,7 +207,39 @@ export const App = () => {
   // screen under it (final review of 8.6b, finding 1): its Done is sent on
   // the versions it was opened on, and a change made on another device
   // meanwhile comes back as a conflict, never as a silent overwrite.
-  const editing = dialogOpen || editorRoute.view === "template";
+  const changingTimeZone = showAccount && editorRoute.view === "timeZone";
+  const setupGroups = groups.flatMap(({ id, dates }) => {
+    const item = items.groups.find((group) => group.id === id);
+    return item === undefined ? [] : [{ ...item, dates }];
+  });
+  const toSetUp = groupsToSetUp(setupGroups, today);
+  // The setup opens while a group needs details, and then it stays open for
+  // its route: the count can fall to none under it, at midnight for example,
+  // when a group gets old, and what she has typed must not go with it.
+  const [setupRoute, setSetupRoute] = useState<Route | null>(null);
+  if (route.view === "setup" && toSetUp > 0 && route !== setupRoute) {
+    setSetupRoute(route);
+  }
+  const settingUp = editorRoute.view === "setup" && editorRoute === setupRoute;
+  // The address of a lesson that is not there, or whose time the week does not
+  // let her change, shows the page behind it.
+  const openLesson =
+    editorRoute.view === "lesson"
+      ? items.lessons.find(
+          (lesson) =>
+            lesson.id === editorRoute.id &&
+            canChangeTime(
+              lesson,
+              items.groups.find((group) => group.id === lesson.groupId),
+            ),
+        )
+      : undefined;
+  const editing =
+    dialogOpen ||
+    openLesson !== undefined ||
+    editorRoute.view === "template" ||
+    changingTimeZone ||
+    settingUp;
   // A layout effect runs before any answer of the network can: a passive
   // one left a few milliseconds in which a load could still reach the
   // screen under the editor that had just opened (scoped review 2,
@@ -249,17 +299,27 @@ export const App = () => {
    * An edit of the groups on screen, as the items to save (batch 8.6b): a
    * lesson is matched by its group and day, so a kept day keeps its lesson
    * (`withScreenGroups`). The settings go first, so a new group without a
-   * currency would take the new default.
+   * currency would take the new default. `times` are the participants and
+   * usual times of groups in `next` (batch 8.7): the planned lessons from
+   * today on follow them.
    */
-  const commitGroups = (next: ScreenGroup[], nextSettings?: Settings) => {
+  const commitGroups = (
+    next: ScreenGroup[],
+    nextSettings?: Settings,
+    times: GroupTimes[] = [],
+  ) => {
     dispatch({
       type: "items/edit",
-      items: withScreenGroups(
-        nextSettings === undefined
-          ? items
-          : { ...items, settings: nextSettings },
-        next,
-        newId,
+      items: withGroupTimes(
+        withScreenGroups(
+          nextSettings === undefined
+            ? items
+            : { ...items, settings: nextSettings },
+          next,
+          newId,
+        ),
+        times,
+        todayIn(new Date(), items.timeZone),
       ),
     });
   };
@@ -293,11 +353,11 @@ export const App = () => {
   const saveDraft = (draft: GroupDraft) => {
     const price = Number(draft.price) || 0;
     const next = [...groups];
+    const savedId = openGroup?.id ?? newId();
 
     if (isAdding) {
-      const id = newId();
       next.push({
-        id,
+        id: savedId,
         // Blank falls back to "Untitled Group" on create and to "Untitled" on
         // edit. The two differ in the legacy app and the port keeps both; which
         // one is right is an open question for the owner, listed on the batch
@@ -308,16 +368,16 @@ export const App = () => {
         dates: [],
         monthlyOverrides: {},
       });
-      // Stay open on the new group, as the legacy app does — and replace the
+      // Stay open on the new group: the dialog goes on to the calendar (batch
+      // 8.7, the approved design). And replace the
       // history entry rather than pushing, so Back returns to the list instead
       // of to the add form the group was just created from.
-      replace({ view: "group", id });
+      replace({ view: "group", id: savedId });
     } else if (openGroup !== null) {
       const openIndex = next.findIndex((group) => group.id === openGroup.id);
       const existing = next[openIndex];
       if (existing !== undefined) {
-        const now = new Date();
-        const currentMonthKey = `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}`;
+        const currentMonthKey = monthKeyOf(todayIn(new Date(), items.timeZone));
         next[openIndex] = {
           ...existing,
           name: draft.name.trim() || "Untitled",
@@ -356,7 +416,13 @@ export const App = () => {
       draft.currency === previousCurrency
         ? undefined
         : { defaultCurrency: draft.currency },
+      [timesOfDraft(savedId, draft.times)],
     );
+  };
+
+  /** People and times alone, from the setup and the last step of Add Group. */
+  const saveTimes = (id: string, times: TimesDraft) => {
+    commitGroups(groups, undefined, [timesOfDraft(id, times)]);
   };
 
   const exportCsv = () => {
@@ -664,9 +730,28 @@ export const App = () => {
       {showAccount && (
         <AccountView
           email={session.email ?? ""}
+          timeZone={items.timeZone}
+          onChangeTimeZone={() => {
+            go({ view: "timeZone" });
+          }}
           onSignOut={signOutWithConfirmation}
           onDeleteAccount={() => {
             setErasing(true);
+          }}
+          onClose={close}
+        />
+      )}
+      {changingTimeZone && (
+        <TimeZoneDialog
+          timeZone={items.timeZone}
+          onSave={(timeZone) => {
+            const at = new Date();
+            setNow(at);
+            dispatch({
+              type: "items/edit",
+              items: withTimeZone(items, timeZone, at),
+            });
+            close();
           }}
           onClose={close}
         />
@@ -693,9 +778,18 @@ export const App = () => {
         />
       )}
 
+      {!showAccount && toSetUp > 0 && (
+        <SetupCard
+          toGo={toSetUp}
+          onStart={() => {
+            go({ view: "setup" });
+          }}
+        />
+      )}
+
       {!showAccount && groups.length > 0 && (
         <WeekView
-          groups={groups}
+          items={items}
           monday={shownMonday}
           today={today}
           onShowWeek={(monday) => {
@@ -703,6 +797,9 @@ export const App = () => {
           }}
           onShowThisWeek={() => {
             go(MAIN);
+          }}
+          onChangeTime={(id) => {
+            go({ view: "lesson", id });
           }}
         />
       )}
@@ -718,12 +815,47 @@ export const App = () => {
         />
       )}
 
+      {settingUp && (
+        <GroupSetup
+          groups={groups}
+          setupGroups={setupGroups}
+          today={today}
+          settings={settings}
+          timeZone={items.timeZone}
+          onSave={saveTimes}
+          onClose={close}
+        />
+      )}
+
+      {openLesson !== undefined && (
+        <LessonDialog
+          lesson={openLesson}
+          groupName={
+            items.groups.find((group) => group.id === openLesson.groupId)
+              ?.name ?? ""
+          }
+          onSave={(startTime) => {
+            dispatch({
+              type: "items/edit",
+              items: withLessonTime(items, openLesson.id, startTime),
+            });
+            close();
+          }}
+          onClose={close}
+        />
+      )}
+
       {dialogOpen && (
         <GroupModal
+          use={isAdding ? "add" : "open"}
           group={openGroup ?? null}
+          times={items.groups.find((group) => group.id === openId) ?? null}
           settings={settings}
-          startInEditMode={isAdding}
+          timeZone={items.timeZone}
           onSave={saveDraft}
+          onSaveTimes={(times) => {
+            if (openId !== null) saveTimes(openId, times);
+          }}
           onDelete={deleteOpenGroup}
           onClose={close}
           onScheduleSave={(next) => {

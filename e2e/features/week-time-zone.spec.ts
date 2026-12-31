@@ -44,11 +44,11 @@ const MIDNIGHTS = [
     dates: ["2026-06-21", "2026-06-22"],
     before: {
       title: "Week 15–21 Jun 2026",
-      row: "Sun 21 Jun Alpha today",
+      row: "Sun 21 Jun no time Alpha today",
     },
     after: {
       title: "Week 22–28 Jun 2026",
-      row: "Mon 22 Jun Alpha today",
+      row: "Mon 22 Jun no time Alpha today",
     },
   },
   {
@@ -58,11 +58,11 @@ const MIDNIGHTS = [
     dates: ["2026-03-29", "2026-03-30"],
     before: {
       title: "Week 23–29 Mar 2026",
-      row: "Sun 29 Mar Alpha today",
+      row: "Sun 29 Mar no time Alpha today",
     },
     after: {
       title: "Week 30 Mar – 5 Apr 2026",
-      row: "Mon 30 Mar Alpha today",
+      row: "Mon 30 Mar no time Alpha today",
     },
   },
   {
@@ -72,11 +72,11 @@ const MIDNIGHTS = [
     dates: ["2026-10-25", "2026-10-26"],
     before: {
       title: "Week 19–25 Oct 2026",
-      row: "Sun 25 Oct Alpha today",
+      row: "Sun 25 Oct no time Alpha today",
     },
     after: {
       title: "Week 26 Oct – 1 Nov 2026",
-      row: "Mon 26 Oct Alpha today",
+      row: "Mon 26 Oct no time Alpha today",
     },
   },
 ];
@@ -128,8 +128,8 @@ newYear.describe("C4 A week across two years — boundary value analysis", () =>
       // Given it is 23:59 on 31 December in Warsaw,
       await expect(await actor.asks(weekTitle())).toHaveText(title);
       await expect(await actor.asks(weekLessons())).toHaveText([
-        "Thu 31 Dec Alpha today",
-        "Fri 1 Jan Alpha",
+        "Thu 31 Dec no time Alpha today",
+        "Fri 1 Jan no time Alpha",
       ]);
 
       // When the new year starts,
@@ -140,8 +140,8 @@ newYear.describe("C4 A week across two years — boundary value analysis", () =>
       // Then the week stays, and 1 January is today.
       await expect(await actor.asks(weekTitle())).toHaveText(title);
       await expect(await actor.asks(weekLessons())).toHaveText([
-        "Thu 31 Dec Alpha",
-        "Fri 1 Jan Alpha today",
+        "Thu 31 Dec no time Alpha",
+        "Fri 1 Jan no time Alpha today",
       ]);
 
       // And the weeks on both sides are in the right years.
@@ -154,7 +154,7 @@ newYear.describe("C4 A week across two years — boundary value analysis", () =>
         "Week 21–27 Dec 2026",
       );
       await expect(await actor.asks(weekLessons())).toHaveText([
-        "Thu 24 Dec Alpha",
+        "Thu 24 Dec no time Alpha",
       ]);
     },
   );
@@ -184,8 +184,8 @@ afterSpringChange.describe(
           "Week 23–29 Mar 2026",
         );
         await expect(await actor.asks(weekLessons())).toHaveText([
-          "Mon 23 Mar Alpha",
-          "Sun 29 Mar Alpha",
+          "Mon 23 Mar no time Alpha",
+          "Sun 29 Mar no time Alpha",
         ]);
 
         await actor.attemptsTo(showNextWeek());
@@ -212,8 +212,8 @@ beforeAutumnChange.describe(
           "Week 19–25 Oct 2026",
         );
         await expect(await actor.asks(weekLessons())).toHaveText([
-          "Mon 19 Oct Alpha today",
-          "Sun 25 Oct Alpha",
+          "Mon 19 Oct no time Alpha today",
+          "Sun 25 Oct no time Alpha",
         ]);
 
         await actor.attemptsTo(showNextWeek());
@@ -221,7 +221,7 @@ beforeAutumnChange.describe(
           "Week 26 Oct – 1 Nov 2026",
         );
         await expect(await actor.asks(weekLessons())).toHaveText([
-          "Mon 26 Oct Alpha",
+          "Mon 26 Oct no time Alpha",
         ]);
       },
     );

@@ -69,7 +69,7 @@ withGroups.describe(
       await actor.attemptsTo(showNextWeek());
       await expect(await actor.asks(weekTitle())).toHaveText(NEXT_WEEK);
       await expect(await actor.asks(weekLessons())).toHaveText([
-        "Mon 22 Jun Alpha",
+        "Mon 22 Jun no time Alpha",
       ]);
       await expect(page).toHaveURL(/#\/week\/2026-06-22$/);
 
@@ -84,7 +84,7 @@ withGroups.describe(
         "Week 8–14 Jun 2026",
       );
       await expect(await actor.asks(weekLessons())).toHaveText([
-        "Sun 14 Jun Beta",
+        "Sun 14 Jun no time Beta",
       ]);
 
       await actor.attemptsTo(showThisWeek());
@@ -128,10 +128,10 @@ withGroups.describe(
       async ({ actor }) => {
         await expect(await actor.asks(weekTitle())).toHaveText(THIS_WEEK);
         await expect(await actor.asks(weekLessons())).toHaveText([
-          "Mon 15 Jun Alpha today",
-          "Wed 17 Jun Alpha",
-          "Wed 17 Jun Beta",
-          "Sun 21 Jun Beta",
+          "Mon 15 Jun no time Alpha today",
+          "Wed 17 Jun no time Alpha",
+          "Wed 17 Jun no time Beta",
+          "Sun 21 Jun no time Beta",
         ]);
       },
     );
@@ -186,11 +186,11 @@ withGroups.describe(
           closeModalWithEscape(),
         );
         await expect(await actor.asks(weekLessons())).toHaveText([
-          "Mon 15 Jun Alpha today",
-          "Tue 16 Jun Alpha",
-          "Wed 17 Jun Alpha",
-          "Wed 17 Jun Beta",
-          "Sun 21 Jun Beta",
+          "Mon 15 Jun no time Alpha today",
+          "Tue 16 Jun no time Alpha",
+          "Wed 17 Jun no time Alpha",
+          "Wed 17 Jun no time Beta",
+          "Sun 21 Jun no time Beta",
         ]);
       },
     );
@@ -289,7 +289,7 @@ longNameState.describe(
       async ({ actor, page }) => {
         await page.setViewportSize({ width: 375, height: 812 });
         await expect(await actor.asks(weekLessons())).toHaveText([
-          `Tue 16 Jun ${longName}`,
+          `Tue 16 Jun no time ${longName}`,
         ]);
         const overflow = await page.evaluate(
           () =>

@@ -309,7 +309,7 @@ The full page: [p8-01](../../plan/p8-01-week-schedule.md).
 ### 8.8 — Confirm, cancel, postpone, move, undo
 
 - **First:** a clickable mock-up of the list, the dialog and the cancel question. The teacher sees it before the code.
-- **Files:** `shared/planner/lesson-life.ts`, `LessonsToConfirm.tsx`, `LessonsToReschedule.tsx`, `LessonDialog.tsx`, `CancelLessonDialog.tsx`, `WeekView.tsx`, `CalendarEditor.tsx` (locked days), `message.ts` (charged month).
+- **Files:** `shared/planner/lesson-life.ts`, `LessonsToConfirm.tsx`, `LessonsToReschedule.tsx`, `LessonDialog.tsx` (made in 8.7 with the start time only), `CancelLessonDialog.tsx`, `WeekView.tsx`, `CalendarEditor.tsx` (locked days), `message.ts` (charged month).
 - **Test focus:** every row of the life table, and every refused combination (all transitions); who × late × status for the payment; 23:59, 24:00 and 24:01 hours before; a move into another month leaves the sum of all months unchanged; the question before a group is deleted names its completed lessons; every control is at least 24 × 24 pixels on a phone.
 - **Golden example for the payment:** 8 lessons at 500, one postponed to the next month. The first month stays 4,000, and the next month does not charge that lesson.
 

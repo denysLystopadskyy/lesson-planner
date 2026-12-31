@@ -13,6 +13,7 @@ import type {
   Planner,
   Versioned,
 } from "../../shared/planner/types";
+import { withGroupTimes, withTimeZone } from "./lesson-times";
 import {
   afterSave,
   bytesOf,
@@ -695,6 +696,67 @@ describe("Known defect of moves, pinned — error guessing", () => {
     expect(
       resolved(m, viewWith([g], [l, planned])).items.lessons,
     ).toContainEqual(m);
+  });
+});
+
+describe("8.7 a new usual time meets another device — error guessing", () => {
+  // DEF-071: the conflict names only the group. "Use the saved version" puts
+  // the group back, but the lessons that had followed its new usual time stay
+  // on the screen and are sent. The time zone has the same gap.
+  const monday = "2027-01-04";
+  const g = group({ usualTimes: { "1": "17:00" } });
+  const l = lesson(g.id, { localDate: monday, startTime: "17:00" });
+
+  it.skip("DEF-071: use the saved one also takes back the lessons that followed the group", () => {
+    const view = viewWith([g], [l]);
+    const mine = withGroupTimes(
+      itemsOf(view),
+      [{ ...g, usualTimes: { "1": "18:00" } }],
+      "2027-01-01",
+    );
+    expect(mine.lessons[0]?.startTime).toBe("18:00");
+
+    const next = resolve(
+      mine,
+      view,
+      [
+        {
+          kind: "group",
+          id: g.id,
+          reason: "newer",
+          current: at({ ...g, name: "Renamed" }, V2),
+        },
+      ],
+      "saved",
+    );
+
+    expect(next.items.groups[0]?.usualTimes).toEqual({ "1": "17:00" });
+    expect(changesOf(next.items, next.view)).toEqual([]);
+  });
+
+  it.skip("DEF-071: use the saved one also takes back the lessons that followed the time zone", () => {
+    const view = viewWith([g], [l]);
+    const mine = withTimeZone(
+      itemsOf(view),
+      "Asia/Tokyo",
+      new Date("2027-01-01T10:00:00.000Z"),
+    );
+    const next = resolve(
+      mine,
+      view,
+      [
+        {
+          kind: "timeZone",
+          id: "timeZone",
+          reason: "newer",
+          current: at("Europe/Lisbon", V2),
+        },
+      ],
+      "saved",
+    );
+
+    expect(next.items.timeZone).toBe("Europe/Lisbon");
+    expect(changesOf(next.items, next.view)).toEqual([]);
   });
 });
 

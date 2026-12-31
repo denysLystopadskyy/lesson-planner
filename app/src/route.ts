@@ -25,6 +25,12 @@ export type Route =
   | { view: "newGroup" }
   | { view: "template" }
   | { view: "account" }
+  /** The time zone dialog, over the account page (batch 8.7). */
+  | { view: "timeZone" }
+  /** The groups that still need details, one after another (batch 8.7). */
+  | { view: "setup" }
+  /** The start time of one lesson (batch 8.7). */
+  | { view: "lesson"; id: string }
   | { view: "week"; monday: DateKey };
 
 export const MAIN: Route = { view: "main" };
@@ -40,6 +46,8 @@ export const parseRoute = (hash: string): Route => {
   const path = hash.replace(/^#/, "");
   if (path === "/template") return { view: "template" };
   if (path === "/account") return { view: "account" };
+  if (path === "/account/time-zone") return { view: "timeZone" };
+  if (path === "/setup") return { view: "setup" };
   if (path === "/group/new") return { view: "newGroup" };
 
   const week = /^\/week\/(.+)$/.exec(path);
@@ -48,16 +56,18 @@ export const parseRoute = (hash: string): Route => {
     return { view: "week", monday: mondayOf(date) };
   }
 
-  // A lower-case UUID, as the app makes them (DM-7). Whether the group
-  // exists is the caller's business, since only it knows which do. An old
-  // link with a number falls through to the main screen (the design,
+  // A lower-case UUID, as the app makes them (DM-7). Whether the group or the
+  // lesson exists is the caller's business, since only it knows which do. An
+  // old link with a number falls through to the main screen (the design,
   // "Links").
-  const group =
-    /^\/group\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.exec(
+  const item =
+    /^\/(group|lesson)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.exec(
       path,
     );
-  const id = group?.[1];
-  if (id !== undefined) return { view: "group", id };
+  const id = item?.[2];
+  if (id !== undefined) {
+    return { view: item?.[1] === "lesson" ? "lesson" : "group", id };
+  }
 
   return MAIN;
 };
@@ -67,12 +77,18 @@ export const formatRoute = (route: Route): string => {
   switch (route.view) {
     case "group":
       return `#/group/${route.id}`;
+    case "lesson":
+      return `#/lesson/${route.id}`;
     case "newGroup":
       return "#/group/new";
     case "template":
       return "#/template";
     case "account":
       return "#/account";
+    case "timeZone":
+      return "#/account/time-zone";
+    case "setup":
+      return "#/setup";
     case "week":
       return `#/week/${route.monday}`;
     case "main":

@@ -28,6 +28,24 @@ export class GroupModal {
   readonly currencyDisplay: Locator;
   /** Why the form refused the price (batch 8.2). */
   readonly priceError: Locator;
+  /** The dialog's heading: the group's name in the setup and for a new group. */
+  readonly title: Locator;
+  /** "1 of 12", only in the setup (batch 8.7). */
+  readonly counter: Locator;
+  readonly skipButton: Locator;
+  readonly participantsInput: Locator;
+  /** Every start time that the editor shows. */
+  readonly dayInputs: Locator;
+  readonly addDayButton: Locator;
+  /** The length as one line, until she presses Change. */
+  readonly lengthLine: Locator;
+  readonly changeLengthButton: Locator;
+  readonly lengthInput: Locator;
+  /** Why the form refused one of them. */
+  readonly timesError: Locator;
+  readonly participantsDisplay: Locator;
+  readonly usualTimesDisplay: Locator;
+  readonly usualMinutesDisplay: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -46,6 +64,32 @@ export class GroupModal {
     this.priceDisplay = page.locator("#groupPriceDisplay");
     this.currencyDisplay = page.locator("#groupCurrencyDisplay");
     this.priceError = page.locator("#groupPriceError");
+    this.title = page.locator("#groupModalTitle");
+    this.counter = page.locator("#groupSetupCounter");
+    this.skipButton = this.panel.getByRole("button", { name: "Skip" });
+    this.participantsInput = this.panel.getByLabel("How many people?");
+    this.dayInputs = this.panel.getByLabel(/ starts at$/);
+    this.addDayButton = this.panel.getByRole("button", { name: "Add a day" });
+    this.lengthLine = page.locator("#groupLengthLine");
+    this.changeLengthButton = this.panel.getByRole("button", {
+      name: "Change the usual length",
+    });
+    this.lengthInput = this.panel.getByLabel("Usual length (minutes)");
+    this.timesError = page.locator("#groupTimesError");
+    this.participantsDisplay = page.locator("#groupParticipantsDisplay");
+    this.usualTimesDisplay = page.locator("#groupUsualTimesDisplay");
+    this.usualMinutesDisplay = page.locator("#groupUsualMinutesDisplay");
+  }
+
+  /** The start time of one weekday, by its full name. */
+  dayInput(day: string): Locator {
+    return this.panel.getByLabel(`${day} starts at`);
+  }
+
+  /** Shows a weekday that the editor does not show by itself. */
+  async addDay(day: string) {
+    await this.addDayButton.click();
+    await this.panel.getByRole("button", { name: day, exact: true }).click();
   }
 
   /**

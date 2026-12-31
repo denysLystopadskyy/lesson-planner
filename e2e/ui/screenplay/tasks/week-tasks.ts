@@ -69,3 +69,24 @@ export const returnToTheWindowAt =
       });
     });
   };
+
+/** Opens the time of one lesson, by its group and day ("Wed 17 Jun"). */
+export const openLessonTime =
+  (group: string, day: string): Task =>
+  async (actor) => {
+    await step(`Open the time of “${group}”, ${day}`, async () => {
+      const { weekView } = actor.abilityTo(BrowseTheWeb);
+      await weekView.changeTimeButton(group, day).click();
+    });
+  };
+
+/** Types a start time ("" is no time) and saves the dialog. */
+export const saveLessonTime =
+  (time: string): Task =>
+  async (actor) => {
+    await step(`Save the time “${time}”`, async () => {
+      const { weekView } = actor.abilityTo(BrowseTheWeb);
+      await weekView.timeInput.fill(time);
+      await weekView.saveTimeButton.click();
+    });
+  };

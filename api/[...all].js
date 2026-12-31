@@ -150,6 +150,9 @@ var PRICE_RULE = "Prices are from 0 to 1,000,000 with at most two decimals.";
 var CURRENCY_RULE = "A currency is three capital letters, for example UAH.";
 var isPrice = (value) => typeof value === "number" && value >= 0 && value <= PRICE_MAX && Number(value.toFixed(2)) === value;
 var isCurrencyCode = (value) => typeof value === "string" && /^[A-Z]{3}$/.test(value);
+var isWholeFrom = (value, min, max) => typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
+var isParticipants = (value) => isWholeFrom(value, 1, 500);
+var isLessonMinutes = (value) => isWholeFrom(value, 5, 1440);
 var isRecord$2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var repeatedDates = (dates) => {
 	if (!Array.isArray(dates)) return [];
@@ -241,7 +244,6 @@ var describeLimitBreak = ({ kind, value, group, month }) => {
 	}
 };
 // shared/planner/convert.ts
-var USUAL_MINUTES = 60;
 var GROUP_FIELDS$1 = new Set([
 	"name",
 	"price",
@@ -342,7 +344,7 @@ var fromDocument = (data, timeZone, newId) => {
 			currency: group.currency ?? "",
 			participants: null,
 			usualTimes: {},
-			usualMinutes: USUAL_MINUTES,
+			usualMinutes: 90,
 			position,
 			months: Object.fromEntries(Object.entries(group.monthlyOverrides ?? {}).map(([month, row]) => [month, toMinor(row.price)]))
 		};
@@ -352,7 +354,7 @@ var fromDocument = (data, timeZone, newId) => {
 			groupId: item.id,
 			localDate: date,
 			startTime: null,
-			minutes: USUAL_MINUTES,
+			minutes: 90,
 			timeZone,
 			status: "planned",
 			movedTo: null,
@@ -503,8 +505,8 @@ var groupProblem = (value) => {
 	if (typeof name !== "string" || name.trim() === "") return "a group name must not be blank";
 	if (!isWhole(priceMinor, 0, PRICE_MINOR_MAX)) return "priceMinor must be 0 to 100,000,000";
 	if (!isCurrencyCode(currency)) return "currency must be three capital letters";
-	if (participants !== null && !isWhole(participants, 1, 500)) return "participants must be empty or 1 to 500";
-	if (!isWhole(value["usualMinutes"], 5, 1440)) return "usualMinutes must be 5 to 1440";
+	if (participants !== null && !isParticipants(participants)) return "participants must be empty or 1 to 500";
+	if (!isLessonMinutes(value["usualMinutes"])) return "usualMinutes must be 5 to 1440";
 	if (!isWhole(value["position"], 0, INT_MAX)) return "position must be 0 to 2,147,483,647";
 	return usualTimesProblem(value["usualTimes"]) ?? monthsProblem(value["months"]);
 };
@@ -531,7 +533,7 @@ var earnedProblem = (value) => {
 	]);
 	if (fields !== null) return `earned: ${fields}`;
 	if (!isWhole(value["priceMinor"], 0, PRICE_MINOR_MAX)) return "earned.priceMinor must be 0 to 100,000,000";
-	if (!isWhole(value["participants"], 1, 500)) return "earned.participants must be 1 to 500";
+	if (!isParticipants(value["participants"])) return "earned.participants must be 1 to 500";
 	if (!isCurrencyCode(value["currency"])) return "earned.currency must be three capital letters";
 	return null;
 };
@@ -555,7 +557,7 @@ var lessonProblem = (value) => {
 	if (typeof groupId !== "string" || !UUID.test(groupId)) return "groupId must be a UUID in lower case";
 	if (typeof localDate !== "string" || !isRealDate(localDate)) return "localDate must be a date that exists, such as 2027-01-12";
 	if (startTime !== null && (typeof startTime !== "string" || !TIME.test(startTime))) return "startTime must be empty or 00:00 to 23:59";
-	if (!isWhole(value["minutes"], 5, 1440)) return "minutes must be 5 to 1440";
+	if (!isLessonMinutes(value["minutes"])) return "minutes must be 5 to 1440";
 	if (!isTimeZone(value["timeZone"])) return "timeZone must be a time zone name, such as Europe/Warsaw";
 	if (!STATUSES.includes(value["status"])) return `status must be one of ${STATUSES.join(", ")}`;
 	if (movedTo !== null && (typeof movedTo !== "string" || !UUID.test(movedTo))) return "movedTo must be empty or a UUID in lower case";

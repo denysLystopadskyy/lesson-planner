@@ -1,5 +1,6 @@
 import { cx } from "./cx";
 import styles from "./AccountView.module.css";
+import { unknownZoneNote } from "./lesson-times";
 
 /**
  * Which account is signed in, and the way out.
@@ -15,6 +16,9 @@ import styles from "./AccountView.module.css";
  */
 type Props = {
   email: string;
+  /** The zone that "today" and new lessons follow (batch 8.7). */
+  timeZone: string;
+  onChangeTimeZone: () => void;
   onSignOut: () => void;
   /** Opens the confirmation. Deleting happens only after it (batch 6.5). */
   onDeleteAccount: () => void;
@@ -23,6 +27,8 @@ type Props = {
 
 export const AccountView = ({
   email,
+  timeZone,
+  onChangeTimeZone,
   onSignOut,
   onDeleteAccount,
   onClose,
@@ -36,6 +42,18 @@ export const AccountView = ({
         {email}
       </span>
     </p>
+
+    {/* Shown here and changed in a dialog of its own, so that the change is an
+        editor like the others: no load replaces the planner under it
+        (docs/plan/p8-07-lesson-times.md, decision 6). */}
+    <p>
+      <span className={cx(styles.label)}>Time zone</span>
+      <span className={cx(styles.email)}>{timeZone}</span>{" "}
+      <button type="button" onClick={onChangeTimeZone}>
+        Change time zone
+      </button>
+    </p>
+    {unknownZoneNote(timeZone) !== null && <p>{unknownZoneNote(timeZone)}</p>}
 
     {/* Signed in is remote mode since batch 6.2: the planner lives in her
         account, and this browser keeps no copy of it. */}

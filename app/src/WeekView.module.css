@@ -32,16 +32,44 @@
 }
 
 .lesson {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
   padding: 4px 0;
   border-top: 1px solid var(--border-subtle);
 }
 
+/* One width for every day and for every time, so that the times and the names
+ * stand in columns (batch 8.7). */
 .day {
+  flex: none;
+  min-width: 6em;
   font-weight: 600;
 }
 
-/* A long name with no space must wrap, or the page scrolls sideways. */
+.time {
+  flex: none;
+  box-sizing: border-box;
+  min-width: 5.5em;
+  min-height: 24px;
+  /* As far in as the text of a button, so all times stand in one column. */
+  padding: 3px 9px;
+  border: 1px solid transparent;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+/* The time of a lesson that she can change is a button (batch 8.7). */
+button.time {
+  border-color: var(--border-control);
+}
+
+/* A long name wraps in its own column, also one with no space: otherwise the
+ * page scrolls sideways. */
 .name {
+  flex: 1;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 

@@ -2,8 +2,15 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
+import { giveUsualTimes, tokenOf } from "../ui/support/server-state";
 import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
+import {
+  openAccount,
+  openTimeZoneDialog,
+} from "../ui/screenplay/tasks/account-tasks";
+import { openLessonTime } from "../ui/screenplay/tasks/week-tasks";
+import { startGroupSetup } from "../ui/screenplay/tasks/group-setup-tasks";
 import { openBackupMenu } from "../ui/screenplay/tasks/backup-menu-tasks";
 import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
 import { openScheduleEditor } from "../ui/screenplay/tasks/schedule-tasks";
@@ -196,6 +203,55 @@ main.describe("Accessibility", () => {
     },
   );
 
+  // Batch 8.7, C20: the two dialogs that came with times.
+  main(
+    "The editor of the first setup has no axe violations",
+    { tag: "@a11y" },
+    async ({ actor, page }) => {
+      const { groupModal } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(startGroupSetup());
+      await expect(groupModal.participantsInput).toBeVisible();
+      await groupModal.addDayButton.click();
+      await groupModal.changeLengthButton.click();
+
+      const violations = await violationsOn(page);
+
+      expect(summarise(violations)).toBe("");
+    },
+  );
+
+  main(
+    "The time of one lesson has no axe violations",
+    { tag: "@a11y" },
+    async ({ actor, page, request, sessionToken }) => {
+      const { weekView } = actor.abilityTo(BrowseTheWeb);
+      await giveUsualTimes(request, tokenOf(sessionToken), "Monday Beginners", {
+        "2": "17:00",
+      });
+      await page.reload();
+      await actor.attemptsTo(openLessonTime("Monday Beginners", "Tue 16 Jun"));
+      await expect(weekView.timeDialog).toBeVisible();
+
+      const violations = await violationsOn(page);
+
+      expect(summarise(violations)).toBe("");
+    },
+  );
+
+  main(
+    "The time zone dialog has no axe violations",
+    { tag: "@a11y" },
+    async ({ actor, page }) => {
+      const { accountPage } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openAccount(), openTimeZoneDialog());
+      await expect(accountPage.timeZoneDialog).toBeVisible();
+
+      const violations = await violationsOn(page);
+
+      expect(summarise(violations)).toBe("");
+    },
+  );
+
   main(
     "The template editor has no axe violations",
     { tag: "@a11y" },
@@ -263,9 +319,11 @@ keyboard.describe("Accessibility", () => {
       await expect(planner.addGroupButton).toBeFocused();
 
       // Then on through the toolbar, the banner's sign-in button and the three
-      // week buttons to the first card. Eleven presses since batch 8.1, eight
-      // before it, seven before batch 5.3a.
-      for (let press = 0; press < 11; press += 1) {
+      // week buttons, to the first card. Between the banner and the week stands
+      // "Start" of the setup card. Twelve presses since batch 8.7, eleven
+      // before it, eight before batch 8.1,
+      // seven before batch 5.3a.
+      for (let press = 0; press < 12; press += 1) {
         await page.keyboard.press("Tab");
       }
       await page.keyboard.press("Enter");

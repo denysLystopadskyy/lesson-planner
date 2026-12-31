@@ -1,4 +1,4 @@
-import { isCurrencyCode } from "../limits.ts";
+import { isCurrencyCode, isLessonMinutes, isParticipants } from "../limits.ts";
 import { isRealDate } from "./convert.ts";
 import type { GroupItem, LessonItem, Settings, Versioned } from "./types.ts";
 
@@ -256,10 +256,10 @@ export const groupProblem = (value: unknown): string | null => {
   if (!isCurrencyCode(currency)) {
     return "currency must be three capital letters";
   }
-  if (participants !== null && !isWhole(participants, 1, 500)) {
+  if (participants !== null && !isParticipants(participants)) {
     return "participants must be empty or 1 to 500";
   }
-  if (!isWhole(value["usualMinutes"], 5, 1440)) {
+  if (!isLessonMinutes(value["usualMinutes"])) {
     return "usualMinutes must be 5 to 1440";
   }
   if (!isWhole(value["position"], 0, INT_MAX)) {
@@ -296,7 +296,7 @@ const earnedProblem = (value: unknown): string | null => {
   if (!isWhole(value["priceMinor"], 0, PRICE_MINOR_MAX)) {
     return "earned.priceMinor must be 0 to 100,000,000";
   }
-  if (!isWhole(value["participants"], 1, 500)) {
+  if (!isParticipants(value["participants"])) {
     return "earned.participants must be 1 to 500";
   }
   if (!isCurrencyCode(value["currency"])) {
@@ -353,7 +353,7 @@ export const lessonProblem = (value: unknown): string | null => {
   ) {
     return "startTime must be empty or 00:00 to 23:59";
   }
-  if (!isWhole(value["minutes"], 5, 1440)) return "minutes must be 5 to 1440";
+  if (!isLessonMinutes(value["minutes"])) return "minutes must be 5 to 1440";
   if (!isTimeZone(value["timeZone"])) {
     return "timeZone must be a time zone name, such as Europe/Warsaw";
   }

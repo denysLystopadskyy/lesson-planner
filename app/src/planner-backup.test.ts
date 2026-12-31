@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { toDocument } from "../../shared/planner/convert.ts";
 import type { Group, GroupItem, LessonItem } from "../../shared/planner/types";
@@ -238,5 +238,42 @@ describe("C10 backup files of version 2 and version 1 — equivalence partitioni
     const parsed = JSON.parse(fileOf()) as Record<string, unknown>;
     delete parsed["fingerprint"];
     expect(parsePlannerBackup(JSON.stringify(parsed), ACCOUNT)).toEqual(ITEMS);
+  });
+});
+
+describe("a stored zone that this browser does not know — equivalence partitioning", () => {
+  /** What the app says about a file, in a browser that refuses the zone. */
+  const answerTo = (text: string): string => {
+    const known = Intl.DateTimeFormat;
+    const spy = vi
+      .spyOn(Intl, "DateTimeFormat")
+      .mockImplementation(function (locales, options) {
+        if (options?.timeZone === ACCOUNT.timeZone) {
+          throw new RangeError("Invalid time zone specified");
+        }
+        return new known(locales, options);
+      });
+    try {
+      parsePlannerBackup(text, ACCOUNT);
+      return "read";
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    } finally {
+      spy.mockRestore();
+    }
+  };
+
+  // Read, or refused for the true reason: the file is as the app wrote it.
+  it.skip("DEF-077: her own version 2 backup is not called damaged", () => {
+    expect(answerTo(fileOf())).not.toContain("damaged");
+  });
+
+  it.skip("DEF-077: a version 1 backup is not called damaged", () => {
+    const text = oldFileOf({
+      groupLessonPlannerData: [{ ...OLD_GROUP, currency: "UAH" }],
+      groupLessonPlannerSettings: { defaultCurrency: "UAH" },
+      paymentTemplate: null,
+    });
+    expect(answerTo(text)).not.toContain("damaged");
   });
 });

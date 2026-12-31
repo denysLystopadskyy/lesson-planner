@@ -24,7 +24,7 @@ const ENTRY = "api/[...all].js";
  * A stale bundle is the new way to deploy the wrong code: the source and its
  * tests say one thing, and the function runs another. `build:app` runs the
  * same comparison on Vercel, so a stale bundle also fails the deployment
- * rather than reaching the teacher (CI is advisory).
+ * rather than reaching the teacher.
  */
 describe("the committed entry is fresh — equivalence partitioning: fresh / stale", () => {
   const outDir = mkdtempSync(

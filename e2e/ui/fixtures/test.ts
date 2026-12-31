@@ -7,7 +7,7 @@ import {
 } from "../support/planner-state";
 import { stubSession } from "../support/sign-in";
 import { mintToken } from "../support/session-token";
-import { seedServer } from "../support/server-state";
+import { openServer, seedServer } from "../support/server-state";
 import { buildStorageState } from "../support/storage-state";
 import { seedFaker, seedFromTitle } from "../support/test-data";
 import { stubClipboard, type ClipboardMode } from "../support/clipboard";
@@ -59,6 +59,13 @@ export type TestOptions = {
    * empty account.
    */
   serverState: PlannerState | null;
+  /**
+   * The account's time zone (plan batch 8.7). Given, the account is opened
+   * with it before the page loads, so it can differ from the browser's
+   * `timezoneId`. `null` leaves the first `open` to the page, which sends the
+   * browser's zone.
+   */
+  accountTimeZone: string | null;
 };
 
 type Fixtures = {
@@ -82,13 +89,20 @@ export const test = base.extend<TestOptions & Fixtures>({
   storagePrefix: [APP_STORAGE_PREFIX, { option: true }],
   signedIn: [true, { option: true }],
   serverState: [null, { option: true }],
-  sessionToken: async ({ signedIn, serverState, request }, use) => {
+  accountTimeZone: [null, { option: true }],
+  sessionToken: async (
+    { signedIn, serverState, accountTimeZone, request },
+    use,
+  ) => {
     if (!signedIn) {
       await use(null);
       return;
     }
     const token = await mintToken(request);
     if (serverState !== null) await seedServer(request, token, serverState);
+    if (accountTimeZone !== null) {
+      await openServer(request, token, accountTimeZone);
+    }
     await use(token);
   },
   resolvedBaseURL: async ({}, use, testInfo) => {
@@ -193,6 +207,8 @@ export const configureTest = (
     signedIn?: boolean;
     /** The account's planner on the server; needs a signed-in start. */
     serverState?: PlannerStateInput | null;
+    /** The account's zone, when it is not the browser's (batch 8.7). */
+    accountTimeZone?: string;
   } = {},
 ): typeof test => {
   return test.extend({
@@ -213,6 +229,7 @@ export const configureTest = (
       options.serverState === undefined || options.serverState === null
         ? null
         : normalizePlannerState(options.serverState),
+    accountTimeZone: options.accountTimeZone ?? null,
   });
 };
 

@@ -39,6 +39,14 @@ export type Settings = {
 
 export const DEFAULT_CURRENCY = "UAH";
 
+/**
+ * The usual length of a new group, in minutes. **Decided by the owner on
+ * 2026-12-31** (batch 8.7): "Lesson has stable duration in context of 1
+ * group. Default is 90 min." Until then it was 60. The conversion of an old
+ * document and a new group on the screen both use it.
+ */
+export const DEFAULT_USUAL_MINUTES = 90;
+
 /** A UUID in lower case, made in the browser (DM-7). */
 export type Id = string;
 /** "17:00" */

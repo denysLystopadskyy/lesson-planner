@@ -71,6 +71,11 @@ own costs too much for what an edit can do. So **one editor does all three jobs*
   to a group of this round.
 - This use shows people and times only, not name and price.
 
+> **Changed by the owner on 2026-12-31: "Ignore old groups".** The card and the round leave out a group whose lessons
+> are all older than eight weeks (56 days, the window of the days that the editor shows). A group with no lesson at
+> all is new and counts. An old group keeps its dialog and its editor. The table is in decision 5 of the
+> [batch page](../../plan/p8-07-lesson-times.md).
+
 ### 2. Edit one group later
 
 - A tap on the group card opens the group dialog as today: a summary, the months

@@ -1,0 +1,50 @@
+/* People and times of one group (batch 8.7). */
+
+.group {
+  min-width: 0;
+}
+
+/* On a wide screen the number and the times stand side by side. */
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0 12px;
+}
+
+/* An input has a width of its own that is wider than a narrow column. */
+.group input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 28px;
+}
+
+.group input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 4px 0 8px;
+}
+
+.line button {
+  min-height: 24px;
+}
+
+.length button {
+  margin-left: 4px;
+}
+
+.note {
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+}
+
+/* Why a value was refused, as in the group dialog (batch 8.2). */
+.refusal {
+  margin: 4px 0 0;
+  color: var(--danger);
+}

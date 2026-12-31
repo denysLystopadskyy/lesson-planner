@@ -41,8 +41,9 @@
 --      between;
 --   A1 refuses (and changes nothing) when the planner has not moved, or holds
 --      what the old document cannot hold: a lesson that is not planned, has a
---      time, is not 60 minutes or is charged in another month than its date,
---      or a group with participants, usual times or another usual length. A
+--      time, is not 60 or 90 minutes or is charged in another month than its date,
+--      or a group with participants, usual times or another usual length (60
+--      is what a move before batch 8.7 wrote, 90 a move since). A
 --      lesson that moves is not planned. A refusal aborts the transaction:
 --      run `rollback;` after it. The refusal does not name the user;
 --   A2 keeps the data document as it is now in document_versions, then
@@ -76,16 +77,17 @@ begin
   if exists (
     select 1 from lessons
     where user_id = '{{SUB}}'
-      and (status <> 'planned' or start_time is not null or minutes <> 60
+      and (status <> 'planned' or start_time is not null
+           or minutes not in (60, 90)
            or charged_month <> to_char(local_date, 'YYYY-MM'))
   ) then
-    raise exception 'return refused: the old document cannot hold a lesson that is not planned, has a time, is not 60 minutes, or is charged in another month than its date';
+    raise exception 'return refused: the old document cannot hold a lesson that is not planned, has a time, is not 60 or 90 minutes, or is charged in another month than its date';
   end if;
   if exists (
     select 1 from groups
     where user_id = '{{SUB}}'
       and (participants is not null or usual_times <> '{}'::jsonb
-           or usual_minutes <> 60)
+           or usual_minutes not in (60, 90))
   ) then
     raise exception 'return refused: the old document cannot hold the participants, usual times or usual length of a group';
   end if;

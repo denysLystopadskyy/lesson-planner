@@ -1,0 +1,33 @@
+/* The time zone dialog and the time of one lesson (batch 8.7). */
+
+.dialog p {
+  margin: 0 0 12px;
+}
+
+/* Which lesson it is. A long name with no space must wrap. */
+.dialog .subject {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.dialog .refusal {
+  margin: 4px 0 0;
+  color: var(--danger);
+}
+
+/* One time: as wide as it needs, and as high as the select. */
+.dialog .time {
+  width: 8rem;
+  min-height: 28px;
+}
+
+.dialog select {
+  /* 2.5.8 Target size (minimum): a select is 19 px high by default. */
+  min-height: 28px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

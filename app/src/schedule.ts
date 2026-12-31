@@ -82,6 +82,14 @@ export const isoDate = (
 
 export const monthKeyOf = (date: DateKey): MonthKey => date.slice(0, 7);
 
+/** The year and the month (0 to 11) of a date, as the calendar counts them. */
+export const monthOf = (
+  date: DateKey,
+): { year: number; monthIndex: number } => ({
+  year: Number(date.slice(0, 4)),
+  monthIndex: Number(date.slice(5, 7)) - 1,
+});
+
 export const daysInMonth = (year: number, monthIndex: number): number =>
   new Date(year, monthIndex + 1, 0).getDate();
 

@@ -181,6 +181,38 @@ roundTrip.describe("Backup — state transition testing", () => {
   );
 
   roundTrip(
+    "The question before a version 1 backup names what that file does not hold",
+    async ({ actor, page }, testInfo) => {
+      roundTrip.fixme(
+        true,
+        "DEF-075: nothing says that people and times will be lost",
+      );
+      const file = testInfo.outputPath("version-1.json");
+      await fs.writeFile(
+        file,
+        JSON.stringify({
+          format: "group-lesson-planner-backup",
+          schemaVersion: 1,
+          data: {
+            groupLessonPlannerData: [{ name: "Old", price: 1, dates: [] }],
+            groupLessonPlannerSettings: { defaultCurrency: "PLN" },
+            paymentTemplate: null,
+          },
+        }),
+        "utf-8",
+      );
+      const asked = answerConfirms(page, false);
+      await Promise.all([
+        page.waitForEvent("dialog"),
+        actor.attemptsTo(importBackup(file)),
+      ]);
+      expect(lastAsked(asked)).toContain("participants");
+      expect(lastAsked(asked)).toContain("usual times");
+      expect(lastAsked(asked)).toContain("usual length");
+    },
+  );
+
+  roundTrip(
     "The preview counts both sides before anything is replaced",
     async ({ actor, page, request, sessionToken }, testInfo) => {
       // RP-07 §3 step 5.2: the machine must not decide which copy wins, so it

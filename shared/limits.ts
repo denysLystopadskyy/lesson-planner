@@ -42,6 +42,20 @@ export const isPrice = (value: unknown): value is number =>
 export const isCurrencyCode = (value: unknown): value is string =>
   typeof value === "string" && /^[A-Z]{3}$/.test(value);
 
+const isWholeFrom = (value: unknown, min: number, max: number): boolean =>
+  typeof value === "number" &&
+  Number.isInteger(value) &&
+  value >= min &&
+  value <= max;
+
+/** The number of participants of a group: 1 to 500 (batch 8.7). */
+export const isParticipants = (value: unknown): boolean =>
+  isWholeFrom(value, 1, 500);
+
+/** The length of a lesson in minutes: 5 to 1440, a whole day (batch 8.7). */
+export const isLessonMinutes = (value: unknown): boolean =>
+  isWholeFrom(value, 5, 1440);
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 

@@ -42,6 +42,23 @@ describe("parseRoute — equivalence partitioning", () => {
     expect(parseRoute("#/template")).toEqual({ view: "template" });
   });
 
+  // Batch 8.7: the first setup and the time zone are dialogs, and a dialog has
+  // an address, so that Back closes it.
+  it("The first setup and the time zone dialog have a route", () => {
+    expect(parseRoute("#/setup")).toEqual({ view: "setup" });
+    expect(parseRoute("#/account/time-zone")).toEqual({ view: "timeZone" });
+    expect(formatRoute({ view: "setup" })).toBe("#/setup");
+    expect(formatRoute({ view: "timeZone" })).toBe("#/account/time-zone");
+  });
+
+  it("A lesson route carries its id, and a value that is not a UUID is none", () => {
+    const id = "aaaaaaaa-0000-4000-8000-aaaaaaaaaaa1";
+    expect(parseRoute(`#/lesson/${id}`)).toEqual({ view: "lesson", id });
+    expect(formatRoute({ view: "lesson", id })).toBe(`#/lesson/${id}`);
+    expect(parseRoute("#/lesson/1")).toEqual(MAIN);
+    expect(parseRoute("#/lesson/")).toEqual(MAIN);
+  });
+
   it("A value that is not a lower-case UUID is not a group route", () => {
     // Each of these falls back to the main screen rather than opening a dialog
     // for a group that cannot exist.

@@ -62,6 +62,8 @@ tabOrder.describe(
           "Backup ▾",
           "Clear All Data",
           E2E_EMAIL,
+          // Batch 8.7: the setup card, while a group needs details.
+          "Start",
           // The week section (batch 8.1) sits above the cards.
           "Previous week",
           "This week",
@@ -322,21 +324,28 @@ keyboardJourney.describe(
         await page.keyboard.type("Monday Improvers");
 
         // Tab to Save. The order through the form is name, price, currency,
-        // Cancel, Save — asserted as a list rather than counted, so a field
+        // people and times (batch 8.7), Cancel, Save — asserted as a list rather than counted, so a field
         // added between them fails with a readable diff instead of landing the
         // Enter on Cancel and discarding the edit. Which is the failure this
         // test exists to catch: my first draft counted three tabs and pressed
         // Enter on the currency select.
+        // This group has no dates, so no day is shown. A field with several
+        // stops of its own counts once.
         const stops: string[] = [];
-        for (let step = 0; step < 4; step += 1) {
+        for (let step = 0; step < 60; step += 1) {
           await page.keyboard.press("Tab");
-          stops.push(
-            await page.evaluate(() => document.activeElement?.id ?? ""),
+          const id = await page.evaluate(
+            () => document.activeElement?.id ?? "",
           );
+          if (stops.at(-1) !== id) stops.push(id);
+          if (id === "saveGroupBtn") break;
         }
         expect(stops).toEqual([
           "groupPriceInput",
           "groupCurrencyInput",
+          "group-times-participants",
+          "groupLengthChangeBtn",
+          "groupAddDayBtn",
           "cancelGroupBtn",
           "saveGroupBtn",
         ]);

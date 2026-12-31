@@ -153,7 +153,9 @@ Nearly all her saved lessons are in the past. **(my call)**
 2. Planned lessons from before that Monday are one line: "N earlier lessons", with
    their own **Mark all as completed**. Later lessons are always listed one by one.
 3. A line says how many groups need a number of participants and usual times. One
-   form shows all groups, so she does not open each group.
+   form shows all groups, so she does not open each group. **(Replaced by the owner
+   on 2026-12-31: one editor sets one group, and a card above the week leads her from
+   group to group. [One group editor, three uses](2026-12-31-group-editor-design.md).)**
 4. The value of an earlier lesson uses the price of its month and **today's** number
    of participants. The question says so.
 
@@ -165,6 +167,14 @@ A group gets three new fields.
 - **Usual times:** a start time for each weekday, for example Monday 17:00 and
   Thursday 18:30. A new lesson on that weekday gets this time.
 - **Usual length:** minutes, 60 at first.
+
+> **Decided by the owner on 2026-12-31, in chat:** "Lesson has stable duration in
+> context of 1 group. Default is 90 min. Let's start with it with possibility to
+> customize per group." And on a question card about the dialog for one lesson:
+> "Time only". So the usual length is **90** at first, she changes it for a group,
+> and one lesson has a start time of its own but no length of its own. This
+> replaces "60 at first" here and "change the time or the length" in "What she
+> sees" and in the life table. Built in batch 8.7.
 
 When she changes a usual time or the length, planned lessons from today on that
 have no time, or still have the old usual value, get the new one. A lesson she

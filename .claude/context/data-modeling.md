@@ -143,6 +143,39 @@ Owner decision, in chat, 2026-12-17, after reading RP-12.
   [8.6c page](../../docs/plan/p8-06c-replaced-on-another-device.md)). The
   rule it brings is DM-32.
 
+- **Built in batch 8.7 (2026-12-31).** Participants, usual times and lesson
+  times ([8.7 page](../../docs/plan/p8-07-lesson-times.md)). No table changed.
+  - **DM-33. A value that follows a default follows it only while it still has
+    the old one.** A planned lesson from today on takes a new usual time or
+    length when it has no time, or still has the old usual value; a value she
+    set by hand stays. Time and length are decided one by one. Month prices
+    work the same way (`cascadeDefaultPrice`). An emptied usual time empties
+    the lessons that still have it. **(ours**; the first rule is the design's,
+    the last two are the builder's calls, changeable by the owner**)**
+  - **DM-34. The length of a lesson belongs to its group; the start time can be
+    a lesson's own.** Decided by the owner on 2026-12-31, in chat: "Lesson has
+    stable duration in context of 1 group. Default is 90 min. Let's start with
+    it with possibility to customize per group", and "Time only" for the dialog
+    of one lesson. `DEFAULT_USUAL_MINUTES` in `shared/planner/types.ts` is the
+    one place for the 90. `lessons.minutes` stays, because a past lesson keeps
+    the length it had and a backup can hold another one: read the length from
+    the lesson, never from its group. A group that was never set up and holds
+    60 has it from the conversion: the forms propose 90 for it, and her Save
+    writes it (the owner, the same day), so a form must show the length of
+    every group that it saves.
+  - **"Today" is the date in the time zone of the account**, from one function,
+    `todayIn` in `app/src/lesson-times.ts`. Never read a date from the device's
+    clock directly. One exception, inside `todayIn`: when the browser does
+    not know the zone, it is the date on the device. The account page and the
+    group editor say so (`unknownZoneNote`); the time zone dialog, which she
+    opens from the account page, does not.
+  - **Never compare two time zone names to decide something.** Browsers name
+    one zone differently (`Europe/Kiev`, `Europe/Kyiv`).
+  - **A local time is not turned into a moment yet.** `Intl` turns a moment
+    into a date, which is all that batch 8.7 needs. Batch 8.9 needs the other
+    direction ("has this lesson ended?"), where 02:30 can be missing or there
+    twice; look at `Temporal` and at small libraries again then.
+
 ## Changes and history
 
 - **DM-18. Do not delete a lesson that was cancelled or moved.** Change its

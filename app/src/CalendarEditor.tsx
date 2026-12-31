@@ -15,6 +15,7 @@ import {
   MIN_YEAR,
   MONTH_NAMES,
   monthKeyOf,
+  monthOf,
   priceForMonth,
   toggleWeekday,
   weekdayOf,
@@ -39,6 +40,8 @@ type Props = {
   onOverridesChange: (next: Record<MonthKey, MonthOverride>) => void;
   groupPrice: number;
   currency: string;
+  /** The date in the account's time zone, asked for when it is needed. */
+  getToday: () => DateKey;
   /** Why the last Done was refused, or null. */
   refusal: string | null;
   /** `priceUnreadable`: the price field holds text that is not a number. */
@@ -56,6 +59,7 @@ export const CalendarEditor = ({
   onOverridesChange,
   groupPrice,
   currency,
+  getToday,
   refusal,
   onDone,
   onCancel,
@@ -76,12 +80,7 @@ export const CalendarEditor = ({
     setYearDraft(String(year));
   }, [year]);
 
-  const today = new Date();
-  const todayKey = isoDate(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate(),
-  );
+  const todayKey = getToday();
 
   const days = daysInMonth(year, monthIndex);
   const selectedInMonth = [...selected].filter(
@@ -399,8 +398,8 @@ export const CalendarEditor = ({
           id="todayBtn"
           type="button"
           onClick={() => {
-            const now = new Date();
-            onMonthChange(now.getFullYear(), now.getMonth());
+            const now = monthOf(getToday());
+            onMonthChange(now.year, now.monthIndex);
           }}
         >
           Today
