@@ -4,6 +4,8 @@
 
 **Goal:** The main page shows the week and what the teacher earned, she confirms each lesson, and her data moves safely from one document into tables.
 
+**Added after the approval, 2026-12-31:** Phase 10, the redesign, changes the main page: it becomes a calendar with the money for the period that it shows.
+
 **Architecture:** The week appears first, read only, on today's data. Then the ground work makes releases safer and the server code easier to grow. Then groups and lessons get tables, the app switches to them without a visible change, and the new features follow on top. Every batch is one pull request and can go to production alone.
 
 **Tech Stack:** React 19, Vite 8, TypeScript 6 strict, Hono 4, drizzle-orm 0.45 with `pg`, Neon Postgres 18, PGlite 0.5.8 in tests, Vitest 5, Playwright 1.63 with the Screenplay layer.
@@ -24,7 +26,7 @@
 - TypeScript strict, no `any`. Class names are joined with `cx()`. File names are kebab-case, components PascalCase.
 - The deployed server entry imports published npm packages only. Since 7.4 it is built from `server/` and `shared/`, which may import each other by relative paths ([backend.md](../../../.claude/context/backend.md), "Decided on 2026-12-18").
 - A database migration only adds. It reaches Neon production before the batch that needs it merges, and only with the owner's yes.
-- Weeks start on Monday. Prices are 0 to 1,000,000 with at most two decimals. Participants are 1 to 500. Lesson length is 5 to 1440 minutes, 60 at first.
+- Weeks start on Monday. Prices are 0 to 1,000,000 with at most two decimals. Participants are 1 to 500. Lesson length is 5 to 1440 minutes, 90 at first. (Added after the approval, 2026-12-31: it was 60 until the owner decided 90 in batch 8.7.)
 - A late cancellation is less than 24 hours before the start. Exactly 24 hours is not late.
 - Limits: 256 KB and 500 items for one `changes` request, 2 MB for a replacement.
 - The repository is public: no names, prices, earnings or lesson counts of a real planner in any file, issue or screenshot.
@@ -36,9 +38,9 @@ Cases the spec implies and a person will meet. Each has a test in the batch name
 
 1. **The page stays open over midnight.** When she looks at it again on Monday, it shows the new week. → 8.1
 2. **Two groups have the same name, or a name is very long.** Both lessons are shown, and the row does not break the page. → 8.1
-3. **She clicks "Completed" twice on a slow connection.** The lesson is completed once and counted once. → 8.8
+3. **She clicks "Completed" twice on a slow connection.** The lesson is completed once and counted once. → 8.8b (added after the approval, 2026-12-31: was 8.8)
 4. **She travels, and her laptop has another time zone.** "Today" and "to confirm" follow the time zone of her account. → 8.7
-5. **She changes the currency of a group after lessons were completed.** The old lessons stay in the old currency, and the week shows both totals. → 8.9
+5. **She changes the currency of a group after lessons were completed.** The old lessons stay in the old currency, and the week shows both totals. → 8.9a (added after the approval, 2026-12-31: was 8.9)
 
 ## The batches
 
@@ -65,17 +67,17 @@ Cases the spec implies and a person will meet. Each has a test in the batch name
 | 10.3  | Three places and the Groups page                            | #178             | 10.2; demo approved        | —     |
 | 8.9a  | Amounts for any period, rules                               | #127             | 8.8a                       | —     |
 | 10.4  | The calendar and the money                                  | #179             | 10.3, 8.9a; two demo gates | —     |
-| 8.8b  | The actions on a lesson                                     | #173             | 8.8a, 8.9a, 10.4; demo     | local |
+| 8.8b  | The actions on a lesson                                     | #173             | 8.8a, 8.9a, 10.4; demo OK  | local |
 | 8.9b  | Two figures and the counts                                  | #180             | 8.8b, 8.9a; demo approved  | —     |
 | 8.8c  | Dragging a planned lesson on a wide screen                  | #181             | 8.8b; demo approved        | —     |
 | 8.10  | Neutral words for other activities                          | #128             | 8.9b                       | cloud |
-| 7.7   | Backups that reach back at least one day: **a post step**   | #103, #102       | 8.10 (owner, 2026-12-19)   | local |
+| 7.7   | Backups that reach back at least one day: **a post step**   | #103, #102       | 8.10; owner: backup choice | local |
 | Ph. 9 | Students' calendars: one public Google calendar per group   | #136             | #102, trial, privacy page  | —     |
 
 - **Phase 10**, the redesign, is the batches 10.1 to 10.4. It is merged **before Phase 9**, the students' calendars. The number of a batch is its name, not its place: the table gives the order. (Added after the approval.)
 - A session may split its batch when it writes the batch page. It records the split, as 8.6 and 8.8 did.
 - The column **Needs** is short; each batch's section below has the full list. In the column **Where**, "—" means that the approved plan does not say. (Added after the approval.)
-- **How the steps of the design map to batches:** step 1 is 8.1; step 2 is Phase 7; step 3 is 8.2 to 8.4; step 4 is 8.5 and 8.6; step 5 is 8.7; step 6 is 8.8 and 8.9; step 7 is 8.10.
+- **How the steps of the design map to batches:** step 1 is 8.1; step 2 is Phase 7; step 3 is 8.2 to 8.4; step 4 is 8.5 and 8.6; step 5 is 8.7; step 6 is 8.8a, 8.8b, 8.8c, 8.9a and 8.9b; step 7 is 8.10. (Added after the approval, 2026-12-31: the letters of step 6.)
 - **This plan, the design and the data rules go to `main` first**, in one pull request with documents only. A cloud session can read only what is on GitHub.
 - **What can run at the same time:** 8.1, 7.1, 7.2, and then 7.3 followed by 7.4. 7.3 and 7.4 both change `package.json`, so one waits for the other. Every batch also changes its row on the plan hub: take `main` in again before the merge.
 - **At most three pull requests are open at once.** Each makes a Neon branch, and 5 of the 10 branches of the Free plan are in use (2026-12-17). Delete the old Neon branches of #116 first.
@@ -94,7 +96,7 @@ Cases the spec implies and a person will meet. Each has a test in the batch name
 
 1. The question, asked by the orchestrating session on 2026-12-31 with the draft attached: "Do you approve the redesign batch plan as drafted?"
 2. The owner's answer, word for word: "Approve"
-3. The draft's section 4 holds six proposals, A to F, each with a pick. The approval covers the draft as written, so it covers these picks.
+3. The draft's section 4 holds six proposals, A to F, each with a pick. The orchestrating session's reading: the approval covers the draft as written, so it covers these picks.
 
 The draft was built from the design note, the research report RP-15 and the plan of 2026-12-17. Its proposals, where the note is silent, follow, copied from the draft. In them, "I" and "my" mean the orchestrating session, and "you" means the owner. (Added after the approval.)
 
@@ -235,7 +237,7 @@ type ConflictAnswer = {
   replaced?: true;
 };
 
-// shared/planner/lesson-life.ts — batch 8.8
+// shared/planner/lesson-life.ts — batch 8.8a (added after the approval, 2026-12-31: was 8.8)
 type LessonAction =
   | { type: "changeTime"; startTime: TimeKey | null; minutes: number }
   | { type: "complete" }
@@ -465,6 +467,8 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 - **With it: issue 102** (previews copy production data), as planned before. She sees nothing new.
 
 Google Calendar, payments, and Classroom with Miro each get their own design and plan ([the whole direction](../specs/2026-12-17-lesson-tracking-overview.md)). Before the Calendar design, the owner looks up in the Google Cloud Console how the calendar permission is classified.
+
+**Added after the approval, 2026-12-31:** for Google Calendar, that design is Part 5 of [the redesign note](../specs/2026-12-31-app-redesign-design.md).
 
 ## Phase 9 — The students' calendars (outline only, #136)
 

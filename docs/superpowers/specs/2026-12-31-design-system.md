@@ -2,13 +2,13 @@
 
 **Status:** approved by the owner on 2026-12-31. It is not in the app yet: a later
 batch applies it, with tests and new pixel baselines. Light theme only.
-**Added after the approval of the system:** the section
-[Together with the redesign](#together-with-the-redesign), and the three parts with
-no look in [Not decided here](#not-decided-here). A few phrases were made clearer; no
-value, token or rule changed.
-**Where the two designs meet was decided later, on 2026-12-31:** the owner approved
-it with the batch plan of the redesign (proposal F; that section has the question
-and the answer). The three parts with no look are still not decided.
+**Added after the approval of the system, and not seen by the owner with it:** the
+section [Together with the redesign](#together-with-the-redesign), and the three parts
+with no look in [Not decided here](#not-decided-here). A few phrases were made clearer;
+no value, token or rule changed.
+**Later on 2026-12-31** the owner approved the three points of proposal F, with the
+batch plan of the redesign, and answered "Go" to the question about the table. That
+section has both questions. The three parts with no look are still not decided.
 **Where to look:** the
 [design system in Claude design](https://claude.ai/artifact/DzEVewJjMuavPAPH9Qfw8Q)
 shows every part in every state. The
@@ -39,14 +39,14 @@ All on 2026-12-31, word for word.
 4. Buttons and fields are **44 px high**, today about 29. Easier for a thumb, and fewer things fit on a screen.
 5. **Two fonts** that the app serves itself: EB Garamond and Source Sans 3.
 6. An **error replaces the help line** under a field.
-7. A dashed edge means **cancelled**. The redesign's mock-ups use it for "To confirm" and would change.
+7. A dashed edge means **cancelled**. The redesign's mock-ups use it for "To confirm" and would change. (Note of 2026-12-31: see [Together with the redesign](#together-with-the-redesign).)
 8. Amounts on the screen always start with the **three-letter code**. The payment message does not change.
 
 ## Five rules
 
 1. **Colour says which group. Shape and words say which state.** Nothing else in the app has a bright colour.
 2. **An outline fills in when the lesson is given.**
-3. **The double line means a final total.** Only "Earned" has it. The redesign calls this amount "Given".
+3. **The double line means a final total.** Only "Earned" has it. The redesign calls this amount "Given". (Note of 2026-12-31: see [Together with the redesign](#together-with-the-redesign).)
 4. **Bottle green is for the header, the main button, links, today and what is checked. Dark red is for deleting and for errors.** Neither is a group colour or a state.
 5. **Every sign works without colour:** letters on a group, words on a state, an icon and an edge on an error.
 
@@ -60,8 +60,13 @@ approved its three points on 2026-12-31,** as proposal F of the redesign batch p
 1. The question, asked by the orchestrating session on 2026-12-31 with the draft
    attached: "Do you approve the redesign batch plan as drafted?"
 2. The owner's answer, word for word: "Approve"
-3. The draft's section 4 holds six proposals, A to F, each with a pick. The approval
-   covers the draft as written, so it covers these picks.
+3. The draft's section 4 holds six proposals, A to F, each with a pick. The
+   orchestrating session's reading: the approval covers the draft as written, so it
+   covers these picks.
+
+The owner also answered in the design system session, on 2026-12-31. The question
+there: "Do you approve the table that joins the design system with the redesign?" The
+owner's answer, word for word: "Go".
 
 Proposal F says: (1) The redesign's two money figures replace the three in the design
 system's samples. (2) The double line, which means a final total, goes under "Given".
@@ -384,7 +389,7 @@ The small form of a lesson, in a month and in the row for lessons with no time.
 
 An amount of money for the period on screen.
 
-- **The double line** is the account-book sign for "this is the total, it is final". Only **Earned** has it. "To confirm" and "Still planned" can still change, so they have none.
+- **The double line** is the account-book sign for "this is the total, it is final". Only **Earned** has it. "To confirm" and "Still planned" can still change, so they have none. (Note of 2026-12-31: see [Together with the redesign](#together-with-the-redesign).)
 - **Always the three-letter code first:** UAH 4,800.00, PLN 360.00. Never a symbol for one and a code for another. Today the app would write € for euro. **This is for amounts on the screen only** (`showCurrency`). The payment message uses `formatCurrency` and must stay the same, byte for byte.
 - Two decimals, as the app writes today. The redesign may drop ".00" in the calendar.
 - **One line for each currency.** Never add two currencies.

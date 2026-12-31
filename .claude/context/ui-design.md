@@ -42,7 +42,8 @@ The owner's direction, word for word:
 
 **The design note is [The planner around a calendar](../../docs/superpowers/specs/2026-12-31-app-redesign-design.md).**
 The owner approved it on 2026-12-31, on a question card, word for word: "Approve
-as written". One line was added after that; the status line of the note names it.
+as written". Two additions were made after that: one line in Part 5, about the
+owner's trial, and a dated line in the status, about the approved batch plan.
 The research is [RP-15](../../docs/research/rp15-app-redesign/rp15-app-redesign.md).
 What was chosen:
 
@@ -101,7 +102,9 @@ approved the full system on a question card: "Approve it as shown".
   [batch plan of the redesign](../../docs/superpowers/plans/2026-12-17-lesson-tracking.md#approved-by-the-owner-on-2026-12-31),
   as its proposal F: the redesign's two money figures replace the three in the
   samples, the double line goes under "Given", and "To confirm" is a label in ink (a
-  dashed edge means cancelled, so the redesign's mock-ups change there).
+  dashed edge means cancelled, so the redesign's mock-ups change there). In the design
+  system session, the same day, the owner answered "Go" to the question "Do you approve
+  the table that joins the design system with the redesign?"
 
 ## Not decided yet
 

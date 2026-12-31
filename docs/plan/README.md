@@ -19,7 +19,7 @@ is `39106ad:docs/plan/README.md`.
 **The teacher uses the Vercel site, and her data is in Neon.** She moved on
 2026-12-09 (batch [4.3](p4-03-cutover-to-vercel.md)), and GitHub Pages was
 disabled on 2026-12-10 ([4.4](p4-04-retire-github-pages.md)). Every planned
-batch of Phases 1 to 6 is closed. Phases 7 and 8 are planned (2026-12-17). Everything
+batch of Phases 1 to 6 is closed. Phases 7 and 8 are planned (2026-12-17). Phase 10, the redesign, and an outline of Phase 9 are planned too (added 2026-12-31). Everything
 still owed from before is in **Open items** below.
 
 ## Phases
@@ -36,6 +36,8 @@ still owed from before is in **Open items** below.
 | 6 — Data in the database  | Server-first: the documents API, remote mode, the move of local data, Backup, erasure     | 6.0 – 6.6    | Closed 2026-12-09                      |
 | 7 — Ground work           | Safer releases, server code in several files, the signed-out planner removed              | 7.1 – 7.7    | Planned 2026-12-17                     |
 | 8 — Lessons and week view | The week on the main page, tables for groups and lessons, confirmation, weekly earnings   | 8.1 – 8.10   | Planned 2026-12-17                     |
+| 9 — Students' calendars   | One public Google calendar for each group, for the students; merged after Phase 10        | Outline      | Outline 2026-12-31                     |
+| 10 — Redesign             | The new look, Account, three places, the calendar and the money                           | 10.1 – 10.4  | Planned 2026-12-31                     |
 
 ## History of the plan
 
@@ -235,6 +237,7 @@ in the full hub at `39106ad`.
 | 8.9b                                                              | Two figures and the counts                                                                           | Planned, #180                   |
 | 8.8c                                                              | Dragging                                                                                             | Planned, #181                   |
 | 8.10                                                              | Neutral words for other activities                                                                   | Planned, #128                   |
+| Phase 9                                                           | Students' calendars (outline)                                                                        | Planned, #136                   |
 
 ## Phase gates
 
