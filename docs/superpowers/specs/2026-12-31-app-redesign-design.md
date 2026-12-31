@@ -1,6 +1,6 @@
 # The planner around a calendar — design
 
-**Status:** written on 2026-12-31. Waits for the owner's approval.
+**Status:** approved by the owner on 2026-12-31, on a question card ("Approve as written"), with the lines marked **(my call)**. It starts no code: the batches are planned next.
 **Research:** [RP-15](../../research/rp15-app-redesign/rp15-app-redesign.md).
 **Mock-ups:** [Lesson Planner redesign flows](https://claude.ai/artifact/PMiGjxzZr22yTcyTSkd27s) (private to the owner; boxes and flow only, invented data). Numbers such as "board 4" are its frames.
 **Words:** "she" is the teacher. A line that ends with **(owner)** is the owner's choice of 2026-12-31. A line with **(my call)** was proposed here and can be changed. "Given" is the status `completed`.

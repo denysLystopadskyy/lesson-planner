@@ -66,6 +66,7 @@ The owner chose on question cards on 2026-12-31, in this order. The words are th
 9. **Linking a calendar of her own.** Answer: "No, the app makes them (Recommended)". It replaces answer 2, which was given when edits in Google still counted.
 
 10. **The design note, first reading.** Answer: "Analyze Apple UI UX rules / advice / instruction s and us enin project". The result: [Apple's guidelines, applied](apple-guidelines.md).
+11. **The design note, second reading.** Answer: "Approve as written".
 
 So the chosen direction is **option 2 with another purpose**: our own calendar, edited only in the planner, and one Google calendar for each group, for her students. Edits in Google do not come back. [A calendar for students](student-calendar.md) has the facts behind answers 3 and 6 to 9.
 
