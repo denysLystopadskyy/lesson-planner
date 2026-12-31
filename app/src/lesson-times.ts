@@ -1,3 +1,4 @@
+import { isTimeZone } from "../../shared/planner/changes.ts";
 import type {
   DateKey,
   GroupItem,
@@ -30,10 +31,16 @@ export type GroupTimes = Pick<
   "id" | "participants" | "usualTimes" | "usualMinutes"
 >;
 
-/** The date in a time zone at a moment: "today" when the moment is now. */
+/**
+ * The date in a time zone at a moment: "today" when the moment is now.
+ *
+ * The server's list of zones and this browser's can differ, and `Intl` throws
+ * for a name it does not have. The date is then the one on the device, which
+ * is what the planner showed before batch 8.7; the account page says so.
+ */
 export const todayIn = (now: Date, timeZone: string): DateKey => {
   const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
+    ...(isTimeZone(timeZone) && { timeZone }),
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
