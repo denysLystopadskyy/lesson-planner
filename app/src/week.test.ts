@@ -178,17 +178,24 @@ describe("lessonsInWeek — boundary value analysis", () => {
     ).toEqual(["2026-06-15", "2026-06-16"]);
   });
 
-  // Batch 8.7, C21: the time of a completed lesson cannot be changed.
-  it("says which lessons are planned", () => {
+  // Batch 8.7, C28, decision table testing. A group with no usual time gets
+  // its times in the group editor first (the approved design, call 1).
+  it("says which time she can change: planned, in a group with a usual time", () => {
+    const groups = [
+      { ...group("a", "A"), usualTimes: { "3": "17:00" } },
+      group("b", "B"),
+    ];
     const lessons = [
       lesson("a", "2026-06-15"),
       lesson("a", "2026-06-16", null, "completed"),
+      lesson("b", "2026-06-17", "17:00"),
+      lesson("b", "2026-06-18", null, "completed"),
     ];
     expect(
-      lessonsInWeek({ groups: [group("a", "A")], lessons }, MONDAY).map(
-        (row) => row.planned,
+      lessonsInWeek({ groups, lessons }, MONDAY).map(
+        (row) => row.canChangeTime,
       ),
-    ).toEqual([true, false]);
+    ).toEqual([true, false, false, false]);
   });
 
   it("is empty without groups", () => {

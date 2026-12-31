@@ -1,4 +1,9 @@
-import type { Id, LessonItem, TimeKey } from "../../shared/planner/types";
+import type {
+  GroupItem,
+  Id,
+  LessonItem,
+  TimeKey,
+} from "../../shared/planner/types";
 import type { PlannerItems } from "./planner-sync";
 import type { DateKey } from "./types";
 
@@ -18,8 +23,8 @@ export type WeekLesson = {
   /** The start time, or `null` when the lesson has none. */
   time: TimeKey | null;
   groupName: string;
-  /** Only the time of a planned lesson can be changed (batch 8.7). */
-  planned: boolean;
+  /** Its time is a button (`canChangeTime`). */
+  canChangeTime: boolean;
   /** The place of its group in the list. */
   position: number;
 };
@@ -95,6 +100,12 @@ export const dayLabel = (date: DateKey): string => {
 const isShown = (lesson: LessonItem): boolean =>
   lesson.status === "planned" || lesson.status === "completed";
 
+/** Stub of the Red commit: the rule of the first form of the week. */
+export const canChangeTime = (
+  lesson: Pick<LessonItem, "status">,
+  _group: Pick<GroupItem, "usualTimes"> | undefined,
+): boolean => lesson.status === "planned";
+
 /** Earlier first; a lesson with no time comes after those that have one. */
 const byTime = (a: TimeKey | null, b: TimeKey | null): number =>
   a === b ? 0 : a === null ? 1 : b === null ? -1 : a < b ? -1 : 1;
@@ -122,7 +133,7 @@ export const lessonsInWeek = (
         id: lesson.id,
         date: lesson.localDate,
         time: lesson.startTime,
-        planned: lesson.status === "planned",
+        canChangeTime: canChangeTime(lesson, group),
         groupName: group?.name ?? "",
         position: group?.position ?? 0,
       };

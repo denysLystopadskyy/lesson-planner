@@ -78,7 +78,7 @@ export const WeekView = ({
                   </>
                 )}
               </span>
-              {lesson.planned && (
+              {lesson.canChangeTime && (
                 <button
                   type="button"
                   aria-label={`Change time: ${lesson.groupName}, ${dayLabel(lesson.date)}`}

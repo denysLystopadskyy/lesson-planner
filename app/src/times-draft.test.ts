@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { GroupItem } from "../../shared/planner/types";
 import type { GroupTimes } from "./lesson-times";
 import {
+  daysToShow,
   draftOfTimes,
   groupsToSetUp,
+  nextToSetUp,
   timesOfDraft,
   timesRefusal,
 } from "./times-draft";
@@ -135,5 +137,69 @@ describe("8.7 C12 how many groups still need values — decision table testing",
     ["neither", { participants: null, usualTimes: {} }, 1],
   ])("a group with %s", (_title, over, count) => {
     expect(groupsToSetUp([group({}), group(over)])).toBe(count);
+  });
+});
+
+describe("8.7 C25 the days the editor shows — 3-value boundary value analysis", () => {
+  // Monday 15 June 2026 minus 56 days is Monday 20 April.
+  const TODAY = "2026-06-15";
+  const days = (
+    dates: string[],
+    usualTimes: GroupTimes["usualTimes"] = {},
+  ): string[] => daysToShow({ dates, usualTimes }, TODAY);
+
+  it.each([
+    ["57 days ago", "2026-04-19", []],
+    ["56 days ago", "2026-04-20", ["1"]],
+    ["55 days ago", "2026-04-21", ["2"]],
+    ["later than today", "2027-01-06", ["3"]],
+  ])("a lesson %s", (_title, date, shown) => {
+    expect(days([date])).toEqual(shown);
+  });
+
+  it("two lessons on one weekday are one day", () => {
+    expect(days(["2026-06-15", "2026-06-22"])).toEqual(["1"]);
+  });
+
+  it("a day with a usual time and no lesson", () => {
+    expect(days([], { "5": "17:00" })).toEqual(["5"]);
+  });
+
+  it("no lesson and no usual time: no day", () => {
+    expect(days([])).toEqual([]);
+  });
+
+  it("the days stand from Monday to Sunday, whatever the order of the dates", () => {
+    expect(
+      days(["2026-06-21", "2026-06-15"], { "4": "09:00", "1": "17:00" }),
+    ).toEqual(["1", "4", "7"]);
+  });
+});
+
+describe("8.7 C26 the next group of the round — equivalence partitioning", () => {
+  const item = (id: string, done: boolean): GroupItem => ({
+    ...full,
+    id,
+    participants: done ? 4 : null,
+    name: id,
+    priceMinor: 1,
+    currency: "UAH",
+    position: 0,
+    months: {},
+  });
+  const groups = [
+    item("a", true),
+    item("b", false),
+    item("c", true),
+    item("d", false),
+  ];
+
+  it.each([
+    ["the first that needs details", null, "b"],
+    ["after it, without the complete one between", "b", "d"],
+    ["after the last: none, though b still needs details", "d", null],
+    ["after a group that is not there: none", "x", null],
+  ])("%s", (_title, after, next) => {
+    expect(nextToSetUp(groups, after)?.id ?? null).toBe(next);
   });
 });

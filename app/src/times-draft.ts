@@ -1,6 +1,8 @@
 import {
   DEFAULT_USUAL_MINUTES,
+  type DateKey,
   type GroupItem,
+  type Id,
 } from "../../shared/planner/types";
 import { WEEKDAYS, type GroupTimes, type Weekday } from "./lesson-times";
 import { minutesRefusal, participantsRefusal } from "./limits";
@@ -121,6 +123,18 @@ export const timesRefusal = (
     text: `“${name}”: the time for ${dayName(unreadable)} is not complete. Type a time such as 17:00, or leave it empty.`,
   };
 };
+
+/** Stub of the Red commit. */
+export const daysToShow = (
+  _group: { dates: readonly DateKey[]; usualTimes: GroupTimes["usualTimes"] },
+  _today: DateKey,
+): Weekday[] => [];
+
+/** Stub of the Red commit. */
+export const nextToSetUp = (
+  _ordered: readonly GroupItem[],
+  _after: Id | null,
+): GroupItem | null => null;
 
 /** How many groups have no number of participants or no usual time. */
 export const groupsToSetUp = (groups: readonly GroupItem[]): number =>
