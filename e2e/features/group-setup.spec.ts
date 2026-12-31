@@ -464,6 +464,68 @@ fiveAlike.describe(
       }
     }
 
+    // The pause is 500 ms: the last moment inside it and the first one after
+    // it, on a clock that stands still until the test moves it.
+    for (const button of ["Save and next", "Skip"]) {
+      fiveAlike(
+        `${button} is ignored 499 ms after the group before, and taken after 500 ms`,
+        async ({ actor, page }) => {
+          const { groupModal } = actor.abilityTo(BrowseTheWeb);
+          await actor.attemptsTo(startGroupSetup());
+          await expect(groupModal.title).toHaveText("Group 1");
+          await page.clock.pauseAt(
+            await page.evaluate(() => Date.now() + 1000),
+          );
+          const press = page.getByRole("button", { name: button });
+
+          await press.click();
+          await expect(groupModal.title).toHaveText("Group 2");
+          await page.clock.runFor(499);
+          await press.click();
+          await page.clock.runFor(1);
+          await expect(groupModal.title).toHaveText("Group 2");
+
+          // One group further, and not two: the press before was ignored.
+          await press.click();
+          await expect(groupModal.title).toHaveText("Group 3");
+          await expect(groupModal.counter).toHaveText("3 of 5");
+        },
+      );
+    }
+
+    // "Close" is the browser's Back, which comes later. A second press before
+    // it came would go back twice and leave the planner (DEF-068).
+    for (const button of ["Save", "Skip"]) {
+      twoGroups(
+        `A double click on ${button} at the last group closes the setup, and the planner is still there`,
+        async ({ actor, page }) => {
+          const { groupModal, planner } = actor.abilityTo(BrowseTheWeb);
+          const { origin } = new URL(page.url());
+          await actor.attemptsTo(
+            startGroupSetup(),
+            typeTimes({ participants: "4" }),
+            saveEditor(),
+          );
+          await expect(groupModal.title).toHaveText("Beta");
+          // Its pause is over, as for a person who reads the form.
+          await page.evaluate(
+            () => new Promise((resolve) => setTimeout(resolve, 600)),
+          );
+          await page
+            .getByRole("button", { name: button, exact: true })
+            .dblclick();
+
+          await expect(groupModal.modal).toBeHidden();
+          // Both steps back would have landed by now.
+          await page.evaluate(
+            () => new Promise((resolve) => setTimeout(resolve, 300)),
+          );
+          expect(page.url()).toContain(origin);
+          await expect(planner.groupCard("Beta")).toBeVisible();
+        },
+      );
+    }
+
     fiveAlike(
       "A second press after the pause is a press of its own",
       async ({ actor, page }) => {

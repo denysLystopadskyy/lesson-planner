@@ -11,8 +11,9 @@ import type { PlannerItems } from "./planner-sync";
  * Participants, usual times, lesson times and the time zone (batch 8.7). The
  * decision tables are on docs/plan/p8-07-lesson-times.md.
  *
- * Pure functions of their arguments: the caller passes the moment and the
- * zone, so nothing here reads the clock or the zone of the machine.
+ * The caller passes the moment and the zone, so nothing here reads the clock.
+ * The zone of the machine is read in one case only: `todayIn`, when the
+ * browser does not know the zone that it is given.
  *
  * **A local time is never turned into a moment here.** A lesson keeps its
  * date, its start time and its zone as she typed them (DM-15); only a moment
