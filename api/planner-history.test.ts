@@ -520,6 +520,44 @@ describe("C24 the runbook restores everything at a moment — state transition t
     ).toHaveLength(1);
   });
 
+  // Batch 8.7, C18: from then on this runbook is the way to undo a wrong save.
+  it("participants, usual times and length, and lesson times and lengths are as they were", async () => {
+    const { token, sub } = await newUser();
+    const item = group({
+      participants: 4,
+      usualTimes: { "1": "17:00", "7": "09:30" },
+      usualMinutes: 90,
+    });
+    const timed = lesson(item.id, { startTime: "17:00", minutes: 90 });
+    const first = await saved(token, [
+      put("group", item),
+      put("lesson", timed),
+    ]);
+    const then = await readOpen(token);
+    const at = await moment();
+    await saved(token, [
+      put(
+        "group",
+        {
+          ...item,
+          participants: null,
+          usualTimes: { "1": "18:00" },
+          usualMinutes: 45,
+        },
+        versionOf(first, item.id),
+      ),
+      put(
+        "lesson",
+        { ...timed, startTime: null, minutes: 45 },
+        versionOf(first, timed.id),
+      ),
+    ]);
+
+    await restoreAt(sub, at);
+
+    expect(valuesOf(await readOpen(token))).toEqual(valuesOf(then));
+  });
+
   it("a restore can be undone: a group restored after its deletion is gone again at a moment between the two", async () => {
     const { token, sub } = await newUser();
     const item = group();

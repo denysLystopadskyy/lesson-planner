@@ -444,3 +444,120 @@ describe("C19 what an edit leaves alone — equivalence partitioning (second cyc
     );
   });
 });
+
+/**
+ * The planner after batch 8.7 was used: participants, usual times and lengths
+ * on the groups, and times and lengths on the lessons, as `raw` says.
+ */
+type Times = {
+  participants: number | null;
+  usualTime: string;
+  usualMinutes: number;
+  lessonTime: string | null;
+  minutes: number;
+};
+
+const clockArb = fc
+  .record({
+    hour: fc.integer({ min: 0, max: 23 }),
+    minute: fc.integer({ min: 0, max: 59 }),
+  })
+  .map(({ hour, minute }) => `${two(hour)}:${two(minute)}`);
+
+const timesArb: fc.Arbitrary<Times[]> = fc.array(
+  fc.record({
+    participants: fc.option(fc.integer({ min: 1, max: 500 })),
+    usualTime: clockArb,
+    usualMinutes: fc.integer({ min: 5, max: 1440 }),
+    lessonTime: fc.option(clockArb),
+    minutes: fc.integer({ min: 5, max: 1440 }),
+  }),
+  { minLength: 7, maxLength: 7 },
+);
+
+const withTimes = (
+  items: PlannerItems,
+  raw: readonly Times[],
+): PlannerItems => {
+  const at = (index: number): Times => {
+    const times = raw[index % raw.length];
+    if (times === undefined) throw new Error("no times");
+    return times;
+  };
+  return {
+    ...items,
+    groups: items.groups.map((group, index) => ({
+      ...group,
+      participants: at(index).participants,
+      usualTimes: {
+        "1": at(index).usualTime,
+        [String((index % 7) + 1)]: at(index + 1).usualTime,
+      },
+      usualMinutes: at(index).usualMinutes,
+    })),
+    lessons: items.lessons.map((lesson, index) => ({
+      ...lesson,
+      startTime: at(index).lessonTime,
+      minutes: at(index).minutes,
+    })),
+  };
+};
+
+describe("C18 an edit of the old screens keeps what they do not show — equivalence partitioning", () => {
+  // The way back of batch 8.7 is a revert to a build whose screens do not show
+  // these values. These tests ran first on that build (`d5f2e2d`), unchanged.
+  const afterEdits = (
+    check: (was: PlannerItems, now: PlannerItems) => void,
+  ) => {
+    fc.assert(
+      fc.property(
+        plannerArb,
+        timesArb,
+        fc.array(editArb, { minLength: 1, maxLength: 4 }),
+        (data, raw, edits) => {
+          let items = withTimes(movedItems(data), raw);
+          const newId = counter(1e6);
+          for (const { edit } of edits) {
+            const next = withScreenGroups(
+              items,
+              edit(screenGroupsOf(items), () => ({
+                id: newId(),
+                name: "Added",
+                price: 10,
+                currency: "PLN",
+                dates: [],
+                monthlyOverrides: {},
+              })),
+              newId,
+            );
+            check(items, next);
+            items = next;
+          }
+        },
+      ),
+    );
+  };
+
+  it("a kept group keeps its participants, usual times and usual length", () => {
+    afterEdits((was, now) => {
+      const before = new Map(was.groups.map((group) => [group.id, group]));
+      for (const group of now.groups) {
+        const old = before.get(group.id);
+        if (old === undefined) continue;
+        expect(group.participants).toBe(old.participants);
+        expect(group.usualTimes).toEqual(old.usualTimes);
+        expect(group.usualMinutes).toBe(old.usualMinutes);
+      }
+    });
+  });
+
+  it("a kept lesson keeps its time and its length", () => {
+    afterEdits((was, now) => {
+      const before = new Map(was.lessons.map((lesson) => [lesson.id, lesson]));
+      for (const lesson of now.lessons) {
+        const old = before.get(lesson.id);
+        if (old !== undefined) expect(lesson).toEqual(old);
+      }
+    });
+  });
+});
