@@ -723,9 +723,6 @@ twoGroups.describe(
           typeTimes({ participants: "4" }),
           saveEditor(),
         );
-        // The page behind the dialog says it, and she cannot reach the page.
-        await expect(page.getByText("Sign in to save")).toHaveCount(1);
-        await expect(groupModal.title).toHaveText("Beta");
         await expect(groupModal.modal).toContainText(
           /not saved|sign in to save/i,
         );

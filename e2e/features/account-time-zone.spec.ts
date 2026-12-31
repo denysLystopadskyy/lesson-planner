@@ -302,6 +302,27 @@ atMidnight.describe(
     );
 
     atMidnight(
+      "The group editor, which names the zone beside “from today on”, says so too",
+      async ({ actor, page }) => {
+        const { groupModal } = actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(openGroupCard("Alpha"));
+        await groupModal.enterEditMode();
+        await expect(groupModal.modal).toContainText(`Times are in ${WARSAW}.`);
+        await expect(groupModal.modal).not.toContainText(
+          "This browser does not know",
+        );
+
+        await page.addInitScript(refuseZone, WARSAW);
+        await page.reload();
+        await groupModal.enterEditMode();
+        await expect(groupModal.modal).toContainText(`Times are in ${WARSAW}.`);
+        await expect(groupModal.modal).toContainText(
+          "This browser does not know this time zone, so “today” is the date on this device.",
+        );
+      },
+    );
+
+    atMidnight(
       "With a zone that it knows, the account page says nothing about it",
       async ({ actor }) => {
         const { accountPage } = actor.abilityTo(BrowseTheWeb);
