@@ -242,8 +242,13 @@ export const createPlannerSync = ({
       items: pending.items,
       basedOn: pending.basedOn,
       // Another device saved since this tab's last load and its own saves:
-      // the revision rises only when something is saved (DEF-062).
-      elsewhere: planner.revision > revision.base,
+      // the revision rises only when something is saved (DEF-062). With
+      // another number it is another planner, for example a new one after
+      // everything was deleted: its revision starts at 0 again, so it cannot
+      // be compared, and an Undo would write over that planner.
+      elsewhere:
+        planner.revision > revision.base ||
+        planner.replacedRevision !== view.replacedRevision,
     });
   };
 
