@@ -273,8 +273,9 @@ The same task is used for every count: 12 groups, two weekdays each, 90 minutes.
 ```
 
 - **What changes:** time fields only for weekdays on which the group has a lesson in the last eight weeks or later, and for days that already have a usual time. **Add a day** shows another. The length is one line until she opens it. The two paragraphs become one sentence and one short line, "Times are in Europe/Warsaw". The line stays because the approved design shows the time zone with the usual times.
-- **Fields and steps:** **36 fields** instead of 108. 38 steps. She no longer has to remember the days. In our static copy the form for 12 groups was about 4 phone screens instead of 8.
-- **Files:** `times-draft.ts` (which days to show), `lesson-times.ts` (the weekday of a date), `GroupTimesFields.tsx` and its style sheet, `GroupSetupForm.tsx`, `GroupModal.tsx` (not needed after P1), `App.tsx`, `times-draft.test.ts`, `group-setup.spec.ts`, its page object, pictures.
+- **On a laptop:** each group is one row of the same form, so the groups read as a table. The dialog must be wider than the 600 pixels of today.
+- **Fields and steps:** **36 fields** instead of 108. 38 steps. She no longer has to remember the days. In our static copy the form for 12 groups was about 4 phone screens instead of 8. With one row for each group it was 677 pixels high at 1280 by 720, which fits one screen, instead of about 5.
+- **Files:** `times-draft.ts` (which days to show), `lesson-times.ts` (the weekday of a date), `GroupTimesFields.tsx` and its style sheet (the row layout too), `TimesDialog.module.css` (the wider dialog), `GroupSetupForm.tsx`, `GroupModal.tsx` (not needed after P1), `App.tsx`, `times-draft.test.ts`, `group-setup.spec.ts`, its page object, pictures.
 - **Effort:** small. The draft still holds all seven days, so a hidden value cannot be lost.
 - **Risks:** a group with no dates shows only **Add a day**. A group that changed its weekday shows the old and the new day. The window of eight weeks is our choice.
 - **Decisions touched:** none. The recommended way to move from 60 to 90 minutes (question 4 of the batch page) still works, but she then sees the new number as text, not in a field.
@@ -331,7 +332,6 @@ The same task is used for every count: 12 groups, two weekdays each, 90 minutes.
 
 - The setup as a page of its own, not a dialog. Guidance says that long, many-step work fits a page better [source].
 - A week drawn as days or a grid.
-- A table of all groups on a laptop.
 - Our own time picker.
 - Group cards that show participants and usual times.
 - A wider pass on the words of all screens (plan batch 8.10 has neutral words).
