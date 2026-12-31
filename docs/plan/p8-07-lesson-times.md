@@ -8,8 +8,8 @@ Phase 8 · [Plan home](README.md) · Prev: [8.6c](p8-06c-replaced-on-another-dev
 [One group editor, three uses](../superpowers/specs/2026-12-31-group-editor-design.md). The owner found the
 first screens too complex: "UI looks too complex, spawn another session to investigate how similar services are
 done, note it, then return to this session and implement". The research is
-[RP-14](../research/rp14-ux-lesson-times-setup.md). The Linux pictures wait for the owner (question 2), so the
-`checks` job is red on the pixel checks. The owner has not seen the new pictures yet. Not reviewed yet, not merged.
+[RP-14](../research/rp14-ux-lesson-times-setup.md). **The owner approved the new screens on 2026-12-31** ("Yes,
+they're right") and allowed one run of `baselines.yml` (question 2). Not reviewed yet, not merged.
 
 ## Goal
 
@@ -332,9 +332,8 @@ A revert pull request fails the `tdd-evidence` job, which is not required (testi
 
 1. **Answered by the owner on 2026-12-31: yes, and the start time only** ("Decided by the owner"). Batch 8.8
    adds its actions to this dialog.
-2. **The Linux pictures.** The week section, the group dialog and its form change, so the Linux baselines must
-   be made again. The `checks` job stays red until then. **Recommended: the owner allows one run of
-   `baselines.yml` on this branch**, after approving the pictures. It reads no secret and commits nothing.
+2. **The Linux pictures. Answered by the owner on 2026-12-31:** the new screens are right, and "Yes, run it once" to one
+   run of `baselines.yml` on this branch. The run is 52987548007, on `26f0948`.
 3. **A snapshot of the planner tables before the merge. Answered by the owner on 2026-12-31: "yes"**, to "On
    the merge day: a yes for replacing the Neon snapshot of 30 December with a new one" (recorded on #125). The
    planning session does it on that day, before the merge.
@@ -480,7 +479,7 @@ These describe today's behaviour, and the Red commits change them:
 - [x] Skipped tests for DEF-070 and DEF-071. Each skip was removed once: each test fails for its reason ("Results").
 - [x] The comment "CI is advisory" in `api/deployed-entry.test.ts`.
 - [x] The macOS pictures, and screenshots for the owner from made-up data.
-- [ ] The Linux pictures, after the owner's yes.
+- [x] The Linux pictures: ten, from run 52987548007, each looked at beside its macOS picture.
 - [x] After #167: the hub, the DEF registry and the context files. `CLAUDE.md` needs no change before the merge.
 
 ## TDD log
@@ -549,7 +548,7 @@ These describe today's behaviour, and the Red commits change them:
 - [x] Coverage: 198 / 198.
 - [x] The TDD log is complete for what is built.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
-- [ ] The owner has seen the pictures.
+- [x] The owner has seen the pictures and approved the screens (2026-12-31).
 - [ ] Counts, on this machine: `test:unit` 2159 passed, 16 skipped, `test:e2e` 378 passed, 6 skipped.
 
 The batch closes only after a check on production. The pull request says "Part of #125".
@@ -657,13 +656,17 @@ the lesson dialog as an editor and its half-typed time, were put in again, becau
   minutes moved to `shared/limits.ts`. `api/planner-changes.test.ts` is as on `main` and passes.
 - **C9 and C10 run on random planners:** C9 on 300, with a fixed seed, and it fails if one kind of action
   never came up; C10 on 100 for each property. They show that no counterexample was found, not that there is none.
-- **Not verified:** anything on production or on the Linux pictures; Safari and Firefox (the suite runs in
+- **Not verified:** anything on production; Safari and Firefox (the suite runs in
   Chromium), where a time field and the list of zones can look different; a real phone.
 - **Known, likelihood low:** a double click on **Save and next**, or a held Enter key, also saves the next group with
   nothing typed: a stored 60 becomes 90 and she does not see that group. It stays in the count of the card, so
   nothing is lost.
 - **Known, small:** after the last group of the setup the start card is gone, and with it the button that had the
   focus. The focus then goes to the top of the page, as after deleting a group today.
+- **Not changed, seen on the Linux pictures:** the **Currency** field of the edit form is cut off at the right edge of the
+  dialog. It is the same on `main`; with the fonts of macOS it only touches the edge.
+- **A time field shows the time in the way of the browser's language:** "17:00", or "05:00 PM" in a browser set to US
+  English, as on the Linux pictures. The stored time and the week always say 17:00.
 - **Not changed, seen on the phone pictures:** the row of buttons above the calendar is a little wider than a phone of
   375 pixels. The calendar is as on `main`; a new group now always passes through it.
 - **Not verified:** nothing was tried with the teacher. The counts of RP-14 (49 steps for 12 groups) are on paper.
@@ -677,10 +680,9 @@ the lesson dialog as an editor and its half-typed time, were put in again, becau
 
 **Before the merge**
 
-1. **The owner sees the pictures** of the new and changed screens, made from made-up data. The five pictures of
-   2026-12-31 were a first look and not this approval. It comes after the changes from RP-14.
-2. **The Linux baselines**, by the loop in [testing.md](../../.claude/context/testing.md) ("Making baselines").
-   The run of `baselines.yml` needs the owner's yes, and it comes after step 1.
+1. **The owner sees the pictures.** Done on 2026-12-31: "Yes, they're right".
+2. **The Linux baselines.** Done on 2026-12-31, by the loop in [testing.md](../../.claude/context/testing.md) ("Making
+   baselines"). The owner allowed one run. A later change of a screen needs new pictures and a new yes.
 3. **The stored time zone of both accounts.** The planning session reads `planners.time_zone` on production,
    only as true or false against the expected zone. This batch is where that value first decides "today".
    - **Expected: `Europe/Warsaw`**, the zone that the plan and DM-15 name. The first `open` took it from the
@@ -713,7 +715,7 @@ saved value there ends the way back to the old document **for that account**.
 Depends on 8.6b and 8.6c (merged). Merges before 8.8. **Deployable: yes**, with no migration: production has every
 column. A tab with the build of 8.6c keeps working beside this one, because it keeps the fields it does not show (C18).
 
-**The owner must see the pictures before the merge**, and there is no way back to the old document after the first
+**The owner has approved the pictures**, and there is no way back to the old document after the first
 saved value ("The way back").
 
 The pull request description says `Part of #125`.
