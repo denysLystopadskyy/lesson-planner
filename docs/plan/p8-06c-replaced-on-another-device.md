@@ -804,6 +804,10 @@ form has its own table in 8.6b, and M1 to M3 are its part here.
   `5013c36`): `format:check`, `lint`, the three typechecks and `check:pii` exit
   0; `test:unit` 2014 passed, 12 skipped (62 files); `test:e2e` 323 passed, 6
   skipped. `npm run build:api` changes nothing.
+- **TDD evidence, 2026-12-31** (`BASE_SHA=f7ce230`, at `3f9b883`): all 21 Red
+  rows fail at their commit with their message and pass at the head. The rows
+  were run in three shards beside each other, with the functions of
+  `scripts/check-tdd-evidence.mjs`; CI runs the script as it is.
 - **The browser of the pinned Playwright (Chromium 153.0.8010.12) was not on
   the machine any more** and was installed again for this run.
 - **No pixel baseline changed.**
@@ -864,8 +868,8 @@ form has its own table in 8.6b, and M1 to M3 are its part here.
   preview guard (`scripts/should-build-preview.mjs`) builds for a branch push
   that changes `app/`, as this one does, with or without a pull request. So
   Vercel made the Neon branch `preview/claude/p8-06c-replaced-on-another-device`
-  (`br-purple-river-b120dyez`), a copy of production. Not deleted: that is a
-  Neon write and needs the owner's yes.
+  (`br-purple-river-b120dyez`), a copy of production. It was gone on
+  2026-12-31 (read from Neon's list of branches).
   The branch was not pushed again until the planning session asked for the pull
   request on 2026-12-31.
 
@@ -874,5 +878,10 @@ form has its own table in 8.6b, and M1 to M3 are its part here.
 Depends on 8.6b (#159, merged). Merges before batch 8.7, and only after the
 release steps 1 to 4 and the teacher's move. Deployable: **only with the column
 on production**; without it no planner opens.
+
+**Pull request #167** (the closing records of batch 8.6) changes the hub, the
+defect registry and the 8.6b page too. The one that merges second resolves
+those conflicts. #167 says "Until 8.6c is live: no import and no Undo while
+another device is open"; when this batch merges, that line goes.
 
 The pull request ends with `Closes #160`.
