@@ -203,30 +203,128 @@ must be done before the first button of 8.8b writes a state:**
 ## Test conditions
 
 CT is component testing, CIT is component integration testing (the browser modules against the
-real server code on PGlite). All are functional and black-box.
+real server code on PGlite), ST is system testing. All are functional and black-box.
 
-| ID  | Test condition                                                                                        | Test level | Technique                                           | Coverage items | File |
-| --- | ----------------------------------------------------------------------------------------------------- | ---------- | --------------------------------------------------- | -------------- | ---- |
-| C1  | The payment message of a planner with only planned lessons is the text of today                       | CT, CIT    | characterization: examples and differential testing | TODO           | TODO |
-| C2  | "Use the saved version" on a move, on a followed usual time and on a followed zone leaves no half     | CT, CIT    | decision table testing, error guessing              | TODO           | TODO |
-| C3  | Every state × every step                                                                              | CT         | state transition testing, all transitions           | TODO           | TODO |
-| C4  | The condition and the result of each row of the life table                                            | CT         | decision table testing                              | TODO           | TODO |
-| C5  | The proposed answer to "late?"                                                                        | CT         | 3-value BVA                                         | TODO           | TODO |
-| C6  | A local time as a moment, with both clock changes                                                     | CT         | 3-value BVA                                         | TODO           | TODO |
-| C7  | Which lesson is charged, and in which month                                                           | CT         | decision table testing                              | TODO           | TODO |
-| C8  | A move changes no month and no sum                                                                    | CT         | metamorphic testing, scenario-based testing         | TODO           | TODO |
-| C9  | The server accepts the result of every step                                                           | CIT        | scenario-based testing                              | TODO           | TODO |
-| C10 | Two devices with random steps: after "use the saved version" no save is refused, no lesson is doubled | CIT        | random testing (property)                           | TODO           | TODO |
+| ID  | Test condition                                                                                                                           | Test level | Technique                                                                                  | Coverage items                                                                                                                               | File                                                                                    |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| C1  | The payment message of a planner with only planned lessons is the text of today, for the function that the app calls and for the new one | CT         | Characterization: equivalence partitioning and differential testing                        | 6: 4 kinds of month; 2 properties on 200 random planners                                                                                     | `api/planner-message.test.ts`                                                           |
+| C2  | "Use the saved version" on a move, on a followed usual time and on a followed zone leaves no half behind                                 | CT, CIT    | Decision table testing, error guessing                                                     | 33: 15 rules for moves, 9 for usual values and the zone, the 9 tests that were pinned                                                        | `app/src/use-saved.test.ts`, `app/src/planner-sync.test.ts`, `api/planner-sync.test.ts` |
+| C3  | Every state × every step                                                                                                                 | CT         | State transition testing, all transitions                                                  | 48: 12 allowed and 28 refused cells; 8 steps on a lesson that is not there                                                                   | `app/src/lesson-life.test.ts`                                                           |
+| C4  | The condition and the result of each row of the life table                                                                               | CT         | Decision table testing; 3-value BVA on the date; differential testing with the time dialog | 83                                                                                                                                           | `app/src/lesson-life.test.ts`                                                           |
+| C5  | The proposed answer to "late?"                                                                                                           | CT         | 3-value BVA                                                                                | 15: 24:01, 24:00 and 23:59 on 4 lessons (a common day, both days of a clock change, another zone); after the start; no time; an unknown zone | `app/src/lesson-life.test.ts`                                                           |
+| C6  | A local time as a moment                                                                                                                 | CT         | Equivalence partitioning on the zone; 3-value BVA on both clock changes                    | 16                                                                                                                                           | `app/src/clock.test.ts`                                                                 |
+| C7  | Which lesson is charged, and in which month                                                                                              | CT         | Decision table testing, equivalence partitioning                                           | 10                                                                                                                                           | `app/src/message-charged.test.ts`                                                       |
+| C8  | A postponed or moved lesson changes the cost of no month                                                                                 | CT         | Scenario-based testing (the design's example); metamorphic testing on random planners      | 5: 4 scenarios; 1 property, 300 walks that reach all 7 kinds of step                                                                         | `app/src/message-charged.test.ts`                                                       |
+| C9  | The server accepts the result of every step                                                                                              | CIT        | Scenario-based testing                                                                     | 17 steps of one lesson, each saved and read back                                                                                             | `api/planner-life.test.ts`                                                              |
+| C10 | Two devices with random steps, then "use the saved version": no save is refused, and no lesson becomes two                               | CIT        | Random testing                                                                             | 1 property, 150 cases; random testing has no coverage criterion                                                                              | `api/planner-life.test.ts`                                                              |
+| C11 | DEF-071 in two windows, the path that is live                                                                                            | ST         | Scenario-based testing                                                                     | 1                                                                                                                                            | `e2e/features/use-saved-usual-time.spec.ts`                                             |
 
 ## Tasks
 
-- [ ] Pin the payment message (`Test:`).
-- [ ] The five defects: Red, Green.
-- [ ] The rules of a lesson's life: Red, Green.
-- [ ] The charged month: Red, Green.
-- [ ] The rules and the repair against the real server; fault seeding.
-- [ ] Records.
+- [x] Pin the payment message (`Test:`).
+- [x] The five defects, and DEF-078: Red, Green.
+- [x] The rules of a lesson's life: Red, Green.
+- [x] The charged month: Red, Green.
+- [x] The rules and the repair against the real server; fault seeding.
+- [x] Records.
 
 ## TDD log
 
-TODO
+| Step     | Commit               | Command                                                                                          | Result                                                                                                                                                                                          |
+| -------- | -------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Test     | `7e8f254`            | `npx vitest run api/planner-message.test.ts`                                                     | C1, characterization. Passes on the code of `e41744a`; four seeded faults are caught                                                                                                            |
+| Red      | `f60996a`            | `npx vitest run app/src/use-saved.test.ts app/src/planner-sync.test.ts api/planner-sync.test.ts` | fails with: `ApiError: a lesson moves to a lesson that is not in its group` (29 failed: the 9 that were pinned and 20 new ones). The other four new tests pass at once: they say what must stay |
+| Green    | `970d1a7`            | the same                                                                                         | passes                                                                                                                                                                                          |
+| Refactor | `59b717b`            | `npx vitest run app/src/lesson-times.test.ts`                                                    | `todayIn` moves to `shared/`; passes                                                                                                                                                            |
+| Red      | `2d6df72`            | `npx vitest run app/src/clock.test.ts app/src/lesson-life.test.ts`                               | fails with: `not implemented` (154 failed; the one that passes counts the cells of the table)                                                                                                   |
+| Green    | `3a7679e`            | the same                                                                                         | passes                                                                                                                                                                                          |
+| Red      | `24b5fd8`            | `npx vitest run app/src/message-charged.test.ts api/planner-message.test.ts`                     | fails with: `not implemented` (16 failed)                                                                                                                                                       |
+| Green    | `c4e72d7`            | the same                                                                                         | passes                                                                                                                                                                                          |
+| Test     | `468e3c8`, `97d2d07` | `npx vitest run api/planner-life.test.ts`                                                        | C9 and C10. C10 fails on `planner-sync.ts` of `e41744a` (one lesson became two)                                                                                                                 |
+| Test     | `dbc401b`            | `npx playwright test e2e/features/use-saved-usual-time.spec.ts`                                  | C11. Fails on `planner-sync.ts` of `e41744a`: the lessons show 18:00, not 17:00                                                                                                                 |
+
+## Acceptance criteria
+
+- [x] **Given** a planner that holds only planned lessons, **when** she copies a payment message,
+      **then** it is the text of before this batch, byte for byte.
+- [x] **Given** two windows, and a group renamed in the first, **when** she changes the usual time in
+      the second and takes the saved version, **then** the group and its lessons have the old time.
+- [x] **Given** 8 lessons at 500 in one month, **when** the teacher postpones one and gives it a day
+      in the next month, **then** the first month costs 4,000 and the next month nothing for it.
+      Shown on the rules, not on a screen.
+
+## Exit criteria
+
+- [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`,
+      `test:unit`, `test:e2e` exit 0 in CI.
+- [x] **The payment message is unchanged:** for a planner that holds only planned lessons it is the
+      same text, byte for byte, before and after this batch (C1, and the golden e2e file).
+- [x] Coverage: 235 / 235 coverage items.
+- [x] The TDD log is complete.
+- [x] Every new anomaly has a DEF row: DEF-078.
+- [x] No `.tsx` file, no CSS module, no `styles.css`, no pixel baseline, no route, no migration and
+      no server file changed. `npm run build:api` changes nothing.
+- [x] Counts, on the builder's machine: `test:unit` 2379 passed and 9 skipped; `test:e2e` 398 passed and 12 skipped (397 in one
+      run of the suite, and C11 in a run of its own).
+
+## Confirmation and regression testing
+
+- **Confirmation testing:** the nine skipped tests of DEF-052 to DEF-055 and DEF-071 run and pass.
+  DEF-050 and DEF-051 stay skipped.
+- **What else could break:** every conflict dialog, because `resolve` changed. The suites of the save
+  loop, the store and the two-tab specs cover it, and no expected result in them changed. The payment
+  message, because its text is now filled in by a shared function: C1, `message.test.ts` and the golden
+  file. "Today", because `todayIn` moved: `lesson-times.test.ts` and `week.test.ts`.
+
+## Fault seeding
+
+Each fault was put in alone, and the named tests were run. 4 + 33 faults, all caught by a component test.
+
+| Defect put in on purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Result                                                                                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Message (C1):** one lesson too many; the last `{{total}}` not filled; a message for a month with no lesson; the price of the group and not of the month                                                                                                                                                                                                                                                                                                                                                                             | 3, 3, 2 and 2 tests fail                                                                                                                                                                               |
+| **Use the saved version (C2), 14 faults:** a dropped move keeps its new lesson; a saved move does not get its target back; two moves to one lesson stay; the old lesson of a restored one stays undone; a move to a gone lesson stays; the day is not checked; the days of all groups count as one; a move to a lesson that stays is cut; a hand-set time goes back; a hand-set usual time goes back; the length stays; lessons of other groups follow; every lesson gets the saved zone; the lesson of the other device is not shown | 1 to 7 tests fail for each                                                                                                                                                                             |
+| **The life table (C3 to C5), 14 faults:** a step too many; a lesson of tomorrow can be completed; a lesson of today cannot; "today" in the zone of the lesson; the amount from the price of the group; a moved lesson charged in its new month; undo keeps the amount; undo ignores the day; undo of a move whose new lesson is given; undo keeps the new lesson; remove leaves the old lesson moved; exactly 24 hours is late; a late cancel saves no amount; a move gives a time in a group with none                               | 1 to 7 tests fail for each                                                                                                                                                                             |
+| **Moments (C6), 2 faults:** the offset after the change first; no look at the other side of the change                                                                                                                                                                                                                                                                                                                                                                                                                                | 2 and 4 tests fail                                                                                                                                                                                     |
+| **Charged month (C7, C8), 3 faults:** postponed not charged; moved charged too; counted by the day                                                                                                                                                                                                                                                                                                                                                                                                                                    | 3, 6 and 5 tests fail                                                                                                                                                                                  |
+| **The property (C10):** five of the faults of C2 again, seen only by the random walk                                                                                                                                                                                                                                                                                                                                                                                                                                                  | four are caught. **"The day is not checked" is not:** the walk does not add a lesson on the right day at the right moment in 150 cases. Three rules of C2 and the two pinned tests of DEF-053 catch it |
+
+The first form of C10 missed two of these faults. Its random steps now start from a saved move, on
+four days, and prefer moves and undos.
+
+## Results
+
+- **DEF-078 was found by reading `resolveOne`** beside the five defects, and is fixed here. It is the
+  one of them that the server would not refuse: a lesson is charged twice, without a word.
+- **C10 was run wider by hand:** 4,800 cases with four seeds in its first form and 3,600 cases with
+  four seeds in its final form. No save was refused, no lesson became two. DEF-050 did not come up: no step of the life
+  table changes a moved lesson except its undo.
+- **Not verified:** anything on production; two real devices at the same time; Safari and Firefox
+  (`Intl` is asked for the offset of a zone, and only Node and Chromium ran it).
+
+## Release steps for the owner
+
+The deployment happens with the merge. Use **your own account** and the **test group**. Write no price
+and no message into an issue: the repository is public.
+
+| #   | Test case                                                                                                                                               | Steps                                                                                                                                                                                                                                                                                                                                                                                                  | Expected result                                                                                                                        |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | **Before the merge:** keep one payment message                                                                                                          | 1. Open the site. 2. Open a group that has lessons in January. 3. In the row of January press **Copy Payment Message**. 4. Copy the text from the window that opens. 5. Paste it into a private note.                                                                                                                                                                                                  | The note holds the whole message                                                                                                       |
+| R2  | **After the deployment:** the message is the same                                                                                                       | 1. Reload the site. 2. Copy the same message again, as in R1. 3. Paste it under the first one. 4. Compare month, number of lessons, total and text.                                                                                                                                                                                                                                                    | Both texts are equal                                                                                                                   |
+| R3  | The planner opens and saves                                                                                                                             | 1. Open the test group. 2. Change its name and save. 3. Reload the page.                                                                                                                                                                                                                                                                                                                               | The new name is there. The top of the page says "Saved" with a time                                                                    |
+| R4  | "Use the saved version" takes back a whole edit (DEF-071). Needs a test group with a usual time and a lesson with that time in this week or a later one | 1. Open the site in **two windows side by side**. Keep both visible. 2. In the left window rename the test group and save. Wait for "Saved". 3. Do **not** reload the right window. Open the test group there, press **Edit**, change its usual time and save. 4. The right window asks "Changed on another device". Press **Use the saved version**. 5. Look at the lessons of the group in the week. | The group has the new name and the **old** usual time. Its lessons have the **old** time too. Before this batch they kept the new time |
+
+**What one person with one device can check:** R1 to R4. Two windows are two devices for the server, so
+R4 is the real case of DEF-071.
+
+**What nobody can check on production yet:** DEF-052 to DEF-055 and DEF-078, the life table, the 24
+hours and the charged month. No screen can move, cancel, postpone or confirm a lesson. They are checked
+by the tests of this page, and on screen in 8.8b.
+
+**The way back:** `git revert` of the pull request. Nothing stored changes its form, so a revert is
+safe at any time before 8.8b.
+
+## Merge order and dependencies
+
+Depends on 8.7. Deployable: yes. No route, table or screen changes, and the message that the teacher
+copies is the same text. 8.8b needs this batch.

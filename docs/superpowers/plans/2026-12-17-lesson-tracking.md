@@ -184,20 +184,26 @@ type ConflictAnswer = {
   replaced?: true;
 };
 
-// shared/planner/lesson-life.ts — batch 8.8
+// shared/planner/lesson-life.ts — batch 8.8a (built; the length of one lesson
+// went, by the owner's "Time only" of 2026-12-31)
 type LessonAction =
-  | { type: "changeTime"; startTime: TimeKey | null; minutes: number }
+  | { type: "add"; groupId: Id; on: DateKey; startTime: TimeKey | null }
+  | { type: "changeTime"; startTime: TimeKey | null }
   | { type: "complete" }
   | { type: "cancel"; stillPaid: boolean }
   | { type: "postpone" }
   | { type: "move"; to: DateKey; startTime: TimeKey | null; newId: Id } // from planned or postponed
+  | { type: "remove" }
   | { type: "undo" };
 const applyAction: (
-  planner: { groups: GroupItem[]; lessons: LessonItem[] },
-  lessonId: Id,
+  // the zone of the account says what "today" is
+  planner: { timeZone: string; groups: GroupItem[]; lessons: LessonItem[] },
+  lessonId: Id, // for "add": the id of the new lesson
   action: LessonAction,
   now: Date,
-) => { ok: true; lessons: LessonItem[] } | { ok: false; reason: string };
+) => { ok: true; lessons: LessonItem[] } | { ok: false; reason: Refusal };
+// the answer the app proposes to "less than 24 hours before?"; null: she chooses
+const isLateCancel: (lesson: LessonItem, now: Date) => boolean | null;
 
 // shared/planner/amounts.ts — batch 8.9
 type Amounts = {
@@ -314,6 +320,9 @@ The full page: [p8-01](../../plan/p8-01-week-schedule.md).
 
 #### 8.8a — The rules, no screen (#126)
 
+- **Page:** [p8-08a](../../plan/p8-08a-lesson-rules.md). The rules, the repair of "Use the saved version" and `paymentMessageOf` are built there.
+- **Decided:** a step that the life table does not list is refused in the app only (owner, 2026-12-31: "In the app only (Recommended)").
+- **Left for 8.8b, before its first button writes a state:** the list "What issue #126 lists and this batch does not do" on that page.
 - **Needs:** 8.7. It starts when the closing records of 8.7 are merged.
 - **First:** DEF-052 to DEF-055 and DEF-071 (all in `app/src/planner-sync.ts`).
 - **Files:** `shared/planner/lesson-life.ts`, `message.ts` (charged month).

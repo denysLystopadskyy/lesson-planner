@@ -224,9 +224,16 @@ not change.
   exactly when it did. Without it the browser could not tell "this request
   wrote" from "nothing written, and another device saved once", and a
   replacement could overwrite the other device.
-- **Known, for 8.8:** a stale edit of a moved lesson is a `400`, not a `409`
+- **Known, for 8.8b:** a stale edit of a moved lesson is a `400`, not a `409`
   (DEF-050), and "keep mine" after two moves into one day can be refused
-  (DEF-051). The app first writes moves in 8.8.
+  (DEF-051). The app first writes moves in 8.8b.
+- **The server does not check the steps of a lesson's life** (the owner,
+  2026-12-31, on a question card: "In the app only (Recommended)"; batch
+  [8.8a](../../docs/plan/p8-08a-lesson-rules.md)). It gets lessons, not steps,
+  and "keep mine" may replace any state by any other. So the life table is
+  enforced by `shared/planner/lesson-life.ts` in the app. The server checks the
+  form of each lesson, one active lesson for each group and day, and the links
+  of moves.
 - **No new query and no migration.** `readStored` already read every lesson
   of a group the request names; the pinned count of 48 in
   `api/documents-scope.test.ts` stays.
