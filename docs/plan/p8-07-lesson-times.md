@@ -4,12 +4,12 @@ Phase 8 · [Plan home](README.md) · Prev: [8.6c](p8-06c-replaced-on-another-dev
 · Next: 8.8 (not written yet) · Issue:
 [#125](https://github.com/denysLystopadskyy/lesson-planner/issues/125)
 
-**Status (2026-12-31):** the rules are built. **The screens are being built again**, after the approved design
+**Status (2026-12-31):** the rules are built. **The screens are built again**, after the approved design
 [One group editor, three uses](../superpowers/specs/2026-12-31-group-editor-design.md). The owner found the
 first screens too complex: "UI looks too complex, spawn another session to investigate how similar services are
 done, note it, then return to this session and implement". The research is
 [RP-14](../research/rp14-ux-lesson-times-setup.md). The Linux pictures wait for the owner (question 2), so the
-`checks` job is red on the pixel checks. Not reviewed yet, not merged.
+`checks` job is red on the pixel checks. The owner has not seen the new pictures yet. Not reviewed yet, not merged.
 
 ## Goal
 
@@ -76,7 +76,7 @@ What follows from it here:
   screen, the form of a new group and the conversion of an old document or a file read it. The column
   default in `db/schema.ts` still says 60. It is never used, because the server always sends the value,
   and changing it needs a migration.
-- She changes the length of a group in the setup dialog and in the group dialog. The limits stay: 5 to
+- She changes the length of a group in the group editor. The limits stay: 5 to
   1440 minutes (C11).
 - **A lesson can still hold another length than its group:** a past lesson after the group's length
   changed, or a lesson from a version 2 backup. The app keeps it as it is, and decision 3 leaves it alone.
@@ -219,6 +219,13 @@ In a day, lessons with a time come first, by time. Lessons with no time come aft
    the group a usual time. Rare: it needs a usual time that was removed, or a backup.
 2. In use 3, "the days of the dates she ticked" and "the last eight weeks or later" differ when all her dates are
    older than eight weeks. Then the editor shows only **Add a day**.
+
+**Also the builder's calls, changeable:** the last group of the round says **Save**, not **Save and next**; in the
+setup and in the later steps of a new group the heading is the name of the group; **Delete Group** and the months
+are not there; the note "except those that you changed yourself" stands beside the rule about planned lessons.
+
+**No rule had to change.** `lesson-times.ts` and `planner-screen.ts` are as they were, except that `weekdayOn` is
+exported. `times-draft.ts`, `week.ts`, `group-order.ts` and `group-steps.ts` got new functions.
 
 **What fits:** the length stands on the form for the one group that a Save writes (DM-34). The guard of decision 6
 covers the whole round, because the dialog stays open between two groups. No spec of a payment message adds a
@@ -416,11 +423,11 @@ black-box unless the row says something else.
 | C24 | Use 3: a new group                                            | ST                                | Scenario-based testing                                    | 6: **Next** saves and opens the calendar; **Done** opens the editor with the ticked days; **Save** closes; no dates give only **Add a day**; Cancel in the calendar closes and the group stays; the card counts it                                                                                                                                                                                                                                                                                                                                                      | `e2e/features/group-setup.spec.ts`                                                                                       |
 | C25 | The days the editor shows                                     | CT                                | 3-value boundary value analysis, equivalence partitioning | 8: a lesson 57, 56 and 55 days ago; a later one; two on one weekday; a day with a usual time and no lesson; no lesson and no time; the order from Monday to Sunday                                                                                                                                                                                                                                                                                                                                                                                                      | `app/src/times-draft.test.ts`                                                                                            |
 | C26 | The next group of the round                                   | CT                                | Equivalence partitioning                                  | 6: the first; after one; a complete one is left out; one before it that needs details does not come back; none; the order is that of the group list                                                                                                                                                                                                                                                                                                                                                                                                                     | `app/src/times-draft.test.ts`, `app/src/group-order.test.ts`                                                             |
-| C27 | The steps of the dialog                                       | CT                                | State transition testing                                  | 12: every row of the table in decision 5, each action by itself                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `app/src/group-steps.test.ts`                                                                                            |
+| C27 | The steps of the dialog                                       | CT                                | State transition testing                                  | 14: every row of the table in decision 5, each action by itself                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `app/src/group-steps.test.ts`                                                                                            |
 | C28 | Which row of the week has a button                            | CT, ST                            | Decision table testing                                    | 4: planned or not × the group has a usual time or not. The address of a lesson follows the same rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `app/src/week.test.ts`, `e2e/features/lesson-times.spec.ts`                                                              |
 | C29 | The way to **Copy Payment Message**                           | ST                                | Scenario-based testing (characterization)                 | 2: a group that needs details, and one that does not: the card, then the button                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `e2e/features/group-setup.spec.ts`                                                                                       |
 
-The coverage items of the group editor are planned, not covered yet.
+196 coverage items, all covered.
 
 **The three "Done when" points of #125:** "one form sets all groups" was replaced by the owner on 2026-12-31: one
 editor sets a group, and **Start** leads through all of them — C12; a new usual time changes only
@@ -456,17 +463,17 @@ These describe today's behaviour, and the Red commits change them:
 - [x] C1 to C3, C6 to C8, C11: `app/src/lesson-times.ts`, and the limits in `shared/limits.ts`. The entry is built again.
 - [x] C4, C5, C9, C10: `planner-screen.ts`.
 - [x] C15 to C17: the week with times, today, and the time zone dialog.
-- [x] C12 to C14, C19, C20: the setup dialog and the group dialog.
+- [x] C12 to C14, C19, C20: the form for all groups and the group form (replaced below).
 - [x] C22: 90 minutes, and the return runbook.
 - [x] C21: one lesson's time.
 - [x] C13: Escape in a time field.
 - [x] C23: the forms propose 90 (question 4).
-- [ ] The group editor, in this order. The commands of the Red rows below must pass on the head, so
+- [x] The group editor, in this order. The commands of the Red rows below must pass on the head, so
       `group-setup.spec.ts` keeps its name and its tests with "Escape".
-  - [ ] Rules: the days shown, the next group, the order of the list, the steps, the rows with a button, the summary's length.
-  - [ ] Use 2, then use 1 with the start card, then use 3.
-  - [ ] The rows of the week, and the sentence in the lesson dialog. `GroupSetupForm.tsx` goes last.
-  - [ ] Seeded faults, the pictures, the screenshots.
+  - [x] Rules: the days shown, the next group, the order of the list, the steps, the rows with a button, the summary's length.
+  - [x] Use 2, then use 1 with the start card, then use 3.
+  - [x] The rows of the week, and the sentence in the lesson dialog. `GroupSetupForm.tsx` goes last.
+  - [x] Seeded faults, the pictures, the screenshots.
 - [x] Skipped tests for DEF-070 and DEF-071. Each skip was removed once: each test fails for its reason ("Results").
 - [x] The comment "CI is advisory" in `api/deployed-entry.test.ts`.
 - [x] The macOS pictures, and screenshots for the owner from made-up data.
@@ -475,31 +482,36 @@ These describe today's behaviour, and the Red commits change them:
 
 ## TDD log
 
-| Step     | Commit    | Command                                                                                  | Result                                                                                                                                                                                                                                        |
-| -------- | --------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Test     | `107f1cc` | `npx vitest run api/planner-screen.test.ts api/planner-history.test.ts`                  | C18. Passes on the code of `d5f2e2d`; three seeded faults are caught ("Fault seeding")                                                                                                                                                        |
-| Red      | `df6c2d0` | `npx vitest run app/src/lesson-times.test.ts app/src/limits.test.ts`                     | fails with: `not implemented` (73 failed)                                                                                                                                                                                                     |
-| Green    | `f8efa7e` | the same                                                                                 | passes                                                                                                                                                                                                                                        |
-| Red      | `5a04389` | `npx vitest run api/planner-screen.test.ts`                                              | fails with: `to match object { startTime: '17:00', minutes: 90 }` (3 failed). C9 and C10 are in this commit and pass at once: they watch what must not happen, and seeded faults show that they can fail                                      |
-| Green    | `3e1ae4c` | the same                                                                                 | passes                                                                                                                                                                                                                                        |
-| Red      | `1428624` | `npx vitest run app/src/week.test.ts app/src/route.test.ts`                              | fails with: `expected { view: 'main' } to deeply equal { view: 'setup' }` (6 failed; the five of the week say `groups.forEach is not a function`, because the function took another argument)                                                 |
-| Red      | `1428624` | `npx playwright test e2e/features/account-time-zone.spec.ts --grep C15`                  | fails with: `Received: "Week 15–21 Jun 2026"`                                                                                                                                                                                                 |
-| Green    | `129b8fc` | both                                                                                     | pass                                                                                                                                                                                                                                          |
-| Test     | `4f2c3a8` | `npx vitest run app/src/planner-save-loop.test.ts app/src/planner-sync.test.ts`          | the skipped tests of DEF-070 and DEF-071                                                                                                                                                                                                      |
-| Red      | `cebe10b` | `npx vitest run app/src/times-draft.test.ts`                                             | fails with: `not implemented` (11 failed). `group-setup.spec.ts` of the same commit was run too: every test waits for a button that is not there                                                                                              |
-| Green    | `2056c82` | the same, and `npx playwright test e2e/features/group-setup.spec.ts`                     | pass                                                                                                                                                                                                                                          |
-| Refactor | `1dd3f87` | `npx playwright test e2e/features/visual-layout.spec.ts`                                 | space between two buttons, a taller select; passes with new pictures                                                                                                                                                                          |
-| Refactor | `4c5885a` | the same                                                                                 | the days, times and names of the week stand in columns; passes with new pictures                                                                                                                                                              |
-| Red      | `f2c3103` | `npx vitest run api/planner-screen.test.ts`                                              | fails with: `expected 60 to be 90`. The five other tests of this commit that read the length fail too (6 failed over five files)                                                                                                              |
-| Green    | `2b73d11` | the same                                                                                 | passes                                                                                                                                                                                                                                        |
-| Red      | `1a1d20c` | `npx vitest run app/src/week.test.ts app/src/route.test.ts app/src/lesson-times.test.ts` | fails with: `expected [ undefined, undefined ] to deeply equal [ true, false ]`. The browser tests of C21 were run too: each waits for a button that is not there                                                                             |
-| Red      | `25fa9f0` | `npx playwright test e2e/features/group-setup.spec.ts --grep Escape`                     | fails with: `Received length: 2` (3 failed: two leave the planner, one asks twice)                                                                                                                                                            |
-| Green    | `65582fd` | the same                                                                                 | passes                                                                                                                                                                                                                                        |
-| Green    | `81b278f` | the commands of `1a1d20c`, and `npx playwright test e2e/features/lesson-times.spec.ts`   | pass                                                                                                                                                                                                                                          |
-| Refactor | `166f888` | `npx playwright test e2e/features/visual-layout.spec.ts`                                 | the button stands near its lesson on a wide screen, one time field has a normal width; new pictures. The same commit adds the test of a completed lesson, which passes at once; two seeded faults show that it can fail                       |
-| Refactor | `1542345` | `npx playwright test e2e/features/group-setup.spec.ts e2e/features/lesson-times.spec.ts` | the Escape key is handled in time fields only; the test of the length uses a lesson of 45 minutes; passes                                                                                                                                     |
-| Red      | `fb1236f` | `npx vitest run app/src/times-draft.test.ts`                                             | fails with: `expected '60' to be '90'` (1 failed). The other rows of the table pass at once: they watch what must not change, and three seeded faults show that they can fail. The browser test of the same commit fails with 60 in the field |
-| Green    | `f68b44e` | the same, and `npx playwright test e2e/features/group-setup.spec.ts`                     | pass                                                                                                                                                                                                                                          |
+| Step     | Commit    | Command                                                                                                                   | Result                                                                                                                                                                                                                                        |
+| -------- | --------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Test     | `107f1cc` | `npx vitest run api/planner-screen.test.ts api/planner-history.test.ts`                                                   | C18. Passes on the code of `d5f2e2d`; three seeded faults are caught ("Fault seeding")                                                                                                                                                        |
+| Red      | `df6c2d0` | `npx vitest run app/src/lesson-times.test.ts app/src/limits.test.ts`                                                      | fails with: `not implemented` (73 failed)                                                                                                                                                                                                     |
+| Green    | `f8efa7e` | the same                                                                                                                  | passes                                                                                                                                                                                                                                        |
+| Red      | `5a04389` | `npx vitest run api/planner-screen.test.ts`                                                                               | fails with: `to match object { startTime: '17:00', minutes: 90 }` (3 failed). C9 and C10 are in this commit and pass at once: they watch what must not happen, and seeded faults show that they can fail                                      |
+| Green    | `3e1ae4c` | the same                                                                                                                  | passes                                                                                                                                                                                                                                        |
+| Red      | `1428624` | `npx vitest run app/src/week.test.ts app/src/route.test.ts`                                                               | fails with: `expected { view: 'main' } to deeply equal { view: 'setup' }` (6 failed; the five of the week say `groups.forEach is not a function`, because the function took another argument)                                                 |
+| Red      | `1428624` | `npx playwright test e2e/features/account-time-zone.spec.ts --grep C15`                                                   | fails with: `Received: "Week 15–21 Jun 2026"`                                                                                                                                                                                                 |
+| Green    | `129b8fc` | both                                                                                                                      | pass                                                                                                                                                                                                                                          |
+| Test     | `4f2c3a8` | `npx vitest run app/src/planner-save-loop.test.ts app/src/planner-sync.test.ts`                                           | the skipped tests of DEF-070 and DEF-071                                                                                                                                                                                                      |
+| Red      | `cebe10b` | `npx vitest run app/src/times-draft.test.ts`                                                                              | fails with: `not implemented` (11 failed). `group-setup.spec.ts` of the same commit was run too: every test waits for a button that is not there                                                                                              |
+| Green    | `2056c82` | the same, and `npx playwright test e2e/features/group-setup.spec.ts`                                                      | pass                                                                                                                                                                                                                                          |
+| Refactor | `1dd3f87` | `npx playwright test e2e/features/visual-layout.spec.ts`                                                                  | space between two buttons, a taller select; passes with new pictures                                                                                                                                                                          |
+| Refactor | `4c5885a` | the same                                                                                                                  | the days, times and names of the week stand in columns; passes with new pictures                                                                                                                                                              |
+| Red      | `f2c3103` | `npx vitest run api/planner-screen.test.ts`                                                                               | fails with: `expected 60 to be 90`. The five other tests of this commit that read the length fail too (6 failed over five files)                                                                                                              |
+| Green    | `2b73d11` | the same                                                                                                                  | passes                                                                                                                                                                                                                                        |
+| Red      | `1a1d20c` | `npx vitest run app/src/week.test.ts app/src/route.test.ts app/src/lesson-times.test.ts`                                  | fails with: `expected [ undefined, undefined ] to deeply equal [ true, false ]`. The browser tests of C21 were run too: each waits for a button that is not there                                                                             |
+| Red      | `25fa9f0` | `npx playwright test e2e/features/group-setup.spec.ts --grep Escape`                                                      | fails with: `Received length: 2` (3 failed: two leave the planner, one asks twice)                                                                                                                                                            |
+| Green    | `65582fd` | the same                                                                                                                  | passes                                                                                                                                                                                                                                        |
+| Green    | `81b278f` | the commands of `1a1d20c`, and `npx playwright test e2e/features/lesson-times.spec.ts`                                    | pass                                                                                                                                                                                                                                          |
+| Refactor | `166f888` | `npx playwright test e2e/features/visual-layout.spec.ts`                                                                  | the button stands near its lesson on a wide screen, one time field has a normal width; new pictures. The same commit adds the test of a completed lesson, which passes at once; two seeded faults show that it can fail                       |
+| Refactor | `1542345` | `npx playwright test e2e/features/group-setup.spec.ts e2e/features/lesson-times.spec.ts`                                  | the Escape key is handled in time fields only; the test of the length uses a lesson of 45 minutes; passes                                                                                                                                     |
+| Red      | `fb1236f` | `npx vitest run app/src/times-draft.test.ts`                                                                              | fails with: `expected '60' to be '90'` (1 failed). The other rows of the table pass at once: they watch what must not change, and three seeded faults show that they can fail. The browser test of the same commit fails with 60 in the field |
+| Green    | `f68b44e` | the same, and `npx playwright test e2e/features/group-setup.spec.ts`                                                      | pass                                                                                                                                                                                                                                          |
+| Red      | `931eb8d` | `npx vitest run app/src/group-steps.test.ts app/src/group-order.test.ts app/src/times-draft.test.ts app/src/week.test.ts` | fails with: `expected 'summary' to be 'editor'` (21 failed, each on the missing rule)                                                                                                                                                         |
+| Green    | `8bfb053` | the same                                                                                                                  | passes                                                                                                                                                                                                                                        |
+| Red      | `6528b27` | `npx playwright test e2e/features/group-setup.spec.ts --grep C24`                                                         | fails with: `Expected: "Next"`. The whole file was run: every test fails, except the two of C29, which say that the way to **Copy Payment Message** is as before. They were run on the old screens at this commit and pass                    |
+| Green    | `53fe317` | the same, and the whole of `test:e2e` except the pictures                                                                 | pass                                                                                                                                                                                                                                          |
+| Refactor | `1d33c53` | `npx playwright test e2e/features/visual-layout.spec.ts e2e/features/week-schedule.spec.ts`                               | rows of the week in columns, **Start** near its text, the style of the round pencil is gone; new pictures                                                                                                                                     |
 
 ## Acceptance criteria
 
@@ -529,11 +541,11 @@ These describe today's behaviour, and the Red commits change them:
 
 - [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 in CI.
-- [ ] Coverage of every item in the table.
+- [x] Coverage: 196 / 196.
 - [x] The TDD log is complete for what is built.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
 - [ ] The owner has seen the pictures.
-- [ ] Counts, on this machine: `test:unit` 2130 passed, 16 skipped, `test:e2e` 366 passed, 6 skipped.
+- [ ] Counts, on this machine: `test:unit` 2158 passed, 16 skipped, `test:e2e` 377 passed, 6 skipped.
 
 The batch closes only after a check on production. The pull request says "Part of #125".
 
@@ -581,7 +593,7 @@ Each fault was put in alone and taken out again. All were caught.
 | The stored zone is not added to the list (browser)                 | 1 fails       |
 | The select of the zone keeps its default height (browser)          | 1 fails       |
 
-Second round (C13, C21, C22, C23). All fourteen were caught:
+The rows about the form for all groups are from the first screens. Second round (C13, C21, C22, C23). All fourteen were caught:
 
 | Defect put in on purpose                                  | Result            |
 | --------------------------------------------------------- | ----------------- |
@@ -600,15 +612,33 @@ Second round (C13, C21, C22, C23). All fourteen were caught:
 | Every length becomes 90                                   | 3 fail            |
 | The dialog says 90 for a lesson of 45 minutes (browser)   | 1 fails           |
 
+Third round, the group editor (C12 to C14, C19, C23 to C28). All thirteen were caught:
+
+| Defect put in on purpose                                                 | Result  |
+| ------------------------------------------------------------------------ | ------- |
+| The days of the last 55 days only                                        | 1 fails |
+| A day with a usual time and no lesson is hidden                          | 2 fail  |
+| The round starts again from the first group                              | 2 fail  |
+| A lesson has a button though its group has no usual time                 | 1 fails |
+| **Skip** closes the setup                                                | 1 fails |
+| The setup does not count as an editor (browser)                          | 2 fail  |
+| The next group keeps the form of the one before (browser)                | 1 fails |
+| Leaving asks nothing (browser)                                           | 3 fail  |
+| A time typed in part does not count as typed (browser)                   | 1 fails |
+| The summary shows the proposed length (browser)                          | 1 fails |
+| Each group of the setup is a step in the history (browser)               | 1 fails |
+| A new group forgets that it is new (browser)                             | 3 fail  |
+| The address of a lesson opens it in a group with no usual time (browser) | 1 fails |
+
 ## Results
 
-- **All checks on this machine, 2026-12-31, on the code of `f68b44e`:** `format:check`, `lint` and the three
-  typechecks exit 0. `test:unit`: 2130 passed, 16 skipped, in 64 files. `test:e2e`: 366 passed, 6 skipped. `check:pii`
-  passes. The skipped tests are pinned defects; three of them are new (DEF-070, DEF-071).
+- **All checks on this machine, 2026-12-31, on the code of `fea1b49`:** `format:check`, `lint`, the three typechecks
+  and `check:pii` exit 0. `test:unit`: 2158 passed, 16 skipped, in 66 files. `test:e2e`: 377 passed, 6 skipped. The
+  skipped tests are pinned defects; three of them are new (DEF-070, DEF-071).
 - **CI on `360e0ee`** (run 52968559157) and on `8fd97f7` (run 52969935070): `tdd-evidence` passes. `checks` fails on the nine picture tests that
   "Tests that change on purpose" lists, and on nothing else (356 passed, 9 failed, 6 skipped).
-- **The pictures** showed two things that no test had asked for, and both are fixed: two buttons that touched, and
-  days and times that did not stand in columns.
+- **The pictures** showed things that no test had asked for, and they are fixed: buttons that touched, days, times and
+  names that did not stand in columns (also on a phone), and **Start** far from its text.
 
 - **The skipped tests fail for their reason** when the skip is removed (2026-12-31). DEF-070:
   `expected '2026-06-15T09:00:00.000Z' not to be '2026-06-15T09:00:00.000Z'`. DEF-071, both tests:
@@ -620,6 +650,11 @@ Second round (C13, C21, C22, C23). All fourteen were caught:
   never came up; C10 on 100 for each property. They show that no counterexample was found, not that there is none.
 - **Not verified:** anything on production or on the Linux pictures; Safari and Firefox (the suite runs in
   Chromium), where a time field and the list of zones can look different; a real phone.
+- **Known, small:** after the last group of the setup the start card is gone, and with it the button that had the
+  focus. The focus then goes to the top of the page, as after deleting a group today.
+- **Not changed, seen on the phone pictures:** the row of buttons above the calendar is a little wider than a phone of
+  375 pixels. The calendar is as on `main`; a new group now always passes through it.
+- **Not verified:** nothing was tried with the teacher. The counts of RP-14 (49 steps for 12 groups) are on paper.
 - **Not verified:** Escape in a time field in Safari, Firefox and a real Chrome, and Android's back gesture. The fix
   was seen in the Chromium of the suite only.
 - **Not verified, likelihood low:** a browser whose time field gives something else than `HH:MM`. The form checks

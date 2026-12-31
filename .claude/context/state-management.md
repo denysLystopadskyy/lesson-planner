@@ -60,7 +60,7 @@ happens.
 
 Batch [8.7](../../docs/plan/p8-07-lesson-times.md).
 
-- **Every new edit is an editor.** The setup form (`#/setup`), the time zone
+- **Every new edit is an editor.** The setup (`#/setup`), the time zone
   dialog (`#/account/time-zone`) and the time of one lesson (`#/lesson/<id>`)
   are routes, so Back closes them. They count as
   "editing" in `App`, so no load replaces the planner under them, and
@@ -70,7 +70,17 @@ Batch [8.7](../../docs/plan/p8-07-lesson-times.md).
   sends `cancel` twice for one Escape in a time field, and "close" is one step
   back in the history, so the app left the planner. A new dialog must use
   `Dialog` and must not listen for Escape itself.
-- **Trigger 4 did not fire.** The setup form changes groups and lessons; the
+- **One dialog, one editor, three uses** (approved by the owner on 2026-12-31,
+  [design](../../docs/superpowers/specs/2026-12-31-group-editor-design.md)).
+  `GroupEditor` is the only form that sets participants, usual times and
+  length. Which step of the group dialog follows which is a table in
+  `group-steps.ts`, a pure function. The round of the setup lives in the state
+  of `GroupSetup` and not in the history, so Back closes it at every group, and
+  the dialog stays open between two groups, so the guard covers the whole round.
+- **A form that opens fresh for the next item gets a `key`, not an effect.**
+  The key is on the form and not on `Dialog`: a new `Dialog` would close the
+  native one and send the focus to the page.
+- **Trigger 4 did not fire.** The editor changes groups and lessons; the
   time zone dialog changes the zone and lessons. One form for both would change
   three kinds of data in one Save, so they are two dialogs.
 - **Trigger 2 did not fire.** The lessons that follow a usual time are worked
