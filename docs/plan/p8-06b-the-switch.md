@@ -6,7 +6,7 @@ Next: 8.7 (not written yet) · Issue:
 
 **Merged** on 2026-12-31 at 04:30:08 UTC in
 [#159](https://github.com/denysLystopadskyy/lesson-planner/pull/159) as squash commit
-`f7ce230`. **Closed** the same day, with the owner's "Accept the switch". Shortened on 2026-12-31. Full text: `aaed2b2` (see the end of this page).
+`f7ce230`. **Closed** the same day, with the owner's "Accept the switch". Shortened on 2026-12-31. Full text: `d5f2e2d` (see the end of this page).
 
 ## Goal
 
@@ -22,8 +22,8 @@ Every payment message stays the same, byte for byte.
 - The switch of the deployed app and of its screens to the planner tables, with
   a screen for a failed move (Try again, Download a backup).
 - Both accounts have moved: the owner's at 04:34:02, the teacher's at 10:39:01.
-  Both were compared with their old documents. The old `documents` rows are in
-  place.
+  Both were compared with their old documents. All the old `documents` rows are
+  in place.
 - CI: `checks` and `tdd-evidence` passed on head `5012f99` (run 51052721425), and
   `checks` passed on the merge commit (run 52901704112).
 - Decisions: DEF-003 "Accepted" (2026-12-19); "Checks only"
@@ -35,23 +35,68 @@ Every payment message stays the same, byte for byte.
 
 ## The release day (2026-12-30 and 2026-12-31)
 
-The record is on [issue #124](https://github.com/denysLystopadskyy/lesson-planner/issues/124);
-the table with every time is in the full text. All times are UTC.
+The source is the comments of [issue #124](https://github.com/denysLystopadskyy/lesson-planner/issues/124) of those two days. All
+times are UTC. The plan of the day was written for 24 December 2026; the switch
+did not happen then. On 2026-12-30 a pre-check (20:06 to 20:19) found that one
+`data` document had changed on 2026-12-25 12:46:17, after the snapshot of 21
+December, so that snapshot was out of date.
 
-- The rehearsal (run 52834158829) passed: "2 of 2 accounts equal." The snapshot
-  `before-the-switch-2026-12-30` was made after it and still exists.
-- The read before the merge failed: the owner's own document had been saved
-  after the rehearsal. **Owner: "Merge without a repeat".** For this release
-  only, the teacher's account had to be unchanged since the rehearsal, the
-  owner's own could differ (it was not rehearsed and is in no snapshot), and the
-  limit counts had to be 0.
-- B1 passed (compared by one group only). B2 passed by the rule of the step,
-  with no separate statement. B3 passed.
-- B4: the first report, "Hers is equal", was about an old tab. **Owner: "Go on,
-  hold the merges".** Her account moved at 10:39:01, and every compared item was
-  equal ([record](https://github.com/denysLystopadskyy/lesson-planner/issues/124#issuecomment-8251714764)).
-- B5 done: the owner reloaded; the teacher was signed out and has no open tab.
-- B6 done: **"Accept the switch"** (about 11:46).
+| Time (UTC)            | What happened                                                                                                                                                                                                                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 30 Dec, about 20:25   | The owner opened the release day ("Start now").                                                                                                                                                                                                                                                              |
+| 30 Dec, 20:27:24      | The rehearsal key was stored as the environment secret. The owner reported the private notes, the backup files and that the teacher had stopped editing.                                                                                                                                                     |
+| 30 Dec, 20:29         | On the owner's words "Delete the trial snapshot", the planning session deleted `before-the-switch-2026-12-21`. From then until the run had passed, no manual snapshot existed.                                                                                                                               |
+| 30 Dec, 20:30:55      | The owner started run [52834158829](https://github.com/denysLystopadskyy/lesson-planner/actions/runs/52834158829) from `main`, with branch `claude/p8-06b-the-switch-3daf34`, commit `5012f99` and snapshot `yes`, and approved it at about 20:34.                                                           |
+| 30 Dec, 23:51 – 23:52 | The run had waited 3 hours and 20 minutes for a runner (GitHub incident "Run start delays for Actions runners", open since 20:05). The job took 72 seconds, first attempt, all steps green: "Rehearsal: 2 of 2 accounts equal.", both runbook lines, the branch deleted.                                     |
+| 30 Dec, 23:52:41      | The snapshot `before-the-switch-2026-12-30` was made. Neon stamps it 21:51:34, the time of the database's last write, because production's compute was suspended then. "Changed since the snapshot" is read against 21:51:34, the earlier time.                                                              |
+| 30 Dec, 23:53         | Read: production untouched, no account moved. The planning session advised no merge at that hour, with the incident still open.                                                                                                                                                                              |
+| 31 Dec, 04:18         | The owner wrote "Key gone". The environment holds only the project id; the revoke in Neon rests on the owner's word. GitHub was operational again. Production, the head of #159 and `main` were unchanged.                                                                                                   |
+| 31 Dec, about 04:23   | The owner gave the go ("Merge 159 now") and said the teacher kept the planner closed.                                                                                                                                                                                                                        |
+| 31 Dec, 04:24         | **The read before the merge failed.** The owner's own `data` document had been saved twice, at 04:23:01 and 04:23:22, after the snapshot and the rehearsal. The teacher's account had not changed. The six limit counts were 0 (04:25). No merge.                                                            |
+| 31 Dec, about 04:30   | **The owner's decision: "Merge without a repeat".** The two saves were the owner's own edits. (The comment was posted at 04:29:17.)                                                                                                                                                                          |
+| 31 Dec, 04:29:50      | Read right before the merge: #159 at `5012f99`, clean, both CI jobs green, code fingerprint `d6ef8664a3193c0b`; `main` and the live site at `f56d0b1`; GitHub operational; the teacher's account unchanged; the owner's account in the state of the decision, with no save since 04:23:22; 0 accounts moved. |
+| 31 Dec, 04:30:08      | #159 squash-merged, with the head matched, as `f7ce230e006e2dcd5cb6034839c3e184066319f5`.                                                                                                                                                                                                                    |
+| 31 Dec, 04:31:52      | Production reported that commit (`db: ok`, `auth: ready`). The planner routes answered `401` without a token. 4 documents, unchanged by the deploy.                                                                                                                                                          |
+
+**The rule that the decision replaced.** The rule was "production has not
+changed since the rehearsal". It could not be met without a new run, and the
+owner chose not to make one. For this release only it became:
+
+1. the teacher's account has not changed since the rehearsal (same
+   `updated_at`, no new `document_versions` row), read again right before the
+   merge;
+2. the owner's own account may differ from the rehearsed state. That state was
+   **not** rehearsed and is in neither the snapshot nor the owner's backup file
+   of 30 December. The owner accepted this;
+3. `count-limit-breaks.sql` on the present state gives 0 in all six rows.
+
+No new rehearsal, snapshot or backup file was made.
+
+**After the merge.**
+
+| Step | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| B1   | **Passed** (moved at 04:34:02). One account moved, the owner's; not locked. Compared in Neon, old document against new rows: the same number of groups; the same set of lesson dates, none twice; the same number of months with their own price, no price different; the same group price; every lesson `planned`. **Limit, corrected at 04:43:** the comparison was by one group. For an account with several groups it must pair each date with its group.                                                                                                                                                                                                                                                                                                                          |
+| B2   | **Passed, by the rule of the step; there was no separate statement.** The step given at 04:35 said: compare the screen; if everything is equal, go on to B3; if something differs, write "not equal". The owner went on to B3 and wrote "Edited".                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| B3   | **Passed** (04:38). Two lessons added in one save at 04:37:52, one in a month that had lessons and one in a month that had none, which got its month row. Before that, a save at 04:35:46 removed two lessons (2 `row_history` rows) and a save at 04:37:23 changed a group's currency; the owner confirmed all as their own actions. `revision` 3. The two added lessons were not removed then (read at 05:38). One planned test lesson was unticked at 11:20, in the save check of batch 8.6c.                                                                                                                                                                                                                                                                                       |
+| B4   | **Done.** First try, about 04:40: the owner wrote "Hers is equal", but there was no `planners` row for the teacher's account and no `/api/planner/open` record for it. What was compared was an old tab or a cached page (it reads the old documents, which are untouched), or the site was not opened. **Her account moved at 10:39:01.** A session compared the new rows with her old `data` document, group by group (paired by position, names checked), and every check was true: groups, names, currencies, prices, the set of lesson dates in each group, every lesson planned with no time, the months with an own price and their prices. Her old documents are untouched ([record](https://github.com/denysLystopadskyy/lesson-planner/issues/124#issuecomment-8251714764)). |
+| B5   | **Done** (about 11:44). The owner wrote "i reloaded". The teacher is signed out of the planner, so she has no open tab to reload; the owner confirmed this reading ("Yes, that is it"). Her next sign-in goes to Google and back (`signIn.social` with a `callbackURL`, `app/src/auth-client.ts`), and that page load brings the code of `d5f2e2d`. **Not verified:** her first sign-in and her first save with the new code. Until batch 8.6c was deployed, the message of this step also said: no import and no Undo while another device is open.                                                                                                                                                                                                                                   |
+| B6   | **Done** (about 11:46). The owner's answer on a question card: "Accept the switch" ([record](https://github.com/denysLystopadskyy/lesson-planner/issues/124#issuecomment-8253101723)). At 11:45 the live site reported `d5f2e2d` with `db: ok`, both accounts were in the new storage and not locked, and all the old `documents` rows were in place. The teacher's documents and the owner's `data` document were untouched since the switch. The owner's `settings` document was written at 04:37:23 by the new code, as designed: settings and the template are still saved in `documents`.                                                                                                                                                                                         |
+
+**The owner's decision at the first try of B4: "Go on, hold the merges"**
+(2026-12-31). Work on batch 8.6c and on the closing records started. Nothing was
+to merge on top of the switch until the teacher had opened the new version once
+and a session had compared her rows with her old document: the rehearsal proved
+that move with the code of `f7ce230`, and a later change to that code would not
+be covered. **The hold ended with B4** (10:39). Batch 8.6c merged at 11:33:57
+(#168).
+
+**Batch 8.6 is closed (2026-12-31).** Issue #124 was closed at 11:48. The
+preview copies of #159 and #168 on Neon are deleted (owner: "Delete both",
+11:47). The snapshot `before-the-switch-2026-12-30` still exists. Batch 8.7
+([#125](https://github.com/denysLystopadskyy/lesson-planner/issues/125)) is
+next; it is the first batch after which there is no way back to the old
+document.
 
 ## Release-day list: the way back
 
@@ -281,5 +326,5 @@ Notes on the evidence, so that nothing reads stronger than it is:
 
 ## Where the full text is
 
-`aaed2b2:docs/plan/p8-06b-the-switch.md`. After the squash merge, get the
-commit with `git fetch origin pull/167/head`. Its sections: "Goal", "Test basis", "Existing solutions", "Product risks", "Entry criteria", "Test conditions", "Tasks", "TDD log", "The conditions of the 8.6a check", "Acceptance criteria", "Exit criteria", "The comparison of test titles", "Confirmation and regression testing", "Fault seeding", "Results", "Reviews", "The planning session's round (records and tests only)", "DEF-064, fixed after the reviews", "DEF-068: two fixes tried and taken out", "Release-day list", "The release day (2026-12-30 and 2026-12-31)", "Merge order and dependencies".
+`d5f2e2d:docs/plan/p8-06b-the-switch.md`, on `main`. That text has the design, the tests and the release-day list. It does not have the record of the release day, which is on this page. Its
+sections: "Goal", "Test basis", "Existing solutions", "Product risks", "Entry criteria", "Test conditions", "Tasks", "TDD log", "The conditions of the 8.6a check", "Acceptance criteria", "Exit criteria", "The comparison of test titles", "Confirmation and regression testing", "Fault seeding", "Results", "Reviews", "The planning session's round (records and tests only)", "DEF-064, fixed after the reviews", "DEF-068: two fixes tried and taken out", "Release-day list", "Merge order and dependencies".

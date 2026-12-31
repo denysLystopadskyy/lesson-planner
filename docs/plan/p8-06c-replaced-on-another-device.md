@@ -5,7 +5,7 @@ Phase 8 · [Plan home](README.md) · Prev: [8.6b](p8-06b-the-switch.md) · Next:
 
 **Merged** on 2026-12-31 at 11:33:57 UTC in
 [#168](https://github.com/denysLystopadskyy/lesson-planner/pull/168) as squash commit
-`d5f2e2d`. **Closed** the same day, with release step 8. Shortened on 2026-12-31. Full text: `aaed2b2` (see the end of this page).
+`d5f2e2d`. **Closed** the same day, with release step 8. Shortened on 2026-12-31. Full text: `d5f2e2d` (see the end of this page).
 
 ## Goal
 
@@ -29,10 +29,29 @@ works on the planner that is on screen when the file has been read (DEF-065).
 
 ## Release steps for the column
 
-Steps 1 to 4, 7 and 8 are done; step 5 (a new preview) was skipped. To undo:
-revert the code and keep the column. **Then ask her to reload every open tab and
-device**, because a tab of this batch has its saves refused by the older server,
-and no words on the screen say to reload.
+Steps 1 to 4, 7 and 8 are done; step 5 is skipped. All times are UTC,
+2026-12-31.
+
+- **Steps 1 to 4** (10:43 to 11:20): the migration on a temporary Neon branch,
+  then on production, a read of production, and one saved edit with the code of
+  8.6b.
+- **Step 5** (a new preview branch) was skipped. Nobody deployed the preview
+  again by hand. The push of `3395150` did build it again, on a Neon copy from
+  before the column, so this code ran on no preview with the column.
+- **Step 7, the merge** (11:33:57, read by the planning session): the owner's
+  "Merge on green". The fingerprint of `f7ce230..d5f2e2d` is
+  `1557b3a32cf382ca`, the reviewed code. `checks` and `tdd-evidence` of #168 had
+  passed. At 11:35:56 `/api/health` reported `d5f2e2d`. Signed out,
+  `POST /api/planner/open`, `POST /api/planner/changes`, `PUT /api/planner` and
+  `GET /api/documents` answer `401`. Signed in as the owner, a reload made
+  `open` answer `200`, and it wrote nothing.
+- **Step 8, the reload** (about 11:44): the owner reloaded. The teacher is
+  signed out, so she has no open tab; the owner confirmed this. Not verified:
+  her first sign-in and save with this code.
+
+**To undo:** revert the code and keep the column. **Then ask her to reload every
+open tab and device**, because a tab of this batch has its saves refused by the
+older server, and no words on the screen say to reload.
 
 ## DEF rows
 
@@ -162,5 +181,5 @@ teacher.
 
 ## Where the full text is
 
-`aaed2b2:docs/plan/p8-06c-replaced-on-another-device.md`. After the squash merge, get the
-commit with `git fetch origin pull/167/head`. Its sections: "Goal", "Onto `main`: a merge, not a rebase", "Test basis", "Existing solutions", "The mechanism for DEF-059", "Finding 2 of the review: an edit made from the old screen", "What this batch changes on the move path", "The mechanism for DEF-062", "Product risks", "Entry criteria", "Test conditions", "Tasks", "TDD log", "Acceptance criteria", "The review round (2026-12-21)", "Release steps for the column", "Exit criteria", "Confirmation and regression testing", "Fault seeding", "Results", "Merge order and dependencies".
+`d5f2e2d:docs/plan/p8-06c-replaced-on-another-device.md`, on `main`. That text was written before the merge: it shows steps 7 and 8 as open. This page holds what happened. Its
+sections: "Goal", "Onto `main`: a merge, not a rebase", "Test basis", "Existing solutions", "The mechanism for DEF-059", "Finding 2 of the review: an edit made from the old screen", "What this batch changes on the move path", "The mechanism for DEF-062", "Product risks", "Entry criteria", "Test conditions", "Tasks", "TDD log", "Acceptance criteria", "The review round (2026-12-21)", "Release steps for the column", "Exit criteria", "Confirmation and regression testing", "Fault seeding", "Results", "Merge order and dependencies".

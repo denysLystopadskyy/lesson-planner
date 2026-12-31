@@ -6,7 +6,7 @@ Phase 8 · [Plan home](README.md) · Prev: [8.6a](p8-06a-server-ready-for-the-mo
 
 **Merged** on 2026-12-21 in
 [#162](https://github.com/denysLystopadskyy/lesson-planner/pull/162). **Closed**;
-shortened on 2026-12-31. Full text: `aaed2b2` (see the end of this page).
+shortened on 2026-12-31. Full text: `d5f2e2d` (see the end of this page).
 
 ## Goal
 
@@ -25,6 +25,22 @@ helper `scripts/rehearsal-workflow.mjs`. It ran three times with success: runs
 [security-auth.md](../../.claude/context/security-auth.md) and
 [deployment.md](../../.claude/context/deployment.md). A session never starts, approves
 or re-runs this workflow.
+
+**Shown by the three runs** (read on 2026-12-31 from issue #124):
+
+- **Neon accepts `expires_at`** (50836724478: "It expires in two hours if no
+  step deletes it."). That Neon **honours** it is not shown; see below.
+- **The job's token reads the environment's rules** with `actions: read`
+  (50836724478), **and the list of deployment branch policies** that batch
+  8.6e added (50854536989: "… takes only the branch main.").
+- **`reset_password` on the branch leaves production's password alone**
+  (read after 50836724478 and 50854536989: production's only role kept its
+  `updated_at` of 2026-09-17, and `/api/health` answered `db: ok`).
+- **Both images are pulled on the runner, and the install and the rehearsal
+  run in their containers** (50836724478). The helper runs those containers
+  as uid 65534.
+- **The snapshot step works** (50854536989 and 52834158829: "A snapshot of
+  production was taken: …").
 
 ## The owner's setup before the first run
 
@@ -224,5 +240,5 @@ checked". One real run is a release-day step, not an exit criterion.
 
 ## Where the full text is
 
-`aaed2b2:docs/plan/p8-06d-rehearsal-workflow.md`. After the squash merge, get the
-commit with `git fetch origin pull/167/head`. Its sections: "Goal", "Test basis", "Existing solutions", "Fix round 1 — the design (written before its Red commit)", "Fix round 2 — what changed and why", "Fix round 3 — tests that pin what the page says", "Fix round 4 — the secret's name was taken", "Product risks", "Entry criteria", "Test conditions", "Tasks", "TDD log", "Acceptance criteria", "Exit criteria", "What the log shows", "The owner's setup before the first run", "Proposed wording of release-day steps 4 and 5 (for #159)", "Limits", "Not verified by anyone", "Confirmation and regression testing", "Fault seeding", "Results", "Merge order and dependencies".
+`d5f2e2d:docs/plan/p8-06d-rehearsal-workflow.md`, on `main`. The list of what the runs showed is newer than that text, and is on this page. Its
+sections: "Goal", "Test basis", "Existing solutions", "Fix round 1 — the design (written before its Red commit)", "Fix round 2 — what changed and why", "Fix round 3 — tests that pin what the page says", "Fix round 4 — the secret's name was taken", "Product risks", "Entry criteria", "Test conditions", "Tasks", "TDD log", "Acceptance criteria", "Exit criteria", "What the log shows", "The owner's setup before the first run", "Proposed wording of release-day steps 4 and 5 (for #159)", "Limits", "Not verified by anyone", "Confirmation and regression testing", "Fault seeding", "Results", "Merge order and dependencies".

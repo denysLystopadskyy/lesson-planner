@@ -6,7 +6,7 @@ Phase 8 · [Plan home](README.md) · Prev: [8.6d](p8-06d-rehearsal-workflow.md)
 
 **Merged** on 2026-12-21 in
 [#164](https://github.com/denysLystopadskyy/lesson-planner/pull/164). **Closed**;
-shortened on 2026-12-31. Full text: `aaed2b2` (see the end of this page).
+shortened on 2026-12-31. Full text: `d5f2e2d` (see the end of this page).
 
 ## Goal
 
@@ -73,5 +73,5 @@ change.
 
 ## Where the full text is
 
-`aaed2b2:docs/plan/p8-06e-environment-branch-rule.md`. After the squash merge, get the
-commit with `git fetch origin pull/167/head`. Its sections: "Goal", "Test basis", "Existing solutions", "Product risks", "Entry criteria", "Test conditions", "Tasks", "TDD log", "Acceptance criteria", "Exit criteria", "Confirmation and regression testing", "Fault seeding", "Results", "Not verified by anyone", "Limits", "Merge order and dependencies".
+`d5f2e2d:docs/plan/p8-06e-environment-branch-rule.md`, on `main`. The second trial run is newer than that text, and is on this page. Its
+sections: "Goal", "Test basis", "Existing solutions", "Product risks", "Entry criteria", "Test conditions", "Tasks", "TDD log", "Acceptance criteria", "Exit criteria", "Confirmation and regression testing", "Fault seeding", "Results", "Not verified by anyone", "Limits", "Merge order and dependencies".

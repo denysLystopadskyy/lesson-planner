@@ -10,8 +10,7 @@ for the move to Vercel.
 
 Source: [issue #124](https://github.com/denysLystopadskyy/lesson-planner/issues/124), comments of 2026-12-30 and 2026-12-31. The
 full list, "Release-day list", is in the full text of the
-[8.6b page](../../docs/plan/p8-06b-the-switch.md) (commit `aaed2b2`, pull request
-#167).
+[8.6b page](../../docs/plan/p8-06b-the-switch.md) (commit `d5f2e2d`).
 
 - **Read GitHub's status before the rehearsal run and again before the merge:**
   "GitHub reports Actions as operational, with no open incident". **Why:** the
