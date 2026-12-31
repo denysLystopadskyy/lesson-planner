@@ -32,6 +32,9 @@
 }
 
 .lesson {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
   padding: 4px 0;
   border-top: 1px solid var(--border-subtle);
 }
@@ -39,13 +42,13 @@
 /* One width for every day and for every time, so that the times and the names
  * stand in columns (batch 8.7). */
 .day {
-  display: inline-block;
+  flex: none;
   min-width: 6em;
   font-weight: 600;
 }
 
 .time {
-  display: inline-block;
+  flex: none;
   box-sizing: border-box;
   min-width: 5.5em;
   min-height: 24px;
@@ -62,8 +65,11 @@ button.time {
   border-color: var(--border-control);
 }
 
-/* A long name with no space must wrap, or the page scrolls sideways. */
+/* A long name wraps in its own column, also one with no space: otherwise the
+ * page scrolls sideways. */
 .name {
+  flex: 1;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 

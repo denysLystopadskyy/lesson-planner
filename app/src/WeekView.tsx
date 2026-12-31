@@ -82,13 +82,15 @@ export const WeekView = ({
               ) : (
                 <span className={styles.time}>{lesson.time ?? "no time"}</span>
               )}{" "}
-              <span className={styles.name}>{lesson.groupName}</span>
-              {lesson.date === today && (
-                <>
-                  {" "}
-                  <span className={styles.today}>today</span>
-                </>
-              )}
+              <span className={styles.name}>
+                {lesson.groupName}
+                {lesson.date === today && (
+                  <>
+                    {" "}
+                    <span className={styles.today}>today</span>
+                  </>
+                )}
+              </span>
             </li>
           ))}
         </ul>
