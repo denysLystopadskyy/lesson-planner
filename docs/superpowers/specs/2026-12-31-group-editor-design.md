@@ -8,6 +8,10 @@ screens only: no table, route of the server or saved value changes.
 participants or no usual time (`groupsToSetUp` in `times-draft.ts`).
 **Research:** [RP-14](../../research/rp14-ux-lesson-times-setup.md).
 
+> **Changed later on 2026-12-31** by [The planner around a calendar](2026-12-31-app-redesign-design.md),
+> approved by the owner. It replaces two places: the card "Set up your groups" moves from above the week to the
+> page **Groups**, and the group dialog becomes a page. The editor, its fields and its rules stay.
+
 ## Intent
 
 The first screens of batch 8.7 were too complex. The main problem was that it was

@@ -30,23 +30,52 @@ them too complex. They were built twice
 **Outside this rule:** a defect fix that changes no look and no flow. The batch
 page says so by name.
 
+## The redesign of the whole app (decided 2026-12-31)
+
+The owner's direction, word for word:
+
+> "Main page have only calendar and money for period active on calendar - day,
+> week, mont, etc."
+
+> "Set up of all defaults should go under user aacount - default price, text,
+> lesson duration, etc."
+
+**The design note is [The planner around a calendar](../../docs/superpowers/specs/2026-12-31-app-redesign-design.md).**
+The owner approved it on 2026-12-31, on a question card, word for word: "Approve
+as written". One line was added after that; the status line of the note names it.
+The research is [RP-15](../../docs/research/rp15-app-redesign/rp15-app-redesign.md).
+What was chosen:
+
+- **Three places:** Calendar (the main page), Groups, and Account. All defaults
+  are under Account.
+- **The main page** is a calendar of our own, with day, week and month, and two
+  amounts for the period on screen: given, and if every lesson is given.
+- **She edits only in the planner.** The lessons stay in the app's database.
+- **Google Calendar is for the students:** the app can make one public Google
+  calendar for each group. Nothing is read back from Google.
+
+**What this means for a batch.** A new screen is built for the pages of the note,
+not for the main page as it was before. The note has boxes and flow only, so
+**the three steps above still apply**: each batch that builds a screen of the note
+does its research, shows its demo and gets the owner's approval first. Rules and
+data work with no screen do not wait for that (owner, 2026-12-31: "Rules now,
+screens later (Recommended)", on batch 8.8).
+
+## Apple's guidelines are the reference (decided 2026-12-31)
+
+The owner's words, word for word:
+
+> "Analyze Apple UI UX rules / advice / instruction s and us enin project"
+
+**What it means here.** Apple's Human Interface Guidelines are the reference for
+**flow, words and sizes**: for example Undo instead of a question, buttons that
+say what they do, and controls of 44 pixels on touch screens. They are **not** the
+reference for the look, the icons or the fonts: the planner is a web page, not an
+Apple app. [Apple's guidelines, applied](../../docs/research/rp15-app-redesign/apple-guidelines.md)
+has the rules with their sources, and the rules that we do not follow.
+
 ## Not decided yet
 
 - **The design system** (colours, buttons, controls): `TBD`. A session is making
   it on 2026-12-31 for the owner's approval. Owner: owner. Raised 2026-12-31. No
   due date recorded.
-- **The redesign of the whole app:** `TBD`. The research report RP-15 is being
-  written. The owner's direction, word for word:
-
-  > "Main page have only calendar and money for period active on calendar - day,
-  > week, mont, etc."
-
-  > "Set up of all defaults should go under user aacount - default price, text,
-  > lesson duration, etc."
-
-  New screens on today's main page wait for this direction. Rules and data work
-  with no screen do not wait (owner, 2026-12-31: "Rules now, screens later
-  (Recommended)", on batch 8.8).
-
-  This is a direction to investigate, not a chosen design. Owner: owner. Raised
-  2026-12-31. No due date recorded.

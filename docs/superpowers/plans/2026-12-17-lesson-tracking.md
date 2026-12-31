@@ -322,6 +322,7 @@ The full page: [p8-01](../../plan/p8-01-week-schedule.md).
 
 #### 8.8b — The screens (#173)
 
+- **Direction chosen on 2026-12-31:** [The planner around a calendar](../specs/2026-12-31-app-redesign-design.md). To be planned again by the orchestrating session. The lines below are from before that choice.
 - **Needs:** 8.8a; the owner's choice of a redesign direction (research report RP-15, being written on 2026-12-31); and the research, the demo and the owner's approval of [ui-design.md](../../../.claude/context/ui-design.md).
 - **First:** a clickable mock-up of the list, the dialog and the cancel question. The teacher sees it before the code.
 - **Files:** `LessonsToConfirm.tsx`, `LessonsToReschedule.tsx`, `LessonDialog.tsx` (made in 8.7 with the start time only), `CancelLessonDialog.tsx`, `WeekView.tsx`, `CalendarEditor.tsx` (locked days).
@@ -329,13 +330,13 @@ The full page: [p8-01](../../plan/p8-01-week-schedule.md).
 
 ### 8.9 — The amounts of the week
 
-- **Screens:** `TBD`. The redesign direction may change them (owner: owner; raised 2026-12-31; no due date recorded).
+- **Direction chosen on 2026-12-31:** [The planner around a calendar](../specs/2026-12-31-app-redesign-design.md). The amounts become two figures for the period on screen (day, week or month). To be planned again by the orchestrating session.
 - **Files:** `shared/planner/amounts.ts`, `WeekAmounts.tsx`, `EarlierLessons.tsx`; `confirm_from` is set at the first start.
 - **Test focus:** decision table: status × end passed × number known × currency; totals with two currencies; a lesson that ends exactly now; the amount above 2.1 billion minor units.
 
 ### 8.10 — Neutral words
 
-- **Screens:** `TBD`. The redesign direction may change them (owner: owner; raised 2026-12-31; no due date recorded).
+- **Screens:** the redesign keeps this batch. Its words go on the screens of [The planner around a calendar](../specs/2026-12-31-app-redesign-design.md).
 - **Files:** `app/index.html`, `App.tsx`, `SignInScreen.tsx`, `message.ts` (the default template only), labels that say "student".
 - **Test focus:** a template that a user has written stays as it is; the golden message changes on purpose in one place.
 
@@ -344,3 +345,5 @@ The full page: [p8-01](../../plan/p8-01-week-schedule.md).
 - **Post step: batch 7.7, backups (#103).** Moved here by the owner on 2026-12-19 ("Postpone backups as post steps in our plan"). It needs the owner's choice of mechanism and one restore drill from at least one day back.
 
 Google Calendar, payments, and Classroom with Miro each get their own design and plan ([the whole direction](../specs/2026-12-17-lesson-tracking-overview.md)). Before the Calendar design, the owner looks up in the Google Cloud Console how the calendar permission is classified.
+
+**Phase 9 (Google Calendar), direction chosen on 2026-12-31:** one public calendar for each group, for the students: [The planner around a calendar](../specs/2026-12-31-app-redesign-design.md), Part 5. To be planned again by the orchestrating session.

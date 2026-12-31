@@ -1,6 +1,6 @@
 # The planner around a calendar — design
 
-**Status:** approved by the owner on 2026-12-31, on a question card ("Approve as written"), with the lines marked **(my call)**. It starts no code: the batches are planned next.
+**Status:** approved by the owner on 2026-12-31, on a question card ("Approve as written"), with the lines marked **(my call)**. It starts no code: the batches are planned next. **One addition was made after the approval,** on the same day: in Part 5, "Must be true before this part is built", point 2 (the owner's trial) also says "check that the stored key does not carry that permission and still works after the other one is dropped". It changes nothing that gets built.
 **Research:** [RP-15](../../research/rp15-app-redesign/rp15-app-redesign.md).
 **Mock-ups:** [Lesson Planner redesign flows](https://claude.ai/artifact/PMiGjxzZr22yTcyTSkd27s) (private to the owner; boxes and flow only, invented data). Numbers such as "board 4" are its frames.
 **Words:** "she" is the teacher. A line that ends with **(owner)** is the owner's choice of 2026-12-31. A line with **(my call)** was proposed here and can be changed. "Given" is the status `completed`.
