@@ -244,7 +244,6 @@ var describeLimitBreak = ({ kind, value, group, month }) => {
 	}
 };
 // shared/planner/convert.ts
-var USUAL_MINUTES = 60;
 var GROUP_FIELDS$1 = new Set([
 	"name",
 	"price",
@@ -345,7 +344,7 @@ var fromDocument = (data, timeZone, newId) => {
 			currency: group.currency ?? "",
 			participants: null,
 			usualTimes: {},
-			usualMinutes: USUAL_MINUTES,
+			usualMinutes: 90,
 			position,
 			months: Object.fromEntries(Object.entries(group.monthlyOverrides ?? {}).map(([month, row]) => [month, toMinor(row.price)]))
 		};
@@ -355,7 +354,7 @@ var fromDocument = (data, timeZone, newId) => {
 			groupId: item.id,
 			localDate: date,
 			startTime: null,
-			minutes: USUAL_MINUTES,
+			minutes: 90,
 			timeZone,
 			status: "planned",
 			movedTo: null,

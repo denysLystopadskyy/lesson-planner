@@ -1,10 +1,11 @@
 import { toDocument } from "../../shared/planner/convert.ts";
-import type {
-  Group,
-  GroupItem,
-  Id,
-  LessonItem,
-} from "../../shared/planner/types";
+import {
+  DEFAULT_USUAL_MINUTES,
+  type Group,
+  type GroupItem,
+  type Id,
+  type LessonItem,
+} from "../../shared/planner/types.ts";
 import { usualTimeOn } from "./lesson-times";
 import type { PlannerItems } from "./planner-sync";
 
@@ -73,7 +74,7 @@ const groupItemOf = (
   currency: group.currency ?? defaultCurrency,
   participants: was?.participants ?? null,
   usualTimes: was?.usualTimes ?? {},
-  usualMinutes: was?.usualMinutes ?? 60,
+  usualMinutes: was?.usualMinutes ?? DEFAULT_USUAL_MINUTES,
   position,
   months: Object.fromEntries(
     Object.entries(group.monthlyOverrides ?? {}).map(([month, row]) => [

@@ -1,4 +1,7 @@
-import type { GroupItem } from "../../shared/planner/types";
+import {
+  DEFAULT_USUAL_MINUTES,
+  type GroupItem,
+} from "../../shared/planner/types";
 import { WEEKDAYS, type GroupTimes, type Weekday } from "./lesson-times";
 import { minutesRefusal, participantsRefusal } from "./limits";
 import { DAY_NAMES, FULL_DAY_NAMES } from "./schedule";
@@ -21,12 +24,12 @@ export type TimesField = "participants" | "minutes" | Weekday;
 /** Why a form was refused, and the field she has to correct. */
 export type TimesRefusal = { field: TimesField; text: string };
 
-/** A new group's usual length (design, "Groups"). */
+/** What the form of a new group starts with. */
 const NEW_GROUP: GroupTimes = {
   id: "",
   participants: null,
   usualTimes: {},
-  usualMinutes: 60,
+  usualMinutes: DEFAULT_USUAL_MINUTES,
 };
 
 /** A group's values as the form shows them; `null` is a new group. */

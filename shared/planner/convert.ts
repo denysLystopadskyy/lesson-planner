@@ -1,11 +1,12 @@
 import { isCurrencyCode, isPrice } from "../limits.ts";
-import type {
-  DateKey,
-  Group,
-  GroupItem,
-  Id,
-  LessonItem,
-  MonthOverride,
+import {
+  DEFAULT_USUAL_MINUTES,
+  type DateKey,
+  type Group,
+  type GroupItem,
+  type Id,
+  type LessonItem,
+  type MonthOverride,
 } from "./types.ts";
 
 /**
@@ -21,9 +22,6 @@ import type {
  * nothing from either side. The reasons for each choice are on the batch page,
  * docs/plan/p8-03-tables-and-conversion.md, "The conversion".
  */
-
-/** A new group's usual lesson length (design, "Groups"). */
-const USUAL_MINUTES = 60;
 
 const GROUP_FIELDS = new Set([
   "name",
@@ -210,7 +208,7 @@ export const fromDocument = (
       currency: group.currency ?? "",
       participants: null,
       usualTimes: {},
-      usualMinutes: USUAL_MINUTES,
+      usualMinutes: DEFAULT_USUAL_MINUTES,
       position,
       months: Object.fromEntries(
         Object.entries(group.monthlyOverrides ?? {}).map(([month, row]) => [
@@ -226,7 +224,7 @@ export const fromDocument = (
         groupId: item.id,
         localDate: date,
         startTime: null,
-        minutes: USUAL_MINUTES,
+        minutes: DEFAULT_USUAL_MINUTES,
         timeZone,
         status: "planned",
         movedTo: null,
