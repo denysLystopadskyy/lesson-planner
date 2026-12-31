@@ -5,8 +5,8 @@ Part of [RP-15](rp15-app-redesign.md). All pages were read on **2026-12-31**. **
 ## Short answer
 
 1. **The sign-in we have is not a proven way.** Better Auth, the library under Neon Auth, can ask Google for more permissions and hand out the token. Neon's own documentation of its managed version does not describe either for Google Calendar. One needed option is ignored by Neon, and today no long-lived Google token is stored.
-2. **What works by the documentation:** a separate button, **Connect Google Calendar**, with our own server route, on the Google client that the owner already has.
-3. **One permission fits "one calendar for each group"**: `calendar.app.created`. It covers only calendars that the app made.
+2. **What works by the documentation:** a permission page of its own, apart from the sign-in, with our own server route, on the Google client that the owner already has. The [design](../../superpowers/specs/2026-12-31-app-redesign-design.md) starts it from **Share calendar**.
+3. **One permission fits "one calendar for each group"**: `calendar.app.created`. It covers only calendars that the app made. **To make them public, `calendar.acls` is needed as well**, and that one reaches all her calendars ([A calendar for students](student-calendar.md)).
 4. **Google does not have to review the app** for one or two people whom the owner knows. They see an "unverified app" warning and can go on.
 5. **In Google's "Testing" mode the access ends after 7 days.** The app must be "In production" on Google's side.
 6. **Whether Google calls this permission "sensitive" is not on any public page.** Only the Google Cloud Console shows it ([#135](https://github.com/denysLystopadskyy/lesson-planner/issues/135) stays open).
@@ -27,7 +27,7 @@ Neon advises to run Better Auth oneself when an option is needed that its manage
 
 **Conclusion [ours]:** the way through sign-in depends on behaviour that Neon does not promise, and it would put a calendar permission in the way of opening the planner. Do not build on it.
 
-## 2. A separate "Connect Google Calendar" button
+## 2. A permission page of its own
 
 This is the ordinary Google flow for a web server. Google supports asking for a permission later, when it is needed ([web server flow](https://developers.google.com/identity/protocols/oauth2/web-server), updated 2026-12-10).
 
@@ -88,6 +88,8 @@ The six-month rule matters less than it seems: she opens the app about once a mo
 Sources: [events](https://developers.google.com/workspace/calendar/api/v3/reference/events), [extended properties](https://developers.google.com/workspace/calendar/api/guides/extended-properties), [versions](https://developers.google.com/workspace/calendar/api/guides/version-resources), [synchronise](https://developers.google.com/workspace/calendar/api/guides/sync).
 
 ## Not verified
+
+- **Whether the sharing permission can be used once and not kept.** Google adds up what a person has granted to a project, and ending one token can end them all ([web server flow](https://developers.google.com/identity/protocols/oauth2/web-server)). "Not stored" is not "not granted". The owner's trial must show two things: that the stored key does not also carry the sharing permission, and that dropping the sharing key leaves the stored one alive.
 
 - The class of the permission in the Google Cloud Console ([#135](https://github.com/denysLystopadskyy/lesson-planner/issues/135)).
 - Whether Neon passes `scopes` or offline access on to Google. We did not try it: a trial writes to the production sign-in.

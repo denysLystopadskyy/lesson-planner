@@ -19,7 +19,7 @@
 ## Short answer
 
 1. **A Google Calendar embed cannot be the main page.** The page cannot learn which day, week or month she looks at, there is no day view, she cannot act on a lesson in it, and a private calendar disappears without a message in some browsers. [Details](google-embed.md)
-2. **One Google calendar for each group is possible, as a copy.** It needs a separate **Connect Google Calendar** button and one narrow permission. Google does not have to review the app for two people. [Details](google-access.md)
+2. **One Google calendar for each group is possible, as a copy.** It needs its own permission page, apart from the sign-in. A narrow permission is enough to make and fill the calendars. Sharing them, as the owner chose, needs a wider one. Google does not have to review the app for two people. [Details](google-access.md)
 3. **The lessons should stay in the app's database.** Google has no place for "given", "postponed", the saved price or "still paid". [Details](ways-to-build.md)
 4. **So the calendar on the main page is ours**, with day, week and month views, on the data that exists today. FullCalendar 7 is the library we recommend; an own grid is the better choice if dragging is not wanted. [Details](calendar-libraries.md)
 5. **The rest of the app fits into two more places:** Groups and Account. The payment message gets closer, not further away: about half the taps for a month. [Details](whole-app.md)

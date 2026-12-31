@@ -181,7 +181,7 @@ One table for the connection (the encrypted token, the state, the time of the la
 ### Must be true before this part is built
 
 1. [#102](https://github.com/denysLystopadskyy/lesson-planner/issues/102): previews copy the production database, so the key that decrypts the token must not exist on previews. A preview shows no Google button, and the local server uses a stand-in for Google.
-2. **A small trial by the owner on a real account**, before the design of the batches: connect, make a calendar, make it public with a permission that is asked for separately, add the link in a second account, on a phone and in Apple Calendar. It also answers [#135](https://github.com/denysLystopadskyy/lesson-planner/issues/135).
+2. **A small trial by the owner on a real account**, before the design of the batches: connect, make a calendar, make it public with a permission that is asked for separately, check that the stored key does not carry that permission and still works after the other one is dropped, add the link in a second account, on a phone and in Apple Calendar. It also answers [#135](https://github.com/denysLystopadskyy/lesson-planner/issues/135).
 3. **If the separate sharing permission does not work as described,** the owner decides between storing it and sharing by hand in Google.
 4. A privacy page that anyone can read. Google asks for it.
 

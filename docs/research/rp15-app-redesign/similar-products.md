@@ -33,7 +33,7 @@ Part of [RP-15](rp15-app-redesign.md). It continues [RP-14](../rp14-ux-lesson-ti
 | --- | --- | --- |
 | Money that follows the calendar | The period stands in the title: "Money, December 2026" | Days of the next month are visible in the month grid. They must not count |
 | Say what a figure covers | If she hides a group, the title says "3 of 4 groups" | A sum changes and nobody knows why. SimplePractice says it when a figure ignores the dates |
-| Split by her confirmation, not by the clock | Given, To confirm, Still planned | The word "confirmed" often means "the client said yes", so we do not use it for money |
+| Split by her confirmation, not by the clock | Given, to confirm and still planned are three different things. The owner chose two figures, so the lessons to confirm get a line of their own | The word "confirmed" often means "the client said yes", so we do not use it for money |
 | One line for each currency | UAH and PLN one under the other | Many currencies make the strip long on a phone |
 | A sign for waiting lessons | Another edge **and** the words "To confirm" | Colour alone fails WCAG 1.4.1 ([use of colour](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)), and colour already means the group |
 | Confirm many at once | The approved "Mark all as completed" | It includes a lesson that did not happen: show the list first, and offer Undo |

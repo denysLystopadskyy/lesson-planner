@@ -21,7 +21,7 @@ A new library is a decision for the context files. The batch that installs it re
 
 ## The four that we tried
 
-Test page: production build with Vite 8 and React 19.2, our security policy, browser zone Los Angeles, account zone Warsaw, 1280 and 375 pixels wide.
+Test page: production build with Vite 8 and React 19.2, the four parts of our security policy for scripts, styles, images and everything else (production has a few more), browser zone Los Angeles, account zone Warsaw, 1280 and 375 pixels wide.
 
 | | FullCalendar 7.2.0 | EventCalendar 5.25.0 | Schedule-X 4.9.2 | react-big-calendar 1.20.0 |
 | --- | --- | --- | --- | --- |

@@ -92,3 +92,9 @@ Google Calendar has a list of calendars at the side, with colours and tick boxes
 - **Layout Q:** a list of groups at the left, always visible. One tap less to a group. The calendar is narrower, and on a phone the list must go somewhere else.
 
 We recommend P: it follows the owner's words and works on a phone.
+
+## Not verified
+
+- The taps were counted in the code and on the mock-ups. Nobody has used the new flow.
+- That a teacher finds the messages under **Groups** or **Payment messages** without help.
+- How often she adds a group, and so how much the defaults save.
