@@ -70,6 +70,8 @@ The owner chose on question cards on 2026-12-31, in this order. The words are th
 
 So the chosen direction is **option 2 with another purpose**: our own calendar, edited only in the planner, and one Google calendar for each group, for her students. Edits in Google do not come back. [A calendar for students](student-calendar.md) has the facts behind answers 3 and 6 to 9.
 
+**Batch 8.8a keeps its base.** Lesson states, saved prices and history stay in the app database. What each option would do to 8.8a: [The ways to build it](ways-to-build.md#what-happens-to-batch-88a).
+
 The design: [The planner around a calendar](../../superpowers/specs/2026-12-31-app-redesign-design.md).
 
 ## What is not verified

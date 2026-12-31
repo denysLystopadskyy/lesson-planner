@@ -36,7 +36,7 @@ The owner's words: "Main page have only calendar and money for period active on 
 | Conflict dialog | Stays a dialog over every page | — |
 | Account: time zone, sign out, delete | Account | — |
 | First run: "No groups yet" | An empty calendar with one box: **Add your first group** | The three steps of a new group stay |
-| Lists of batch 8.8: "Lessons to confirm", "To reschedule" | A panel that opens from the money | Approved: a section above the week. **This overturns the place, not the rule** |
+| Lists of batch 8.8b: "Lessons to confirm", "To reschedule" | A panel that opens from the money | Approved: a section above the week. **This overturns the place, not the rule** |
 | Amounts of batch 8.9 | The money above the calendar | Approved for a week. Day and month are new |
 
 ## The payment message must not get further away
