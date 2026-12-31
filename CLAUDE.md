@@ -83,10 +83,11 @@ The phases, the merge order and every batch page are in the
   the owner checked it on their own account; the teacher's first open of it is
   not verified. **Next: 8.8a**
   ([#126](https://github.com/denysLystopadskyy/lesson-planner/issues/126), rules
-  with no screen), then 8.8b
-  ([#173](https://github.com/denysLystopadskyy/lesson-planner/issues/173), its
-  screens, after a redesign direction), 8.9 and 8.10. An account that has saved a value of 8.7 has no way back to the
-  old document.
+  with no screen). After it, in the approved order: 10.1, 10.2, 10.3, 8.9a, 10.4,
+  8.8b, 8.9b, 8.8c and 8.10, then 7.7 with issue 102, and then Phase 9; 10.1 to
+  10.4 are the redesign (the
+  [plan](docs/superpowers/plans/2026-12-17-lesson-tracking.md) has each batch).
+  An account that has saved a value of 8.7 has no way back to the old document.
   **Each batch has a GitHub issue, and the issue holds its status.** The batch
   page holds the design and the test evidence. The repository is public, so an
   issue holds no name, price, earning or lesson count of a real planner. **Only

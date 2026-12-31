@@ -209,9 +209,10 @@ must be done before the first button of 8.8b writes a state:**
 - `withScreenGroups` must use the rule of `remove`, so that a lesson whose new day is unticked
   becomes postponed.
 - `App.tsx` must take the payment message from `paymentMessageOf`, and the month rows must count the
-  charged lessons. Decide there about a month with no price of its own ("The month a lesson is
-  charged in").
-
+  charged lessons.
+- **Earlier, in batch 10.4:** a month with no price of its own ("The month a lesson is charged in"). The approved
+  plan gives 10.4 **Add lesson** and **Payment messages**, before 8.8b. "Add lesson" can make such a month, and the old
+  function has no message for it. So 10.4 must use `paymentMessageOf`, or give the month a price.
 - **DEF-080:** "Keep this screen" on a lesson that the other device **moved** leaves the other device's new
   lesson, so one lesson becomes two. The conflict does not show that lesson, so the screen cannot remove it:
   the answer of the server must carry it, as DEF-051 needs too.
