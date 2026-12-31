@@ -239,3 +239,78 @@ oldName.describe("C16 The time zone dialog — equivalence partitioning", () => 
     },
   );
 });
+
+/**
+ * A browser older than the stored name, or one that dropped it. The server
+ * took the name, because its own list has it.
+ */
+const refuseZone = (refused: string) => {
+  type Args = [
+    locales?: Intl.LocalesArgument,
+    options?: Intl.DateTimeFormatOptions,
+  ];
+  const Original = Intl.DateTimeFormat;
+  const check = (options?: Intl.DateTimeFormatOptions) => {
+    if (options?.timeZone === refused) {
+      throw new RangeError(`Invalid time zone specified: ${refused}`);
+    }
+  };
+  Intl.DateTimeFormat = new Proxy(Original, {
+    construct: (target, [locales, options]: Args) => {
+      check(options);
+      return new target(locales, options);
+    },
+    apply: (target, _self, [locales, options]: Args) => {
+      check(options);
+      return target(locales, options);
+    },
+  });
+};
+
+atMidnight.describe(
+  "C32 A stored zone that this browser does not know — equivalence partitioning",
+  () => {
+    atMidnight(
+      "The planner opens with the device's today, the account page says so, and another zone can be chosen",
+      async ({ actor, page }) => {
+        const { accountPage } = actor.abilityTo(BrowseTheWeb);
+        // Given a browser that refuses the zone of the account,
+        await page.addInitScript(refuseZone, WARSAW);
+        await page.reload();
+
+        // Then the week is the one that ends today in Los Angeles,
+        await expect(await actor.asks(weekTitle())).toHaveText(
+          "Week 15–21 Jun 2026",
+        );
+
+        // and the account page names the zone and says what "today" is.
+        await actor.attemptsTo(openAccount());
+        await expect(accountPage.section).toContainText(WARSAW);
+        await expect(accountPage.section).toContainText(
+          "This browser does not know this time zone, so “today” is the date on this device.",
+        );
+
+        // She can choose another one, and the sentence goes.
+        await actor.attemptsTo(openTimeZoneDialog());
+        await expect(accountPage.timeZoneSelect).toHaveValue(WARSAW);
+        await actor.attemptsTo(chooseTimeZone("Asia/Tokyo"));
+        await expect(accountPage.section).toContainText("Asia/Tokyo");
+        await expect(accountPage.section).not.toContainText(
+          "This browser does not know",
+        );
+      },
+    );
+
+    atMidnight(
+      "With a zone that it knows, the account page says nothing about it",
+      async ({ actor }) => {
+        const { accountPage } = actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(openAccount());
+        await expect(accountPage.section).toContainText(WARSAW);
+        await expect(accountPage.section).not.toContainText(
+          "This browser does not know",
+        );
+      },
+    );
+  },
+);

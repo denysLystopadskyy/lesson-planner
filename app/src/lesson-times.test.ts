@@ -90,6 +90,19 @@ describe("C2 today follows the zone it is given, not the machine — equivalence
   });
 });
 
+describe("C32 a stored zone that this browser does not know — equivalence partitioning", () => {
+  it.each([
+    ["America/Los_Angeles", "2026-12-20"],
+    ["Asia/Tokyo", "2026-12-21"],
+  ])("today is the date on the device, here in %s", (device, day) => {
+    expect(
+      onAMachineIn(device, () =>
+        todayIn(new Date("2026-12-20T23:30:00Z"), "Europe/Atlantis"),
+      ),
+    ).toBe(day);
+  });
+});
+
 const group = (overrides: Partial<GroupItem> = {}): GroupItem => ({
   id: "group-a",
   name: "A",
