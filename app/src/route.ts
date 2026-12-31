@@ -27,7 +27,7 @@ export type Route =
   | { view: "account" }
   /** The time zone dialog, over the account page (batch 8.7). */
   | { view: "timeZone" }
-  /** Participants and usual times of all groups (batch 8.7). */
+  /** The groups that still need details, one after another (batch 8.7). */
   | { view: "setup" }
   /** The start time of one lesson (batch 8.7). */
   | { view: "lesson"; id: string }

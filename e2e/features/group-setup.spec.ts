@@ -19,6 +19,7 @@ import {
 } from "../ui/screenplay/tasks/group-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
 import {
+  openScheduleEditor,
   cancelDateChanges,
   saveDateChanges,
   selectCalendarDays,
@@ -645,13 +646,17 @@ twoGroups.describe(
           await expect(groupModal.participantsInput).toHaveValue("4");
           expect(asked).toEqual([ASKS]);
 
-          page.once("dialog", (dialog) => void dialog.accept());
+          page.once("dialog", (dialog) => {
+            asked.push(dialog.message());
+            void dialog.accept();
+          });
           await leave(page);
           if (way === "Skip") {
             await expect(groupModal.title).toHaveText("Beta");
           } else {
             await expect(groupModal.modal).toBeHidden();
           }
+          expect(asked).toEqual([ASKS, ASKS]);
           expect(await savedPeople(request, tokenOf(sessionToken))).toEqual([
             ["Alpha", null],
             ["Beta", null],
@@ -978,6 +983,53 @@ twoGroups.describe("C24 Use 3, a new group — scenario-based testing", () => {
         .poll(() => savedGroups(request, token))
         .toContainEqual(["Gamma", 3, { "2": "10:00", "5": "11:00" }, 90]);
       expect(new URL(page.url()).hash).toMatch(/^(#\/)?$/);
+    },
+  );
+
+  // Decisions 1 and 3 on the batch page: a usual time is for the lessons from
+  // today on, and a date added later gets the usual time of that moment.
+  twoGroups(
+    "A past day ticked before the usual time was typed has no time; one added after it has",
+    async ({ actor, page, request, sessionToken }) => {
+      const times = async () => {
+        const items = await serverItems(request, tokenOf(sessionToken));
+        const group = items.groups.find(({ name }) => name === gamma.name);
+        return items.lessons
+          .filter(({ groupId }) => groupId === group?.id)
+          .map(({ localDate, startTime }) => [localDate, startTime])
+          .sort();
+      };
+      const { groupModal } = actor.abilityTo(BrowseTheWeb);
+      // Given today is Monday 15 June, and she ticks the Tuesday before too,
+      await actor.attemptsTo(
+        addGroup(gamma),
+        selectCalendarDays(2026, 5, [9, 16]),
+        saveDateChanges(),
+        typeTimes({ participants: "3", times: { Tuesday: "10:00" } }),
+      );
+      let answer = nextSaveAnswer(page);
+      await actor.attemptsTo(saveEditor());
+      expect((await answer).status()).toBe(200);
+      await expect(groupModal.modal).toBeHidden();
+      expect(await times()).toEqual([
+        ["2026-06-09", null],
+        ["2026-06-16", "10:00"],
+      ]);
+
+      // When she adds the Tuesday before that one, it gets the time.
+      await actor.attemptsTo(
+        openGroupCard("Gamma"),
+        openScheduleEditor(),
+        selectCalendarDays(2026, 5, [2]),
+      );
+      answer = nextSaveAnswer(page);
+      await actor.attemptsTo(saveDateChanges());
+      expect((await answer).status()).toBe(200);
+      expect(await times()).toEqual([
+        ["2026-06-02", "10:00"],
+        ["2026-06-09", null],
+        ["2026-06-16", "10:00"],
+      ]);
     },
   );
 

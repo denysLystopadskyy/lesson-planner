@@ -137,9 +137,11 @@ export const withGroupTimes = (
 
 /**
  * The planner after one planned lesson got another start time, or none. Its
- * length stays: that belongs to the group (the owner, 2026-12-31). The time is
- * then hers, so a later change of the usual time leaves it (`followed`). The
- * same items come back when nothing changed.
+ * length stays: that belongs to the group (the owner, 2026-12-31). A later
+ * change of the usual time leaves a time that differs from the old usual one.
+ * A lesson with no time gets the new usual time, also when she emptied it
+ * herself: the app cannot tell the two apart (`followed`). The same items come
+ * back when nothing changed.
  */
 export const withLessonTime = (
   items: PlannerItems,
