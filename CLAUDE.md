@@ -171,7 +171,7 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
 - `vercel.json` — the region, the `/api` rewrite and the response headers.
   `neon.ts` — the Neon policy, empty on purpose.
 - `docs/plan/` — the plan: the hub, one page per batch, the DEF registry, the
-  lessons. `docs/research/` — thirteen research reports.
+  lessons. `docs/research/` — fourteen research reports.
 - `.github/workflows/` — CI (the `checks` job is required on `main`; the `tdd-evidence` job is not)
   and `baselines.yml`, a manual run that renders the Linux pixel baselines.
 
