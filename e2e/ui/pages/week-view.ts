@@ -12,6 +12,12 @@ export class WeekView {
   readonly nextButton: Locator;
   readonly lessons: Locator;
   readonly emptySentence: Locator;
+  /** The dialog for the start time of one lesson (batch 8.7). */
+  readonly timeDialog: Locator;
+  readonly timeInput: Locator;
+  readonly timeRefusal: Locator;
+  readonly saveTimeButton: Locator;
+  readonly cancelTimeButton: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -32,5 +38,20 @@ export class WeekView {
     });
     this.lessons = page.getByTestId("week-lesson");
     this.emptySentence = page.getByText("No lessons this week.");
+    this.timeDialog = page.getByRole("dialog", { name: "Change time" });
+    this.timeInput = this.timeDialog.getByLabel("Start time");
+    this.timeRefusal = this.timeDialog.getByRole("alert");
+    this.saveTimeButton = this.timeDialog.getByRole("button", { name: "Save" });
+    this.cancelTimeButton = this.timeDialog.getByRole("button", {
+      name: "Cancel",
+    });
+  }
+
+  /** The button of one lesson, by its group and day, such as "Wed 17 Jun". */
+  changeTimeButton(group: string, day: string): Locator {
+    return this.section.getByRole("button", {
+      name: `Change time: ${group}, ${day}`,
+      exact: true,
+    });
   }
 }

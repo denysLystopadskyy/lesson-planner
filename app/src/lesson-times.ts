@@ -128,6 +128,15 @@ export const withGroupTimes = (
   return { ...items, groups, lessons };
 };
 
+/** Stub of the Red commit; the tests say what it must do. */
+export const withLessonTime: (
+  items: PlannerItems,
+  id: string,
+  startTime: TimeKey | null,
+) => PlannerItems = () => {
+  throw new Error("not implemented");
+};
+
 /**
  * The planner in another time zone: its planned lessons from today on go with
  * it, and every other lesson keeps its zone (the design, "Time zone"). Today

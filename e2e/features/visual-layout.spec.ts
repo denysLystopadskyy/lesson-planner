@@ -11,6 +11,7 @@ import {
   openGroupSetup,
   typeGroupTimes,
 } from "../ui/screenplay/tasks/group-setup-tasks";
+import { openLessonTime } from "../ui/screenplay/tasks/week-tasks";
 import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
 import { openScheduleEditor } from "../ui/screenplay/tasks/schedule-tasks";
 import { openTemplateEditor } from "../ui/screenplay/tasks/template-tasks";
@@ -191,7 +192,9 @@ headerStructure.describe("Visual layout — state transition testing", () => {
   - button "This week"
   - button "Next week"
   - list:
-    - listitem: Mon 15 Jun no time Monday Beginners today
+    - listitem:
+      - text: Mon 15 Jun no time Monday Beginners today
+      - button "Change time: Monday Beginners, Mon 15 Jun"
   - paragraph: 2 groups have no number of participants or no usual time.
   - button "Participants and times"
 - heading "Monday Beginners" [level=2]
@@ -331,6 +334,19 @@ setupForm.describe("Visual layout — state transition testing", () => {
 
     await pinSavedTime(page);
     await expect(page).toHaveScreenshot("group-setup.png");
+  });
+});
+
+const lessonTime = configureTest({ serverState: populated() });
+
+lessonTime.describe("Visual layout — state transition testing", () => {
+  lessonTime("The time of one lesson", async ({ actor, page }) => {
+    const { weekView } = actor.abilityTo(BrowseTheWeb);
+    await actor.attemptsTo(openLessonTime("Monday Beginners", "Mon 15 Jun"));
+    await expect(weekView.timeInput).toBeVisible();
+
+    await pinSavedTime(page);
+    await expect(page).toHaveScreenshot("lesson-time.png");
   });
 });
 

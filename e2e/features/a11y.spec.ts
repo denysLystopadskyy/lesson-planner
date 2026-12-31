@@ -8,6 +8,7 @@ import {
   openAccount,
   openTimeZoneDialog,
 } from "../ui/screenplay/tasks/account-tasks";
+import { openLessonTime } from "../ui/screenplay/tasks/week-tasks";
 import { openGroupSetup } from "../ui/screenplay/tasks/group-setup-tasks";
 import { openBackupMenu } from "../ui/screenplay/tasks/backup-menu-tasks";
 import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
@@ -217,6 +218,20 @@ main.describe("Accessibility", () => {
   );
 
   main(
+    "The time of one lesson has no axe violations",
+    { tag: "@a11y" },
+    async ({ actor, page }) => {
+      const { weekView } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openLessonTime("Monday Beginners", "Tue 16 Jun"));
+      await expect(weekView.timeDialog).toBeVisible();
+
+      const violations = await violationsOn(page);
+
+      expect(summarise(violations)).toBe("");
+    },
+  );
+
+  main(
     "The time zone dialog has no axe violations",
     { tag: "@a11y" },
     async ({ actor, page }) => {
@@ -297,10 +312,11 @@ keyboard.describe("Accessibility", () => {
       await expect(planner.addGroupButton).toBeFocused();
 
       // Then on through the toolbar, the banner's sign-in button and the three
-      // week buttons, and "Participants and times", to the first card. Twelve
-      // presses since batch 8.7, eleven before it, eight before batch 8.1,
+      // week buttons, the time of the week's one lesson, and "Participants and
+      // times", to the first card. Thirteen presses since batch 8.7, eleven
+      // before it, eight before batch 8.1,
       // seven before batch 5.3a.
-      for (let press = 0; press < 12; press += 1) {
+      for (let press = 0; press < 13; press += 1) {
         await page.keyboard.press("Tab");
       }
       await page.keyboard.press("Enter");

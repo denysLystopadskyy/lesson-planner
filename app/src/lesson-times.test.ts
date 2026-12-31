@@ -4,6 +4,7 @@ import {
   todayIn,
   usualTimeOn,
   withGroupTimes,
+  withLessonTime,
   withTimeZone,
   type GroupTimes,
 } from "./lesson-times";
@@ -287,6 +288,41 @@ describe("C7 the usual length goes from 60 to 90 minutes — decision table test
       ),
     ).toMatchObject({ startTime: "19:15", minutes: 90 });
   });
+});
+
+describe("C21 the start time of one lesson — equivalence partitioning", () => {
+  const items = planner(
+    [group()],
+    [
+      lesson({ startTime: "17:00" }),
+      lesson({ id: "lesson-2", localDate: "2026-06-29", startTime: "17:00" }),
+    ],
+  );
+
+  it.each([
+    ["another time", "19:15"],
+    ["no time", null],
+  ])("%s: that lesson changes, in this one value", (_title, startTime) => {
+    expect(withLessonTime(items, "lesson-1", startTime)).toEqual({
+      ...items,
+      lessons: [lesson({ startTime }), items.lessons[1]],
+    });
+  });
+
+  it("the time it has already gives back the same items", () => {
+    expect(withLessonTime(items, "lesson-1", "17:00")).toBe(items);
+  });
+
+  it.each(["completed", "cancelled", "postponed", "moved"] as const)(
+    "a lesson that is %s keeps its time",
+    (status) => {
+      const other = planner(
+        [group()],
+        [lesson({ startTime: "17:00", status })],
+      );
+      expect(withLessonTime(other, "lesson-1", "19:15")).toBe(other);
+    },
+  );
 });
 
 describe("C8 the time zone goes from Warsaw to another — decision table testing", () => {

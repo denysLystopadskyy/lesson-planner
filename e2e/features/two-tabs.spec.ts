@@ -18,6 +18,7 @@ import {
   openGroupSetup,
   typeGroupTimes,
 } from "../ui/screenplay/tasks/group-setup-tasks";
+import { openLessonTime } from "../ui/screenplay/tasks/week-tasks";
 import { importBackup } from "../ui/screenplay/tasks/csv-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
 import {
@@ -517,6 +518,29 @@ withLessons.describe(
         // then the form is gone, and nothing of it was saved.
         await expect(other.page.locator("#conflictModal")).toHaveCount(0);
         await expect(groupSetup.dialog).toHaveCount(0);
+        await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
+        expect(await theGroups(request, token)).toEqual([FIRST_TAB_SAVED]);
+      },
+    );
+
+    withLessons(
+      "Use the saved version closes the time of one lesson too",
+      async ({ actor, page, context, request, sessionToken }) => {
+        const token = tokenOf(sessionToken);
+        const other = await secondTab(context, page.url(), token);
+        const { weekView } = other.actor.abilityTo(BrowseTheWeb);
+        const { release } = await renameOnItsWay({ page, actor }, other);
+        await other.actor.attemptsTo(
+          closeModalWithEscape(),
+          openLessonTime("Renamed", "Mon 15 Jun"),
+        );
+        await weekView.timeInput.fill("10:00");
+
+        release();
+        await useSaved(other.page).click();
+
+        await expect(other.page.locator("#conflictModal")).toHaveCount(0);
+        await expect(weekView.timeDialog).toHaveCount(0);
         await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
         expect(await theGroups(request, token)).toEqual([FIRST_TAB_SAVED]);
       },

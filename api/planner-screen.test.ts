@@ -7,6 +7,7 @@ import {
 } from "../app/src/message.ts";
 import {
   withGroupTimes,
+  withLessonTime,
   withTimeZone,
   type GroupTimes,
 } from "../app/src/lesson-times.ts";
@@ -696,6 +697,17 @@ const actionArb: fc.Arbitrary<{
       withGroupTimes(items, groupTimesOf(items, raw).slice(0, 1), "2025-06-15"),
   })),
   fc
+    .record({ at: fc.nat(), time: fc.option(clockArb) })
+    .map(({ at, time }) => ({
+      title: "one lesson",
+      act: (items: PlannerItems) =>
+        withLessonTime(
+          items,
+          items.lessons[at % Math.max(items.lessons.length, 1)]?.id ?? "",
+          time,
+        ),
+    })),
+  fc
     .constantFrom("UTC", "Asia/Tokyo", "America/Los_Angeles", ZONE)
     .map((zone) => ({
       title: `the time zone ${zone}`,
@@ -751,6 +763,7 @@ describe("8.7 C9 what an action may change on a kept lesson — checklist-based 
     ).toHaveLength(4);
     expect(seen).toContain("the setup form, all groups");
     expect(seen).toContain("the group form, one group");
+    expect(seen).toContain("one lesson");
     expect(seen).toContain("calendar or group form");
   });
 });
@@ -770,6 +783,24 @@ describe("8.7 C10 the new values change no payment message — metamorphic testi
         );
         expect(messages(next)).toEqual(messages(items));
       }),
+    );
+  });
+
+  it("not the start time of one lesson", () => {
+    fc.assert(
+      fc.property(
+        plannerArb,
+        fc.nat(),
+        fc.option(clockArb),
+        (data, at, time) => {
+          const items = movedItems(data);
+          const id =
+            items.lessons[at % Math.max(items.lessons.length, 1)]?.id ?? "";
+          expect(messages(withLessonTime(items, id, time))).toEqual(
+            messages(items),
+          );
+        },
+      ),
     );
   });
 

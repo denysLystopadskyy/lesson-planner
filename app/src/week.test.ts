@@ -178,6 +178,19 @@ describe("lessonsInWeek — boundary value analysis", () => {
     ).toEqual(["2026-06-15", "2026-06-16"]);
   });
 
+  // Batch 8.7, C21: the time of a completed lesson cannot be changed.
+  it("says which lessons are planned", () => {
+    const lessons = [
+      lesson("a", "2026-06-15"),
+      lesson("a", "2026-06-16", null, "completed"),
+    ];
+    expect(
+      lessonsInWeek({ groups: [group("a", "A")], lessons }, MONDAY).map(
+        (row) => row.planned,
+      ),
+    ).toEqual([true, false]);
+  });
+
   it("is empty without groups", () => {
     expect(lessonsInWeek({ groups: [], lessons: [] }, MONDAY)).toEqual([]);
   });

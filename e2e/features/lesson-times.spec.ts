@@ -12,11 +12,21 @@ import {
   saveDateChanges,
   selectCalendarDay,
 } from "../ui/screenplay/tasks/schedule-tasks";
+import {
+  openLessonTime,
+  saveLessonTime,
+} from "../ui/screenplay/tasks/week-tasks";
+import {
+  openGroupSetup,
+  saveGroupSetup,
+  typeGroupTimes,
+} from "../ui/screenplay/tasks/group-setup-tasks";
+import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import { weekLessons } from "../ui/screenplay/questions/week-questions";
 
 /**
  * The time of a lesson, in the week and through the calendar — plan batch 8.7,
- * test conditions C5 and C17 (docs/plan/p8-07-lesson-times.md).
+ * test conditions C5, C17 and C21 (docs/plan/p8-07-lesson-times.md).
  *
  * The clock is fixed at Monday 15 June 2026, in UTC. Alpha is usually at 17:00
  * on Mondays and on Wednesdays, and its lesson on Wednesday was set to 19:15
@@ -121,6 +131,121 @@ twoGroups.describe(
           saveDateChanges(),
           closeModalWithEscape(),
         );
+        await expect(await actor.asks(weekLessons())).toHaveText([
+          "Mon 15 Jun 17:00 Alpha today",
+          "Wed 17 Jun 19:15 Alpha",
+          "Wed 17 Jun no time Beta",
+        ]);
+      },
+    );
+  },
+);
+
+twoGroups.describe(
+  "C21 The start time of one lesson — state transition testing",
+  () => {
+    twoGroups(
+      "A new time, then no time: only that lesson changes, and only its time",
+      async ({ actor, page, request, sessionToken }) => {
+        const token = tokenOf(sessionToken);
+        const { weekView } = actor.abilityTo(BrowseTheWeb);
+        const before = await serverItems(request, token);
+        const changedTo = (startTime: string | null) =>
+          before.lessons.map((lesson) =>
+            lesson.localDate === "2026-06-15"
+              ? { ...lesson, startTime }
+              : lesson,
+          );
+        const byId = <T extends { id: string }>(list: T[]): T[] =>
+          [...list].sort((a, b) => a.id.localeCompare(b.id));
+
+        // When she sets another time,
+        let answer = nextSaveAnswer(page);
+        await actor.attemptsTo(openLessonTime("Alpha", "Mon 15 Jun"));
+        await expect(weekView.timeInput).toHaveValue("17:00");
+        await actor.attemptsTo(saveLessonTime("16:30"));
+        expect((await answer).status()).toBe(200);
+
+        // Then the week shows it, and nothing else changed on the server.
+        await expect(weekView.timeDialog).toBeHidden();
+        await expect(await actor.asks(weekLessons())).toHaveText([
+          "Mon 15 Jun 16:30 Alpha today",
+          "Wed 17 Jun 19:15 Alpha",
+          "Wed 17 Jun no time Beta",
+        ]);
+        expect(byId((await serverItems(request, token)).lessons)).toEqual(
+          byId(changedTo("16:30")),
+        );
+
+        // And an empty field is no time.
+        answer = nextSaveAnswer(page);
+        await actor.attemptsTo(
+          openLessonTime("Alpha", "Mon 15 Jun"),
+          saveLessonTime(""),
+        );
+        expect((await answer).status()).toBe(200);
+        await expect(await actor.asks(weekLessons())).toHaveText([
+          "Mon 15 Jun no time Alpha today",
+          "Wed 17 Jun 19:15 Alpha",
+          "Wed 17 Jun no time Beta",
+        ]);
+        expect(byId((await serverItems(request, token)).lessons)).toEqual(
+          byId(changedTo(null)),
+        );
+      },
+    );
+
+    twoGroups(
+      "A time set by hand stays when the usual time changes later",
+      async ({ actor }) => {
+        await actor.attemptsTo(
+          openLessonTime("Alpha", "Mon 15 Jun"),
+          saveLessonTime("16:30"),
+          openGroupSetup(),
+          typeGroupTimes("Alpha", { times: { Monday: "18:00" } }),
+          saveGroupSetup(),
+        );
+        await expect(await actor.asks(weekLessons())).toHaveText([
+          "Mon 15 Jun 16:30 Alpha today",
+          "Wed 17 Jun 19:15 Alpha",
+          "Wed 17 Jun no time Beta",
+        ]);
+      },
+    );
+
+    // The owner, 2026-12-31: "Time only". The length belongs to the group.
+    twoGroups(
+      "The dialog shows the length and has no field for it",
+      async ({ actor }) => {
+        const { weekView } = actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(openLessonTime("Alpha", "Mon 15 Jun"));
+        await expect(weekView.timeDialog).toContainText("Alpha, Mon 15 Jun");
+        await expect(weekView.timeDialog).toContainText(
+          "This lesson takes 90 minutes. You set the usual length of a group under “Participants and times”.",
+        );
+        await expect(weekView.timeDialog.locator("input")).toHaveCount(1);
+      },
+    );
+
+    twoGroups(
+      "A time typed only in part is refused, and Cancel and Escape change nothing",
+      async ({ actor, page }) => {
+        const { weekView } = actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(openLessonTime("Beta", "Wed 17 Jun"));
+        await weekView.timeInput.focus();
+        await page.keyboard.type("05");
+        await weekView.saveTimeButton.click();
+        await expect(weekView.timeRefusal).toHaveText(
+          "The time is not complete. Type a time such as 17:00, or leave it empty.",
+        );
+        await expect(weekView.timeInput).toBeFocused();
+        await weekView.cancelTimeButton.click();
+        await expect(weekView.timeDialog).toBeHidden();
+
+        await actor.attemptsTo(openLessonTime("Alpha", "Mon 15 Jun"));
+        await weekView.timeInput.fill("10:00");
+        await page.keyboard.press("Escape");
+        await expect(weekView.timeDialog).toBeHidden();
         await expect(await actor.asks(weekLessons())).toHaveText([
           "Mon 15 Jun 17:00 Alpha today",
           "Wed 17 Jun 19:15 Alpha",
