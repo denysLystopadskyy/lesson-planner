@@ -215,13 +215,23 @@ twoGroups.describe(
 
     // The owner, 2026-12-31: "Time only". The length belongs to the group.
     twoGroups(
-      "The dialog shows the length and has no field for it",
-      async ({ actor }) => {
+      "The dialog shows the length of the lesson, not of its group, and has no field for it",
+      async ({ actor, page, request, sessionToken }) => {
         const { weekView } = actor.abilityTo(BrowseTheWeb);
+        // Such a lesson comes from a backup or from before a new usual length.
+        await editServer(request, tokenOf(sessionToken), (items) => ({
+          ...items,
+          lessons: items.lessons.map((lesson) =>
+            lesson.localDate === "2026-06-15"
+              ? { ...lesson, minutes: 45 }
+              : lesson,
+          ),
+        }));
+        await page.reload();
         await actor.attemptsTo(openLessonTime("Alpha", "Mon 15 Jun"));
         await expect(weekView.timeDialog).toContainText("Alpha, Mon 15 Jun");
         await expect(weekView.timeDialog).toContainText(
-          "This lesson takes 90 minutes. You set the usual length of a group under “Participants and times”.",
+          "This lesson takes 45 minutes. You set the usual length of a group under “Participants and times”.",
         );
         await expect(weekView.timeDialog.locator("input")).toHaveCount(1);
       },

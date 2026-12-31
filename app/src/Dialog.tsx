@@ -13,10 +13,9 @@ import styles from "./Dialog.module.css";
  *   inert, so a screen reader cannot reach it either. The old markup set
  *   `aria-modal="true"`, which *claimed* that and could not deliver it: three
  *   tabs walked the dialog and the fourth landed on the toolbar behind.
- * - **Escape closes.** The key itself is handled here, and the platform's
- *   `cancel` event only for a close request with no key, such as Android's
- *   back gesture (batch 8.7). Chromium sends `cancel` twice for one Escape in
- *   a time field, and the second cannot be refused.
+ * - **Escape closes**, as the platform's `cancel` event. In a time field the
+ *   key itself is handled (batch 8.7): Chromium sends `cancel` twice for one
+ *   Escape there, and the second cannot be refused.
  * - **Focus returns** to whatever opened the dialog.
  *
  * A hand-rolled trap can do all of this and usually gets one case wrong —
@@ -90,16 +89,20 @@ export const Dialog = ({
       aria-label={label}
       aria-describedby={describedBy}
       onKeyDown={(event) => {
-        // Escape that ends the composing of a character is not a wish to
-        // leave. Preventing the key ends the browser's own close request, so
-        // no `cancel` follows.
-        if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+        // Only in a time field. Preventing the key ends the browser's own
+        // close request, so no `cancel` follows. With the picker open, the
+        // picker takes the key and nothing arrives here.
+        const { target } = event;
+        const inTimeField =
+          target instanceof HTMLInputElement && target.type === "time";
+        if (event.key !== "Escape" || !inTimeField) return;
         event.preventDefault();
         if (escapeCloses) onClose();
       }}
       onCancel={(event) => {
-        // Prevented so the browser does not close the element behind React's
-        // back, leaving the component mounted and the dialog gone.
+        // The platform's Escape. Prevented so the browser does not close the
+        // element behind React's back, leaving the component mounted and the
+        // dialog gone.
         event.preventDefault();
         if (escapeCloses) onClose();
       }}
