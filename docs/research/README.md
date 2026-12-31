@@ -3,8 +3,9 @@
 Nine reports on the Group Lesson Planner, produced 2026-08-20, a tenth on 2026-09-09
 (RP-10, the service evaluation that shaped plan Phases 4–6), an eleventh on 2026-10-17
 (RP-11, a review of the docs, the test process and the AI setup), a twelfth on 2026-12-17
-(RP-12, how to organise the data for lesson tracking), and a thirteenth on 2026-12-19
-(RP-13, testing an app that signs in with Google).
+(RP-12, how to organise the data for lesson tracking), a thirteenth on 2026-12-19
+(RP-13, testing an app that signs in with Google), and a fourteenth on 2026-12-31
+(RP-14, a simpler flow for participants and lesson times).
 
 **Only the Markdown is committed, and it is the source of record.** Each report can also be
 built as a standalone offline HTML file and an A4 PDF with page numbers, identical in
@@ -40,6 +41,7 @@ RP-09, and the three pages under it hold the vendor figures with access dates.
 | RP-11 | [Review: docs, test process, AI setup](rp11-docs-process-review/rp11-docs-process-review.md) | Whether development is test-first, which records are stale or false after the switch to Neon Auth, whether the MCP servers and skills work, and which sentences are too hard for B2 readers | — (markdown wiki, five pages) |
 | RP-12 | [How to organise the data: documents, tables or NoSQL](rp12-data-modeling/rp12-data-modeling.md) | Whether lesson tracking should use a NoSQL database, why lessons need one record each, and the sources behind the data modelling rules | — (markdown, one page) |
 | RP-13 | [Testing apps with Google sign-in](rp13-google-sign-in-testing/rp13-google-sign-in-testing.md) | Whether a session signed in by hand can drive checks on production, and what other products do instead | — (markdown, one page) |
+| RP-14 | [Setting up groups and lesson times: a simpler flow](rp14-ux-lesson-times-setup.md) | How lesson products, calendars, schedulers and design guides handle weekly times, and ranked proposals to simplify the screens of batch 8.7 | — (markdown, one page) |
 
 Totals for RP-01 to RP-09: about 136,000 words, 142 tables, 246 cited sources each with an
 access date, and 34 deduplicated implementation prompts. RP-10 adds about 15,000 words
