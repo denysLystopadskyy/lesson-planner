@@ -448,6 +448,35 @@ twoGroups.describe(
       );
     }
 
+    // The months stay under the open editor, and their buttons open the
+    // calendar in its place.
+    twoGroups(
+      "Something typed: Edit Schedule asks, and she can stay or go on to the calendar",
+      async ({ actor, page }) => {
+        const { groupModal, calendarEditor } = actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(openGroupCard("Alpha"));
+        await groupModal.enterEditMode();
+        await actor.attemptsTo(typeTimes({ participants: "4" }));
+
+        const asked: string[] = [];
+        page.once("dialog", (dialog) => {
+          asked.push(dialog.message());
+          void dialog.dismiss();
+        });
+        await groupModal.openScheduleEditor();
+        await expect(groupModal.participantsInput).toHaveValue("4");
+        expect(asked).toEqual([ASKS]);
+
+        page.once("dialog", (dialog) => void dialog.accept());
+        await groupModal.openScheduleEditor();
+        await expect(calendarEditor.dayCell(2026, 5, 15)).toBeVisible();
+        await actor.attemptsTo(cancelDateChanges());
+        await expect(groupModal.participantsDisplay).toHaveText(
+          "Not entered yet",
+        );
+      },
+    );
+
     twoGroups(
       "A time typed only in part counts as typed",
       async ({ actor, page }) => {

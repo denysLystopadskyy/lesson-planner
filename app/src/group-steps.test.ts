@@ -12,6 +12,7 @@ describe("8.7 C27 the steps of the group dialog — state transition testing", (
     ["open", "summary", "schedule", "calendar"],
     ["open", "editor", "done", "summary"],
     ["open", "editor", "cancel", "summary"],
+    ["open", "editor", "schedule", "calendar"],
     ["open", "calendar", "done", "summary"],
     ["open", "calendar", "cancel", "summary"],
     ["add", "details", "done", "calendar"],
