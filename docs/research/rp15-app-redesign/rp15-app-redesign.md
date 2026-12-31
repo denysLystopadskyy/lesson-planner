@@ -23,9 +23,11 @@
 3. **The lessons should stay in the app's database.** Google has no place for "given", "postponed", the saved price or "still paid". [Details](ways-to-build.md)
 4. **So the calendar on the main page is ours**, with day, week and month views, on the data that exists today. FullCalendar 7 is the library we recommend; an own grid is the better choice if dragging is not wanted. [Details](calendar-libraries.md)
 5. **The rest of the app fits into two more places:** Groups and Account. The payment message gets closer, not further away: about half the taps for a month. [Details](whole-app.md)
-6. **Similar products** show two figures, done and expected. She confirms by hand, so our page needs three: given, to confirm, still planned. [Details](similar-products.md)
+6. **Similar products** show two figures, done and expected. She confirms by hand, so a third kind exists: past, not confirmed. We recommended three figures; the owner chose two, with a line for the lessons that wait. [Details](similar-products.md)
 
 ## The options
+
+This is the first round, as it was shown to the owner. The answers led to a second round, below.
 
 | | What it is | For | Against |
 | --- | --- | --- | --- |
@@ -44,12 +46,27 @@ Which decisions and batches each one keeps or overturns: [Ways to build it](ways
 | [Google embed](google-embed.md) | Question B: the period on screen, private calendars, actions |
 | [Ways to build it](ways-to-build.md) | The options, who holds the lessons, cost |
 | [Calendar libraries](calendar-libraries.md) | Which library, or none |
+| [A calendar for students](student-calendar.md) | Sharing with a link, and libraries for changes in both places |
 | [Similar products](similar-products.md) | A calendar as the main page, money for the period, defaults |
 | [The whole app](whole-app.md) | Where every feature goes, the defaults, the money figure |
 
 ## What the owner chose
 
-Not chosen yet.
+The owner chose on question cards on 2026-12-31, in this order. The words are the owner's; the teacher's name is replaced by [the teacher], because this repository is public.
+
+1. **Direction.** Offered: options 1, 2 and 3 above. Answer: "We display info fron google calendar linked to geoupes. Changes can be done in both services. Research suitable library for it"
+2. **Where the Google calendars come from.** Answer: "Both ways" (made by the app, or her own ones linked).
+3. **What to do with a change made in Google.** Answer, which changed the direction: "Google can hold schedule, service hold earnings and state of lesson ask when event is deleted, we should keep track of canceled event for statistics. Brainstorm the idea of [the teacher] making schedule in our application, making events in our application, and tracking the statuses, the reschedules, cancels, completed on the client. And Google Calendar link is used to share with her students, and they should be able to import that calendar link and use it in their personal calendars."
+4. **Money for the period.** Answer: "Two figures" (given, and the total if every lesson is given).
+5. **Groups.** Answer: "On their own page (Recommended)".
+6. **The link for students.** Offered: A, a link from our app; B, a shared Google calendar that the app fills, edited only in the planner; C, B with edits from Google. Answer: "B: shared Google calendar".
+7. **Who can open it.** Answer: "Anyone with the link (Recommended)".
+8. **Who switches sharing on.** Answer: "The app, with one button (Recommended)".
+9. **Linking a calendar of her own.** Answer: "No, the app makes them (Recommended)". It replaces answer 2, which was given when edits in Google still counted.
+
+So the chosen direction is **option 2 with another purpose**: our own calendar, edited only in the planner, and one Google calendar for each group, for her students. Edits in Google do not come back. [A calendar for students](student-calendar.md) has the facts behind answers 3 and 6 to 9.
+
+The design: [The planner around a calendar](../../superpowers/specs/2026-12-31-app-redesign-design.md).
 
 ## What is not verified
 

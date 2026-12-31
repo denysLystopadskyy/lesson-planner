@@ -1,6 +1,6 @@
 # RP-15 — The whole app around the calendar
 
-Part of [RP-15](rp15-app-redesign.md). Read from the code on `main` at `4eba791` on 2026-12-31. The mock-ups have the same numbers as this page. Everything here is a proposal [ours], unless it says "today" or "approved".
+Part of [RP-15](rp15-app-redesign.md). Read from the code on `main` at `4eba791` on 2026-12-31. The mock-ups have the same numbers as this page. Everything here is a proposal [ours], unless it says "today" or "approved". It was written before the owner chose. **The owner then chose two figures (Y) and layout P**; the [design](../../superpowers/specs/2026-12-31-app-redesign-design.md) wins where it differs.
 
 The owner's words: "Main page have only calendar and money for period active on calendar - day, week, mont, etc." and "Set up of all defaults should go under user aacount - default price, text, lesson duration, etc."
 
@@ -36,7 +36,7 @@ The owner's words: "Main page have only calendar and money for period active on 
 | Conflict dialog | Stays a dialog over every page | — |
 | Account: time zone, sign out, delete | Account | — |
 | First run: "No groups yet" | An empty calendar with one box: **Add your first group** | The three steps of a new group stay |
-| Lists of batch 8.8: "Lessons to confirm", "To reschedule" | A panel that opens from "To confirm" in the money | Approved: a section above the week. **This overturns the place, not the rule** |
+| Lists of batch 8.8: "Lessons to confirm", "To reschedule" | A panel that opens from the money | Approved: a section above the week. **This overturns the place, not the rule** |
 | Amounts of batch 8.9 | The money above the calendar | Approved for a week. Day and month are new |
 
 ## The payment message must not get further away
@@ -69,7 +69,7 @@ A calendar does not say "it is time to send the messages". The button **Payment 
 
 ## Which money figure
 
-The same invented week in three forms (page "Money and layout" of the canvas):
+The same invented week in three forms (last page of the canvas):
 
 | | Given | To confirm | Still planned |
 | --- | --- | --- | --- |

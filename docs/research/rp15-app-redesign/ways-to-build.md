@@ -2,6 +2,8 @@
 
 Part of [RP-15](rp15-app-redesign.md). Written on 2026-12-31 from [Google access](google-access.md), [Google embed](google-embed.md), the approved designs and the code. Efforts are estimates [ours]. A **batch** is one pull request of the size of batches 8.1 to 8.7.
 
+> **After the owner's answers (2026-12-31):** option 2 was chosen with another purpose. The Google calendars are public and for her students, not a private copy for herself. That adds a permission and about one batch: [A calendar for students](student-calendar.md).
+
 ## The options
 
 | | What it is | Result |

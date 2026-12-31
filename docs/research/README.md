@@ -43,7 +43,7 @@ RP-09, and the three pages under it hold the vendor figures with access dates.
 | RP-12 | [How to organise the data: documents, tables or NoSQL](rp12-data-modeling/rp12-data-modeling.md) | Whether lesson tracking should use a NoSQL database, why lessons need one record each, and the sources behind the data modelling rules | — (markdown, one page) |
 | RP-13 | [Testing apps with Google sign-in](rp13-google-sign-in-testing/rp13-google-sign-in-testing.md) | Whether a session signed in by hand can drive checks on production, and what other products do instead | — (markdown, one page) |
 | RP-14 | [Setting up groups and lesson times: a simpler flow](rp14-ux-lesson-times-setup.md) | How lesson products, calendars, schedulers and design guides handle weekly times, and ranked proposals to simplify the screens of batch 8.7 | — (markdown, one page) |
-| RP-15 | [A redesign of the whole app around a calendar](rp15-app-redesign/rp15-app-redesign.md) | Whether Google Calendar can be the main page (an embed cannot), who should hold the lessons, which calendar library fits, where every feature and default goes, and what the owner chose | — (markdown wiki, seven pages) |
+| RP-15 | [A redesign of the whole app around a calendar](rp15-app-redesign/rp15-app-redesign.md) | Whether Google Calendar can be the main page (an embed cannot), who should hold the lessons, which calendar library fits, where every feature and default goes, and what the owner chose | — (markdown wiki, eight pages) |
 
 Totals for RP-01 to RP-09: about 136,000 words, 142 tables, 246 cited sources each with an
 access date, and 34 deduplicated implementation prompts. RP-10 adds about 15,000 words

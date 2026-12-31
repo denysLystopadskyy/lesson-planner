@@ -44,8 +44,9 @@ What it needs:
 
 | Permission (scope) | What Google says it allows | Fits "one calendar for each group"? |
 | --- | --- | --- |
-| `calendar.app.created` | "Make secondary Google calendars, and see, create, change, and delete events on them." | **Yes, and nothing more** |
+| `calendar.app.created` | "Make secondary Google calendars, and see, create, change, and delete events on them." | **Yes, and nothing more.** It cannot share a calendar |
 | `calendar.events.owned` | "See, create, change, and delete events on Google calendars you own." | Reaches her private calendar too; cannot make calendars |
+| `calendar.acls` | "See and change the sharing permissions of Google calendars you own." | Needed to make a calendar public. It reaches all her calendars ([A calendar for students](student-calendar.md)) |
 | `calendar.calendars` | "See and change the properties of Google calendars you have access to, and create secondary calendars." | Makes calendars, no events |
 | `calendar` | "See, edit, share, and permanently delete all the calendars you can access using Google Calendar." | Far too much |
 
