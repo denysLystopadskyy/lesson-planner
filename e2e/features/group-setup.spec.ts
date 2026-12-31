@@ -393,6 +393,117 @@ fourGroups.describe(
   },
 );
 
+const fiveAlike = configureTest({
+  serverState: plannerState({
+    groups: [1, 2, 3, 4, 5].map((n) =>
+      buildGroup({ name: `Group ${String(n)}`, dates: ["2026-06-16"] }),
+    ),
+  }),
+});
+
+/**
+ * Clicks one place of the page twice, as a hand does: the second click lands
+ * on whatever stands there after the gap.
+ */
+const clickTwice = async (page: Page, name: string, gap: number) => {
+  await page.getByRole("button", { name }).evaluate(async (button, wait) => {
+    const { x, y, width, height } = button.getBoundingClientRect();
+    const click = () => {
+      const target = document.elementFromPoint(x + width / 2, y + height / 2);
+      if (target instanceof HTMLElement) target.click();
+    };
+    click();
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    click();
+  }, gap);
+};
+
+fiveAlike.describe(
+  "C31 One press saves one group — boundary value analysis, error guessing",
+  () => {
+    // Inside the block: a hook at the top of a file runs for every test in it.
+    fiveAlike.beforeEach(async ({ page, request, sessionToken }) => {
+      await editServer(request, tokenOf(sessionToken), (items) => ({
+        ...items,
+        groups: items.groups.map((group) => ({ ...group, usualMinutes: 60 })),
+      }));
+      await page.reload();
+    });
+
+    for (const gap of [0, 80, 200]) {
+      for (const button of ["Save and next", "Skip"]) {
+        fiveAlike(
+          `Two clicks on ${button}, ${String(gap)} ms apart: the second group is neither saved nor passed over`,
+          async ({ actor, page, request, sessionToken }) => {
+            const token = tokenOf(sessionToken);
+            const { groupModal } = actor.abilityTo(BrowseTheWeb);
+            await actor.attemptsTo(startGroupSetup());
+            await expect(groupModal.title).toHaveText("Group 1");
+            await clickTwice(page, button, gap);
+
+            // She fills the second group, and that is the one that is saved.
+            await expect(groupModal.title).toHaveText("Group 2");
+            await expect(groupModal.counter).toHaveText("2 of 5");
+            await actor.attemptsTo(
+              typeTimes({ participants: "7" }),
+              saveEditor(),
+            );
+            await expect(groupModal.title).toHaveText("Group 3");
+            await expect
+              .poll(() => savedGroups(request, token))
+              .toEqual([
+                ["Group 1", null, {}, button === "Skip" ? 60 : 90],
+                ["Group 2", 7, {}, 90],
+                ["Group 3", null, {}, 60],
+                ["Group 4", null, {}, 60],
+                ["Group 5", null, {}, 60],
+              ]);
+          },
+        );
+      }
+    }
+
+    fiveAlike(
+      "A second press after the pause is a press of its own",
+      async ({ actor, page }) => {
+        const { groupModal } = actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(startGroupSetup());
+        await expect(groupModal.title).toHaveText("Group 1");
+        await clickTwice(page, "Save and next", 700);
+        await expect(groupModal.title).toHaveText("Group 3");
+      },
+    );
+
+    fiveAlike(
+      "Enter held down saves one group, however long she holds it",
+      async ({ actor, page, request, sessionToken }) => {
+        const { groupModal } = actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(
+          startGroupSetup(),
+          typeTimes({ participants: "4" }),
+        );
+        // `down` again without `up` is a key repeat. 25 of them, 40 ms apart,
+        // are longer than any pause after a press.
+        for (let repeat = 0; repeat < 25; repeat += 1) {
+          await page.keyboard.down("Enter");
+          await page.evaluate(
+            () => new Promise((resolve) => setTimeout(resolve, 40)),
+          );
+        }
+        await page.keyboard.up("Enter");
+        await expect(groupModal.title).toHaveText("Group 2");
+        expect(
+          await savedGroups(request, tokenOf(sessionToken)),
+        ).toContainEqual(["Group 2", null, {}, 60]);
+
+        // The next press of the key is a new one.
+        await page.keyboard.press("Enter");
+        await expect(groupModal.title).toHaveText("Group 3");
+      },
+    );
+  },
+);
+
 const needy = (name: string, dates: string[]) => buildGroup({ name, dates });
 
 const withOldGroup = configureTest({
