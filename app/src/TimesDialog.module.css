@@ -1,0 +1,16 @@
+/* The setup form and the time zone dialog (batch 8.7). */
+
+.dialog p {
+  margin: 0 0 12px;
+}
+
+.dialog select {
+  /* 2.5.8 Target size (minimum): a select is 19 px high by default. */
+  min-height: 28px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

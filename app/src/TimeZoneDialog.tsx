@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { cx } from "./cx";
 import { Dialog } from "./Dialog";
+import styles from "./TimesDialog.module.css";
 
 /**
  * The time zone of the account — plan batch 8.7.
@@ -37,7 +39,7 @@ export const TimeZoneDialog = ({ timeZone, onSave, onClose }: Props) => {
       onClose={onClose}
     >
       <form
-        className="modal"
+        className={cx("modal", styles.dialog)}
         onSubmit={(event) => {
           event.preventDefault();
           onSave(chosen);
@@ -65,7 +67,7 @@ export const TimeZoneDialog = ({ timeZone, onSave, onClose }: Props) => {
             ))}
           </select>
         </div>
-        <div className="dialog-actions">
+        <div className={cx("dialog-actions", styles.actions)}>
           <button type="button" onClick={onClose}>
             Cancel
           </button>

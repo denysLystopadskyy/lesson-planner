@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { GroupItem, Id } from "../../shared/planner/types";
+import { cx } from "./cx";
 import { Dialog } from "./Dialog";
+import styles from "./TimesDialog.module.css";
 import {
   focusField,
   GroupTimesFields,
@@ -94,7 +96,7 @@ export const GroupSetupForm = ({
       onClose={requestClose}
     >
       <form
-        className="modal"
+        className={cx("modal", styles.dialog)}
         // The browser's own check cannot name the group (DEF-044).
         noValidate
         onSubmit={(event) => {
@@ -125,7 +127,7 @@ export const GroupSetupForm = ({
             reasonId="groupSetupError"
           />
         ))}
-        <div className="dialog-actions">
+        <div className={cx("dialog-actions", styles.actions)}>
           <button type="button" onClick={requestClose}>
             Cancel
           </button>

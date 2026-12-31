@@ -177,6 +177,30 @@ atMidnight.describe(
       },
     );
 
+    // C20, checklist-based: WCAG 2.5.8, and no sideways scrolling.
+    atMidnight(
+      "On a phone every control of the dialog is at least 24 pixels high",
+      async ({ actor, page }) => {
+        const { accountPage } = actor.abilityTo(BrowseTheWeb);
+        await page.setViewportSize({ width: 375, height: 812 });
+        await actor.attemptsTo(openAccount(), openTimeZoneDialog());
+        for (const control of [
+          accountPage.timeZoneSelect,
+          accountPage.cancelTimeZoneButton,
+          accountPage.saveTimeZoneButton,
+        ]) {
+          const box = await control.boundingBox();
+          expect(box?.height).toBeGreaterThanOrEqual(24);
+        }
+        const overflow = await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
+      },
+    );
+
     atMidnight("Cancel and Escape change nothing", async ({ actor, page }) => {
       const { accountPage } = actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(openAccount(), openTimeZoneDialog());
