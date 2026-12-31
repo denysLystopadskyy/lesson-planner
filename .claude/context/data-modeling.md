@@ -166,8 +166,9 @@ Owner decision, in chat, 2026-12-17, after reading RP-12.
   - **"Today" is the date in the time zone of the account**, from one function,
     `todayIn` in `app/src/lesson-times.ts`. Never read a date from the device's
     clock directly. One exception, inside `todayIn`: when the browser does
-    not know the zone, it is the date on the device, and every screen that
-    names the zone says so (`unknownZoneNote`).
+    not know the zone, it is the date on the device. The account page and the
+    group editor say so (`unknownZoneNote`); the time zone dialog, which she
+    opens from the account page, does not.
   - **Never compare two time zone names to decide something.** Browsers name
     one zone differently (`Europe/Kiev`, `Europe/Kyiv`).
   - **A local time is not turned into a moment yet.** `Intl` turns a moment
