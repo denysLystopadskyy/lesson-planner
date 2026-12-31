@@ -233,13 +233,16 @@ export const App = () => {
   // when its load is drawn, and she can open an editor until then, with the
   // browser's Forward for example. So it is not her click that closes them
   // but the render that shows the loaded planner: the first one without the
-  // conflict of the refused replacement, which only that load ends. A load
+  // conflict that offers only Reload (hers was refused, or another device
+  // replaced the planner), which only that load ends. A load
   // that fails replaces nothing and closes nothing. Set during render, like
   // `rememberedMonday`: React draws only the result.
   const [drawnConflict, setDrawnConflict] = useState(sync.conflict);
   if (sync.conflict !== drawnConflict) {
     setDrawnConflict(sync.conflict);
-    if (drawnConflict?.kind === "replaced") dropOldCopies();
+    if (drawnConflict !== null && drawnConflict.kind !== "items") {
+      dropOldCopies();
+    }
   }
 
   /**
