@@ -14,6 +14,7 @@ import { CalendarIcon } from "./icons";
 import { GroupList } from "./GroupList";
 import { GroupSetupForm } from "./GroupSetupForm";
 import { GroupModal, type GroupDraft } from "./GroupModal";
+import { LessonDialog } from "./LessonDialog";
 import { ImportUndo } from "./StorageError";
 import { SyncIndicator, SyncNotice } from "./SyncIndicator";
 import { Toolbar } from "./Toolbar";
@@ -48,6 +49,7 @@ import { DEFAULT_TEMPLATE, generateMonthlyPaymentMessage } from "./message";
 import {
   todayIn,
   withGroupTimes,
+  withLessonTime,
   withTimeZone,
   type GroupTimes,
 } from "./lesson-times";
@@ -205,8 +207,18 @@ export const App = () => {
   // meanwhile comes back as a conflict, never as a silent overwrite.
   const changingTimeZone = showAccount && editorRoute.view === "timeZone";
   const settingUp = editorRoute.view === "setup" && groups.length > 0;
+  // The time of a lesson that is not there, or that is no longer planned,
+  // cannot be changed: the page behind it shows.
+  const openLesson =
+    editorRoute.view === "lesson"
+      ? items.lessons.find(
+          (lesson) =>
+            lesson.id === editorRoute.id && lesson.status === "planned",
+        )
+      : undefined;
   const editing =
     dialogOpen ||
+    openLesson !== undefined ||
     editorRoute.view === "template" ||
     changingTimeZone ||
     settingUp;
@@ -756,6 +768,9 @@ export const App = () => {
           onSetUp={() => {
             go({ view: "setup" });
           }}
+          onChangeTime={(id) => {
+            go({ view: "lesson", id });
+          }}
         />
       )}
 
@@ -778,6 +793,24 @@ export const App = () => {
           timeZone={items.timeZone}
           onSave={(times) => {
             commitGroups(groups, undefined, times);
+            close();
+          }}
+          onClose={close}
+        />
+      )}
+
+      {openLesson !== undefined && (
+        <LessonDialog
+          lesson={openLesson}
+          groupName={
+            items.groups.find((group) => group.id === openLesson.groupId)
+              ?.name ?? ""
+          }
+          onSave={(startTime) => {
+            dispatch({
+              type: "items/edit",
+              items: withLessonTime(items, openLesson.id, startTime),
+            });
             close();
           }}
           onClose={close}

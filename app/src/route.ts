@@ -29,6 +29,8 @@ export type Route =
   | { view: "timeZone" }
   /** Participants and usual times of all groups (batch 8.7). */
   | { view: "setup" }
+  /** The start time of one lesson (batch 8.7). */
+  | { view: "lesson"; id: string }
   | { view: "week"; monday: DateKey };
 
 export const MAIN: Route = { view: "main" };
@@ -54,16 +56,18 @@ export const parseRoute = (hash: string): Route => {
     return { view: "week", monday: mondayOf(date) };
   }
 
-  // A lower-case UUID, as the app makes them (DM-7). Whether the group
-  // exists is the caller's business, since only it knows which do. An old
-  // link with a number falls through to the main screen (the design,
+  // A lower-case UUID, as the app makes them (DM-7). Whether the group or the
+  // lesson exists is the caller's business, since only it knows which do. An
+  // old link with a number falls through to the main screen (the design,
   // "Links").
-  const group =
-    /^\/group\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.exec(
+  const item =
+    /^\/(group|lesson)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.exec(
       path,
     );
-  const id = group?.[1];
-  if (id !== undefined) return { view: "group", id };
+  const id = item?.[2];
+  if (id !== undefined) {
+    return { view: item?.[1] === "lesson" ? "lesson" : "group", id };
+  }
 
   return MAIN;
 };
@@ -73,6 +77,8 @@ export const formatRoute = (route: Route): string => {
   switch (route.view) {
     case "group":
       return `#/group/${route.id}`;
+    case "lesson":
+      return `#/lesson/${route.id}`;
     case "newGroup":
       return "#/group/new";
     case "template":

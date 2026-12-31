@@ -1,15 +1,16 @@
 import styles from "./WeekView.module.css";
 import { groupsToSetUp } from "./times-draft";
 import { addDays, dayLabel, lessonsInWeek, weekTitle } from "./week";
+import type { Id } from "../../shared/planner/types";
 import type { PlannerItems } from "./planner-sync";
 import type { DateKey } from "./types";
 
 /**
  * One week of lessons, from Monday to Sunday, for all groups together.
  *
- * The lessons are read only, and it holds no state. The week to show and today's date come
- * from `App`, because the address bar decides the week and the clock decides
- * today. The buttons only ask `App` to change the week.
+ * It holds no state. The week to show and today's date come from `App`,
+ * because the address bar decides the week and the clock decides today. The
+ * buttons only ask `App` for another week or for a dialog.
  */
 type Props = {
   items: Pick<PlannerItems, "groups" | "lessons">;
@@ -19,6 +20,8 @@ type Props = {
   onShowThisWeek: () => void;
   /** Opens the form of all groups (batch 8.7). */
   onSetUp: () => void;
+  /** Opens the start time of one planned lesson (batch 8.7). */
+  onChangeTime: (id: Id) => void;
 };
 
 export const WeekView = ({
@@ -28,6 +31,7 @@ export const WeekView = ({
   onShowWeek,
   onShowThisWeek,
   onSetUp,
+  onChangeTime,
 }: Props) => {
   const lessons = lessonsInWeek(items, monday);
   const missing = groupsToSetUp(items.groups);
@@ -62,19 +66,28 @@ export const WeekView = ({
       ) : (
         <ul className={styles.lessons}>
           {lessons.map((lesson) => (
-            <li
-              key={lesson.id}
-              data-testid="week-lesson"
-              className={styles.lesson}
-            >
-              <span className={styles.day}>{dayLabel(lesson.date)}</span>{" "}
-              <span className={styles.time}>{lesson.time ?? "no time"}</span>{" "}
-              <span className={styles.name}>{lesson.groupName}</span>
-              {lesson.date === today && (
-                <>
-                  {" "}
-                  <span className={styles.today}>today</span>
-                </>
+            <li key={lesson.id} className={styles.lesson}>
+              <span data-testid="week-lesson" className={styles.text}>
+                <span className={styles.day}>{dayLabel(lesson.date)}</span>{" "}
+                <span className={styles.time}>{lesson.time ?? "no time"}</span>{" "}
+                <span className={styles.name}>{lesson.groupName}</span>
+                {lesson.date === today && (
+                  <>
+                    {" "}
+                    <span className={styles.today}>today</span>
+                  </>
+                )}
+              </span>
+              {lesson.planned && (
+                <button
+                  type="button"
+                  aria-label={`Change time: ${lesson.groupName}, ${dayLabel(lesson.date)}`}
+                  onClick={() => {
+                    onChangeTime(lesson.id);
+                  }}
+                >
+                  Change time
+                </button>
               )}
             </li>
           ))}

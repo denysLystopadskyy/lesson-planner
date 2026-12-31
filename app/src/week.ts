@@ -18,6 +18,8 @@ export type WeekLesson = {
   /** The start time, or `null` when the lesson has none. */
   time: TimeKey | null;
   groupName: string;
+  /** Only the time of a planned lesson can be changed (batch 8.7). */
+  planned: boolean;
   /** The place of its group in the list. */
   position: number;
 };
@@ -120,6 +122,7 @@ export const lessonsInWeek = (
         id: lesson.id,
         date: lesson.localDate,
         time: lesson.startTime,
+        planned: lesson.status === "planned",
         groupName: group?.name ?? "",
         position: group?.position ?? 0,
       };

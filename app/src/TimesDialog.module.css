@@ -1,7 +1,18 @@
-/* The setup form and the time zone dialog (batch 8.7). */
+/* The setup form, the time zone dialog and the time of one lesson (batch 8.7). */
 
 .dialog p {
   margin: 0 0 12px;
+}
+
+/* Which lesson it is. A long name with no space must wrap. */
+.dialog .subject {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.dialog .refusal {
+  margin: 4px 0 0;
+  color: var(--danger);
 }
 
 .dialog select {

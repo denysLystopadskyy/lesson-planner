@@ -128,13 +128,27 @@ export const withGroupTimes = (
   return { ...items, groups, lessons };
 };
 
-/** Stub of the Red commit; the tests say what it must do. */
-export const withLessonTime: (
+/**
+ * The planner after one planned lesson got another start time, or none. Its
+ * length stays: that belongs to the group (the owner, 2026-12-31). The time is
+ * then hers, so a later change of the usual time leaves it (`followed`). The
+ * same items come back when nothing changed.
+ */
+export const withLessonTime = (
   items: PlannerItems,
   id: string,
   startTime: TimeKey | null,
-) => PlannerItems = () => {
-  throw new Error("not implemented");
+): PlannerItems => {
+  const lesson = items.lessons.find((entry) => entry.id === id);
+  if (lesson?.status !== "planned" || lesson.startTime === startTime) {
+    return items;
+  }
+  return {
+    ...items,
+    lessons: items.lessons.map((entry) =>
+      entry === lesson ? { ...entry, startTime } : entry,
+    ),
+  };
 };
 
 /**

@@ -32,8 +32,22 @@
 }
 
 .lesson {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   padding: 4px 0;
   border-top: 1px solid var(--border-subtle);
+}
+
+/* The day, the time and the name; the button stands beside them. */
+.text {
+  min-width: 0;
+}
+
+.lesson button {
+  flex: none;
+  min-height: 24px;
 }
 
 /* One width for every day and for every time, so that the times and the names
