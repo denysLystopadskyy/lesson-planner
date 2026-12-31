@@ -40,7 +40,7 @@ compared with her old document, and the owner says yes
 ## Onto `main`: a merge, not a rebase
 
 **Chosen: a merge of `main` (`f7ce230`) into the branch**, commit `d87fc56`,
-on 2026-12-31. The TDD log below names 20 Red rows by their commit. A rebase
+on 2026-12-31. The TDD log below named 20 Red rows by their commit then. A rebase
 gives every commit a new SHA, and the `tdd-evidence` job accepts a Red row
 only when its commit is on the branch. testing.md §1.5 says the same: a merge
 keeps the SHAs. A rebase would also have needed a forced push.
@@ -345,7 +345,10 @@ hand on 2026-12-31. A script ran the bundle that production runs
 (`api/[...all].js` of `f7ce230`, on migrations 0000 and 0001) and the bundle
 of this branch (on 0000 to 0002) on the same 400 made-up planners, with 1268
 groups and 8016 lessons. Every row of all seven tables was equal, with ids and
-moments left out, except for the new column. The same script stopped at a
+moments left out, except for the new column. The bundle of `f7ce230` was then
+run with the column already there (0000 to 0002), as it will be if she opens
+the app between the migration and this deployment: 400 more planners (1301
+groups, 8271 lessons), every row equal, and the number is 0. The script stopped at a
 price that is off by one and at a `revision` that starts at 1, so it can see a
 difference. It is not in the repository, because a checkout in CI does not
 have the old commit; C19 holds rows that the old bundle wrote.
@@ -412,7 +415,7 @@ The rows for DEF-059:
 | C15 | The code is live before its column (review, finding 7)             | CIT        | functional | error guessing                                   | 6: `open`, `changes`, `PUT` and `DELETE` answer 500; health says ok; the column repairs it                                                                                                                                                       | `api/planner-replaced.test.ts`                              |
 | C16 | An edit around a load (review, finding 2)                          | ST         | functional | random testing                                   | by hand: 120 rounds, not in the coverage count                                                                                                                                                                                                   | `e2e/features/edit-after-load.spec.ts`                      |
 | C18 | An import while a load is drawn (second review, point 4)           | ST         | functional | scenario-based testing                           | 2: the import keeps the template that was loaded; Undo gives the loaded planner back                                                                                                                                                             | `e2e/features/remote-import.spec.ts`                        |
-| C19 | The move of an account and the new column, in every order (R19)    | CIT        | functional | state transition testing                         | 4: moved by the code of 8.6b, then the column; the column, then moved by the code of 8.6b; the column, then moved by this code; this code without the column, on an account that has not moved                                                   | `api/planner-move-column.test.ts`                           |
+| C19 | The move of an account and the new column, in every order (R19)    | CIT        | functional | state transition testing; error guessing         | 4: moved by the code of 8.6b, then the column; the column, then moved by the code of 8.6b; the column, then moved by this code; this code without the column, on an account that has not moved                                                   | `api/planner-move-column.test.ts`                           |
 
 C14 (the time limit of a hook) and C17 (an old copy under "Use the saved
 version") are not in this list any more. They are on `main`: C14 as C1 of
@@ -434,8 +437,10 @@ migrations; one runbook case each checks the value. The browser helper
 planner it opened, as a device does. In the review round the API harness does
 the same (`send` says the number that `open` or `replace` last answered), and
 three API tests that write their request by hand say it too: a new planner has
-a number from the start, so a request without one is an old tab. **No test of rows 1 to 5 of "Two devices"
-was edited.**
+a number from the start, so a request without one is an old tab. **No case of rows 1 to 5 of "Two devices"
+was edited:** no input and no expected result. They run through the shared
+builders above, which add the new field (read again in the diff against
+`main`, 2026-12-31).
 
 ## Tasks
 
@@ -800,8 +805,8 @@ form has its own table in 8.6b, and M1 to M3 are its part here.
 
 ## Results
 
-- **On top of `main`, local checks, 2026-12-31** (code at `f7707bc`, tests at
-  `5013c36`): `format:check`, `lint`, the three typechecks and `check:pii` exit
+- **On top of `main`, local checks, 2026-12-31** (at `5b69272`; the
+  commits after it change this page only): `format:check`, `lint`, the three typechecks and `check:pii` exit
   0; `test:unit` 2014 passed, 12 skipped (62 files); `test:e2e` 323 passed, 6
   skipped. `npm run build:api` changes nothing.
 - **TDD evidence, 2026-12-31** (`BASE_SHA=f7ce230`, at `3f9b883`): all 21 Red
