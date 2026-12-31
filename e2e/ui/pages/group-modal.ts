@@ -28,6 +28,13 @@ export class GroupModal {
   readonly currencyDisplay: Locator;
   /** Why the form refused the price (batch 8.2). */
   readonly priceError: Locator;
+  /** The fields of participants and usual times in the form (batch 8.7). */
+  readonly timesFields: Locator;
+  /** Why the form refused one of them. */
+  readonly timesError: Locator;
+  readonly participantsDisplay: Locator;
+  readonly usualTimesDisplay: Locator;
+  readonly usualMinutesDisplay: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -46,6 +53,13 @@ export class GroupModal {
     this.priceDisplay = page.locator("#groupPriceDisplay");
     this.currencyDisplay = page.locator("#groupCurrencyDisplay");
     this.priceError = page.locator("#groupPriceError");
+    this.timesFields = this.panel.getByRole("group", {
+      name: "Participants and times",
+    });
+    this.timesError = page.locator("#groupTimesError");
+    this.participantsDisplay = page.locator("#groupParticipantsDisplay");
+    this.usualTimesDisplay = page.locator("#groupUsualTimesDisplay");
+    this.usualMinutesDisplay = page.locator("#groupUsualMinutesDisplay");
   }
 
   /**

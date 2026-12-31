@@ -66,6 +66,8 @@ tabOrder.describe(
           "Previous week",
           "This week",
           "Next week",
+          // Batch 8.7: the form that sets all groups.
+          "Participants and times",
           "Monday Beginners",
           "Wednesday Advanced",
         ]);

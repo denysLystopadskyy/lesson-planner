@@ -54,7 +54,13 @@ const TOOLBAR_BUTTONS = [
  */
 const ACCOUNT_BUTTON = E2E_EMAIL;
 
-const WEEK_BUTTONS = ["Previous week", "This week", "Next week"];
+const WEEK_BUTTONS = [
+  "Previous week",
+  "This week",
+  "Next week",
+  // Batch 8.7: the form that sets all groups.
+  "Participants and times",
+];
 
 const REACHABLE_WITH_ONE_GROUP = [
   ...TOOLBAR_BUTTONS,

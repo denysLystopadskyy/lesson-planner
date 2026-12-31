@@ -184,6 +184,8 @@ headerStructure.describe("Visual layout — state transition testing", () => {
   - button "Next week"
   - list:
     - listitem: Mon 15 Jun no time Monday Beginners today
+  - paragraph: 2 groups have no number of participants or no usual time.
+  - button "Participants and times"
 - heading "Monday Beginners" [level=2]
 - text: 3 planned lessons
 - heading "Wednesday Advanced" [level=2]
