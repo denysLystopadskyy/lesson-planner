@@ -130,8 +130,18 @@ export const timesRefusal = (
   };
 };
 
-/** How far back a lesson still says on which weekdays a group meets. */
+/** How far back a lesson still belongs to what the group does now. */
 const DAYS_BACK = 56;
+
+/**
+ * The lessons of the last eight weeks or later. **The one window** (batch
+ * 8.7): it decides on which weekdays a group meets, and whether the group is
+ * an old one. `today` is the date in the time zone of the account.
+ */
+const recentOf = (dates: readonly DateKey[], today: DateKey): DateKey[] => {
+  const from = addDays(today, -DAYS_BACK);
+  return dates.filter((date) => date >= from);
+};
 
 /**
  * The weekdays the editor asks for (batch 8.7): those with a lesson of the
@@ -145,10 +155,7 @@ export const daysToShow = (
   }: { dates: readonly DateKey[]; usualTimes: GroupTimes["usualTimes"] },
   today: DateKey,
 ): Weekday[] => {
-  const from = addDays(today, -DAYS_BACK);
-  const taught = new Set(
-    dates.filter((date) => date >= from).map((date) => weekdayOn(date)),
-  );
+  const taught = new Set(recentOf(dates, today).map((date) => weekdayOn(date)));
   return WEEKDAYS.filter(
     (day) => taught.has(day) || usualTimes[day] !== undefined,
   );
@@ -157,16 +164,22 @@ export const daysToShow = (
 /** A group with the dates of its lessons, as the setup needs it. */
 export type SetupGroup = GroupItem & { dates: readonly DateKey[] };
 
-/** A group with no number of participants or no usual time. */
-const needsDetails = (group: GroupItem): boolean =>
-  group.participants === null ||
-  WEEKDAYS.every((day) => group.usualTimes[day] === undefined);
+/**
+ * A group with no number of participants or no usual time, that is not an old
+ * one. A group whose lessons are all older than eight weeks is left alone (the
+ * owner, 2026-12-31: "Ignore old groups"). A group with no lesson at all is
+ * not old but new, for example one that she left before she ticked a date.
+ */
+const needsDetails = (group: SetupGroup, today: DateKey): boolean =>
+  (group.participants === null ||
+    WEEKDAYS.every((day) => group.usualTimes[day] === undefined)) &&
+  (group.dates.length === 0 || recentOf(group.dates, today).length > 0);
 
 /** How many groups need details. */
 export const groupsToSetUp = (
   groups: readonly SetupGroup[],
-  _today: DateKey,
-): number => groups.filter(needsDetails).length;
+  today: DateKey,
+): number => groups.filter((group) => needsDetails(group, today)).length;
 
 /**
  * The next group of the setup: the first one after `after` that needs details,
@@ -176,9 +189,11 @@ export const groupsToSetUp = (
 export const nextToSetUp = (
   ordered: readonly SetupGroup[],
   after: Id | null,
-  _today: DateKey,
+  today: DateKey,
 ): SetupGroup | null => {
   const at = ordered.findIndex((group) => group.id === after);
   if (after !== null && at === -1) return null;
-  return ordered.slice(at + 1).find(needsDetails) ?? null;
+  return (
+    ordered.slice(at + 1).find((group) => needsDetails(group, today)) ?? null
+  );
 };

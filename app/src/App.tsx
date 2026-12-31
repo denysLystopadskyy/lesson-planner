@@ -213,7 +213,14 @@ export const App = () => {
     return item === undefined ? [] : [{ ...item, dates }];
   });
   const toSetUp = groupsToSetUp(setupGroups, today);
-  const settingUp = editorRoute.view === "setup" && toSetUp > 0;
+  // The setup opens while a group needs details, and then it stays open for
+  // its route: the count can fall to none under it, at midnight for example,
+  // when a group gets old, and what she has typed must not go with it.
+  const [setupRoute, setSetupRoute] = useState<Route | null>(null);
+  if (route.view === "setup" && toSetUp > 0 && route !== setupRoute) {
+    setSetupRoute(route);
+  }
+  const settingUp = editorRoute.view === "setup" && editorRoute === setupRoute;
   // The address of a lesson that is not there, or whose time the week does not
   // let her change, shows the page behind it.
   const openLesson =

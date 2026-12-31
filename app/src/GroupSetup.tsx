@@ -19,7 +19,8 @@ import type { Settings } from "./types";
  * closes the dialog at every group. The dialog stays open between two groups,
  * so the guard of `App` against a load covers the whole round.
  *
- * `App` mounts it only while a group needs details.
+ * `App` opens it only while a group needs details. After the last group it
+ * draws nothing, until the browser has gone back.
  */
 type Props = {
   groups: readonly ScreenGroup[];
@@ -62,8 +63,11 @@ export const GroupSetup = ({
       }}
       onNextGroup={() => {
         const next = nextToSetUp(ordered, at.id, today);
+        // The dialog goes at once: `onClose` is the browser's Back, which
+        // comes later, and a second Save until then would go back twice
+        // (DEF-068).
+        setAt({ id: next?.id ?? null, position: at.position + 1 });
         if (next === null) onClose();
-        else setAt({ id: next.id, position: at.position + 1 });
       }}
       onClose={onClose}
     />
