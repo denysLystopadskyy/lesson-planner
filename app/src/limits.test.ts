@@ -14,6 +14,8 @@ import {
   importedDefaultCurrency,
   importRefusal,
   messageRefusal,
+  minutesRefusal,
+  participantsRefusal,
   priceRefusal,
   scheduleRefusal,
 } from "./limits";
@@ -349,5 +351,60 @@ describe("C4 a break counts only when it is new — decision table", () => {
         }),
       ).toMatch(/^The default currency "zł" is not allowed\./);
     });
+  });
+});
+
+/**
+ * Batch 8.7, C11. What the forms refuse. The limits are those of the tables:
+ * 1 to 500 participants, 5 to 1440 minutes.
+ */
+describe("8.7 C11 participants and lengths as typed — 2-value boundary value analysis, equivalence partitioning", () => {
+  it.each([
+    ["1", false],
+    ["500", false],
+    ["", false], // not entered yet: allowed, and never read as 1
+    ["0", true],
+    ["501", true],
+    ["1.5", true],
+    ["-1", true],
+  ])("%j participants is refused: %s", (text, refused) => {
+    const reason = participantsRefusal("Kunze", text, false);
+    expect(reason === null).toBe(!refused);
+    if (reason !== null) {
+      expect(reason).toBe(
+        `“Kunze”: ${text} participants is not allowed. Type a whole number from 1 to 500, or leave it empty.`,
+      );
+    }
+  });
+
+  it("participants the field cannot read are refused, never saved as empty", () => {
+    expect(participantsRefusal("Kunze", "", true)).toBe(
+      "“Kunze”: the number of participants is not a number. Type a whole number from 1 to 500, or leave it empty.",
+    );
+  });
+
+  it.each([
+    ["5", false],
+    ["1440", false],
+    ["4", true],
+    ["1441", true],
+    ["60.5", true],
+  ])("%j minutes is refused: %s", (text, refused) => {
+    const reason = minutesRefusal("Kunze", text, false);
+    expect(reason === null).toBe(!refused);
+    if (reason !== null) {
+      expect(reason).toBe(
+        `“Kunze”: a length of ${text} minutes is not allowed. Type a whole number from 5 to 1440.`,
+      );
+    }
+  });
+
+  it.each([
+    ["empty", false],
+    ["not a number", true],
+  ])("a length that is %s is refused", (_title, unreadable) => {
+    expect(minutesRefusal("Kunze", "", unreadable)).toBe(
+      "“Kunze”: the length is missing. Type a whole number from 5 to 1440.",
+    );
   });
 });

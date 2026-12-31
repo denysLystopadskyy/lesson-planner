@@ -143,3 +143,20 @@ export const messageRefusal = (
     });
   }
 };
+
+/** Stubs of the Red commit of batch 8.7. */
+const missing = (): never => {
+  throw new Error("not implemented");
+};
+
+export const participantsRefusal: (
+  name: string,
+  text: string,
+  unreadable: boolean,
+) => string | null = missing;
+
+export const minutesRefusal: (
+  name: string,
+  text: string,
+  unreadable: boolean,
+) => string | null = missing;
