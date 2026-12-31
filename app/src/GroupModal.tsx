@@ -282,6 +282,7 @@ export const GroupModal = (props: Props) => {
               details: step === "details" || use === "open",
               times: step === "editor",
             }}
+            takesOver={props.use === "setup" && props.progress.position > 1}
             days={daysToShow(
               {
                 dates: group?.dates ?? [],

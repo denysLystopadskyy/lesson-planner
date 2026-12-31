@@ -56,6 +56,8 @@ type Props = {
   /** The stored group, or null for a new one. */
   stored: { name: string; price: number; currency?: string } | null;
   shows: { details: boolean; times: boolean };
+  /** The form of another group stood here a moment ago (`PRESS_PAUSE_MS`). */
+  takesOver: boolean;
   /** The weekdays that apply to this group. */
   days: readonly Weekday[];
   timeZone: string;
@@ -65,6 +67,15 @@ type Props = {
   onSave: (draft: GroupDraft) => void;
 };
 
+/**
+ * For this long, a form that took the place of another one ignores a press on
+ * its buttons, unless she has typed in it: the press was meant for the group
+ * before, and this one would be saved or passed over unseen. Chromium protects
+ * its permission prompts in this way, for the time of a double click. A page
+ * cannot read that time, so this is the usual default.
+ */
+const PRESS_PAUSE_MS = 500;
+
 /** The id of the fields of people and times. */
 const TIMES_ID = "group-times";
 
@@ -73,6 +84,7 @@ export const GroupEditor = ({
   initial,
   stored,
   shows,
+  takesOver,
   days,
   timeZone,
   saveLabel,
@@ -90,12 +102,22 @@ export const GroupEditor = ({
 
   // A half-typed value is an empty text for the app, so the browser is asked
   // too: it is something she would lose.
-  useImperativeHandle(ref, () => ({
-    hasTyped: () =>
-      JSON.stringify(draft) !== JSON.stringify(first) ||
-      (priceInput.current?.validity.badInput ?? false) ||
-      unreadableField(TIMES_ID) !== null,
-  }));
+  const hasTyped = () =>
+    JSON.stringify(draft) !== JSON.stringify(first) ||
+    (priceInput.current?.validity.badInput ?? false) ||
+    unreadableField(TIMES_ID) !== null;
+  useImperativeHandle(ref, () => ({ hasTyped }));
+
+  const settled = useRef(!takesOver);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      settled.current = true;
+    }, PRESS_PAUSE_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, []);
+  const isForThisForm = (): boolean => settled.current || hasTyped();
 
   // Focus on open, and only on open. No timeout, so nothing can steal focus
   // out from under a user — or a test — that starts typing immediately.
@@ -113,6 +135,7 @@ export const GroupEditor = ({
     : [draft.currency, ...SUPPORTED_CURRENCIES];
 
   const save = () => {
+    if (!isForThisForm()) return;
     const name = draft.name.trim() || stored?.name || "Untitled Group";
     const refused = shows.details
       ? (priceRefusal(
@@ -143,6 +166,11 @@ export const GroupEditor = ({
       onSubmit={(event) => {
         event.preventDefault();
         save();
+      }}
+      // A key that is held down repeats, and each repeat would press the
+      // button of the form that is there by then.
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && event.repeat) event.preventDefault();
       }}
     >
       {shows.details && (
@@ -222,7 +250,13 @@ export const GroupEditor = ({
       )}
 
       <div className={styles.formActions}>
-        <button id={other.id} type="button" onClick={other.onClick}>
+        <button
+          id={other.id}
+          type="button"
+          onClick={() => {
+            if (isForThisForm()) other.onClick();
+          }}
+        >
           {other.label}
         </button>
         <button id="saveGroupBtn" className="primary" type="submit">
