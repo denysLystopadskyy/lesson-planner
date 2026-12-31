@@ -299,7 +299,9 @@ These describe today's behaviour, and the Red commits change them:
 - `app/src/week.test.ts`: `lessonsInWeek` and `dateKeyOf` get other arguments or go.
 - `week-schedule.spec.ts` and `week-time-zone.spec.ts`: each row now also says "no time".
 - The lists of controls in `visual-layout`, `group-card-keyboard`, `smoke` and `a11y`.
-- The pictures `main-screen`, `group-dialog`, `group-edit-form` and `calendar-editor`.
+- The pictures `main-screen`, `group-dialog`, `group-edit-form` and `calendar-editor`. In `review-dialog`
+  and `template-editor` only the week behind the dialog changed; the payment message in the first is the
+  same. Two pictures are new: `group-setup` and `time-zone-dialog`. So eight Linux pictures are needed.
 
 ## Tasks
 
@@ -418,6 +420,9 @@ Each fault was put in alone and taken out again. All were caught.
   never came up; C10 on 100 for each property. They show that no counterexample was found, not that there is none.
 - **Not verified:** anything on production or on the Linux pictures; Safari and Firefox (the suite runs in
   Chromium), where a time field and the list of zones can look different; a real phone.
+- **Not verified, likelihood low:** a browser whose time field gives something else than `HH:MM`. The form checks
+  only what the field itself cannot read. The server refuses any other form with a `400`, so nothing wrong would be
+  stored, but the save would stay refused until she corrects the field.
 
 ## Release steps
 
