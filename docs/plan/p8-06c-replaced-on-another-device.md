@@ -369,8 +369,8 @@ A load **brings changes from another device** in two cases:
 A load after the tab was hidden for more than a minute, when nothing changed,
 has the same revision and the same number, and brings nothing new.
 
-**The rule errs on the side of ending the offer.** It can end too early, in two
-known cases in which only she saved (below). To miss another planner it needs a new planner
+**The rule errs on the side of ending the offer.** It can end too early,
+although only she saved (below). To miss another planner it needs a new planner
 that got the old number by chance: 1 in about 1.07 billion ("A new start after
 a deletion").
 
@@ -382,17 +382,33 @@ a deletion").
   count has not changed. "Use the saved version" and Reload still end the
   offer, as before.
 
-**Two known cases end the offer although no other device saved.** Nothing is lost
-in either, and ending the offer is the safe side:
+**The offer can end although only she saved (DEF-069).** The cause: the tab takes
+the revision of its own save only when it is "current" and the answer fits
+(`nextRevision` in `app/src/planner-sync.ts`). While the tab is "behind", her own
+save does not move `base`, so the next load has a revision above it and looks
+like another device's. Nothing is lost, and ending the offer is the safe side.
 
-- a save of this tab whose answer was lost raises the revision too;
-- **DEF-069:** she imports, opens an editor, and the tab is hidden for more than
-  a minute. The load waits for the editor, so the tab is "behind". Her Done is
-  then saved, but a tab that is behind does not take the revision of its own
-  save (`nextRevision` in `app/src/planner-sync.ts`), and the load that follows
-  looks like another device's. **The planning session's decision of
-  2026-12-31:** the sync machine is not changed for an offer that ends too
-  early. The case is pinned, skipped, with the wanted result.
+Examples, not a complete list. In each she has imported a file, and no other
+device saves:
+
+- She opens an editor, and the tab is hidden for more than a minute and shown
+  again. The load waits for the editor. She presses Done, and her save is
+  answered while the tab is behind.
+- She edits, and the save never reaches the server, because the network is off.
+  The tab is hidden for more than a minute and shown again. The network returns,
+  and her save is answered while the tab is behind. No editor is open.
+- She comes back after the hidden minute, opens an editor and presses Done while
+  the automatic load is still out. That load is dropped, her save is answered
+  while the tab is behind, and the next load ends the offer.
+- The answer to her save is lost. The repeated request writes nothing, so its
+  answer does not fit, and the tab is behind until its next load.
+
+**The planning session's decision of 2026-12-31:** the sync machine is not
+changed for an offer that ends too early. The first example is pinned, skipped,
+with the wanted result. The scoped review confirmed the second and the third
+with temporary tests of the save loop (`expected 1 to be +0`); they have no test
+in the repository. Both are the same before the fix round (`168fb96`) and after
+it.
 
 ## Product risks
 
@@ -585,9 +601,9 @@ Notes on the evidence:
 - [x] **Given** she imported a file on this device, **when** another device
       saves and this tab loads that save, **then** Undo is no longer offered.
 - [x] **Given** she imported a file and only she edits, **when** her edits
-      are saved, **then** Undo is still offered. **Exceptions:** DEF-069 (the
-      tab was hidden for more than a minute while an editor was open) and a
-      save whose answer was lost.
+      are saved, **then** Undo is still offered. **Exception:** her
+      save is answered while the tab is "behind", or its answer makes the tab
+      "behind" (DEF-069). The offer can then end; nothing is lost.
 - [x] **Given** she imported a file, **when** everything is deleted on another
       device, a new planner is started and this tab loads it, **then** Undo is
       no longer offered.
@@ -693,6 +709,30 @@ button were read only), the whole unit suite, Playwright,
 **This was the only fix round.** Another fresh reader reads its diff. If the
 round lets a stale device write, or an Undo write over another planner, it is
 taken out again, and finding 1 becomes a DEF row.
+
+### The scoped review of the fix round (2026-12-31)
+
+A second fresh reader, who had seen no earlier review, read only
+`168fb96..7f8f098` and ran temporary checks in the save loop. **No blocker and no
+code defect; the round stays.** The full text is on
+[#160](https://github.com/denysLystopadskyy/lesson-planner/issues/160#issuecomment-8246335309).
+
+- **The question of the stop rule: no.** The round lets no stale device write and
+  lets no Undo write over another planner. The change feeds only a counter that
+  rises, so it can end an offer and never bring one back. What is sent to the
+  server is the same.
+- **The tests are sound:** the three Red cases fail without the Green change for
+  the stated reason, the pinned DEF-069 case fails for the right reason, and the
+  changed API test fails against its seeded fault. The browser case was read,
+  not run.
+- **One finding, in the records only: right, and corrected.** This page spoke of
+  "two known cases" in which the offer ends too early, and the DEF-069 row named
+  one sequence. The cause is wider; both name it now. No code and no test
+  changed.
+
+**Not looked at by the reader:** Playwright, the whole unit suite, the totals on
+this page and the 20 repeated browser runs, Neon, Vercel, and a real Postgres
+with two connections.
 
 ## Release steps for the column
 
