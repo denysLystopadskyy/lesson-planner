@@ -788,7 +788,8 @@ round changed no non-test file of the app, the server or `shared/`.
   the switch made false. Each now says what it rests on: no action writes
   `movedTo` or gives a lesson that keeps its id another day (C20).
 - **E.** The release-day list below: walked once for each account, the
-  checks at the first `open`, and no import or Undo with another device open.
+  checks at the first `open`, and a warning about imports that batch
+  [8.6c](p8-06c-replaced-on-another-device.md) made unnecessary.
 - **F.** Findings that become real only when a later batch writes a status, a
   time or `earned`: the planning session posts them on the issues of those
   batches. Not in this pull request.

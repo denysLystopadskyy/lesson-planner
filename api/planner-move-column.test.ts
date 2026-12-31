@@ -302,7 +302,9 @@ describe("C19 the move and the column, in every order — state transition testi
     expect(await openOn(pg)).toEqual(opened);
     expect(await tablesOf(pg)).toEqual(after);
   });
+});
 
+describe("C19 the move by this code without its column — error guessing", () => {
   // The state of an account that has not moved when the code is deployed
   // before the migration. C15 (`planner-replaced.test.ts`) has a moved one.
   it("this code without the column: 500 and no row is written, and with the column the move works", async () => {
