@@ -1,3 +1,4 @@
+import type { GroupItem, LessonItem } from "../../shared/planner/types";
 import { formatCurrency } from "./format";
 import type { MonthKey, MonthOverride } from "./types";
 
@@ -64,6 +65,29 @@ export const generateMonthlyPaymentMessage = (
     .replace(/{{month}}/g, monthName)
     .replace(/{{lessons}}/g, String(lessons))
     .replace(/{{total}}/g, formatCurrency(total, currency));
+};
+
+export const isCharged = (
+  _lesson: Pick<LessonItem, "status" | "stillPaid">,
+): boolean => {
+  throw new Error("not implemented");
+};
+
+export const chargedLessons = (
+  _lessons: readonly LessonItem[],
+  _groupId: string,
+  _monthKey: MonthKey,
+): LessonItem[] => {
+  throw new Error("not implemented");
+};
+
+export const paymentMessageOf = (
+  _template: string,
+  _group: GroupItem,
+  _lessons: readonly LessonItem[],
+  _monthKey: MonthKey,
+): string => {
+  throw new Error("not implemented");
 };
 
 /**

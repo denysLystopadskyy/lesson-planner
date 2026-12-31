@@ -1,7 +1,10 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { generateMonthlyPaymentMessage } from "../app/src/message.ts";
+import {
+  generateMonthlyPaymentMessage,
+  paymentMessageOf,
+} from "../app/src/message.ts";
 import { screenGroupsOf } from "../app/src/planner-screen.ts";
 import { fromDocument, withCurrencies } from "../shared/planner/convert.ts";
 import type { Group, GroupItem, LessonItem } from "../shared/planner/types.ts";
@@ -153,5 +156,34 @@ describe("C1 the message on random planners — differential testing, characteri
         }
       }),
     );
+  });
+});
+
+/**
+ * C1 for the message of batch 8.8b: `paymentMessageOf` writes it from the
+ * stored lessons, and the app of 8.8b will call it. For a planner with only
+ * planned lessons it must be today's text. **One difference, on purpose:** a
+ * month that has lessons and no price of its own has no message today, because
+ * the old shape has no row for it. The calendar never leaves such a month; the
+ * redesign's "Add lesson" can. The new message takes the price of the group.
+ */
+describe("C1 the message from the stored lessons is today's message — differential testing", () => {
+  it("for every group and every month that has a price of its own", () => {
+    let compared = 0;
+    fc.assert(
+      fc.property(plannerArb, (data) => {
+        const items = movedItems(data);
+        for (const group of items.groups) {
+          for (const month of Object.keys(group.months)) {
+            const today = shownMessage(items, group.id, month);
+            expect(
+              paymentMessageOf(TEMPLATE, group, items.lessons, month),
+            ).toBe(today);
+            if (today !== "") compared += 1;
+          }
+        }
+      }),
+    );
+    expect(compared).toBeGreaterThan(1000);
   });
 });
