@@ -347,7 +347,10 @@ page to the template (batches T.4 to T.9) is **superseded** by this rule.
 - every batch it depends on is merged;
 - its test basis is written down on the page;
 - it can meet its own exit criteria with only what it ships (the CLAUDE.md
-  rule). If it cannot, move the file or move the criterion, and record which.
+  rule). If it cannot, move the file or move the criterion, and record which;
+- for a UI element that it adds or changes, the research and the owner's approval
+  of the demo are on the page before any screen code is written
+  ([ui-design.md](ui-design.md)).
 
 **Exit criteria for a batch** (all must hold before merge):
 

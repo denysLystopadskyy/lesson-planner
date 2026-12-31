@@ -303,6 +303,7 @@ The full page: [p8-01](../../plan/p8-01-week-schedule.md).
 
 ### 8.7 — Participants, usual times, lesson times, time zone
 
+- **Merged and closed on 2026-12-31** (#170, `4eba791`). The teacher's first open of the new version is not verified. What was built differs from the lines below: see the [page](../../plan/p8-07-lesson-times.md).
 - **Files:** `GroupModal.tsx`, `AccountView.tsx`, `WeekView.tsx`, a new `GroupSetupForm.tsx` (all groups in one form), `app/src/lesson-times.ts`.
 - **Test focus:** which planned lessons get a new usual time (decision table: no time, old usual time, changed by hand × past, today, later); "today" in the time zone of the account; both clock changes in `Europe/Warsaw`.
 
