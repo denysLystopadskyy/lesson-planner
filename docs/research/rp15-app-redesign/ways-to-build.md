@@ -1,6 +1,6 @@
 # RP-15 — The ways to build it, and who holds the lessons
 
-Part of [RP-15](rp15-app-redesign.md). Written on 2026-12-31 from [Google access](google-access.md), [Google embed](google-embed.md), the approved designs and the code. Efforts are estimates [ours]. A **batch** is one pull request of the size of batches 8.1 to 8.7.
+Part of [RP-15](rp15-app-redesign.md). Batch 8.8 was split on the same day: 8.8a has the rules, 8.8b the screens ([#126](https://github.com/denysLystopadskyy/lesson-planner/issues/126), [#173](https://github.com/denysLystopadskyy/lesson-planner/issues/173)). "8.8" on this page means both; only 8.8b changes. Written on 2026-12-31 from [Google access](google-access.md), [Google embed](google-embed.md), the approved designs and the code. Efforts are estimates [ours]. A **batch** is one pull request of the size of batches 8.1 to 8.7.
 
 > **After the owner's answers (2026-12-31):** option 2 was chosen with another purpose. The Google calendars are public and for her students, not a private copy for herself. That adds a permission and about one batch: [A calendar for students](student-calendar.md).
 

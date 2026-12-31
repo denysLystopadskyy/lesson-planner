@@ -90,14 +90,16 @@ A panel at the side on a wide screen, a sheet from below on a phone. It counts a
 | "1 lesson to confirm"                  | The approved lists of batch 8.8: lessons to confirm with **Mark all as completed**, the line for earlier lessons, and "To reschedule"                                                                            |
 | **Payment messages** (month view only) | Every group with a lesson that is charged in the month: number, amount for each person, **Copy message**. It opens the review step, as today                                                                     |
 
-- **Dragging:** on a wide screen she can drag a planned lesson. Another day is **Move**, another time on the same day is **Change the start time**. **Undo** is offered at once. A given or cancelled lesson cannot be dragged. On a phone there is no dragging. The panel can do the same without dragging (WCAG 2.5.7). **(my call, from "should work like google calendar")**
+- **Dragging:** on a wide screen she can drag a planned lesson. Another day is **Move**, another time on the same day is **Change the start time**. A drop on another day and another time is a **Move** with the time of the drop. In month view, and in the panel at first, a moved lesson keeps its time. **Undo** is offered at once. A given or cancelled lesson cannot be dragged. The rule of batch 8.7 stays: a lesson of a group with no usual time cannot get a time of its own. On a phone there is no dragging. The panel can do the same without dragging (WCAG 2.5.7). **(my call, from "should work like google calendar")**
 
 ## Part 3 — Groups (boards 8 to 10)
 
-- One row for each group: name, usual lesson, people, price, this month's lessons and amount, and **Copy message for the current month**. This keeps 3 taps for the first message and needs 2 for each next one.
+- One row for each group: name, usual lesson, people, price, and for one month the number of lessons, the amount for each person, and **Copy message**. This keeps 3 taps for the first message and needs 2 for each next one.
+- **One month for all rows**, with arrows to change it. She sends a message before the month starts (approved on 2026-12-17), so the page opens on the current month, and in the last ten days of a month on the next one. **(my call)**
+- The numbers in a row are those of the message: lessons **charged** in the month, and what **one** person pays.
 - A group that needs details has **Enter details** instead. The approved round (**Start**, **Save and next**, **Skip**) starts from this page. The rule for old groups stays.
-- **One group** is a page: its details with **Edit**, **Lesson dates** (the month with tick boxes, as today), the months with price, lessons and message, the link for students, and **Delete group**.
-- **Counts for statistics (owner: "keep track of canceled event for statistics"):** each month of a group says how many lessons were given, cancelled in time, cancelled late, moved and postponed. They are counted when shown and never stored (DM-4). **(my call: here, and no charts)**
+- **One group** is a page: its details with **Edit**, **Lesson dates** (the month with tick boxes, as today), the months with price, lessons and message, the shared calendar, and **Delete group**.
+- **Counts for statistics (owner: "keep track of canceled event for statistics"):** each month of a group says how many lessons were given, cancelled in time, cancelled late and rescheduled, and how many still wait for a new date. "Rescheduled" is every lesson with the state moved, also one that was postponed first. The month is the charged month, so the counts fit the message beside them. They are counted when shown and never stored (DM-4). **(my call: here, and no charts)**
 - The editor of a group is the approved one ([group editor](2026-12-31-group-editor-design.md)). Its fields and rules do not change.
 
 ## Part 4 — Account and the defaults (board 11)
@@ -115,18 +117,21 @@ A panel at the side on a wide screen, a sheet from below on a phone. It counts a
 - **A changed default is for groups that she adds later.** The page says so. Existing groups keep their values.
 - The price and the length join the `settings` document. It stays a document (DM-2), and no table changes. A backup carries them; an older backup without them loads with 0 and 90. A CSV file does not carry them, so a CSV import keeps hers.
 
-## Part 5 — The calendar for students (page "Sharing with students")
+## Part 5 — The shared calendar (page "Sharing with students")
+
+This design says "students" because the owner does. **On the screen the words are neutral**, as approved for batch 8.10: **Share calendar**, **Name that others see**.
 
 ### What she does
 
 1. Account, **Connect Google Calendar**, once. A text before the button says what the app will do and what it will store.
-2. On the page of a group, **Share with students**. The app makes one Google calendar for the group, fills it, makes it public and shows the link **(owner: anyone with the link; the app does it with one button)**.
+2. On the page of a group, **Share calendar**. The question before it can take more groups at the same time, so that ten groups need one visit to Google's permission page and not ten **(my call)**. The app makes one Google calendar for each group, fills it, makes it public and shows the link **(owner: anyone with the link; the app does it with one button)**.
 3. **Copy link**. She sends it to the chat of the group.
 
 ### What students see
 
 - Date, start and end time, and a title. Nothing else: no price, no amount, no state "given", no number of people.
-- **The title is a field of its own, "Name for students", with "Lesson" filled in.** The group's real name is never used by itself, because it can be the name of a person and the calendar is public **(my call)**.
+- **The title is a field of its own, "Name that others see", with "Lesson" filled in.** The group's real name is never used by itself, because it can be the name of a person and the calendar is public **(my call)**.
+- **The calendar has a name too.** It is that name with the usual weekdays, for example "Lesson (Mon, Wed)", so that she can tell her calendars apart in Google **(my call)**.
 
 | The lesson is                                  | In the shared calendar                                                |
 | ---------------------------------------------- | --------------------------------------------------------------------- |
@@ -147,16 +152,16 @@ A panel at the side on a wide screen, a sheet from below on a phone. It counts a
 - **A repeated write makes no second entry:** the id of the lesson is the id of the event (DM-7).
 - **Stop sharing** deletes the group's calendar in Google, after a question. A link cannot be taken back in another way.
 - **Deleting a group** that is shared deletes its calendar too. The question before it says so.
-- **An import or Clear All Data** can leave a calendar without a group. The question before it names how many student links will stop. The app does not delete those calendars at once, so that Undo still works; Account lists them with **Delete**. **(my call)**
-- **Disconnect** ends the permission at Google and deletes the key. The calendars stay in her Google account.
+- **An import or Clear All Data** can leave a calendar without a group. The question before it names how many links will stop. The app does not delete those calendars at once, because an import can be undone; Account lists them with **Delete**. Clear All has no undo today, and that does not change here. **(my call)** Such a calendar has no group to point to: a recorded exception to DM-8.
+- **Disconnect** ends the permission at Google and deletes the key. The question before it says that the links keep working but get no more changes. The groups then say "Sharing is paused". Connecting the **same** Google account again goes on with the same calendars. With another account the app says that it cannot reach them, and she can share again with new links.
 - **Delete my account** first asks whether the shared calendars should go too, then ends the permission, then deletes the rows.
 
 ### Permissions
 
-| Permission             | For                                                                            | Kept?                                                          |
-| ---------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------- |
-| `calendar.app.created` | Make calendars and write entries. Only calendars that the app made             | Yes: a refresh token, encrypted, in a table of its own (DM-29) |
-| `calendar.acls`        | Make one calendar public. Google gives it for **every** calendar that she owns | **No.** Asked for when she shares, used once, not stored       |
+| Permission             | For                                                                            | Kept?                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| `calendar.app.created` | Make calendars and write entries. Only calendars that the app made             | Yes: a refresh token, encrypted, in a table of its own (DM-29)                     |
+| `calendar.acls`        | Make one calendar public. Google gives it for **every** calendar that she owns | **No.** Asked for when she shares, used for the groups that she ticked, not stored |
 
 - It is a separate connection. The sign-in with Neon Auth does not change.
 - It uses the owner's Google client. That client must be "In production" at Google; in "Testing" the access ends after 7 days.
@@ -164,11 +169,11 @@ A panel at the side on a wide screen, a sheet from below on a phone. It counts a
 
 ### What is stored
 
-One table for the connection (the encrypted token, the state, the time of the last update) and one for the calendars (group, Google calendar id, name for students, shared since, what was last written). Every table has `user_id` and is in the scope test (DM-23). None of it is in a backup or a log. The number and names of tables are the builder's.
+One table for the connection (the encrypted token, the state, the time of the last update) and one for the calendars (group, Google calendar id, name that others see, shared since, what was last written). Every table has `user_id` and is in the scope test (DM-23). None of it is in a backup or a log. The number and names of tables are the builder's.
 
 ### Must be true before this part is built
 
-1. [#102](https://github.com/denysLystopadskyy/lesson-planner/issues/102): previews copy the production database, so the key that decrypts the token must not exist on previews. A preview and a local server show no Google button.
+1. [#102](https://github.com/denysLystopadskyy/lesson-planner/issues/102): previews copy the production database, so the key that decrypts the token must not exist on previews. A preview shows no Google button, and the local server uses a stand-in for Google.
 2. **A small trial by the owner on a real account**, before the design of the batches: connect, make a calendar, make it public with a permission that is asked for separately, add the link in a second account, on a phone and in Apple Calendar. It also answers [#135](https://github.com/denysLystopadskyy/lesson-planner/issues/135).
 3. **If the separate sharing permission does not work as described,** the owner decides between storing it and sharing by hand in Google.
 4. A privacy page that anyone can read. Google asks for it.
@@ -187,14 +192,15 @@ One table for the connection (the encrypted token, the state, the time of the la
 | "The week stands above the list of groups" (2026-12-17)                                                                      | Replaced: calendar and money only                                  |
 | Three amounts: earned, to confirm, still planned (2026-12-17, batch 8.9)                                                     | Replaced by two figures and a line. The rules for each lesson stay |
 | Amounts for a week (`weekAmounts`)                                                                                           | Grows to any period                                                |
-| "Lessons to confirm" as a section above the week (batch 8.8)                                                                 | Moves into a panel. The rules stay                                 |
+| "Lessons to confirm" as a section above the week (batch 8.8b)                                                                | Moves into a panel. The rules stay                                 |
 | The setup card above the week (2026-12-31)                                                                                   | Moves to **Groups**                                                |
 | The group dialog                                                                                                             | Becomes a page                                                     |
 | Phase 9: one Google calendar for each group, written by the app, nothing read back                                           | Kept. New: it is public, and it is for students                    |
+| "Before confirming and the amounts are built, she sees a clickable mock-up" (2026-12-17)                                     | Kept: the teacher sees one before 8.8b and 8.9                     |
 | Phase 9 after Phase 8                                                                                                        | Kept                                                               |
 | "Only planned lessons can be added or removed in the calendar editor", the life of a lesson, the 24 hours, the charged month | Kept                                                               |
 
-**Batches:** 8.8 and 8.9 must be planned again before they are built. 8.10 and 7.7 stay. The orchestrating session plans the batches. Our proposal for the order: (1) the three places, **Groups** and the defaults; (2) the calendar and the money; (3) 8.8 in the panel, then dragging; (4) 8.10, 7.7 and #102; (5) the calendar for students. The money can show both figures only after (3), because no lesson can be "given" before; until then the page shows only "If every lesson is given".
+**Batches:** 8.8a (the rules, no screen) is not touched and can go first. 8.8b (the screens) and 8.9 must be planned again before they are built. 8.10 and 7.7 stay. The orchestrating session plans the batches. Our proposal for the order: (1) the three places, **Groups** and the defaults; (2) the calendar and the money; (3) 8.8b in the panel, then dragging; (4) 8.10, 7.7 and #102; (5) the calendar for students. The money can show both figures only after (3), because no lesson can be "given" before; until then the page shows only "If every lesson is given".
 
 ## Testing
 
@@ -217,4 +223,4 @@ Component, file, table and route names; the look (the design system); exact word
 - Nothing was tried with a signed-in Google account.
 - How fast a student's calendar shows a change.
 - On a phone: Google's help says that a calendar can be subscribed to only in a browser on a computer. Apple Calendar can subscribe with a tap on a link.
-- Nothing was shown to the teacher.
+- Nothing was shown to the teacher yet. She sees a clickable mock-up before the calendar's actions and the money are built.
