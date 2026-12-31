@@ -1,5 +1,10 @@
 import type { APIRequestContext } from "@playwright/test";
-import { changesOf, itemsOf, viewOf } from "../../../app/src/planner-sync";
+import {
+  changesOf,
+  itemsOf,
+  viewOf,
+  type PlannerItems,
+} from "../../../app/src/planner-sync";
 import {
   screenGroupsOf,
   withScreenGroups,
@@ -40,14 +45,18 @@ export type ServerDocuments = Record<DocumentKey, ServerDocument | null>;
 
 const auth = (token: string) => ({ authorization: `Bearer ${token}` });
 
-/** The account's planner, as `open` gives it (it moves an unmoved account). */
+/**
+ * The account's planner, as `open` gives it (it moves an unmoved account).
+ * Only the first `open` of an account sets its time zone.
+ */
 export const openServer = async (
   request: APIRequestContext,
   token: string,
+  timeZone = "UTC",
 ): Promise<Planner> => {
   const response = await request.post("/api/planner/open", {
     headers: auth(token),
-    data: { timeZone: "UTC" },
+    data: { timeZone },
   });
   if (!response.ok()) {
     throw new Error(
@@ -126,13 +135,10 @@ export const putServerDocument = async (
   token: string,
   key: DocumentKey,
   body: unknown,
-): Promise<string> => {
-  const planner = await openServer(request, token);
-  const view = viewOf(planner);
-  const items = itemsOf(view);
-  const ids = screenGroupsOf(items).map((group) => group.id);
-  const next =
-    key === "data"
+): Promise<string> =>
+  editServer(request, token, (items) => {
+    const ids = screenGroupsOf(items).map((group) => group.id);
+    return key === "data"
       ? withScreenGroups(
           items,
           (body as Group[]).map((group, index) => ({
@@ -144,6 +150,21 @@ export const putServerDocument = async (
       : key === "settings"
         ? { ...items, settings: body as { defaultCurrency: string } }
         : { ...items, template: body as string | null };
+  });
+
+/**
+ * Any change of the planner's items, saved as another device would save it.
+ * For what the old documents cannot hold: participants, usual times, lesson
+ * times (batch 8.7). Returns the newest version the answer gave.
+ */
+export const editServer = async (
+  request: APIRequestContext,
+  token: string,
+  edit: (items: PlannerItems) => PlannerItems,
+): Promise<string> => {
+  const planner = await openServer(request, token);
+  const view = viewOf(planner);
+  const next = edit(itemsOf(view));
   const response = await request.post("/api/planner/changes", {
     headers: auth(token),
     data: {
@@ -299,3 +320,9 @@ const userIdOf = (token: string): string => {
   ) as { sub: string };
   return sub;
 };
+
+/** The planner's items as the account holds them now, ids included. */
+export const serverItems = async (
+  request: APIRequestContext,
+  token: string,
+): Promise<PlannerItems> => itemsOf(viewOf(await openServer(request, token)));

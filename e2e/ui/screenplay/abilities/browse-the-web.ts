@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { AccountPage } from "../../pages/account-page";
 import { PlannerPage } from "../../pages/planner-page";
 import { GroupModal } from "../../pages/group-modal";
 import { CalendarEditor } from "../../pages/calendar-editor";
@@ -16,6 +17,7 @@ export class BrowseTheWeb {
   readonly templateModal: TemplateModal;
   readonly reviewModal: ReviewModal;
   readonly weekView: WeekView;
+  readonly accountPage: AccountPage;
 
   constructor(page: Page) {
     this.page = page;
@@ -26,6 +28,7 @@ export class BrowseTheWeb {
     this.templateModal = new TemplateModal(page);
     this.reviewModal = new ReviewModal(page);
     this.weekView = new WeekView(page);
+    this.accountPage = new AccountPage(page);
   }
 
   static using(page: Page) {

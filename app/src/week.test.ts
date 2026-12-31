@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Group } from "./types";
+import type { GroupItem, LessonItem } from "../../shared/planner/types";
 import {
   addDays,
-  dateKeyOf,
   dayLabel,
   isRealDate,
   lessonsInWeek,
@@ -77,54 +76,110 @@ describe("weekTitle — equivalence partitioning", () => {
 });
 
 describe("lessonsInWeek — boundary value analysis", () => {
-  const group = (name: string, dates: string[]): Group => ({
+  const group = (id: string, name: string, position = 0): GroupItem => ({
+    id,
     name,
-    price: 100,
+    priceMinor: 10_000,
     currency: "UAH",
-    dates,
-    monthlyOverrides: {},
+    participants: null,
+    usualTimes: {},
+    usualMinutes: 60,
+    position,
+    months: {},
   });
 
+  const lesson = (
+    groupId: string,
+    localDate: string,
+    startTime: string | null = null,
+    status: LessonItem["status"] = "planned",
+  ): LessonItem => ({
+    id: `${groupId}/${localDate}`,
+    groupId,
+    localDate,
+    startTime,
+    minutes: 60,
+    timeZone: "Europe/Warsaw",
+    status,
+    movedTo: null,
+    chargedMonth: localDate.slice(0, 7),
+    stillPaid: false,
+    closedAt: null,
+    earned: null,
+  });
+
+  const MONDAY = "2026-06-15";
+
   it("takes Monday to Sunday and nothing beside them", () => {
-    const dates = ["2026-06-14", "2026-06-15", "2026-06-21", "2026-06-22"];
+    const lessons = [
+      "2026-06-14",
+      "2026-06-15",
+      "2026-06-21",
+      "2026-06-22",
+    ].map((date) => lesson("a", date));
     expect(
-      lessonsInWeek([group("A", dates)], "2026-06-15").map((l) => l.date),
+      lessonsInWeek({ groups: [group("a", "A")], lessons }, MONDAY).map(
+        (row) => row.date,
+      ),
     ).toEqual(["2026-06-15", "2026-06-21"]);
   });
 
-  it("sorts by date, then by name, as the group list does", () => {
+  // Batch 8.7, C17: the time comes between the date and the name.
+  it("sorts by date, then by time with no time last, then by name", () => {
     const groups = [
-      group("Group 10", ["2026-06-16"]),
-      group("Group 2", ["2026-06-16", "2026-06-15"]),
+      group("a", "Group 10"),
+      group("b", "Group 2", 1),
+      group("c", "Early", 2),
+      group("d", "Late", 3),
     ];
-    expect(lessonsInWeek(groups, "2026-06-15")).toEqual([
-      { date: "2026-06-15", groupName: "Group 2", groupIndex: 1 },
-      { date: "2026-06-16", groupName: "Group 2", groupIndex: 1 },
-      { date: "2026-06-16", groupName: "Group 10", groupIndex: 0 },
+    const lessons = [
+      lesson("a", "2026-06-16"),
+      lesson("b", "2026-06-16"),
+      lesson("d", "2026-06-16", "18:30"),
+      lesson("c", "2026-06-16", "09:05"),
+      lesson("d", "2026-06-15"),
+    ];
+    expect(
+      lessonsInWeek({ groups, lessons }, MONDAY).map(
+        ({ date, time, groupName }) => [date, time, groupName],
+      ),
+    ).toEqual([
+      ["2026-06-15", null, "Late"],
+      ["2026-06-16", "09:05", "Early"],
+      ["2026-06-16", "18:30", "Late"],
+      ["2026-06-16", null, "Group 2"],
+      ["2026-06-16", null, "Group 10"],
     ]);
   });
 
-  it("keeps two groups with the same name apart", () => {
-    const groups = [group("A", ["2026-06-15"]), group("A", ["2026-06-15"])];
+  it("keeps two groups with the same name apart, in the order of the list", () => {
+    const groups = [group("b", "A", 1), group("a", "A", 0)];
+    const lessons = [lesson("b", MONDAY), lesson("a", MONDAY)];
     expect(
-      lessonsInWeek(groups, "2026-06-15").map((l) => l.groupIndex),
-    ).toEqual([0, 1]);
+      lessonsInWeek({ groups, lessons }, MONDAY).map((row) => row.id),
+    ).toEqual([`a/${MONDAY}`, `b/${MONDAY}`]);
+  });
+
+  it("shows planned and completed lessons only, as the group cards count them", () => {
+    const statuses = [
+      "planned",
+      "completed",
+      "cancelled",
+      "postponed",
+      "moved",
+    ] as const;
+    const lessons = statuses.map((status, index) =>
+      lesson("a", `2026-06-${String(15 + index)}`, null, status),
+    );
+    expect(
+      lessonsInWeek({ groups: [group("a", "A")], lessons }, MONDAY).map(
+        (row) => row.date,
+      ),
+    ).toEqual(["2026-06-15", "2026-06-16"]);
   });
 
   it("is empty without groups", () => {
-    expect(lessonsInWeek([], "2026-06-15")).toEqual([]);
-  });
-});
-
-describe("dateKeyOf — boundary value analysis", () => {
-  it.each([
-    ["UTC", "2026-12-20"],
-    ["Europe/Warsaw", "2026-12-21"],
-    ["America/Los_Angeles", "2026-12-20"],
-  ])("half past eleven on Sunday in UTC, read in %s, is %s", (zone, key) => {
-    expect(
-      inTimeZone(zone, () => dateKeyOf(new Date("2026-12-20T23:30:00Z"))),
-    ).toBe(key);
+    expect(lessonsInWeek({ groups: [], lessons: [] }, MONDAY)).toEqual([]);
   });
 });
 

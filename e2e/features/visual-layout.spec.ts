@@ -183,7 +183,7 @@ headerStructure.describe("Visual layout — state transition testing", () => {
   - button "This week"
   - button "Next week"
   - list:
-    - listitem: Mon 15 Jun Monday Beginners today
+    - listitem: Mon 15 Jun no time Monday Beginners today
 - heading "Monday Beginners" [level=2]
 - text: 3 planned lessons
 - heading "Wednesday Advanced" [level=2]

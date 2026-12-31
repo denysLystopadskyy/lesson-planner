@@ -42,6 +42,15 @@ describe("parseRoute — equivalence partitioning", () => {
     expect(parseRoute("#/template")).toEqual({ view: "template" });
   });
 
+  // Batch 8.7: the setup form and the time zone are dialogs, and a dialog has
+  // an address, so that Back closes it.
+  it("The setup form and the time zone dialog have a route", () => {
+    expect(parseRoute("#/setup")).toEqual({ view: "setup" });
+    expect(parseRoute("#/account/time-zone")).toEqual({ view: "timeZone" });
+    expect(formatRoute({ view: "setup" })).toBe("#/setup");
+    expect(formatRoute({ view: "timeZone" })).toBe("#/account/time-zone");
+  });
+
   it("A value that is not a lower-case UUID is not a group route", () => {
     // Each of these falls back to the main screen rather than opening a dialog
     // for a group that cannot exist.
