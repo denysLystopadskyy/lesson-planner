@@ -8,6 +8,12 @@ of "Cancelling" and "The payment message" were approved with the plan on the sam
 [data-modeling.md](../../../.claude/context/data-modeling.md). A line that ends
 with **(my call)** was proposed in this design and approved with it.
 
+> **Changed on 2026-12-31** by [The planner around a calendar](2026-12-31-app-redesign-design.md), approved by
+> the owner. It replaces three things here: the week above the list of groups (the main page has only a calendar
+> and the money), "Lessons to confirm" as a section above the week (it opens in a panel), and the three amounts
+> of a week (now two figures for a day, a week or a month, and a line for the lessons that wait). The rules for
+> each lesson, the payment message and the data stay.
+
 ## Goal
 
 The main page shows the week: which lessons there are, and how much she has

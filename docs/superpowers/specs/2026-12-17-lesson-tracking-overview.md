@@ -68,6 +68,11 @@ See the [detailed design](2026-12-17-lessons-and-week-view-design.md).
 
 ### Phase 9 — Google Calendar (own design later)
 
+> **Changed on 2026-12-31** by [The planner around a calendar](2026-12-31-app-redesign-design.md), Part 5,
+> approved by the owner. It is the design of this phase. New: the calendar of a group is public and is for the
+> students, who follow it by a link, and making it public needs a second permission from Google. The rest stays:
+> one calendar for each group, the app writes and reads nothing back, after Phase 8.
+
 What is known:
 
 - Google has a permission that covers only the calendars an app creates. It fits
