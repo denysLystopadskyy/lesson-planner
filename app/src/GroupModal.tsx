@@ -156,12 +156,6 @@ export const GroupModal = (props: Props) => {
     setCalendarRefusal(null);
   };
 
-  /** The schedule of an open group, at this month or at the month given. */
-  const openCalendar = (monthKey?: MonthKey) => {
-    startEditingDates(monthKey);
-    setStep("calendar");
-  };
-
   const activeOverrides = isEditingDates
     ? pendingOverrides
     : overridesOf(group ?? { name: "", price: 0, dates: [] });
@@ -199,6 +193,15 @@ export const GroupModal = (props: Props) => {
   };
   const requestClose = () => {
     if (mayLeave()) onClose();
+  };
+  /**
+   * The schedule of an open group, at this month or at the month given. The
+   * months stay on screen under an open editor, which gives way to it.
+   */
+  const openCalendar = (monthKey?: MonthKey) => {
+    if (!mayLeave()) return;
+    startEditingDates(monthKey);
+    go("schedule");
   };
   /**
    * Cancel asks only where it closes the dialog. Back to the summary it says

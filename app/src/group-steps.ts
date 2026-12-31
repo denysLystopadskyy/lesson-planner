@@ -22,7 +22,8 @@ const STEPS: Record<
 > = {
   open: {
     summary: { edit: "editor", schedule: "calendar" },
-    editor: { done: "summary", cancel: "summary" },
+    // The months stay on screen under the open editor.
+    editor: { done: "summary", cancel: "summary", schedule: "calendar" },
     calendar: { done: "summary", cancel: "summary" },
   },
   add: {
