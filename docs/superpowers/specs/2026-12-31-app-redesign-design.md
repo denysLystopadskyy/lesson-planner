@@ -39,6 +39,7 @@ Lesson Planner    Calendar   Groups                 Saved 12:00   Account
 ```
 
 - **Calendar** is the main page. **Groups** and **Account** are pages, not dialogs.
+- **On a phone the three places are a bar at the bottom**, always visible (Apple's tab bar).
 - The toolbar goes. The save status, save errors, the conflict dialog and the undo after an import stay on every page.
 - Groups are on their own page, not beside the calendar **(owner)**.
 
@@ -59,7 +60,7 @@ Show  [x] A Group A   [x] B Group B   [x] C Group C
 - Two lessons at the same time stand side by side.
 - Each lesson shows the group, the start time and its state in words or a sign. **Colour means the group and nothing else.** The name or a short sign is always there too.
 - A cancelled, postponed or moved lesson stays visible on its old day, pale, with the word.
-- **On a phone** the week is a list. Day and month exist too. **(my call)**
+- **On a phone** the week is a list. The month shows a mark for each lesson, and a tap on a day lists its lessons below. The day view exists too. **(my call)**
 - It opens in the view that was used last in this browser, on today. The first time it is the week. **(my call)**
 - All dates follow the time zone of the account, as today. A lesson is drawn at its own stored date and time; nothing is converted.
 - **Add lesson** asks for the group and the day. The time is the usual time of the group. A click on an empty day opens the same, with the day filled in. The rule "one active lesson for each group and day" stays.
@@ -82,7 +83,7 @@ Show  [x] A Group A   [x] B Group B   [x] C Group C
 
 ### What opens from it
 
-A panel at the side on a wide screen, a sheet from below on a phone. It counts as an editor in `App.tsx`, so no load replaces the planner under it.
+A panel at the side on a wide screen, a sheet from below on a phone that covers half of the screen first. Only one is open. The cancel question and the review step replace its content, with **Back**. It counts as an editor in `App.tsx`, so no load replaces the planner under it.
 
 | From                                   | The panel shows                                                                                                                                                                                                  |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -90,7 +91,13 @@ A panel at the side on a wide screen, a sheet from below on a phone. It counts a
 | "1 lesson to confirm"                  | The approved lists of batch 8.8: lessons to confirm with **Mark all as completed**, the line for earlier lessons, and "To reschedule"                                                                            |
 | **Payment messages** (month view only) | Every group with a lesson that is charged in the month: number, amount for each person, **Copy message**. It opens the review step, as today                                                                     |
 
-- **Dragging:** on a wide screen she can drag a planned lesson. Another day is **Move**, another time on the same day is **Change the start time**. A drop on another day and another time is a **Move** with the time of the drop. In month view, and in the panel at first, a moved lesson keeps its time. **Undo** is offered at once. A given or cancelled lesson cannot be dragged. The rule of batch 8.7 stays: a lesson of a group with no usual time cannot get a time of its own. On a phone there is no dragging. The panel can do the same without dragging (WCAG 2.5.7). **(my call, from "should work like google calendar")**
+- **Dragging:** on a wide screen she can drag a planned lesson. Another day is **Move**, another time on the same day is **Change the start time**. A drop on another day and another time is a **Move** with the time of the drop. In month view, and in the panel at first, a moved lesson keeps its time. Days that can take the lesson are marked, and a drop anywhere else goes back. A given or cancelled lesson cannot be dragged. The rule of batch 8.7 stays: a lesson of a group with no usual time cannot get a time of its own. On a phone there is no dragging. The panel can do the same without dragging (WCAG 2.5.7). **(my call, from "should work like google calendar")**
+
+### Undo instead of questions (board 16)
+
+- **Given, move, a new time and an added lesson happen at once.** A bar names the action, "Group A moved to Fri 18 Dec", with **Undo**. It stays until the next action or until she closes it; no timer. Undo shows the day of the lesson.
+- **A question comes first only when something cannot be undone or needs an answer:** cancel (who and when), **Mark all as completed** (approved), delete a group, stop sharing, import, Clear All, delete the account.
+- Its buttons say what they do: "Delete group" and "Keep it", not OK and Cancel. The browser's own questions go on every screen that this design changes. The strongest style is never on a button that deletes.
 
 ## Part 3 — Groups (boards 8 to 10)
 
@@ -111,7 +118,7 @@ A panel at the side on a wide screen, a sheet from below on a phone. It counts a
 | Lesson length         | New. 5 to 1440 minutes, 90 at first                                                     |
 | Payment message text  | Moves here. The review step gets a link **Edit the text**                               |
 | Time zone             | As today                                                                                |
-| Google Calendar       | Part 5                                                                                  |
+| Google Calendar       | Shows the connection, **Update now** and **Disconnect**. Part 5                         |
 | Your data             | Backup, CSV and **Clear All Data** move here. Sign out and delete stay                  |
 
 - **A changed default is for groups that she adds later.** The page says so. Existing groups keep their values.
@@ -123,8 +130,8 @@ This design says "students" because the owner does. **On the screen the words ar
 
 ### What she does
 
-1. Account, **Connect Google Calendar**, once. A text before the button says what the app will do and what it will store.
-2. On the page of a group, **Share calendar**. The question before it can take more groups at the same time, so that ten groups need one visit to Google's permission page and not ten **(my call)**. The app makes one Google calendar for each group, fills it, makes it public and shows the link **(owner: anyone with the link; the app does it with one button)**.
+1. On the page of a group, **Share calendar**. A short form says what others see, asks for the name that they see, and can take more groups at the same time, so that ten groups need one visit to Google's permission page and not ten **(my call)**.
+2. **Continue to Google.** The first time she also agrees that the app may make calendars. She does not have to connect anything in Account before **(my call: ask for a permission when it is needed)**. Then the app makes one Google calendar for each group, fills it, makes it public and shows the link **(owner: anyone with the link; the app does it with one button)**.
 3. **Copy link**. She sends it to the chat of the group.
 
 ### What students see
@@ -165,7 +172,7 @@ This design says "students" because the owner does. **On the screen the words ar
 
 - It is a separate connection. The sign-in with Neon Auth does not change.
 - It uses the owner's Google client. That client must be "In production" at Google; in "Testing" the access ends after 7 days.
-- She probably sees Google's warning for an unverified app. The text before the button tells her.
+- She probably sees Google's warning for an unverified app. The form before it tells her. The first time Google may show two pages, because the two permissions are asked for separately.
 
 ### What is stored
 
@@ -177,6 +184,15 @@ One table for the connection (the encrypted token, the state, the time of the la
 2. **A small trial by the owner on a real account**, before the design of the batches: connect, make a calendar, make it public with a permission that is asked for separately, add the link in a second account, on a phone and in Apple Calendar. It also answers [#135](https://github.com/denysLystopadskyy/lesson-planner/issues/135).
 3. **If the separate sharing permission does not work as described,** the owner decides between storing it and sharing by hand in Google.
 4. A privacy page that anyone can read. Google asks for it.
+
+## Apple's guidelines
+
+The owner asked on 2026-12-31 to analyse Apple's design rules and use them. [Apple's guidelines, applied](../../research/rp15-app-redesign/apple-guidelines.md) has every rule with its page, what changed here because of it, and the rules that we do not follow. For the builder:
+
+- Controls are 44 pixels on touch screens. 24 pixels stay the lower limit elsewhere (approved).
+- Text sizes in `rem`, so that they follow the person's own setting up to 200 percent. A lesson block may wrap.
+- One prominent button in each view. The same words for the same thing on every step.
+- We take the rules for flow, words and size, not Apple's look, icons or fonts.
 
 ## Technical choices
 

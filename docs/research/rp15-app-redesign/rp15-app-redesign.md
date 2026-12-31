@@ -48,6 +48,7 @@ Which decisions and batches each one keeps or overturns: [Ways to build it](ways
 | [Calendar libraries](calendar-libraries.md) | Which library, or none |
 | [A calendar for students](student-calendar.md) | Sharing with a link, and libraries for changes in both places |
 | [Similar products](similar-products.md) | A calendar as the main page, money for the period, defaults |
+| [Apple's guidelines, applied](apple-guidelines.md) | Which rules of Apple's Human Interface Guidelines change the design |
 | [The whole app](whole-app.md) | Where every feature goes, the defaults, the money figure |
 
 ## What the owner chose
@@ -63,6 +64,8 @@ The owner chose on question cards on 2026-12-31, in this order. The words are th
 7. **Who can open it.** Answer: "Anyone with the link (Recommended)".
 8. **Who switches sharing on.** Answer: "The app, with one button (Recommended)".
 9. **Linking a calendar of her own.** Answer: "No, the app makes them (Recommended)". It replaces answer 2, which was given when edits in Google still counted.
+
+10. **The design note, first reading.** Answer: "Analyze Apple UI UX rules / advice / instruction s and us enin project". The result: [Apple's guidelines, applied](apple-guidelines.md).
 
 So the chosen direction is **option 2 with another purpose**: our own calendar, edited only in the planner, and one Google calendar for each group, for her students. Edits in Google do not come back. [A calendar for students](student-calendar.md) has the facts behind answers 3 and 6 to 9.
 

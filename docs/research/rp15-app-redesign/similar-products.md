@@ -39,7 +39,7 @@ Part of [RP-15](rp15-app-redesign.md). It continues [RP-14](../rp14-ux-lesson-ti
 | Confirm many at once | The approved "Mark all as completed" | It includes a lesson that did not happen: show the list first, and offer Undo |
 | Drag is an extra | Move is a button in the panel. Dragging can come later, on wide screens | WCAG 2.5.7 asks for a way without dragging ([dragging](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html)). On a phone a scroll could move a lesson |
 | A given lesson does not move | As approved: undo it first | — |
-| Side panel on a wide screen, sheet on a phone | As drawn | Apple: "Avoid displaying popovers in compact views" ([popovers](https://developer.apple.com/design/human-interface-guidelines/popovers)) |
+| Side panel on a wide screen, sheet on a phone | As drawn | Apple advises against popovers in narrow windows ([popovers](https://developer.apple.com/design/human-interface-guidelines/popovers)) |
 | A few lessons in a month cell, then "more" | Rare for one teacher | A waiting lesson is hidden behind "more": the day needs a sign |
 | Defaults with one line about old records | "A change here is for groups that you add later" | People seldom open settings, so a wrong default stays |
 | The text is under the account, but close when needed | A link "Edit the text" in the review step | — |
