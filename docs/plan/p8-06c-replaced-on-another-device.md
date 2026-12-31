@@ -894,6 +894,8 @@ form has its own table in 8.6b, and M1 to M3 are its part here.
   it change documents only): `format:check`, `lint`, the three typechecks and
   `check:pii` exit 0; `test:unit` 2018 passed, 13 skipped (62 files); `test:e2e` 324 passed, 6 skipped. `npm run build:api` changes nothing. No
   change in `server/`, `shared/`, `db/` or `app/src/useHashRoute.ts`.
+  TDD evidence (`BASE_SHA=f7ce230`, at `07701c5`, in three shards): all 22 Red
+  rows. The new browser case ran 20 times in a row and passed each time.
 - **On top of `main`, local checks, 2026-12-31** (at `5b69272`; the
   commits after it change this page only): `format:check`, `lint`, the three typechecks and `check:pii` exit
   0; `test:unit` 2014 passed, 12 skipped (62 files); `test:e2e` 323 passed, 6
