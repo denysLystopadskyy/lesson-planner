@@ -22,6 +22,7 @@ the rule itself lives where the decision rule says it must.
 
 | Lesson                                                                           | Now recorded in                                                      |
 | -------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| A UI element starts from research and a demo that the owner approves (lesson 42) | [ui-design.md](../../.claude/context/ui-design.md)                   |
 | A batch's own acceptance gates must be reachable with only what that batch ships | [CLAUDE.md](../../CLAUDE.md) → Working rules                         |
 | A rule that cannot be honoured gets the record changed, not a fake compliance    | [CLAUDE.md](../../CLAUDE.md) → Working rules                         |
 | The prior-art checkout shares this `.git`; copy contents, never touch its index  | [CLAUDE.md](../../CLAUDE.md) → Working rules                         |
@@ -795,6 +796,20 @@ been blocked.`
 - **Cost:** about six minutes between the failed read and the merge.
 - **How to apply:** this is the working rule "a rule that cannot be honoured
   gets the record changed" (lesson 6), applied during a release.
+
+### 42. A design approved as text did not show how the screen would feel
+
+- **What:** the screens of batch 8.7 were built from the design and shown to the
+  owner as five pictures. The owner answered: "UI looks too complex, spawn
+  another session to investigate how similar services are done, note it, then
+  return to this session and implement".
+- **Why it matters:** research and a demo before the code would have shown this
+  when a change was still cheap.
+- **Cost:** the screens were built twice. The screen work waited for a research
+  report ([RP-14](../research/rp14-ux-lesson-times-setup.md)) and a new design.
+- **How to apply:** before a UI element is added or changed, follow
+  [ui-design.md](../../.claude/context/ui-design.md). Batch
+  [8.7](p8-07-lesson-times.md).
 
 When a batch teaches something that changes how later batches are run, add an
 entry here in the same PR, and promote it to a context file if it is a rule.

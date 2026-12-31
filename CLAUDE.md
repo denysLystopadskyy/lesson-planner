@@ -60,6 +60,9 @@ test-driven development (TDD). The strategy is
 5. **A known defect gets a DEF row** with severity and priority, and a test
    marked `test.fixme` — or the row says why no test can describe it. Running
    that test after the fix is confirmation testing.
+6. **UI work starts with research and a demo.** Before you add or change a UI
+   element, follow [ui-design.md](.claude/context/ui-design.md): research, a
+   demo in Claude design, and the owner's approval before any screen code.
 
 ## Where the project stands
 
@@ -76,11 +79,14 @@ The phases, the merge order and every batch page are in the
   ([deployment.md](.claude/context/deployment.md)). Merge only on green CI.
 - **The next work is Phases 7 and 8** (lesson tracking, approved 2026-12-17): the
   [plan](docs/superpowers/plans/2026-12-17-lesson-tracking.md) has every batch.
-  Merged: 8.1 to 8.6. **Batch 8.6 is closed** (2026-12-31): the switch and its
-  follow-up 8.6c are on production, and the owner accepted the switch. **Next:
-  8.7** ([#125](https://github.com/denysLystopadskyy/lesson-planner/issues/125)),
-  then 8.8 to 8.10. From the merge of 8.7 there is no way back to the old
-  document.
+  Merged: 8.1 to 8.7. **Batch 8.7 is closed and live** (2026-12-31, `4eba791`):
+  the owner checked it on their own account; the teacher's first open of it is
+  not verified. **Next: 8.8a**
+  ([#126](https://github.com/denysLystopadskyy/lesson-planner/issues/126), rules
+  with no screen), then 8.8b
+  ([#173](https://github.com/denysLystopadskyy/lesson-planner/issues/173), its
+  screens, after a redesign direction), 8.9 and 8.10. An account that has saved a value of 8.7 has no way back to the
+  old document.
   **Each batch has a GitHub issue, and the issue holds its status.** The batch
   page holds the design and the test evidence. The repository is public, so an
   issue holds no name, price, earning or lesson count of a real planner. **Only
@@ -113,6 +119,8 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
   loads, plugins, MCP servers (Vercel, Neon), hooks, memory.
 - [linting-formatting.md](.claude/context/linting-formatting.md) — Prettier,
   ESLint presets, code style.
+- [ui-design.md](.claude/context/ui-design.md) — how UI work starts: research,
+  a demo in Claude design, the owner's approval.
 - [react-migration.md](.claude/context/react-migration.md) — Vite, the migration
   stages, the staging path, icons.
 - [state-management.md](.claude/context/state-management.md) — the built-in

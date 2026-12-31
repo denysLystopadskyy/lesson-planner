@@ -105,6 +105,13 @@ The owner chose all three, so that one failing does not lose the rule:
   through MCP freely. Any write (an environment variable, a promotion, a
   rollback, a Neon branch) needs the owner's yes in the chat.
 
+### Claude design (decided 2026-12-31)
+
+"Claude design" here is the Design canvas artifact of the `claude-artifacts`
+server. Call its `guide` tool with an intent first. An artifact is private to the
+owner, and a demo holds invented data only. When to use it:
+[ui-design.md](ui-design.md).
+
 ### Neon agent skills
 
 - Neon publishes agent skills (`neondatabase/agent-skills`). Batch 5.0 installed
