@@ -1,0 +1,315 @@
+import { randomUUID } from "node:crypto";
+import fc from "fast-check";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+
+import { createPgliteDb } from "@lesson-planner/db/testing";
+
+import { withGroupTimes } from "../app/src/lesson-times.ts";
+import { openPlanner, sendChanges } from "../app/src/planner-api.ts";
+import {
+  afterSave,
+  changesOf,
+  itemsOf,
+  requestsOf,
+  resolve,
+  viewOf,
+  type PlannerItems,
+  type SavedView,
+} from "../app/src/planner-sync.ts";
+import { setDb } from "../server/index.ts";
+import type { Conflict } from "../shared/planner/changes.ts";
+import {
+  applyAction,
+  type LessonAction,
+} from "../shared/planner/lesson-life.ts";
+import type { LessonItem } from "../shared/planner/types.ts";
+
+import { group, lesson, mint, planner, stubSignIn } from "./planner-harness.ts";
+
+/**
+ * Batch 8.8a, C9 and C10: the rules of a lesson's life and "Use the saved
+ * version", with the browser modules against the real server code on PGlite,
+ * as in `planner-sync.test.ts`.
+ */
+
+let db: Awaited<ReturnType<typeof createPgliteDb>>;
+
+beforeAll(async () => {
+  db = await createPgliteDb();
+});
+
+beforeEach(() => {
+  setDb(db);
+  stubSignIn();
+  const signIn = globalThis.fetch;
+  vi.stubGlobal(
+    "fetch",
+    (input: string | URL | Request, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      return url.startsWith("/api/")
+        ? planner.request(url, init)
+        : signIn(input, init);
+    },
+  );
+});
+
+afterEach(() => {
+  setDb(null);
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+/** Ids in one order, so that a random run is the same every time. */
+let counter = 0;
+const nextId = (): string => {
+  counter += 1;
+  return `00000000-0000-4000-8000-${String(counter).padStart(12, "0")}`;
+};
+
+type Device = { items: PlannerItems; view: SavedView };
+
+/** Thursday 14 January 2027, 13:00 in Warsaw. */
+const NOW = new Date("2027-01-14T12:00:00.000Z");
+
+const opened = async (token: string): Promise<Device> => {
+  const view = viewOf(await openPlanner(token, "Europe/Warsaw"));
+  return { items: itemsOf(view), view };
+};
+
+/** Sends what is unsaved, until all is saved or one answer is a conflict. */
+const send = async (
+  token: string,
+  device: Device,
+): Promise<{ device: Device; conflicts: Conflict[] }> => {
+  let { view } = device;
+  for (const request of requestsOf(changesOf(device.items, view), view)) {
+    const result = await sendChanges(token, request);
+    if (result.kind === "conflict") {
+      return {
+        device: { ...device, view },
+        conflicts: result.answer.conflicts,
+      };
+    }
+    view = afterSave(view, request.changes, result.answer);
+  }
+  return { device: { ...device, view }, conflicts: [] };
+};
+
+const saved = async (token: string, device: Device): Promise<Device> => {
+  const result = await send(token, device);
+  if (result.conflicts.length > 0) throw new Error("expected no conflict");
+  return result.device;
+};
+
+const newAccount = async (lessons: (groupId: string) => LessonItem[]) => {
+  const token = await mint(randomUUID());
+  const g = group({
+    id: nextId(),
+    participants: 4,
+    usualTimes: { "1": "17:00" },
+    usualMinutes: 90,
+  });
+  const first = await opened(token);
+  const device = await saved(token, {
+    ...first,
+    items: { ...first.items, groups: [g], lessons: lessons(g.id) },
+  });
+  return { token, g, device };
+};
+
+describe("C9 the server takes the result of every step — scenario-based testing", () => {
+  it("one lesson goes through every step of the life table, saved after each one", async () => {
+    const { token, g, device } = await newAccount(() => []);
+    const [a, b, c] = [randomUUID(), randomUUID(), randomUUID()];
+    const steps: [string, LessonAction, string][] = [
+      [
+        a,
+        { type: "add", groupId: g.id, on: "2027-01-04", startTime: "17:00" },
+        "planned",
+      ],
+      [a, { type: "changeTime", startTime: "18:00" }, "planned"],
+      [a, { type: "complete" }, "completed"],
+      [a, { type: "undo" }, "planned"],
+      [a, { type: "cancel", stillPaid: false }, "cancelled"],
+      [a, { type: "undo" }, "planned"],
+      [a, { type: "cancel", stillPaid: true }, "cancelled"],
+      [a, { type: "undo" }, "planned"],
+      [a, { type: "postpone" }, "postponed"],
+      [a, { type: "undo" }, "planned"],
+      [
+        a,
+        { type: "move", to: "2027-02-01", startTime: "18:00", newId: b },
+        "moved",
+      ],
+      [a, { type: "undo" }, "planned"],
+      [a, { type: "postpone" }, "postponed"],
+      [
+        a,
+        { type: "move", to: "2027-02-08", startTime: null, newId: c },
+        "moved",
+      ],
+      [c, { type: "remove" }, "gone"],
+      [a, { type: "undo" }, "planned"],
+      [a, { type: "remove" }, "gone"],
+    ];
+    let now = device;
+    for (const [id, action, status] of steps) {
+      const result = applyAction(now.items, id, action, NOW);
+      if (!result.ok) throw new Error(`${action.type}: ${result.reason}`);
+      now = await saved(token, {
+        ...now,
+        items: { ...now.items, lessons: result.lessons },
+      });
+      const again = await opened(token);
+      const byId = (x: LessonItem, y: LessonItem) => (x.id < y.id ? -1 : 1);
+      expect([...again.items.lessons].sort(byId)).toEqual(
+        [...result.lessons].sort(byId),
+      );
+      expect(
+        again.items.lessons.find((entry) => entry.id === id)?.status ?? "gone",
+      ).toBe(status);
+    }
+  });
+});
+
+const DAYS = [
+  "2026-12-28",
+  "2027-01-04",
+  "2027-01-11",
+  "2027-01-18",
+  "2027-01-25",
+  "2027-02-01",
+];
+
+/** One random try of a device: a step on one of its lessons, or new times. */
+type Try = { at: number; which: number; day: string };
+
+const tryArb: fc.Arbitrary<Try> = fc.record({
+  at: fc.nat({ max: 20 }),
+  which: fc.nat({ max: 9 }),
+  day: fc.constantFrom(...DAYS),
+});
+
+/** The device after some tries. Ids of lessons made by a move go to `made`. */
+const edited = (
+  device: Device,
+  tries: readonly Try[],
+  made: Set<string>,
+): Device => {
+  let { items } = device;
+  for (const { at, which, day } of tries) {
+    const [g] = items.groups;
+    if (g === undefined) throw new Error("expected a group");
+    if (which === 9) {
+      const hour = String(8 + (at % 12)).padStart(2, "0");
+      const times = { ...g, usualTimes: { "1": `${hour}:00` } };
+      items = withGroupTimes(items, [times], "2027-01-14");
+      continue;
+    }
+    const newId = nextId();
+    const target = items.lessons[at % Math.max(items.lessons.length, 1)];
+    const move = {
+      type: "move",
+      to: day,
+      startTime: target?.startTime ?? null,
+      newId,
+    } as const;
+    const actions: LessonAction[] = [
+      { type: "add", groupId: g.id, on: day, startTime: null },
+      { type: "changeTime", startTime: "19:00" },
+      { type: "complete" },
+      { type: "cancel", stillPaid: at % 2 === 0 },
+      { type: "postpone" },
+      move,
+      move,
+      { type: "remove" },
+      { type: "undo" },
+    ];
+    const action = actions[which];
+    if (action === undefined) continue;
+    const id = action.type === "add" ? newId : (target?.id ?? newId);
+    const result = applyAction(items, id, action, NOW);
+    if (!result.ok) continue;
+    if (action.type === "move") made.add(newId);
+    items = { ...items, lessons: result.lessons };
+  }
+  return { ...device, items };
+};
+
+describe("C10 two devices with random steps, use the saved version — random testing", () => {
+  it("no later save is refused, no conflict comes back for ever, and no lesson becomes two", async () => {
+    let conflicts = 0;
+    const reasons = new Set<string>();
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(tryArb, { maxLength: 4 }),
+        fc.array(tryArb, { minLength: 1, maxLength: 5 }),
+        fc.array(tryArb, { minLength: 1, maxLength: 5 }),
+        async (before, onPhone, onLaptop) => {
+          const made = new Set<string>();
+          const { token, device } = await newAccount((groupId) =>
+            DAYS.slice(0, 3).map((localDate) =>
+              lesson(groupId, {
+                id: nextId(),
+                localDate,
+                chargedMonth: localDate.slice(0, 7),
+                startTime: "17:00",
+                minutes: 90,
+              }),
+            ),
+          );
+          const start = await saved(token, edited(device, before, made));
+          await saved(token, edited(start, onPhone, made));
+
+          let laptop = edited(start, onLaptop, made);
+          // A 400 throws, here and below: no device may be stuck.
+          let answer = await send(token, laptop);
+          let rounds = 0;
+          while (answer.conflicts.length > 0) {
+            rounds += 1;
+            expect(rounds).toBeLessThan(4);
+            answer.conflicts.forEach((conflict) =>
+              reasons.add(`${conflict.kind} ${conflict.reason}`),
+            );
+            const { view } = answer.device;
+            laptop = resolve(
+              answer.device.items,
+              view,
+              answer.conflicts,
+              "saved",
+            );
+            answer = await send(token, laptop);
+          }
+          if (rounds > 0) conflicts += 1;
+
+          expect(changesOf(answer.device.items, answer.device.view)).toEqual(
+            [],
+          );
+          const { lessons } = (await opened(token)).items;
+          const targets = new Set(lessons.map((entry) => entry.movedTo));
+          const orphans = lessons.filter(
+            (entry) => made.has(entry.id) && !targets.has(entry.id),
+          );
+          expect(orphans).toEqual([]);
+        },
+      ),
+      { seed: 88, numRuns: 120 },
+    );
+    // The random steps reached what this test is about.
+    expect(conflicts).toBeGreaterThan(40);
+    expect([...reasons].sort()).toEqual([
+      "group newer",
+      "lesson day-taken",
+      "lesson deleted",
+      "lesson newer",
+    ]);
+  }, 60_000);
+});
