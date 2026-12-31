@@ -63,7 +63,7 @@ twoGroups.describe(
           openGroupSetup(),
           typeGroupTimes("Alpha", {
             participants: "4",
-            minutes: "90",
+            minutes: "75",
             times: { Monday: "17:00", Wednesday: "18:30" },
           }),
           typeGroupTimes("Beta", {
@@ -93,8 +93,8 @@ twoGroups.describe(
             group.usualMinutes,
           ]),
         ).toEqual([
-          ["Alpha", 4, { "1": "17:00", "3": "18:30" }, 90],
-          ["Beta", 2, { "4": "09:15" }, 60],
+          ["Alpha", 4, { "1": "17:00", "3": "18:30" }, 75],
+          ["Beta", 2, { "4": "09:15" }, 90],
         ]);
         expect(
           items.lessons
@@ -105,10 +105,10 @@ twoGroups.describe(
             ])
             .sort(),
         ).toEqual([
-          ["2026-06-08", null, 60],
-          ["2026-06-15", "17:00", 90],
-          ["2026-06-17", "18:30", 90],
-          ["2026-06-18", "09:15", 60],
+          ["2026-06-08", null, 90],
+          ["2026-06-15", "17:00", 75],
+          ["2026-06-17", "18:30", 75],
+          ["2026-06-18", "09:15", 90],
         ]);
       },
     );

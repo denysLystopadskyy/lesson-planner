@@ -313,7 +313,7 @@ setupForm.describe("Visual layout — state transition testing", () => {
   - text: Monday Beginners Participants
   - spinbutton "Participants": "4"
   - text: Usual length (minutes)
-  - spinbutton "Usual length (minutes)": "60"
+  - spinbutton "Usual length (minutes)": "90"
 - group "Wednesday Advanced"
 - button "Cancel"
 - button "Save"

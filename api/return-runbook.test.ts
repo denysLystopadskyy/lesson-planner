@@ -414,7 +414,7 @@ describe("C3 the runbook refuses what the old document cannot hold — equivalen
         chargedMonth: value.chargedMonth,
       }),
     ],
-    ["90 minutes", (value) => ({ ...value, minutes: 90 })],
+    ["45 minutes", (value) => ({ ...value, minutes: 45 })],
     [
       "charged in another month than its date",
       (value) => ({
@@ -446,7 +446,7 @@ describe("C3 the runbook refuses what the old document cannot hold — equivalen
   const GROUP_CASES: [string, (value: GroupItem) => GroupItem][] = [
     ["a number of participants", (value) => ({ ...value, participants: 4 })],
     ["a usual time", (value) => ({ ...value, usualTimes: { "1": "17:00" } })],
-    ["a usual length of 90", (value) => ({ ...value, usualMinutes: 90 })],
+    ["a usual length of 45", (value) => ({ ...value, usualMinutes: 45 })],
   ];
 
   it.each(GROUP_CASES)(
@@ -466,6 +466,24 @@ describe("C3 the runbook refuses what the old document cannot hold — equivalen
       expect(await plannerRow(sub)).toEqual({ moved: true, locked: false });
     },
   );
+
+  // Batch 8.7, C22. Nobody chose 60 (a move before 8.7) or 90 (a move since):
+  // the conversion wrote it, so neither is a loss.
+  it("a planner that an earlier build moved, with 60 minutes everywhere: returned", async () => {
+    const { sub, token, planner } = await movedUser();
+    const response = await send(token, [
+      ...planner.groups.map((item) =>
+        put("group", { ...item.value, usualMinutes: 60 }, item.updatedAt),
+      ),
+      ...planner.lessons.map((item) =>
+        put("lesson", { ...item.value, minutes: 60 }, item.updatedAt),
+      ),
+    ]);
+    expect(response.status, await response.clone().text()).toBe(200);
+
+    await exec(part("A").replaceAll("{{SUB}}", sub));
+    expect(await plannerRow(sub)).toEqual({ moved: false, locked: true });
+  });
 
   it("a refusal does not name the user", async () => {
     const sub = randomUUID();

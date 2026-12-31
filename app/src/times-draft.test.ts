@@ -57,10 +57,10 @@ describe("8.7 C11 a group in the form and back — equivalence partitioning", ()
     expect(timesOfDraft("a", draft)).toEqual(none);
   });
 
-  it("a new group starts with no number, no times and 60 minutes", () => {
+  it("a new group starts with no number, no times and 90 minutes (owner, 2026-12-31)", () => {
     expect(draftOfTimes(null)).toEqual({
       participants: "",
-      minutes: "60",
+      minutes: "90",
       times: EMPTY_WEEK,
     });
   });

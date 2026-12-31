@@ -100,7 +100,7 @@ describe("C1 the round trip on every stored fixture — metamorphic testing", ()
       currency: "UAH",
       participants: null,
       usualTimes: {},
-      usualMinutes: 60,
+      usualMinutes: 90,
       position: 0,
       months: { "2026-07": 25000, "2026-08": 30000 },
     });
@@ -111,7 +111,7 @@ describe("C1 the round trip on every stored fixture — metamorphic testing", ()
       groupId: groups[0]?.id,
       localDate: "2026-07-06",
       startTime: null,
-      minutes: 60,
+      minutes: 90,
       timeZone: ZONE,
       status: "planned",
       movedTo: null,

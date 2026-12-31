@@ -74,13 +74,14 @@ const groupRow = (
   price_minor: priceMinor,
   usual_times: {},
   participants: null,
-  usual_minutes: 60,
+  // 90 since batch 8.7 (owner, 2026-12-31); the old bundle wrote 60.
+  usual_minutes: 90,
 });
 
 const lessonRow = (id: string, groupId: string, date: string): Row => ({
   id,
   status: "planned",
-  minutes: 60,
+  minutes: 90,
   user_id: SUB,
   group_id: groupId,
   moved_to: null,

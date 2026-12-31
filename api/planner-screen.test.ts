@@ -342,7 +342,8 @@ describe("C20 no edit writes a move or gives a kept lesson another day — check
                 expect(lesson).toMatchObject({
                   status: "planned",
                   startTime: null,
-                  minutes: 60,
+                  // The usual length of its group: 90 since batch 8.7.
+                  minutes: 90,
                   timeZone: ZONE,
                   chargedMonth: lesson.localDate.slice(0, 7),
                   stillPaid: false,
@@ -567,7 +568,7 @@ describe("C18 an edit of the old screens keeps what they do not show — equival
   });
 });
 
-/** One group with Monday 17:00 and 90 minutes, and one lesson set by hand. */
+/** One group with Monday 17:00 and 75 minutes, its lessons set by hand. */
 const mondays = (): PlannerItems => {
   const items = movedItems([
     {
@@ -587,7 +588,7 @@ const mondays = (): PlannerItems => {
     groups: items.groups.map((group) => ({
       ...group,
       usualTimes: { "1": "17:00" },
-      usualMinutes: 90,
+      usualMinutes: 75,
     })),
     lessons: items.lessons.map((lesson) => ({
       ...lesson,
@@ -630,7 +631,7 @@ describe("8.7 C4 a date added in the calendar — decision table testing", () =>
       );
       expect(lessonOn(next, date)).toMatchObject({
         startTime: time,
-        minutes: 90,
+        minutes: 75,
         status: "planned",
         movedTo: null,
       });
@@ -649,7 +650,7 @@ describe("8.7 C5 a date removed and added again — state transition testing", (
 
     const again = lessonOn(calendarDone(without, BOTH, newId), "2026-06-22");
     expect(again?.id).not.toBe(lessonOn(items, "2026-06-22")?.id);
-    expect(again).toMatchObject({ startTime: "17:00", minutes: 90 });
+    expect(again).toMatchObject({ startTime: "17:00", minutes: 75 });
   });
 
   it("before Done it changes nothing", () => {
@@ -784,5 +785,27 @@ describe("8.7 C10 the new values change no payment message — metamorphic testi
         expect(messages(next)).toEqual(messages(items));
       }),
     );
+  });
+});
+
+describe("8.7 C22 the length of a new group — equivalence partitioning", () => {
+  // Decided by the owner on 2026-12-31: "Default is 90 min".
+  it("a group added on the screen starts with 90 minutes, and so do its lessons", () => {
+    const next = withScreenGroups(
+      movedItems([]),
+      [
+        {
+          id: "00000000-0000-4000-8000-000000000099",
+          name: "Added",
+          price: 10,
+          currency: "PLN",
+          dates: ["2026-06-15"],
+          monthlyOverrides: {},
+        },
+      ],
+      counter(500),
+    );
+    expect(next.groups[0]?.usualMinutes).toBe(90);
+    expect(next.lessons[0]?.minutes).toBe(90);
   });
 });
