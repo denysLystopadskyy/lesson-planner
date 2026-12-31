@@ -330,12 +330,13 @@ describe("C11 the browser modules against the real server — scenario-based tes
 });
 
 /**
- * Two known defects of moves, pinned with the answer they should give
- * (testing.md: a known defect gets a DEF row and a pinned test). Vitest has no
- * `fixme`, so they are skipped, as DEF-049's pin is. Moves are first written
- * by the app in batch 8.8, so neither can happen before it.
+ * Defects of moves, each pinned with the answer it should give (testing.md: a
+ * known defect gets a DEF row and a pinned test). DEF-052, DEF-053 and DEF-055
+ * are fixed in batch 8.8a, so their tests run. DEF-050 and DEF-051 are open:
+ * Vitest has no `fixme`, so they are skipped. The app first writes moves in
+ * batch 8.8b, so neither can happen before it.
  */
-describe("Known defects of moves, pinned — error guessing", () => {
+describe("Defects of moves, fixed and pinned — error guessing", () => {
   /** A group with lessons, saved by one device; a second device opens. */
   const twoDevices = async (lessons: (groupId: string) => LessonItem[]) => {
     const { token } = await user();
@@ -436,7 +437,7 @@ describe("Known defects of moves, pinned — error guessing", () => {
     });
   };
 
-  it.skip("DEF-052: use the saved one on an undone move keeps the next save acceptable", async () => {
+  it("DEF-052: use the saved one on an undone move keeps the next save acceptable", async () => {
     const { token, g, phone, laptop, a, m } = await aMovedPair();
     await addOn(token, phone, lesson(g.id, { localDate: a.localDate }));
     // The laptop undoes the move: A is planned again, its target removed.
@@ -448,7 +449,7 @@ describe("Known defects of moves, pinned — error guessing", () => {
     expect(await useSaved(token, items, laptop.view)).not.toContain("conflict");
   });
 
-  it.skip("DEF-052: use the saved one does not leave two moves to one lesson", async () => {
+  it("DEF-052: use the saved one does not leave two moves to one lesson", async () => {
     const { token, g, phone, laptop, a, m } = await aMovedPair();
     await addOn(token, phone, lesson(g.id, { localDate: a.localDate }));
     // The laptop undoes A's move and moves a new lesson B to M instead.
@@ -464,7 +465,7 @@ describe("Known defects of moves, pinned — error guessing", () => {
     expect(await useSaved(token, items, laptop.view)).not.toContain("conflict");
   });
 
-  it.skip("DEF-053: use the saved one on a never-saved move keeps one active lesson per day", async () => {
+  it("DEF-053: use the saved one on a never-saved move keeps one active lesson per day", async () => {
     const { token, g, phone, laptop } = await twoDevices(() => []);
     await addOn(token, phone, lesson(g.id, { localDate: "2027-02-10" }));
     // M is new on 1 February and moved to a new N; a new P takes 1 February.
@@ -484,7 +485,7 @@ describe("Known defects of moves, pinned — error guessing", () => {
     expect(await useSaved(token, items, laptop.view)).not.toContain("conflict");
   });
 
-  it.skip("DEF-053: use the saved one on a changed day meets no second conflict", async () => {
+  it("DEF-053: use the saved one on a changed day meets no second conflict", async () => {
     const { token, g, phone, laptop, first } = await twoDevices((groupId) => [
       lesson(groupId, { localDate: "2027-02-01" }),
     ]);
@@ -502,7 +503,7 @@ describe("Known defects of moves, pinned — error guessing", () => {
     expect(await useSaved(token, items, laptop.view)).not.toContain("conflict");
   });
 
-  it.skip("DEF-055: use the saved one on a lesson deleted elsewhere keeps the next save acceptable", async () => {
+  it("DEF-055: use the saved one on a lesson deleted elsewhere keeps the next save acceptable", async () => {
     const { token, phone, laptop, first } = await twoDevices((groupId) => [
       lesson(groupId, { localDate: "2027-02-05" }),
       lesson(groupId, { localDate: "2027-02-20" }),
