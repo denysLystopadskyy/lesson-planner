@@ -394,13 +394,16 @@ twoGroups.describe(
   "C13 The ways out of the editor — decision table testing",
   () => {
     twoGroups(
-      "Nothing typed: Skip and Escape ask nothing",
+      "Nothing typed: Skip, Escape and a click outside ask nothing",
       async ({ actor, page }) => {
         const { groupModal } = actor.abilityTo(BrowseTheWeb);
         const asked = answering(page, "stay");
         await actor.attemptsTo(startGroupSetup(), skipGroup());
         await expect(groupModal.title).toHaveText("Beta");
         await actor.attemptsTo(closeModalWithEscape());
+        await expect(groupModal.modal).toBeHidden();
+        await actor.attemptsTo(startGroupSetup());
+        await groupModal.modal.click({ position: { x: 5, y: 5 } });
         await expect(groupModal.modal).toBeHidden();
         expect(asked).toEqual([]);
       },

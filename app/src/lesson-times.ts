@@ -24,7 +24,7 @@ export type Weekday = keyof GroupItem["usualTimes"];
 
 export const WEEKDAYS: readonly Weekday[] = ["1", "2", "3", "4", "5", "6", "7"];
 
-/** What the setup form and the group form set on one group. */
+/** What the group editor sets on one group. */
 export type GroupTimes = Pick<
   GroupItem,
   "id" | "participants" | "usualTimes" | "usualMinutes"

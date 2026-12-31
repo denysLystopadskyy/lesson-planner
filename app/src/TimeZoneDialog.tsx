@@ -8,7 +8,7 @@ import styles from "./TimesDialog.module.css";
  *
  * It decides which day is "today", and it is written on every planned lesson
  * from today on (`withTimeZone`). It has a dialog of its own and not a field
- * in the setup form: one Save of both would change three kinds of data at
+ * in the group editor: one Save of both would change three kinds of data at
  * once, which is trigger 4 of state-management.md.
  */
 
