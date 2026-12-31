@@ -1,4 +1,5 @@
-import type { Locator } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { GroupModal } from "../../pages/group-modal";
 import { BrowseTheWeb } from "../abilities/browse-the-web";
 import type { Task } from "../actor";
 import { step } from "../../support/steps";
@@ -11,41 +12,54 @@ export type TypedTimes = {
   times?: Record<string, string>;
 };
 
-/** Fills the fields of one group, in the setup form or the group form. */
-export const fillTimes = async (
-  fields: Locator,
+/** Fills the editor. A day that is not shown is added first, as she would. */
+const fillTimes = async (
+  groupModal: GroupModal,
   { participants, minutes, times = {} }: TypedTimes,
 ): Promise<void> => {
+  await expect(groupModal.participantsInput).toBeVisible();
   if (participants !== undefined) {
-    await fields.getByLabel("Participants").fill(participants);
+    await groupModal.participantsInput.fill(participants);
   }
   if (minutes !== undefined) {
-    await fields.getByLabel("Usual length (minutes)").fill(minutes);
+    if (await groupModal.changeLengthButton.isVisible()) {
+      await groupModal.changeLengthButton.click();
+    }
+    await groupModal.lengthInput.fill(minutes);
   }
   for (const [day, time] of Object.entries(times)) {
-    await fields.getByLabel(day, { exact: true }).fill(time);
+    if (!(await groupModal.dayInput(day).isVisible())) {
+      await groupModal.addDay(day);
+    }
+    await groupModal.dayInput(day).fill(time);
   }
 };
 
-export const openGroupSetup = (): Task => async (actor) => {
-  await step("Open “Participants and times”", async () => {
+/** Presses Start on the card above the week. */
+export const startGroupSetup = (): Task => async (actor) => {
+  await step("Start the setup of the groups", async () => {
     const { groupSetup } = actor.abilityTo(BrowseTheWeb);
-    await groupSetup.openButton.click();
+    await groupSetup.startButton.click();
   });
 };
 
-export const typeGroupTimes =
-  (name: string, typed: TypedTimes): Task =>
+export const typeTimes =
+  (typed: TypedTimes): Task =>
   async (actor) => {
-    await step(`Type the values of “${name}”`, async () => {
-      const { groupSetup } = actor.abilityTo(BrowseTheWeb);
-      await fillTimes(groupSetup.group(name), typed);
+    await step("Type people and times", async () => {
+      await fillTimes(actor.abilityTo(BrowseTheWeb).groupModal, typed);
     });
   };
 
-export const saveGroupSetup = (): Task => async (actor) => {
-  await step("Save “Participants and times”", async () => {
-    const { groupSetup } = actor.abilityTo(BrowseTheWeb);
-    await groupSetup.saveButton.click();
+/** Save, Next, or Save and next: the one main button of the dialog. */
+export const saveEditor = (): Task => async (actor) => {
+  await step("Save the editor", async () => {
+    await actor.abilityTo(BrowseTheWeb).groupModal.saveGroup();
+  });
+};
+
+export const skipGroup = (): Task => async (actor) => {
+  await step("Skip this group", async () => {
+    await actor.abilityTo(BrowseTheWeb).groupModal.skipButton.click();
   });
 };

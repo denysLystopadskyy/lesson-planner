@@ -21,8 +21,10 @@ import {
  * | ------- | ----------------------- | --------------- |
  * | Save    | kept, dialog stays open | no-op           |
  * | Cancel  | discarded, stays open   | no-op           |
- * | Escape  | discarded, dialog closes| no-op           |
- * | Overlay | discarded, dialog closes| no-op           |
+ * | Escape  | asks, then as Cancel and the dialog closes | no-op |
+ * | Overlay | the same                | no-op           |
+ *
+ * The question is new in batch 8.7: she may have typed people and times too.
  *
  * Two cells are defects rather than design, and are pinned as such below:
  * a price edit survives Cancel (DEF-008), and changing the price throws away an
@@ -58,6 +60,18 @@ const expectNameKept = async (
   expect(await serverGroupNames(request, tokenOf(sessionToken))).toEqual([
     START_NAME,
   ]);
+};
+
+const ASKS = "Discard what you typed? It has not been saved yet.";
+
+/** Says yes to every question of the browser, and keeps what it asked. */
+const acceptingQuestions = (page: Page): string[] => {
+  const asked: string[] = [];
+  page.on("dialog", (dialog) => {
+    asked.push(dialog.message());
+    void dialog.accept();
+  });
+  return asked;
 };
 
 const saveExit = configureTest({ serverState: fixture() });
@@ -110,9 +124,10 @@ const escapeExit = configureTest({ serverState: fixture() });
 
 escapeExit.describe("Leaving the group form — decision table", () => {
   escapeExit(
-    "Escape discards the edit and closes the dialog",
+    "Escape asks, discards the edit and closes the dialog",
     async ({ actor, page, request, sessionToken }) => {
       const { groupModal } = actor.abilityTo(BrowseTheWeb);
+      const asked = acceptingQuestions(page);
       await actor.attemptsTo(openGroupCard(START_NAME));
 
       await groupModal.enterEditMode();
@@ -121,6 +136,7 @@ escapeExit.describe("Leaving the group form — decision table", () => {
 
       await expectNameKept(page, request, sessionToken);
       await expect(groupModal.modal).toBeHidden();
+      expect(asked).toEqual([ASKS]);
     },
   );
 });
@@ -129,9 +145,10 @@ const overlayExit = configureTest({ serverState: fixture() });
 
 overlayExit.describe("Leaving the group form — decision table", () => {
   overlayExit(
-    "Clicking the overlay discards the edit and closes the dialog",
+    "Clicking the overlay asks, discards the edit and closes the dialog",
     async ({ actor, page, request, sessionToken }) => {
       const { groupModal } = actor.abilityTo(BrowseTheWeb);
+      const asked = acceptingQuestions(page);
       await actor.attemptsTo(openGroupCard(START_NAME));
 
       await groupModal.enterEditMode();
@@ -142,6 +159,7 @@ overlayExit.describe("Leaving the group form — decision table", () => {
 
       await expectNameKept(page, request, sessionToken);
       await expect(groupModal.modal).toBeHidden();
+      expect(asked).toEqual([ASKS]);
     },
   );
 });

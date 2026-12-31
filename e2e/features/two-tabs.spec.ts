@@ -3,7 +3,11 @@ import type { BrowserContext, Locator, Page } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { nextSaveAnswer } from "../ui/support/save-signal";
-import { readServer, tokenOf } from "../ui/support/server-state";
+import {
+  giveUsualTimes,
+  readServer,
+  tokenOf,
+} from "../ui/support/server-state";
 import { stubSession } from "../ui/support/sign-in";
 import { buildGroup } from "../ui/support/test-data";
 import { Actor } from "../ui/screenplay/actor";
@@ -15,8 +19,9 @@ import {
   openGroupCard,
 } from "../ui/screenplay/tasks/group-tasks";
 import {
-  openGroupSetup,
-  typeGroupTimes,
+  saveEditor,
+  startGroupSetup,
+  typeTimes,
 } from "../ui/screenplay/tasks/group-setup-tasks";
 import { openLessonTime } from "../ui/screenplay/tasks/week-tasks";
 import { importBackup } from "../ui/screenplay/tasks/csv-tasks";
@@ -58,13 +63,12 @@ const secondTab = async (
   context: BrowserContext,
   url: string,
   token: string,
+  names: string[] = ["Monday Beginners"],
 ): Promise<{ page: Page; actor: Actor }> => {
   const page = await context.newPage();
   await stubSession(page, { signedIn: true, token });
   await page.goto(url);
-  await expect(page.getByTestId("group-card-name")).toHaveText([
-    "Monday Beginners",
-  ]);
+  await expect(page.getByTestId("group-card-name")).toHaveText(names);
   return {
     page,
     actor: Actor.named("Second tab").whoCan(BrowseTheWeb.using(page)),
@@ -489,35 +493,46 @@ withLessons.describe(
   },
 );
 
+const withTwoGroups = configureTest({
+  serverState: plannerState({
+    groups: [
+      buildGroup({ name: "Monday Beginners", price: 300, currency: "UAH" }),
+      buildGroup({ name: "Tuesday", price: 300, currency: "UAH" }),
+    ],
+    defaultCurrency: "UAH",
+  }),
+});
+
 /**
- * Batch 8.7, test condition C19: the setup form of all groups is an editor
- * like the others. It holds a copy of every group, so no load may replace the
- * planner under it, and "Use the saved version" must take it away.
+ * Batch 8.7, test condition C19: the setup is an editor like the others. No
+ * load may replace the planner under it, also not between two groups, and "Use
+ * the saved version" must take it away.
  */
 withLessons.describe(
-  "8.7 C19 the setup form and another device — state transition testing",
+  "8.7 C19 the setup and another device — state transition testing",
   () => {
     withLessons(
-      "Use the saved version closes the setup form with the old values",
+      "Use the saved version closes the setup with the old values",
       async ({ actor, page, context, request, sessionToken }) => {
         const token = tokenOf(sessionToken);
         const other = await secondTab(context, page.url(), token);
-        const { groupSetup } = other.actor.abilityTo(BrowseTheWeb);
+        const { groupModal } = other.actor.abilityTo(BrowseTheWeb);
         const { release } = await renameOnItsWay({ page, actor }, other);
-        // Given she opens the setup form, which copies this screen,
+        // Given she starts the setup, which copies this screen,
         await other.actor.attemptsTo(
           closeModalWithEscape(),
-          openGroupSetup(),
-          typeGroupTimes("Renamed", { participants: "4" }),
+          startGroupSetup(),
+          typeTimes({ participants: "4" }),
         );
+        await expect(groupModal.title).toHaveText("Renamed");
 
         // when the conflict comes and she takes the saved version,
         release();
         await useSaved(other.page).click();
 
-        // then the form is gone, and nothing of it was saved.
+        // then the editor is gone, and nothing of it was saved.
         await expect(other.page.locator("#conflictModal")).toHaveCount(0);
-        await expect(groupSetup.dialog).toHaveCount(0);
+        await expect(groupModal.modal).toHaveCount(0);
         await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
         expect(await theGroups(request, token)).toEqual([FIRST_TAB_SAVED]);
       },
@@ -527,6 +542,10 @@ withLessons.describe(
       "Use the saved version closes the time of one lesson too",
       async ({ actor, page, context, request, sessionToken }) => {
         const token = tokenOf(sessionToken);
+        await giveUsualTimes(request, token, "Monday Beginners", {
+          "1": "17:00",
+        });
+        await page.reload();
         const other = await secondTab(context, page.url(), token);
         const { weekView } = other.actor.abilityTo(BrowseTheWeb);
         const { release } = await renameOnItsWay({ page, actor }, other);
@@ -545,13 +564,21 @@ withLessons.describe(
         expect(await theGroups(request, token)).toEqual([FIRST_TAB_SAVED]);
       },
     );
+  },
+);
 
-    withLessons(
-      "A load waits until the setup form is closed",
+withTwoGroups.describe(
+  "8.7 C19 the setup and a load — state transition testing",
+  () => {
+    withTwoGroups(
+      "A load waits until the setup is closed, also after Save and next",
       async ({ actor, page, context, sessionToken }) => {
         const token = tokenOf(sessionToken);
-        const other = await secondTab(context, page.url(), token);
-        const { groupSetup } = other.actor.abilityTo(BrowseTheWeb);
+        const other = await secondTab(context, page.url(), token, [
+          "Monday Beginners",
+          "Tuesday",
+        ]);
+        const { groupModal } = other.actor.abilityTo(BrowseTheWeb);
         const names = other.page.getByTestId("group-card-name");
         // Given the first tab added a group, and the second tab's own save is
         // on its way: its answer will say that another tab saved,
@@ -581,23 +608,39 @@ withLessons.describe(
             currency: "UAH",
           }),
           closeModalWithEscape(),
-          openGroupSetup(),
+          startGroupSetup(),
         );
+        await expect(groupModal.title).toHaveText("Monday Beginners");
 
-        // when the answer comes while the setup form is open,
+        // when the answer comes while the setup is open,
         const answer = nextSaveAnswer(other.page);
         release();
         expect((await answer).status()).toBe(200);
         await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
 
         // then nothing is loaded under it,
-        await expect(groupSetup.dialog).toBeVisible();
+        await expect(groupModal.modal).toBeVisible();
         expect(opened).toHaveLength(0);
-        await expect(names).toHaveText(["Monday Beginners"]);
+        await expect(names).toHaveText(["Monday Beginners", "Tuesday"]);
+
+        // nor when she goes on to the second group,
+        const next = nextSaveAnswer(other.page);
+        await other.actor.attemptsTo(
+          typeTimes({ participants: "4" }),
+          saveEditor(),
+        );
+        expect((await next).status()).toBe(200);
+        await expect(groupModal.title).toHaveText("Tuesday");
+        await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
+        expect(opened).toHaveLength(0);
 
         // and the load runs once it is closed.
         await other.actor.attemptsTo(closeModalWithEscape());
-        await expect(names).toHaveText(["Friday Juniors", "Monday Beginners"]);
+        await expect(names).toHaveText([
+          "Friday Juniors",
+          "Monday Beginners",
+          "Tuesday",
+        ]);
       },
     );
   },

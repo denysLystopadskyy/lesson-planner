@@ -326,3 +326,21 @@ export const serverItems = async (
   request: APIRequestContext,
   token: string,
 ): Promise<PlannerItems> => itemsOf(viewOf(await openServer(request, token)));
+
+/**
+ * Gives a group usual times on the server, and its lessons no time. A row of
+ * the week has a time button only when its group has a usual time (batch 8.7).
+ */
+export const giveUsualTimes = async (
+  request: APIRequestContext,
+  token: string,
+  name: string,
+  usualTimes: PlannerItems["groups"][number]["usualTimes"],
+): Promise<void> => {
+  await editServer(request, token, (items) => ({
+    ...items,
+    groups: items.groups.map((group) =>
+      group.name === name ? { ...group, usualTimes } : group,
+    ),
+  }));
+};

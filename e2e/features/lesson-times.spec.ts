@@ -17,16 +17,15 @@ import {
   saveLessonTime,
 } from "../ui/screenplay/tasks/week-tasks";
 import {
-  openGroupSetup,
-  saveGroupSetup,
-  typeGroupTimes,
+  saveEditor,
+  typeTimes,
 } from "../ui/screenplay/tasks/group-setup-tasks";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import { weekLessons } from "../ui/screenplay/questions/week-questions";
 
 /**
  * The time of a lesson, in the week and through the calendar — plan batch 8.7,
- * test conditions C5, C17 and C21 (docs/plan/p8-07-lesson-times.md).
+ * test conditions C5, C17, C21 and C28 (docs/plan/p8-07-lesson-times.md).
  *
  * The clock is fixed at Monday 15 June 2026, in UTC. Alpha is usually at 17:00
  * on Mondays and on Wednesdays, and its lesson on Wednesday was set to 19:15
@@ -198,12 +197,16 @@ twoGroups.describe(
     twoGroups(
       "A time set by hand stays when the usual time changes later",
       async ({ actor }) => {
+        const { groupModal } = actor.abilityTo(BrowseTheWeb);
         await actor.attemptsTo(
           openLessonTime("Alpha", "Mon 15 Jun"),
           saveLessonTime("16:30"),
-          openGroupSetup(),
-          typeGroupTimes("Alpha", { times: { Monday: "18:00" } }),
-          saveGroupSetup(),
+          openGroupCard("Alpha"),
+        );
+        await groupModal.enterEditMode();
+        await actor.attemptsTo(
+          typeTimes({ times: { Monday: "18:00" } }),
+          saveEditor(),
         );
         await expect(await actor.asks(weekLessons())).toHaveText([
           "Mon 15 Jun 16:30 Alpha today",
@@ -231,7 +234,7 @@ twoGroups.describe(
         await actor.attemptsTo(openLessonTime("Alpha", "Mon 15 Jun"));
         await expect(weekView.timeDialog).toContainText("Alpha, Mon 15 Jun");
         await expect(weekView.timeDialog).toContainText(
-          "This lesson takes 45 minutes. You set the usual length of a group under “Participants and times”.",
+          "This lesson takes 45 minutes. To change the usual length, open the group and press “Edit”.",
         );
         await expect(weekView.timeDialog.locator("input")).toHaveCount(1);
       },
@@ -241,9 +244,10 @@ twoGroups.describe(
       "A time typed only in part is refused, and Cancel and Escape change nothing",
       async ({ actor, page }) => {
         const { weekView } = actor.abilityTo(BrowseTheWeb);
-        await actor.attemptsTo(openLessonTime("Beta", "Wed 17 Jun"));
+        await actor.attemptsTo(openLessonTime("Alpha", "Wed 17 Jun"));
+        // The field holds 19:15; without its hour it is not a time.
         await weekView.timeInput.focus();
-        await page.keyboard.type("05");
+        await page.keyboard.press("Backspace");
         await weekView.saveTimeButton.click();
         await expect(weekView.timeRefusal).toHaveText(
           "The time is not complete. Type a time such as 17:00, or leave it empty.",
@@ -266,7 +270,7 @@ twoGroups.describe(
 
     // Batch 8.9 gives lessons other statuses; a backup can hold them today.
     twoGroups(
-      "A completed lesson has no button, and a link to it opens no dialog",
+      "A completed lesson and a group with no usual time have no button, and a link opens no dialog",
       async ({ actor, page, request, sessionToken }) => {
         const { weekView } = actor.abilityTo(BrowseTheWeb);
         const token = tokenOf(sessionToken);
@@ -284,25 +288,36 @@ twoGroups.describe(
           ),
         }));
         const saved = await serverItems(request, token);
-        const [planned, completed] = ["2026-06-17", "2026-06-15"].map(
-          (date) =>
-            saved.lessons.find((lesson) => lesson.localDate === date)?.id ?? "",
-        );
+        const alpha = saved.groups.find((group) => group.name === "Alpha")?.id;
+        const link = (inAlpha: boolean, date: string): string =>
+          `/#/lesson/${
+            saved.lessons.find(
+              (lesson) =>
+                lesson.localDate === date &&
+                (lesson.groupId === alpha) === inAlpha,
+            )?.id ?? ""
+          }`;
         // The link works for a planned lesson, so the next step can fail.
-        await page.goto(`/#/lesson/${planned ?? ""}`);
+        await page.goto(link(true, "2026-06-17"));
         await page.reload();
         await expect(weekView.timeDialog).toBeVisible();
 
-        await page.goto(`/#/lesson/${completed ?? ""}`);
+        await page.goto(link(true, "2026-06-15"));
+        await expect(weekView.timeDialog).toBeHidden();
+        // Beta has no usual time (C28): the group editor is its start.
+        await page.goto(link(true, "2026-06-17"));
+        await expect(weekView.timeDialog).toBeVisible();
+        await page.goto(link(false, "2026-06-17"));
         await expect(weekView.timeDialog).toBeHidden();
         await expect(await actor.asks(weekLessons())).toHaveText([
           "Mon 15 Jun 17:00 Alpha today",
           "Wed 17 Jun 19:15 Alpha",
           "Wed 17 Jun no time Beta",
         ]);
+        await expect(weekView.timeButtons()).toHaveCount(1);
         await expect(
-          weekView.section.getByRole("button", { name: /^Change time:/ }),
-        ).toHaveCount(2);
+          weekView.changeTimeButton("Alpha", "Wed 17 Jun"),
+        ).toHaveText("19:15");
       },
     );
   },

@@ -47,11 +47,20 @@ export class WeekView {
     });
   }
 
-  /** The button of one lesson, by its group and day, such as "Wed 17 Jun". */
+  /**
+   * The time of one lesson, by its group and day, such as "Wed 17 Jun". Its
+   * name starts with the time that it shows (WCAG 2.5.3).
+   */
   changeTimeButton(group: string, day: string): Locator {
     return this.section.getByRole("button", {
-      name: `Change time: ${group}, ${day}`,
-      exact: true,
+      name: new RegExp(
+        `^(\\d\\d:\\d\\d|no time), change time: ${group}, ${day}$`,
+      ),
     });
+  }
+
+  /** Every time that is a button. */
+  timeButtons(): Locator {
+    return this.section.getByRole("button", { name: /change time: / });
   }
 }

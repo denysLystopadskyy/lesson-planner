@@ -62,12 +62,12 @@ tabOrder.describe(
           "Backup ▾",
           "Clear All Data",
           E2E_EMAIL,
+          // Batch 8.7: the setup card, while a group needs details.
+          "Start",
           // The week section (batch 8.1) sits above the cards.
           "Previous week",
           "This week",
           "Next week",
-          // Batch 8.7: the form that sets all groups.
-          "Participants and times",
           "Monday Beginners",
           "Wednesday Advanced",
         ]);
@@ -323,14 +323,14 @@ keyboardJourney.describe(
         await page.keyboard.press("ControlOrMeta+a");
         await page.keyboard.type("Monday Improvers");
 
-        // Tab to Save. The order through the form is name, price, currency, the
-        // participants and times (batch 8.7), Cancel, Save — asserted as a list rather than counted, so a field
+        // Tab to Save. The order through the form is name, price, currency,
+        // people and times (batch 8.7), Cancel, Save — asserted as a list rather than counted, so a field
         // added between them fails with a readable diff instead of landing the
         // Enter on Cancel and discarding the edit. Which is the failure this
         // test exists to catch: my first draft counted three tabs and pressed
         // Enter on the currency select.
-        // A time field has several stops of its own (hours, minutes, the
-        // picker), so each field counts once.
+        // This group has no dates, so no day is shown. A field with several
+        // stops of its own counts once.
         const stops: string[] = [];
         for (let step = 0; step < 60; step += 1) {
           await page.keyboard.press("Tab");
@@ -344,14 +344,8 @@ keyboardJourney.describe(
           "groupPriceInput",
           "groupCurrencyInput",
           "group-times-participants",
-          "group-times-minutes",
-          "group-times-1",
-          "group-times-2",
-          "group-times-3",
-          "group-times-4",
-          "group-times-5",
-          "group-times-6",
-          "group-times-7",
+          "groupLengthChangeBtn",
+          "groupAddDayBtn",
           "cancelGroupBtn",
           "saveGroupBtn",
         ]);

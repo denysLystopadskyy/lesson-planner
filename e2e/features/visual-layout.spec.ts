@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
+import { giveUsualTimes, tokenOf } from "../ui/support/server-state";
 import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import {
@@ -8,12 +9,16 @@ import {
   openTimeZoneDialog,
 } from "../ui/screenplay/tasks/account-tasks";
 import {
-  openGroupSetup,
-  typeGroupTimes,
+  startGroupSetup,
+  typeTimes,
 } from "../ui/screenplay/tasks/group-setup-tasks";
 import { openLessonTime } from "../ui/screenplay/tasks/week-tasks";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
-import { openScheduleEditor } from "../ui/screenplay/tasks/schedule-tasks";
+import { addGroup, openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import {
+  openScheduleEditor,
+  saveDateChanges,
+  selectCalendarDays,
+} from "../ui/screenplay/tasks/schedule-tasks";
 import { openTemplateEditor } from "../ui/screenplay/tasks/template-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
 import { expectAriaSnapshot } from "../ui/support/aria-snapshot";
@@ -186,17 +191,17 @@ headerStructure.describe("Visual layout — state transition testing", () => {
   - button "Backup"
   - button "Clear All Data"
   - button "${E2E_EMAIL}"
+- region "Set up your groups":
+  - heading "Set up your groups" [level=2]
+  - paragraph: 2 to go
+  - button "Start"
 - region "Week 15–21 Jun 2026":
   - heading "Week 15–21 Jun 2026" [level=2]
   - button "Previous week"
   - button "This week"
   - button "Next week"
   - list:
-    - listitem:
-      - text: Mon 15 Jun no time Monday Beginners today
-      - 'button "Change time: Monday Beginners, Mon 15 Jun"'
-  - paragraph: 2 groups have no number of participants or no usual time.
-  - button "Participants and times"
+    - listitem: Mon 15 Jun no time Monday Beginners today
 - heading "Monday Beginners" [level=2]
 - text: 3 planned lessons
 - heading "Wednesday Advanced" [level=2]
@@ -279,6 +284,15 @@ editForm.describe("Visual layout — state transition testing", () => {
 - spinbutton
 - text: Currency
 - combobox
+- group "Monday Beginners":
+  - text: How many people?
+  - spinbutton "How many people?"
+  - text: Monday starts at
+  - textbox "Monday starts at"
+  - text: 90 minutes
+  - button "Change the usual length": Change
+  - button "Add a day"
+  - paragraph: /Times are in UTC/
 - button "Cancel"
 - button "Save"
 - heading "Monthly Overrides & Schedule" [level=4]
@@ -293,43 +307,42 @@ editForm.describe("Visual layout — state transition testing", () => {
   });
 });
 
-/* Batch 8.7: the two dialogs that came with times. */
+/* Batch 8.7: the group editor in the setup and for a new group, and two dialogs. */
 
 const setupForm = configureTest({ serverState: populated() });
 
 setupForm.describe("Visual layout — state transition testing", () => {
-  setupForm("The setup form of all groups", async ({ actor, page }) => {
-    const { groupSetup } = actor.abilityTo(BrowseTheWeb);
+  setupForm("The editor in the first setup", async ({ actor, page }) => {
+    const { groupModal } = actor.abilityTo(BrowseTheWeb);
     await actor.attemptsTo(
-      openGroupSetup(),
-      typeGroupTimes("Monday Beginners", {
+      startGroupSetup(),
+      typeTimes({
         participants: "4",
         times: { Monday: "17:00", Thursday: "18:30" },
       }),
     );
 
     await expectAriaSnapshot(
-      groupSetup.dialog,
+      groupModal.panel,
       `
-- heading "Participants and times" [level=3]
+- heading "Monday Beginners" [level=3]
+- text: 1 of 2
 - group "Monday Beginners":
-  - text: Monday Beginners Participants
-  - spinbutton "Participants": "4"
-  - text: Usual length (minutes)
-  - spinbutton "Usual length (minutes)": "90"
-- group "Wednesday Advanced"
-- button "Cancel"
-- button "Save"
+  - spinbutton "How many people?": "4"
+  - textbox "Monday starts at": 17:00
+  - textbox "Thursday starts at": 18:30
+- button "Skip"
+- button "Save and next"
 `,
     );
-    // The groups stand under each other, as wide as each other.
-    const first = await groupSetup.group("Monday Beginners").boundingBox();
-    const second = await groupSetup.group("Wednesday Advanced").boundingBox();
-    expect(first).not.toBeNull();
-    expect(second).not.toBeNull();
-    if (first !== null && second !== null) {
-      expect(second.y).toBeGreaterThan(first.y + first.height);
-      expect(Math.abs(second.width - first.width)).toBeLessThan(1);
+    // On a wide screen the number and the times stand side by side.
+    const people = await groupModal.participantsInput.boundingBox();
+    const monday = await groupModal.dayInput("Monday").boundingBox();
+    expect(people).not.toBeNull();
+    expect(monday).not.toBeNull();
+    if (people !== null && monday !== null) {
+      expect(Math.abs(people.y - monday.y)).toBeLessThan(1);
+      expect(monday.x).toBeGreaterThan(people.x + people.width);
     }
 
     await pinSavedTime(page);
@@ -337,17 +350,41 @@ setupForm.describe("Visual layout — state transition testing", () => {
   });
 });
 
+const newGroup = configureTest({ serverState: populated() });
+
+newGroup.describe("Visual layout — state transition testing", () => {
+  newGroup("The editor of a new group", async ({ actor, page }) => {
+    const { groupModal } = actor.abilityTo(BrowseTheWeb);
+    await actor.attemptsTo(
+      addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
+      selectCalendarDays(2026, 5, [16, 19]),
+      saveDateChanges(),
+    );
+    await expect(groupModal.dayInputs).toHaveCount(2);
+
+    await pinSavedTime(page);
+    await expect(page).toHaveScreenshot("new-group-times.png");
+  });
+});
+
 const lessonTime = configureTest({ serverState: populated() });
 
 lessonTime.describe("Visual layout — state transition testing", () => {
-  lessonTime("The time of one lesson", async ({ actor, page }) => {
-    const { weekView } = actor.abilityTo(BrowseTheWeb);
-    await actor.attemptsTo(openLessonTime("Monday Beginners", "Mon 15 Jun"));
-    await expect(weekView.timeInput).toBeVisible();
+  lessonTime(
+    "The time of one lesson",
+    async ({ actor, page, request, sessionToken }) => {
+      const { weekView } = actor.abilityTo(BrowseTheWeb);
+      await giveUsualTimes(request, tokenOf(sessionToken), "Monday Beginners", {
+        "1": "17:00",
+      });
+      await page.reload();
+      await actor.attemptsTo(openLessonTime("Monday Beginners", "Mon 15 Jun"));
+      await expect(weekView.timeInput).toBeVisible();
 
-    await pinSavedTime(page);
-    await expect(page).toHaveScreenshot("lesson-time.png");
-  });
+      await pinSavedTime(page);
+      await expect(page).toHaveScreenshot("lesson-time.png");
+    },
+  );
 });
 
 const timeZone = configureTest({
