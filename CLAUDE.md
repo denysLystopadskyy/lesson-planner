@@ -76,10 +76,11 @@ The phases, the merge order and every batch page are in the
   ([deployment.md](.claude/context/deployment.md)). Merge only on green CI.
 - **The next work is Phases 7 and 8** (lesson tracking, approved 2026-12-17): the
   [plan](docs/superpowers/plans/2026-12-17-lesson-tracking.md) has every batch.
-  Merged: 8.1 to 8.5, 8.6a, 8.6d, 8.6e, 8.6b and 8.6c. **Batch 8.6 is not
-  closed:** release-day steps B5 (every open tab and device reloads once after
-  the deployment of 8.6c) and B6 (the owner accepts the switch) of the
-  [8.6b page](docs/plan/p8-06b-the-switch.md) are open. Then 8.7 to 8.10.
+  Merged: 8.1 to 8.6. **Batch 8.6 is closed** (2026-12-31): the switch and its
+  follow-up 8.6c are on production, and the owner accepted the switch. **Next:
+  8.7** ([#125](https://github.com/denysLystopadskyy/lesson-planner/issues/125)),
+  then 8.8 to 8.10. From the merge of 8.7 there is no way back to the old
+  document.
   **Each batch has a GitHub issue, and the issue holds its status.** The batch
   page holds the design and the test evidence. The repository is public, so an
   issue holds no name, price, earning or lesson count of a real planner. **Only

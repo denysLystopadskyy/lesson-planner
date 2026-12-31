@@ -9,8 +9,9 @@ for the move to Vercel.
 ## Release reads added on 2026-12-30 (from the release day of batch 8.6b)
 
 Source: [issue #124](https://github.com/denysLystopadskyy/lesson-planner/issues/124), comments of 2026-12-30 and 2026-12-31. The
-full list is on the
-[8.6b page](../../docs/plan/p8-06b-the-switch.md), "Release-day list".
+full list, "Release-day list", is in the full text of the
+[8.6b page](../../docs/plan/p8-06b-the-switch.md) (commit `aaed2b2`, pull request
+#167).
 
 - **Read GitHub's status before the rehearsal run and again before the merge:**
   "GitHub reports Actions as operational, with no open incident". **Why:** the
@@ -147,8 +148,9 @@ Owner decisions, in chat, 2026-12-10.
   `main` is refused). **Not Instant Rollback**: it reaches
   only the deployment directly before, and every merge to `main` makes a new
   one. The way back exists only until batch 8.7 merges. The order of the
-  release day is on the [8.6b page](../../docs/plan/p8-06b-the-switch.md)
-  (it was drafted on the 8.6a page). After the return she reloads the page:
+  release day is in the "Release-day list" of the
+  [8.6b page](../../docs/plan/p8-06b-the-switch.md) (its full text; it was drafted
+  on the 8.6a page). After the return she reloads the page:
   a tab of the new version retries its saves against a locked planner
   (`503`) until then.
 
