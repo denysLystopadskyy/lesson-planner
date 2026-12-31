@@ -159,7 +159,10 @@ Owner decision, in chat, 2026-12-17, after reading RP-12.
     of one lesson. `DEFAULT_USUAL_MINUTES` in `shared/planner/types.ts` is the
     one place for the 90. `lessons.minutes` stays, because a past lesson keeps
     the length it had and a backup can hold another one: read the length from
-    the lesson, never from its group.
+    the lesson, never from its group. A group that was never set up and holds
+    60 has it from the conversion: the forms propose 90 for it, and her Save
+    writes it (the owner, the same day), so a form must show the length of
+    every group that it saves.
   - **"Today" is the date in the time zone of the account**, from one function,
     `todayIn` in `app/src/lesson-times.ts`. Never read a date from the device's
     clock directly.
