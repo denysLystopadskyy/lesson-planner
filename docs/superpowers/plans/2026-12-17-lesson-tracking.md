@@ -374,6 +374,7 @@ The full page: [p8-01](../../plan/p8-01-week-schedule.md).
 
 #### 8.8a — The rules, no screen (#126)
 
+- **Merged and closed on 2026-12-31** (#183, `efc6240`). The owner checked release steps R1 to R3; R4 is not verified.
 - **Page:** [p8-08a](../../plan/p8-08a-lesson-rules.md). The rules, the repair of "Use the saved version" and `paymentMessageOf` are built there.
 - **Decided:** a step that the life table does not list is refused in the app only (owner, 2026-12-31: "In the app only (Recommended)").
 - **Left for 8.8b, before its first button writes a state:** the list "What issue #126 lists and this batch does not do" on that page.

@@ -811,5 +811,24 @@ been blocked.`
   [ui-design.md](../../.claude/context/ui-design.md). Batch
   [8.7](p8-07-lesson-times.md).
 
+### 43. A repair of live behaviour broke the path that it was not meant to change
+
+- **What:** batch [8.8a](p8-08a-lesson-rules.md) repaired "Use the saved
+  version". Its first repair broke "Keep this screen", and the tests did not
+  see it: no test had edits made while a save is out. An advisor's reading
+  named the case, and a test showed it (`3502120`). The old and the new code
+  were then compared on 1,486 conflicts of today's edits. Later an independent
+  review found that DEF-078 was not fixed for two answers in a row: the random
+  test had never answered "Keep this screen" first. A second reader found
+  DEF-081, which that test cannot see.
+- **Why it matters:** the tests of a repair cover the cases that its builder
+  had in mind, and a random test covers only the steps that it can take.
+- **Cost:** a new Red and Green pair before the first review, and a fix round
+  after it.
+- **How to apply:** when a change replaces live code, compare the old and the
+  new code on many generated cases, also on the choices that are not meant to
+  change. In a random test, take every answer a person can give, in any order,
+  and edit while a save is out.
+
 When a batch teaches something that changes how later batches are run, add an
 entry here in the same PR, and promote it to a context file if it is a rule.
