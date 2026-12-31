@@ -602,7 +602,7 @@ These describe today's behaviour, and the Red commits change them:
 - [x] The TDD log is complete for what is built.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
 - [x] The owner has seen the pictures and approved the screens (2026-12-31).
-- [ ] Counts, on this machine: `test:unit` 2159 passed, 16 skipped, `test:e2e` 378 passed, 6 skipped.
+- [ ] Counts, on this machine: `test:unit` 2168 passed, 16 skipped, `test:e2e` 392 passed, 12 skipped.
 
 The batch closes only after a check on production. The pull request says "Part of #125".
 
@@ -689,11 +689,30 @@ the lesson dialog as an editor and its half-typed time, were put in again, becau
 | A new group forgets that it is new (browser)                             | 3 fail  |
 | The address of a lesson opens it in a group with no usual time (browser) | 1 fails |
 
+Fourth round, the fixes after the review (C13, C30 to C32). All twelve were caught:
+
+| Defect put in on purpose                                   | Result  |
+| ---------------------------------------------------------- | ------- |
+| An old group counts                                        | 3 fail  |
+| A group with no lesson at all is old                       | 2 fail  |
+| The round offers an old group                              | 1 fails |
+| A second click is taken (browser)                          | 6 fail  |
+| **Skip** has no pause (browser)                            | 3 fail  |
+| The pause never ends (browser)                             | 2 fail  |
+| A repeat of Enter submits (browser)                        | 1 fails |
+| The pause also ignores values that she typed (browser)     | 6 fail  |
+| An unknown zone throws                                     | 2 fail  |
+| The account page is silent about an unknown zone (browser) | 1 fails |
+| The account page always says it (browser)                  | 2 fail  |
+| The second question of a way out does not come (browser)   | 3 fail  |
+
 ## Results
 
-- **All checks on this machine, 2026-12-31, on the code of `648f33d`:** `format:check`, `lint`, the three typechecks
-  and `check:pii` exit 0. `test:unit`: 2159 passed, 16 skipped, in 66 files. `test:e2e`: 378 passed, 6 skipped. The
-  skipped tests are pinned defects; three of them are new (DEF-070, DEF-071).
+- **All checks on this machine, 2026-12-31, on the code of `c1eaf80`:** `format:check`, `lint`, the three typechecks
+  and `check:pii` exit 0. `test:unit`: 2168 passed, 16 skipped, in 66 files. `test:e2e`: 392 passed, 12 skipped. The
+  skipped tests are pinned defects. The first fix round changed no picture: the picture tests pass with the pictures of
+  `dba11a4`.
+- **CI on `dba11a4`** (run 52988021112), the last head before the fix round: `checks` and `tdd-evidence` pass.
 - **CI on `360e0ee`** (run 52968559157) and on `8fd97f7` (run 52969935070): `tdd-evidence` passes. `checks` fails on the nine picture tests that
   "Tests that change on purpose" lists, and on nothing else (356 passed, 9 failed, 6 skipped).
 - **CI on `3c448cb`** (run 52982822342): `tdd-evidence` passes. `checks` fails on the ten picture tests that "Tests
