@@ -54,6 +54,15 @@ non-functional: accessibility").
 | System integration testing    | Our deployed function with Neon Auth, Neon Postgres, Google and Vercel | A person, on production; recorded on the batch page |
 | Acceptance testing            | The owner's checklists, and the teacher's own use                      | A person; recorded on the batch page                |
 
+- **Signed-in checks on production** are done in the built-in browser pane of
+  the Claude desktop app. The owner signs in with Google there by hand, and a
+  session then clicks and reads in that pane (first used on 2026-12-21,
+  [#131](https://github.com/denysLystopadskyy/lesson-planner/issues/131)). These are checks that a session performs, not test
+  scripts in the repository. Every write needs the owner's word for that step.
+  The teacher's account stays with the teacher. A browser that Playwright
+  started is no way in: on 2026-12-21 Google refused a sign-in typed by the
+  owner into one (research:
+  [RP-13](../../docs/research/rp13-google-sign-in-testing/rp13-google-sign-in-testing.md)).
 - **`api/deployed-entry.test.ts` has two blocks.** The first compiles the entry
   and runs the build output, so its test object is one component: component
   testing. The second reads the entry's source and resolves each import, which
@@ -275,6 +284,23 @@ invented. **Decided by the owner on 2026-12-21, in chat: "Checks only":** the
 job is not a required check, so a revert whose `checks` job is green can merge
 (see [deployment.md](deployment.md)).
 
+**A TDD log row whose tests were taken out of the tree** (recorded
+2026-12-31; first used on the
+[8.6b page](../../docs/plan/p8-06b-the-switch.md)). Sometimes a batch commits a
+change Red first and then takes the change out before it merges.
+
+- Keep the rows, so that the log shows what happened. Write the first cell as
+  `Red, taken out`, `Green, taken out` or `Test, taken out`.
+- Add one `Revert` row with the commit that took the change out.
+- A note under the log says why, and where the rows were checked while their
+  code was in the tree.
+- **Why:** the check script reads only the rows whose first cell is exactly
+  `Red` or `Green`. A Red row left in that form would be run at its commit and
+  again at the head, and could report a change from red to green that is not in
+  the tree. The script has no form for such a row and was not changed.
+- Never use this form for a change that is still in the tree. The page still
+  needs a Red row of its own or a named exception.
+
 **TBD for the owner: a comment-only change to production code** (owner: owner;
 raised 2026-10-17; needed by: the next batch that has only a comment change).
 None of the
@@ -409,6 +435,12 @@ EP is equivalence partitioning; BVA is boundary value analysis.
 limit blocks every save. The lesson tracking design proposes it as high. Its
 likelihood and impact are not rated by the owner (TBD). Testing: decision table
 on stored and new values, one full path in the browser, and fault seeding.
+
+**How much the app is used** (the owner, 2026-12-22). One user, about once a
+month, for the payment message. More often is expected once the week view with
+the earned amounts is live. This is the likelihood behind the low priority of
+DEF-068 and of [#166](https://github.com/denysLystopadskyy/lesson-planner/issues/166) (block the screen during a whole-planner
+operation). **Rate both again when that view is live.**
 
 **Owner rating, 2026-11-15:** R3, R4, R6 and R8 are **high** (likelihood 2 or
 3, impact 3, so the level is 6 to 9). The owner gave the level, not a split of

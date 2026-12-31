@@ -16,6 +16,12 @@ built with Vite, in `app/`.
   held 3 documents from 2 users (read on 2026-12-09). Neon is
   the main store; the app keeps no planner key in `localStorage` while she is
   signed in.
+- **Where in Neon, since the switch** (batch 8.6b, merged 2026-12-31 as
+  `f7ce230`): an account moves from the `documents` table into the planner
+  tables at its first open of the new version. Settings and the message
+  template stay in `documents`. The owner's account has moved.
+  The teacher's account moved on 2026-12-31 at 10:39 UTC, and her rows were
+  compared with her old `data` document, which is untouched.
 - **GitHub Pages is retired** (batch 4.4): disabled on 2026-12-10. The old site
   had no sign-in and kept data only in `localStorage`.
 - **Every preview copies her data.** A Vercel preview gets a Neon branch, and a
@@ -70,6 +76,11 @@ The phases, the merge order and every batch page are in the
   ([deployment.md](.claude/context/deployment.md)). Merge only on green CI.
 - **The next work is Phases 7 and 8** (lesson tracking, approved 2026-12-17): the
   [plan](docs/superpowers/plans/2026-12-17-lesson-tracking.md) has every batch.
+  Merged: 8.1 to 8.6. **Batch 8.6 is closed** (2026-12-31): the switch and its
+  follow-up 8.6c are on production, and the owner accepted the switch. **Next:
+  8.7** ([#125](https://github.com/denysLystopadskyy/lesson-planner/issues/125)),
+  then 8.8 to 8.10. From the merge of 8.7 there is no way back to the old
+  document.
   **Each batch has a GitHub issue, and the issue holds its status.** The batch
   page holds the design and the test evidence. The repository is public, so an
   issue holds no name, price, earning or lesson count of a real planner. **Only
@@ -79,7 +90,7 @@ The phases, the merge order and every batch page are in the
 - **Every batch of Phases 1 to 6 is closed.** The teacher moved on 2026-12-09 (batch
   4.3), and GitHub Pages was retired on 2026-12-10 (batch 4.4). Phases 1 to 6
   are closed. What is still owed from before is one list: the hub's **Open
-  items**. The items to fix next are also GitHub issues #101 to #106 (#101 is decided and set; it closes when pull request #164 merges). The owner
+  items**. The items to fix next are also GitHub issues #101 to #106 (#101 is closed). The owner
   decides when the rest of the list moves into issues (#109).
 - **Closed batch pages are short** (owner, 2026-12-09). Each names the commit
   that holds its full text. T.4 to T.9, the rewrites to the template, are
@@ -130,8 +141,8 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
   carries `WHERE user_id = …` (`api/documents-scope.test.ts`).
   `POST /api/planner/open` (batch 8.3) and the saving routes
   `POST /api/planner/changes`, `PUT /api/planner` and `DELETE /api/planner`
-  (batch 8.4) exist only in `createApp({ planner: true })`; the deployed app
-  is built with `false`, so production answers `404` until batch 8.6b. Since
+  (batch 8.4) exist only in `createApp({ planner: true })`; since batch 8.6b
+  the deployed app is built with `true`. Since
   batch 8.6a the old documents routes answer `410` for an account whose planner
   has moved (`server/documents/moved.ts`).
 - `shared/` — code the app and the server both use (batch 7.4).
@@ -144,7 +155,7 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
   inside `api/`, because ESLint's `projectService` finds a file's project by
   walking up from the file. Details: [backend.md](.claude/context/backend.md).
 - `db/` — the Drizzle schema (`documents` and `document_versions`, and since
-  batch 8.3 the planner tables, not used in production yet),
+  batch 8.3 the planner tables, used in production since batch 8.6b),
   migrations, runbooks and the PGlite helper. Only the unit tests and `scripts/local-api.mjs` import it.
 - `e2e/` — the Playwright suite: `ui/` holds fixtures, page objects and the
   Screenplay layer; `features/` holds the specs.
@@ -160,7 +171,7 @@ code comment only. If a decision is not made yet, the file marks it `TBD`.
 - `vercel.json` — the region, the `/api` rewrite and the response headers.
   `neon.ts` — the Neon policy, empty on purpose.
 - `docs/plan/` — the plan: the hub, one page per batch, the DEF registry, the
-  lessons. `docs/research/` — twelve research reports.
+  lessons. `docs/research/` — thirteen research reports.
 - `.github/workflows/` — CI (the `checks` job is required on `main`; the `tdd-evidence` job is not)
   and `baselines.yml`, a manual run that renders the Linux pixel baselines.
 

@@ -6,6 +6,28 @@ for the GitHub Pages era; the
 [RP-10 hosting page](../../docs/research/rp10-service-evaluation/hosting.md)
 for the move to Vercel.
 
+## Release reads added on 2026-12-30 (from the release day of batch 8.6b)
+
+Source: [issue #124](https://github.com/denysLystopadskyy/lesson-planner/issues/124), comments of 2026-12-30 and 2026-12-31. The
+full list, "Release-day list", is in the full text of the
+[8.6b page](../../docs/plan/p8-06b-the-switch.md) (commit `d5f2e2d`).
+
+- **Read GitHub's status before the rehearsal run and again before the merge:**
+  "GitHub reports Actions as operational, with no open incident". **Why:** the
+  run needs a GitHub runner, and the way back is a revert pull request that
+  needs one `checks` run. On 2026-12-30 an open incident made the run wait
+  3 hours and 20 minutes, while no manual snapshot existed. A rule of the
+  planning session.
+- **A rehearsal and its snapshot stay valid while three reads hold:** the last
+  document change on production, the head of the pull request and `main` are
+  what the run saw. Then the merge needs no second run, also on a later day. If
+  one changes, the owner's steps repeat (notes, backup files, key, snapshot,
+  run). This is the planning session's reading; the owner decides. On
+  2026-12-31 the owner replaced it for that one release, after the owner's own
+  account had been saved ("Merge without a repeat").
+- **Read right before the action.** Reads that passed at 04:18 UTC on
+  2026-12-31 did not hold at 04:24.
+
 ## Decided in batch 8.6d (2026-12-19) — the rehearsal of the move runs as a workflow
 
 Decided by the batch, for the owner's review in its pull request. Page:
@@ -40,10 +62,10 @@ Decided by the batch, for the owner's review in its pull request. Page:
   the run, `check-environment`, reads the environment and refuses the run
   unless it has a required reviewer, no administrator bypass and exactly one
   deployment branch policy, the branch `main`. The workflow gives it only `actions: read`: GitHub's page of permissions for
-  fine-grained tokens lists both reads under "Actions" at read, but that the
-  job's token with `actions: read` gets them is an inference. The trial run
-  showed it for the first read only; the list of policies has never run with
-  the job's token.
+  fine-grained tokens lists both reads under "Actions" at read. That the
+  job's token with `actions: read` gets both was an inference; the trial runs
+  of 2026-12-21 showed it (the rules in run 50836724478, the list of policies
+  in run 50854536989).
   The first trial run (2026-12-21) passed with no branch rule, because the
   check did not look for it (DEF-063).
 - **The branch of a run is deleted with the run, by the helper or by the
@@ -60,10 +82,10 @@ Decided by the batch, for the owner's review in its pull request. Page:
   that did not end normally, look for a `rehearsal/…` branch in the Neon
   console.** It is not a Vercel preview branch, so the rule "delete the
   preview branch after every merge" does not apply to it.
-- **The first real run is a trial:** on `main`, with `snapshot: no`, before
-  release day. `/api/health` is read after it, because the password reset on
-  the branch is documented as leaving production alone, not seen. The batch
-  page lists what only a real run can show.
+- **The first real run was a trial** (2026-12-21): on `main`, with
+  `snapshot: no`. After it, production's role kept its `updated_at` and
+  `/api/health` answered `db: ok`, so the password reset on the branch left
+  production alone. The batch page lists what no run has shown yet.
 - **The Neon key is made just before a run and revoked after it** (the rule is
   in [security-auth.md](security-auth.md)).
 - **The snapshot runs only after a passing run and only when no manual
@@ -125,8 +147,9 @@ Owner decisions, in chat, 2026-12-10.
   `main` is refused). **Not Instant Rollback**: it reaches
   only the deployment directly before, and every merge to `main` makes a new
   one. The way back exists only until batch 8.7 merges. The order of the
-  release day is on the [8.6b page](../../docs/plan/p8-06b-the-switch.md)
-  (it was drafted on the 8.6a page). After the return she reloads the page:
+  release day is in the "Release-day list" of the
+  [8.6b page](../../docs/plan/p8-06b-the-switch.md) (its full text; it was drafted
+  on the 8.6a page). After the return she reloads the page:
   a tab of the new version retries its saves against a locked planner
   (`503`) until then.
 
@@ -479,8 +502,8 @@ and the owner chose to retire GitHub Pages at once (in chat, 2026-12-09).
 
 Each open item names its owner and the date it was raised (batch 6.6 rule,
 2026-12-08). The last one, raised on 2026-09-09 and tracked as GitHub issue
-#101, was decided on 2026-12-21. **The issue closes when pull request #164
-is merged**, which carries its records:
+#101, was decided on 2026-12-21. The issue closed with pull request #164,
+merged on 2026-12-21, which carries its records:
 
 - ~~The CI-gate choice: required status check, or CLI deploy from Actions —
   batch 4.3. Needed by: 4.3; still open after 4.3 closed on 2026-12-09. Once
