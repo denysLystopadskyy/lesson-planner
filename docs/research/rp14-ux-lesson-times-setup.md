@@ -318,6 +318,10 @@ The same task is used for every count: 12 groups, two weekdays each, 90 minutes.
 
 **P2 and P1 in batch 8.7**, in this order, because P2 is the smaller one and can stand alone. P3 next, in 8.7 if there is room, or in 8.8. P4 only if the form of P2 is still too much for her.
 
+### What the owner chose
+
+On 2026-12-31, after seeing the flows, the owner liked P4 for the groups she has and P3 for a new group, but found a path of its own too much work for what an edit can do. The owner then chose **one group editor with three uses**: the first setup, a later edit and a new group. It replaces the form for all groups. The design is in [One group editor, three uses](../superpowers/specs/2026-12-31-group-editor-design.md). Where it differs from the recommendation above, the design wins.
+
 ### Considered and not recommended
 
 | Idea | Why not |
