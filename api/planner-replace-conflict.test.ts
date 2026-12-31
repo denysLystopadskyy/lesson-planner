@@ -127,8 +127,12 @@ const saved = async (token: string, from: Device): Promise<Device> => {
 /**
  * Replaces the planner with the same groups and dates under new ids, as a
  * CSV import or a version 1 file does: through the old document shape.
+ * Returns the device as the answer leaves it, as the save loop takes it.
  */
-const importWithNewIds = async (token: string, from: Device) => {
+const importWithNewIds = async (
+  token: string,
+  from: Device,
+): Promise<Device> => {
   const converted = fromDocument(
     toDocument(from.items.groups, from.items.lessons),
     TIME_ZONE,
@@ -140,6 +144,8 @@ const importWithNewIds = async (token: string, from: Device) => {
     replaceRequestOf(items, startRevision(from.revision).base),
   );
   if (result.kind !== "saved") throw new Error("the import was refused");
+  const view = viewOf(result.planner);
+  return { items: itemsOf(view), view, revision: result.planner.revision };
 };
 
 /** Group G with two dates, saved by the laptop; the phone opens after. */
@@ -293,19 +299,25 @@ describe("C11 DEF-059 a replacement on another device, then an unsent change —
 
   it("the device that replaced, and a device that loaded it, both save on", async () => {
     const { token, phone } = await twoDevices();
-    await importWithNewIds(token, phone);
-    let last = await device(token);
-    for (const name of ["Renamed once", "Renamed twice"]) {
-      const [only] = last.items.groups;
+    const renamed = async (from: Device, name: string): Promise<Device> => {
+      const [only] = from.items.groups;
       if (only === undefined) throw new Error("expected the imported group");
-      last = await saved(token, {
-        ...last,
-        items: { ...last.items, groups: [{ ...only, name }] },
+      return saved(token, {
+        ...from,
+        items: { ...from.items, groups: [{ ...only, name }] },
       });
-    }
+    };
+    const names = async () =>
+      (await serverGroups(token)).map((entry) => entry.name);
 
-    expect((await serverGroups(token)).map((entry) => entry.name)).toEqual([
-      "Renamed twice",
-    ]);
+    // The device that replaced goes on from the answer of its own `PUT`.
+    const replacing = await importWithNewIds(token, phone);
+    await renamed(await renamed(replacing, "Renamed once"), "Renamed twice");
+    expect(await names()).toEqual(["Renamed twice"]);
+
+    // A device that loads the planner after that saves on too.
+    const loaded = await device(token);
+    await renamed(await renamed(loaded, "Renamed again"), "Renamed last");
+    expect(await names()).toEqual(["Renamed last"]);
   });
 });

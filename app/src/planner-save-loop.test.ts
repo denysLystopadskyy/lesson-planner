@@ -1365,4 +1365,39 @@ describe("Known defects of the replacement, pinned — error guessing", () => {
       },
     });
   });
+
+  // DEF-069: her own save is answered while the tab is "behind" (it was
+  // hidden, and an editor holds the load off), so the tab does not take the
+  // save's revision as its own. The load that follows then looks like another
+  // device's, and the Undo of her import ends too early. Nothing is lost.
+  it.skip("DEF-069: her own save while a load waits for the editor does not end the Undo of her import", async () => {
+    const h = startLoop(plannerOf(4));
+    h.replace([groupOf(20000)]); // the import
+    await advance(1000);
+    request(0).answer(200, plannerOf(5, 20000, 1));
+    await settle();
+    h.render();
+
+    h.loop.controls.setEditing(true);
+    Object.assign(document, { visibilityState: "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await advance(60_001);
+    Object.assign(document, { visibilityState: "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    h.setPrice(21000); // Done
+    h.loop.controls.setEditing(false);
+    await advance(1000);
+    request(1).answer(200, savedAnswer(1, 6, T1)); // only her save
+    await settle();
+    request(2).answer(200, plannerOf(6, 21000, 1));
+    await settle();
+    h.render();
+
+    expect(sent.map((one) => one.path)).toEqual([
+      "/api/planner",
+      "/api/planner/changes",
+      "/api/planner/open",
+    ]);
+    expect(h.screen.elsewhere).toBe(0);
+  });
 });
