@@ -332,9 +332,9 @@ describe("C11 the browser modules against the real server — scenario-based tes
 /**
  * Defects of moves, each pinned with the answer it should give (testing.md: a
  * known defect gets a DEF row and a pinned test). DEF-052, DEF-053 and DEF-055
- * are fixed in batch 8.8a, so their tests run. DEF-050 and DEF-051 are open:
- * Vitest has no `fixme`, so they are skipped. The app first writes moves in
- * batch 8.8b, so neither can happen before it.
+ * are fixed in batch 8.8a, so their tests run. DEF-050, DEF-051,
+ * DEF-079 and DEF-080 are open: Vitest has no `fixme`, so they are skipped. The
+ * app first writes moves in batch 8.8b, so only DEF-079 can happen before it.
  */
 describe("Defects of moves, fixed and pinned — error guessing", () => {
   /** A group with lessons, saved by one device; a second device opens. */
@@ -553,5 +553,62 @@ describe("Defects of moves, fixed and pinned — error guessing", () => {
     const [again] = requestsOf(changesOf(next.items, next.view), next.view);
     if (!again) throw new Error("expected one request");
     expect((await sendChanges(token, again)).kind).toBe("saved");
+  });
+
+  /** Sends the first request of a device that must meet a conflict. */
+  const conflictsOf = async (
+    token: string,
+    items: PlannerItems,
+    view: SavedView,
+  ) => {
+    const [request] = requestsOf(changesOf(items, view), view);
+    if (!request) throw new Error("expected one request");
+    const result = await sendChanges(token, request);
+    if (result.kind !== "conflict") throw new Error("expected a conflict");
+    return result.answer.conflicts;
+  };
+
+  it.skip("DEF-079: keep mine, after I deleted the group while the save was out, asks no second time", async () => {
+    const { token, g, phone, laptop } = await twoDevices(() => []);
+    await addOn(token, phone, lesson(g.id, { localDate: "2027-02-10" }));
+    // The laptop adds a lesson on the same day and sends it.
+    const sent = {
+      ...laptop.items,
+      lessons: [lesson(g.id, { localDate: "2027-02-10" })],
+    };
+    const conflicts = await conflictsOf(token, sent, laptop.view);
+    // Meanwhile she deletes the whole group, and then keeps her screen.
+    const now = { ...sent, groups: [], lessons: [] };
+    const next = resolve(now, laptop.view, conflicts, "mine");
+    expect(next.items.lessons).toEqual([]);
+    const after = await save(token, { ...laptop, ...next });
+    expect(changesOf(after.items, after.view)).toEqual([]);
+  });
+
+  it.skip("DEF-080: keep mine on a lesson that the other device moved leaves one lesson, not two", async () => {
+    const { token, g, phone, laptop, first } = await twoDevices((groupId) => [
+      lesson(groupId, { localDate: "2027-02-05" }),
+    ]);
+    const [a] = first;
+    if (!a) throw new Error("expected a lesson");
+    const x = lesson(g.id, { localDate: "2027-02-20" });
+    await save(token, {
+      ...phone,
+      items: {
+        ...phone.items,
+        lessons: [{ ...a, status: "moved", movedTo: x.id }, x],
+      },
+    });
+    // The laptop postpones the same lesson, and she keeps her screen.
+    const items = {
+      ...laptop.items,
+      lessons: [{ ...a, status: "postponed" as const }],
+    };
+    const conflicts = await conflictsOf(token, items, laptop.view);
+    const next = resolve(items, laptop.view, conflicts, "mine");
+    await save(token, { ...laptop, ...next });
+    expect((await device(token)).items.lessons).toEqual([
+      { ...a, status: "postponed" },
+    ]);
   });
 });

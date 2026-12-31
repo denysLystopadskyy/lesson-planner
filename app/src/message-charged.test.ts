@@ -58,8 +58,9 @@ const step = (
   planner: LifePlanner,
   lessonId: string,
   action: LessonAction,
+  now = NOW,
 ): LifePlanner => {
-  const result = applyAction(planner, lessonId, action, NOW);
+  const result = applyAction(planner, lessonId, action, now);
   if (!result.ok) throw new Error(`refused: ${result.reason}`);
   return { ...planner, lessons: result.lessons };
 };
@@ -188,10 +189,25 @@ describe("C8 the design's example: 8 lessons at 500 stay 4,000 — scenario-base
   });
 
   it("extension: the moved lesson is given in February, and nothing is charged again", () => {
-    const moved = step(eight, id(107), { ...toFebruary, to: "2027-01-30" });
-    const given = step(moved, id(200), { type: "complete" });
+    // February has a price of its own, so that the two months can be told apart.
+    const twoPrices = {
+      ...eight,
+      groups: [group({ months: { "2027-01": 50000, "2027-02": 70000 } })],
+    };
+    const moved = step(twoPrices, id(107), toFebruary);
+    const given = step(
+      moved,
+      id(200),
+      { type: "complete" },
+      new Date("2027-02-01T18:30:00.000Z"),
+    );
+    expect(given.lessons.at(-1)).toMatchObject({
+      localDate: "2027-02-01",
+      status: "completed",
+      earned: { priceMinor: 50000 },
+    });
     expect(message(given, "2027-01")).toBe(PAID);
-    expect(given.lessons.at(-1)?.earned?.priceMinor).toBe(50000);
+    expect(message(given, "2027-02")).toBe("");
   });
 });
 

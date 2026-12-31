@@ -239,6 +239,17 @@ const edited = (
   return { ...device, items };
 };
 
+const twoLessons = (groupId: string): LessonItem[] =>
+  DAYS.slice(0, 2).map((localDate) =>
+    lesson(groupId, {
+      id: nextId(),
+      localDate,
+      chargedMonth: localDate.slice(0, 7),
+      startTime: "17:00",
+      minutes: 90,
+    }),
+  );
+
 describe("C10 two devices with random steps, use the saved version — random testing", () => {
   it("no later save is refused, no conflict comes back for ever, and no lesson becomes two", async () => {
     let conflicts = 0;
@@ -251,17 +262,7 @@ describe("C10 two devices with random steps, use the saved version — random te
         fc.array(tryArb, { maxLength: 2 }),
         async (before, onPhone, onLaptop, meanwhile) => {
           const made = new Set<string>();
-          const { token, device } = await newAccount((groupId) =>
-            DAYS.slice(0, 2).map((localDate) =>
-              lesson(groupId, {
-                id: nextId(),
-                localDate,
-                chargedMonth: localDate.slice(0, 7),
-                startTime: "17:00",
-                minutes: 90,
-              }),
-            ),
-          );
+          const { token, device } = await newAccount(twoLessons);
           // Every case starts from a saved move, on few days, because the
           // conflicts of an undone move are rare otherwise.
           const aMove: Try = { at: 0, which: 5, day: "2027-01-11" };
@@ -314,5 +315,97 @@ describe("C10 two devices with random steps, use the saved version — random te
       "lesson deleted",
       "lesson newer",
     ]);
+  }, 60_000);
+
+  /**
+   * The laptop keeps its screen at the first conflict and takes the saved
+   * version at the next one, after the phone went on. A lesson of the phone
+   * that took the laptop's values must have the phone's own again when the
+   * laptop's move is gone (DEF-078). The phone's new lesson of a move that the
+   * laptop overrode stays: that is DEF-080, open, and not looked at here.
+   */
+  it("keep mine, then the saved version: no save is refused after it, and no lesson keeps my values without my move", async () => {
+    // Every case starts with the three steps that random ones alone never met:
+    // both devices put a lesson on one day, the laptop by a move, and then the
+    // phone changes the lesson that the laptop moved.
+    const day = "2027-01-18";
+    const addThere: Try = { at: 0, which: 0, day };
+    const moveThere: Try = { at: 0, which: 5, day };
+    const changeOld: Try = { at: 0, which: 1, day };
+    let answeredTwice = 0;
+    let taken = 0;
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(tryArb, { maxLength: 3 }),
+        fc.array(tryArb, { maxLength: 3 }),
+        fc.array(tryArb, { maxLength: 3 }),
+        async (onPhone, onLaptop, later) => {
+          const { token, device: start } = await newAccount(twoLessons);
+          const made = new Set<string>();
+          const first = await (async () => {
+            const laptop = edited(start, [moveThere, ...onLaptop], made);
+            const phone = await saved(
+              token,
+              edited(start, [addThere, ...onPhone], new Set()),
+            );
+            return { ...(await send(token, laptop)), phone };
+          })();
+          if (first.conflicts.length === 0) return;
+          const kept = resolve(
+            first.device.items,
+            first.device.view,
+            first.conflicts,
+            "mine",
+          );
+          const withMyValues = new Set(
+            first.conflicts
+              .filter(
+                ({ id, reason }) => reason === "day-taken" && made.has(id),
+              )
+              .map(({ current }) => (current?.value as LessonItem).id),
+          );
+          const phone = await saved(
+            token,
+            edited(first.phone, [changeOld, ...later], new Set()),
+          );
+
+          let answer: Awaited<ReturnType<typeof send>>;
+          try {
+            answer = await send(token, kept);
+          } catch (error) {
+            // DEF-051 (open): keep mine after two moves into one day.
+            expect(String(error)).toContain("two lessons move to the same");
+            return;
+          }
+          if (answer.conflicts.length === 0) return;
+          answeredTwice += 1;
+          for (let round = 0; answer.conflicts.length > 0; round += 1) {
+            expect(round).toBeLessThan(4);
+            const { items, view } = answer.device;
+            // A 400 throws.
+            answer = await send(
+              token,
+              resolve(items, view, answer.conflicts, "saved"),
+            );
+          }
+
+          const { lessons } = (await opened(token)).items;
+          const targets = new Set(lessons.map((entry) => entry.movedTo));
+          for (const entry of lessons) {
+            if (targets.has(entry.id)) continue;
+            expect(made.has(entry.id)).toBe(false);
+            if (!withMyValues.has(entry.id)) continue;
+            taken += 1;
+            expect(entry).toEqual(
+              phone.items.lessons.find(({ id }) => id === entry.id),
+            );
+          }
+        },
+      ),
+      { seed: 88, numRuns: 150 },
+    );
+    // The cases reached what this test is about.
+    expect(answeredTwice).toBeGreaterThan(60);
+    expect(taken).toBeGreaterThan(50);
   }, 60_000);
 });
