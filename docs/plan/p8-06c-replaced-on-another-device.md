@@ -30,12 +30,12 @@ found while this batch was built:
   decision of the owner.
 
 **Where it stands (2026-12-31).** Batch 8.6b is merged (`f7ce230`, #159), and
-production runs it. One of the two real accounts has moved; the teacher's has
-not. This branch is on top of `main` (see "Onto `main`: a merge, not a
-rebase"). **The pull request does not merge before three things:** the
-migration is on production, the teacher's account has moved and its rows were
-compared with her old document, and the owner says yes
-([#160](https://github.com/denysLystopadskyy/lesson-planner/issues/160)).
+production runs it. Both real accounts have moved, the teacher's at 10:39 UTC.
+This branch is on top of `main` (see "Onto `main`: a merge, not a rebase").
+**The three things that the merge waited for are there:** the migration is on
+production since 11:01 UTC, the teacher's rows were compared with her old
+document, and the owner answered "Merge on green" (the conditions are in
+release step 7). The code of this batch is not on production before the merge.
 
 ## Onto `main`: a merge, not a rebase
 
@@ -213,7 +213,8 @@ as above.
    ids would bring DEF-059 back, and the server could not see it.
 2. **"Different", not "older".** After "Delete my account and data" a new
    planner starts at a random number, above or below what an old tab knows.
-3. **Two more ways to replace a planner add one**, found by the check of
+3. **Two more ways to replace a planner add one** (the line in part B of the
+   runbook: accepted by the owner, see "Release steps"), found by the check of
    the runbooks that step 1 asked for. A move after the way back
    (`return-to-documents.sql`, then `reopen-after-return.sql`) gives every
    item a new id, so every move in `open.ts` adds one. Part B of
@@ -230,7 +231,8 @@ as above.
    for the mock-up round of batch 8.8:** the dialog does not tell her that
    what she typed in an open editor is lost. Its words are not changed here,
    because the teacher has not seen them.
-5. **The check is `replaced_revision >= 0`, no upper bound.** "Not above the
+5. **The check is `replaced_revision >= 0`, no upper bound** (accepted by the
+   owner, see "Release steps"). "Not above the
    revision" was built first and removed (`9405133`): a negative revision then
    broke two rules at once, and an older test names the one it expects.
 6. **No fallback for a missing column** (see "Release steps").
@@ -311,7 +313,11 @@ open, because the old values are what she chose to keep.
 
 The move is what `POST /api/planner/open` does at the first open of an
 account: it copies the old document into the tables (`server/planner/open.ts`).
-The teacher's account has not moved yet, so this part is said exactly.
+This part is said exactly, because it was written before the teacher's account
+moved. **Both real accounts moved on 2026-12-31 with the code of 8.6b, before
+the migration.** So they are the first row of the table below, and both hold 0
+(read on production, release step 4). The code of this batch moves only an
+account that opens later.
 
 **It changes two statements, both on the row of `planners`:**
 
@@ -346,7 +352,7 @@ hand on 2026-12-31. A script ran the bundle that production runs
 of this branch (on 0000 to 0002) on the same 400 made-up planners, with 1268
 groups and 8016 lessons. Every row of all seven tables was equal, with ids and
 moments left out, except for the new column. The bundle of `f7ce230` was then
-run with the column already there (0000 to 0002), as it will be if she opens
+run with the column already there (0000 to 0002), as for an account that opens
 the app between the migration and this deployment: 400 more planners (1301
 groups, 8271 lessons), every row equal, and the number is 0. The script stopped at a
 price that is off by one and at a `revision` that starts at 1, so it can see a
@@ -495,7 +501,9 @@ builders above, which add the new field (read again in the diff against
       fault seeding.
 - [x] 2026-12-31: the independent review's fix round: Red, Green, DEF-069
       pinned, the replacing device saves on.
-- [ ] The release steps (below).
+- [x] 2026-12-31: release steps 1 to 4. The column is on production. Step 5 is
+      skipped.
+- [ ] Release steps 7 and 8: the merge, then a reload of every tab and device.
 
 ## TDD log
 
@@ -571,8 +579,8 @@ Notes on the evidence:
   skipped, as before this part, and 42 failed, all of them tests of the new
   behaviour. At `ef83134` one older test failed too, because of the upper
   bound (call 5 above); the fix is `9405133`, and three rows of the schema
-  test changed with it. `0002_replaced_revision.sql` was generated again; it
-  has run nowhere but in the tests.
+  test changed with it. `0002_replaced_revision.sql` was generated again; at
+  that time it had run nowhere but in the tests.
 
 - At `89a3ff4` the 3 tests of C1 and the 2 of C2 fail on their assertions.
   The browser case "Another device saves after her import: …" fails there on
@@ -736,21 +744,44 @@ with two connections.
 
 ## Release steps for the column
 
+**Steps 1 to 4 are done (2026-12-31), step 5 is skipped, and steps 7 and 8 are
+open.** The planning session ran the steps and read the results; this page
+repeats its record on
+[#160](https://github.com/denysLystopadskyy/lesson-planner/issues/160#issuecomment-8252554984).
+All times are UTC. **The migration id is
+`2d471e7a-58e8-4f81-8a68-e30226eaa89d`.**
+
 **Before the merge:** the teacher's account has moved and its rows were compared
-with her old document ([#160](https://github.com/denysLystopadskyy/lesson-planner/issues/160)),
-and batch 8.7 is not merged. Every Neon write needs the owner's yes in the
-chat, asked for that write.
+with her old document, and batch 8.7 is not merged. Every Neon write needs the
+owner's yes in the chat, asked for that write. **Met:** her account moved at
+10:39:01. Her rows were compared with her old `data` document, group by group,
+and every check was true
+([#124](https://github.com/denysLystopadskyy/lesson-planner/issues/124#issuecomment-8251714764)).
+Batch 8.7 is not started.
+
+**The owner's answers, on question cards on 2026-12-31:**
+
+| About                                                                                                                                   | The answer                                                                                  |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Step 2, the migration on a temporary Neon branch                                                                                        | "Run the trial"                                                                             |
+| The check `planners_replaced_revision_check` and the extra line in part B of `db/runbooks/restore-planner.sql`: both stay in this batch | "Accept both"                                                                               |
+| Step 3, the migration on production                                                                                                     | "Apply to production"                                                                       |
+| Step 4, the saved edit                                                                                                                  | "Run it in the pane"; the pane was signed out, so then "I sign in in the pane", "Signed in" |
+| Step 7, the merge of #168                                                                                                               | "Merge on green", with the conditions in step 7                                             |
 
 **The order changed on 2026-12-31.** The plan was to push only after the
 migration. The planning session asked for the pull request first, so that CI
 and a review can read it. So **the preview of this pull request may run on a
 copy without the column, and then every planner route there answers `500`.**
-That says nothing about the code. After step 3, step 5 gives a preview that
-can be used.
+That says nothing about the code. Step 5 was to give a preview that can be
+used; it is skipped.
 
 1. **Read first** (read only): `planners` on production has no column
    `replaced_revision`; note the number of its rows in the chat only. Count
    the Neon branches: step 2 makes one more, and the Free plan stops at 10.
+   **Done, 10:43:** no column of that name, no check
+   `planners_replaced_revision_check` and no `drizzle` schema; 2 rows in
+   `planners`; 4 Neon branches.
 2. **The migration on a Neon branch** (owner's yes):
    `prepare_database_migration` with the text of
    `db/migrations/0002_replaced_revision.sql`, which makes a temporary branch
@@ -758,27 +789,54 @@ can be used.
    `integer`, not null, default 0, and the check
    `planners_replaced_revision_check` is there. Check with `run_sql` that the
    number of rows is the same and every value is 0.
+   **Done, 10:55:** on the temporary branch `br-red-mountain-b1s15v15` both
+   statements ran without an error. Read back there: the column is `integer`,
+   not null, default 0; the check is `CHECK ((replaced_revision >= 0))`; the
+   number of rows is the same and every value is 0; the other columns are
+   unchanged.
 3. **The migration on production** (owner's yes, asked again):
    `complete_database_migration`. Two short statements: a new column with a
    constant default does not write the table again, and the check reads the
    rows once. Write the migration id on this page. It can run before or after
    the teacher's move: her rows are the same either way (C19).
+   **Done, 11:01,** after her move: the result is "applied". Neon deleted the
+   temporary branch, and 4 branches are left.
 4. **Check production before anything deploys** (read only). This is the
    entry condition of the merge:
    `select count(*) from information_schema.columns where table_name = 'planners' and column_name = 'replaced_revision'`
    must be 1. **`/api/health` cannot tell:** it says `db: ok` without the
    column too. Then the owner opens the planner on the live app and saves one
    edit: the code of 8.6b works with the column.
+   **The read is done, 11:02:** the count is 1 and the check is there; 2 rows,
+   both 0; `/api/health` says `f7ce230` and `db: ok`; `POST /api/planner/open`
+   and `POST /api/planner/changes` without a token answer `401`.
+   **The saved edit is done, 11:20:** the planning session made it in the
+   built-in browser, where the owner had signed in, on the owner's own planner.
+   One planned test lesson was unticked in Edit Schedule, then Done. `open` and
+   `changes` both answered `200`. In Neon the planner's revision went from 3 to
+   4, `replaced_revision` stayed 0, the lesson's row is gone, and `row_history`
+   has one new row (`lessons`, `delete`, 11:20:22). So the code of 8.6b opens
+   and saves with the column. A replacement (`PUT`) was not tried on
+   production; for that there are the tests of the column alone (TDD log
+   notes).
 5. **Delete the preview branch of this pull request on Neon** (owner's yes),
    `preview/claude/p8-06c-replaced-on-another-device`. It is a copy of
    production from before the column. Then deploy the preview again, and its new
    Neon branch has the column. Not verified: whether the integration makes a
    new branch then.
+   **Skipped.** The preview copy of this pull request is from before the column,
+   so its planner routes answer `500`. The copy was not deleted, and nobody
+   deployed the preview again. So the code of this batch has run on no preview
+   with the column.
 6. **Open pull requests made before step 3** have a preview branch without the
    column too: once such a pull request takes this code from `main`, its
    preview answers `500`.
 7. **The owner's go, and the merge** on a green `checks` job, before batch 8.7.
    The merge deploys, so step 4 is read once more just before it.
+   **The owner's answer is "Merge on green"**, with four conditions: the column
+   is on production; the save check is done, or skipped by the owner; the code
+   is the reviewed code; CI is green on the exact commit. The first two are met.
+   The planning session reads the other two on the last commit.
 8. **After the deployment, every open tab and device is reloaded.** A tab of
    8.6b that stays open says no number, so its edits are refused after any
    import or Undo, also its own, with words that say "Reload the page".
@@ -825,7 +883,9 @@ replaced_revision` also drops its check. Only while no deployed code reads
       one failed unit run is in the TDD log notes).
 - [x] Counts: `test:unit` 2018 passed, 13 skipped (62 files); `test:e2e` 324 passed, 6 skipped (one of
       the browser's 6 is C16, by hand; one is DEF-068; DEF-069 is in the unit suite).
-- [ ] The release steps are done, and the migration id is on this page.
+- [x] Release steps 1 to 4 are done, and the migration id is on this page. Step 5
+      is skipped.
+- [ ] Release steps 7 and 8 are done. They come with the merge and after it.
 
 ## Confirmation and regression testing
 
@@ -947,10 +1007,15 @@ form has its own table in 8.6b, and M1 to M3 are its part here.
 - **The browser of the pinned Playwright (Chromium 153.0.8010.12) was not on
   the machine any more** and was installed again for this run.
 - **No pixel baseline changed.**
-- **Not verified on 2026-12-31:** the migration on Neon, the new code on a
-  preview or on production, two saves at the same moment on a real Postgres,
-  and the words of the new dialog with the teacher. The older entries below say
-  what was not verified before.
+- **The column is on production, 2026-12-31** (release steps 1 to 4; run and
+  read by the planning session): the migration ran on a temporary Neon branch
+  and then on production, and the code of 8.6b opened and saved a planner with
+  the column.
+- **Still not verified on 2026-12-31:** the code of this batch on production or
+  on a preview that has the column; two real connections (two saves at the same
+  moment on a real Postgres); Safari, iOS and Firefox; the words of the new
+  dialog with the teacher. The older entries below say what was not verified
+  before.
 
 - **The second review, local checks** (code at `383c9a7`, plus one comment in
   `server/planner/open.ts`): `format:check`, `lint`, the three typechecks and
@@ -1012,8 +1077,9 @@ form has its own table in 8.6b, and M1 to M3 are its part here.
 ## Merge order and dependencies
 
 Depends on 8.6b (#159, merged). Merges before batch 8.7, and only after the
-release steps 1 to 4 and the teacher's move. Deployable: **only with the column
-on production**; without it no planner opens.
+release steps 1 to 4 and the teacher's move, which are done (2026-12-31).
+Deployable: **only with the column on production**, where it is now; without it
+no planner opens.
 
 **Pull request #167** (the closing records of batch 8.6) changes the hub, the
 defect registry and the 8.6b page too. The one that merges second resolves
