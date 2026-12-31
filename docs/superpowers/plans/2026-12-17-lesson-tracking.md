@@ -51,7 +51,6 @@ Cases the spec implies and a person will meet. Each has a test in the batch name
 | 7.4   | Server code in several files, shared code in one place      | #111             | —                          | local |
 | 7.5   | The signed-out planner goes; a local test sign-in           | #104             | 7.3                        | local |
 | 7.6   | Browser tests start signed in and can choose a time zone    | #112, #113       | 7.5                        | cloud |
-| 7.7   | Backups that reach back at least one day: **a post step**   | #103             | 8.10 (owner, 2026-12-19)   | local |
 | —     | CI is a required check (a GitHub setting)                   | #101             | owner                      | owner |
 | 8.2   | Limits for prices, currencies and repeated dates            | #120             | 7.5                        | cloud |
 | 8.3   | Tables, history, the conversion, and `open`                 | #121             | 7.4, 8.2                   | cloud |
@@ -61,16 +60,68 @@ Cases the spec implies and a person will meet. Each has a test in the batch name
 | 8.6b  | **The switch:** her data moves                              | #124             | 8.6a, 7.6, #101            | local |
 | 8.7   | Participants, usual times, lesson times, time zone          | #125             | 8.6b                       | local |
 | 8.8a  | The rules to confirm, cancel, postpone, move and undo       | #126             | 8.7                        | local |
-| 8.8b  | The screens of those rules                                  | #173             | 8.8a, a redesign direction | local |
-| 8.9   | The amounts of the week; earlier lessons                    | #127             | 8.8b                       | local |
-| 8.10  | Neutral words for other activities                          | #128             | 8.9                        | cloud |
+| 10.1  | The new look in the code                                    | #176             | owner sees the pictures    | —     |
+| 10.2  | Account and the defaults                                    | #177             | 10.1; demo approved        | —     |
+| 10.3  | Three places and the Groups page                            | #178             | 10.2; demo approved        | —     |
+| 8.9a  | Amounts for any period, rules                               | #127             | 8.8a                       | —     |
+| 10.4  | The calendar and the money                                  | #179             | 10.3, 8.9a; two demo gates | —     |
+| 8.8b  | The actions on a lesson                                     | #173             | 8.8a, 8.9a, 10.4; demo     | local |
+| 8.9b  | Two figures and the counts                                  | #180             | 8.8b, 8.9a; demo approved  | —     |
+| 8.8c  | Dragging a planned lesson on a wide screen                  | #181             | 8.8b; demo approved        | —     |
+| 8.10  | Neutral words for other activities                          | #128             | 8.9b                       | cloud |
+| 7.7   | Backups that reach back at least one day: **a post step**   | #103, #102       | 8.10 (owner, 2026-12-19)   | local |
+| Ph. 9 | Students' calendars: one public Google calendar per group   | #136             | #102, trial, privacy page  | —     |
 
+- **Phase 10**, the redesign, is the batches 10.1 to 10.4. It is merged **before Phase 9**, the students' calendars. The number of a batch is its name, not its place: the table gives the order. (Added after the approval.)
+- A session may split its batch when it writes the batch page. It records the split, as 8.6 and 8.8 did.
+- The column **Needs** is short; each batch's section below has the full list. In the column **Where**, "—" means that the approved plan does not say. (Added after the approval.)
 - **How the steps of the design map to batches:** step 1 is 8.1; step 2 is Phase 7; step 3 is 8.2 to 8.4; step 4 is 8.5 and 8.6; step 5 is 8.7; step 6 is 8.8 and 8.9; step 7 is 8.10.
 - **This plan, the design and the data rules go to `main` first**, in one pull request with documents only. A cloud session can read only what is on GitHub.
 - **What can run at the same time:** 8.1, 7.1, 7.2, and then 7.3 followed by 7.4. 7.3 and 7.4 both change `package.json`, so one waits for the other. Every batch also changes its row on the plan hub: take `main` in again before the merge.
 - **At most three pull requests are open at once.** Each makes a Neon branch, and 5 of the 10 branches of the Free plan are in use (2026-12-17). Delete the old Neon branches of #116 first.
 - **"Local"** means: the batch needs new macOS pixel baselines, a preview or production check, or the owner.
 - Every pull request makes a Neon copy of her data (#102, #106). Delete that branch after each merge, with the owner's yes.
+
+## What limits the order
+
+1. **Every merge goes live to her.** After each batch the app must work, and **Copy message** must stay within 3 taps for the first group.
+2. **The owner's rule for screens:** each batch that builds a screen shows a demo first, and the owner approves it before any screen code.
+3. **The design system is approved** (2026-12-31: "Old money notebook", bottle green, "Approve it as shown"), but it is not in the app. Its look should reach the code once, before new screens are built, so that no screen is built twice.
+4. **The teacher sees a demo** before the calendar's actions and the money are built (approved on 2026-12-17, kept by the note). In this order the money first reaches her screen in 10.4, so she sees the demo before 10.4.
+5. **The Google part has three gates:** issue 102 (previews copy production data), the owner's small trial with a real Google account (it also answers issue 135), and a privacy page.
+
+## Approved by the owner on 2026-12-31
+
+1. The question, asked by the orchestrating session on 2026-12-31 with the draft attached: "Do you approve the redesign batch plan as drafted?"
+2. The owner's answer, word for word: "Approve"
+3. The draft's section 4 holds six proposals, A to F, each with a pick. The approval covers the draft as written, so it covers these picks.
+
+The draft was built from the design note, the research report RP-15 and the plan of 2026-12-17. Its proposals, where the note is silent, follow, copied from the draft. In them, "I" and "my" mean the orchestrating session, and "you" means the owner. (Added after the approval.)
+
+- **A. The main page between 10.3 and 10.4.** The note does not say what the page
+  Calendar shows before the calendar exists. My pick: today's week list. The other
+  way is to build the calendar first and the three places after it; then the group
+  list stays under the calendar for one batch.
+- **B. The new look first.** My pick: 10.1 goes before the new screens, so that each
+  new screen is built once. It needs your approval of the design system. If that
+  takes longer, 10.2 and 10.3 can go first in today's look, and get the new look
+  with 10.1 later.
+- **C. The money as rules first.** You chose "Rules now, screens later" for 8.8 only.
+  My pick: the same split for 8.9, because the calendar of 10.4 needs the amounts of
+  a period before 8.8b exists.
+- **E. Show the teacher the mock-ups early.** The canvas "Lesson Planner redesign
+  flows" can be clicked through today. My pick: she sees it before 10.3 is built,
+  because 10.3 moves **Copy message** to the Groups page, and nobody has checked
+  that she finds it there.
+- **F. Where the design system meets the redesign.** The design system session
+  proposes three things, and you have not seen them yet. My pick: yes to all three.
+  (1) The redesign's two money figures replace the three in the design system's
+  samples. (2) The double line, which means a final total, goes under "Given".
+  (3) "To confirm" is a label in ink; a dashed edge means cancelled, so the
+  redesign's mock-ups change there.
+- **D. Small calls:** Account (10.2) before the three places (10.3), because it is
+  small and empties the toolbar; dragging as its own batch after the money; the name
+  "Phase 10" for the redesign batches.
 
 ## Names that several batches share
 
@@ -123,7 +174,7 @@ type Planner = {
   template: Versioned<string | null> | null;
 };
 
-// the body of POST /api/planner/open — batch 8.3; confirmFrom is sent from 8.9 on
+// the body of POST /api/planner/open — batch 8.3; confirmFrom is sent from 8.8b on
 // and saved only when the server has none
 type OpenRequest = { timeZone: string; confirmFrom?: DateKey };
 
@@ -199,7 +250,8 @@ const applyAction: (
   now: Date,
 ) => { ok: true; lessons: LessonItem[] } | { ok: false; reason: string };
 
-// shared/planner/amounts.ts — batch 8.9
+// shared/planner/amounts.ts — batch 8.9a. Out of date: the redesign asks for two
+// money figures for any period; 8.9a decides. (Added after the approval.)
 type Amounts = {
   earned: number;
   earnedNotHeld: number;
@@ -320,22 +372,89 @@ The full page: [p8-01](../../plan/p8-01-week-schedule.md).
 - **Test focus:** every row of the life table, and every refused combination (all transitions); who × late × status for the payment; 23:59, 24:00 and 24:01 hours before; a move into another month leaves the sum of all months unchanged.
 - **Golden example for the payment:** 8 lessons at 500, one postponed to the next month. The first month stays 4,000, and the next month does not charge that lesson.
 
-#### 8.8b — The screens (#173)
+## After 8.8a: Phase 10 and the rest of Phase 8, in the order of merging
 
-- **Direction chosen on 2026-12-31:** [The planner around a calendar](../specs/2026-12-31-app-redesign-design.md). To be planned again by the orchestrating session. The lines below are from before that choice.
-- **Needs:** 8.8a; the owner's choice of a redesign direction (research report RP-15, being written on 2026-12-31); and the research, the demo and the owner's approval of [ui-design.md](../../../.claude/context/ui-design.md).
-- **First:** a clickable mock-up of the list, the dialog and the cancel question. The teacher sees it before the code.
-- **Files:** `LessonsToConfirm.tsx`, `LessonsToReschedule.tsx`, `LessonDialog.tsx` (made in 8.7 with the start time only), `CancelLessonDialog.tsx`, `WeekView.tsx`, `CalendarEditor.tsx` (locked days).
-- **Test focus:** the question before a group is deleted names its completed lessons; every control is at least 24 × 24 pixels on a phone.
+The design note is [The planner around a calendar](../specs/2026-12-31-app-redesign-design.md). A batch that builds a screen follows [ui-design.md](../../../.claude/context/ui-design.md): research, a demo, and the owner's approval before any screen code. (Added after the approval.)
 
-### 8.9 — The amounts of the week
+8.8a comes first; its section is above. (Added after the approval.) She sees nothing new after it. Its named exit criterion: the payment message of a planner with only planned lessons stays the same, byte for byte.
 
-- **Direction chosen on 2026-12-31:** [The planner around a calendar](../specs/2026-12-31-app-redesign-design.md). The amounts become two figures for the period on screen (day, week or month). To be planned again by the orchestrating session.
-- **Files:** `shared/planner/amounts.ts`, `WeekAmounts.tsx`, `EarlierLessons.tsx`; `confirm_from` is set at the first start.
-- **Test focus:** decision table: status × end passed × number known × currency; totals with two currencies; a lesson that ends exactly now; the amount above 2.1 billion minor units.
+A "demo" is a clickable mock-up in Claude design with invented data. "Tokens" are the named colours and sizes of the design system.
+
+The file names of these batches are the builder's: the older lists for 8.8b and 8.9 named screens that the redesign replaces. (Added after the approval.)
+
+### 10.1 — The new look in the code (#176)
+
+- **Needs:** the owner's yes to this plan. The owner sees the new pictures before the merge.
+- **What she sees after the merge:** the same screens in the new look.
+- **Delivers:** the tokens of the approved design system (`docs/superpowers/specs/2026-12-31-design-system.md`, in pull request 175) in `app/src/styles.css`, and the shared controls (buttons, fields, dialogs, cards) in that look. No layout and no flow changes. Parts that the redesign removes (the week section, the toolbar) get the tokens only.
+- **Also in this batch:** the two font files that the app serves itself, with their licence files and a recorded decision; the four colour and size names that the account page uses and that do not exist today; controls of 44 pixels, so fewer things fit on one screen.
+- **To decide on the batch page:** the two letters on a group badge are 12 pixels, and the research report proposes no text under 13.
+- **Copy message:** 3 taps, as today.
+- **Gates:** the owner sees the new pictures of every screen before the merge. The orchestrating session compared the system with the section "For the design system" of the report page `docs/research/rp15-app-redesign/apple-guidelines.md`: sizes in `rem`, 44 pixels, one main button, a pressed state and its own fonts all fit. The 12 pixels above are the one open point.
+- **Test focus:** new pixel baselines on both platforms; a unit test of every colour pair against WCAG 2.2 AA; the whole suite passes with no change except pictures.
+
+### 10.2 — Account and the defaults (#177)
+
+- **Needs:** 10.1; the demo approved.
+- **What she sees after the merge:** Account has every default; the toolbar gets shorter.
+- **Delivers:** Part 4 of the note. New fields: price for each person, lesson length (5 to 1440 minutes, 90 at first). Currency becomes its own field, and saving a group no longer changes it. The message text, backup, CSV and **Clear All Data** move to Account. The review step gets the link **Edit the text**.
+- **Data:** two more fields in the settings document. No table changes. An older backup loads with 0 and 90.
+- **Copy message:** 3 taps, as today.
+- **Test focus:** boundary values 4, 5, 1440, 1441 minutes; a new group takes the defaults and an existing group keeps its values (decision table); a backup with and without the new fields; a CSV import keeps her defaults; the payment message stays byte for byte.
+
+### 10.3 — Three places and the Groups page (#178)
+
+- **Needs:** 10.2; the demo approved.
+- **What she sees after the merge:** main page: only the week she knows. Groups on their own page.
+- **Delivers:** the bar Calendar, Groups, Account; the Groups page with **Copy message** in each row; a group is a page. Parts 1 and 3 of the note, without the counts. The toolbar goes. The save status, the conflict dialog and the undo after an import stay on every page. Old links keep working.
+- **What the main page shows until 10.4:** today's week list, under the name Calendar. See proposal A.
+- **Copy message:** Groups, **Copy message**, **Copy & Close**: 3 taps for the first group and 2 for each next one (today 3 and 4).
+- **Test focus:** state transitions of the three places and the old links; an open editor is not lost when she changes the place; the month of the Groups page (the next month in the last ten days: boundary values for months of 28, 29, 30 and 31 days); controls of 44 pixels on a phone.
+
+### 8.9a — Amounts for any period, rules only (#127, proposal C)
+
+- **Needs:** 8.8a.
+- **What she sees after the merge:** nothing new.
+- **Delivers:** the rules that give "Given" and "If every lesson is given" for a day, a week or a month, for each currency. No screen.
+- **Test focus:** decision table: state × end passed × in the period × currency × number of people known; boundary values at the ends of a day, a week and a month in the account's time zone; an amount above 2.1 billion minor units.
+
+### 10.4 — The calendar and the money (#179)
+
+- **Needs:** 10.3, 8.9a; the demo approved; the teacher saw the demo.
+- **What she sees after the merge:** main page: the calendar with "If every lesson is given".
+- **Delivers:** Part 2 of the note without the actions of 8.8b: the calendar library FullCalendar 7, three views, the list on a phone, the row "No time", lessons side by side, one colour and one sign for each group, **Show** to hide a group, **Add lesson**, the lesson panel with the start time, **Payment messages** in month view.
+- **The money:** one figure, "If every lesson is given", because no lesson can be "given" before 8.8b. The note says so.
+- **Copy message:** through Groups 3 taps; through the month view 4.
+- **Gates:** the owner's approval of the demo. **The teacher has seen a clickable demo of the calendar, the actions on a lesson and the money before this batch is built.**
+- **Test focus:** the money always fits the period on screen (the main risk of the note); the view she used last; no violation of the security policy with the library; keyboard and screen reader in each view; the size of the app after the library (the note says about 88 kB more).
+
+### 8.8b — The actions on a lesson (#173)
+
+- **Needs:** 8.8a, 8.9a, 10.4; the demo approved.
+- **What she sees after the merge:** she can confirm, cancel and move lessons.
+- **Delivers:** the buttons **It was given**, **Cancel**, **Move** and **Undo**; the panel of a lesson with the actions that the rules of 8.8a allow; the cancel question (who and when); the bar with **Undo**; the line "1 lesson to confirm" with its lists and **Mark all as completed**; locked days in "Lesson dates"; the question before a group with given lessons is deleted.
+- **The start of confirming.** Nearly all her saved lessons are in the past. So this batch also sets the start of confirming (`confirm_from`, the Monday of the week of the first start) and shows older lessons as one line, "N earlier lessons", with its own **Mark all as completed**. Without it the line would count every lesson she ever saved. The plan of 2026-12-17 had this in 8.9; it must come with the list.
+- **Gates:** the owner's approval of the demo.
+- **Test focus:** every row of the life table from the screen, and no button for a refused step; a double click on a slow connection counts once; 44 pixels on a phone. (Added after the approval: the redesign note asks for 44 pixels on touch screens; 24 pixels stay the lower limit elsewhere.)
+
+### 8.9b — Two figures and the counts (#180)
+
+- **Needs:** 8.8b, 8.9a; the demo approved.
+- **What she sees after the merge:** both figures; given, cancelled and rescheduled lessons counted.
+- **Delivers:** "Given" beside "If every lesson is given"; the line for lessons that did not take place but count; for each month of a group how many lessons were given, cancelled in time, cancelled late and rescheduled (the owner's words: "keep track of canceled event for statistics").
+- **Test focus:** the figures equal the rules of 8.9a for the same period; the counts of a month fit the payment message beside them.
+
+### 8.8c — Dragging (#181)
+
+- **Needs:** 8.8b; the demo approved.
+- **What she sees after the merge:** she can drag a lesson to another day or time.
+- **Delivers:** the line on dragging in Part 2 of the note. Wide screens only. The panel can do the same without dragging.
+- **Test focus:** a drop is a move or a new time by the rules of 8.8a; a drop on a day that cannot take the lesson goes back; a given or cancelled lesson cannot be dragged.
 
 ### 8.10 — Neutral words
 
+- **Needs:** 8.9b.
+- **What she sees after the merge:** "Lesson" words where "student" stood.
 - **Screens:** the redesign keeps this batch. Its words go on the screens of [The planner around a calendar](../specs/2026-12-31-app-redesign-design.md).
 - **Files:** `app/index.html`, `App.tsx`, `SignInScreen.tsx`, `message.ts` (the default template only), labels that say "student".
 - **Test focus:** a template that a user has written stays as it is; the golden message changes on purpose in one place.
@@ -343,7 +462,29 @@ The full page: [p8-01](../../plan/p8-01-week-schedule.md).
 ## After Phase 8
 
 - **Post step: batch 7.7, backups (#103).** Moved here by the owner on 2026-12-19 ("Postpone backups as post steps in our plan"). It needs the owner's choice of mechanism and one restore drill from at least one day back.
+- **With it: issue 102** (previews copy production data), as planned before. She sees nothing new.
 
 Google Calendar, payments, and Classroom with Miro each get their own design and plan ([the whole direction](../specs/2026-12-17-lesson-tracking-overview.md)). Before the Calendar design, the owner looks up in the Google Cloud Console how the calendar permission is classified.
 
-**Phase 9 (Google Calendar), direction chosen on 2026-12-31:** one public calendar for each group, for the students: [The planner around a calendar](../specs/2026-12-31-app-redesign-design.md), Part 5. To be planned again by the orchestrating session.
+## Phase 9 — The students' calendars (outline only, #136)
+
+**Direction chosen on 2026-12-31:** one public calendar for each group, for the students: [The planner around a calendar](../specs/2026-12-31-app-redesign-design.md), Part 5.
+
+- **Needs:** the three gates: issue 102 (previews copy production data), the owner's small trial with a real Google account (it also answers issue 135), and a privacy page.
+- **What she sees after the merge:** **Share calendar** on a group.
+- **Delivers:** one public Google calendar for each group (Part 5 of the note). About three batches: the connection and its key; writing and repairing the copy, and **Share calendar**; stop sharing, disconnect, and the error states. **The orchestrating session plans it in detail after the trial**, because the trial can change the design of the permissions.
+
+## The owner's steps
+
+1. Click the card of batch 8.8a. (Done: the batch is being built. Added after the approval.)
+2. Done on 2026-12-31: the owner approved the design system.
+3. Approve one demo for each screen batch: 10.2, 10.3, 10.4, 8.8b with 8.9b, and 8.8c. Show the teacher the mock-ups before 10.3 (proposal E), and the demo of the calendar, the actions and the money before 10.4.
+4. Before Phase 9: the small trial with a real Google account (the note, Part 5, "Must be true before this part is built").
+
+## Not verified
+
+- The size of each batch is the orchestrating session's estimate.
+- Nothing was tried with a signed-in Google account, and the teacher has seen nothing yet.
+- With colour blindness some group colours come close to the colours of the main button and the delete button. The design system says so; the badge and the time on a lesson tell them apart. Nobody with colour blindness has looked at it.
+- The Undo bar, the panel of a lesson and a dragged lesson have no look yet. Their batches (10.4, 8.8b, 8.8c) show a demo first.
+- The order that the note proposes was the research session's proposal. This plan changes it in three places: the new look comes first, Account comes before the three places, and the start of confirming moves from 8.9 to 8.8b.
