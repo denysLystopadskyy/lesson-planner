@@ -1,5 +1,5 @@
 import { isTimeZone } from "./changes.ts";
-import type { DateKey } from "./types.ts";
+import type { DateKey, TimeKey } from "./types.ts";
 
 /**
  * Dates and moments in a time zone (batch 8.8a). `todayIn` is from batch 8.7
@@ -26,4 +26,13 @@ export const todayIn = (now: Date, timeZone: string): DateKey => {
   const part = (type: Intl.DateTimeFormatPartTypes): string =>
     parts.find((entry) => entry.type === type)?.value ?? "";
   return `${part("year")}-${part("month")}-${part("day")}`;
+};
+
+/** The moment of a local date and time in a zone, or `null`. */
+export const momentIn = (
+  _date: DateKey,
+  _time: TimeKey,
+  _timeZone: string,
+): Date | null => {
+  throw new Error("not implemented");
 };
