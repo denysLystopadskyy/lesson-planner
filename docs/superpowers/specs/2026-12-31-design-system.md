@@ -2,6 +2,10 @@
 
 **Status:** approved by the owner on 2026-12-31. It is not in the app yet: a later
 batch applies it, with tests and new pixel baselines. Light theme only.
+**Added after the approval, and not seen by the owner:** the section
+[Together with the redesign](#together-with-the-redesign), and the three parts with
+no look in [Not decided here](#not-decided-here). A few phrases were made clearer; no
+value, token or rule changed.
 **Where to look:** the
 [design system in Claude design](https://claude.ai/artifact/DzEVewJjMuavPAPH9Qfw8Q)
 shows every part in every state. The
@@ -47,7 +51,8 @@ All on 2026-12-31, word for word.
 
 [The planner around a calendar](2026-12-31-app-redesign-design.md) was approved on
 the same day, in another session. It decides pages, flow and words. This file
-decides the look. Where the two meet:
+decides the look. **The table is a proposal of the design session; the owner has not
+approved it.** Where the two meet:
 
 | Subject                               | The redesign                                                    | This system                                                                                                                                                                                                               |
 | ------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -257,9 +262,12 @@ Font stacks: serif `"EB Garamond", Georgia, "Times New Roman", serif`, sans `"So
 - Corners: 2 px for lessons and badges, 3 px for the rest. Round only for a radio, a switch, the dot of "now" and the busy mark.
 - Depth is a line, not a shadow. Only a menu and a dialog have a shadow.
 
-### Focus
+### Size of controls
 
 - Buttons and fields are 44 px high. A laptop toolbar may use 32 px. Nothing is under 24 px.
+
+### Focus
+
 - **Focus** is two rings: 2 px of paper, then 2 px of ink. Both lie outside the control, so the ink is always on paper. On the green header ink does not show (1.44), so the outer ring is paper there (11.23).
 
 ### Motion

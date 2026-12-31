@@ -77,7 +77,7 @@ has the rules with their sources, and the rules that we do not follow.
 ## The design system (decided 2026-12-31)
 
 The owner chose "Old money notebook", then "D1. Bottle green (Recommended)", and
-approved the full system in chat: "Approve it as shown".
+approved the full system on a question card: "Approve it as shown".
 
 - **The tokens, the rules, the parts and the sources:**
   [the design system](../../docs/superpowers/specs/2026-12-31-design-system.md).
@@ -89,13 +89,14 @@ approved the full system in chat: "Approve it as shown".
 - **Four rules to know before you draw:**
   1. Colour says which group. Shape and words say which state.
   2. An outline fills in when the lesson is given. A dashed edge means cancelled.
-  3. The double line under an amount means a final total. Only "Given" has
-     it ("Earned" in the samples).
+  3. The double line under an amount means a final total. Only
+     "Earned" has it. The redesign calls that amount "Given"; the session proposes to
+     keep the line there.
   4. Bottle green and dark red belong to buttons, today and errors. They are never
      a group colour or a state.
 - **Light theme only.** A dark theme is not decided; the tokens by meaning allow it.
 - **Where it meets the redesign** (the names of the amounts, "To confirm"): a table in
-  the design system says which one decides.
+  the design system proposes which one decides. It was added after the approval.
 
 ## Not decided yet
 
