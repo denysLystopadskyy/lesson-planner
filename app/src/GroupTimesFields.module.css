@@ -4,10 +4,11 @@
   min-width: 0;
 }
 
-/* On a wide screen the number and the times stand side by side. */
+/* The number and the times stand side by side: three on a wide screen, two on
+ * a phone of 375 pixels, which has 311 for them. */
 .fields {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
   gap: 0 var(--space-4);
 }
 
