@@ -81,9 +81,11 @@ The phases, the merge order and every batch page are in the
   [plan](docs/superpowers/plans/2026-12-17-lesson-tracking.md) has every batch.
   Merged: 8.1 to 8.7. **Batch 8.7 is closed and live** (2026-12-31, `4eba791`):
   the owner checked it on their own account; the teacher's first open of it is
-  not verified. **Next: 8.8**
-  ([#126](https://github.com/denysLystopadskyy/lesson-planner/issues/126)), then
-  8.9 and 8.10. An account that has saved a value of 8.7 has no way back to the
+  not verified. **Next: 8.8a**
+  ([#126](https://github.com/denysLystopadskyy/lesson-planner/issues/126), rules
+  with no screen), then 8.8b
+  ([#173](https://github.com/denysLystopadskyy/lesson-planner/issues/173), its
+  screens, after a redesign direction), 8.9 and 8.10. An account that has saved a value of 8.7 has no way back to the
   old document.
   **Each batch has a GitHub issue, and the issue holds its status.** The batch
   page holds the design and the test evidence. The repository is public, so an

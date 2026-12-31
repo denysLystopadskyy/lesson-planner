@@ -44,5 +44,9 @@ page says so by name.
   > "Set up of all defaults should go under user aacount - default price, text,
   > lesson duration, etc."
 
+  New screens on today's main page wait for this direction. Rules and data work
+  with no screen do not wait (owner, 2026-12-31: "Rules now, screens later
+  (Recommended)", on batch 8.8).
+
   This is a direction to investigate, not a chosen design. Owner: owner. Raised
   2026-12-31. No due date recorded.

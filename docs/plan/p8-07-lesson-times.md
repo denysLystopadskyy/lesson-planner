@@ -1,7 +1,7 @@
 # Batch 8.7 — Participants, usual times, lesson times and the time zone
 
 Phase 8 · [Plan home](README.md) · Prev: [8.6c](p8-06c-replaced-on-another-device.md) ·
-Next: 8.8 (not written yet) · Issue:
+Next: 8.8a (not written yet) · Issue:
 [#125](https://github.com/denysLystopadskyy/lesson-planner/issues/125)
 
 **Merged** on 2026-12-31 at 17:04:52 UTC in
@@ -129,7 +129,7 @@ rows, a restore from a Neon snapshot.
 
 DEF-070 ([#169](https://github.com/denysLystopadskyy/lesson-planner/issues/169)) and
 DEF-071 to DEF-077, each pinned with a skipped test. Severity and priority are in
-the [DEF registry](def-registry.md). DEF-071 is to be fixed in 8.8. The hub's Open
+the [DEF registry](def-registry.md). DEF-071 is to be fixed in 8.8a. The hub's Open
 items list them too.
 
 ## TDD log

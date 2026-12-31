@@ -42,27 +42,28 @@ Cases the spec implies and a person will meet. Each has a test in the batch name
 
 ## The batches
 
-| Batch | What it delivers                                            | Issue            | Needs                       | Where |
-| ----- | ----------------------------------------------------------- | ---------------- | --------------------------- | ----- |
-| 8.1   | The week schedule, read only. **Goes first**                | #119             | —                           | local |
-| 7.1   | The TDD evidence tests pass on every machine                | #115             | —                           | cloud |
-| 7.2   | Correct README, agent setup record, issues as the task list | #108, #109, #110 | —                           | cloud |
-| 7.3   | Vite and the Neon sign-in package are up to date            | #114             | —                           | local |
-| 7.4   | Server code in several files, shared code in one place      | #111             | —                           | local |
-| 7.5   | The signed-out planner goes; a local test sign-in           | #104             | 7.3                         | local |
-| 7.6   | Browser tests start signed in and can choose a time zone    | #112, #113       | 7.5                         | cloud |
-| 7.7   | Backups that reach back at least one day: **a post step**   | #103             | 8.10 (owner, 2026-12-19)    | local |
-| —     | CI is a required check (a GitHub setting)                   | #101             | owner                       | owner |
-| 8.2   | Limits for prices, currencies and repeated dates            | #120             | 7.5                         | cloud |
-| 8.3   | Tables, history, the conversion, and `open`                 | #121             | 7.4, 8.2                    | cloud |
-| 8.4   | Saving routes: `changes`, replace, delete, conflicts        | #122             | 8.3                         | cloud |
-| 8.5   | The browser side of saving, not yet switched on             | #123             | 8.4                         | cloud |
-| 8.6a  | The server is ready for the move, not switched on           | #124             | 8.5                         | local |
-| 8.6b  | **The switch:** her data moves                              | #124             | 8.6a, 7.6, #101             | local |
-| 8.7   | Participants, usual times, lesson times, time zone          | #125             | 8.6b                        | local |
-| 8.8   | Confirm, cancel, postpone, move and undo                    | #126             | 8.7, a mock-up she has seen | local |
-| 8.9   | The amounts of the week; earlier lessons                    | #127             | 8.8                         | local |
-| 8.10  | Neutral words for other activities                          | #128             | 8.9                         | cloud |
+| Batch | What it delivers                                            | Issue            | Needs                      | Where |
+| ----- | ----------------------------------------------------------- | ---------------- | -------------------------- | ----- |
+| 8.1   | The week schedule, read only. **Goes first**                | #119             | —                          | local |
+| 7.1   | The TDD evidence tests pass on every machine                | #115             | —                          | cloud |
+| 7.2   | Correct README, agent setup record, issues as the task list | #108, #109, #110 | —                          | cloud |
+| 7.3   | Vite and the Neon sign-in package are up to date            | #114             | —                          | local |
+| 7.4   | Server code in several files, shared code in one place      | #111             | —                          | local |
+| 7.5   | The signed-out planner goes; a local test sign-in           | #104             | 7.3                        | local |
+| 7.6   | Browser tests start signed in and can choose a time zone    | #112, #113       | 7.5                        | cloud |
+| 7.7   | Backups that reach back at least one day: **a post step**   | #103             | 8.10 (owner, 2026-12-19)   | local |
+| —     | CI is a required check (a GitHub setting)                   | #101             | owner                      | owner |
+| 8.2   | Limits for prices, currencies and repeated dates            | #120             | 7.5                        | cloud |
+| 8.3   | Tables, history, the conversion, and `open`                 | #121             | 7.4, 8.2                   | cloud |
+| 8.4   | Saving routes: `changes`, replace, delete, conflicts        | #122             | 8.3                        | cloud |
+| 8.5   | The browser side of saving, not yet switched on             | #123             | 8.4                        | cloud |
+| 8.6a  | The server is ready for the move, not switched on           | #124             | 8.5                        | local |
+| 8.6b  | **The switch:** her data moves                              | #124             | 8.6a, 7.6, #101            | local |
+| 8.7   | Participants, usual times, lesson times, time zone          | #125             | 8.6b                       | local |
+| 8.8a  | The rules to confirm, cancel, postpone, move and undo       | #126             | 8.7                        | local |
+| 8.8b  | The screens of those rules                                  | #173             | 8.8a, a redesign direction | local |
+| 8.9   | The amounts of the week; earlier lessons                    | #127             | 8.8b                       | local |
+| 8.10  | Neutral words for other activities                          | #128             | 8.9                        | cloud |
 
 - **How the steps of the design map to batches:** step 1 is 8.1; step 2 is Phase 7; step 3 is 8.2 to 8.4; step 4 is 8.5 and 8.6; step 5 is 8.7; step 6 is 8.8 and 8.9; step 7 is 8.10.
 - **This plan, the design and the data rules go to `main` first**, in one pull request with documents only. A cloud session can read only what is on GitHub.
@@ -309,18 +310,32 @@ The full page: [p8-01](../../plan/p8-01-week-schedule.md).
 
 ### 8.8 — Confirm, cancel, postpone, move, undo
 
-- **First:** a clickable mock-up of the list, the dialog and the cancel question. The teacher sees it before the code.
-- **Files:** `shared/planner/lesson-life.ts`, `LessonsToConfirm.tsx`, `LessonsToReschedule.tsx`, `LessonDialog.tsx` (made in 8.7 with the start time only), `CancelLessonDialog.tsx`, `WeekView.tsx`, `CalendarEditor.tsx` (locked days), `message.ts` (charged month).
-- **Test focus:** every row of the life table, and every refused combination (all transitions); who × late × status for the payment; 23:59, 24:00 and 24:01 hours before; a move into another month leaves the sum of all months unchanged; the question before a group is deleted names its completed lessons; every control is at least 24 × 24 pixels on a phone.
+**Split on 2026-12-31** by the owner: "Rules now, screens later (Recommended)" ([record](https://github.com/denysLystopadskyy/lesson-planner/issues/126#issuecomment-8261192153)). The new main page of the redesign would change these screens. Each new batch writes its own page.
+
+#### 8.8a — The rules, no screen (#126)
+
+- **Needs:** 8.7. It starts when the closing records of 8.7 are merged.
+- **First:** DEF-052 to DEF-055 and DEF-071 (all in `app/src/planner-sync.ts`).
+- **Files:** `shared/planner/lesson-life.ts`, `message.ts` (charged month).
+- **Test focus:** every row of the life table, and every refused combination (all transitions); who × late × status for the payment; 23:59, 24:00 and 24:01 hours before; a move into another month leaves the sum of all months unchanged.
 - **Golden example for the payment:** 8 lessons at 500, one postponed to the next month. The first month stays 4,000, and the next month does not charge that lesson.
+
+#### 8.8b — The screens (#173)
+
+- **Needs:** 8.8a; the owner's choice of a redesign direction (research report RP-15, being written on 2026-12-31); and the research, the demo and the owner's approval of [ui-design.md](../../../.claude/context/ui-design.md).
+- **First:** a clickable mock-up of the list, the dialog and the cancel question. The teacher sees it before the code.
+- **Files:** `LessonsToConfirm.tsx`, `LessonsToReschedule.tsx`, `LessonDialog.tsx` (made in 8.7 with the start time only), `CancelLessonDialog.tsx`, `WeekView.tsx`, `CalendarEditor.tsx` (locked days).
+- **Test focus:** the question before a group is deleted names its completed lessons; every control is at least 24 × 24 pixels on a phone.
 
 ### 8.9 — The amounts of the week
 
+- **Screens:** `TBD`. The redesign direction may change them (owner: owner; raised 2026-12-31; no due date recorded).
 - **Files:** `shared/planner/amounts.ts`, `WeekAmounts.tsx`, `EarlierLessons.tsx`; `confirm_from` is set at the first start.
 - **Test focus:** decision table: status × end passed × number known × currency; totals with two currencies; a lesson that ends exactly now; the amount above 2.1 billion minor units.
 
 ### 8.10 — Neutral words
 
+- **Screens:** `TBD`. The redesign direction may change them (owner: owner; raised 2026-12-31; no due date recorded).
 - **Files:** `app/index.html`, `App.tsx`, `SignInScreen.tsx`, `message.ts` (the default template only), labels that say "student".
 - **Test focus:** a template that a user has written stays as it is; the golden message changes on purpose in one place.
 
