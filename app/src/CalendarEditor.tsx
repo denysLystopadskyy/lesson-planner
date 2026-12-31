@@ -588,13 +588,18 @@ export const CalendarEditor = ({
       </div>
 
       {refusal !== null && (
-        <p id="scheduleError" role="alert" className={styles.refusal}>
+        <p id="scheduleError" role="alert" className="field-error">
           {refusal}
         </p>
       )}
 
       <div className="dialog-actions">
-        <button id="cancelDateChangesBtn" type="button" onClick={onCancel}>
+        <button
+          id="cancelDateChangesBtn"
+          type="button"
+          className="quiet"
+          onClick={onCancel}
+        >
           Cancel
         </button>
         <button

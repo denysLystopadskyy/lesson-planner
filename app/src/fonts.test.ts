@@ -22,8 +22,12 @@ let faces: Face[] = [];
 
 const rangesOf = (value: string): [number, number][] =>
   value.split(",").map((part) => {
+    // The minifier writes U+0000-00FF as U+??: each `?` is any digit.
     const [from = "", to = from] = part.trim().replace(/^U\+/i, "").split("-");
-    return [parseInt(from, 16), parseInt(to, 16)];
+    return [
+      parseInt(from.replaceAll("?", "0"), 16),
+      parseInt(to.replaceAll("?", "F"), 16),
+    ];
   });
 
 const facesIn = (sheet: string): Face[] =>

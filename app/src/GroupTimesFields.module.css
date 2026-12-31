@@ -8,43 +8,28 @@
 .fields {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 0 12px;
+  gap: 0 var(--space-4);
 }
 
 /* An input has a width of its own that is wider than a narrow column. */
 .group input {
-  box-sizing: border-box;
   width: 100%;
-  min-height: 28px;
-}
-
-.group input[aria-invalid="true"] {
-  border-color: var(--danger);
 }
 
 .line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  margin: 4px 0 8px;
-}
-
-.line button {
-  min-height: 24px;
+  gap: var(--space-3) var(--space-5);
+  margin: 0 0 var(--space-3);
 }
 
 .length button {
-  margin-left: 4px;
+  margin-left: var(--space-3);
 }
 
 .note {
-  margin: 8px 0 0;
+  margin: var(--space-3) 0 0;
   color: var(--text-muted);
-}
-
-/* Why a value was refused, as in the group dialog (batch 8.2). */
-.refusal {
-  margin: 4px 0 0;
-  color: var(--danger);
+  font: var(--type-caption);
 }

@@ -56,7 +56,7 @@
   color: inherit;
   background: transparent;
   opacity: 1;
-  transition: opacity 0.2s ease;
+  transition: opacity var(--duration-normal) ease;
 }
 
 @starting-style {
@@ -67,7 +67,7 @@
 
 .overlay::backdrop {
   background: var(--scrim);
-  transition: background-color 0.2s ease;
+  transition: background-color var(--duration-normal) ease;
 }
 
 @starting-style {
@@ -77,9 +77,9 @@
 }
 
 /* Someone who has asked their system not to animate gets no animation. The
- * dialog still opens; it simply arrives. */
+ * dialog still opens; it simply arrives. The global sheet does this for every
+ * element; `*` does not match a backdrop, so that one is here. */
 @media (prefers-reduced-motion: reduce) {
-  .overlay,
   .overlay::backdrop {
     transition: none;
   }

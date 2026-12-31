@@ -11,14 +11,14 @@
 .row {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 8px;
-  border-radius: 6px;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
   background: var(--surface-sunken);
-  margin-bottom: 6px;
+  margin-bottom: var(--space-3);
   justify-content: space-between;
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: background-color var(--duration-fast);
 }
 
 .row:hover {
@@ -30,21 +30,23 @@
 }
 
 .total {
-  font-weight: 600;
-  font-size: 13px;
   color: var(--text-strong);
+  font: var(--type-caption);
+  font-variant-numeric: var(--digits);
+  font-weight: 600;
 }
 
 .priceStack {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: 0;
 }
 
 /* Rendered only while the calendar is open, which is the same condition that
  * hides the section it sits in — DEF-017. */
 .perLesson {
   color: var(--text-muted);
-  font-size: 11px;
+  font: var(--type-caption);
+  font-variant-numeric: var(--digits);
 }

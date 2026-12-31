@@ -12,8 +12,8 @@
 .infoContainer {
   display: flex;
   align-items: center;
-  gap: 16px;
-  margin-bottom: 16px;
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
 }
 
 .infoWrapper {
@@ -27,12 +27,19 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 24px;
+  gap: var(--space-4) var(--space-6);
 }
 
 .infoDisplay :global(.field) {
   margin: 0;
   min-width: 180px;
+}
+
+/* Here a label names a value and no field, so the value is the bold one. */
+.infoDisplay :global(.field) label {
+  margin-bottom: 0;
+  color: var(--text-muted);
+  font: var(--type-caption);
 }
 
 .infoDisplay :global(.field-value) {
@@ -42,7 +49,6 @@
 
 /* The way into the editor (batch 8.7: a word, where a pencil was). */
 .edit {
-  min-height: 24px;
   margin-left: auto;
   align-self: flex-start;
 }
@@ -67,15 +73,15 @@
 
 .infoForm {
   display: flex;
-  gap: 16px;
+  gap: 0 var(--space-5);
   align-items: flex-end;
   flex-wrap: wrap;
 }
 
 .infoForm .formActions {
   display: flex;
-  gap: 8px;
-  margin-left: auto;
+  gap: var(--space-3);
+  margin: var(--space-5) 0 0 auto;
   justify-content: flex-end;
   flex-basis: 100%;
 }
@@ -86,9 +92,9 @@
 
 .infoForm .priceDetails {
   display: flex;
-  gap: 12px;
-  flex: 1;
-  min-width: 220px;
+  gap: var(--space-4);
+  flex: 1 1 220px;
+  min-width: 0;
 }
 
 .infoForm .timesFields {
@@ -104,21 +110,28 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.monthlyHeader h4 {
+  margin: 0;
 }
 
 .monthlyRule {
-  margin: 16px 0;
-  border-color: var(--border-subtle);
+  margin: var(--space-5) 0;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .footer {
-  margin-top: 20px;
+  margin-top: var(--space-5);
   display: flex;
   justify-content: flex-start;
 }
 
-/* Why a value was refused (batch 8.2). The text colour of `.danger`. */
-.refusal {
-  margin: 0.5rem 0;
-  color: var(--danger);
+/* The refusal has a line of its own between the fields. */
+.infoForm .refusal {
+  flex-basis: 100%;
+  margin: 0 0 var(--space-5);
 }

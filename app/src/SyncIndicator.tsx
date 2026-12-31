@@ -55,17 +55,22 @@ export const SyncIndicator = ({
   sync: SyncState;
   /** Something on screen is not saved yet (`isUnsaved`). */
   unsaved?: boolean;
-}) => (
-  <span
-    id="syncIndicator"
-    className={cx(
-      styles.indicator,
-      (sync.problem !== null || sync.status === "conflict") && styles.problem,
-    )}
-  >
-    {syncText(sync, unsaved)}
-  </span>
-);
+}) => {
+  const text = syncText(sync, unsaved);
+  const problem = sync.problem !== null || sync.status === "conflict";
+  return (
+    <span
+      id="syncIndicator"
+      className={cx(
+        styles.indicator,
+        problem && styles.problem,
+        !problem && text.startsWith("Saved ") && styles.saved,
+      )}
+    >
+      {text}
+    </span>
+  );
+};
 
 /**
  * The failures she has to act on, as alerts above the planner.

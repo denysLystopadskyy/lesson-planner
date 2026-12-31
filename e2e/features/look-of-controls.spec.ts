@@ -101,7 +101,9 @@ const measure = (page: Page) =>
     const boxes = controls.filter((element) => !element.closest("h2"));
     const inAToolbar = (element: Element): boolean =>
       element.closest("header") !== null ||
-      element.closest('[aria-labelledby="week-heading"]') !== null;
+      element.closest('[aria-labelledby="week-heading"]') !== null ||
+      // The line above the days in the calendar editor.
+      element.parentElement?.querySelector("#monthSelect") != null;
     // The week list goes with the redesign, so its rows keep their height.
     const inTheWeekList = (element: Element): boolean =>
       element.closest('[data-testid="week-lesson"]') !== null;
@@ -180,7 +182,7 @@ screens.describe("Sizes on every screen — checklist-based testing", () => {
       expect(phone.under44).toEqual([]);
       expect(phone.under24).toEqual([]);
 
-      // And on a laptop only the two toolbars are lower
+      // And on a laptop only the three toolbars are lower
       await page.setViewportSize(LAPTOP);
       const laptop = await measure(page);
       expect(laptop.sideways).toEqual([]);
@@ -341,10 +343,12 @@ const fontsOf = async (page: Page, selector: string): Promise<string[]> => {
   const { fonts } = await browser.send("CSS.getPlatformFontsForNode", {
     nodeId,
   });
-  return fonts.map(
+  // Chromium reports a font once for each of its files.
+  const names = fonts.map(
     ({ familyName, isCustomFont }) =>
       `${familyName}${isCustomFont ? "" : " (of the computer)"}`,
   );
+  return [...new Set(names)];
 };
 
 const LETTERS =
