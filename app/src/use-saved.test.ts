@@ -302,6 +302,55 @@ describe("C2 use the saved version on one half of a move — decision table test
   });
 });
 
+describe("C2 two answers in a row: keep mine, then use the saved version — scenario-based testing", () => {
+  // I moved A to a new lesson M. The other device had added H on that day.
+  const a = lesson({ localDate: "2027-02-01", startTime: "17:00" });
+  const m = lesson({ localDate: "2027-03-01", startTime: "17:00" });
+  const h = lesson({
+    localDate: "2027-03-01",
+    startTime: "11:00",
+    chargedMonth: "2027-03",
+  });
+  const view = viewWith([a]);
+  const kept = resolve(
+    { ...itemsOf(view), lessons: [movedTo(a, m), m] },
+    view,
+    [aboutLesson(m.id, "day-taken", h)],
+    "mine",
+  );
+  const theirs = { ...a, startTime: "18:00" };
+
+  it("first, the lesson of the other device takes my values (the design)", () => {
+    expect(kept.items.lessons).toEqual([movedTo(a, h), { ...m, id: h.id }]);
+  });
+
+  it("then the old lesson was changed elsewhere: it is planned, and the other one is theirs again, so one lesson is not two (DEF-078)", () => {
+    const next = resolve(
+      kept.items,
+      kept.view,
+      [aboutLesson(a.id, "newer", theirs)],
+      "saved",
+    );
+    expect(next.items.lessons).toEqual([theirs, h]);
+    expect(changesOf(next.items, next.view)).toEqual([]);
+  });
+
+  it("the same after I had moved the kept lesson on: all my new lessons go (DEF-078)", () => {
+    const n = lesson({ localDate: "2027-03-08", chargedMonth: "2027-02" });
+    const next = resolve(
+      {
+        ...kept.items,
+        lessons: [movedTo(a, h), movedTo({ ...m, id: h.id }, n), n],
+      },
+      kept.view,
+      [aboutLesson(a.id, "newer", theirs)],
+      "saved",
+    );
+    expect(next.items.lessons).toEqual([theirs, h]);
+    expect(changesOf(next.items, next.view)).toEqual([]);
+  });
+});
+
 describe("C2 use the saved version on a group whose usual values I changed — decision table testing", () => {
   // Mondays from the day the change is made on.
   const monday = "2027-01-04";
@@ -379,6 +428,25 @@ describe("C2 use the saved version on a group whose usual values I changed — d
     const current = { ...was, usualTimes: { "1": "16:00" }, usualMinutes: 45 };
     const next = resolve(mine, view, conflictOn(current), "saved");
     expect(next.items.lessons).toEqual([
+      { ...added, startTime: "16:00", minutes: 45 },
+    ]);
+  });
+
+  it("the same when I only renamed the group: the usual values were changed elsewhere", () => {
+    const l = inGroup();
+    const view = viewWith([l], [was]);
+    const added = inGroup({ localDate: "2027-01-11" });
+    const items = itemsOf(view);
+    const mine = {
+      ...items,
+      groups: [{ ...was, name: "My name" }],
+      lessons: [...items.lessons, added],
+    };
+    const current = { ...was, usualTimes: { "1": "16:00" }, usualMinutes: 45 };
+    const next = resolve(mine, view, conflictOn(current), "saved");
+    expect(next.items.groups).toEqual([current]);
+    expect(next.items.lessons).toEqual([
+      l,
       { ...added, startTime: "16:00", minutes: 45 },
     ]);
   });
