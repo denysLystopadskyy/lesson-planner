@@ -36,11 +36,14 @@
   border-top: 1px solid var(--border-subtle);
 }
 
+/* One width for every day and for every time, so that the times and the names
+ * stand in columns (batch 8.7). */
 .day {
+  display: inline-block;
+  min-width: 6em;
   font-weight: 600;
 }
 
-/* One width for every time, so the names of a day start in one column. */
 .time {
   display: inline-block;
   min-width: 4em;
