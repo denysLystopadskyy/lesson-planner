@@ -95,7 +95,7 @@ export const documentVersions = pgTable(
 // ---------------------------------------------------------------------------
 // The planner tables (batch 8.3). The design is
 // docs/superpowers/specs/2026-12-17-lessons-and-week-view-design.md, "Data",
-// and the rules are DM-1 to DM-31 in .claude/context/data-modeling.md.
+// and the rules are DM-1 to DM-32 in .claude/context/data-modeling.md.
 //
 // - Every table has `user_id`, and every primary key starts with it (DM-23).
 // - Every link carries `user_id`, so the database refuses a link to another
@@ -125,6 +125,14 @@ const isPriceMinor = (column: unknown) =>
  * app sets the start of confirming (batch 8.9). `locked` is set by the runbook
  * that goes back to the documents (batch 8.6), so that `open` does not move
  * the document again in between.
+ *
+ * `replaced_revision` (batch 8.6c, DEF-059) is the number of the last
+ * replacement of the whole planner. It rises by one with each, and a new
+ * planner starts at a random number (`server/planner/open.ts`); 0 is a
+ * planner from before the column that was not replaced since. A replacement
+ * can give every item a new id, so a device that holds the planner from
+ * before one must load again: it sends the number it knows, and the server
+ * compares. Only equality means something.
  */
 export const planners = pgTable(
   "planners",
@@ -133,6 +141,7 @@ export const planners = pgTable(
     timeZone: text("time_zone").notNull(),
     confirmFrom: date("confirm_from", { mode: "string" }),
     revision: integer("revision").notNull().default(0),
+    replacedRevision: integer("replaced_revision").notNull().default(0),
     movedAt: moment("moved_at"),
     locked: boolean("locked").notNull().default(false),
     updatedAt: moment("updated_at").notNull(),
@@ -140,6 +149,10 @@ export const planners = pgTable(
   (table) => [
     check("planners_time_zone_check", sql`${table.timeZone} <> ''`),
     check("planners_revision_check", sql`${table.revision} >= 0`),
+    check(
+      "planners_replaced_revision_check",
+      sql`${table.replacedRevision} >= 0`,
+    ),
   ],
 );
 

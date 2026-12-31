@@ -74,8 +74,9 @@ enough; C2 shows that under one load.
 - [x] Green: take `api/vitest.config.ts` and `scripts/vitest.config.mjs` from `b2cf982`.
 - [x] Repeat the same load after the fix (Results).
 - [x] Records: the DEF row, the hub row, the rule in testing.md and backend.md.
-- [ ] After the merge: the 8.6c branch rebases onto `main`; its three files
-      then match and drop out of its diff.
+- [x] After the merge: the 8.6c branch comes onto `main`; its three files
+      then match and drop out of its diff. (2026-12-31, by a merge, not a
+      rebase; `git diff origin/main` of the three files is empty.)
 
 ## TDD log
 

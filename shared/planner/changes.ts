@@ -34,12 +34,21 @@ export type Change = { kind: ItemKind; id: string; base: string | null } & (
   { value: unknown } | { deleted: true; lessons?: KnownLesson[] }
 );
 
-/** The body of `POST /api/planner/changes`. */
-export type ChangesRequest = { changes: Change[] };
+/**
+ * The body of `POST /api/planner/changes`. `replacedRevision` is the last
+ * replacement the sender's planner is from (batch 8.6c, DEF-059). A tab from
+ * before that batch does not send it.
+ */
+export type ChangesRequest = { changes: Change[]; replacedRevision?: number };
 
-/** The body of `PUT /api/planner`; the server gives every item a new version. */
+/**
+ * The body of `PUT /api/planner`; the server gives every item a new version.
+ * `replacedRevision` is as in `ChangesRequest`: after everything was deleted a
+ * new planner starts at revision 0 again, so an old revision can fit it.
+ */
 export type ReplaceRequest = {
   revision: number;
+  replacedRevision?: number;
   timeZone: string;
   groups: GroupItem[];
   lessons: LessonItem[];
@@ -78,11 +87,16 @@ export type Conflict =
       lessons: Versioned<LessonItem>[];
     };
 
-/** The body of every `409` of the saving routes. */
+/**
+ * The body of every `409` of the saving routes. `replaced` (batch 8.6c): the
+ * whole planner was replaced since the sender loaded it, so nothing it holds
+ * can be saved, and there is nothing to choose; it can only load again.
+ */
 export type ConflictAnswer = {
   revision: number | null;
   conflicts: Conflict[];
   error?: string;
+  replaced?: true;
 };
 
 /** 256 KB and 500 items for one `changes` request, 2 MB for a replacement. */
@@ -471,13 +485,32 @@ const parseChange = (raw: unknown): Change | string => {
   return { kind: itemKind, id: id as string, base, value };
 };
 
+/**
+ * The replacement a body says its sender knows (batch 8.6c, DEF-059), and
+ * what is wrong with it. A tab from before that batch says nothing.
+ */
+const knownReplacement = (
+  body: Record<string, unknown>,
+): { told: { replacedRevision?: number }; problem: string | null } => {
+  if (!("replacedRevision" in body)) return { told: {}, problem: null };
+  const { replacedRevision } = body;
+  return {
+    told: { replacedRevision: replacedRevision as number },
+    problem: isWhole(replacedRevision, 0, INT_MAX)
+      ? null
+      : "replacedRevision must be a whole number, 0 or more",
+  };
+};
+
 /** The body of `changes`, or why it was refused. */
 export const parseChanges = (
   body: unknown,
 ): { request: ChangesRequest } | { error: string } => {
   if (!isRecord(body)) return { error: "the request is not an object" };
-  const fields = fieldProblem(body, ["changes"]);
+  const known = knownReplacement(body);
+  const fields = fieldProblem(body, ["changes", ...Object.keys(known.told)]);
   if (fields !== null) return { error: fields };
+  if (known.problem !== null) return { error: known.problem };
   const list = body["changes"];
   if (!Array.isArray(list)) return { error: "changes must be a list" };
   if (list.length > CHANGES_MAX_ITEMS) {
@@ -498,7 +531,7 @@ export const parseChanges = (
     seen.add(key);
     changes.push(change);
   }
-  return { request: { changes } };
+  return { request: { changes, ...known.told } };
 };
 
 /**
@@ -572,8 +605,13 @@ export const parseReplace = (
   body: unknown,
 ): { request: ReplaceRequest } | { error: string } => {
   if (!isRecord(body)) return { error: "the request is not an object" };
-  const fields = fieldProblem(body, REPLACE_FIELDS);
+  const known = knownReplacement(body);
+  const fields = fieldProblem(body, [
+    ...REPLACE_FIELDS,
+    ...Object.keys(known.told),
+  ]);
   if (fields !== null) return { error: fields };
+  if (known.problem !== null) return { error: known.problem };
   const { revision, timeZone, groups, lessons, settings, template } = body;
   if (!isWhole(revision, 0, INT_MAX)) {
     return { error: "revision must be a whole number, 0 or more" };
@@ -594,6 +632,7 @@ export const parseReplace = (
   if (problem !== null) return { error: problem };
   const request: ReplaceRequest = {
     revision: revision as number,
+    ...known.told,
     timeZone,
     groups: groups as GroupItem[],
     lessons: lessons as LessonItem[],

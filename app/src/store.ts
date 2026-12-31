@@ -70,12 +70,20 @@ export type SyncProblem =
   | { kind: "closed" };
 
 /**
- * An open conflict: the items the server holds in another version (she
- * chooses once for all of them), or a replacement that met a newer revision
- * (nothing was replaced; she reloads).
+ * An open conflict:
+ *
+ * - `items`: the server holds items in another version; she chooses once for
+ *   all of them;
+ * - `replaced`: **her** replacement met a newer revision; nothing was
+ *   replaced, and she reloads;
+ * - `replaced-elsewhere` (batch 8.6c, DEF-059): **another device** replaced
+ *   the whole planner, so her unsent changes have nothing left to change;
+ *   she reloads, and they are lost.
  */
 export type SyncConflict =
-  { kind: "items"; conflicts: Conflict[] } | { kind: "replaced" };
+  | { kind: "items"; conflicts: Conflict[] }
+  | { kind: "replaced" }
+  | { kind: "replaced-elsewhere" };
 
 export type SyncState = {
   status: SyncStatus;
@@ -93,6 +101,11 @@ export type PlannerState = {
   groups: ScreenGroup[];
   replace: { wanted: number; saved: number };
   sync: SyncState;
+  /**
+   * How many loads that brought another device's changes this tab has taken
+   * (batch 8.6c, DEF-062). The Undo of an import ends when it changes.
+   */
+  elsewhere: number;
 };
 
 export type Action =
@@ -128,6 +141,8 @@ export type Action =
       view: SavedView;
       items: PlannerItems;
       basedOn: PlannerItems | null;
+      /** The load brought another device's changes (DEF-062). */
+      elsewhere: boolean;
     }
   /** A save found nothing left to send. */
   | { type: "remote/idle" }
@@ -255,6 +270,7 @@ export const plannerReducer = (
       return {
         ...withItems(next, action.items),
         view: action.view,
+        elsewhere: state.elsewhere + (action.elsewhere ? 1 : 0),
         replace: {
           ...state.replace,
           saved: Math.max(state.replace.saved, action.upTo),
@@ -279,6 +295,7 @@ export const initialState = (planner: Planner): PlannerState => {
     view,
     groups: screenGroupsOf(items),
     replace: { wanted: 0, saved: 0 },
+    elsewhere: 0,
     sync: {
       status: "off",
       savedAt: newestOf(view),

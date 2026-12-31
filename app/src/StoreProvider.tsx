@@ -137,6 +137,9 @@ export const useTemplate = (): PlannerItems["template"] =>
 /** The save status. */
 export const useSync = (): PlannerState["sync"] => usePlannerState().sync;
 
+/** How many loads brought another device's changes (DEF-062). */
+export const useLoadsFromElsewhere = (): number => usePlannerState().elsewhere;
+
 /**
  * Is anything on screen not saved yet? Worked out during the render that
  * shows the edit, not set from an effect after it (DEF-043).

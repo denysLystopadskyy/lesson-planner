@@ -49,6 +49,12 @@ export type PlannerItems = {
 
 /** The last version of each item that the server gave. */
 export type SavedView = {
+  /**
+   * The last replacement the server knew when it gave these items (batch
+   * 8.6c, DEF-059). It is part of the view, so it can only change together
+   * with the ids it belongs to: a load, or this tab's own replacement.
+   */
+  replacedRevision: number;
   timeZone: Versioned<string>;
   groups: Versioned<GroupItem>[];
   lessons: Versioned<LessonItem>[];
@@ -85,6 +91,7 @@ const DEFAULT_SETTINGS: Settings = { defaultCurrency: DEFAULT_CURRENCY };
 
 /** The view of an opened planner (its revision is the state machine's). */
 export const viewOf = (planner: Planner): SavedView => ({
+  replacedRevision: planner.replacedRevision,
   timeZone: planner.timeZone,
   groups: planner.groups,
   lessons: planner.lessons,
@@ -105,11 +112,19 @@ export const itemsOf = (view: SavedView): PlannerItems => ({
   template: view.template?.value ?? null,
 });
 
-/** The whole screen as the body of `PUT`, on the tab's `base` revision. */
+/**
+ * The whole screen as the body of `PUT`, on the tab's `base` revision and the
+ * replacement its view is from.
+ */
 export const replaceRequestOf = (
   items: PlannerItems,
   revision: number,
-): ReplaceRequest => ({ revision, ...items });
+  view?: SavedView,
+): ReplaceRequest => ({
+  revision,
+  ...(view === undefined ? {} : { replacedRevision: view.replacedRevision }),
+  ...items,
+});
 
 // --- Which items changed ----------------------------------------------------
 
@@ -281,6 +296,9 @@ const unitsOf = (changes: readonly Change[], view: SavedView): Change[][] => {
  * Units are packed in order; a request is sent only after the one before it
  * was saved. A unit larger than one request is sent alone and never broken:
  * the server then answers `413`, which is better than a half-saved move.
+ *
+ * Every request names the replacement the view is from (DEF-059), so another
+ * device's replacement between two requests stops the second one.
  */
 export const requestsOf = (
   changes: Change[],
@@ -290,8 +308,9 @@ export const requestsOf = (
     maxBytes: CHANGES_MAX_BYTES,
   },
 ): ChangesRequest[] => {
-  // `{"changes":[` and `]}`, and one comma between two changes.
-  const frame = bytesOf({ changes: [] });
+  const { replacedRevision } = view;
+  // Everything but the changes, and one comma between two changes.
+  const frame = bytesOf({ changes: [], replacedRevision });
   const requests: ChangesRequest[] = [];
   let current: Change[] = [];
   let bytes = frame;
@@ -304,14 +323,14 @@ export const requestsOf = (
       current.length + unit.length <= limits.maxItems &&
       bytes + unitBytes - (current.length === 0 ? 1 : 0) <= limits.maxBytes;
     if (!fits && current.length > 0) {
-      requests.push({ changes: current });
+      requests.push({ changes: current, replacedRevision });
       current = [];
       bytes = frame;
     }
     bytes += unitBytes - (current.length === 0 ? 1 : 0);
     current = [...current, ...unit];
   }
-  if (current.length > 0) requests.push({ changes: current });
+  if (current.length > 0) requests.push({ changes: current, replacedRevision });
   return requests;
 };
 
@@ -397,7 +416,8 @@ const withoutItem = (
 /**
  * Does this `409` need her choice? Conflicts do. An answer with no conflicts
  * and an `error` (not opened yet, an old revision, a rule of the database) is
- * a reload, not a dialog.
+ * a reload, not a dialog. A `replaced` answer has its own dialog, with no
+ * choice in it; the loop asks for that one first.
  */
 export const needsDialog = (answer: ConflictAnswer): boolean =>
   answer.conflicts.length > 0;

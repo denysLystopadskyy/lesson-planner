@@ -240,7 +240,8 @@ describe("C15 history older than 90 days is removed on a save — 3-value BVA", 
   const DAY = 86_400_000;
 
   it("keeps 89 days and exactly 90 days; removes 90 days and 1 ms, and 91 days; keeps another user's", async () => {
-    const { sub } = await newUser();
+    const { sub, token } = await newUser();
+    const { replacedRevision } = await readOpen(token);
     const other = await newUser();
     const now = new Date();
     const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
@@ -264,7 +265,7 @@ describe("C15 history older than 90 days is removed on a save — 3-value BVA", 
     const outcome = await saveChanges(
       db,
       sub,
-      { changes: [put("group", group())] },
+      { changes: [put("group", group())], replacedRevision },
       now,
     );
     expect(outcome.status).toBe(200);
@@ -277,14 +278,16 @@ describe("C15 history older than 90 days is removed on a save — 3-value BVA", 
   });
 
   it("a save that writes nothing removes nothing", async () => {
-    const { sub } = await newUser();
+    const { sub, token } = await newUser();
+    const { replacedRevision } = await readOpen(token);
     const now = new Date();
     await db.execute(
       sql`insert into row_history (user_id, table_name, row_id, body, change, changed_at)
           values (${sub}, 'lessons', 'old', '{}'::jsonb, 'update',
                   ${new Date(now.getTime() - 100 * DAY).toISOString()}::timestamptz)`,
     );
-    expect((await saveChanges(db, sub, { changes: [] }, now)).status).toBe(200);
+    const request = { changes: [], replacedRevision };
+    expect((await saveChanges(db, sub, request, now)).status).toBe(200);
     expect((await countsOf(db, sub))?.["history"]).toBe(1);
   });
 });
@@ -339,6 +342,7 @@ describe("C23 the runbook restores one row — state transition testing", () => 
       put("lesson", { ...l, startTime: "18:30" }, versionOf(first, l.id)),
     ]);
     const revision = await revisionOf(db, sub);
+    const { replacedRevision } = await readOpen(token);
 
     await restoreRow(sub, await historyId(sub, l.id));
 
@@ -347,6 +351,8 @@ describe("C23 the runbook restores one row — state transition testing", () => 
     expect(restored?.value).toEqual(l);
     expect(restored && restored.updatedAt > versionOf(second, l.id)).toBe(true);
     expect(after.revision).toBe(revision + 1);
+    // One row back is not a replacement (batch 8.6c, C10).
+    expect(after.replacedRevision).toBe(replacedRevision);
     const entries = await historyOf(sub);
     expect(entries.at(-1)).toEqual(
       expect.objectContaining({
@@ -501,6 +507,9 @@ describe("C24 the runbook restores everything at a moment — state transition t
     const after = await readOpen(token);
     expect(valuesOf(after)).toEqual(valuesOf(then));
     expect(after.revision).toBe(revision + 1);
+    // Everything at a moment is a replacement: a device that still holds the
+    // planner from before is refused (batch 8.6c, C10).
+    expect(after.replacedRevision).toBe(then.replacedRevision + 1);
     expect(await readOpen(other.token)).toEqual(otherBefore);
     // Every row as it was before the restore is kept in the history.
     const entries = await historyOf(sub);

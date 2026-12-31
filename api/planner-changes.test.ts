@@ -35,7 +35,7 @@ const labelled = <T>(rows: [string, T, boolean][]) =>
   );
 const GID = G.id;
 
-describe("C1 the form of a changes body — equivalence partitioning", () => {
+describe("C1 the form of a changes body — equivalence partitioning, 2-value BVA for the known replacement", () => {
   const valid = [
     ["a new group", { kind: "group", id: GID, base: null, value: G }],
     [
@@ -89,6 +89,26 @@ describe("C1 the form of a changes body — equivalence partitioning", () => {
   it("accepts an empty list", () => {
     expect(parseChanges({ changes: [] })).toEqual({ request: { changes: [] } });
   });
+
+  // Batch 8.6c, C7: the last replacement the device knows. An older tab does
+  // not send it (the cases above).
+  it.each([0, 1, 2_147_483_647])(
+    "accepts a known replacement of %i",
+    (replacedRevision) => {
+      expect(parseChanges({ changes: [], replacedRevision })).toEqual({
+        request: { changes: [], replacedRevision },
+      });
+    },
+  );
+
+  it.each([[-1], [2_147_483_648], [1.5], ["3"], [null]])(
+    "refuses a known replacement of %j, by its name",
+    (replacedRevision) => {
+      expect(parseChanges({ changes: [], replacedRevision })).toEqual({
+        error: "replacedRevision must be a whole number, 0 or more",
+      });
+    },
+  );
 
   const invalid: [string, unknown][] = [
     ["not an object", [1]],
@@ -573,6 +593,15 @@ describe("parseReplace — equivalence partitioning", () => {
 
   it("accepts a complete body", () => {
     expect(parseReplace(body)).toEqual({ request: body });
+  });
+
+  // Batch 8.6c, C7: the last replacement the device knows, as in `changes`.
+  it("accepts a known replacement, and refuses one that is not a number", () => {
+    const told = { ...body, replacedRevision: 7 };
+    expect(parseReplace(told)).toEqual({ request: told });
+    expect(parseReplace({ ...body, replacedRevision: -1 })).toEqual({
+      error: "replacedRevision must be a whole number, 0 or more",
+    });
   });
 
   it("accepts Clear All: no groups and no lessons", () => {

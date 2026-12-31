@@ -647,10 +647,23 @@ var parseChange = (raw) => {
 		value
 	};
 };
+var knownReplacement = (body) => {
+	if (!("replacedRevision" in body)) return {
+		told: {},
+		problem: null
+	};
+	const { replacedRevision } = body;
+	return {
+		told: { replacedRevision },
+		problem: isWhole(replacedRevision, 0, INT_MAX) ? null : "replacedRevision must be a whole number, 0 or more"
+	};
+};
 var parseChanges = (body) => {
 	if (!isRecord$1(body)) return { error: "the request is not an object" };
-	const fields = fieldProblem(body, ["changes"]);
+	const known = knownReplacement(body);
+	const fields = fieldProblem(body, ["changes", ...Object.keys(known.told)]);
 	if (fields !== null) return { error: fields };
+	if (known.problem !== null) return { error: known.problem };
 	const list = body["changes"];
 	if (!Array.isArray(list)) return { error: "changes must be a list" };
 	if (list.length > 500) return { error: `a request holds at most ${String(500)} changes` };
@@ -665,7 +678,10 @@ var parseChanges = (body) => {
 		seen.add(key);
 		changes.push(change);
 	}
-	return { request: { changes } };
+	return { request: {
+		changes,
+		...known.told
+	} };
 };
 var movesProblem = (lessons) => {
 	const byId = new Map(lessons.map((lesson) => [lesson.id, lesson]));
@@ -709,8 +725,10 @@ var checkedList = (name, items, problemOf) => {
 };
 var parseReplace = (body) => {
 	if (!isRecord$1(body)) return { error: "the request is not an object" };
-	const fields = fieldProblem(body, REPLACE_FIELDS);
+	const known = knownReplacement(body);
+	const fields = fieldProblem(body, [...REPLACE_FIELDS, ...Object.keys(known.told)]);
 	if (fields !== null) return { error: fields };
+	if (known.problem !== null) return { error: known.problem };
 	const { revision, timeZone, groups, lessons, settings, template } = body;
 	if (!isWhole(revision, 0, INT_MAX)) return { error: "revision must be a whole number, 0 or more" };
 	if (!isTimeZone(timeZone)) return { error: "timeZone must be a time zone name, such as Europe/Warsaw" };
@@ -719,6 +737,7 @@ var parseReplace = (body) => {
 	if (problem !== null) return { error: problem };
 	const request = {
 		revision,
+		...known.told,
 		timeZone,
 		groups,
 		lessons,
@@ -975,6 +994,7 @@ var LESSON_COLUMNS = sql.raw(`id, group_id, local_date::text as local_date, star
    ${isoText("updated_at")} as updated_at`);
 var plannerReads = (userId) => ({
 	planner: sql`select time_zone, confirm_from::text as confirm_from, revision,
+                 replaced_revision,
                  ${iso("updated_at")} as updated_at
                from planners
                where user_id = ${userId}`,
@@ -1046,6 +1066,7 @@ var plannerFromRows = (rows) => {
 	const documents = typed(rows.documents);
 	return {
 		revision: planner.revision,
+		replacedRevision: planner.replaced_revision,
 		timeZone: {
 			value: planner.time_zone,
 			updatedAt: planner.updated_at
@@ -1068,6 +1089,7 @@ var MOVE_FAILED = "Your planner could not be opened in the new version. Nothing 
 var CLOSED = "The planner is closed for a few minutes.";
 // server/planner/open.ts
 var NOW$1 = sql.raw("date_trunc('milliseconds', now())");
+var FIRST_NUMBER = sql.raw("1 + floor(random() * (1 << 30))::integer");
 var MoveRefused = class extends Error {
 	reasons;
 	constructor(reasons) {
@@ -1153,7 +1175,8 @@ var move = async (tx, userId, timeZone) => {
 	const stored = await readPlanner(tx, userId);
 	const difference = documentDifference(original, toDocument$1(stored.groups.map((group) => group.value), stored.lessons.map((lesson) => lesson.value)));
 	if (difference !== null) throw new MoveRefused([difference]);
-	await tx.execute(sql`update planners set moved_at = ${NOW$1}, updated_at = ${NOW$1}
+	await tx.execute(sql`update planners set moved_at = ${NOW$1}, updated_at = ${NOW$1},
+          replaced_revision = replaced_revision + 1
         where user_id = ${userId}`);
 };
 var openPlanner = async (db, userId, request) => {
@@ -1161,8 +1184,10 @@ var openPlanner = async (db, userId, request) => {
 		return {
 			status: 200,
 			planner: await db.transaction(async (tx) => {
-				await tx.execute(sql`insert into planners (user_id, time_zone, revision, locked, updated_at)
-            values (${userId}, ${request.timeZone}, 0, false, ${NOW$1})
+				await tx.execute(sql`insert into planners (user_id, time_zone, revision,
+              replaced_revision, locked, updated_at)
+            values (${userId}, ${request.timeZone}, 0, ${FIRST_NUMBER}, false,
+              ${NOW$1})
             on conflict (user_id) do nothing`);
 				const [state] = rowsOf(await tx.execute(sql`select moved_at is not null as moved, locked, time_zone
               from planners
@@ -1196,6 +1221,7 @@ var openPlanner = async (db, userId, request) => {
 // server/planner/save.ts
 var NOT_OPEN = "Open the planner first.";
 var RELOAD = "The planner was saved on another device. Reload it.";
+var REPLACED = "Your planner was replaced on another device. Reload the page.";
 var HISTORY_DAYS = 90;
 var DAY_MS = 864e5;
 var NOW = sql.raw("date_trunc('milliseconds', clock_timestamp())");
@@ -1210,7 +1236,8 @@ var Changed = class extends Error {
 };
 var idsIn = (ids) => sql`(select value::uuid from jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))`;
 var lockPlanner = async (tx, userId) => {
-	const [state] = rowsOf(await tx.execute(sql`select revision, moved_at is not null as moved, locked, time_zone,
+	const [state] = rowsOf(await tx.execute(sql`select revision, replaced_revision, moved_at is not null as moved,
+            locked, time_zone,
             ${iso("updated_at")} as updated_at
           from planners where user_id = ${userId} for update`));
 	return state ?? null;
@@ -1375,8 +1402,11 @@ var writeTimeZone = async (tx, userId, timeZone) => {
 	if (!row) throw new Error("the locked planner row disappeared");
 	return row.updated_at;
 };
-var finishSave = async (tx, userId, now) => {
-	const [row] = rowsOf(await tx.execute(sql`update planners set revision = revision + 1
+var finishSave = async (tx, userId, now, replaced) => {
+	const [row] = rowsOf(await tx.execute(sql`update planners
+          set revision = revision + 1,
+              replaced_revision = case when ${replaced}::boolean
+                then replaced_revision + 1 else replaced_revision end
           where user_id = ${userId} returning revision`));
 	const cutoff = new Date(now.getTime() - HISTORY_DAYS * DAY_MS).toISOString();
 	await tx.execute(sql`delete from row_history
@@ -1584,6 +1614,7 @@ var writeChanges = async (tx, userId, stored, writes) => {
 	}
 	return versions;
 };
+var isReplaced = (planner, known) => known === void 0 ? planner.replaced_revision > 0 : known !== planner.replaced_revision;
 var notOpen = (revision) => ({
 	status: 409,
 	answer: {
@@ -1623,6 +1654,15 @@ var saveChanges = async (db, userId, request, now) => {
 			if (planner === null) return notOpen(null);
 			if (planner.locked) throw new Closed();
 			if (!planner.moved) return notOpen(planner.revision);
+			if (isReplaced(planner, request.replacedRevision)) return {
+				status: 409,
+				answer: {
+					revision: planner.revision,
+					conflicts: [],
+					replaced: true,
+					error: REPLACED
+				}
+			};
 			const { changes } = request;
 			const stored = await readStored(tx, userId, changes, planner);
 			const decisions = decide(stored, changes);
@@ -1636,7 +1676,7 @@ var saveChanges = async (db, userId, request, now) => {
 			};
 			const writes = changes.filter((_, index) => decisions[index]?.kind === "write");
 			const versions = await writeChanges(tx, userId, stored, writes);
-			const revision = writes.length > 0 ? await finishSave(tx, userId, now) : planner.revision;
+			const revision = writes.length > 0 ? await finishSave(tx, userId, now, false) : planner.revision;
 			const saved = changes.map((change, index) => {
 				const decision = decisions[index];
 				const updatedAt = decision?.kind === "saved" ? decision.updatedAt : "deleted" in change ? null : versions.get(`${change.kind}/${change.id}`) ?? null;
@@ -1668,7 +1708,7 @@ var replacePlanner = async (db, userId, request, now) => {
 			if (planner === null) return notOpen(null);
 			if (planner.locked) throw new Closed();
 			if (!planner.moved) return notOpen(planner.revision);
-			if (request.revision !== planner.revision) return {
+			if (request.revision !== planner.revision || request.replacedRevision !== void 0 && isReplaced(planner, request.replacedRevision)) return {
 				status: 409,
 				answer: {
 					revision: planner.revision,
@@ -1688,7 +1728,7 @@ var replacePlanner = async (db, userId, request, now) => {
 			if (!sameValue(current.settings?.value, request.settings)) await writeDocument(tx, userId, "settings", request.settings, current.settings?.updatedAt ?? null);
 			if (current.template === null || !sameValue(current.template.value, request.template)) await writeDocument(tx, userId, "template", request.template, current.template?.updatedAt ?? null);
 			if (request.timeZone !== planner.time_zone) await writeTimeZone(tx, userId, request.timeZone);
-			await finishSave(tx, userId, now);
+			await finishSave(tx, userId, now, true);
 			return {
 				status: 200,
 				planner: await readPlanner(tx, userId)

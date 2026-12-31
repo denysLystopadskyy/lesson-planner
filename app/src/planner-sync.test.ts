@@ -94,6 +94,7 @@ const viewWith = (
   lessons: LessonItem[] = [],
   more: Partial<SavedView> = {},
 ): SavedView => ({
+  replacedRevision: 0,
   timeZone: at("Europe/Warsaw"),
   groups: groups.map((item) => at(item)),
   lessons: lessons.map((item) => at(item)),
@@ -265,6 +266,7 @@ describe("C3 which items changed â€” equivalence partitioning", () => {
   it("the view of an opened planner shows the screen the server holds", () => {
     const planner: Planner = {
       revision: 3,
+      replacedRevision: 0,
       confirmFrom: null,
       timeZone: at("Europe/Warsaw"),
       groups: [at(g)],
@@ -329,7 +331,7 @@ describe("C4 a save is split, and what depends on each other travels together â€
 
   it("a body of exactly the byte limit: one request; one byte more: two", () => {
     const changes = sendAll(manyLessons(g.id, 3));
-    const whole = bytesOf({ changes });
+    const whole = bytesOf({ changes, replacedRevision: 0 });
     expect(
       requestsOf(changes, viewWith([g]), {
         maxItems: CHANGES_MAX_ITEMS,
@@ -342,6 +344,19 @@ describe("C4 a save is split, and what depends on each other travels together â€
         maxBytes: whole - 1,
       }),
     ).toHaveLength(2);
+  });
+
+  // Batch 8.6c, C8 (DEF-059): the server compares this value with its own.
+  it("every request of a split save says the last replacement its planner had", () => {
+    const changes = sendAll(manyLessons(g.id, CHANGES_MAX_ITEMS + 1));
+    const requests = requestsOf(
+      changes,
+      viewWith([g], [], { replacedRevision: 12 }),
+    );
+    expect(requests).toHaveLength(2);
+    for (const request of requests) {
+      expect(request).toMatchObject({ replacedRevision: 12 });
+    }
   });
 
   it("bytesOf counts the bytes of the JSON body in UTF-8", () => {
@@ -521,6 +536,27 @@ describe("C5 the view takes each saved version â€” equivalence partitioning", ()
   const g = group();
   const l = lesson(g.id);
   const view = viewWith([g], [l]);
+
+  // Batch 8.6c, C8 (DEF-059).
+  it("the view of an opened planner holds its last replacement, and a save keeps it", () => {
+    const opened = viewOf({
+      revision: 9,
+      confirmFrom: null,
+      ...view,
+      replacedRevision: 4,
+    });
+    const next = afterSave(
+      opened,
+      [{ kind: "group", id: g.id, base: V1, value: g }],
+      {
+        revision: 10,
+        written: true,
+        saved: [{ kind: "group", id: g.id, updatedAt: V2 }],
+      },
+    );
+    expect(opened).toHaveProperty("replacedRevision", 4);
+    expect(next).toHaveProperty("replacedRevision", 4);
+  });
 
   it("a written item takes its new version and the value that was sent", () => {
     const renamed = { ...g, name: "Renamed" };

@@ -57,6 +57,7 @@ const failureOf = async (promise: Promise<unknown>): Promise<ApiError> => {
 
 const PLANNER = {
   revision: 1,
+  replacedRevision: 0,
   timeZone: { value: "Europe/Warsaw", updatedAt: "2026-12-19T10:00:00.000Z" },
   confirmFrom: null,
   groups: [],

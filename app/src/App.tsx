@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AccountView } from "./AccountView";
 import { ConflictDialog } from "./ConflictDialog";
 import { EraseAccountDialog } from "./EraseAccountDialog";
@@ -50,6 +50,7 @@ import {
   useGroups,
   useItems,
   usePlannerDispatch,
+  useLoadsFromElsewhere,
   useRemoteControls,
   useSettings,
   useSync,
@@ -112,8 +113,19 @@ export const App = () => {
   // **in memory** for this page's life. Nothing of it reaches `localStorage`,
   // and an empty planner is a planner like any other, so Undo works on one
   // (DEF-029). Since batch 8.6b it holds the items, ids included, and the
-  // undo is a replacement like the import.
-  const [undoMemory, setUndoMemory] = useState<PlannerItems | null>(null);
+  // undo is a replacement like the import. Since batch 8.6c it also holds
+  // how many loads from another device the tab had taken then: once another
+  // load from elsewhere arrives, Undo would replace that device's changes,
+  // so it is no longer offered (DEF-062).
+  const elsewhere = useLoadsFromElsewhere();
+  const [undoMemory, setUndoMemory] = useState<{
+    items: PlannerItems;
+    elsewhere: number;
+  } | null>(null);
+  const undoItems =
+    undoMemory !== null && undoMemory.elsewhere === elsewhere
+      ? undoMemory.items
+      : null;
   // Which dialog is open is a route now, so a view has a URL and the Back
   // button closes what it opened — see `route.ts` for why the routes are in
   // the hash and what the index-based group link cannot promise.
@@ -192,6 +204,14 @@ export const App = () => {
       ? (groups.find((group) => group.id === openId) ?? null)
       : null;
 
+  // What is on screen now, for the callbacks that run later than the render
+  // that made them: a file is read in a task of its own, and a load can be
+  // drawn before it ends. They must import into the planner she sees.
+  const latest = useRef({ items, elsewhere });
+  useLayoutEffect(() => {
+    latest.current = { items, elsewhere };
+  }, [items, elsewhere]);
+
   /**
    * Closes everything that was made from the values on screen, when the
    * conflict dialog replaces them (DEF-064): an editor, whose Save would
@@ -213,13 +233,16 @@ export const App = () => {
   // when its load is drawn, and she can open an editor until then, with the
   // browser's Forward for example. So it is not her click that closes them
   // but the render that shows the loaded planner: the first one without the
-  // conflict of the refused replacement, which only that load ends. A load
+  // conflict that offers only Reload (hers was refused, or another device
+  // replaced the planner), which only that load ends. A load
   // that fails replaces nothing and closes nothing. Set during render, like
   // `rememberedMonday`: React draws only the result.
   const [drawnConflict, setDrawnConflict] = useState(sync.conflict);
   if (sync.conflict !== drawnConflict) {
     setDrawnConflict(sync.conflict);
-    if (drawnConflict?.kind === "replaced") dropOldCopies();
+    if (drawnConflict !== null && drawnConflict.kind !== "items") {
+      dropOldCopies();
+    }
   }
 
   /**
@@ -250,16 +273,16 @@ export const App = () => {
   const itemsOfDocument = (
     data: BackupData["groupLessonPlannerData"],
     nextSettings: Settings,
-    nextTemplate: string | null,
+    { timeZone, template: nextTemplate }: PlannerItems,
   ): PlannerItems => {
     const document = withCurrencies(data, nextSettings.defaultCurrency);
     const reasons = refusalsOf(document);
     if (reasons.length > 0) {
       throw new Error(`${reasons.join(" ")} Nothing has been changed.`);
     }
-    const converted = fromDocument(document, items.timeZone, newId);
+    const converted = fromDocument(document, timeZone, newId);
     return {
-      timeZone: items.timeZone,
+      timeZone,
       groups: converted.groups,
       lessons: converted.lessons,
       settings: nextSettings,
@@ -375,8 +398,8 @@ export const App = () => {
   };
 
   /** The both-sides preview from RP-07 §3 step 5.2, as one confirm. */
-  const importPreview = (incoming: BackupData): string => {
-    const here = countsLine(currentBackupData());
+  const importPreview = (current: BackupData, incoming: BackupData): string => {
+    const here = countsLine(current);
     const there = countsLine(incoming);
     return [
       "Replace everything in this planner with the backup file?",
@@ -394,13 +417,18 @@ export const App = () => {
     reader.onload = () => {
       try {
         const text = typeof reader.result === "string" ? reader.result : "";
+        const now = latest.current;
+        const current = backupDataOf(now.items);
         const restored = parsePlannerBackup(text, {
-          timeZone: items.timeZone,
+          timeZone: now.items.timeZone,
           newId,
         });
         const incoming = backupDataOf(restored);
         const refused = importRefusal(
-          { groups, settings },
+          {
+            groups: current.groupLessonPlannerData,
+            settings: now.items.settings,
+          },
           {
             groups: incoming.groupLessonPlannerData,
             settings: incoming.groupLessonPlannerSettings,
@@ -409,9 +437,9 @@ export const App = () => {
         if (refused !== null) throw new Error(refused);
         // The dry run: nothing has been written at this point, and saying no
         // leaves the planner exactly as it was.
-        if (!window.confirm(importPreview(incoming))) return;
+        if (!window.confirm(importPreview(current, incoming))) return;
         // The undo is the previous state, in memory.
-        setUndoMemory(items);
+        setUndoMemory(now);
         replaceItems(restored);
         close();
       } catch (error) {
@@ -424,8 +452,8 @@ export const App = () => {
   };
 
   const undoImport = () => {
-    if (undoMemory === null) return;
-    replaceItems(undoMemory);
+    if (undoItems === null) return;
+    replaceItems(undoItems);
     setUndoMemory(null);
   };
 
@@ -434,20 +462,25 @@ export const App = () => {
     reader.onload = () => {
       try {
         const text = typeof reader.result === "string" ? reader.result : "";
+        const now = latest.current;
+        const current = backupDataOf(now.items);
         const parsed = deserializeCsv(text);
         const defaultCurrency = importedDefaultCurrency(
           parsed.defaultCurrency,
-          settings.defaultCurrency,
+          now.items.settings.defaultCurrency,
         );
         const refused = importRefusal(
-          { groups, settings },
+          {
+            groups: current.groupLessonPlannerData,
+            settings: now.items.settings,
+          },
           { groups: parsed.groups, settings: { defaultCurrency } },
         );
         if (refused !== null) throw new Error(refused);
         const imported = itemsOfDocument(
           parsed.groups,
           { defaultCurrency },
-          template,
+          now.items,
         );
         // DEF-004. The file picker used to be the only step between a mis-click
         // and losing every group. The same three steps the backup import uses —
@@ -461,7 +494,7 @@ export const App = () => {
             [
               "Replace everything in this planner with the CSV file?",
               "",
-              `Now:  ${countsLine(currentBackupData())}`,
+              `Now:  ${countsLine(current)}`,
               `File: ${countsLine({
                 groupLessonPlannerData: parsed.groups,
                 groupLessonPlannerSettings: { defaultCurrency },
@@ -476,7 +509,7 @@ export const App = () => {
         ) {
           return;
         }
-        setUndoMemory(items);
+        setUndoMemory(now);
         replaceItems(imported);
         close();
       } catch (error) {
@@ -617,7 +650,7 @@ export const App = () => {
         )}
       </header>
 
-      {undoMemory !== null && <ImportUndo onUndo={undoImport} />}
+      {undoItems !== null && <ImportUndo onUndo={undoImport} />}
       <SyncNotice sync={sync} />
 
       {/* The account view replaces the list rather than floating over it: it is

@@ -788,7 +788,8 @@ round changed no non-test file of the app, the server or `shared/`.
   the switch made false. Each now says what it rests on: no action writes
   `movedTo` or gives a lesson that keeps its id another day (C20).
 - **E.** The release-day list below: walked once for each account, the
-  checks at the first `open`, and no import or Undo with another device open.
+  checks at the first `open`, and a warning about imports that batch
+  [8.6c](p8-06c-replaced-on-another-device.md) made unnecessary.
 - **F.** Findings that become real only when a later batch writes a status, a
   time or `earned`: the planning session posts them on the issues of those
   batches. Not in this pull request.
@@ -809,8 +810,7 @@ round changed no non-test file of the app, the server or `shared/`.
   while the file is read, the CSV import writes the old template over the
   other device's, and the Undo of either import holds the planner from before
   the load. Older than 8.6b, so it is here too. Not fixed here: **fixed in
-  batch 8.6c**, on its branch, where the test is too. Until 8.6c is live: do
-  not import a file while another device is open.
+  batch [8.6c](p8-06c-replaced-on-another-device.md)**, where the test is too.
 
 ## DEF-064, fixed after the reviews
 
@@ -1383,9 +1383,9 @@ and deletes (and for the snapshot of step 5, when the run says `yes`).
     locked planner (`503`) until it is reloaded, and an edit made there is
     lost at the reload. Later, after a repaired release is
     deployed, `db/runbooks/reopen-after-return.sql` opens each planner again.
-12. **After the deployment, she reloads every open tab and device.** Until
-    the owner decides DEF-059: no import and no Undo of an import while
-    another tab or device of hers is open.
+12. **After the deployment, she reloads every open tab and device.** (DEF-059,
+    which this step warned about, is fixed in batch
+    [8.6c](p8-06c-replaced-on-another-device.md).)
 13. **Batch 8.7 merges only after step 10 passed for both accounts.** After 8.7 there is no way
     back: the return runbook refuses lessons with a time and groups with
     participants.
