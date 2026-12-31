@@ -4,8 +4,9 @@ Phase 8 · [Plan home](README.md) · Prev: [8.6c](p8-06c-replaced-on-another-dev
 · Next: 8.8 (not written yet) · Issue:
 [#125](https://github.com/denysLystopadskyy/lesson-planner/issues/125)
 
-**Status (2026-12-31):** the page is written; no product code yet. Points marked
-**open** wait for an answer ("Questions").
+**Status (2026-12-31):** the planning session read this page at `2996059` and gave the
+go for everything except the one-lesson dialog. Points marked **open** wait for the
+owner ("Questions").
 
 ## Goal
 
@@ -91,7 +92,8 @@ usual value, get the new one. A lesson she changed by hand stays."
 
 **The length** has no "none", so it has two rows: the old usual length, and another one.
 
-The design does not say these. **The builder's calls, changeable:**
+The design does not say these. **The builder's calls, changeable.** The planning session
+accepted them as working decisions on 2026-12-31 and tells the owner about them:
 
 1. **Time and length are decided one by one.** She moves a lesson to 18:00 by hand and
    leaves its length. A new usual length still reaches it; a new usual time does not.
@@ -167,7 +169,9 @@ only shows it.
 They need an action that writes `movedTo` or gives a lesson that keeps its id another day. This
 batch has five actions that change lessons: Done in the calendar, the setup dialog, the group form,
 the time zone and (if built) one lesson's time. **None does either.** They write `startTime`,
-`minutes` and `timeZone` of kept lessons, and nothing else. C9 proves it on random planners.
+`minutes` and `timeZone` of kept lessons, and nothing else. C9 shows it on random planners, for
+each action: of a kept lesson only those three may differ, and `localDate`, `movedTo`, `status` and
+`chargedMonth` are equal before and after.
 
 ### 9. A conflict can undo half of a changed usual time (DEF-071, new)
 
@@ -362,6 +366,40 @@ that drops participants.
 ## Results
 
 Nothing yet.
+
+## Release steps
+
+**Before the merge**
+
+1. **The owner sees the pictures** of the new and changed screens, made from made-up data.
+2. **The Linux baselines**, by the loop in [testing.md](../../.claude/context/testing.md) ("Making baselines").
+   The run of `baselines.yml` needs the owner's yes, and it comes after step 1.
+3. **The stored time zone of both accounts.** The planning session reads `planners.time_zone` on production,
+   only as true or false against the expected zone. This batch is where that value first decides "today".
+   - **Expected: `Europe/Warsaw`**, the zone that the plan and DM-15 name. The first `open` took it from the
+     browser, so it is another one if that browser was set to another zone.
+   - **If it is `UTC`:** from midnight until 01:00 in winter, or 02:00 in summer, the planner still shows
+     yesterday as today, and on a Monday it shows last week. For the rest of the day nothing differs. She
+     corrects it herself with **Change time zone** on the account page.
+   - **If it is a zone one hour ahead of hers:** the same for the hour before midnight, one day too early.
+   - No date, price or message is wrong in either case, and no lesson has a time yet.
+4. **The snapshot** (question 3). Two Neon writes on the day of the merge, each with the owner's yes by name,
+   asked by the planning session: delete `before-the-switch-2026-12-30`, then create a new one. Between the two
+   there is no manual snapshot.
+5. **The merge**, by the planning session, on a green `checks` job, after reading `tdd-evidence`.
+
+**After the merge, on production.** These checks close the batch. The owner's own account goes first. The first
+saved value there ends the way back to the old document **for that account**.
+
+1. `/api/health` reports the merge commit. Every open tab is reloaded.
+2. The account page shows the expected time zone.
+3. One payment message is copied. Then one group gets participants and one usual time, saved once. The same payment
+   message is copied again: it is the same text.
+4. A Neon read, as counts or true and false: no lesson before today has a start time; the lessons of that weekday
+   from today on have one; the planner's `revision` rose by one.
+5. The week shows the time. A date is added on that weekday in the calendar and has the time; it is removed again.
+6. The browser's developer tools set another time zone: after a reload "today" is the same day.
+7. The teacher opens her planner and sees her groups and dates as before.
 
 ## Merge order and dependencies
 
