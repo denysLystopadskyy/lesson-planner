@@ -28,11 +28,57 @@ export const todayIn = (now: Date, timeZone: string): DateKey => {
   return `${part("year")}-${part("month")}-${part("day")}`;
 };
 
-/** The moment of a local date and time in a zone, or `null`. */
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** How far a zone is ahead of UTC at a moment, in milliseconds. */
+const offsetAt = (moment: number, timeZone: string): number => {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+  }).formatToParts(new Date(moment));
+  const part = (type: Intl.DateTimeFormatPartTypes): number =>
+    Number(parts.find((entry) => entry.type === type)?.value);
+  return (
+    Date.UTC(
+      part("year"),
+      part("month") - 1,
+      part("day"),
+      part("hour"),
+      part("minute"),
+      part("second"),
+    ) - moment
+  );
+};
+
+/**
+ * The moment of a local date and time in a zone, or `null` when this browser
+ * does not know the zone.
+ *
+ * On the two days a year when the clocks change, a time can be there twice or
+ * not at all. Twice: the first one. Not at all: as much later as the clocks
+ * jumped, so 02:30 is 03:30. This is what `Temporal` calls "compatible";
+ * use `Temporal.ZonedDateTime` here when Safari and Node have it (the batch
+ * page, "Existing solutions").
+ */
 export const momentIn = (
-  _date: DateKey,
-  _time: TimeKey,
-  _timeZone: string,
+  date: DateKey,
+  time: TimeKey,
+  timeZone: string,
 ): Date | null => {
-  throw new Error("not implemented");
+  if (!isTimeZone(timeZone)) return null;
+  const asUtc = Date.parse(`${date}T${time}:00.000Z`);
+  // No zone is more than 14 hours from UTC, so a day before and a day after
+  // are on the two sides of a change of the clocks near this time.
+  const before = offsetAt(asUtc - DAY_MS, timeZone);
+  const after = offsetAt(asUtc + DAY_MS, timeZone);
+  const isRight = (offset: number): boolean =>
+    offsetAt(asUtc - offset, timeZone) === offset;
+  const offset = !isRight(before) && isRight(after) ? after : before;
+  return new Date(asUtc - offset);
 };
