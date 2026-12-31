@@ -1,10 +1,28 @@
-import type { DateKey, GroupItem, TimeKey } from "../../shared/planner/types";
+import type {
+  DateKey,
+  GroupItem,
+  LessonItem,
+  TimeKey,
+} from "../../shared/planner/types";
 import type { PlannerItems } from "./planner-sync";
 
-/** Stub of the Red commit; the tests say what each function must do. */
+/**
+ * Participants, usual times, lesson times and the time zone (batch 8.7). The
+ * decision tables are on docs/plan/p8-07-lesson-times.md.
+ *
+ * Pure functions of their arguments: the caller passes the moment and the
+ * zone, so nothing here reads the clock or the zone of the machine.
+ *
+ * **A local time is never turned into a moment here.** A lesson keeps its
+ * date, its start time and its zone as she typed them (DM-15); only a moment
+ * is turned into a date, by `Intl`. Whether a lesson has ended is a question
+ * of batch 8.9.
+ */
 
 /** "1" is Monday, as in `GroupItem.usualTimes`. */
 export type Weekday = keyof GroupItem["usualTimes"];
+
+export const WEEKDAYS: readonly Weekday[] = ["1", "2", "3", "4", "5", "6", "7"];
 
 /** What the setup form and the group form set on one group. */
 export type GroupTimes = Pick<
@@ -12,25 +30,124 @@ export type GroupTimes = Pick<
   "id" | "participants" | "usualTimes" | "usualMinutes"
 >;
 
-const missing = (): never => {
-  throw new Error("not implemented");
+/** The date in a time zone at a moment: "today" when the moment is now. */
+export const todayIn = (now: Date, timeZone: string): DateKey => {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const part = (type: Intl.DateTimeFormatPartTypes): string =>
+    parts.find((entry) => entry.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
 };
 
-export const todayIn: (now: Date, timeZone: string) => DateKey = missing;
+/** The weekday of a date. `Date.UTC` has no clock changes. */
+const weekdayOn = (date: DateKey): Weekday => {
+  const [year = 0, month = 0, day = 0] = date.split("-").map(Number);
+  const sinceMonday =
+    (new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7;
+  return WEEKDAYS[sinceMonday] ?? "1";
+};
 
-export const usualTimeOn: (
+/** The start time a new lesson of the group gets on a date, or none. */
+export const usualTimeOn = (
   group: Pick<GroupItem, "usualTimes">,
   date: DateKey,
-) => TimeKey | null = missing;
+): TimeKey | null => group.usualTimes[weekdayOn(date)] ?? null;
 
-export const withGroupTimes: (
+const sameUsualTimes = (a: GroupTimes, b: GroupTimes): boolean =>
+  WEEKDAYS.every((day) => a.usualTimes[day] === b.usualTimes[day]);
+
+/**
+ * A planned lesson from today on after its group's usual values changed: it
+ * follows a value that it still has, and keeps one that she set by hand (the
+ * rule of `cascadeDefaultPrice`). The time and the length are decided one by
+ * one. A lesson with no time follows only when the usual time of its weekday
+ * changed.
+ */
+const followed = (
+  lesson: LessonItem,
+  was: GroupTimes,
+  now: GroupTimes,
+): LessonItem => {
+  const oldTime = usualTimeOn(was, lesson.localDate);
+  const newTime = usualTimeOn(now, lesson.localDate);
+  const timeFollows =
+    oldTime !== newTime &&
+    (lesson.startTime === null || lesson.startTime === oldTime);
+  const startTime = timeFollows ? newTime : lesson.startTime;
+  const minutes =
+    lesson.minutes === was.usualMinutes ? now.usualMinutes : lesson.minutes;
+  return startTime === lesson.startTime && minutes === lesson.minutes
+    ? lesson
+    : { ...lesson, startTime, minutes };
+};
+
+/**
+ * The planner after the participants, usual times and usual lengths of some
+ * groups were saved, with the lessons that follow them. The same items come
+ * back when nothing changed, so a Save with no change is no edit.
+ */
+export const withGroupTimes = (
   items: PlannerItems,
   changed: readonly GroupTimes[],
   today: DateKey,
-) => PlannerItems = missing;
+): PlannerItems => {
+  const wanted = new Map(changed.map((times) => [times.id, times]));
+  const changes = new Map<string, { was: GroupItem; now: GroupItem }>();
+  const groups = items.groups.map((group) => {
+    const times = wanted.get(group.id);
+    if (
+      times === undefined ||
+      (times.participants === group.participants &&
+        times.usualMinutes === group.usualMinutes &&
+        sameUsualTimes(times, group))
+    ) {
+      return group;
+    }
+    const now: GroupItem = {
+      ...group,
+      participants: times.participants,
+      usualTimes: times.usualTimes,
+      usualMinutes: times.usualMinutes,
+    };
+    changes.set(group.id, { was: group, now });
+    return now;
+  });
+  if (changes.size === 0) return items;
+  const lessons = items.lessons.map((lesson) => {
+    const change = changes.get(lesson.groupId);
+    return change === undefined ||
+      lesson.status !== "planned" ||
+      lesson.localDate < today
+      ? lesson
+      : followed(lesson, change.was, change.now);
+  });
+  return { ...items, groups, lessons };
+};
 
-export const withTimeZone: (
+/**
+ * The planner in another time zone: its planned lessons from today on go with
+ * it, and every other lesson keeps its zone (the design, "Time zone"). Today
+ * is the date in the new zone, because that is now the zone of the account.
+ * No start time changes: 17:00 stays 17:00.
+ */
+export const withTimeZone = (
   items: PlannerItems,
   timeZone: string,
   now: Date,
-) => PlannerItems = missing;
+): PlannerItems => {
+  if (timeZone === items.timeZone) return items;
+  const today = todayIn(now, timeZone);
+  return {
+    ...items,
+    timeZone,
+    lessons: items.lessons.map((lesson) =>
+      lesson.status === "planned" && lesson.localDate >= today
+        ? { ...lesson, timeZone }
+        : lesson,
+    ),
+  };
+};

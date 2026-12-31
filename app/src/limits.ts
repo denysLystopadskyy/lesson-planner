@@ -2,6 +2,8 @@ import {
   describeLimitBreak,
   groupLimitBreaks,
   isCurrencyCode,
+  isLessonMinutes,
+  isParticipants,
   isPrice,
   newLimitBreaks,
   PRICE_RULE,
@@ -144,19 +146,42 @@ export const messageRefusal = (
   }
 };
 
-/** Stubs of the Red commit of batch 8.7. */
-const missing = (): never => {
-  throw new Error("not implemented");
+const PARTICIPANTS_HELP =
+  "Type a whole number from 1 to 500, or leave it empty.";
+const MINUTES_HELP = "Type a whole number from 5 to 1440.";
+
+/** Only plain digits are a whole number here, as in `checkPrice`. */
+const wholeNumber = (text: string): number | null =>
+  /^\d+$/.test(text.trim()) ? Number(text.trim()) : null;
+
+/**
+ * What a form says about the number of participants (batch 8.7), or null when
+ * it may save. Empty means "not entered yet" and is allowed. `unreadable` is
+ * the field's `validity.badInput`, as in `priceRefusal`.
+ */
+export const participantsRefusal = (
+  name: string,
+  text: string,
+  unreadable: boolean,
+): string | null => {
+  if (unreadable) {
+    return `“${name}”: the number of participants is not a number. ${PARTICIPANTS_HELP}`;
+  }
+  return text.trim() === "" || isParticipants(wholeNumber(text))
+    ? null
+    : `“${name}”: ${text} participants is not allowed. ${PARTICIPANTS_HELP}`;
 };
 
-export const participantsRefusal: (
+/** What a form says about a length in minutes (batch 8.7), or null. */
+export const minutesRefusal = (
   name: string,
   text: string,
   unreadable: boolean,
-) => string | null = missing;
-
-export const minutesRefusal: (
-  name: string,
-  text: string,
-  unreadable: boolean,
-) => string | null = missing;
+): string | null => {
+  if (unreadable || text.trim() === "") {
+    return `“${name}”: the length is missing. ${MINUTES_HELP}`;
+  }
+  return isLessonMinutes(wholeNumber(text))
+    ? null
+    : `“${name}”: a length of ${text} minutes is not allowed. ${MINUTES_HELP}`;
+};
