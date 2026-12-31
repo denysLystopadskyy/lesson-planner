@@ -73,6 +73,11 @@
   min-width: 220px;
 }
 
+.infoForm .timesFields {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
 .infoForm .nameField {
   flex: 1 1 240px;
 }

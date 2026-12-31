@@ -1,4 +1,5 @@
 import styles from "./WeekView.module.css";
+import { groupsToSetUp } from "./times-draft";
 import { addDays, dayLabel, lessonsInWeek, weekTitle } from "./week";
 import type { PlannerItems } from "./planner-sync";
 import type { DateKey } from "./types";
@@ -6,7 +7,7 @@ import type { DateKey } from "./types";
 /**
  * One week of lessons, from Monday to Sunday, for all groups together.
  *
- * Read only, and it holds no state. The week to show and today's date come
+ * The lessons are read only, and it holds no state. The week to show and today's date come
  * from `App`, because the address bar decides the week and the clock decides
  * today. The buttons only ask `App` to change the week.
  */
@@ -16,6 +17,8 @@ type Props = {
   today: DateKey;
   onShowWeek: (monday: DateKey) => void;
   onShowThisWeek: () => void;
+  /** Opens the form of all groups (batch 8.7). */
+  onSetUp: () => void;
 };
 
 export const WeekView = ({
@@ -24,8 +27,10 @@ export const WeekView = ({
   today,
   onShowWeek,
   onShowThisWeek,
+  onSetUp,
 }: Props) => {
   const lessons = lessonsInWeek(items, monday);
+  const missing = groupsToSetUp(items.groups);
   return (
     <section className={styles.week} aria-labelledby="week-heading">
       <h2 id="week-heading" data-testid="week-title">
@@ -75,6 +80,17 @@ export const WeekView = ({
           ))}
         </ul>
       )}
+      <div className={styles.setup}>
+        {missing > 0 && (
+          <p>
+            {missing === 1 ? "1 group has" : `${String(missing)} groups have`}{" "}
+            no number of participants or no usual time.
+          </p>
+        )}
+        <button type="button" onClick={onSetUp}>
+          Participants and times
+        </button>
+      </div>
     </section>
   );
 };

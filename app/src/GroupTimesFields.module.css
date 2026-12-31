@@ -1,0 +1,51 @@
+/* The fields of one group: participants, length and seven times (batch 8.7). */
+
+.group {
+  /* A fieldset is as wide as its content by default, which would push a
+     phone's page sideways. */
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+}
+
+.legend {
+  padding: 0 4px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 0 12px;
+}
+
+.week {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 0 12px;
+}
+
+.caption {
+  margin: 4px 0 6px;
+  color: var(--text-secondary);
+}
+
+/* An input has a width of its own that is wider than a narrow column. */
+.group input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 28px;
+}
+
+.group input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+/* Why a value was refused, as in the group dialog (batch 8.2). */
+.refusal {
+  margin: 4px 0 0;
+  color: var(--danger);
+}

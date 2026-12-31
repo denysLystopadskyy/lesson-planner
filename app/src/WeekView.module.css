@@ -61,3 +61,21 @@
   margin: 0;
   color: var(--text-muted);
 }
+
+/* What is missing, and the form that fills it (batch 8.7). */
+.setup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.setup p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.setup button {
+  min-height: 24px;
+}

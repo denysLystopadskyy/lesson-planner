@@ -323,22 +323,35 @@ keyboardJourney.describe(
         await page.keyboard.press("ControlOrMeta+a");
         await page.keyboard.type("Monday Improvers");
 
-        // Tab to Save. The order through the form is name, price, currency,
-        // Cancel, Save — asserted as a list rather than counted, so a field
+        // Tab to Save. The order through the form is name, price, currency, the
+        // participants and times (batch 8.7), Cancel, Save — asserted as a list rather than counted, so a field
         // added between them fails with a readable diff instead of landing the
         // Enter on Cancel and discarding the edit. Which is the failure this
         // test exists to catch: my first draft counted three tabs and pressed
         // Enter on the currency select.
+        // A time field has several stops of its own (hours, minutes, the
+        // picker), so each field counts once.
         const stops: string[] = [];
-        for (let step = 0; step < 4; step += 1) {
+        for (let step = 0; step < 60; step += 1) {
           await page.keyboard.press("Tab");
-          stops.push(
-            await page.evaluate(() => document.activeElement?.id ?? ""),
+          const id = await page.evaluate(
+            () => document.activeElement?.id ?? "",
           );
+          if (stops.at(-1) !== id) stops.push(id);
+          if (id === "saveGroupBtn") break;
         }
         expect(stops).toEqual([
           "groupPriceInput",
           "groupCurrencyInput",
+          "group-times-participants",
+          "group-times-minutes",
+          "group-times-1",
+          "group-times-2",
+          "group-times-3",
+          "group-times-4",
+          "group-times-5",
+          "group-times-6",
+          "group-times-7",
           "cancelGroupBtn",
           "saveGroupBtn",
         ]);

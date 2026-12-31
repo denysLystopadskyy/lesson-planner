@@ -7,9 +7,21 @@ import styles from "./GroupModal.module.css";
 import { MonthlyOverrides } from "./MonthlyOverrides";
 import { showCurrency, SUPPORTED_CURRENCIES } from "./format";
 import { currencyRefusal, priceRefusal, scheduleRefusal } from "./limits";
-import { todayIn } from "./lesson-times";
+import {
+  focusField,
+  GroupTimesFields,
+  unreadableField,
+} from "./GroupTimesFields";
+import { todayIn, type GroupTimes } from "./lesson-times";
 import { commitSelection, isoDate, monthOf, overridesOf } from "./schedule";
 import { currencyOf } from "./storage";
+import {
+  draftOfTimes,
+  timesRefusal,
+  usualTimesText,
+  type TimesDraft,
+  type TimesRefusal,
+} from "./times-draft";
 import {
   DEFAULT_CURRENCY,
   type DateKey,
@@ -49,26 +61,33 @@ export type GroupDraft = {
   name: string;
   price: string;
   currency: string;
+  /** Participants, usual times and usual length (batch 8.7). */
+  times: TimesDraft;
 };
 
 export const draftFromGroup = (
   group: Group,
   settings: Settings,
+  times: GroupTimes | null,
 ): GroupDraft => ({
   name: group.name,
   price: String(group.price),
   currency: currencyOf(group, settings),
+  times: draftOfTimes(times),
 });
 
 export const emptyDraft = (settings: Settings): GroupDraft => ({
   name: "Untitled Group",
   price: "0",
   currency: settings.defaultCurrency || DEFAULT_CURRENCY,
+  times: draftOfTimes(null),
 });
 
 type Props = {
   /** The group being edited, or null when adding a new one. */
   group: Group | null;
+  /** Its participants and usual times, or null when adding a new one. */
+  times: GroupTimes | null;
   settings: Settings;
   /** The account's time zone: the calendar's today is the date there. */
   timeZone: string;
@@ -88,8 +107,12 @@ type Props = {
   escapeCloses: boolean;
 };
 
+/** The id of the fields of participants and times in the form. */
+const TIMES_ID = "group-times";
+
 export const GroupModal = ({
   group,
+  times,
   settings,
   timeZone,
   startInEditMode,
@@ -100,14 +123,19 @@ export const GroupModal = ({
   onCopyMessage,
   escapeCloses,
 }: Props) => {
+  /** The form as it opens: the stored values, or those of a new group. */
+  const freshDraft = (): GroupDraft =>
+    group === null
+      ? emptyDraft(settings)
+      : draftFromGroup(group, settings, times);
   const [isEditing, setIsEditing] = useState(startInEditMode);
-  const [draft, setDraft] = useState<GroupDraft>(() =>
-    group === null ? emptyDraft(settings) : draftFromGroup(group, settings),
-  );
+  const [draft, setDraft] = useState<GroupDraft>(() => freshDraft());
   const nameInput = useRef<HTMLInputElement>(null);
   const priceInput = useRef<HTMLInputElement>(null);
   /** Why the form refused the last Save, or null. */
   const [formRefusal, setFormRefusal] = useState<string | null>(null);
+  /** Which of participants, length and times it refused, or null. */
+  const [timesRefused, setTimesRefused] = useState<TimesRefusal | null>(null);
   /** Why the calendar refused the last Done, or null. */
   const [calendarRefusal, setCalendarRefusal] = useState<string | null>(null);
 
@@ -200,7 +228,13 @@ export const GroupModal = ({
         group?.price,
       ) ?? currencyRefusal(name, draft.currency, group?.currency);
     setFormRefusal(refused);
-    if (refused !== null) return;
+    const refusedTimes =
+      refused === null
+        ? timesRefusal(name, draft.times, unreadableField(TIMES_ID))
+        : null;
+    setTimesRefused(refusedTimes);
+    if (refusedTimes !== null) focusField(TIMES_ID, refusedTimes.field);
+    if (refused !== null || refusedTimes !== null) return;
     onSave(draft);
     setIsEditing(false);
   };
@@ -301,6 +335,20 @@ export const GroupModal = ({
                   </p>
                 )}
 
+                <div className={styles.timesFields}>
+                  <GroupTimesFields
+                    id={TIMES_ID}
+                    legend="Participants and times"
+                    draft={draft.times}
+                    onChange={(next) => {
+                      setTimesRefused(null);
+                      setDraft({ ...draft, times: next });
+                    }}
+                    refusal={timesRefused}
+                    reasonId="groupTimesError"
+                  />
+                </div>
+
                 <div className={styles.formActions}>
                   <button
                     id="cancelGroupBtn"
@@ -308,12 +356,9 @@ export const GroupModal = ({
                     onClick={() => {
                       // Discards the whole draft — price included. That is DEF-008
                       // not happening.
-                      setDraft(
-                        group === null
-                          ? emptyDraft(settings)
-                          : draftFromGroup(group, settings),
-                      );
+                      setDraft(freshDraft());
                       setFormRefusal(null);
+                      setTimesRefused(null);
                       if (group === null) onClose();
                       else setIsEditing(false);
                     }}
@@ -348,6 +393,24 @@ export const GroupModal = ({
                   <div className="field-value" id="groupCurrencyDisplay">
                     {displayCurrency}
                   </div>
+                </div>{" "}
+                <div className="field">
+                  <label>Participants</label>{" "}
+                  <div className="field-value" id="groupParticipantsDisplay">
+                    {times?.participants ?? "Not entered yet"}
+                  </div>
+                </div>{" "}
+                <div className="field">
+                  <label>Usual times</label>{" "}
+                  <div className="field-value" id="groupUsualTimesDisplay">
+                    {usualTimesText(times)}
+                  </div>
+                </div>{" "}
+                <div className="field">
+                  <label>Usual length</label>{" "}
+                  <div className="field-value" id="groupUsualMinutesDisplay">
+                    {draftOfTimes(times).minutes} minutes
+                  </div>
                 </div>
               </div>
             )}
@@ -362,11 +425,7 @@ export const GroupModal = ({
               title="Edit group details"
               aria-label="Edit group details"
               onClick={() => {
-                setDraft(
-                  group === null
-                    ? emptyDraft(settings)
-                    : draftFromGroup(group, settings),
-                );
+                setDraft(freshDraft());
                 setIsEditing(true);
               }}
             >

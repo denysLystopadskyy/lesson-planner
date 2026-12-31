@@ -3,6 +3,14 @@ import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
+import {
+  openAccount,
+  openTimeZoneDialog,
+} from "../ui/screenplay/tasks/account-tasks";
+import {
+  openGroupSetup,
+  typeGroupTimes,
+} from "../ui/screenplay/tasks/group-setup-tasks";
 import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
 import { openScheduleEditor } from "../ui/screenplay/tasks/schedule-tasks";
 import { openTemplateEditor } from "../ui/screenplay/tasks/template-tasks";
@@ -280,6 +288,69 @@ editForm.describe("Visual layout — state transition testing", () => {
     await pinSavedTime(page);
     await expect(page).toHaveScreenshot("group-edit-form.png");
   });
+});
+
+/* Batch 8.7: the two dialogs that came with times. */
+
+const setupForm = configureTest({ serverState: populated() });
+
+setupForm.describe("Visual layout — state transition testing", () => {
+  setupForm("The setup form of all groups", async ({ actor, page }) => {
+    const { groupSetup } = actor.abilityTo(BrowseTheWeb);
+    await actor.attemptsTo(
+      openGroupSetup(),
+      typeGroupTimes("Monday Beginners", {
+        participants: "4",
+        times: { Monday: "17:00", Thursday: "18:30" },
+      }),
+    );
+
+    await expectAriaSnapshot(
+      groupSetup.dialog,
+      `
+- heading "Participants and times" [level=3]
+- group "Monday Beginners":
+  - text: Monday Beginners Participants
+  - spinbutton "Participants": "4"
+  - text: Usual length (minutes)
+  - spinbutton "Usual length (minutes)": "60"
+- group "Wednesday Advanced"
+- button "Cancel"
+- button "Save"
+`,
+    );
+    // The groups stand under each other, as wide as each other.
+    const first = await groupSetup.group("Monday Beginners").boundingBox();
+    const second = await groupSetup.group("Wednesday Advanced").boundingBox();
+    expect(first).not.toBeNull();
+    expect(second).not.toBeNull();
+    if (first !== null && second !== null) {
+      expect(second.y).toBeGreaterThan(first.y + first.height);
+      expect(Math.abs(second.width - first.width)).toBeLessThan(1);
+    }
+
+    await pinSavedTime(page);
+    await expect(page).toHaveScreenshot("group-setup.png");
+  });
+});
+
+const timeZone = configureTest({
+  serverState: populated(),
+  accountTimeZone: "Europe/Warsaw",
+});
+
+timeZone.describe("Visual layout — state transition testing", () => {
+  timeZone(
+    "The time zone dialog, over the account page",
+    async ({ actor, page }) => {
+      const { accountPage } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openAccount(), openTimeZoneDialog());
+      await expect(accountPage.timeZoneSelect).toHaveValue("Europe/Warsaw");
+
+      await pinSavedTime(page);
+      await expect(page).toHaveScreenshot("time-zone-dialog.png");
+    },
+  );
 });
 
 const calendar = configureTest({ serverState: populated() });
