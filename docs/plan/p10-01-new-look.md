@@ -122,6 +122,10 @@ Likelihood and impact are the builder's estimate. The owner rated none of them.
    owner saw them on the picture "Every shared control".
 8. **The week list keeps its low rows** (a time button of 32 pixels), because 10.4 takes it away.
 
+9. **The licence texts are in the repository, not on the live site.** The licence asks for the text or
+   "machine-readable metadata" with each copy, and each font file that the site serves holds its own
+   copyright line and the address of the licence.
+
 ## Tasks
 
 - [x] Before pictures; a throwaway probe of the header row and the 44 pixels.
@@ -138,14 +142,21 @@ Likelihood and impact are the builder's estimate. The owner rated none of them.
 | Red   | `88480b4` | `npx vitest run app/src/contrast.test.ts app/src/design-tokens.test.ts` | fails with: `No --surface-cover token in styles.css` (79 failed, each on a missing token, an old value, a name that does not exist or a colour in a rule) |
 | Green | `d344592` | the same                                                                | passes                                                                                                                                                    |
 | Red   | `fe6e644` | `npx vitest run app/src/fonts.test.ts app/src/design-tokens.test.ts`    | fails with: `eb-garamond-OFL.txt is missing` (23 failed)                                                                                                  |
-| Red   | `fe6e644` | `npx playwright test e2e/features/look-of-controls.spec.ts`             | fails with: `Per lesson: UAH 250.00` (18 failed: 29-pixel controls, 11-pixel text, sideways scrolling, no states, a font of the computer)                 |
+| Red   | `fe6e644` | `npx playwright test e2e/features/look-of-controls.spec.ts`             | fails with: `Expected: "dashed"` (18 failed: 29-pixel controls, 11-pixel text, sideways scrolling, no states, a font of the computer)                     |
 | Red   | `fe6e644` | `npx playwright test e2e/features/group-setup.spec.ts --grep sideways`  | fails with: `expect(wider).toEqual([])` (DEF-076, which lost its `test.fixme`: it measured 4)                                                             |
 | Green | `30f058d` | the three above                                                         | passes                                                                                                                                                    |
 | Green | `8bb3b2a` | the same                                                                | passes; the columns of the group dialog are as before                                                                                                     |
 
-**Two changes of the tests in the Green commit `30f058d`.** The reader of `unicode-range` learned the
+**Three changes of the tests in the Green commit `30f058d`.** The reader of `unicode-range` learned the
 short form that the minifier writes (`U+??`), and the font check counts a font once when Chromium
-reports it once for each file. Both tests had failed before for the stated reason.
+reports it once for each file. Both tests had failed
+before for the stated reason. The third one relaxes a rule: on a laptop the line above the days of the
+calendar may be 32 pixels high too. The system allows 32 for "a laptop toolbar", and this line is one;
+with 44 pixels **Done** was below the edge on a laptop. On a phone it stays 44.
+
+**One characterization test** (the commit `Test: no control cuts its own text`): the check `cut` in
+`look-of-controls.spec.ts` was added after the code and passed at once. The seeded fault for it is the
+last row of the table below.
 
 **C12 has no Red row.** The colour of the ring changed with the tokens in `d344592`, and the spec was
 changed after it, in `fe6e644`.
@@ -181,7 +192,8 @@ New: `look-of-controls.spec.ts`. No other spec changed.
       licences), C8 2, C9 11, C10 11, C11 10, C12 1. C13 is the 24 pictures, apart from this count.
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
-- [ ] Counts: see Results.
+- [x] Counts: `test:unit` 2,483 passed and 12 skipped; `test:e2e` 417 passed and 11 skipped (on
+      macOS, with the new pictures, 2027-01-01).
 
 ## Confirmation and regression testing
 
@@ -194,19 +206,19 @@ New: `look-of-controls.spec.ts`. No other spec changed.
 
 ## Fault seeding
 
-| Defect put in on purpose                       | Result                                                                                                                  |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Vite writes the fonts as `data:` addresses     | "Every font is a file of the app itself" fails                                                                          |
-| One font comes from `fonts.gstatic.com`        | the same test fails                                                                                                     |
-| The Cyrillic range is cut to two letters       | 2 tests of C7 fail                                                                                                      |
-| The accent is one step lighter                 | 7 tests of C1 and C3 fail                                                                                               |
-| A name that does not exist in the account page | "Every name that a stylesheet uses exists" fails                                                                        |
-| A colour written in a rule of the week list    | "No rule has a colour of its own" fails                                                                                 |
-| The header keeps the ink ring                  | the focus test fails                                                                                                    |
-| A refused field has an edge of 1 pixel         | its test fails                                                                                                          |
-| A quiet button keeps its edge                  | its test fails                                                                                                          |
-| The Polish letters are cut from the range      | the test of the letters in the browser fails                                                                            |
-| The controls of the calendar do not wrap       | **no test fails.** They shrink instead, so nothing goes sideways. Only the pictures on a laptop would show a difference |
+| Defect put in on purpose                       | Result                                                                                                                                                                                                          |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vite writes the fonts as `data:` addresses     | "Every font is a file of the app itself" fails                                                                                                                                                                  |
+| One font comes from `fonts.gstatic.com`        | the same test fails                                                                                                                                                                                             |
+| The Cyrillic range is cut to two letters       | 2 tests of C7 fail                                                                                                                                                                                              |
+| The accent is one step lighter                 | 7 tests of C1 and C3 fail                                                                                                                                                                                       |
+| A name that does not exist in the account page | "Every name that a stylesheet uses exists" fails                                                                                                                                                                |
+| A colour written in a rule of the week list    | "No rule has a colour of its own" fails                                                                                                                                                                         |
+| The header keeps the ink ring                  | the focus test fails                                                                                                                                                                                            |
+| A refused field has an edge of 1 pixel         | its test fails                                                                                                                                                                                                  |
+| A quiet button keeps its edge                  | its test fails                                                                                                                                                                                                  |
+| The Polish letters are cut from the range      | the test of the letters in the browser fails                                                                                                                                                                    |
+| The controls of the calendar do not wrap       | At first **no test failed**: nothing goes sideways, but the year field shrinks to 26 pixels and "2026" cannot be read. So C9 and C10 now also check that no control cuts its own text, and "The calendar" fails |
 
 ## Results
 
@@ -252,7 +264,8 @@ as on macOS, with the same two fonts.
 
 ### Not verified
 
-- Safari, Firefox, a real phone, a tablet, and a screen reader.
+- Safari, Firefox, a real phone, a tablet, and a screen reader. A browser that does not know `mask`
+  without a prefix would draw a square in place of each sign in a message.
 - The preview of Vercel and production. The header `Content-Security-Policy` was tested locally, from
   the same `vercel.json`.
 - The pressed state of a danger button, a disabled field, a checkbox, a radio and the information
