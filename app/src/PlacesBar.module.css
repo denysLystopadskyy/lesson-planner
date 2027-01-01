@@ -34,9 +34,16 @@
   margin-left: 0;
 }
 
-.bar .place:hover,
 .bar .place:active {
   background: var(--accent-hover);
+}
+
+/* Only with a mouse: a phone keeps `:hover` on what was tapped last, and after
+ * Back that place would look like the one she is on. */
+@media (hover: hover) {
+  .bar .place:hover {
+    background: var(--accent-hover);
+  }
 }
 
 /* Three signs for the place she is on, none of them a colour alone. */
@@ -82,7 +89,6 @@
     font-weight: 600;
   }
 
-  .bar .place:hover,
   .bar .place:active {
     background: var(--surface-sunken);
   }
@@ -104,5 +110,11 @@
     outline-color: var(--focus);
     outline-offset: -4px;
     box-shadow: none;
+  }
+}
+
+@media (width < 40rem) and (hover: hover) {
+  .bar .place:hover {
+    background: var(--surface-sunken);
   }
 }
