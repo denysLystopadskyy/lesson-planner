@@ -53,8 +53,8 @@ built yet; batch 8.11 builds it. Until then DM-35, DM-38 and DM-40 say what runs
   and whether it was late (`called_off`); a free lesson points to that lesson (`free_for`); a
   new status `written_off`. The drafts DM-47 to DM-50 and the changes of DM-35, DM-38 and DM-40
   are in the design. Batch 8.11 checks the numbers again at its merge.
-- **`TBD`: one question for the owner,** at the end of the design: does a paid lesson that she
-  writes off count in "Earned"?
+- **`TBD`: two questions for the owner,** at the end of the design: does a paid lesson that she
+  writes off count in "Earned", and does a move in time ask who wanted it?
 
 ## Choosing the shape
 
