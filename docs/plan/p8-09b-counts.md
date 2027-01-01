@@ -203,8 +203,9 @@ No defect is fixed here. **Impact analysis:** only `app/src/counts.test.ts` impo
 
 ## Results
 
-- `checks` and `tdd-evidence` passed on head `9f71a1a` (run 53130095045, 2027-01-01). `tdd-evidence` ran the red commit
-  again: it failed with the stated message, and the same command passed at the head.
+- `checks` and `tdd-evidence` passed with the code and the tests of `bccc5f3`: on head `9f71a1a` (run 53130095045) and on
+  head `a84395c` (run 53131022114), both on 2027-01-01. Later commits change records only. `tdd-evidence` ran the red
+  commit again: it failed with the stated message, and the same command passed at the head.
 - **Not verified:** nobody has seen the counts on a screen. Node ran the tests; no browser has run the module.
 
 ## What later batches must know
