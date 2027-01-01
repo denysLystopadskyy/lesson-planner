@@ -94,11 +94,14 @@ non-functional: accessibility").
     [5.4](../../docs/plan/p5-04-security-review.md) review checklist;
   - colour contrast: `contrast.test.ts` checks every colour token pair in
     `styles.css`. A token in no checked pair fails the suite, unless it has a
-    written exemption. Since batch 10.1 it also compares each ratio with the one
+    written exemption; the guard compares names, because a token by meaning has
+    the value of a base colour. Since batch 10.1 it also compares each ratio with the one
     that the design system records;
-  - the look of the controls: `look-of-controls.spec.ts` measures every screen at
-    375 and at 1280 pixels (44 pixels, no text under 13, nothing sideways) and
-    reads the states of a button and a field. `design-tokens.test.ts` lets a
+  - the look of the controls: `look-of-controls.spec.ts` measures 11 screens at
+    375 and at 1280 pixels (buttons and fields of 44 pixels, no text under 13,
+    nothing sideways) and reads the states of a button and a field. It does not
+    measure the days of the calendar, which are no buttons, and not the sign-in
+    screen, the conflict dialog and the dialog that deletes the account. `design-tokens.test.ts` lets a
     stylesheet use only names that exist and no colour of its own.
     `fonts.test.ts` reads the CSS that Vite writes: every font is the app's own
     file.
