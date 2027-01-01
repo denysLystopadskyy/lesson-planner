@@ -379,25 +379,78 @@ describe("C3 the month is the charged month — boundary value analysis: 3 value
     expect(outside.map(given)).toEqual(outside.map(() => 0));
   });
 
+  /** Each row dates its last lesson outside the month that it counts in. */
   it.each([
-    { from: "2027-01-31", to: "2027-02-01", charged: "2027-01" },
-    { from: "2027-02-01", to: "2027-01-31", charged: "2027-02" },
-    { from: "2027-02-28", to: "2027-03-01", charged: "2027-02" },
-    { from: "2028-02-29", to: "2028-03-01", charged: "2028-02" },
-    { from: "2027-05-01", to: "2027-04-30", charged: "2027-05" },
-    { from: "2026-12-31", to: "2027-01-01", charged: "2026-12" },
+    {
+      from: "2027-01-31",
+      to: "2027-02-01",
+      charged: "2027-01",
+      then: "completed",
+      step: complete,
+      expected: counts({ rescheduled: 1, given: 1 }),
+    },
+    {
+      from: "2027-02-01",
+      to: "2027-01-31",
+      charged: "2027-02",
+      then: "cancelled in time",
+      step: inTime,
+      expected: counts({ rescheduled: 1, cancelledInTime: 1 }),
+    },
+    {
+      from: "2027-02-28",
+      to: "2027-03-01",
+      charged: "2027-02",
+      then: "cancelled late",
+      step: late,
+      expected: counts({ rescheduled: 1, cancelledLate: 1 }),
+    },
+    {
+      from: "2028-02-29",
+      to: "2028-03-01",
+      charged: "2028-02",
+      then: "postponed",
+      step: postpone,
+      expected: counts({ rescheduled: 1, waiting: 1 }),
+    },
+    {
+      from: "2027-05-01",
+      to: "2027-04-30",
+      charged: "2027-05",
+      then: "moved again",
+      step: move("2027-04-29", THIRD),
+      expected: counts({ rescheduled: 2 }),
+    },
+    {
+      from: "2026-12-31",
+      to: "2027-01-01",
+      charged: "2026-12",
+      then: "planned",
+      step: null,
+      expected: counts({ rescheduled: 1 }),
+    },
   ])(
-    "counts the move from $from and the lesson on $to in $charged",
-    ({ from, to, charged }) => {
+    "counts the move from $from to $to, then $then, in $charged",
+    ({ from, to, charged, step: last, expected }) => {
       let lessons = add([], FIRST, from);
       lessons = step(lessons, FIRST, move(to, SECOND));
-      lessons = step(lessons, SECOND, complete);
-      expect(counted(lessons, charged)).toEqual(
-        counts({ rescheduled: 1, given: 1 }),
-      );
+      if (last !== null) lessons = step(lessons, SECOND, last);
+      expect(counted(lessons, charged)).toEqual(expected);
       expect(counted(lessons, to.slice(0, 7))).toEqual(counts());
     },
   );
+
+  /**
+   * The steps keep the charged month of a move. A stored planner need not:
+   * `movesProblem` asks only for the same group.
+   */
+  it("counts a move on the old lesson, not on the new one", () => {
+    const stored = life([FIRST, move("2027-02-10", SECOND)]).map((lesson) =>
+      lesson.id === SECOND ? { ...lesson, chargedMonth: "2027-02" } : lesson,
+    );
+    expect(counted(stored)).toEqual(counts({ rescheduled: 1 }));
+    expect(counted(stored, "2027-02")).toEqual(counts());
+  });
 
   it("keeps the first charged month over two moves", () => {
     let lessons = add([], FIRST, "2027-01-13");
