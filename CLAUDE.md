@@ -26,7 +26,8 @@ built with Vite, in `app/`.
   had no sign-in and kept data only in `localStorage`.
 - **A preview copies her data, so a pull request gets none.** A Vercel preview
   makes Neon copy production (DEF-035). Since batch DEF-035b (2027-01-01) a
-  branch named `claude/…` gets no deployment. **Name every branch `claude/…`.**
+  branch named `claude/…` or `revert-…` gets no deployment; any other name still
+  does. **Name every branch `claude/…`.**
   A preview is made only on request
   ([deployment.md](.claude/context/deployment.md)).
 

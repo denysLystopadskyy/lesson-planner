@@ -9,15 +9,17 @@ for the move to Vercel.
 ## Decided on 2027-01-01 — a pull request gets no automatic preview (DEF-035b)
 
 Owner decisions, on a question card, 2027-01-01: "No automatic previews
-(Recommended)" and "Two settings, no key". Page:
+(Recommended)", "Two settings, no key" and, for other branch names, "Also
+revert-… (Recommended)". Page:
 [DEF-035b](../../docs/plan/def-035-no-automatic-previews.md).
 
-- **Vercel makes no deployment for a branch named `claude/…`**
+- **Vercel makes no deployment for a branch named `claude/…` or `revert-…`**
   (`git.deploymentEnabled` in `vercel.json`). Without a deployment Neon gets no
   signal, so it does not copy production. Shown on the batch's own branch: no
   deployment and no Neon branch.
-- **Name every pull request branch `claude/…`.** A branch with another name gets
-  a preview, and that preview copies her data.
+- **Name every pull request branch `claude/…`.** GitHub's Revert button makes
+  `revert-…`, which is covered too. **A branch with any other name still gets a
+  preview, and that preview copies her data.**
 - **`main` always deploys.** `scripts/preview-deployments.test.mjs` fails when a
   pattern also matches `main`.
 - **A preview is made only on request,** for a change that only Vercel can check
@@ -35,14 +37,15 @@ Owner decisions, on a question card, 2027-01-01: "No automatic previews
 - **After a merge, read the Neon branch list** when a preview was made on
   request, or when a branch without this change was merged. It must hold only
   `production` and copies that somebody still uses.
-- **The status "Vercel Deployments – Lesson Planner" can stay "pending"** on a
-  commit that has no deployment. It is not a required check. Merge on `checks`,
+- **The status "Vercel Deployments – Lesson Planner" stays "pending"** on a
+  commit that has no deployment (seen on #195). It is not a required check. Merge on `checks`,
   and read `tdd-evidence`, as before.
 - **Our integration is the Neon-Managed one** (Neon: the organization is managed
   by `console`; Vercel: installation type `external`). Read its
   [page](https://neon.com/docs/guides/neon-managed-vercel-integration), not the
   page of the Vercel-Managed one.
-- **The way back:** revert the pull request.
+- **The way back:** revert the pull request. Then previews and their copies come
+  back, and the delete after every merge too.
 
 ## Added on 2027-01-01: after each merge, check that Vercel deployed it
 
