@@ -331,6 +331,22 @@ series.describe(
     );
 
     series(
+      "Copied and left alone: “Copied!” for one second, and then the message closes",
+      async ({ actor, page }) => {
+        const { groupsPage, reviewModal } = actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(openGroups());
+        await page.clock.pauseAt(new Date(FIXED_NOW.getTime() + 60_000));
+        await groupsPage.copyButton("Alpha").click();
+        await reviewModal.copyAndClose();
+        await expect(reviewModal.copyButton).toHaveText("Copied!");
+        await page.clock.runFor(900);
+        await expect(reviewModal.copyButton).toHaveText("Copied!");
+        await page.clock.runFor(200);
+        await expect(reviewModal.modal).toHaveCount(0);
+      },
+    );
+
+    series(
       "Copied, closed with Escape, and the next message is open: it does not close by itself",
       async ({ actor, page }) => {
         const { groupsPage, reviewModal } = actor.abilityTo(BrowseTheWeb);
