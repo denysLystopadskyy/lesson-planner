@@ -435,6 +435,43 @@ describe("C4 nothing to count — equivalence partitioning: no lessons, none of 
   });
 });
 
+describe("C7 every lesson counts, whatever its other fields are — equivalence partitioning: a second lesson on a day, no start time, another zone and length", () => {
+  /** The day of a cancelled lesson is free for a new one. */
+  it("counts two lessons of a group on one day", () => {
+    let lessons = life([FIRST, inTime]);
+    lessons = step(add(lessons, SECOND, "2027-01-13"), SECOND, complete);
+    expect(counted(lessons)).toEqual(counts({ cancelledInTime: 1, given: 1 }));
+  });
+
+  /** The lessons of the move from the old document have no start time. */
+  it("counts a lesson with no start time", () => {
+    let lessons = step([], FIRST, {
+      type: "add",
+      groupId: A,
+      on: "2027-01-13",
+      startTime: null,
+    });
+    lessons = step(lessons, FIRST, complete);
+    expect(counted(lessons)).toEqual(counts({ given: 1 }));
+  });
+
+  it("counts a lesson of another time zone and another length", () => {
+    const made = applyAction(
+      {
+        timeZone: "Pacific/Kiritimati",
+        groups: [{ ...groupA, usualMinutes: 45 }],
+        lessons: [],
+      },
+      FIRST,
+      { type: "add", groupId: A, on: "2027-01-13", startTime: "08:15" },
+      NOW,
+    );
+    if (!made.ok) throw new Error(made.reason);
+    const lessons = step(made.lessons, FIRST, late);
+    expect(counted(lessons)).toEqual(counts({ cancelledLate: 1 }));
+  });
+});
+
 /**
  * Two groups with every state, moves into other months included. Group A has in
  * January: 2 given, 1 cancelled in time, 1 late, 3 moved, 1 waiting, and 3
