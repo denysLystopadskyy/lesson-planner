@@ -192,7 +192,7 @@ card; since batch 10.2 at 311 and 382. The groups leave that page, so it has no 
       that edit. The questions.
 - [x] Part B: compare each screen with the demo at 375 × 667, 375 × 812 and 1280 × 720. A difference goes to the owner on a
       card.
-- [ ] Part B: the pictures for macOS, and for Linux after the owner's yes.
+- [x] Part B: the pictures for macOS, and for Linux after the owner's yes.
 - [x] Part B: the records: `ui-design.md`, `state-management.md`, `testing.md`, the research index, the hub, the plan block.
 
 ## TDD log
@@ -243,7 +243,7 @@ too. Now the space after the title gives way first; the button stands where it s
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
 - [x] Each real screen was compared with the demo at the three sizes.
-- [x] Counts: `test:unit` 3124, `test:e2e` 646, on this machine.
+- [x] Counts: `test:unit` 3124, `test:e2e` 647, on this machine.
 
 ## Confirmation and regression testing
 
@@ -315,8 +315,8 @@ load runs" (`two-tabs.spec.ts`) in `52454f5`; the count is there too.
 message in 3 taps and the next in 2, the round, both questions, a new group, the undo on every place. These were local
 renders of the files of the demo. Nobody looked at the canvas itself: the browser of the session was not signed in.
 
-**Part B, 2027-01-01, on this machine at `f591d28`:** `format:check`, `lint`, the three typechecks and `check:pii` exit 0;
-`test:unit` 3124 passed, 12 skipped; `test:e2e` 646 passed, 8 skipped. Before this batch, on the merged `main`: 545 passed, 11
+**Part B, 2027-01-01, on this machine at `c82416c`:** `format:check`, `lint`, the three typechecks and `check:pii` exit 0;
+`test:unit` 3124 passed, 12 skipped; `test:e2e` 647 passed, 8 skipped. Before this batch, on the merged `main`: 545 passed, 11
 skipped. The case of DEF-088 passed 60 times in a row.
 
 **The real screens beside the demo,** with the same invented groups, at 375 × 667, 375 × 812 and 1280 × 720:
@@ -331,6 +331,12 @@ skipped. The case of DEF-088 passed 60 times in a row.
 - **Small differences:** in Add Group the buttons stand 8 pixels lower; the message step is 4 pixels taller above and below;
   the two questions differ by 2; the week list is the one of today's app, and the demo had drawn it up to 10 pixels lower; the
   sign in the header and the small arrows are the app's; the header of a laptop is 1 pixel taller.
+
+**The pictures:** the Linux ones are from run 53170419351 of the workflow Baselines. Each was looked at beside the macOS one.
+
+**Fingerprints,** to see in a fix round what changed (`git diff <merge-base> <head> -- <paths> | git patch-id --stable`, with the
+merge base `5bf7c9d`): `321eed54…` for `app server shared api db ':!*.test.ts'`, and `b66ffc26…` for the pictures, with
+`--binary`.
 
 **Not verified:** Safari, Firefox, a real phone (the safe area, and the bar above its keyboard), a screen reader, a text size of
 200 percent, and the teacher with the real screens.
