@@ -435,10 +435,16 @@ withFinger.describe("10.3 C14 a tap on a place — error guessing", () => {
       await expect(bar.current).toHaveText("Groups");
       await page.goBack();
       await expect(bar.current).toHaveText("Calendar");
-      // The colour of a press fades, so it is read after the press and the fade.
+      // The finger has gone and the browser still says `:hover`: this is the
+      // moment that the test is about. Without the wait for both, a slow machine
+      // reads the colour before the tap has changed it.
       await expect
-        .poll(() => bar.groupsButton.evaluate((el) => el.matches(":active")))
-        .toBe(false);
+        .poll(() =>
+          bar.groupsButton.evaluate(
+            (el) => el.matches(":hover") && !el.matches(":active"),
+          ),
+        )
+        .toBe(true);
       const look = (button: typeof bar.groupsButton) =>
         button.evaluate(async (element) => {
           await Promise.all(
