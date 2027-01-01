@@ -80,7 +80,7 @@ twoGroups.describe(
   () => {
     twoGroups(
       "In two Dones the new lesson has the usual time, and the time set by hand is lost",
-      async ({ actor, page, request, sessionToken }) => {
+      async ({ actor, request, sessionToken }) => {
         const token = tokenOf(sessionToken);
         const before = await serverItems(request, token);
 
@@ -92,14 +92,12 @@ twoGroups.describe(
           saveDateChanges(),
         );
         // and ticks it again later,
-        const answer = nextSaveAnswer(page);
         await actor.attemptsTo(
           openScheduleEditor(),
           selectCalendarDay(2026, 5, 17),
           saveDateChanges(),
           openCalendar(),
         );
-        expect((await answer).status()).toBe(200);
 
         // Then the lesson is a new one, at the usual time.
         await expect(await actor.asks(weekLessons())).toHaveText([
@@ -108,12 +106,15 @@ twoGroups.describe(
           "Wed 17 Jun no time Beta",
         ]);
         const known = new Set(before.lessons.map((lesson) => lesson.id));
-        const after = await serverItems(request, token);
-        expect(
-          after.lessons
-            .filter((lesson) => !known.has(lesson.id))
-            .map((lesson) => [lesson.localDate, lesson.startTime]),
-        ).toEqual([["2026-06-17", "17:00"]]);
+        // Asked until it is there: the next answer can be the one to the first
+        // Done (DEF-088).
+        await expect
+          .poll(async () =>
+            (await serverItems(request, token)).lessons
+              .filter((lesson) => !known.has(lesson.id))
+              .map((lesson) => [lesson.localDate, lesson.startTime]),
+          )
+          .toEqual([["2026-06-17", "17:00"]]);
       },
     );
 

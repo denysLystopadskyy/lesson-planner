@@ -410,9 +410,14 @@ const pressCalendar: Task = (actor) =>
 
 /** Alpha and Beta are as they were: nothing that she typed was saved. */
 const nothingSaved = async (
+  page: Page,
   request: Parameters<typeof serverItems>[0],
   token: string,
 ) => {
+  // A save leaves a second after its edit. From the edit until the answer the
+  // line does not say "Saved" (DEF-043), so this waits for a save that there
+  // should not be, and the read below then finds it.
+  await expect(page.locator("#syncIndicator")).toHaveText(/^Saved \d\d:\d\d$/);
   const { groups, lessons } = await serverItems(request, token);
   expect(groups.map(({ name, participants }) => [name, participants])).toEqual([
     ["Alpha", null],
@@ -473,7 +478,7 @@ teacher.describe("10.3 C7 what she typed — decision table testing", () => {
 
     teacher(
       `${name}, with something typed: the button beside Save asks too, and nothing is saved`,
-      async ({ actor, request, sessionToken }) => {
+      async ({ actor, page, request, sessionToken }) => {
         const { accountPage } = actor.abilityTo(BrowseTheWeb);
         await actor.attemptsTo(...editor.open, ...editor.type, editor.cancel);
         await expect(accountPage.question).toContainText(editor.asks);
@@ -481,7 +486,7 @@ teacher.describe("10.3 C7 what she typed — decision table testing", () => {
         await editor.isThere(actor);
         await actor.attemptsTo(editor.cancel, answerQuestion(editor.discard));
         await expect(accountPage.question).toHaveCount(0);
-        await nothingSaved(request, tokenOf(sessionToken));
+        await nothingSaved(page, request, tokenOf(sessionToken));
       },
     );
   }
@@ -778,7 +783,7 @@ teacher.describe(
         const answer = nextSaveAnswer(page);
         await screen.undoImport();
         expect((await answer).status()).toBe(200);
-        await nothingSaved(request, tokenOf(sessionToken));
+        await nothingSaved(page, request, tokenOf(sessionToken));
       },
     );
   },

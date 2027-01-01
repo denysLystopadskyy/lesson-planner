@@ -575,7 +575,7 @@ withOldGroup.describe("C30 Old groups — decision table testing", () => {
   // The owner, 2026-12-31: "Ignore old groups".
   withOldGroup(
     "The card and the round leave the old group out, and it keeps its page and its form",
-    async ({ actor, page, request, sessionToken }) => {
+    async ({ actor, request, sessionToken }) => {
       const { groupPage, groupSetup, groupsPage } =
         actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(openGroups());
@@ -594,20 +594,17 @@ withOldGroup.describe("C30 Old groups — decision table testing", () => {
       }
       await expect(groupPage.section).toBeHidden();
 
-      const answer = nextSaveAnswer(page);
       await actor.attemptsTo(openGroup("Old"));
       await groupPage.enterEditMode();
       await actor.attemptsTo(
         typeTimes({ participants: "2", times: { Monday: "17:00" } }),
         saveEditor(),
       );
-      expect((await answer).status()).toBe(200);
-      expect(await savedGroups(request, tokenOf(sessionToken))).toContainEqual([
-        "Old",
-        2,
-        { "1": "17:00" },
-        90,
-      ]);
+      // Asked until it is there. The round saves a second after its last edit,
+      // so the next answer to a save can belong to the round (DEF-088).
+      await expect
+        .poll(() => savedGroups(request, tokenOf(sessionToken)))
+        .toContainEqual(["Old", 2, { "1": "17:00" }, 90]);
     },
   );
 });
@@ -1008,11 +1005,11 @@ twoGroups.describe("C24 Use 3, a new group — scenario-based testing", () => {
         saveDateChanges(),
         typeTimes({ participants: "3", times: { Tuesday: "10:00" } }),
       );
-      let answer = nextSaveAnswer(page);
       await actor.attemptsTo(saveEditor());
-      expect((await answer).status()).toBe(200);
       await expect(groupPage.section).toBeHidden();
-      expect(await times()).toEqual([
+      // Asked until it is there: the next answer can be the one to the dates
+      // (DEF-088).
+      await expect.poll(times).toEqual([
         ["2026-06-09", null],
         ["2026-06-16", "10:00"],
       ]);
@@ -1023,7 +1020,7 @@ twoGroups.describe("C24 Use 3, a new group — scenario-based testing", () => {
         openScheduleEditor(),
         selectCalendarDays(2026, 5, [2]),
       );
-      answer = nextSaveAnswer(page);
+      const answer = nextSaveAnswer(page);
       await actor.attemptsTo(saveDateChanges());
       expect((await answer).status()).toBe(200);
       expect(await times()).toEqual([
