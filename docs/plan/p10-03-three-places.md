@@ -166,8 +166,8 @@ The five pages that edit are: the form of a group, its lesson dates, its details
 
 Part A has 37 coverage items. In Part B the numbers are test cases of the browser suite; the file has each one by name.
 
-**C13 replaces a test of batch 10.1.** That test holds the first group on the main page at 363, and at 434 with the start
-card. The groups leave that page, so it has no test object any more. The owner approved the new limits with call 10.
+**C13 replaces a test of batch 10.1.** That test held the first group on the main page at 363, and at 434 with the start
+card; since batch 10.2 at 311 and 382. The groups leave that page, so it has no test object any more. The owner approved the new limits with call 10.
 
 ## Tasks
 
@@ -203,25 +203,25 @@ Groups still had the ground of a chosen place. `77664d0` and `e719daa` are its R
 
 ## Acceptance criteria
 
-- [ ] **Given** the app is open on Calendar **When** she taps Groups, **Copy message** and **Copy & Close** **Then** the
+- [x] **Given** the app is open on Calendar **When** she taps Groups, **Copy message** and **Copy & Close** **Then** the
       message of the first group is copied, and the next one needs two taps. (C9)
-- [ ] **Given** it is the 21st of June **When** she opens Groups **Then** it shows July and says "next month". (C1, C3)
-- [ ] **Given** she changed a group and did not save **When** she taps Calendar **Then** the app asks, and **Keep editing**
+- [x] **Given** it is the 21st of June **When** she opens Groups **Then** it shows July and says "next month". (C1, C3)
+- [x] **Given** she changed a group and did not save **When** she taps Calendar **Then** the app asks, and **Keep editing**
       shows everything that she typed. (C7)
-- [ ] **Given** a saved link to a group **When** she opens it **Then** the page of that group opens, and **All groups** leads
+- [x] **Given** a saved link to a group **When** she opens it **Then** the page of that group opens, and **All groups** leads
       to Groups. (C6)
-- [ ] **Given** a save was refused **When** she goes to any place **Then** the page says that it is not saved. (C12)
-- [ ] **Given** a phone of 375 × 667 **When** she opens Groups **Then** the first **Copy message** is in view. (C13)
+- [x] **Given** a save was refused **When** she goes to any place **Then** the page says that it is not saved. (C12)
+- [x] **Given** a phone of 375 × 667 **When** she opens Groups **Then** the first **Copy message** is in view. (C13)
 
 ## Exit criteria
 
 - [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`, `test:unit`, `test:e2e` exit 0
       in CI.
-- [ ] Coverage: _with Part B_.
-- [ ] The TDD log is complete.
-- [ ] Every new anomaly has a DEF row or an explanation on this page.
-- [ ] Each real screen was compared with the demo at the three sizes.
-- [ ] Counts: `test:unit` _with Part B_, `test:e2e` _with Part B_.
+- [x] Coverage: every coverage item of C1 to C16 has a test, and every seeded fault fails at least one.
+- [x] The TDD log is complete.
+- [x] Every new anomaly has a DEF row or an explanation on this page.
+- [x] Each real screen was compared with the demo at the three sizes.
+- [x] Counts: `test:unit` 3124, `test:e2e` 646, on this machine.
 
 ## Confirmation and regression testing
 
@@ -236,22 +236,23 @@ defect of a test; the case now asks the account until it has the values.
 
 **Assertions that changed, and why:**
 
-| What changed                                                                                                   | Why                                                                                |
-| -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| "0 planned lessons" is "No lessons yet" and "in June"; "(4 lessons)" is "each person, 4 lessons"               | The row speaks of one month (call 2), and the total is what each person pays       |
-| A month with no lessons: no **Copy message**, in place of a disabled one                                       | Call 2                                                                             |
-| The structure of a month, a row, the page of a group and Account (five accessibility snapshots)                | The new screens                                                                    |
-| **Delete Group**: a question of the app that names the group, in place of the browser's box                    | Call 7                                                                             |
-| **Cancel** in the form and in the dates: "Discard it" or "Discard them" first                                  | Call 6                                                                             |
-| "UAH 100.00" has a space that does not break                                                                   | `showCurrency` shows the code of every currency                                    |
-| "Use the saved version" closes the form or the calendar and shows the page of the group, in place of no dialog | The group is a page. The old copy still goes in the same step                      |
-| A conflict after another device's save: the **form** must be open, not only the group                          | The page of a group holds no copy, so it takes the load                            |
-| The sign that the planner is shown: the bar, in place of **+ Add Group**                                       | The button is on Groups only. Its absence would have proved nothing                |
-| `expectAccountKeeps` opens Groups before it reads the names                                                    | The same: Calendar has no rows, so the check would have passed with nothing tested |
-| Three taps for the first message: Groups, **Copy message**, **Copy & Close**                                   | The approved way                                                                   |
-| The first group on the main page at 311 and 382: replaced by C13                                               | Call 10                                                                            |
-| The double press on "Delete my account and data": the place where both lie, above the bar                      | What lies under the bar cannot be pressed                                          |
-| The stops of the keyboard on the page of a group: at least 4                                                   | The focus starts on the title                                                      |
+| What changed                                                                                                                          | Why                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| "0 planned lessons" is "No lessons yet" and "in June"; "(4 lessons)" is "each person, 4 lessons"                                      | The row speaks of one month (call 2), and the total is what each person pays       |
+| A month with no lessons: no **Copy message**, in place of a disabled one                                                              | Call 2                                                                             |
+| The structure of a month, a row, the page of a group and Account (five accessibility snapshots)                                       | The new screens                                                                    |
+| **Delete Group**: a question of the app that names the group, in place of the browser's box                                           | Call 7                                                                             |
+| **Cancel** in the form and in the dates: "Discard it" or "Discard them" first                                                         | Call 6                                                                             |
+| "UAH 100.00" has a space that does not break                                                                                          | `showCurrency` shows the code of every currency                                    |
+| "Use the saved version" closes the form or the calendar and shows the page of the group, in place of no dialog                        | The group is a page. The old copy still goes in the same step                      |
+| A conflict after another device's save: the **form** must be open, not only the group                                                 | The page of a group holds no copy, so it takes the load                            |
+| The sign that the planner is shown: the bar, in place of **+ Add Group**                                                              | The button is on Groups only. Its absence would have proved nothing                |
+| `expectAccountKeeps` opens Groups before it reads the names                                                                           | The same: Calendar has no rows, so the check would have passed with nothing tested |
+| Three taps for the first message: Groups, **Copy message**, **Copy & Close**                                                          | The approved way                                                                   |
+| The first group on the main page at 311 and 382: replaced by C13                                                                      | Call 10                                                                            |
+| The double press on "Delete my account and data": the place where both lie, above the bar                                             | What lies under the bar cannot be pressed                                          |
+| "After the form is closed the waiting load runs" and "A load waits until the setup is closed": the names behind the form are not read | No list stands behind a page. The count of the loads is the evidence               |
+| The stops of the keyboard on the page of a group: at least 4                                                                          | The focus starts on the title                                                      |
 
 ## Fault seeding
 
@@ -263,6 +264,27 @@ defect of a test; the case now asks the account until it has the values.
 | No limit at the years 2000 and 2100       | 2 tests fail |
 | "last month" compares with the next month | 2 tests fail |
 
+**Part B.** Each fault was put in alone. The unit tests of the app and six browser specs ran against it.
+
+| Defect put in on purpose                                     | Unit tests that fail | Browser tests that fail           |
+| ------------------------------------------------------------ | -------------------- | --------------------------------- |
+| The browser's Back does not hold a page with something typed | 0                    | 7                                 |
+| A tap on a place does not ask                                | 0                    | 15                                |
+| A load can replace the lesson dates                          | 1                    | 2                                 |
+| **A load can change an open message**                        | 0                    | **0 at first**, 1 after `f591d28` |
+| A load that is on its way is drawn under a form              | not run              | 1, after `f591d28`                |
+| A row takes the price of the group, not of the month         | 1                    | 1                                 |
+| A row copies the message of the month of today               | 0                    | 3                                 |
+| A group that is gone shows Calendar                          | 5                    | 4                                 |
+| The chosen month is forgotten on the page of a group         | 1                    | 2                                 |
+| Groups starts at its top when she comes back                 | 0                    | 1                                 |
+| The page has no room for the bar                             | 0                    | 1                                 |
+| **Delete Group** deletes with no question                    | 0                    | 4                                 |
+
+**What the seeding found:** the test of the open message looked at the field, and the field keeps its own text whatever is drawn
+behind it. It now counts the loads that the page asks for. The same check had gone from "After the form is closed the waiting
+load runs" (`two-tabs.spec.ts`) in `52454f5`; the count is there too.
+
 ## Results
 
 **Part A, 2027-01-01:** `npx vitest run app/src/message-month.test.ts`, 37 passed.
@@ -271,8 +293,43 @@ defect of a test; the case now asks the account until it has the values.
 message in 3 taps and the next in 2, the round, both questions, a new group, the undo on every place. These were local
 renders of the files of the demo. Nobody looked at the canvas itself: the browser of the session was not signed in.
 
+**Part B, 2027-01-01, on this machine at `f591d28`:** `format:check`, `lint`, the three typechecks and `check:pii` exit 0;
+`test:unit` 3124 passed, 12 skipped; `test:e2e` 646 passed, 8 skipped. Before this batch, on the merged `main`: 545 passed, 11
+skipped. The case of DEF-088 passed 60 times in a row.
+
+**The real screens beside the demo,** with the same invented groups, at 375 × 667, 375 × 812 and 1280 × 720:
+
+- **Groups on a phone:** the first row starts at 206, and its **Copy message** ends at 326; with the start card 280 and 400;
+  after an import 296 and 416; after a refused save 380 and 500 (the demo: 376 and 496). The bar starts at 609, and at 754 on
+  the longer phone. So the first message needs no scroll in any of these states.
+- **Taps:** 3 for the first message and 2 for each next one.
+- **Done** in the lesson dates ends at 705, as in the demo: 96 pixels below the top of the bar at 375 × 667, and in view at
+  375 × 812.
+- **Nothing is wider than the screen** at 320, 375, 639, 640 and 1280 pixels.
+- **Small differences:** in Add Group the buttons stand 8 pixels lower; the message step is 4 pixels taller above and below;
+  the two questions differ by 2; the week list is the one of today's app, and the demo had drawn it up to 10 pixels lower; the
+  sign in the header and the small arrows are the app's; the header of a laptop is 1 pixel taller.
+
+**Not verified:** Safari, Firefox, a real phone (the safe area, and the bar above its keyboard), a screen reader, a text size of
+200 percent, and the teacher with the real screens.
+
+## Release steps for the owner
+
+After the merge, on production, with the owner's account. Scenario-based testing; R4 and R5 are state transitions.
+
+| Step | Do                                                                                                                 | Expected                                                                                 |
+| ---- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| R1   | Open the app on a phone                                                                                            | Calendar with this week, and a bar with Calendar, Groups and Account at the foot         |
+| R2   | Tap **Groups**                                                                                                     | The month of the day (the next one in its last ten days), and every group with its total |
+| R3   | Tap **Copy message** in the first row, then **Copy & Close**; paste it somewhere                                   | The group and the month stand over the text; the text is as it always was                |
+| R4   | Tap the name of a group, then the browser's Back                                                                   | The page of the group, then the same row of Groups                                       |
+| R5   | Tap a name, **Edit**, change the name, tap **Calendar**, then **Keep editing**, then **Cancel** and **Discard it** | It asks both times; the typed name is there after **Keep editing**; nothing is saved     |
+| R6   | Open an old link of a group, if there is one                                                                       | The page of that group                                                                   |
+| R7   | The same on a laptop                                                                                               | The three places are in the header, and Groups is a table                                |
+
 ## Merge order and dependencies
 
-Depends on 10.2. Deployable: _with Part B_.
+Depends on 10.2. Deployable: yes, alone. It changes no stored data and no route of the server, so the way back is
+a revert of the merge.
 
 The pull request description has the line `Closes #178`.

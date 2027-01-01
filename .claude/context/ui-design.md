@@ -109,9 +109,10 @@ approved the full system on a question card: "Approve it as shown".
   quiet way back; "Nothing here yet" with the first step as its button (`NoGroups`).
 - **The bar is for places and holds no action.** A new page gives it room
   (`--places-height`), and no control may end under it.
-- **A hover look is only for a mouse** on anything that stays on the screen after the tap
-  (`@media (hover: hover)`). A phone keeps `:hover` on what was tapped last, so the place she had
-  left looked chosen (batch 10.3).
+- **The hover look of the bar is only for a mouse** (`@media (hover: hover)`). A phone keeps
+  `:hover` on what was tapped last, so the place she had left looked chosen (batch 10.3). The other
+  buttons still have the general `button:hover`, so one that stays on the screen, the arrows of a
+  month for example, keeps its darker ground until the next tap. That says nothing wrong.
 - **New UI uses it.** A demo in Claude design starts from these tokens and parts.
 - **On a phone of 375 × 667 or larger the first group is in view without a scroll** (owner, 2027-01-01, "Fix the phone first",
   then "3. The fix (Recommended)"). Since batch 10.3 the groups are on the page Groups, and its
