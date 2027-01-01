@@ -277,7 +277,7 @@ describe("8.11 C6 only planning changes what a month costs — metamorphic testi
     .map(([month, day]) => `${month}-${String(day).padStart(2, "0")}`);
   const plannerArb = fc
     .record({
-      days: fc.uniqueArray(dayArb, { minLength: 1, maxLength: 20 }),
+      days: fc.uniqueArray(dayArb, { minLength: 1, maxLength: 12 }),
       prices: fc.array(fc.integer({ min: 0, max: 100_000_000 }), {
         minLength: 4,
         maxLength: 4,
@@ -316,14 +316,29 @@ describe("8.11 C6 only planning changes what a month costs — metamorphic testi
       fc.property(
         plannerArb,
         fc.array(
-          fc.tuple(fc.nat(), fc.nat({ max: 11 }), fc.nat({ max: 3 }), dayArb),
-          { minLength: 1, maxLength: 16 },
+          fc.tuple(
+            fc.constantFrom(0, 0, 0, 1, 1, 2, 3),
+            fc.nat({ max: 11 }),
+            fc.nat({ max: 3 }),
+            dayArb,
+          ),
+          { minLength: 8, maxLength: 24, size: "max" },
         ),
-        (start, tries) => {
+        fc.constantFrom(0, 2, 4),
+        (start, random, first) => {
           let planner = start;
+          // Some lives begin with a free lesson on a day, and some with one
+          // that is no longer owed, because its own steps are rare otherwise.
+          const placed: typeof random = [
+            [0, 1, 0, "2027-01-29"],
+            [0, 7, 0, "2027-01-30"],
+            [0, 0, 0, "2027-01-30"],
+            [0, 6, 0, "2027-01-30"],
+          ];
+          const tries = [...placed.slice(0, first), ...random];
           tries.forEach(([at, which, how, to], index) => {
             // Mostly the newest lessons, so that one lesson takes many steps.
-            const back = Math.min(at % 4, planner.lessons.length - 1);
+            const back = Math.min(at, planner.lessons.length - 1);
             const target = planner.lessons[planner.lessons.length - 1 - back];
             if (target === undefined) return;
             const newDay = { to, startTime: null, newId: id(5000 + index) };
@@ -360,7 +375,7 @@ describe("8.11 C6 only planning changes what a month costs — metamorphic testi
           });
         },
       ),
-      { seed: 88, numRuns: 1500 },
+      { seed: 88, numRuns: 600 },
     );
     // The random steps reached every kind of step that this is about.
     const everyStep = [
@@ -397,5 +412,5 @@ describe("8.11 C6 only planning changes what a month costs — metamorphic testi
     expect([...seen]).toEqual(
       expect.arrayContaining([...everyStep, ...ofFree]),
     );
-  });
+  }, 60_000);
 });

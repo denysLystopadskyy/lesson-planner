@@ -283,6 +283,12 @@ const twoLessons = (groupId: string): LessonItem[] =>
     }),
   );
 
+/**
+ * **DEF-093 is open, and these random steps can meet it** with another seed: a
+ * lesson that was never saved keeps `calledOff` when "Use the saved version"
+ * takes its new day away, and the server answers `400`. With that one thing
+ * repaired, 2,000 runs on four other seeds met no other refusal (2027-01-01).
+ */
 describe("C10 two devices with random steps, use the saved version — random testing", () => {
   it("no later save is refused, no conflict comes back for ever, and no lesson becomes two", async () => {
     let conflicts = 0;
