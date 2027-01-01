@@ -94,7 +94,8 @@ The demo cannot show the browser's Back or an old link, so the owner approved ca
 
 ### How the app works where the demo says nothing
 
-Decided by the batch session while it built the screens. The owner sees the first five on the card with the real screens.
+Decided by the batch session while it built the screens. The card with the real screens named them, except the last
+two.
 
 - **Each page that edits has an address of its own:** `#/group/<id>/edit`, `/details`, `/dates`, `/dates/<month>`. So the
   browser's Back leads from the form of a group to the page of the group.
@@ -119,6 +120,20 @@ they make the message from the lessons.
 
 **The first known point of batch 10.2 still holds** (DEF-086). When another device deletes the group of a message while she
 edits the text, **Back to the message** stays. It now leads to Groups, and no message opens.
+
+### The real screens, approved
+
+On 2027-01-01 the owner got seven pictures, the demo beside the real app, phones at full size, and one question card.
+
+- **The question** began: "Batch 10.3, Three places and Groups: the real screens are built. Seven pictures, demo beside real
+  app, are in this chat (files 1 to 7). Do you approve the real screens, with the numbers and differences below and the
+  behaviours listed under "Approve the real screens"?" It named the numbers and the differences of "Results" below, the four
+  points "In the demo, and not named on the card", and nine behaviours: those above about Back, the first group, **Cancel**, the
+  name, the month, the row, an open message and EUR, and the link of the setup.
+- **The options:** "Approve the real screens" and "Change something".
+- **The owner's answer, word for word:** "Approve the real screens"
+- **The second question** began: "May I push the branch of batch 10.3 and start the GitHub workflow "Baselines" for it?" **The
+  owner's answer, word for word:** "Yes, run it"
 
 ## Product risks
 
