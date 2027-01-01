@@ -2,6 +2,7 @@ import { amountsOf, type Period, periodOf } from "./amounts.ts";
 import { momentIn, todayIn } from "./clock.ts";
 import {
   applyAction,
+  isFreeLessonWaiting,
   type LessonAction,
   type LifePlanner,
   type Refusal,
@@ -11,8 +12,9 @@ import type { DateKey, Id, LessonItem, MonthKey } from "./types.ts";
 /**
  * The lists to confirm (batch 8.8b, rules): which lessons wait, what "Mark all
  * as completed" does, which steps one lesson can take, which days "Lesson
- * dates" locks, and what the question before a group is deleted names.
- * docs/plan/p8-08b-lists.md names the source of each rule.
+ * dates" locks, what the question before a group is deleted names, and what a
+ * group is owed (batch 8.11). docs/plan/p8-08b-lists.md and
+ * docs/plan/p8-11-cancel-rule.md name the source of each rule.
  *
  * **No screen uses them yet.** The screens of batch 8.8b stay in issue #173.
  *
@@ -27,6 +29,24 @@ export type LessonLists = {
   earlier: LessonItem[];
   /** "Needs a new date": postponed. */
   toReschedule: LessonItem[];
+  /**
+   * The lessons that she called off late and whose free lesson has no day yet.
+   * The steps of the free lesson are steps on these. One that waits for a new
+   * day itself is in `toReschedule` too: two lessons are owed for it.
+   */
+  freeWithoutDay: LessonItem[];
+};
+
+/**
+ * What a group still gets (DM-50): "Owed: 2 lessons, 1 has a day". `lessons` is
+ * the sum of the other two.
+ */
+export type Owed = {
+  lessons: number;
+  /** Planned on a new day, or a free lesson on its day. */
+  withDay: number;
+  /** In `toReschedule` and `freeWithoutDay`. */
+  withoutDay: number;
 };
 
 export type CompleteAll = {
@@ -40,10 +60,14 @@ export type CompleteAll = {
 
 export type LessonStep =
   | "complete"
-  | "cancel"
-  | "cancelStillPaid"
-  | "postpone"
-  | "move"
+  /** With a new day now, or later. */
+  | "callOff"
+  | "countAsCompleted"
+  | "giveDay"
+  | "writeOff"
+  | "giveFreeLessonDay"
+  | "writeOffFreeLesson"
+  | "undoWriteOffFreeLesson"
   | "changeTime"
   | "remove"
   | "undo";
@@ -53,9 +77,14 @@ export type GroupDeletion = {
   lessons: number;
   /** Completed. */
   given: number;
-  /** Cancelled late: not given, but their money is in "Given". */
+  /** Counted as completed: not given, but their money is in "Earned". */
   cancelledStillPaid: number;
-  /** What "Given" of the past loses, in whole minor units, by currency. */
+  /** What the group is still owed, with a day or without. */
+  owed: number;
+  /**
+   * What "Earned" of the past loses, in whole minor units, by currency. The
+   * written off lessons are in it, and in no count here.
+   */
   lostByCurrency: Record<string, number>;
 };
 
@@ -115,7 +144,8 @@ const listOrder =
 /**
  * The lessons that wait, in all weeks. A planned lesson waits to be confirmed
  * once it has ended; its own date says whether it is listed or is one of the
- * earlier ones. A postponed lesson waits for a new date, whenever it was.
+ * earlier ones. A postponed lesson waits for a new date, whenever it was, and so
+ * does a free lesson with no day.
  *
  * **Pass every group, also hidden ones.** A lesson whose group is not in
  * `planner.groups` is in no list. The lists do not follow **Show**, unlike the
@@ -138,7 +168,28 @@ export const lessonLists = (
     toConfirm: waiting.filter((lesson) => lesson.localDate >= from),
     earlier: waiting.filter((lesson) => lesson.localDate < from),
     toReschedule: known.filter((lesson) => lesson.status === "postponed"),
+    freeWithoutDay: known.filter((lesson) =>
+      isFreeLessonWaiting(planner.lessons, lesson),
+    ),
   };
+};
+
+/**
+ * What a group is owed, worked out from its lessons and never stored (DM-50).
+ * A lesson is owed from the moment it is called off until it is given, counts as
+ * completed or is written off, also when it has a new day.
+ */
+export const owedOf = (lessons: readonly LessonItem[], groupId: Id): Owed => {
+  const own = lessons.filter((lesson) => lesson.groupId === groupId);
+  const newDays = new Set(own.map((lesson) => lesson.movedTo));
+  const withDay = own.filter(
+    ({ id, status, freeFor }) =>
+      status === "planned" && (newDays.has(id) || freeFor !== undefined),
+  ).length;
+  const waiting = own.filter((lesson) => lesson.status === "postponed").length;
+  const free = own.filter((lesson) => isFreeLessonWaiting(own, lesson)).length;
+  const withoutDay = waiting + free;
+  return { lessons: withDay + withoutDay, withDay, withoutDay };
 };
 
 const EVERY_DAY: Period = { first: "0001-01-01", last: "9999-12-31" };
@@ -196,37 +247,53 @@ export const completeAll = (
  * For each step, why the rules refuse it now, or `null` when they allow it.
  * `applyAction` answers, so the life table is in one place.
  *
- * `move` says that a day can be chosen, not that every day is free: the day
- * she picks is checked by the step itself. A screen's panel offers no
- * `remove`: that step belongs to "Lesson dates".
+ * `callOff`, `giveDay` and `giveFreeLessonDay` say that a day can be chosen, not
+ * that every day is free: the day she picks is checked by the step itself. A
+ * screen's panel offers no `remove`: that step belongs to "Lesson dates".
  */
 export const stepsOf = (
   planner: LifePlanner,
   lessonId: Id,
   now: Date,
 ): Record<LessonStep, Refusal | null> => {
-  const lesson = planner.lessons.find((entry) => entry.id === lessonId);
   const refusal = (action: LessonAction, on = planner): Refusal | null => {
     const result = applyAction(on, lessonId, action, now);
     return result.ok ? null : result.reason;
   };
+  // A new day is tried with the lesson and its free lesson alone, so that no
+  // other lesson can take the day, and with an id that no lesson has. Both steps
+  // start from a lesson that is off its day, so its own day is free. The time
+  // does not change what the steps allow here, so none is sent.
+  const alone = {
+    ...planner,
+    lessons: planner.lessons.filter(
+      (entry) => entry.id === lessonId || entry.freeFor === lessonId,
+    ),
+  };
+  const someDay = { to: "2000-01-01", startTime: null, newId: "" };
   return {
     complete: refusal({ type: "complete" }),
-    cancel: refusal({ type: "cancel", stillPaid: false }),
-    cancelStillPaid: refusal({ type: "cancel", stillPaid: true }),
-    postpone: refusal({ type: "postpone" }),
-    // Tried on the lesson alone, so that no other lesson can take the day,
-    // with another day than its own and an id that no lesson has. The time
-    // does not change what the step allows here, so none is sent.
-    move: refusal(
+    callOff: refusal({
+      type: "callOff",
+      who: "teacher",
+      late: false,
+      newDay: null,
+    }),
+    countAsCompleted: refusal({ type: "countAsCompleted" }),
+    giveDay: refusal(
+      { type: "giveDay", ...someDay },
       {
-        type: "move",
-        to: lesson?.localDate === "2000-01-01" ? "2000-01-02" : "2000-01-01",
-        startTime: null,
-        newId: "",
+        ...planner,
+        lessons: planner.lessons.filter((entry) => entry.id === lessonId),
       },
-      { ...planner, lessons: lesson === undefined ? [] : [lesson] },
     ),
+    writeOff: refusal({ type: "writeOff" }),
+    giveFreeLessonDay: refusal(
+      { type: "giveFreeLessonDay", ...someDay },
+      alone,
+    ),
+    writeOffFreeLesson: refusal({ type: "writeOffFreeLesson" }),
+    undoWriteOffFreeLesson: refusal({ type: "undoWriteOffFreeLesson" }),
     changeTime: refusal({ type: "changeTime", startTime: null }),
     remove: refusal({ type: "remove" }),
     undo: refusal({ type: "undo" }),
@@ -265,13 +332,15 @@ export const groupDeletionOf = (
   groupId: Id,
 ): GroupDeletion => {
   const own = planner.lessons.filter((lesson) => lesson.groupId === groupId);
-  // Exactly the completed and the late cancelled lessons have `earned`.
+  // Exactly these have `earned`: given, counted as completed, written off.
   const counted = own.filter((lesson) => lesson.earned !== null);
-  const given = counted.filter((lesson) => lesson.status === "completed");
+  const inState = (status: LessonItem["status"]): number =>
+    counted.filter((lesson) => lesson.status === status).length;
   return {
     lessons: own.length,
-    given: given.length,
-    cancelledStillPaid: counted.length - given.length,
+    given: inState("completed"),
+    cancelledStillPaid: inState("cancelled"),
+    owed: owedOf(own, groupId).lessons,
     lostByCurrency: givenByCurrency(planner, counted),
   };
 };

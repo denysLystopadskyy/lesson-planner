@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 
 import type {
+  CalledOff,
   GroupItem,
   LessonItem,
   LessonStatus,
@@ -43,7 +44,8 @@ export const LESSON_COLUMNS = sql.raw(
   `id, group_id, local_date::text as local_date, start_time,
    minutes, time_zone, status, moved_to, charged_month, still_paid,
    ${isoText("closed_at")} as closed_at, earned_price_minor,
-   earned_participants, earned_currency,
+   earned_participants, earned_currency, called_off, free_for,
+   free_written_off,
    ${isoText("updated_at")} as updated_at`,
 );
 
@@ -113,6 +115,9 @@ export type LessonRow = {
   earned_price_minor: number | null;
   earned_participants: number | null;
   earned_currency: string | null;
+  called_off: CalledOff | null;
+  free_for: string | null;
+  free_written_off: boolean;
   updated_at: string;
 };
 type DocumentRow = { key: string; body: string | null; updated_at: string };
@@ -164,6 +169,11 @@ export const lessonOf = (row: LessonRow): Versioned<LessonItem> => ({
             participants: row.earned_participants,
             currency: row.earned_currency,
           },
+    // There only when they say something (batch 8.11): a lesson that was never
+    // called off has the text that it had before.
+    ...(row.called_off === null ? {} : { calledOff: row.called_off }),
+    ...(row.free_for === null ? {} : { freeFor: row.free_for }),
+    ...(row.free_written_off ? { freeWrittenOff: true as const } : {}),
   },
   updatedAt: row.updated_at,
 });

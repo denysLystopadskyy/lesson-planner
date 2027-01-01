@@ -34,12 +34,23 @@
 --     refuses a moment older than that, and a moment with no offset;
 --   - PART A does not check the moves of the lesson it puts back (DEF-046):
 --     after it, check that no two lessons move to one lesson, and that a
---     moved lesson points to a lesson of its own group.
+--     moved lesson points to a lesson of its own group;
+--   - PART A does not check a free lesson either (batch 8.11). After it, check
+--     that each lesson with free_for points to a lesson of its own group with
+--     called_off = 'teacher-late' and free_written_off = false, that no two
+--     lessons with the same free_for are both not 'moved', and that a moved
+--     lesson and its new lesson have the same free_for. The server refuses
+--     every save of a group that breaks one of these.
 --
 -- This file needs the columns groups.color and groups.letters (migration
--- 0003, batch 10.4). On a database that has not got them yet it stops with an
--- error and changes nothing: run `rollback;`, and use the version of this file
--- from before that batch (`git show fd944b4:db/runbooks/restore-planner.sql`).
+-- 0003, batch 10.4), and lessons.called_off, free_for and free_written_off
+-- (migration 0004, batch 8.11). On a database that has not got them yet it
+-- stops with an error and changes nothing: run `rollback;`, and use the version
+-- of this file from before (`git show <commit>:db/runbooks/restore-planner.sql`:
+-- 978921f without the columns of 0004, fd944b4 without those of 0003 too).
+--
+-- A version of a lesson from before the columns of 0004 holds none of them. It
+-- comes back with nobody named, and its free lesson is not due.
 --
 -- The colour and the letters of a group (batch 10.4) come back with it. A
 -- version that holds none, such as one from before those columns, leaves the
@@ -119,10 +130,11 @@ where h.id = {{HISTORY_ID}} and h.user_id = '{{SUB}}' and h.table_name = 'groups
 insert into lessons (user_id, id, group_id, local_date, start_time, minutes,
   time_zone, status, moved_to, charged_month, still_paid, closed_at,
   earned_price_minor, earned_participants, earned_currency,
-  created_at, updated_at)
+  called_off, free_for, free_written_off, created_at, updated_at)
 select r.user_id, r.id, r.group_id, r.local_date, r.start_time, r.minutes,
   r.time_zone, r.status, r.moved_to, r.charged_month, r.still_paid,
   r.closed_at, r.earned_price_minor, r.earned_participants, r.earned_currency,
+  r.called_off, r.free_for, coalesce(r.free_written_off, false),
   date_trunc('milliseconds', clock_timestamp()),
   date_trunc('milliseconds', clock_timestamp())
 from row_history h, jsonb_populate_record(null::lessons, h.body) r
@@ -136,6 +148,8 @@ on conflict (user_id, id) do update set
   earned_price_minor = excluded.earned_price_minor,
   earned_participants = excluded.earned_participants,
   earned_currency = excluded.earned_currency,
+  called_off = excluded.called_off, free_for = excluded.free_for,
+  free_written_off = excluded.free_written_off,
   updated_at = greatest(excluded.updated_at,
     lessons.updated_at + interval '1 millisecond');
 
@@ -279,10 +293,11 @@ where t.body ->> 'user_id' = '{{SUB}}';
 insert into lessons (user_id, id, group_id, local_date, start_time, minutes,
   time_zone, status, moved_to, charged_month, still_paid, closed_at,
   earned_price_minor, earned_participants, earned_currency,
-  created_at, updated_at)
+  called_off, free_for, free_written_off, created_at, updated_at)
 select r.user_id, r.id, r.group_id, r.local_date, r.start_time, r.minutes,
   r.time_zone, r.status, r.moved_to, r.charged_month, r.still_paid,
   r.closed_at, r.earned_price_minor, r.earned_participants, r.earned_currency,
+  r.called_off, r.free_for, coalesce(r.free_written_off, false),
   date_trunc('milliseconds', clock_timestamp()),
   date_trunc('milliseconds', clock_timestamp())
 from restore_lessons t, jsonb_populate_record(null::lessons, t.body) r
