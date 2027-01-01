@@ -13,7 +13,6 @@
 
 .bar .place {
   display: inline-flex;
-  flex: none;
   align-items: center;
   min-height: 40px;
   padding: var(--space-2) var(--space-4);
