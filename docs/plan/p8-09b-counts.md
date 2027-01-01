@@ -121,23 +121,23 @@ The numbers are the builder's; the owner has not rated them.
 
 ## Test conditions
 
-All are component testing, functional and black-box, in `app/src/counts.test.ts`. The lessons are made by the steps of
-the life table (`applyAction`), and each one passes `lessonProblem` and `lessonSetProblem`.
+The lessons are made by the steps of the life table (`applyAction`), and each one passes `lessonProblem` and
+`lessonSetProblem`. One test of C3 changes a charged month by hand. `T` is `app/src/counts.test.ts`.
 
-| ID  | Test condition                              | Technique                        | Coverage items                                                                                                          |
-| --- | ------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| C1  | Which count a lesson is in                  | Decision table testing           | 27: 6 states × of the month × of the group; a planned lesson a week before and after its end; two lessons of each state |
-| C2  | The counts after each step                  | State transition testing         | 21: every row of the life table, the states of a new lesson of a move, two moves                                        |
-| C3  | The month is the charged month              | Boundary value analysis, 3-value | 12: both ends of months of 28, 29, 30 and 31 days; 6 moves across a month end; two moves; the same month of other years |
-| C4  | Nothing to count                            | Equivalence partitioning         | 3: no lessons; a group with no lessons; a month with no lessons                                                         |
-| C5  | The counts fit the payment message          | Metamorphic testing              | 10: the counts of a mixed planner; 2 groups × 4 months; the example of the design (8 lessons, one moved)                |
-| C6  | The counts agree with the money of 8.9a     | Metamorphic testing              | 8: one more lesson of each of 6 states; a month with no move; a move into another month                                 |
-| C7  | Every lesson counts, whatever else it holds | Equivalence partitioning         | 3: two lessons of a group on one day; no start time; another time zone and length                                       |
+| ID  | Test condition                              | Test level        | Test type             | Technique                        | Coverage items                                                                                                          | File |
+| --- | ------------------------------------------- | ----------------- | --------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ---- |
+| C1  | Which count a lesson is in                  | Component testing | Functional, black-box | Decision table testing           | 27: 6 states × of the month × of the group; a planned lesson a week before and after its end; two lessons of each state | T    |
+| C2  | The counts after each step                  | Component testing | Functional, black-box | State transition testing         | 21: every row of the life table, the states of a new lesson of a move, two moves                                        | T    |
+| C3  | The month is the charged month              | Component testing | Functional, black-box | Boundary value analysis, 3-value | 13: both ends of months of 28, 29, 30 and 31 days; 6 moves across a month end; two moves; other years; a stored move    | T    |
+| C4  | Nothing to count                            | Component testing | Functional, black-box | Equivalence partitioning         | 3: no lessons; a group with no lessons; a month with no lessons                                                         | T    |
+| C5  | The counts fit the payment message          | Component testing | Functional, black-box | Metamorphic testing              | 10: the counts of a mixed planner; 2 groups × 4 months; the example of the design (8 lessons, one moved)                | T    |
+| C6  | The counts agree with the money of 8.9a     | Component testing | Functional, black-box | Metamorphic testing              | 8: one more lesson of each of 6 states; a month with no move; a move into another month                                 | T    |
+| C7  | Every lesson counts, whatever else it holds | Component testing | Functional, black-box | Equivalence partitioning         | 3: two lessons of a group on one day; no start time; another time zone and length                                       | T    |
 
-84 coverage items.
+85 coverage items.
 
 **A limit of C3.** `countsOf` never reads a day. The boundary values act on the charged month that `add` gives a lesson.
-The six moves are the tests that part the charged month from the own date.
+The moves are the tests that part the charged month from the own date.
 
 ## Tasks
 
@@ -153,6 +153,7 @@ The six moves are the tests that part the charged month from the own date.
 | Red   | `3a3a4b7` | `npx vitest run app/src/counts.test.ts` | fails with: `not implemented` (81 failed; the one that passes counts the cells of the table)                             |
 | Green | `4a997b6` | `npx vitest run app/src/counts.test.ts` | passes (82)                                                                                                              |
 | Test  | `2bcdeb5` | `npx vitest run app/src/counts.test.ts` | Characterization of rules that were right already (C7). Passes at once (85); each new test fails on its own seeded fault |
+| Test  | `bccc5f3` | `npx vitest run app/src/counts.test.ts` | Characterization (C3). Passes at once (86); the changed and new tests fail on the two faults that survived               |
 
 ## Acceptance criteria
 
@@ -169,7 +170,7 @@ The fourth line of issue #180. No screen shows the counts yet, so it is met here
 
 - [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`, `test:unit`, `test:e2e` exit 0
       in CI.
-- [x] Coverage: 84 / 84 coverage items.
+- [x] Coverage: 85 / 85 coverage items.
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page. None was found.
 - [ ] Counts: `test:unit` and `test:e2e` as in "Results".
@@ -181,18 +182,24 @@ No defect is fixed here. **Impact analysis:** only `app/src/counts.test.ts` impo
 
 ## Fault seeding
 
-29 faults, each put into `counts.ts` alone.
+35 faults, each put into `counts.ts` alone. All are caught by the tests at the head.
 
-| Defects put in on purpose                                                                                                                                                                                                                                                              | Caught by        |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| **Group and month, 6 faults:** the group ignored; the month ignored; the month of the own date; the charged month or the own date; the charged month and the own date; the month of any year                                                                                           | C1, C3 to C6     |
-| **Which count, 13 faults:** completed not counted; late counted as given, in given too, or in time too; planned counted as given or waiting; a past planned lesson waits; `stillPaid` flipped; every cancellation in time, or late; postponed and moved swapped (2); moved not counted | C1 to C6         |
-| **Moves, 5 faults:** moved only while the new lesson is planned; moved only within its month; a chain counted once; the new lesson of a move also rescheduled, or in no count                                                                                                          | C1 to C3, C5, C6 |
-| **The sums, 2 faults:** counts kept between calls; each count at most 1                                                                                                                                                                                                                | C1 to C7         |
-| **Other fields, 3 faults:** one lesson for each day; only lessons with a start time; only lessons of one time zone                                                                                                                                                                     | C7               |
+| Defects put in on purpose                                                                                                                                                                                                                                                                         | Caught by        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| **Group and month, 6 faults:** the group ignored; the month ignored; the month of the own date; the charged month or the own date; the charged month and the own date; the month of any year                                                                                                      | C1, C3 to C6     |
+| **One state by the month of its own date, 5 faults:** given; cancelled in time; cancelled late; rescheduled; waiting                                                                                                                                                                              | C3, C5, C6       |
+| **Which count, 13 faults:** completed not counted; late counted as given, in given too, or in time too; planned counted as given or waiting; a past planned lesson waits; `stillPaid` flipped; every cancellation in time, or late; postponed as rescheduled; moved as waiting; moved not counted | C1 to C7         |
+| **Moves, 6 faults:** moved only while the new lesson is planned; moved only within its month; a chain counted once; the new lesson of a move also rescheduled, or in no count; rescheduled counted on the new lesson and not the old one                                                          | C1 to C3, C5, C6 |
+| **The sums, 2 faults:** counts kept between calls; each count at most 1                                                                                                                                                                                                                           | C1 to C7         |
+| **Other fields, 3 faults:** one lesson for each day; only lessons with a start time; only lessons of one time zone                                                                                                                                                                                | C7               |
 
-The first run had 26 caught and 3 survivors: the last row. Each test lesson had its own day, a start time and one time
-zone. C7 was added, and the second run caught 29 of 29.
+**Survivors, and the tests added for them.**
+
+- The first run of 29 faults had 3 survivors: the last row. Each test lesson had its own day, a start time and one time
+  zone. C7 was added.
+- A second run added 6 faults and had 2 survivors: rescheduled counted on the new lesson, and waiting by the month of its
+  own date. No test had a postponed lesson dated outside its charged month, or a move whose two lessons differ in it. The
+  rows of C3 were changed.
 
 ## Results
 
