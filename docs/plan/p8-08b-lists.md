@@ -3,6 +3,12 @@
 Phase 8 · [Plan home](README.md) · Prev: [8.9b, rules](p8-09b-counts.md) · Next: the screens of 8.8b, after 10.4 ·
 Issue: [#173](https://github.com/denysLystopadskyy/lesson-planner/issues/173) (stays open for the screens)
 
+**Merged** on 2027-01-01 at 15:12 UTC in
+[#190](https://github.com/denysLystopadskyy/lesson-planner/pull/190) as squash commit
+`89c073c`, and live at 15:14 UTC. The rules part is **closed**. It has no release steps for the
+owner, because no screen uses the module. Shortened on 2027-01-01. Full text:
+`89c073c:docs/plan/p8-08b-lists.md`.
+
 ## Goal
 
 Pure rules say which lessons wait to be confirmed, what "Mark all as completed" does, which steps one lesson can take,
@@ -12,81 +18,21 @@ because nothing calls the rules yet.
 **The split.** This is the rules part of batch 8.8b. The owner asked to do as much as possible in parallel, so the part
 that needs no screen is built first. The screens stay in issue #173.
 
-## Test basis
+## What landed
 
-- **The rules of each lesson:** [Lessons and week view](../superpowers/specs/2026-12-17-lessons-and-week-view-design.md),
-  "What she sees", "The life of a lesson", "The lessons from before this feature" and "Groups".
-- **The redesign:** [The planner around a calendar](../superpowers/specs/2026-12-31-app-redesign-design.md),
-  Part 2: the line of lessons that wait, and the panel's lists.
-- **The approved demo:** "The calendar, the actions and the money", described on
-  [issue #179](https://github.com/denysLystopadskyy/lesson-planner/issues/179). The owner's answer on it, word for
-  word: "Approve as shown" (2027-01-01).
-- The [plan](../superpowers/plans/2026-12-17-lesson-tracking.md), section 8.8b and "Names that several batches share".
-- [data-modeling.md](../../.claude/context/data-modeling.md): DM-4, DM-34, DM-35, DM-36 and DM-38.
+- `shared/planner/lesson-lists.ts`: `startOfConfirming`, `hasEnded`, `lessonLists`, `completeAll`,
+  `stepsOf`, `lockedDays` and `groupDeletionOf`. The plan's block "Names that several batches share"
+  holds the types. Only `app/src/lesson-lists.test.ts` imports the module.
+- Data rules DM-43 and DM-44 in [data-modeling.md](../../.claude/context/data-modeling.md).
+- Review Focus 4 of the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) is reworded: a
+  lesson ends in its own time zone.
 
-The owner was not asked. Each rule has a source below. Where the specs say nothing, the call is the builder's and is
-marked **(builder)**.
+## The rules and their sources
 
-## Existing solutions
-
-| Question                       | Answered by                                      | Here                                                                     |
-| ------------------------------ | ------------------------------------------------ | ------------------------------------------------------------------------ |
-| Is a step allowed?             | `applyAction` (`shared/planner/lesson-life.ts`)  | Asked for each step. The life table is not written again                 |
-| When does a local time happen? | `momentIn` (`shared/planner/clock.ts`, DM-36)    | Reused                                                                   |
-| Which date is today?           | `todayIn` (`shared/planner/clock.ts`)            | Reused                                                                   |
-| The Monday of a week           | `periodOf` (`shared/planner/amounts.ts`)         | Reused. `mondayOf` of `app/src/week.ts` cannot be imported from `shared` |
-| What is a given lesson worth?  | `amountsOf` (`shared/planner/amounts.ts`, DM-38) | Reused, over every day. No second "price × people"                       |
-| The order of lessons           | `lessonsInWeek` (`app/src/week.ts`)              | Not reused: app code, and it puts lessons with no time last              |
-| Groups that still need details | The start card of batch 8.7 (`SetupCard.tsx`)    | Not needed: it asks about groups, not about lessons                      |
-
-A library: none is needed to filter and sort one list.
-
-## Design
-
-`shared/planner/lesson-lists.ts`. `planner` is `{ timeZone, groups, lessons }`, the input of `applyAction`.
-
-```ts
-const startOfConfirming: (
-  confirmFrom: DateKey | null,
-  now: Date,
-  timeZone: string,
-) => DateKey;
-const hasEnded: (lesson: LessonItem, now: Date) => boolean;
-const lessonLists: (
-  planner,
-  confirmFrom: DateKey | null,
-  now: Date,
-) => {
-  toConfirm: LessonItem[];
-  earlier: LessonItem[];
-  toReschedule: LessonItem[];
-};
-const completeAll: (
-  planner,
-  lessonIds: readonly Id[],
-  now: Date,
-) => {
-  lessons: LessonItem[];
-  completed: Id[];
-  refused: { lessonId: Id; reason: Refusal }[];
-  sums: Record<string, number>; // minor units, by currency
-};
-const stepsOf: (
-  planner,
-  lessonId: Id,
-  now: Date,
-) => Record<LessonStep, Refusal | null>;
-const lockedDays: (lessons, groupId: Id, month: MonthKey) => DateKey[];
-const groupDeletionOf: (
-  planner,
-  groupId: Id,
-) => {
-  lessons: number;
-  given: number;
-  cancelledStillPaid: number;
-  lostByCurrency: Record<string, number>;
-};
-```
+The [design of 2026-12-17](../superpowers/specs/2026-12-17-lessons-and-week-view-design.md), the
+[redesign](../superpowers/specs/2026-12-31-app-redesign-design.md), Part 2, and the approved demo
+on [issue #179](https://github.com/denysLystopadskyy/lesson-planner/issues/179). The owner was not
+asked. Where the specs say nothing, the call is the builder's and is marked **(builder)**.
 
 ### Which lessons wait
 
@@ -164,137 +110,33 @@ demo says: "Its 12 lessons and its prices are deleted too. … 2 of them are giv
 - `lostByCurrency` is what "Given" loses. It also holds lessons cancelled late (DM-38), so `cancelledStillPaid` counts
   them. The demo shows the money line also when only such lessons exist; the words for that case are the screen's.
 
-## UI research, demo and approval
-
-No UI change.
-
-## Product risks
-
-| Risk                                                        | Likelihood | Impact | Risk level | Effect on testing                                           |
-| ----------------------------------------------------------- | ---------- | ------ | ---------- | ----------------------------------------------------------- |
-| A lesson that waits is in no list, and nothing says so      | 2          | 3      | 6 high     | Decision table; boundary values at each edge; fault seeding |
-| "Mark all" completes a lesson that she was not asked about  | 2          | 3      | 6 high     | State transitions; the ids are the caller's                 |
-| A screen offers a step that is then refused                 | 2          | 2      | 4 medium   | Decision table, and a comparison with `applyAction` itself  |
-| R1 of the design of 2026-12-17: the payment message changes | 1          | 3      | 3 medium   | Nothing calls the new module; the golden messages stay      |
-
-The numbers are the builder's; the owner has not rated them.
-
-## Entry criteria
-
-- [x] Batches 8.8a (`efc6240`, #183), 8.9a (`ae06422`, #186) and 8.9b rules (`fae0510`, #188) are merged.
-- [x] The test basis above is written down.
-- [x] This batch can pass its own exit criteria with only what it ships.
-
 ## Test conditions
 
-`T` is `app/src/lesson-lists.test.ts`. The expected values are written by hand from the sources above.
+All in `app/src/lesson-lists.test.ts`, component testing. 303 coverage items, all covered. The
+full text holds the techniques.
 
-| ID  | Test condition                 | Test level        | Test type             | Technique                        | Coverage items                                                                                                                                                       | File |
-| --- | ------------------------------ | ----------------- | --------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| C1  | Which list a lesson is in      | Component testing | Functional, black-box | Decision table testing           | 23: 6 states × before the start, from it, still to come; no number of people; no such group; years before; two lessons on a day; one still running                   | T    |
-| C2  | Whether a lesson has ended     | Component testing | Functional, black-box | Boundary value analysis, 3-value | 42: 11 ends × 3 (lengths, midnight, summer time, both changes, three zones, no time); far past and future; unknown zone; lesson and account zones, also with no time | T    |
-| C3  | The start of confirming        | Component testing | Functional, black-box | Boundary value analysis, 3-value | 27: 5 Mondays × 3 moments; 3 weeks of other years; 3 days at the split; a saved Monday; a saved Wednesday; none saved; another account zone; another moment          | T    |
-| C4  | The order of a list            | Component testing | Functional, black-box | Equivalence partitioning         | 8: each of the 7 ties in both lists and both input orders; the earlier lessons                                                                                       | T    |
-| C5  | Mark all as completed          | Component testing | Functional, black-box | State transition testing         | 10: completed; each refusal; saved values; sums; the money of 8.9a; a second run; an empty list; a part; the list after; two zones                                   | T    |
-| C6  | The steps of one lesson        | Component testing | Functional, black-box | Decision table testing           | 176: 22 columns (state and condition) × 8 steps, each also compared with the step itself                                                                             | T    |
-| C7  | The locked days                | Component testing | Functional, black-box | Decision table testing           | 10: 6 states; agreement with `remove`; the month by the lesson's date; the group; an empty month                                                                     | T    |
-| C8  | The question before a deletion | Component testing | Functional, black-box | Equivalence partitioning         | 7: a mixed group; another group; nothing given; only late cancellations; price 0; two lessons on a day; no lessons                                                   | T    |
+| ID  | Test condition                 | Items |
+| --- | ------------------------------ | ----- |
+| C1  | Which list a lesson is in      | 23    |
+| C2  | Whether a lesson has ended     | 42    |
+| C3  | The start of confirming        | 27    |
+| C4  | The order of a list            | 8     |
+| C5  | Mark all as completed          | 10    |
+| C6  | The steps of one lesson        | 176   |
+| C7  | The locked days                | 10    |
+| C8  | The question before a deletion | 7     |
 
-303 coverage items.
+## Fault seeding, checks and review
 
-## Tasks
-
-- [x] Red: the stubs and the tests.
-- [x] Green: the rules.
-- [x] Fault seeding, and tests for what survived.
-- [x] Records: the plan, the hub, data-modeling.md.
-
-## TDD log
-
-| Step     | Commit    | Command                                       | Result                                                                                                        |
-| -------- | --------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Red      | `9044b83` | `npx vitest run app/src/lesson-lists.test.ts` | fails with: `not implemented` (120 failed; the 7 that pass check the test data and count the table)           |
-| Green    | `9488840` | `npx vitest run app/src/lesson-lists.test.ts` | passes (127)                                                                                                  |
-| Test     | `e06fa84` | `npx vitest run app/src/lesson-lists.test.ts` | Characterization of rules that were right already. Passes at once (136); closes the gaps of the fault seeding |
-| Refactor | `59577a5` | `npx vitest run app/src/lesson-lists.test.ts` | passes (136)                                                                                                  |
-| Test     | `f558034` | `npx vitest run app/src/lesson-lists.test.ts` | Characterization (C1, C8). Passes at once (139); each new test fails on its fault                             |
-| Refactor | `45a2a35` | `npx vitest run app/src/lesson-lists.test.ts` | passes (139); a comment only                                                                                  |
-| Test     | `68f55cf` | `npx vitest run app/src/lesson-lists.test.ts` | Characterization (C2, C3), from the review of #190. Passes at once (141); faults named below                  |
-| Refactor | `514db6e` | `npx vitest run app/src/lesson-lists.test.ts` | passes (141); comments only                                                                                   |
-
-## Acceptance criteria
-
-From issue #173, at component level. No screen shows them yet.
-
-- [x] **Given** lessons that have ended **When** the lists are made **Then** each is listed, or counted as earlier. (C1,
-      C2, C3)
-- [x] **Given** a lesson in any state **When** its steps are asked **Then** exactly the steps of the life table are
-      allowed. (C6)
-- [x] **Given** a list **When** it is marked as completed twice **Then** each lesson is completed once. (C5)
-- [x] **Given** a given lesson **When** "Lesson dates" is shown **Then** its day is locked. (C7)
-- [x] **Given** a group with given lessons **When** it is to be deleted **Then** the question can name them. (C8)
-
-## Exit criteria
-
-- [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`, `test:unit`, `test:e2e` exit 0
-      in CI.
-- [x] Coverage: 303 / 303 coverage items.
-- [x] The TDD log is complete.
-- [x] Every new anomaly has a DEF row or an explanation on this page. None was found.
-- [x] Counts: `test:unit` 3006 passed, 12 skipped, with `main` at `fd944b4` merged in (141
-      new). `test:e2e`: no spec changed by this batch.
-
-## Confirmation and regression testing
-
-No defect is fixed here. DEF-050, 051, 079, 080 and 081 are faults of the server or of `app/src`, not of a pure rule
-under `shared/planner/` (below). **Impact analysis:** only `app/src/lesson-lists.test.ts` imports the new module, and no
-existing file of the code changed, so the app and the built API entry are the same as before.
-
-## Fault seeding
-
-95 faults, each put into `lesson-lists.ts` alone. All are caught by the tests at the head.
-
-| Defects put in on purpose                                                                                                                                                                                                                                                                               | Caught by |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| **Start of confirming, 8:** the saved date moved to its Monday in the lists; the saved date ignored; today, not Monday; the first day of the month; the Sunday; the week of the UTC date; a day early; always Warsaw                                                                                    | C1, C3    |
-| **Has ended, 11:** no time judged in the account's zone; the end itself counts; the start; always 90 minutes; the day itself; the UTC date; the day only; UTC; the account's zone; wall-clock arithmetic; an unknown zone read as UTC                                                                   | C2        |
-| **Order, 12:** newest first; date or time or name or position or id ignored; no time last; names as text, or by case; time before date; by month then time; no order                                                                                                                                    | C4        |
-| **Lists, 17:** the saved date moved to its Monday after it is read; one lesson for each day; an earlier one before its end; other states wait or need a new date; before the end; the split one day off, gone, or by charged month; unknown groups kept; groups with no number left out; the real clock | C1 to C3  |
-| **Mark all, 10:** the real clock; stops at a refusal; each step from the first lessons; refusals lost or all one reason; all reported done; the sum of every completed lesson; all or nothing; the planned value; no change returned                                                                    | C5        |
-| **Steps, 19:** a step asks another one or is always allowed (8); the two cancellations swapped (2); `changeTime` (2); the probe of a move (5); the real clock; a move always allowed                                                                                                                    | C6        |
-| **Locked days, 7:** planned or late cancelled too; every group; every month or year; by charged month; not in order                                                                                                                                                                                     | C7        |
-| **Delete question, 9:** one lesson for each day; every group; only counted lessons; moved left out; late cancellations as given or not counted; every cancellation paid; money of given only, or of planned too                                                                                         | C8        |
-| **The money over every day, 2:** from 2002; to 2098                                                                                                                                                                                                                                                     | C5, C8    |
-
-**Survivors of the first run of 82 faults, and the tests added for them** (`e06fa84`):
-
-- **Names by case.** The lower-case name also had the lower position, so both ways gave one order. The positions were
-  swapped.
-- **The probe of a move on the whole planner.** No test had a lesson on the probe's day, 1 January 2000. A case was added.
-- The same commit closed gaps that were seen while the survivors were read: one account zone, dates close to the real
-  day of the run, and no pair with a later time on an earlier day. The six faults added with it are in the counts above.
-
-**A second reading** found gaps that no fault had tried: two lessons of a group on one day, in the lists and in the
-delete question; an earlier lesson that has not ended yet; and the clock of "Mark all". Four faults and three tests were
-added (`f558034`), and all four are caught.
-
-**The review of #190** found two faults that no test caught. Each now has a test that fails on it (`68f55cf`):
-
-| Fault of the review                                   | Test that fails on it                                                   |
-| ----------------------------------------------------- | ----------------------------------------------------------------------- |
-| The saved start is moved to the Monday of its week    | C3 "uses a saved start as it is, also in the middle of a week"          |
-| A lesson with no time is judged in the account's zone | C2 "keeps a lesson with no time out of the list until its own day ends" |
-
-The fault of the saved start was put in at two places, in `startOfConfirming` and in `lessonLists`.
-
-## Results
-
-- **Review of #190** at `38be1cc`, by an independent reader: no blocker, and every exported function does what the design
-  says. Of 59 faults of the reader's own, 55 were caught, 2 change no behaviour and 2 were the gaps above. Fix round 1
-  changed tests, comments and records; no rule.
-- `checks` and `tdd-evidence` passed on head `0a2b524` (run 53150505474, 2027-01-01). `tdd-evidence` ran the red commit
-  again. Later commits change records only.
-- **Not verified:** nobody has seen the lists on a screen. Node ran the tests; no browser has run the module.
+- The builder put 95 faults into the module, each alone, and all are caught by the tests at the head.
+- The review of #190, by an independent reader, found no blocker. It found two faults that no test
+  caught; each has a test now (`68f55cf`). The one fix round changed tests, comments and records, and
+  no rule.
+- `checks` and `tdd-evidence` were green on the merged head `28a16d7`
+  ([issue #173](https://github.com/denysLystopadskyy/lesson-planner/issues/173)).
+- `test:unit` 3006 passed, 12 skipped. This batch changed no end-to-end spec.
+- **Not verified:** nobody has seen the lists on a screen. Node ran the tests; no browser has run the
+  module.
 
 ## What the screens of 8.8b must know
 
@@ -330,9 +172,17 @@ design does not.
 - **A panel shows no Remove button** for `remove`.
 - The comment on `OpenRequest` in `shared/planner/types.ts` says "from batch 8.9 on". It is batch 8.8b.
 
-## Merge order and dependencies
+**The way back:** `git revert` of #190; nothing is stored.
 
-Depends on 8.8a and 8.9a. Deployable: yes. The live app does not load the new module. **The way back:** `git revert`;
-nothing is stored.
+## TDD log
 
-The pull request says `Part of #173`, so the merge does not close the issue.
+| Step     | Commit    | Command                                       | Result                                                                                                        |
+| -------- | --------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Red      | `9044b83` | `npx vitest run app/src/lesson-lists.test.ts` | fails with: `not implemented` (120 failed; the 7 that pass check the test data and count the table)           |
+| Green    | `9488840` | `npx vitest run app/src/lesson-lists.test.ts` | passes (127)                                                                                                  |
+| Test     | `e06fa84` | `npx vitest run app/src/lesson-lists.test.ts` | Characterization of rules that were right already. Passes at once (136); closes the gaps of the fault seeding |
+| Refactor | `59577a5` | `npx vitest run app/src/lesson-lists.test.ts` | passes (136)                                                                                                  |
+| Test     | `f558034` | `npx vitest run app/src/lesson-lists.test.ts` | Characterization (C1, C8). Passes at once (139); each new test fails on its fault                             |
+| Refactor | `45a2a35` | `npx vitest run app/src/lesson-lists.test.ts` | passes (139); a comment only                                                                                  |
+| Test     | `68f55cf` | `npx vitest run app/src/lesson-lists.test.ts` | Characterization (C2, C3), from the review of #190. Passes at once (141); faults named below                  |
+| Refactor | `514db6e` | `npx vitest run app/src/lesson-lists.test.ts` | passes (141); comments only                                                                                   |
