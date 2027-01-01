@@ -106,6 +106,21 @@ describe("C4 two groups never get the same letters — equivalence partitioning"
   });
 });
 
+// The database gives `null` for an empty column (review of pull request 192).
+describe("C34 an empty value of the database is no sign — equivalence partitioning", () => {
+  const [group] = groups("Anna B");
+  if (!group) throw new Error("one group");
+
+  it.each([
+    ["both are empty", { color: null, letters: null }, "1 AB"],
+    ["the letters are empty", { color: 3, letters: null }, "3 AB"],
+    ["the colour is empty", { color: null, letters: "XX" }, "1 XX"],
+  ])("%s", (_what, stored, expected) => {
+    const signed = withSigns([{ ...group, ...stored }]);
+    expect(signsById(signed)).toEqual({ [group.id]: expected });
+  });
+});
+
 describe("C5 the colour of a group — boundary value analysis around eight groups", () => {
   const many = (count: number) =>
     groups(...Array.from({ length: count }, (_, n) => `Group ${String(n)}`));
@@ -143,6 +158,17 @@ describe("C5 the colour of a group — boundary value analysis around eight grou
     const signed = withSigns([...taken, { id: "new", name: "N", position: 9 }]);
     expect(signed[9]?.color).toBe(2);
   });
+
+  // The database refuses such a colour, but a file of an import can hold it.
+  it.each([0, 9, 10, 1.5])(
+    "gives a new group a real colour beside a stored %d",
+    (color) => {
+      const [first, second] = groups("A", "B");
+      if (!first || !second) throw new Error("two groups");
+      const signed = withSigns([{ ...first, color }, second]);
+      expect(signed[1]?.color).toBe(1);
+    },
+  );
 });
 
 describe("C6 a group keeps its sign for life — metamorphic testing", () => {
