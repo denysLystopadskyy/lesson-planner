@@ -575,7 +575,7 @@ withOldGroup.describe("C30 Old groups — decision table testing", () => {
   // The owner, 2026-12-31: "Ignore old groups".
   withOldGroup(
     "The card and the round leave the old group out, and it keeps its page and its form",
-    async ({ actor, page, request, sessionToken }) => {
+    async ({ actor, request, sessionToken }) => {
       const { groupPage, groupSetup, groupsPage } =
         actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(openGroups());
@@ -594,20 +594,17 @@ withOldGroup.describe("C30 Old groups — decision table testing", () => {
       }
       await expect(groupPage.section).toBeHidden();
 
-      const answer = nextSaveAnswer(page);
       await actor.attemptsTo(openGroup("Old"));
       await groupPage.enterEditMode();
       await actor.attemptsTo(
         typeTimes({ participants: "2", times: { Monday: "17:00" } }),
         saveEditor(),
       );
-      expect((await answer).status()).toBe(200);
-      expect(await savedGroups(request, tokenOf(sessionToken))).toContainEqual([
-        "Old",
-        2,
-        { "1": "17:00" },
-        90,
-      ]);
+      // The account is asked until it has the values. The next answer to a save
+      // can belong to the last group of the round (DEF-088).
+      await expect
+        .poll(() => savedGroups(request, tokenOf(sessionToken)))
+        .toContainEqual(["Old", 2, { "1": "17:00" }, 90]);
     },
   );
 });
