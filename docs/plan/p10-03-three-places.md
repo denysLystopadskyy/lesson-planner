@@ -256,10 +256,24 @@ stored data or about the payment message changed.
 
 **Confirmation testing:** DEF-067 (C8, the message under review), DEF-072 (C7, the browser's Back),
 DEF-073 (`group-setup.spec.ts`, which was `test.fixme`), DEF-083 and DEF-084 (C14). DEF-074 and DEF-085 have no test object
-any more: there is no group dialog, and no group on the main page. DEF-088 stays
-open: this batch moved its case to the pages and kept the way it waits and reads. A poll was tried (`40d4669`) and taken out
-again, because the cause is not proven and a poll would hide a save that comes late. Its title is now "The card and the round
-leave the old group out, and it keeps its page and its form".
+any more: there is no group dialog, and no group on the main page.
+
+**DEF-088, a flaky test.** The cause was proven by a separate investigation of the planning session (`main` at `5bf7c9d`, 277
+runs). The case began to wait for the next save while the save of the setup round was not sent yet, took the answer to the round,
+and read too early. It now asks the account until it has the values.
+
+- **No Red first.** Exception of testing.md §1.5: tests for existing behaviour. A flaky case does not fail on demand. In place of a
+  Red, the investigation forced the answer of the round before "Old" is edited: the single read was wrong in 80 of 80 runs, and the
+  poll right in 80 of 80.
+- **The same pattern in the other 27 uses of `nextSaveAnswer`:** two cases had it, and both are changed. "In two Dones the new
+  lesson has the usual time, and the time set by hand is lost" (`lesson-times.spec.ts`) and "A past day ticked before the usual time
+  was typed has no time; one added after it has" (`group-setup.spec.ts`). With the order forced, the single read failed in 10 of 10
+  runs of each, and the poll passed in 10 of 10.
+- **Looked at and left:** in the other uses no earlier edit is unsent: it is the first edit of the case, the answer before it was
+  awaited, or the case holds the request itself. "Undo after an import" (`places.spec.ts`) starts to wait after the import, but it
+  reads only what the import and its undo have in common, and since this fix it also waits for "Saved".
+- **Found on the way:** "… asks too, and nothing is saved" (C7) read the account at once, and a wrong save leaves a second
+  later. With a save put into **Discard** on purpose, all 5 cases passed. They now wait for "Saved" first, and all 5 fail.
 
 **Assertions that changed, and why:**
 
@@ -323,8 +337,7 @@ renders of the files of the demo. Nobody looked at the canvas itself: the browse
 **Part B, 2027-01-01, on this machine at `c82416c`:** `format:check`, `lint`, the three typechecks and `check:pii` exit 0;
 `test:unit` 3124 passed, 12 skipped; `test:e2e` 647 passed, 8 skipped. After `main` with the rules of 10.4 came in
 (`868b19f`): 3338 and 647. Before this batch, on the merged `main`: 545 passed, 11
-skipped. With the poll the case of DEF-088 passed 60 times in a row, and
-60 times without it, on this machine.
+skipped.
 
 **The real screens beside the demo,** with the same invented groups, at 375 × 667, 375 × 812 and 1280 × 720:
 
