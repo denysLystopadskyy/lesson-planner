@@ -99,7 +99,8 @@ non-functional: accessibility").
     that the design system records;
   - the look of the controls: `look-of-controls.spec.ts` measures 11 screens at
     375 and at 1280 pixels (buttons and fields of 44 pixels, no text under 13,
-    nothing sideways) and reads the states of a button and a field. It does not
+    nothing sideways) and reads the states of a button and a field. On
+    a phone it also holds the place of the first group and the Backup menu. It does not
     measure the days of the calendar, which are no buttons, and not the sign-in
     screen, the conflict dialog and the dialog that deletes the account. `design-tokens.test.ts` lets a
     stylesheet use only names that exist and no colour of its own.

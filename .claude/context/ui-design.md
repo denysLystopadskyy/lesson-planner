@@ -97,6 +97,13 @@ approved the full system on a question card: "Approve it as shown".
   edge; a problem in the saved line stands on the ground of a warning message there;
   the title of the page is 28 pixels on a phone and 34 from 640 pixels on.
 - **New UI uses it.** A demo in Claude design starts from these tokens and parts.
+- **On a phone the first group stays in view** (owner, 2027-01-01, "Fix the phone first",
+  then "3. The fix (Recommended)"). Under 640 pixels the words on the header and week buttons are 14
+  pixels, and every control after the title shares one wrapping row; all stay 44 pixels high.
+  `look-of-controls.spec.ts` holds the place of the first group. Do not raise its limit without
+  the owner.
+- **An approval card names everything that moves, in words,** and the pictures of a phone are
+  at full size. In batch 10.1 a small picture hid a move of 190 pixels from the owner.
 - **Four rules to know before you draw:**
   1. Colour says which group. Shape and words say which state.
   2. An outline fills in when the lesson is given. A dashed edge means cancelled.

@@ -51,6 +51,39 @@ The decision, with versions and checksums, is in
   green header with only a light edge, and in the calendar on a phone she must scroll to reach
   "Done" (before, she did not)."
 
+### The phone fix (2027-01-01)
+
+The review found that on a phone the first group had moved down by 190 pixels. The approval card had
+not said so. The orchestrating session asked the owner: "Pull request 185 (batch 10.1, the new look)
+is reviewed with no blocker and CI is green. One finding was not named on your approval card: on a
+phone 375 pixels wide, with the start card showing, the first group starts 190 pixels lower than
+today, so on a small phone she may have to scroll once before "Copy Payment Message" (still 3 taps).
+Do I merge it?" The owner's answer, word for word: **"Fix the phone first"**.
+
+**Research.** The [Apple rules for this project](../research/rp15-app-redesign/apple-guidelines.md)
+say: important things first, at the top, and controls of 44 pixels with space between them. The design
+system has no rule for a header with many actions on a phone; its sample shows the title and the save
+line only. Batch 10.2 shortens the toolbar and 10.3 takes it away. So the smallest change was taken:
+space and wrapping, and no new part such as a menu.
+
+**Demo.** Four pictures at full phone size: live today, the approved look, the fix, and the address on
+a line of its own; at 375 × 667 and 375 × 812, with and without the start card. They were made with
+the styles themselves, which were set aside again before the Red commit.
+
+**The question,** word for word: "Batch 10.1, the phone fix: which phone header do you approve? On a
+phone 375 px wide with the start card, the first group now starts at 430 px (live today 434; in the
+look you approved 624), so no scroll is needed. What changes, on a phone only: (1) all header controls
+start at the left, in two lines instead of four, in the same order; (2) your e-mail address stands
+beside "Clear All Data", and a longer one breaks into two lines; (3) the words on the header buttons
+and on the three week buttons are 14 px, before 16; all buttons stay 44 px high; (4) the three week
+buttons stand on one line; (5) the week title is smaller, 22 px, before 28; (6) less empty space in the
+header, the start card and the week; (7) the Backup menu opens to the right of its button, before to
+the left. Limits: after a failed save the header has one line more, and the first group starts at 482
+px. On phones 393 and 412 px wide it stands 14 px lower than today, and on one of 320 px it stands 23
+px lower. The laptop does not change."
+
+**The owner's answer,** on 2027-01-01, word for word: **"3. The fix (Recommended)"**.
+
 ### The eight calls approved with the system
 
 | Call                                        | Lands in                                              | Why                                                                                                                                                                                       |
@@ -98,6 +131,8 @@ Likelihood and impact are the builder's estimate. The owner rated none of them.
 | C11 | Each state of a control looks as the system says                                                                                                                                                           | system     | functional                     | state transition testing | 10: button at rest, hovered, pressed, quiet, disabled; field at rest, refused; focus on the header, on the page; less motion | `look-of-controls.spec.ts`  |
 | C12 | The focus ring of a calendar day has the new colour                                                                                                                                                        | system     | non-functional (accessibility) | checklist-based testing  | 1                                                                                                                            | `calendar-keyboard.spec.ts` |
 | C13 | Every screen looks as in its approved picture                                                                                                                                                              | system     | non-functional (layout)        | state transition testing | 12 pictures × 2 platforms                                                                                                    | `visual-layout.spec.ts`     |
+| C14 | On a phone the first group is not lower than before batch 10.1, and all of it is in view                                                                                                                   | system     | non-functional (layout)        | boundary value analysis  | 2: with the start card (434), without it (363)                                                                               | `look-of-controls.spec.ts`  |
+| C15 | On a phone the whole Backup menu is on the screen                                                                                                                                                          | system     | functional                     | equivalence partitioning | 5 widths: 320, 360, 375, 430, 540                                                                                            | `look-of-controls.spec.ts`  |
 
 ### Decisions of this batch
 
@@ -146,6 +181,8 @@ Likelihood and impact are the builder's estimate. The owner rated none of them.
 | Red   | `fe6e644` | `npx playwright test e2e/features/group-setup.spec.ts --grep sideways`  | fails with: `expect(wider).toEqual([])` (DEF-076, which lost its `test.fixme`: it measured 4)                                                             |
 | Green | `30f058d` | the three above                                                         | passes                                                                                                                                                    |
 | Green | `8bb3b2a` | the same                                                                | passes; the columns of the group dialog are as before                                                                                                     |
+| Red   | `aa3b157` | `npx playwright test e2e/features/look-of-controls.spec.ts --grep card` | fails with: `Expected: <= 434` (2 failed: 624 with the start card, 538 without)                                                                           |
+| Green | `bfbc7c8` | the same                                                                | passes: 430 and 360                                                                                                                                       |
 
 **Three changes of the tests in the Green commit `30f058d`.** The reader of `unicode-range` learned the
 short form that the minifier writes (`U+??`), and the font check counts a font once when Chromium
@@ -164,6 +201,9 @@ compared values. So a new token with the value of an old one looked checked: the
 "No rule has a colour of its own" knew only `white` and `black`; it now knows every named colour of
 CSS, and values on more than one line. "No token is a named colour" is new. All pass at once on the
 code of this batch; the seeded faults are in the second table below.
+
+**C15 is a characterization test too** (`5beb251`): the menu was on the screen before the phone fix,
+and a first try of the fix pushed it off at 320 and 430 pixels. Its two faults are in the second table.
 
 **C12 has no Red row.** The colour of the ring changed with the tokens in `d344592`, and the spec was
 changed after it, in `fe6e644`.
@@ -196,15 +236,15 @@ New: `look-of-controls.spec.ts`. No other spec changed.
 ## Exit criteria
 
 - [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`,
-      `test:unit`, `test:e2e` exit 0 in CI. Green on `e0fb285`. Read again on the last head
+      `test:unit`, `test:e2e` exit 0 in CI. Green on `e0fb285` and on `2e5d28a`. Read again on the last head
       before the merge.
-- [x] Coverage: 145 / 145. C1 28, C2 24, C3 10, C4 29, C5 3, C6 4, C7 12 (10 kinds of letter and 2
-      licences), C8 2, C9 11, C10 11, C11 10, C12 1. C13 is the 24 pictures, apart from this count.
+- [x] Coverage: 152 / 152. C1 28, C2 24, C3 10, C4 29, C5 3, C6 4, C7 12 (10 kinds of letter and 2
+      licences), C8 2, C9 11, C10 11, C11 10, C12 1, C14 2, C15 5. C13 is the 24 pictures, apart from this count.
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
 - [x] Counts: `test:unit` 2,484 passed and 12 skipped (2,603 passed with the tests of
-      batch 8.9a taken in); `test:e2e` 417 passed and 11 skipped (on
-      macOS, with the new pictures, 2027-01-01).
+      batch 8.9a taken in); `test:e2e` 424 passed and 11 skipped
+      (on macOS, with the phone fix, 2027-01-01).
 
 ## Confirmation and regression testing
 
@@ -242,6 +282,8 @@ New: `look-of-controls.spec.ts`. No other spec changed.
 | `background: navy` in a rule of the week list                                     | "No rule has a colour of its own" fails                                                                            |
 | `tan` on the second line of a gradient                                            | the same test fails                                                                                                |
 | A private name in a module with the value `teal`                                  | the same test fails                                                                                                |
+| The Backup menu opens from the right side of its button (for C15)                 | C15 fails at 360 and 375 pixels                                                                                    |
+| The controls of the header are spread over the row (for C15)                      | C15 fails at 320 and 430 pixels                                                                                    |
 
 ## Results
 
@@ -250,15 +292,15 @@ New: `look-of-controls.spec.ts`. No other spec changed.
 Measured with the same script before and after, at 1280 × 720 and 375 × 812. Nothing scrolls
 sideways, and no word of a button is cut, on any of the 18 screens measured.
 
-| Screen                                       | What changed                                                                                        | What was done                                                                 |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Calendar, laptop                             | Fitted before (616 pixels). Now 54 pixels are below the edge: **Delete Group**. **Done** is in view | Three columns of details as before, and a 32-pixel toolbar                    |
-| Calendar, phone                              | 74 pixels were below the edge, now 208: **the price field, Cancel and Done need a scroll**          | Kept. The details above the calendar take the room. 10.3 makes a group a page |
-| Group edit form, phone                       | Fitted before. Now 9 pixels are below the edge, and 85 with a refused price. **Save** is in view    | The two columns of fields as before                                           |
-| Group edit form with a refused price, laptop | Fitted before. Now 17 pixels are below the edge                                                     | Kept                                                                          |
-| Account page, phone                          | 121 pixels longer than a screen of 812. Before, it fitted                                           | Kept. Its card has an edge and a padding now                                  |
-| Main screen, phone                           | 24 pixels longer than a screen of 812                                                               | Kept                                                                          |
-| Other dialogs                                | 4 to 161 pixels taller; all fit                                                                     |                                                                               |
+| Screen                                       | What changed                                                                                        | What was done                                                                                                |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Calendar, laptop                             | Fitted before (616 pixels). Now 54 pixels are below the edge: **Delete Group**. **Done** is in view | Three columns of details as before, and a 32-pixel toolbar                                                   |
+| Calendar, phone                              | 74 pixels were below the edge, now 208: **the price field, Cancel and Done need a scroll**          | Kept. The details above the calendar take the room. 10.3 makes a group a page                                |
+| Group edit form, phone                       | Fitted before. Now 9 pixels are below the edge, and 85 with a refused price. **Save** is in view    | The two columns of fields as before                                                                          |
+| Group edit form with a refused price, laptop | Fitted before. Now 17 pixels are below the edge                                                     | Kept                                                                                                         |
+| Account page, phone                          | 121 pixels longer than a screen of 812, and 9 since the phone fix. Before, it fitted                | Kept. Its card has an edge and a padding now                                                                 |
+| Main screen, phone                           | The first group was 190 pixels lower                                                                | **Repaired** in `bfbc7c8`: it starts at 430 pixels, before batch 10.1 at 434. The next table has the numbers |
+| Other dialogs                                | 4 to 161 pixels taller; all fit                                                                     |                                                                                                              |
 
 Three breaks were found and repaired on the way: the edit form was 40 pixels too wide, the calendar on
 a phone 60, and the details of a group lost a column.
@@ -269,23 +311,44 @@ numbers are the reader's where nothing else is said):
 - **Done in the calendar, laptop.** "In view" above holds for a window of 720 pixels in height. At
   1366 × 650 **Done** is at 617 to 661 and the panel ends near 634, so a part of it is hidden. Before,
   it was at 525 to 554. It scrolls into reach.
-- **Main screen, phone: the first group stands lower.** At 375 pixels wide, with the start card and
+- **Main screen, phone: the first group stood lower** (repaired, see below). At 375 pixels wide, with the start card and
   one lesson in the week, it starts 214 pixels lower (451 before, 665 now). On a phone with a window
   of 667 pixels it is at the bottom edge. **Copy message** still takes 3 taps and may need a scroll
-  first. "24 pixels longer" above is only the length of the page.
-  The builder measured the same on the state of the owner's picture: 434 before, 624 now, so 190
+  first. The builder measured the same on the state of the owner's picture: 434 before, 624 now, so 190
   lower. Of that, 101 pixels are the header, whose buttons are 44 pixels high and take one more line.
   Without the start card it is 363 before and 538 now.
 - **Copy & Close, phone.** With a normal message it is fully in view at 375 × 553, 375 × 667 and
   320 × 568. Only with the warning "still contains `<account>`" it needs a scroll at 375 × 553 (542 to
   586; before, 479 to 508).
 
+**After the phone fix** (`bfbc7c8`). Top and bottom of the first group at 375 pixels wide. The height of
+the window does not change them:
+
+| State                              | Before batch 10.1 | Approved look (`2e5d28a`) | Now            |
+| ---------------------------------- | ----------------- | ------------------------- | -------------- |
+| With the start card                | 434 to 514        | 624 to 714                | **430 to 520** |
+| Without the start card             | 363 to 443        | 538 to 628                | **360 to 450** |
+| A failed save, with the start card | 434               | not measured              | 482            |
+
+At 375 × 667 both groups are fully in view now. In the group dialog **Copy Payment Message** is fully in
+view at both heights, as before (547 to 637 of 667). Other widths, with the start card, before batch
+10.1 and now: 320 pixels 567 and 590; 360 pixels 496 and 454; 393 and 412 pixels 416 and 430; 430
+pixels 416 and 410. Nothing goes sideways from 320 to 639 pixels, also with an address of 52 letters,
+which wraps into more lines.
+
+**Which pictures changed with the phone fix.** None of the 24 reference pictures: they are all of a
+laptop, and the suite compared them. So the workflow for the Linux pictures did not run again. Of the
+pictures taken for the owner, every laptop one is the same. Every phone picture with the header in it
+changed, because of the header. The two without a header, "Sign in" and "Sign-in cannot be reached",
+are the same. The heights of all dialogs are as before.
+
 **Known limit: the fonts arrive late, and then controls move.** The text shows at once in a font of
 the computer and changes when the font of the app is there. At 375 pixels the content then moves up by
 32 pixels. At 1280 pixels the buttons of the header move left by 47 to 74 pixels, and **Clear All
 Data** lies partly where **Backup** was. A question protects **Clear All Data**. No test can see
 this, because every test waits for the fonts. 10.2 moves **Clear All Data** to Account, and 10.3 takes
-the toolbar away. (Found and measured by the reader.)
+the toolbar away. (Found and measured by the reader,
+before the phone fix. Not measured again after it.)
 
 ### The size of the app
 
@@ -323,15 +386,16 @@ as on macOS, with the same two fonts.
 
 Do these after the merge, on the live site, with your own account. Each step stands on its own.
 
-| ID  | Steps                                                                                                                                                                                                                      | Expected result                                                                                                                |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| R1  | On a laptop, open `https://lesson-planner-lac.vercel.app` and sign in                                                                                                                                                      | A dark green header with a thin gold line, cream paper, and titles in a book font. Your groups and the week are there          |
-| R2  | Open a group with lessons this month. Click **Copy Payment Message**. Read the text in the box. Click **Copy & Close**. Paste it into a note                                                                               | 3 clicks. The text is the one that you had before the release: the same words, dates and total. Every letter has the same font |
-| R3  | In the same group click **Edit**. Type `-1` as the price and click **Save**. Then click **Cancel**                                                                                                                         | The price field gets a thick red edge, and a red line with a sign says why. Nothing is saved                                   |
-| R4  | Open your calendar of a group with **Edit Schedule**. Press Tab a few times. Click **Cancel**; if the app asks, answer OK                                                                                                  | A black ring with a light gap moves from control to control. Nothing is saved                                                  |
-| R5  | Open the site on your phone. Open a group, then **Edit Schedule**. Scroll down. Press **Cancel**                                                                                                                           | Nothing goes sideways. **Done** and **Cancel** are below the calendar                                                          |
-| R6  | On the phone, open your e-mail address at the top, then go back to the planner                                                                                                                                             | The account page is a card with an edge. Nothing on it is changed                                                              |
-| R7  | On the phone, open the site. Find the first group on the page and open it. Find **Copy Payment Message**. Do not copy anything. Note two things: did you scroll to reach the group, and did you scroll to reach the button | Both can be reached. Write down for each: "no scroll" or "a scroll". On a small phone a scroll to the first group is expected  |
+| ID  | Steps                                                                                                                                          | Expected result                                                                                                                                                                   |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | On a laptop, open `https://lesson-planner-lac.vercel.app` and sign in                                                                          | A dark green header with a thin gold line, cream paper, and titles in a book font. Your groups and the week are there                                                             |
+| R2  | Open a group with lessons this month. Click **Copy Payment Message**. Read the text in the box. Click **Copy & Close**. Paste it into a note   | 3 clicks. The text is the one that you had before the release: the same words, dates and total. Every letter has the same font                                                    |
+| R3  | In the same group click **Edit**. Type `-1` as the price and click **Save**. Then click **Cancel**                                             | The price field gets a thick red edge, and a red line with a sign says why. Nothing is saved                                                                                      |
+| R4  | Open your calendar of a group with **Edit Schedule**. Press Tab a few times. Click **Cancel**; if the app asks, answer OK                      | A black ring with a light gap moves from control to control. Nothing is saved                                                                                                     |
+| R5  | Open the site on your phone. Open a group, then **Edit Schedule**. Scroll down. Press **Cancel**                                               | Nothing goes sideways. **Done** and **Cancel** are below the calendar                                                                                                             |
+| R6  | On the phone, open your e-mail address at the top, then go back to the planner                                                                 | The account page is a card with an edge. Nothing on it is changed                                                                                                                 |
+| R7  | On the phone, open the site and do not scroll. Look for your first group. Open it, and look for **Copy Payment Message**. Do not copy anything | The first group is in view **without a scroll**, and the button too. A big text size on the phone, or several lessons this week, can push the group down; then write down how far |
+| R8  | On the phone, close the group and press **Backup** at the top. Then press **Backup** again                                                     | The whole menu is on the screen, and it closes again                                                                                                                              |
 
 **If R2 fails,** stop and do not send the message. Tell the session: the release is taken back with a
 revert, and no data is touched by it.
