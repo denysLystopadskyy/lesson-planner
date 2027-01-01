@@ -44,7 +44,8 @@ It adds to [RP-15](rp15-app-redesign/rp15-app-redesign.md) only what this batch 
 - [Smashing Magazine, Modal or page](https://www.smashingmagazine.com/2026/03/modal-separate-page-ux-decision-tree/) [stated]: a page for several steps, full attention or much detail. A dialog for a short task, a question or a deletion.
 - [Baymard, Back button](https://baymard.com/blog/back-button-expectations) [stated, 2020, shops]: people expect Back to return to what looked like the page before, also when it was technically no page. Coming back to a list, they expect their place in it. That `history.pushState` is the way to do it came from a summary of the page, not from text that we read.
 
-**What we take from it [ours]:** the addresses do not change. What they open does.
+**What we take from it [ours]:** the addresses do not change. What they open does. Batch 10.3 added the addresses of the
+pages that change a group: with one address for a group and its form, Back would leave the group.
 
 | Address                                  | Today                                                       | After batch 10.3                                   |
 | ---------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------- |
@@ -52,6 +53,7 @@ It adds to [RP-15](rp15-app-redesign/rp15-app-redesign.md) only what this batch 
 | `#/groups`                               | Nothing (the main page)                                     | New: Groups                                        |
 | `#/group/<id>`                           | The dialog over the main page                               | The page of the group                              |
 | `#/group/<id>` of a group that is gone   | A dialog with no group                                      | Groups                                             |
+| `#/group/<id>/edit`, `/details`, `/dates`, `/dates/<month>` | Nothing (the main page) | New: the form, the details and the lesson dates of a group |
 | `#/group/new`, `#/setup`                 | The dialog over the main page                               | A page                                             |
 | `#/setup` when no group needs details    | The main page                                               | Groups                                             |
 | `#/account`, `#/account/time-zone`       | Account; the time zone over it                              | The same                                           |
@@ -63,5 +65,6 @@ Back with something not saved asks the same question as a tap on another place.
 ## Not verified
 
 - Nothing was tested with the teacher.
-- Whether the page needs `viewport-fit=cover` for the safe area. Stage 2 must check it.
+- `viewport-fit=cover`: without it a browser gives the safe area as 0, so batch 10.3 set it, and the bar and the edges of the
+  page keep clear of it. Nobody saw it on a real phone.
 - How the bar behaves above the keyboard of a real phone.

@@ -102,15 +102,23 @@ approved the full system on a question card: "Approve it as shown".
   the reason of a refused value in the place of the help line (`.field-help`,
   `.field-error`); "saved" beside the button that saved (`.saved-line`); and a button
   that looks like a link inside a sentence (`button.link`, 44 pixels high to the touch).
+- **Parts that batch [10.3](../../docs/plan/p10-03-three-places.md) added,** from its approved
+  demo: the bar of the three places (58 pixels high at the foot of a phone, paper, with a
+  green line over the current place; in the header from 640 pixels on); a row with one main
+  action at its end (`GroupRows.module.css`); a page with a title, its actions beside it and a
+  quiet way back; "Nothing here yet" with the first step as its button (`NoGroups`).
+- **The bar is for places and holds no action.** A new page gives it room
+  (`--places-height`), and no control may end under it.
+- **A hover look is only for a mouse** on anything that stays on the screen after the tap
+  (`@media (hover: hover)`). A phone keeps `:hover` on what was tapped last, so the place she had
+  left looked chosen (batch 10.3).
 - **New UI uses it.** A demo in Claude design starts from these tokens and parts.
 - **On a phone of 375 × 667 or larger the first group is in view without a scroll** (owner, 2027-01-01, "Fix the phone first",
-  then "3. The fix (Recommended)"). Under 640 pixels the words on the header and week buttons are 14
-  pixels, and every control after the title shares one wrapping row; all stay 44 pixels high.
-  `look-of-controls.spec.ts` holds the place of the first group at 375 × 667: 382 with the start card
-  and 311 without it, since batch 10.2 took a line out of the header (434 and 363 before). On a smaller
-  phone it can stand lower: at 320 × 568 it starts at 486, and its foot is at 576, so 8 pixels are
-  below the edge there. Do not raise its limit without
-  the owner.
+  then "3. The fix (Recommended)"). Since batch 10.3 the groups are on the page Groups, and its
+  **Copy message** is in view too. `look-of-controls.spec.ts` holds the first row at 206 pixels,
+  and at 280 with the start card, and **Copy message** above the bar after an import and after a
+  refused save (owner, 2027-01-01, "Approve as shown"; before, on the main page: 311 and 382).
+  Under 640 pixels every control is 44 pixels high. Do not raise a limit without the owner.
 - **An approval card names everything that moves, in words,** and the pictures of a phone are
   at full size. In batch 10.1 a small picture hid a move of 190 pixels from the owner.
 - **Four rules to know before you draw:**
