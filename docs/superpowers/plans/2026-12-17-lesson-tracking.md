@@ -39,7 +39,7 @@ Cases the spec implies and a person will meet. Each has a test in the batch name
 1. **The page stays open over midnight.** When she looks at it again on Monday, it shows the new week. → 8.1
 2. **Two groups have the same name, or a name is very long.** Both lessons are shown, and the row does not break the page. → 8.1
 3. **She clicks "Completed" twice on a slow connection.** The lesson is completed once and counted once. → 8.8b (added after the approval, 2026-12-31: was 8.8)
-4. **She travels, and her laptop has another time zone.** "Today" and "to confirm" follow the time zone of her account. → 8.7
+4. **She travels, and her laptop has another time zone.** Nothing follows the laptop: "today" and the start of confirming are in the time zone of her account, and a lesson ends in its own zone (DM-43). → 8.7 (Rewritten on 2027-01-01 in batch 8.8b: it said that "to confirm" follows the zone of the account.)
 5. **She changes the currency of a group after lessons were completed.** The old lessons stay in the old currency, and the week shows both totals. → 8.9a (added after the approval, 2026-12-31: was 8.9)
 
 ## The batches
@@ -533,7 +533,7 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 
 ### 8.9b — Two figures and the counts (#180)
 
-- **Split on 2027-01-01,** so that more work runs at the same time, as the owner asked. **The rules of the counts** are a pull request of their own: [batch page](../../plan/p8-09b-counts.md), in review, she sees nothing new. The two lines "Needs" and "What she sees" below are for **the screens**, which stay in issue #180.
+- **Split on 2027-01-01,** so that more work runs at the same time, as the owner asked. **The rules of the counts** are a pull request of their own: [batch page](../../plan/p8-09b-counts.md), merged (#188), she sees nothing new. The two lines "Needs" and "What she sees" below are for **the screens**, which stay in issue #180.
 - **Needs:** 8.8b, 8.9a; the demo approved.
 - **What she sees after the merge:** both figures; given, cancelled and rescheduled lessons counted.
 - **Delivers:** "Given" beside "If every lesson is given"; the line for lessons that did not take place but count; for each month of a group how many lessons were given, cancelled in time, cancelled late and rescheduled (the owner's words: "keep track of canceled event for statistics").
