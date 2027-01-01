@@ -230,6 +230,40 @@ leaving.describe(
       );
     }
 
+    // In the cases above the question takes the presses that Chromium does not
+    // let a page refuse. Here it is the message, with its question to open.
+    leaving(
+      "The press that cannot be refused is the one that asks: the question is over the message",
+      async ({ actor, page }) => {
+        const { accountPage, reviewModal } = actor.abilityTo(BrowseTheWeb);
+        await openMessage(actor);
+        await reviewModal.textarea.fill("For one parent only");
+        await reviewModal.cancelButton.focus();
+        // The page refuses every press that it can, and the app sees none of
+        // them: only the one that cannot be refused.
+        await reviewModal.modal.evaluate((dialog) => {
+          dialog.addEventListener(
+            "cancel",
+            (event) => {
+              if (!event.cancelable) return;
+              event.preventDefault();
+              event.stopImmediatePropagation();
+            },
+            { capture: true },
+          );
+        });
+        await expect(async () => {
+          await page.keyboard.press("Escape");
+          await expect(accountPage.question).toHaveCount(1, { timeout: 200 });
+        }).toPass();
+
+        await expect(modal(page, "reviewModal")).toHaveCount(1);
+        await actor.attemptsTo(answerQuestion("Keep editing"));
+        await expect(reviewModal.textarea).toHaveValue("For one parent only");
+        await expect(reviewModal.cancelButton).toBeFocused();
+      },
+    );
+
     leaving(
       "Held down: the message stays modal and keeps the text",
       async ({ actor, page }) => {
