@@ -1,0 +1,92 @@
+/* The page of a group, and the head of each page that changes one (batch 10.3). */
+
+/* The words stand at the edge of the page, and the press area goes beyond it. */
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: -8px 0 var(--space-2) -16px;
+}
+
+.back.back {
+  text-decoration: none;
+}
+
+.back span {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  margin-bottom: var(--space-4);
+}
+
+.head h2,
+.head h3 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.head button,
+.note {
+  flex: none;
+}
+
+.head svg {
+  margin-right: var(--space-2);
+}
+
+/* "Lesson dates", or "1 of 12" in the round. */
+.note {
+  color: var(--text-muted);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-4) var(--space-6);
+  margin: 0 0 20px;
+  padding: var(--space-5);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+}
+
+.facts dt {
+  color: var(--text-muted);
+  font: var(--type-caption);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.delete {
+  margin-top: 20px;
+}
+
+/* A page that changes a group is as wide as a form, and not as the window. */
+.narrow {
+  max-width: 640px;
+}
+
+.card {
+  padding: var(--space-5);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+}
+
+@media (width < 40rem) {
+  .facts {
+    grid-template-columns: 1fr 1fr;
+  }
+}

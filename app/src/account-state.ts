@@ -1,7 +1,6 @@
 import type { Settings } from "../../shared/planner/types";
 import { draftOfDefaults, type DefaultsDraft } from "./defaults-draft";
 import { DEFAULT_TEMPLATE } from "./message";
-import type { Route } from "./route";
 
 /**
  * What the page Account holds while she is on it (batch 10.2): what she typed
@@ -113,24 +112,3 @@ export const afterUndo = (
 
 export const hasTyped = (state: AccountState): boolean =>
   state.defaults !== null || state.text !== null;
-
-/** Is this address on the page? The time zone is a dialog over it. */
-export const isOnAccount = (route: Route): boolean =>
-  route.view === "account" ||
-  route.view === "accountText" ||
-  route.view === "timeZone";
-
-const ACCOUNT: Route = { view: "account" };
-
-/**
- * Which page to show for an address. The browser's Back changes the address
- * before the app can ask, so the page stays, with the question, while
- * something typed would go. A button of the app asks before it goes.
- */
-export const routeToShow = (
-  address: Route,
-  typed: boolean,
-): { route: Route; asksToDiscard: boolean } =>
-  typed && !isOnAccount(address)
-    ? { route: ACCOUNT, asksToDiscard: true }
-    : { route: address, asksToDiscard: false };

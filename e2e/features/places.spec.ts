@@ -4,7 +4,7 @@ import { comeBackAfterAMinute } from "../ui/support/come-back";
 import { plannerState } from "../ui/support/planner-state";
 import { nextSaveAnswer } from "../ui/support/save-signal";
 import { editServer, serverItems, tokenOf } from "../ui/support/server-state";
-import { buildGroup } from "../ui/support/test-data";
+import { buildTaughtGroup } from "../ui/support/test-data";
 import type { Actor, Task } from "../ui/screenplay/actor";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import {
@@ -41,13 +41,13 @@ import {
 const planner = () =>
   plannerState({
     groups: [
-      buildGroup({
+      buildTaughtGroup({
         name: "Alpha",
         price: 250,
         currency: "UAH",
         dates: ["2026-06-08", "2026-06-15"],
       }),
-      buildGroup({
+      buildTaughtGroup({
         name: "Beta",
         price: 300,
         currency: "UAH",
@@ -167,7 +167,7 @@ teacher.describe("10.3 C5 three places — state transition testing", () => {
 const twelve = configureTest({
   serverState: plannerState({
     groups: Array.from({ length: 12 }, (_, index) =>
-      buildGroup({
+      buildTaughtGroup({
         name: `Group ${String(index + 1)}`,
         price: 250,
         currency: "UAH",
@@ -489,7 +489,8 @@ teacher.describe("10.3 C7 what she typed — decision table testing", () => {
   teacher(
     "Back twice while it asks: the page still stays, and Keep editing keeps it",
     async ({ actor, page }) => {
-      const { accountPage, groupPage } = actor.abilityTo(BrowseTheWeb);
+      const { accountPage, groupPage, groupsPage } =
+        actor.abilityTo(BrowseTheWeb);
       const edit = EDITORS["The form of a group"];
       if (edit === undefined) throw new Error("no form");
       await actor.attemptsTo(...edit.open, ...edit.type);
@@ -500,9 +501,9 @@ teacher.describe("10.3 C7 what she typed — decision table testing", () => {
       await actor.attemptsTo(answerQuestion("Keep editing"));
       await edit.isThere(actor);
 
-      // And the page can still be saved.
+      // And it can still be saved. Back had gone past the page of the group.
       await groupPage.saveGroup();
-      await expect(groupPage.title).toHaveText("Typed");
+      await expect(groupsPage.nameButton("Typed")).toBeVisible();
       await expect(accountPage.question).toHaveCount(0);
     },
   );

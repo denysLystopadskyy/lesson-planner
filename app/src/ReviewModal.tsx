@@ -1,6 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+} from "react";
 import { DiscardQuestion } from "./AccountQuestions";
 import { Dialog } from "./Dialog";
+import type { EditorHandle } from "./editor-handle";
 import { unfilledPlaceholders } from "./message";
 
 /**
@@ -20,6 +27,9 @@ import { unfilledPlaceholders } from "./message";
  */
 
 type Props = {
+  ref: Ref<EditorHandle>;
+  /** "Beginners A, June 2026": in a series of messages the steps look alike. */
+  about: string;
   /** The message as the app made it. A later value does not replace hers. */
   message: string;
   /** To the text for all groups, on Account (batch 10.2). */
@@ -29,7 +39,13 @@ type Props = {
 
 const COPY_LABEL = "Copy & Close";
 
-export const ReviewModal = ({ message, onEditText, onClose }: Props) => {
+export const ReviewModal = ({
+  ref,
+  about,
+  message,
+  onEditText,
+  onClose,
+}: Props) => {
   const [first] = useState(message);
   const [draft, setDraft] = useState(message);
   /** "Discard what you typed?" is open. */
@@ -42,6 +58,13 @@ export const ReviewModal = ({ message, onEditText, onClose }: Props) => {
   // pay it.
   const unfilled = unfilledPlaceholders(draft);
   const textarea = useRef<HTMLTextAreaElement>(null);
+  const gone = useRef(false);
+  useImperativeHandle(ref, () => ({
+    hasTyped: () => !gone.current && draft !== first,
+    letGo: () => {
+      gone.current = true;
+    },
+  }));
 
   const copyAndClose = async () => {
     setCopyError(null);
@@ -79,6 +102,7 @@ export const ReviewModal = ({ message, onEditText, onClose }: Props) => {
       >
         <div className="modal">
           <h3>Review Payment Message</h3>
+          <p className="review-about">{about}</p>
           <textarea
             id="reviewTextarea"
             // Same as the template editor: a heading above a control is not that control's name.

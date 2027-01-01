@@ -1,0 +1,108 @@
+/*
+ * The three places (batch 10.3). One set of buttons for every width, so that a
+ * screen reader meets them once.
+ *
+ * On a laptop the bar has no box of its own (`display: contents`): its buttons
+ * are items of the header, and the saved line stands before Account
+ * (`SyncIndicator.module.css` has the other half of the order).
+ */
+
+.bar {
+  display: contents;
+}
+
+.bar .place {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-4);
+  border-color: transparent;
+  background: none;
+  color: var(--text-on-cover);
+}
+
+.bar .place:first-child {
+  margin-left: var(--space-5);
+}
+
+.bar .place + .place {
+  margin-left: -12px;
+}
+
+.bar .account.account {
+  order: 2;
+  margin-left: 0;
+}
+
+.bar .place:hover,
+.bar .place:active {
+  background: var(--accent-hover);
+}
+
+/* Three signs for the place she is on, none of them a colour alone. */
+.bar .place[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 7px;
+}
+
+.place svg {
+  display: none;
+}
+
+/* Under 640 pixels the bar stands at the foot of the screen, 58 pixels high and
+ * the part of the screen that the device keeps for itself.
+ * `--places-height` in the global sheet gives the page room for it. */
+@media (width < 40rem) {
+  .bar {
+    position: fixed;
+    z-index: 1;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--border-control);
+    background: var(--surface-panel);
+  }
+
+  .bar .place.place {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-1);
+    min-height: 57px;
+    margin: 0;
+    padding: 6px var(--space-2) var(--space-2);
+    border: 0;
+    border-top: 3px solid transparent;
+    border-radius: 0;
+    color: var(--text-muted);
+    font: var(--type-caption);
+    font-weight: 600;
+  }
+
+  .bar .place:hover,
+  .bar .place:active {
+    background: var(--surface-sunken);
+  }
+
+  .bar .place.place[aria-current="page"] {
+    border-top-color: var(--accent);
+    color: var(--accent);
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .place svg {
+    display: block;
+  }
+
+  /* The bar reaches three edges of the screen, so the mark is inside it, and it
+   * is ink, because the bar is paper. */
+  .bar .place:focus-visible {
+    outline-color: var(--focus);
+    outline-offset: -4px;
+    box-shadow: none;
+  }
+}

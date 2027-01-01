@@ -188,7 +188,7 @@ export type SetupGroup = GroupItem & { dates: readonly DateKey[] };
  * owner, 2026-12-31: "Ignore old groups"). A group with no lesson at all is
  * not old but new, for example one that she left before she ticked a date.
  */
-const needsDetails = (group: SetupGroup, today: DateKey): boolean =>
+export const needsDetails = (group: SetupGroup, today: DateKey): boolean =>
   (group.participants === null ||
     WEEKDAYS.every((day) => group.usualTimes[day] === undefined)) &&
   (group.dates.length === 0 || recentOf(group.dates, today).length > 0);

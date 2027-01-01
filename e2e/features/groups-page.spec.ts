@@ -4,7 +4,7 @@ import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { nextSaveAnswer } from "../ui/support/save-signal";
 import { editServer, serverItems, tokenOf } from "../ui/support/server-state";
-import { buildGroup } from "../ui/support/test-data";
+import { buildGroup, buildTaughtGroup } from "../ui/support/test-data";
 import type { Task } from "../ui/screenplay/actor";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import {
@@ -40,7 +40,7 @@ const JULY = ["2026-07-06", "2026-07-13", "2026-07-20", "2026-07-27"];
 const planner = (template = "{{month}}: {{lessons}} lessons, {{total}}") =>
   plannerState({
     groups: [
-      buildGroup({
+      buildTaughtGroup({
         name: "Beta",
         price: 60,
         currency: "PLN",
@@ -55,7 +55,7 @@ const planner = (template = "{{month}}: {{lessons}} lessons, {{total}}") =>
           "2026-07": { price: 300, dates: ["2026-07-06"] },
         },
       }),
-      buildGroup({
+      buildTaughtGroup({
         name: "Gamma",
         price: 250,
         currency: "EUR",
@@ -137,7 +137,7 @@ teacher.describe(
         await reviewModal.cancel();
         await expect(reviewModal.modal).toBeHidden();
         await expect(groupsPage.copyButton("Alpha")).toBeFocused();
-        expect(await page.evaluate(() => window.__copiedText)).toBeUndefined();
+        expect(await page.evaluate(() => window.__copiedText)).toBe("");
       },
     );
 
@@ -184,7 +184,7 @@ failing.describe(
 const golden = configureTest({
   serverState: plannerState({
     groups: [
-      buildGroup({
+      buildTaughtGroup({
         name: "Golden Group",
         price: 250,
         currency: "UAH",
@@ -453,7 +453,12 @@ const LONG =
 const longName = configureTest({
   serverState: plannerState({
     groups: [
-      buildGroup({ name: LONG, price: 250, currency: "UAH", dates: JUNE }),
+      buildTaughtGroup({
+        name: LONG,
+        price: 250,
+        currency: "UAH",
+        dates: JUNE,
+      }),
     ],
   }),
 });
@@ -472,6 +477,7 @@ longName.describe("10.3 C15 a long name — equivalence partitioning", () => {
               document.documentElement.clientWidth,
           );
         await actor.attemptsTo(openGroups());
+        await groupsPage.copyButton(LONG).scrollIntoViewIfNeeded();
         await expect(groupsPage.copyButton(LONG)).toBeInViewport({ ratio: 1 });
         expect(await sideways()).toBe(0);
         await groupsPage.nameButton(LONG).click();

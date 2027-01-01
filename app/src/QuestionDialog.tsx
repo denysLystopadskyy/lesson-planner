@@ -18,7 +18,7 @@ import styles from "./QuestionDialog.module.css";
 type Answer = {
   label: string;
   onClick: () => void;
-  look: "primary" | "quiet" | "danger-solid";
+  look: "primary" | "quiet" | "plain" | "danger-solid";
   /** The one with the focus. */
   safe?: boolean;
 };
@@ -77,7 +77,7 @@ export const QuestionDialog = ({
               key={answer.label}
               ref={answer.safe === true ? safe : undefined}
               type="button"
-              className={answer.look}
+              className={answer.look === "plain" ? undefined : answer.look}
               onClick={answer.onClick}
             >
               {answer.label}

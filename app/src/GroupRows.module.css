@@ -1,0 +1,188 @@
+/*
+ * A list of rows with one main action: the groups on Groups, and the months on
+ * the page of a group (batch 10.3). On a laptop each row is a line of a table;
+ * on a phone it is a block, with the button at the right of the amount.
+ */
+
+.rows {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+}
+
+.rows ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr) minmax(0, 1fr) 328px;
+  gap: 0 var(--space-6);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font: var(--type-caption);
+  font-weight: 600;
+}
+
+/* Two columns for buttons: **Enter details**, and the main one. */
+.row {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.1fr) minmax(0, 1.3fr) minmax(0, 1fr)
+    148px 156px;
+  align-items: center;
+  gap: 0 var(--space-6);
+  padding: var(--space-3) var(--space-5);
+}
+
+.row + .row {
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* A month has no details to enter. */
+.months .row {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr) minmax(0, 1fr) 156px;
+}
+
+.row .name {
+  grid-column: 1;
+  margin: 0;
+}
+
+/* The name is the way to the page of the group, so it looks like a link. */
+.row .name button {
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: var(--type-title-card);
+  font-variant-numeric: var(--digits);
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  /* A long name with no space must wrap, or the page scrolls sideways. */
+  overflow-wrap: anywhere;
+}
+
+.row .name button:hover {
+  text-decoration-thickness: 2px;
+}
+
+.row p {
+  margin: 0;
+}
+
+.usual {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--text-muted);
+  font: var(--type-caption);
+  font-variant-numeric: var(--digits);
+}
+
+.usual > span {
+  display: block;
+}
+
+.usual > .dot {
+  display: none;
+}
+
+.usual > .needed {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.sum {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.sum strong {
+  display: block;
+  font-weight: 600;
+}
+
+.sum span {
+  display: block;
+  color: var(--text-muted);
+  font: var(--type-caption);
+  font-variant-numeric: var(--digits);
+}
+
+.row .details,
+.row .action {
+  grid-row: 1;
+  justify-self: end;
+  padding-inline: var(--space-4);
+  white-space: nowrap;
+}
+
+.row .details {
+  grid-column: 4;
+}
+
+.row .action {
+  grid-column: -2;
+}
+
+.action svg {
+  margin-right: var(--space-2);
+}
+
+@media (width < 40rem) {
+  .columns {
+    display: none;
+  }
+
+  .row,
+  .months .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--space-4);
+    padding: var(--space-2) var(--space-5) var(--space-4);
+  }
+
+  .row .name {
+    grid-column: 1 / -1;
+  }
+
+  .withDetails .name {
+    grid-column: 1;
+  }
+
+  .row .details {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .usual {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-bottom: var(--space-3);
+  }
+
+  .row .usual {
+    margin-bottom: var(--space-3);
+  }
+
+  .usual > span,
+  .usual > .dot {
+    display: inline;
+  }
+
+  .sum {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .row .action {
+    grid-column: 2;
+    grid-row: 3;
+  }
+}
