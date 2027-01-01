@@ -2,6 +2,7 @@ import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
+import { answerQuestion } from "../ui/screenplay/tasks/account-tasks";
 import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 import { openScheduleEditor } from "../ui/screenplay/tasks/schedule-tasks";
 import { serverGroups, tokenOf } from "../ui/support/server-state";
@@ -9,10 +10,12 @@ import { serverGroups, tokenOf } from "../ui/support/server-state";
 /**
  * ISTQB technique: state transition testing on the calendar editor.
  *
- * States: the group overview, and the editor open with a pending selection.
- * Transitions out of the editor are Done, Cancel and Escape, and they are not
- * interchangeable — Done keeps, Cancel discards and returns to the overview,
- * Escape discards and closes the whole dialog without asking (DEF-012).
+ * States: the page of the group, and the page of its dates with a pending
+ * selection. Transitions out of the dates are Done and Cancel, and they are not
+ * interchangeable — Done keeps, Cancel asks and discards. Both lead back to the
+ * page of the group. Escape was a third one while the dates were in a dialog
+ * (DEF-012, until batch 10.3); another place and the browser's Back are in
+ * `places.spec.ts`.
  *
  * The clock is pinned, so the editor always opens on June 2026 and these tests
  * do not drift.
@@ -41,7 +44,7 @@ const openEditor = configureTest({
 
 openEditor.describe("Calendar editing — state transition testing", () => {
   openEditor(
-    "Opening the editor hides the monthly list and shows the pinned month",
+    "Opening the dates leaves the page of the group and shows the pinned month",
     async ({ actor }) => {
       const { calendarEditor, groupPage } = actor.abilityTo(BrowseTheWeb);
 
@@ -94,7 +97,7 @@ const cancelExit = configureTest({
 
 cancelExit.describe("Calendar editing — state transition testing", () => {
   cancelExit(
-    "Cancel discards the selection and returns to the list",
+    "Cancel asks, discards the selection and returns to the list",
     async ({ actor, request, sessionToken }) => {
       const { calendarEditor, groupPage, monthlyOverrides } =
         actor.abilityTo(BrowseTheWeb);
@@ -102,54 +105,19 @@ cancelExit.describe("Calendar editing — state transition testing", () => {
 
       await calendarEditor.dayCell(2026, 5, 8).click();
       await calendarEditor.cancelButton.click();
+      await actor.attemptsTo(answerQuestion("Discard them"));
 
-      // Nothing kept, and unlike Escape the dialog stays open. The screen is
+      // Nothing kept, and the page of the group is back. The screen is
       // the oracle that matters here: the account is empty of overrides before
       // the edit, so an immediate read of it would pass whatever the app did
       // with the pending day (the save is debounced). The list shows June with
       // no lessons, and the account still holds the seeded group with no
       // override.
       await expect(monthlyOverrides.lessonCount("2026-06")).toHaveText(
-        "(0 lessons)",
+        "each person, 0 lessons",
       );
       expect(await overrideKeys(request, sessionToken)).toEqual([]);
       await expect(groupPage.monthlySection).toBeVisible();
-      await expect(groupPage.section).toBeVisible();
     },
   );
 });
-
-const escapeExitDuringEdit = configureTest({
-  serverState: fixture(),
-});
-
-escapeExitDuringEdit.describe(
-  "Calendar editing — state transition testing",
-  () => {
-    escapeExitDuringEdit(
-      "Escape asks before throwing away a pending selection",
-      async ({ actor, page }) => {
-        const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-        await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
-
-        // Given a day picked but not saved
-        await calendarEditor.dayCell(2026, 5, 8).click();
-        await expect(calendarEditor.selectedDays()).toHaveCount(1);
-
-        // When Escape is pressed
-        let asked = false;
-        page.on("dialog", (dialog) => {
-          asked = true;
-          void dialog.dismiss();
-        });
-        await page.keyboard.press("Escape");
-
-        // Then the user is asked first, and dismissing keeps the work.
-        // Today no dialog appears at all: the whole group dialog closes and the
-        // selection is gone, with nothing said. Fixed in plan batch 3.4a.
-        expect(asked).toBe(true);
-        await expect(calendarEditor.selectedDays()).toHaveCount(1);
-      },
-    );
-  },
-);

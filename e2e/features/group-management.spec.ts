@@ -5,11 +5,10 @@ import { buildGroup, pickCurrency } from "../ui/support/test-data";
 import { expectAriaSnapshot } from "../ui/support/aria-snapshot";
 import {
   addGroup,
-  deleteGroup,
   editGroupInfo,
   openGroup,
 } from "../ui/screenplay/tasks/group-tasks";
-import { openCalendar } from "../ui/screenplay/tasks/place-tasks";
+import { openCalendar, openGroups } from "../ui/screenplay/tasks/place-tasks";
 import { groupRowLessonCount } from "../ui/screenplay/questions/group-questions";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import {
@@ -54,10 +53,14 @@ addGroupTest.describe("Group management — state transition testing", () => {
       );
     });
 
-    // Then its card appears in the list, counting no lessons yet.
+    // Then its row appears on the page Groups, with no lessons yet.
+    await actor.attemptsTo(openGroups());
+    await expect(
+      actor.abilityTo(BrowseTheWeb).planner.groupRow(addGroupData.name),
+    ).toContainText("No lessons yet");
     await expect(
       await actor.asks(groupRowLessonCount(addGroupData.name)),
-    ).toHaveText("0 planned lessons");
+    ).toHaveText("in June");
   });
 });
 
@@ -72,31 +75,43 @@ const editGroupTest = configureTest({
 
 editGroupTest.describe("Group editing — state transition testing", () => {
   editGroupTest(
-    "Editing name, price and currency updates both the modal and the card",
+    "Editing name, price and currency updates both the page of the group and its row",
     async ({ actor }) => {
       // Given an existing group, opened
       await actor.attemptsTo(openGroup(editGroupExisting.name));
 
-      // The dialog's structure is checked once, as an accessibility smoke check.
+      // The structure of the page is checked once, as an accessibility smoke check.
       // The assertions that carry the meaning of this test come after it.
       //
-      // The `- strong: /[A-Za-z]+ \d{4}/` line matches the month row the app
+      // The heading `/[A-Za-z]+ \d{4}/` matches the month row the app
       // always renders for the current month. It is month- and year-agnostic on
       // purpose: the seeded group has no lessons, so exactly one row renders and
       // this stays true across any month or year boundary without clock control.
-      const modal = actor.abilityTo(BrowseTheWeb).groupPage.section;
+      const section = actor.abilityTo(BrowseTheWeb).groupPage.section;
       await expectAriaSnapshot(
-        modal,
+        section,
         `
-- heading "Edit Group" [level=3]
-- text: /Group Name .* Default Price .* Currency .*/
-- button /Edit group details/
-- separator
-- heading "Monthly Overrides & Schedule" [level=4]
-- button /Edit Schedule/
-- strong: /[A-Za-z]+ \\d{4}/
-- text: /\\(\\d+ lessons\\) Total:\\s.* Per lesson:\\s.*/
-- button /Copy Payment Message/ [disabled]
+- button "All groups"
+- heading "${editGroupExisting.name}" [level=2]
+- button "Edit group details"
+- term: Default Price
+- definition
+- term: Participants
+- definition: Not entered yet
+- term: Usual times
+- definition
+- term: Usual length
+- definition: 90 minutes
+- region "Months":
+  - heading "Months" [level=3]
+  - button "Edit Schedule"
+  - list:
+    - listitem:
+      - heading /[A-Za-z]+ \\d{4}/ [level=4]
+      - paragraph: /Per lesson:\\s.*/
+      - paragraph:
+        - strong
+        - text: each person, 0 lessons
 - button "Delete Group"
 `,
       );
@@ -114,7 +129,7 @@ editGroupTest.describe("Group editing — state transition testing", () => {
         }),
       );
 
-      // Then the modal shows the new values
+      // Then the page shows the new values
       await actor.verifies(
         groupInfoUpdated({
           name: updatedName,
@@ -125,6 +140,7 @@ editGroupTest.describe("Group editing — state transition testing", () => {
 
       // And the card behind it follows the rename.
       await actor.attemptsTo(openCalendar());
+      await actor.abilityTo(BrowseTheWeb).places.openGroups();
       await actor.verifies(groupRowVisible(updatedName));
     },
   );
@@ -142,19 +158,19 @@ const deleteGroupTest = configureTest({
 deleteGroupTest.describe("Group deletion — state transition testing", () => {
   deleteGroupTest(
     "Deleting the only group returns the planner to its empty state",
-    async ({ actor, page }) => {
+    async ({ actor }) => {
       // Given the only group, opened
       await actor.attemptsTo(openGroup(deleteGroupExisting.name));
 
-      // When the user deletes it and confirms
-      const dialogPromise = page.waitForEvent("dialog");
-      const deletePromise = actor.attemptsTo(deleteGroup());
-      const dialog = await dialogPromise;
-
-      // The confirmation names the group, so it cannot be accepted blind.
-      expect(dialog.message()).toContain(deleteGroupExisting.name);
-      await dialog.accept();
-      await deletePromise;
+      // When the user deletes it, the question names the group, so it cannot be
+      // answered blind,
+      const { groupPage, accountPage } = actor.abilityTo(BrowseTheWeb);
+      await groupPage.deleteGroup();
+      await expect(accountPage.question).toContainText(
+        deleteGroupExisting.name,
+      );
+      // and she says yes.
+      await accountPage.answer("Delete group");
 
       // Then the planner is empty again.
       await actor.verifies(

@@ -1,7 +1,11 @@
 import type { Page } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
-import { giveUsualTimes, tokenOf } from "../ui/support/server-state";
+import {
+  giveDetails,
+  giveUsualTimes,
+  tokenOf,
+} from "../ui/support/server-state";
 import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import {
@@ -23,6 +27,7 @@ import {
 } from "../ui/screenplay/tasks/schedule-tasks";
 import { askToClearAllData } from "../ui/screenplay/tasks/data-reset-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
+import { openGroups } from "../ui/screenplay/tasks/place-tasks";
 import { expectAriaSnapshot } from "../ui/support/aria-snapshot";
 
 /**
@@ -89,6 +94,8 @@ const populated = () =>
  * touched, and the geometry and accessibility checks run before this.
  */
 const pinSavedTime = async (page: Page): Promise<void> => {
+  // The last click leaves the mouse on a button, which then has its hover look.
+  await page.mouse.move(0, 0);
   // A picture without the app's fonts is of another page (batch 10.1). The
   // fixture waits once; a reload or a new letter loads a file again.
   await page.evaluate(async () => {
@@ -108,27 +115,30 @@ const pinSavedTime = async (page: Page): Promise<void> => {
 const mainScreen = configureTest({ serverState: populated() });
 
 mainScreen.describe("Visual layout — state transition testing", () => {
-  mainScreen("The main screen", async ({ actor, page }) => {
-    const { planner, accountPage } = actor.abilityTo(BrowseTheWeb);
+  mainScreen("Calendar", async ({ actor, page }) => {
+    const { planner, places } = actor.abilityTo(BrowseTheWeb);
 
-    // The button shares the title's row, and Account ends that row at the right
+    // The places share the title's row, and Account ends that row at the right
     // margin. This is the assertion the 2a.3e layout bug would have failed: the
     // buttons sat on their own row, 46 px below the title.
     const title = await planner.pageTitle.boundingBox();
-    const addGroup = await planner.addGroupButton.boundingBox();
-    const account = await accountPage.link.boundingBox();
-    const list = await page.locator("#groupList").boundingBox();
+    const calendarPlace = await places.calendarButton.boundingBox();
+    const account = await places.accountButton.boundingBox();
+    const saved = await page.locator("#syncIndicator").boundingBox();
+    const week = await page.getByTestId("week-title").boundingBox();
     const viewport = page.viewportSize();
     expect(title).not.toBeNull();
-    expect(addGroup).not.toBeNull();
+    expect(calendarPlace).not.toBeNull();
     expect(account).not.toBeNull();
-    expect(list).not.toBeNull();
+    expect(saved).not.toBeNull();
+    expect(week).not.toBeNull();
     expect(viewport).not.toBeNull();
     if (
       title === null ||
-      addGroup === null ||
+      calendarPlace === null ||
       account === null ||
-      list === null ||
+      saved === null ||
+      week === null ||
       viewport === null
     ) {
       return;
@@ -137,18 +147,53 @@ mainScreen.describe("Visual layout — state transition testing", () => {
     const rowOf = (box: { y: number; height: number }) =>
       box.y + box.height / 2;
     // Same row as the title, within half a button's height.
-    expect(Math.abs(rowOf(addGroup) - rowOf(title))).toBeLessThan(
-      addGroup.height / 2,
+    expect(Math.abs(rowOf(calendarPlace) - rowOf(title))).toBeLessThan(
+      calendarPlace.height / 2,
     );
-    expect(Math.abs(rowOf(account) - rowOf(addGroup))).toBeLessThan(2);
+    expect(Math.abs(rowOf(account) - rowOf(calendarPlace))).toBeLessThan(2);
     // The last control in the banner reaches the right margin: 16 px of padding.
     expect(viewport.width - (account.x + account.width)).toBeLessThan(30);
-    expect(addGroup.x + addGroup.width).toBeLessThanOrEqual(account.x);
-    // The group list starts below the header, not beside or behind it.
-    expect(list.y).toBeGreaterThan(title.y + title.height);
+    // The saved line stands between the two places and Account.
+    expect(calendarPlace.x + calendarPlace.width).toBeLessThan(saved.x);
+    expect(saved.x + saved.width).toBeLessThanOrEqual(account.x);
+    // The page starts below the header, not beside or behind it.
+    expect(week.y).toBeGreaterThan(title.y + title.height);
 
     await pinSavedTime(page);
     await expect(page).toHaveScreenshot("main-screen.png");
+  });
+});
+
+/**
+ * Batch 10.3: Groups as a table on a laptop and as blocks on a phone, where the
+ * places are a bar. The first pictures of a phone in this file.
+ */
+const groupsPage = configureTest({ serverState: populated() });
+
+groupsPage.describe("Visual layout — state transition testing", () => {
+  for (const [name, viewport, picture] of [
+    ["a laptop", { width: 1280, height: 720 }, "groups.png"],
+    ["a phone", { width: 375, height: 667 }, "groups-phone.png"],
+  ] as const) {
+    groupsPage(
+      `Groups on ${name}`,
+      async ({ actor, page, request, sessionToken }) => {
+        // One group with its details and one without
+        await giveDetails(request, tokenOf(sessionToken), "Monday Beginners");
+        await page.reload();
+        await page.setViewportSize(viewport);
+        await actor.attemptsTo(openGroups());
+        await pinSavedTime(page);
+        await expect(page).toHaveScreenshot(picture);
+      },
+    );
+  }
+
+  groupsPage("The page of a group on a phone", async ({ actor, page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await actor.attemptsTo(openGroup("Monday Beginners"));
+    await pinSavedTime(page);
+    await expect(page).toHaveScreenshot("group-phone.png");
   });
 });
 
@@ -176,23 +221,18 @@ headerStructure.describe("Visual layout — state transition testing", () => {
         `
 - banner:
   - heading "Group Lesson Planner" [level=1]
-  - button "+ Add Group"
-  - button "Account"
-- region "Set up your groups":
-  - heading "Set up your groups" [level=2]
-  - paragraph: 2 to go
-  - button "Start"
-- region "Week 15–21 Jun 2026":
-  - heading "Week 15–21 Jun 2026" [level=2]
-  - button "Previous week"
-  - button "This week"
-  - button "Next week"
-  - list:
-    - listitem: Mon 15 Jun no time Monday Beginners today
-- heading "Monday Beginners" [level=2]
-- text: 3 planned lessons
-- heading "Wednesday Advanced" [level=2]
-- text: 0 planned lessons
+  - navigation "Places":
+    - button "Calendar"
+    - button "Groups"
+    - button "Account"
+- main:
+  - region "Week 15–21 Jun 2026":
+    - heading "Week 15–21 Jun 2026" [level=2]
+    - button "Previous week"
+    - button "This week"
+    - button "Next week"
+    - list:
+      - listitem: Mon 15 Jun no time Monday Beginners today
 `,
       );
     },
@@ -223,33 +263,49 @@ emptyScreen.describe("Visual layout — state transition testing", () => {
   });
 });
 
-/* ---------- The dialogs ---------- */
+/* ---------- The pages of a group ---------- */
 
-const dialog = configureTest({ serverState: populated() });
+const groupPages = configureTest({ serverState: populated() });
 
-dialog.describe("Visual layout — state transition testing", () => {
-  dialog("The group dialog", async ({ actor, page }) => {
+groupPages.describe("Visual layout — state transition testing", () => {
+  groupPages("The page of a group", async ({ actor, page }) => {
     const { groupPage } = actor.abilityTo(BrowseTheWeb);
     await actor.attemptsTo(openGroup("Monday Beginners"));
-
-    const panel = await groupPage.section.boundingBox();
-    const viewport = page.viewportSize();
-    expect(panel).not.toBeNull();
-    expect(viewport).not.toBeNull();
-    if (panel !== null && viewport !== null) {
-      // Centred horizontally, and not wider than the window.
-      const centre = panel.x + panel.width / 2;
-      expect(Math.abs(centre - viewport.width / 2)).toBeLessThan(10);
-      expect(panel.width).toBeLessThanOrEqual(viewport.width);
-      // The backdrop covers the window — this is what makes a click outside the
-      // panel close the dialog, and it is what the port lacked before 2a.3e.
-      const overlay = await groupPage.section.boundingBox();
-      expect(overlay?.width).toBeGreaterThanOrEqual(viewport.width - 1);
-      expect(overlay?.height).toBeGreaterThanOrEqual(viewport.height - 1);
-    }
+    await expectAriaSnapshot(
+      groupPage.section,
+      `
+- button "All groups"
+- heading "Monday Beginners" [level=2]
+- button "Edit group details": Edit
+- term: Default Price
+- term: Participants
+- term: Usual times
+- term: Usual length
+- region "Months":
+  - heading "Months" [level=3]
+  - button "Edit Schedule"
+  - list:
+    - listitem:
+      - heading "June 2026" [level=4]:
+        - button "June 2026"
+      - paragraph
+      - paragraph
+      - 'button "Copy message: June 2026"'
+- button "Delete Group"
+`,
+    );
 
     await pinSavedTime(page);
-    await expect(page).toHaveScreenshot("group-dialog.png");
+    await expect(page).toHaveScreenshot("group-page.png");
+  });
+
+  groupPages("The question before a group is deleted", async ({ actor }) => {
+    const { groupPage, accountPage, page } = actor.abilityTo(BrowseTheWeb);
+    await actor.attemptsTo(openGroup("Monday Beginners"));
+    await groupPage.deleteGroup();
+    await accountPage.questionTakesAnswers();
+    await pinSavedTime(page);
+    await expect(page).toHaveScreenshot("delete-group.png");
   });
 });
 
@@ -264,7 +320,7 @@ editForm.describe("Visual layout — state transition testing", () => {
     await expectAriaSnapshot(
       groupPage.section,
       `
-- heading "Edit Group" [level=3]
+- heading "Monday Beginners" [level=2]
 - text: Group Name
 - textbox
 - text: Default Price
@@ -282,19 +338,15 @@ editForm.describe("Visual layout — state transition testing", () => {
   - paragraph: /Times are in UTC/
 - button "Cancel"
 - button "Save"
-- heading "Monthly Overrides & Schedule" [level=4]
 `,
     );
-
-    // The pencil is gone while the form is open, as it is in the legacy page.
-    await expect(groupPage.editInfoButton).toBeHidden();
 
     await pinSavedTime(page);
     await expect(page).toHaveScreenshot("group-edit-form.png");
   });
 });
 
-/* Batch 8.7: the group editor in the setup and for a new group, and two dialogs. */
+/* Batch 8.7: people and times in the setup and for a new group, and two dialogs. */
 
 const setupForm = configureTest({ serverState: populated() });
 
@@ -312,7 +364,7 @@ setupForm.describe("Visual layout — state transition testing", () => {
     await expectAriaSnapshot(
       groupPage.section,
       `
-- heading "Monday Beginners" [level=3]
+- heading "Monday Beginners" [level=2]
 - text: 1 of 2
 - group "Monday Beginners":
   - spinbutton "How many people?": "4"
@@ -397,7 +449,7 @@ const calendar = configureTest({ serverState: populated() });
 
 calendar.describe("Visual layout — state transition testing", () => {
   calendar("The calendar editor", async ({ actor, page }) => {
-    const { calendarEditor, groupPage } = actor.abilityTo(BrowseTheWeb);
+    const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
     await actor.attemptsTo(openGroup("Monday Beginners"), openScheduleEditor());
 
     // Seven columns, and the grid sits under its weekday header rather than
@@ -417,10 +469,6 @@ calendar.describe("Visual layout — state transition testing", () => {
       expect(firstDay.x).toBeGreaterThanOrEqual(grid.x - 1);
       expect(firstDay.y).toBeGreaterThanOrEqual(grid.y - 1);
     }
-    // The pencil is hidden here too — `renderGroupInfo` hides it whenever
-    // either editor is open.
-    await expect(groupPage.editInfoButton).toBeHidden();
-
     await pinSavedTime(page);
     await expect(page).toHaveScreenshot("calendar-editor.png");
   });
@@ -469,6 +517,7 @@ reviewModal.describe("Visual layout — state transition testing", () => {
       modal.panel,
       `
 - heading "Review Payment Message" [level=3]
+- paragraph: Monday Beginners, June 2026
 - textbox
 - paragraph:
   - text: "A change here is for this message only. For all groups:"

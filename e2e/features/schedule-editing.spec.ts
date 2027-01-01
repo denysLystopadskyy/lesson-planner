@@ -1,3 +1,4 @@
+import { answerQuestion } from "../ui/screenplay/tasks/account-tasks";
 import { faker } from "@faker-js/faker";
 import { configureTest, expect } from "../ui/fixtures/test";
 import {
@@ -208,7 +209,7 @@ scheduleTest.describe("Schedule editing — state transition testing", () => {
 
     await expect(
       await actor.asks(monthRowLessonCount(monthKeyValue)),
-    ).toHaveText(`(${String(expectedCount)} lessons)`);
+    ).toHaveText(`each person, ${String(expectedCount)} lessons`);
     await expect(
       await actor.asks(monthRowTotalText(monthKeyValue)),
     ).toContainText(expectedTotal);
@@ -233,10 +234,11 @@ scheduleTest.describe("Schedule editing — state transition testing", () => {
     const days = selectedDates.map((date) => Number(date.split("-")[2]));
     await actor.attemptsTo(selectCalendarDays(year, monthIndex, days));
 
-    await actor.attemptsTo(cancelDateChanges());
+    // Since batch 10.3 Cancel asks before picked days are lost.
+    await actor.attemptsTo(cancelDateChanges(), answerQuestion("Discard them"));
 
     await expect(
       await actor.asks(monthRowLessonCount(monthKeyValue)),
-    ).toHaveText("(0 lessons)");
+    ).toHaveText("each person, 0 lessons");
   });
 });

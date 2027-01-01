@@ -1,14 +1,14 @@
+import { PlacesBar } from "../ui/pages/places-bar";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import {
   addGroup,
-  deleteGroup,
   editGroupInfo,
   openGroup,
 } from "../ui/screenplay/tasks/group-tasks";
-import { openCalendar } from "../ui/screenplay/tasks/place-tasks";
+import { openCalendar, openGroups } from "../ui/screenplay/tasks/place-tasks";
 import { groupRowLessonCount } from "../ui/screenplay/questions/group-questions";
 import { groupInfoUpdated } from "../ui/screenplay/assertions/group-assertions";
 import { emptyStateVisible } from "../ui/screenplay/assertions/planner-assertions";
@@ -40,11 +40,12 @@ emptyPlanner.describe("Ported groups", () => {
     async ({ actor }) => {
       await actor.attemptsTo(
         addGroup({ name: "Ported Group", price: 250, currency: "UAH" }),
+        openGroups(),
       );
 
       await expect(
         await actor.asks(groupRowLessonCount("Ported Group")),
-      ).toHaveText("0 planned lessons");
+      ).toHaveText("in June");
     },
   );
 });
@@ -84,15 +85,13 @@ const deletable = configureTest({
 deletable.describe("Ported groups", () => {
   deletable(
     "Deleting the only group returns the empty state",
-    async ({ actor, page, request, sessionToken }) => {
+    async ({ actor, request, sessionToken }) => {
       await actor.attemptsTo(openGroup("Doomed"));
 
-      const dialogPromise = page.waitForEvent("dialog");
-      const deletePromise = actor.attemptsTo(deleteGroup());
-      const dialog = await dialogPromise;
-      expect(dialog.message()).toContain("Doomed");
-      await dialog.accept();
-      await deletePromise;
+      const { accountPage, groupPage } = actor.abilityTo(BrowseTheWeb);
+      await groupPage.deleteGroup();
+      await expect(accountPage.question).toContainText("Doomed");
+      await accountPage.answer("Delete group");
 
       await actor.verifies(emptyStateVisible("empty state after delete"));
       await expect
@@ -118,17 +117,19 @@ cancelRevertsPrice.describe("Ported groups", () => {
   cancelRevertsPrice(
     "Cancel discards a price edit — DEF-008 is not inherited",
     async ({ actor, request, sessionToken }) => {
-      const { groupPage } = actor.abilityTo(BrowseTheWeb);
+      const { accountPage, groupPage } = actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(openGroup("Exit Fixture"));
 
       await groupPage.enterEditMode();
       await groupPage.groupPriceInput.fill("777");
+      // Since batch 10.3 Cancel asks before something typed is lost.
       await groupPage.cancelButton.click();
+      await accountPage.answer("Discard it");
 
       // The legacy app shows "UAH 777.00" here while storage still holds 100.
       // The screen is the oracle that counts: a save is debounced, so a read
       // of the account straight after would pass whatever the app did.
-      await expect(groupPage.priceDisplay).toHaveText("UAH 100.00");
+      await expect(groupPage.priceDisplay).toHaveText("UAH\u00a0100.00");
       expect(
         await serverPriceOf(request, tokenOf(sessionToken), "Exit Fixture"),
       ).toBe(100);
@@ -180,11 +181,13 @@ markupName.describe("Ported groups", () => {
       // being tagged for both apps.
       // Located by the frozen dataset hook, not by a styling class: the card's
       // classes are scoped to its component since batch 2b.7.
+      await new PlacesBar(page).openGroups();
       const card = page.locator("[data-group-name]").first();
       await expect
         .poll(() => serverGroupNames(request, tokenOf(sessionToken)))
         .toEqual(["<b>bold</b>"]);
       await expect(card.locator("b")).toHaveCount(0);
+      await new PlacesBar(page).openGroups();
       await expect(card.getByTestId("group-card-name")).toHaveText(
         "<b>bold</b>",
       );
@@ -203,6 +206,7 @@ hookSubset.describe("Ported groups", () => {
     "The group-level frozen hooks are present on the ported markup",
     async ({ actor }) => {
       const { planner } = actor.abilityTo(BrowseTheWeb);
+      await actor.abilityTo(BrowseTheWeb).places.openGroups();
       const card = planner.groupRow("Hooked");
 
       // The four hooks this slice is responsible for. The remaining ten need
@@ -210,9 +214,10 @@ hookSubset.describe("Ported groups", () => {
       // runs against /next/ from 2a.3d — see the batch page.
       await expect(card).toBeVisible();
       await expect(card).toHaveAttribute("data-group-index", "0");
+      await actor.abilityTo(BrowseTheWeb).places.openGroups();
       await expect(card.getByTestId("group-card-name")).toHaveText("Hooked");
       await expect(card.getByTestId("group-card-lesson-count")).toHaveText(
-        "0 planned lessons",
+        "in June",
       );
     },
   );

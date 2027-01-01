@@ -1,4 +1,5 @@
 import type { APIRequestContext, Page } from "@playwright/test";
+import { PlacesBar } from "../ui/pages/places-bar";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { nextSaveAnswer } from "../ui/support/save-signal";
@@ -16,7 +17,8 @@ import {
   openAddGroup,
   openGroup,
 } from "../ui/screenplay/tasks/group-tasks";
-import { openCalendar } from "../ui/screenplay/tasks/place-tasks";
+import { openCalendar, openGroups } from "../ui/screenplay/tasks/place-tasks";
+import { answerQuestion } from "../ui/screenplay/tasks/account-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
 import {
   openScheduleEditor,
@@ -31,7 +33,7 @@ import {
 import { weekLessons } from "../ui/screenplay/questions/week-questions";
 
 /**
- * The group editor and its three uses — plan batch 8.7, test conditions C12 to
+ * The form of a group and its uses — plan batch 8.7, test conditions C12 to
  * C14, C20, C23, C24 and C29 (docs/plan/p8-07-lesson-times.md). The approved
  * design is docs/superpowers/specs/2026-12-31-group-editor-design.md.
  *
@@ -52,23 +54,7 @@ const twoGroups = configureTest({
   }),
 });
 
-const UNTOUCHED = [
-  "Mon 15 Jun no time Alpha today",
-  "Wed 17 Jun no time Alpha",
-  "Thu 18 Jun no time Beta",
-];
-
-const ASKS = "Discard what you typed? It has not been saved yet.";
-
-/** Answers every question of the browser, and keeps what it asked. */
-const answering = (page: Page, answer: "stay" | "leave"): string[] => {
-  const asked: string[] = [];
-  page.on("dialog", (dialog) => {
-    asked.push(dialog.message());
-    void (answer === "stay" ? dialog.dismiss() : dialog.accept());
-  });
-  return asked;
-};
+const ASKS = "Discard what you typed?";
 
 /** Name and participants of every group on the server. */
 const savedPeople = async (request: APIRequestContext, token: string) =>
@@ -95,6 +81,7 @@ twoGroups.describe(
         const token = tokenOf(sessionToken);
         const { groupPage, groupSetup } = actor.abilityTo(BrowseTheWeb);
         // Given two groups that need details,
+        await actor.attemptsTo(openGroups());
         await expect(groupSetup.card).toContainText("2 to go");
 
         // when she starts, the first one asks for people and its own days only,
@@ -128,7 +115,7 @@ twoGroups.describe(
         await expect(groupPage.lengthLine).toHaveText(/^90 minutes/);
         await expect(groupPage.dayInputs).toHaveCount(1);
 
-        // After the last one the dialog closes, and the card is gone.
+        // After the last one she is on Groups again, and the card is gone.
         answer = nextSaveAnswer(page);
         await actor.attemptsTo(
           typeTimes({ participants: "2", times: { Thursday: "09:15" } }),
@@ -137,6 +124,7 @@ twoGroups.describe(
         expect((await answer).status()).toBe(200);
         await expect(groupPage.section).toBeHidden();
         await expect(groupSetup.card).toHaveCount(0);
+        await actor.attemptsTo(openCalendar());
         await expect(await actor.asks(weekLessons())).toHaveText([
           "Mon 15 Jun 17:00 Alpha today",
           "Wed 17 Jun 18:30 Alpha",
@@ -220,7 +208,7 @@ twoGroups.describe(
       "Groups that hold 60 from before: the editor says 90, and only her Save writes it",
       async ({ actor, page, request, sessionToken }) => {
         const token = tokenOf(sessionToken);
-        const { groupPage } = actor.abilityTo(BrowseTheWeb);
+        const { groupPage, accountPage } = actor.abilityTo(BrowseTheWeb);
         const lengths = async () => {
           const items = await serverItems(request, token);
           return {
@@ -237,9 +225,8 @@ twoGroups.describe(
         }));
         await page.reload();
         const before = await lengths();
-        const asked = answering(page, "leave");
 
-        // The summary shows what is stored.
+        // The page of the group shows what is stored.
         await actor.attemptsTo(openGroup("Alpha"));
         await expect(groupPage.usualMinutesDisplay).toHaveText("60 minutes");
         await actor.attemptsTo(openCalendar());
@@ -249,7 +236,7 @@ twoGroups.describe(
         await expect(groupPage.lengthLine).toHaveText(/^90 minutes/);
         await actor.attemptsTo(openCalendar());
         await expect(groupPage.section).toBeHidden();
-        expect(asked).toEqual([]);
+        await expect(accountPage.question).toHaveCount(0);
         expect(await lengths()).toEqual(before);
 
         const answer = nextSaveAnswer(page);
@@ -304,6 +291,7 @@ fourGroups.describe(
       async ({ actor, request, sessionToken }) => {
         const token = tokenOf(sessionToken);
         const { groupPage, groupSetup } = actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(openGroups());
         await expect(groupSetup.card).toContainText("3 to go");
         await actor.attemptsTo(startGroupSetup());
         await expect(groupPage.title).toHaveText("Group 1");
@@ -342,12 +330,12 @@ fourGroups.describe(
     );
 
     for (const [way, leave] of [
-      ["Escape", openCalendar()],
+      ["Another place", openCalendar()],
       ["The browser's Back", goBackInHistory()],
     ] as const) {
       fourGroups(
-        `${way} at the second group closes the setup, and the first stays saved`,
-        async ({ actor, page }) => {
+        `${way} at the second group ends the round, and the first stays saved`,
+        async ({ actor }) => {
           const { groupPage, groupSetup } = actor.abilityTo(BrowseTheWeb);
           await actor.attemptsTo(
             startGroupSetup(),
@@ -357,20 +345,21 @@ fourGroups.describe(
           await expect(groupPage.title).toHaveText("Group 2");
           await actor.attemptsTo(leave);
           await expect(groupPage.section).toBeHidden();
+          await actor.attemptsTo(openGroups());
           await expect(groupSetup.card).toContainText("2 to go");
+          await actor.attemptsTo(openCalendar());
           await expect(await actor.asks(weekLessons())).toHaveText([
             "Mon 15 Jun 17:00 Group 1 today",
             "Tue 16 Jun no time Group 2",
             "Tue 16 Jun no time Group 10",
             "Wed 17 Jun no time Complete",
           ]);
-          expect(new URL(page.url()).hash).toMatch(/^(#\/)?$/);
         },
       );
     }
 
     fourGroups(
-      "The address of the setup, with nothing to set up, is the main page",
+      "The address of the setup, with nothing to set up, shows Groups",
       async ({ actor, page, request, sessionToken }) => {
         const { groupPage, groupSetup } = actor.abilityTo(BrowseTheWeb);
         await page.goto("/#/setup");
@@ -386,6 +375,7 @@ fourGroups.describe(
           })),
         }));
         await page.reload();
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toHaveCount(4);
         await expect(groupPage.section).toHaveCount(0);
         await expect(groupSetup.card).toHaveCount(0);
@@ -497,7 +487,7 @@ fiveAlike.describe(
     // it came would go back twice and leave the planner (DEF-068).
     for (const button of ["Save", "Skip"]) {
       twoGroups(
-        `A double click on ${button} at the last group closes the setup, and the planner is still there`,
+        `A double click on ${button} at the last group ends the round, and the planner is still there`,
         async ({ actor, page }) => {
           const { groupPage, planner } = actor.abilityTo(BrowseTheWeb);
           const { origin } = new URL(page.url());
@@ -521,6 +511,7 @@ fiveAlike.describe(
             () => new Promise((resolve) => setTimeout(resolve, 300)),
           );
           expect(page.url()).toContain(origin);
+          await new PlacesBar(page).openGroups();
           await expect(planner.groupRow("Beta")).toBeVisible();
         },
       );
@@ -583,10 +574,14 @@ const withOldGroup = configureTest({
 withOldGroup.describe("C30 Old groups — decision table testing", () => {
   // The owner, 2026-12-31: "Ignore old groups".
   withOldGroup(
-    "The card and the round leave the old group out, and it keeps its dialog and its editor",
+    "The card and the round leave the old group out, and it keeps its page and its form",
     async ({ actor, page, request, sessionToken }) => {
-      const { groupPage, groupSetup } = actor.abilityTo(BrowseTheWeb);
+      const { groupPage, groupSetup, groupsPage } =
+        actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openGroups());
       await expect(groupSetup.card).toContainText("3 to go");
+      await expect(groupsPage.row("Old")).toContainText("No number of people");
+      await expect(groupsPage.enterDetailsButton("Old")).toHaveCount(0);
       await actor.attemptsTo(startGroupSetup());
       for (const [name, counter] of [
         ["At the edge", "1 of 3"],
@@ -623,11 +618,12 @@ const onlyOldGroup = configureTest({
 
 onlyOldGroup.describe("C30 Old groups — decision table testing", () => {
   onlyOldGroup(
-    "With only an old group there is no card, and the address of the setup is the main page",
+    "With only an old group there is no card, and the address of the setup shows Groups",
     async ({ actor, page }) => {
       const { groupPage, groupSetup, planner } = actor.abilityTo(BrowseTheWeb);
       await page.goto("/#/setup");
       await page.reload();
+      await new PlacesBar(page).openGroups();
       await expect(planner.groupRow("Old")).toBeVisible();
       await expect(groupSetup.card).toHaveCount(0);
       await expect(groupPage.section).toHaveCount(0);
@@ -665,113 +661,52 @@ edgeGroup.describe("C30 Old groups — decision table testing", () => {
   );
 });
 
+// Another place, the browser's Back and **Cancel** are in `places.spec.ts` (batch
+// 10.3, C7), for every page that edits. Here is what only the round and the form
+// of people and times have.
 twoGroups.describe(
   "C13 The ways out of the editor — decision table testing",
   () => {
-    twoGroups(
-      "Nothing typed: Skip, Escape and a click outside ask nothing",
-      async ({ actor, page }) => {
-        const { groupPage } = actor.abilityTo(BrowseTheWeb);
-        const asked = answering(page, "stay");
-        await actor.attemptsTo(startGroupSetup(), skipGroup());
-        await expect(groupPage.title).toHaveText("Beta");
-        await actor.attemptsTo(openCalendar());
-        await expect(groupPage.section).toBeHidden();
-        await actor.attemptsTo(startGroupSetup());
-        await groupPage.section.click({ position: { x: 5, y: 5 } });
-        await expect(groupPage.section).toBeHidden();
-        expect(asked).toEqual([]);
-      },
-    );
-
-    const ways = {
-      Escape: (page: Page) => page.keyboard.press("Escape"),
-      "A click outside": (page: Page) =>
-        page.locator("#groupPage").click({ position: { x: 5, y: 5 } }),
-      Skip: (page: Page) => page.getByRole("button", { name: "Skip" }).click(),
-    };
-    for (const [way, leave] of Object.entries(ways)) {
-      twoGroups(
-        `Something typed: ${way} asks, and she can stay or leave`,
-        async ({ actor, page, request, sessionToken }) => {
-          const { groupPage } = actor.abilityTo(BrowseTheWeb);
-          await actor.attemptsTo(
-            startGroupSetup(),
-            typeTimes({ participants: "4" }),
-          );
-          const asked: string[] = [];
-          page.once("dialog", (dialog) => {
-            asked.push(dialog.message());
-            void dialog.dismiss();
-          });
-          await leave(page);
-          await expect(groupPage.participantsInput).toHaveValue("4");
-          expect(asked).toEqual([ASKS]);
-
-          page.once("dialog", (dialog) => {
-            asked.push(dialog.message());
-            void dialog.accept();
-          });
-          await leave(page);
-          if (way === "Skip") {
-            await expect(groupPage.title).toHaveText("Beta");
-          } else {
-            await expect(groupPage.section).toBeHidden();
-          }
-          expect(asked).toEqual([ASKS, ASKS]);
-          expect(await savedPeople(request, tokenOf(sessionToken))).toEqual([
-            ["Alpha", null],
-            ["Beta", null],
-          ]);
-        },
-      );
-    }
+    twoGroups("Nothing typed: Skip asks nothing", async ({ actor }) => {
+      const { groupPage, accountPage } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(startGroupSetup(), skipGroup());
+      await expect(groupPage.title).toHaveText("Beta");
+      await expect(accountPage.question).toHaveCount(0);
+    });
 
     twoGroups(
-      "Something typed: the browser's Back asks too",
-      async ({ actor, page }) => {
-        twoGroups.fixme(
-          true,
-          "DEF-072: the browser's Back leaves an editor with no question",
-        );
-        const asked = answering(page, "stay");
+      "Something typed: Skip asks, and she can stay or go on",
+      async ({ actor, request, sessionToken }) => {
+        const { groupPage, accountPage } = actor.abilityTo(BrowseTheWeb);
         await actor.attemptsTo(
           startGroupSetup(),
+          typeTimes({ participants: "4" }),
+          skipGroup(),
+        );
+        await expect(accountPage.question).toContainText(ASKS);
+        await actor.attemptsTo(answerQuestion("Keep editing"));
+        await expect(groupPage.participantsInput).toHaveValue("4");
+
+        await actor.attemptsTo(skipGroup(), answerQuestion("Discard it"));
+        await expect(groupPage.title).toHaveText("Beta");
+        expect(await savedPeople(request, tokenOf(sessionToken))).toEqual([
+          ["Alpha", null],
+          ["Beta", null],
+        ]);
+
+        // The next group asks too: the answer was for the one before.
+        await actor.attemptsTo(
           typeTimes({ participants: "4" }),
           goBackInHistory(),
         );
-        await expect.poll(() => asked).toEqual([ASKS]);
+        await expect(accountPage.question).toContainText(ASKS);
       },
     );
 
+    // Confirmation testing of DEF-073: a dialog hid the message.
     twoGroups(
-      "Something typed: she stays in the dialog, however often she presses Escape",
+      "A save that the server refuses during the setup is told on the same page",
       async ({ actor, page }) => {
-        twoGroups.fixme(
-          true,
-          "DEF-074: after three refused closes the browser closes the dialog itself",
-        );
-        const { groupPage } = actor.abilityTo(BrowseTheWeb);
-        const asked = answering(page, "stay");
-        await actor.attemptsTo(
-          startGroupSetup(),
-          typeTimes({ participants: "4" }),
-        );
-        for (let press = 1; press <= 4; press += 1) {
-          await page.keyboard.press("Escape");
-          await expect(groupPage.section).toBeVisible();
-        }
-        expect(asked).toEqual([ASKS, ASKS, ASKS, ASKS]);
-      },
-    );
-
-    twoGroups(
-      "A save that the server refuses during the setup is told inside the dialog",
-      async ({ actor, page }) => {
-        twoGroups.fixme(
-          true,
-          "DEF-073: the message is on the page behind the dialog",
-        );
         const { groupPage } = actor.abilityTo(BrowseTheWeb);
         await page.route("**/api/planner/changes", (route) =>
           route.fulfill({
@@ -785,110 +720,50 @@ twoGroups.describe(
           typeTimes({ participants: "4" }),
           saveEditor(),
         );
-        await expect(groupPage.section).toContainText(
-          /not saved|sign in to save/i,
-        );
-      },
-    );
-
-    // The months stay under the open editor, and their buttons open the
-    // calendar in its place.
-    twoGroups(
-      "Something typed: Edit Schedule asks, and she can stay or go on to the calendar",
-      async ({ actor, page }) => {
-        const { groupPage, calendarEditor } = actor.abilityTo(BrowseTheWeb);
-        await actor.attemptsTo(openGroup("Alpha"));
-        await groupPage.enterEditMode();
-        await actor.attemptsTo(typeTimes({ participants: "4" }));
-
-        const asked: string[] = [];
-        page.once("dialog", (dialog) => {
-          asked.push(dialog.message());
-          void dialog.dismiss();
-        });
-        await groupPage.openScheduleEditor();
-        await expect(groupPage.participantsInput).toHaveValue("4");
-        expect(asked).toEqual([ASKS]);
-
-        page.once("dialog", (dialog) => void dialog.accept());
-        await groupPage.openScheduleEditor();
-        await expect(calendarEditor.dayCell(2026, 5, 15)).toBeVisible();
-        await actor.attemptsTo(cancelDateChanges());
-        await expect(groupPage.participantsDisplay).toHaveText(
-          "Not entered yet",
-        );
+        await expect(groupPage.title).toHaveText("Beta");
+        await expect(page.getByRole("alert")).toContainText(/sign in to save/i);
+        await expect(page.getByRole("alert")).toBeInViewport();
       },
     );
 
     twoGroups(
       "A time typed only in part counts as typed",
       async ({ actor, page }) => {
-        const { groupPage } = actor.abilityTo(BrowseTheWeb);
-        const asked = answering(page, "stay");
+        const { groupPage, accountPage } = actor.abilityTo(BrowseTheWeb);
         await actor.attemptsTo(startGroupSetup());
         await groupPage.dayInput("Monday").focus();
         await page.keyboard.type("05");
         await actor.attemptsTo(skipGroup());
-        await expect.poll(() => asked).toEqual([ASKS]);
+        await expect(accountPage.question).toContainText(ASKS);
         await expect(groupPage.title).toHaveText("Alpha");
       },
     );
 
-    // Chromium sends `cancel` twice for one Escape in a time field, and the
-    // second cannot be refused: the app went back twice and left the planner.
+    // Chromium sends `cancel` twice for one Escape in a time field. That closed
+    // the dialog twice, and a page has nothing that Escape closes.
+    twoGroups("Escape in a time field changes nothing", async ({ actor }) => {
+      const { groupPage, accountPage } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(
+        startGroupSetup(),
+        typeTimes({ times: { Monday: "17:00" } }),
+      );
+      await groupPage.dayInput("Monday").press("Escape");
+      await expect(groupPage.dayInput("Monday")).toHaveValue("17:00");
+      await expect(accountPage.question).toHaveCount(0);
+    });
+
     twoGroups(
-      "Escape in a time field, nothing typed: only the setup closes",
+      "After Cancel and Discard it the next edit starts from what is stored",
       async ({ actor }) => {
         const { groupPage } = actor.abilityTo(BrowseTheWeb);
-        await actor.attemptsTo(startGroupSetup());
-        await groupPage.dayInput("Monday").press("Escape");
-        await expect(await actor.asks(weekLessons())).toHaveText(UNTOUCHED);
-        await expect(groupPage.section).toBeHidden();
-      },
-    );
-
-    twoGroups(
-      "Escape in a time field, a time typed: one question, and she can stay",
-      async ({ actor, page }) => {
-        const { groupPage } = actor.abilityTo(BrowseTheWeb);
-        await actor.attemptsTo(
-          startGroupSetup(),
-          typeTimes({ times: { Monday: "17:00" } }),
-        );
-        const asked = answering(page, "stay");
-        await groupPage.dayInput("Monday").press("Escape");
-        expect(asked).toHaveLength(1);
-        await expect(groupPage.dayInput("Monday")).toHaveValue("17:00");
-      },
-    );
-
-    twoGroups(
-      "Escape in a time field of one group's editor: only the dialog closes",
-      async ({ actor }) => {
-        const { groupPage } = actor.abilityTo(BrowseTheWeb);
-        await actor.attemptsTo(openGroup("Alpha"));
-        await groupPage.enterEditMode();
-        await groupPage.dayInput("Monday").press("Escape");
-        await expect(await actor.asks(weekLessons())).toHaveText(UNTOUCHED);
-        await expect(groupPage.section).toBeHidden();
-      },
-    );
-
-    twoGroups(
-      "Cancel in one group's editor goes back to the summary and asks nothing",
-      async ({ actor, page }) => {
-        const { groupPage } = actor.abilityTo(BrowseTheWeb);
-        const asked = answering(page, "stay");
         await actor.attemptsTo(openGroup("Alpha"));
         await groupPage.enterEditMode();
         await actor.attemptsTo(typeTimes({ participants: "4" }));
         await groupPage.cancelGroupEdit();
+        await actor.attemptsTo(answerQuestion("Discard it"));
         await expect(groupPage.participantsDisplay).toHaveText(
           "Not entered yet",
         );
-        expect(asked).toEqual([]);
-
-        // The next edit starts from what is stored.
         await groupPage.enterEditMode();
         await expect(groupPage.participantsInput).toHaveValue("");
       },
@@ -1061,7 +936,7 @@ twoGroups.describe("C24 Use 3, a new group — scenario-based testing", () => {
   const gamma = { name: "Gamma", price: 200, currency: "UAH" };
 
   twoGroups(
-    "Name and price, then the calendar, then people and the ticked days; Save closes",
+    "Name and price, then the dates, then people and the ticked days; Save leads to Groups",
     async ({ actor, page, request, sessionToken }) => {
       const token = tokenOf(sessionToken);
       const { groupPage, calendarEditor, groupSetup } =
@@ -1095,8 +970,11 @@ twoGroups.describe("C24 Use 3, a new group — scenario-based testing", () => {
         saveEditor(),
       );
 
+      // She is where she started, on Groups.
       await expect(groupPage.section).toBeHidden();
+      await expect(page).toHaveURL(/#\/groups$/);
       await expect(groupSetup.card).toContainText("2 to go");
+      await actor.attemptsTo(openCalendar());
       await expect(await actor.asks(weekLessons())).toHaveText([
         "Mon 15 Jun no time Alpha today",
         "Tue 16 Jun 10:00 Gamma",
@@ -1106,7 +984,6 @@ twoGroups.describe("C24 Use 3, a new group — scenario-based testing", () => {
       await expect
         .poll(() => savedGroups(request, token))
         .toContainEqual(["Gamma", 3, { "2": "10:00", "5": "11:00" }, 90]);
-      expect(new URL(page.url()).hash).toMatch(/^(#\/)?$/);
     },
   );
 
@@ -1169,11 +1046,12 @@ twoGroups.describe("C24 Use 3, a new group — scenario-based testing", () => {
   );
 
   twoGroups(
-    "Cancel in the calendar closes the dialog; the group stays, and the card counts it",
-    async ({ actor }) => {
+    "Cancel in the dates leads to Groups; the group stays, and the card counts it",
+    async ({ actor, page }) => {
       const { groupPage, planner, groupSetup } = actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(addGroup(gamma), cancelDateChanges());
       await expect(groupPage.section).toBeHidden();
+      await new PlacesBar(page).openGroups();
       await expect(planner.groupRow("Gamma")).toBeVisible();
       await expect(groupSetup.card).toContainText("3 to go");
     },
@@ -1201,7 +1079,7 @@ withPrices.describe(
   () => {
     for (const setUp of [false, true]) {
       withPrices(
-        `A group that ${setUp ? "is set up" : "needs details"}: the card, then Copy Payment Message`,
+        `A group that ${setUp ? "is set up" : "needs details"}: the group, then Copy message`,
         async ({ actor, page, request, sessionToken }) => {
           const { reviewModal } = actor.abilityTo(BrowseTheWeb);
           if (setUp) {
@@ -1240,14 +1118,12 @@ twoGroups.describe(
         await groupPage.addDayButton.click();
         await groupPage.changeLengthButton.click();
 
-        const measured = await groupPage.section.evaluate((dialog) => {
-          const panel = dialog.querySelector(".modal");
+        const measured = await groupPage.section.evaluate((section) => {
           return {
             page:
               document.documentElement.scrollWidth -
               document.documentElement.clientWidth,
-            panel: panel === null ? NaN : panel.scrollWidth - panel.clientWidth,
-            controls: [...dialog.querySelectorAll("input, button")].map(
+            controls: [...section.querySelectorAll("input, button")].map(
               (control) => {
                 const { width, height } = control.getBoundingClientRect();
                 return Math.min(width, height);
@@ -1256,7 +1132,6 @@ twoGroups.describe(
           };
         });
         expect(measured.page).toBeLessThanOrEqual(0);
-        expect(measured.panel).toBeLessThanOrEqual(0);
         // People, two days, the length, Add a day with five days, Save, Skip.
         expect(measured.controls).toHaveLength(12);
         expect(Math.min(...measured.controls)).toBeGreaterThanOrEqual(24);

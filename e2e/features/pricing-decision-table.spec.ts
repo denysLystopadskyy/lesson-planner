@@ -167,9 +167,13 @@ rowStructure.describe("Effective price — decision table", () => {
     await expectAriaSnapshot(
       monthlyOverrides.rowByMonthKey("2026-07"),
       `
-- strong: /July 2026/
-- text: /\\(2 lessons\\) Total:\\s.* Per lesson:\\s.*/
-- button /Copy Payment Message/
+- heading "July 2026" [level=4]:
+  - button "July 2026"
+- paragraph: /Per lesson:\\s.*/
+- paragraph:
+  - strong
+  - text: each person, 2 lessons
+- 'button "Copy message: July 2026"'
 `,
     );
   });

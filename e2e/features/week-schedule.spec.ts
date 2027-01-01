@@ -243,9 +243,7 @@ withGroups.describe(
         await expect(await actor.asks(weekTitle())).toHaveText(NEXT_WEEK);
 
         await actor.attemptsTo(openGroup("Alpha"));
-        // The page behind the dialog does not jump to this week.
-        await expect(await actor.asks(weekTitle())).toHaveText(NEXT_WEEK);
-
+        // The week is not forgotten while she is on another page.
         await actor.attemptsTo(openCalendar());
         await expect(await actor.asks(weekTitle())).toHaveText(NEXT_WEEK);
       },

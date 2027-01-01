@@ -1,3 +1,4 @@
+import { PlacesBar } from "../ui/pages/places-bar";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
@@ -31,6 +32,7 @@ nameOnAdd.describe("Group name — equivalence partitioning", () => {
       await expect
         .poll(() => serverGroupNames(request, tokenOf(sessionToken)))
         .toEqual(["Tuesday Beginners"]);
+      await actor.abilityTo(BrowseTheWeb).places.openGroups();
       await expect(
         planner.groupRow("Tuesday Beginners").getByTestId("group-card-name"),
       ).toHaveText("Tuesday Beginners");
@@ -108,6 +110,7 @@ duplicateName.describe("Group name — equivalence partitioning", () => {
       await expect
         .poll(() => serverGroupNames(request, tokenOf(sessionToken)))
         .toEqual(["Same Name", "Same Name"]);
+      await new PlacesBar(page).openGroups();
       await expect(planner.groupRow("Same Name")).toHaveCount(2);
     },
   );

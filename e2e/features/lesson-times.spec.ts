@@ -205,6 +205,7 @@ twoGroups.describe(
         await actor.attemptsTo(
           typeTimes({ times: { Monday: "18:00" } }),
           saveEditor(),
+          openCalendar(),
         );
         await expect(await actor.asks(weekLessons())).toHaveText([
           "Mon 15 Jun 16:30 Alpha today",

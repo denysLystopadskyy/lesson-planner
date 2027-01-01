@@ -89,6 +89,7 @@ oneGroup.describe(
         await expect(conflict).toHaveCount(0);
 
         // Then the group and its lessons have the old time again,
+        await other.attemptsTo(openCalendar());
         await expect(await other.asks(weekLessons())).toHaveText([
           "Mon 15 Jun 17:00 Renamed today",
           "Wed 17 Jun 17:00 Renamed",

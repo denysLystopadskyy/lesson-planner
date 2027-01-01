@@ -31,7 +31,9 @@ test.describe("The local test sign-in — scenario-based testing", () => {
 
     // Then her planner opens, signed in as the test address
     await expect(page.getByTestId("account-link")).toBeVisible();
-    await expect(page.locator("#addGroupBtn")).toBeVisible();
+    await expect(
+      page.getByRole("navigation", { name: "Places" }),
+    ).toBeVisible();
 
     // When she signs out, and confirms
     const account = new AccountPage(page);
@@ -41,6 +43,8 @@ test.describe("The local test sign-in — scenario-based testing", () => {
 
     // Then the sign-in screen is back, and no planner
     await expect(page.getByTestId("sign-in-screen")).toBeVisible();
-    await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "Places" })).toHaveCount(
+      0,
+    );
   });
 });

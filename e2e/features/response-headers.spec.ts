@@ -1,3 +1,4 @@
+import { PlacesBar } from "../ui/pages/places-bar";
 import { configureTest } from "../ui/fixtures/test";
 import { expect } from "@playwright/test";
 import { plannerState } from "../ui/support/planner-state";
@@ -76,12 +77,13 @@ csp.describe(
           if (text.includes("Content Security Policy")) violations.push(text);
         });
 
-        // Open every dialog. `GroupPage` is the one that sets a style from
-        // JavaScript, which is what `style-src 'self'` would block if React wrote a
-        // style attribute rather than going through the CSSOM.
-        await page.getByRole("button", { name: "Policy Group" }).click();
-        await expect(page.getByRole("dialog")).toBeVisible();
-        await page.keyboard.press("Escape");
+        // Open every place. React goes through the CSSOM for a style, so
+        // `style-src 'self'` does not block one.
+        await new PlacesBar(page).openGroups();
+        await page
+          .getByRole("button", { name: "Policy Group", exact: true })
+          .click();
+        await expect(page.locator("#groupPage")).toBeVisible();
 
         // Account, and one of its questions (batch 10.2).
         await page.getByRole("button", { name: "Account" }).click();

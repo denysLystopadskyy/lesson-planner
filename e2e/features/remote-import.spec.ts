@@ -1,5 +1,6 @@
 import { promises as fs } from "fs";
 import type { APIRequestContext, Page } from "@playwright/test";
+import { PlacesBar } from "../ui/pages/places-bar";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { plannerKeys } from "../ui/support/planner-keys";
@@ -176,6 +177,7 @@ nonEmpty.describe("C6 Import in remote mode — scenario-based", () => {
         backToPlanner(),
       );
 
+      await new PlacesBar(page).openGroups();
       await expect(page.getByTestId("group-card-name")).toHaveText([
         "Monday Beginners",
         "Thursday Advanced",
@@ -253,6 +255,7 @@ nonEmpty.describe(
         // from before the import over the newer data she has just been shown.
         await expect(page.locator("#undoImportBtn")).toHaveCount(0);
         await actor.attemptsTo(backToPlanner());
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toHaveText([
           "From Another Device",
         ]);
@@ -302,6 +305,7 @@ nonEmpty.describe(
         await dialog.getByRole("button", { name: "Reload" }).click();
         await expect(dialog).toHaveCount(0);
         await actor.attemptsTo(backToPlanner());
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toHaveText([
           "From Another Device",
         ]);
@@ -456,17 +460,18 @@ nonEmpty.describe(
         const token = tokenOf(sessionToken);
         const file = testInfo.outputPath("her-backup.json");
         const { groupPage } = actor.abilityTo(BrowseTheWeb);
-        // Given the refused import, and a group of it that she left with Back,
-        await refusedImport({ actor, page, request, token, file }, () =>
-          actor.attemptsTo(openGroup("Alpha")),
-        );
+        // Given the refused import, and the form of its group that she left
+        // with Back,
+        await refusedImport({ actor, page, request, token, file }, async () => {
+          await actor.attemptsTo(openGroup("Alpha"));
+          await groupPage.enterEditMode();
+        });
         await page.goBack();
-        await expect(groupPage.section).toHaveCount(0);
+        await expect(groupPage.groupNameInput).toHaveCount(0);
 
-        // when she clicks Reload, goes Forward to the group and edits it,
+        // when she clicks Reload, and goes Forward to the form,
         const { answer } = await reloadOnItsWay(page);
         await page.goForward();
-        await groupPage.enterEditMode();
         await expect(groupPage.groupNameInput).toHaveValue("Alpha");
         // and the load answers, and she presses Save if it is there,
         answer();
@@ -481,8 +486,9 @@ nonEmpty.describe(
           "Monday Beginners",
           "Thursday Advanced",
         ]);
-        await expect(groupPage.section).toHaveCount(0);
-        await expect(page).not.toHaveURL(/#\/group/);
+        // The address is the one of a group that is gone, so Groups is shown.
+        await expect(groupPage.groupNameInput).toHaveCount(0);
+        await expect(page.locator("#groupsPage")).toBeVisible();
       },
     );
 
@@ -663,6 +669,7 @@ nonEmpty.describe(
         // then she is still in the app, on the planner.
         await quietFor(page, 1000);
         expect(page.url()).toMatch(/^http:\/\/localhost:4173\//);
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toHaveCount(2);
       },
     );
@@ -759,6 +766,7 @@ nonEmpty.describe(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
           openCalendar(),
         );
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toContainText([
           "From Another Device",
         ]);
@@ -810,6 +818,7 @@ nonEmpty.describe(
           (window as unknown as { shownState: string }).shownState = "visible";
           document.dispatchEvent(new Event("visibilitychange"));
         });
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toHaveText([
           "New Start",
         ]);
@@ -835,6 +844,7 @@ nonEmpty.describe(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
           openCalendar(),
         );
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toContainText([
           "From Another Device",
         ]);

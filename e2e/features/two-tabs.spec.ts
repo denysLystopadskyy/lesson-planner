@@ -1,5 +1,6 @@
 import { promises as fs } from "fs";
 import type { BrowserContext, Locator, Page } from "@playwright/test";
+import { PlacesBar } from "../ui/pages/places-bar";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { nextSaveAnswer } from "../ui/support/save-signal";
@@ -19,7 +20,7 @@ import {
   editGroupInfo,
   openGroup,
 } from "../ui/screenplay/tasks/group-tasks";
-import { openCalendar } from "../ui/screenplay/tasks/place-tasks";
+import { openCalendar, openGroups } from "../ui/screenplay/tasks/place-tasks";
 import {
   saveEditor,
   startGroupSetup,
@@ -74,6 +75,7 @@ const secondTab = async (
   const page = await context.newPage();
   await stubSession(page, { signedIn: true, token });
   await page.goto(url);
+  await new PlacesBar(page).openGroups();
   await expect(page.getByTestId("group-card-name")).toHaveText(names);
   return {
     page,
@@ -121,6 +123,7 @@ signedIn.describe(
 
         // Then its save goes through, it sees that the planner moved on, and
         // it loads it: the first tab's group appears there too.
+        await new PlacesBar(other.page).openGroups();
         await expect(other.page.getByTestId("group-card-name")).toHaveText([
           "Friday Juniors",
           "Monday Beginners",
@@ -156,6 +159,7 @@ signedIn.describe(
           }),
           openCalendar(),
         );
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toHaveText([
           "From The First Tab",
         ]);
@@ -299,8 +303,12 @@ withLessons.describe(
         await useSaved(other.page).click();
         await expect(other.page.locator("#conflictModal")).toHaveCount(0);
 
-        // then no form with the old price is left to save.
-        await expect(other.page.locator("#groupPage")).toHaveCount(0);
+        // then no form with the old price is left to save. She is on the page
+        // of the group, which shows the saved price.
+        await expect(other.page.locator("#groupPriceInput")).toHaveCount(0);
+        await expect(other.page.locator("#groupPriceDisplay")).toContainText(
+          "450",
+        );
         await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
         expect(await theGroups(request, token)).toEqual([FIRST_TAB_SAVED]);
       },
@@ -364,7 +372,6 @@ withLessons.describe(
 
         await expect(other.page.locator("#conflictModal")).toHaveCount(0);
         await expect(calendar).toHaveCount(0);
-        await expect(other.page.locator("#groupPage")).toHaveCount(0);
         await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
         expect(await theGroups(request, token)).toEqual([FIRST_TAB_SAVED]);
       },
@@ -428,7 +435,7 @@ withLessons.describe(
         await expect(useSaved(other.page)).toBeVisible();
         expect(opened).toHaveLength(0);
         await useSaved(other.page).click();
-        await expect(other.page.locator("#groupPage")).toHaveCount(0);
+        await expect(other.page.locator("#groupPriceInput")).toHaveCount(0);
         await expect.poll(() => opened.length).toBe(1);
 
         // and when she opens the same group's form before the load answers,
@@ -442,10 +449,9 @@ withLessons.describe(
         // then the form stays open and the load is not drawn under it,
         await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
         await expect(other.page.locator("#groupPriceInput")).toBeVisible();
-        await expect(names).toHaveText(["Monday Beginners"]);
 
         // until she closes it.
-        await other.actor.attemptsTo(openCalendar());
+        await other.actor.attemptsTo(openGroups());
         await expect(names).toHaveText(["Friday Juniors", "Monday Beginners"]);
         await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
         expect(
@@ -627,7 +633,6 @@ withTwoGroups.describe(
         // then nothing is loaded under it,
         await expect(groupPage.section).toBeVisible();
         expect(opened).toHaveLength(0);
-        await expect(names).toHaveText(["Monday Beginners", "Tuesday"]);
 
         // nor when she goes on to the second group,
         const next = nextSaveAnswer(other.page);
@@ -641,7 +646,7 @@ withTwoGroups.describe(
         expect(opened).toHaveLength(0);
 
         // and the load runs once it is closed.
-        await other.actor.attemptsTo(openCalendar());
+        await other.actor.attemptsTo(openGroups());
         await expect(names).toHaveText([
           "Friday Juniors",
           "Monday Beginners",
@@ -795,6 +800,7 @@ signedIn.describe(
 
         // and it shows the planner of the file, with no dialog left open.
         await expect(other.page.getByRole("dialog")).toHaveCount(0);
+        await new PlacesBar(other.page).openGroups();
         await expect(other.page.getByTestId("group-card-name")).toHaveText([
           "Monday Beginners",
         ]);

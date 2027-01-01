@@ -120,8 +120,9 @@ nothingToCopy.describe("Copying the message — decision table", () => {
       await actor.attemptsTo(openGroup("Copy Group"));
 
       // An override with an empty date list renders no row of its own, so the
-      // only row is the current month — and its control is disabled.
-      await expect(monthlyOverrides.copyButton("2026-06")).toBeDisabled();
+      // only row is the current month, and it has no control.
+      await expect(monthlyOverrides.rowByMonthKey("2026-06")).toBeVisible();
+      await expect(monthlyOverrides.copyButton("2026-06")).toHaveCount(0);
     },
   );
 });

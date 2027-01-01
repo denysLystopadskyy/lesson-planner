@@ -1,3 +1,4 @@
+import { PlacesBar } from "../ui/pages/places-bar";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
@@ -79,6 +80,7 @@ roundTrip.describe("CSV round trip", () => {
       // Wipe everything her account holds, then reload with one placeholder
       // group
       await wipeLeavingPlaceholder(page, request, sessionToken);
+      await new PlacesBar(page).openGroups();
       await expect(page.getByTestId("group-card-name")).toHaveText([
         "Placeholder",
       ]);

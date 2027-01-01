@@ -144,7 +144,7 @@ importValidTest.describe("CSV import — decision table", () => {
 
       await expect(
         await actor.asks(monthRowLessonCount(importContext.key)),
-      ).toHaveText(`(${String(importDates.length)} lessons)`);
+      ).toHaveText(`each person, ${String(importDates.length)} lessons`);
       await expect(
         await actor.asks(monthRowPerLessonText(importContext.key)),
       ).toContainText(expectedPerLesson);

@@ -16,7 +16,7 @@ import {
 import { reviewMessageText } from "../ui/screenplay/questions/review-questions";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import { expectAriaSnapshot } from "../ui/support/aria-snapshot";
-import { copyPaymentMessageDisabled } from "../ui/screenplay/assertions/monthly-assertions";
+import { noPaymentMessageToCopy } from "../ui/screenplay/assertions/monthly-assertions";
 import { FIXED_NOW } from "../ui/support/clock";
 
 /**
@@ -190,8 +190,8 @@ emptyMonthTest.describe("Payment messages — equivalence partitioning", () => {
       // When its card is opened
       await actor.attemptsTo(openGroup(emptyGroup.name));
 
-      // Then the current month's row has its copy control disabled.
-      await actor.verifies(copyPaymentMessageDisabled(emptyMonthKey));
+      // Then the current month's row has no copy control.
+      await actor.verifies(noPaymentMessageToCopy(emptyMonthKey));
     },
   );
 });

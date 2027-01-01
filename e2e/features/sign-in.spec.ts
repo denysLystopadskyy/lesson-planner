@@ -1,3 +1,4 @@
+import { PlacesBar } from "../ui/pages/places-bar";
 import { configureTest } from "../ui/fixtures/test";
 import { expect } from "@playwright/test";
 import { expectAriaSnapshot } from "../ui/support/aria-snapshot";
@@ -90,7 +91,9 @@ authBroken.describe(
         await expect(page.getByTestId("account-link")).toHaveCount(0);
         // no planner is offered, and she is told why.
         await expect(page.getByText("Monday Beginners")).toHaveCount(0);
-        await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+        await expect(
+          page.getByRole("navigation", { name: "Places" }),
+        ).toHaveCount(0);
         await expect(page.getByRole("alert")).toContainText(
           "We can't reach sign-in right now.",
         );
@@ -151,7 +154,6 @@ signedIn.describe("Signed in — state transition testing", () => {
         `
 - region "Account":
   - heading "Account" [level=2]
-  - button "Back to the planner"
   - region "Defaults for new groups":
     - heading "Defaults for new groups" [level=3]
     - paragraph: A change here is for groups that you add later. Your groups keep their values.
@@ -246,7 +248,9 @@ signedIn.describe("Signed in — state transition testing", () => {
       // sign-in screen, not on a signed-out planner with a header button.
       await expect(page.getByTestId("sign-in-screen")).toBeVisible();
       await expect(page.getByTestId("account-link")).toHaveCount(0);
-      await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+      await expect(
+        page.getByRole("navigation", { name: "Places" }),
+      ).toHaveCount(0);
     },
   );
 
@@ -257,7 +261,10 @@ signedIn.describe("Signed in — state transition testing", () => {
   signedIn("Her groups come from her account", async ({ page }) => {
     // Given her account holds one group, When she opens the planner signed in,
     // Then that group is shown, and the toolbar says it is saved.
-    await expect(page.getByText("Monday Beginners")).toBeVisible();
+    await new PlacesBar(page).openGroups();
+    await expect(page.getByTestId("group-card-name")).toHaveText([
+      "Monday Beginners",
+    ]);
     await expect(page.locator("#syncIndicator")).toHaveText(
       /^Saved \d\d:\d\d$/,
     );

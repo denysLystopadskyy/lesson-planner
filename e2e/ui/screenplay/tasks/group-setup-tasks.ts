@@ -35,10 +35,11 @@ const fillTimes = async (
   }
 };
 
-/** Presses Start on the card above the week. */
+/** Presses Start on the card, which is on Groups since batch 10.3. */
 export const startGroupSetup = (): Task => async (actor) => {
   await step("Start the setup of the groups", async () => {
-    const { groupSetup } = actor.abilityTo(BrowseTheWeb);
+    const { groupSetup, places } = actor.abilityTo(BrowseTheWeb);
+    await places.openGroups();
     await groupSetup.startButton.click();
   });
 };

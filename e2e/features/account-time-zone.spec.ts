@@ -1,3 +1,4 @@
+import { openCalendar } from "../ui/screenplay/tasks/place-tasks";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { nextSaveAnswer } from "../ui/support/save-signal";
@@ -73,7 +74,7 @@ atMidnight.describe(
 
     atMidnight(
       "Another zone, chosen on the account page, moves today at once",
-      async ({ actor, page }) => {
+      async ({ actor }) => {
         // Given it is Monday in the account's zone,
         await expect(await actor.asks(weekTitle())).toHaveText(
           "Week 22–28 Jun 2026",
@@ -85,7 +86,7 @@ atMidnight.describe(
           openTimeZoneDialog(),
           chooseTimeZone(LOS_ANGELES),
         );
-        await page.getByRole("button", { name: "Back to the planner" }).click();
+        await actor.attemptsTo(openCalendar());
 
         // Then the planner shows the week that ends today.
         await expect(await actor.asks(weekTitle())).toHaveText(
@@ -312,8 +313,8 @@ atMidnight.describe(
         );
 
         await page.addInitScript(refuseZone, WARSAW);
+        // The address is the form's own, so the reload opens the form again.
         await page.reload();
-        await groupPage.enterEditMode();
         await expect(groupPage.section).toContainText(
           `Times are in ${WARSAW}.`,
         );

@@ -118,9 +118,13 @@ persistedOverrideTest.describe(
         await expectAriaSnapshot(
           web.monthlyOverrides.rowByMonthKey(key),
           `
-- strong: /${monthName(key)} ${String(year)}/
-- text: /\\(\\d+ lessons\\) Total:\\s.* Per lesson:\\s.*/
-- button /Copy Payment Message/
+- heading "${monthName(key)} ${String(year)}" [level=4]:
+  - button "${monthName(key)} ${String(year)}"
+- paragraph: /Per lesson:\\s.*/
+- paragraph:
+  - strong
+  - text: /each person, \\d+ lessons/
+- 'button "Copy message: ${monthName(key)} ${String(year)}"'
 `,
         );
 
@@ -134,7 +138,7 @@ persistedOverrideTest.describe(
         );
 
         await expect(await actor.asks(monthRowLessonCount(key))).toHaveText(
-          `(${String(dates.length)} lessons)`,
+          `each person, ${String(dates.length)} lessons`,
         );
         await expect(
           await actor.asks(monthRowPerLessonText(key)),

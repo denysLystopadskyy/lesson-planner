@@ -14,6 +14,7 @@ import {
 import { openLessonTime } from "../ui/screenplay/tasks/week-tasks";
 import { startGroupSetup } from "../ui/screenplay/tasks/group-setup-tasks";
 import { openGroup } from "../ui/screenplay/tasks/group-tasks";
+import { openGroups } from "../ui/screenplay/tasks/place-tasks";
 import { openScheduleEditor } from "../ui/screenplay/tasks/schedule-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
 import { askToClearAllData } from "../ui/screenplay/tasks/data-reset-tasks";
@@ -137,10 +138,39 @@ const summarise = (
 const main = configureTest({ serverState: populated() });
 
 main.describe("Accessibility", () => {
+  main("Calendar has no axe violations", { tag: "@a11y" }, async ({ page }) => {
+    const violations = await violationsOn(page);
+
+    expect(summarise(violations)).toBe("");
+  });
+
+  for (const [size, viewport] of [
+    ["a laptop", { width: 1280, height: 720 }],
+    ["a phone", { width: 375, height: 667 }],
+  ] as const) {
+    main(
+      `Groups has no axe violations on ${size}`,
+      { tag: "@a11y" },
+      async ({ actor, page }) => {
+        await page.setViewportSize(viewport);
+        await actor.attemptsTo(openGroups());
+
+        const violations = await violationsOn(page);
+
+        expect(summarise(violations)).toBe("");
+      },
+    );
+  }
+
   main(
-    "The main screen has no axe violations",
+    "The question before a group is deleted has no axe violations",
     { tag: "@a11y" },
-    async ({ page }) => {
+    async ({ actor, page }) => {
+      const { groupPage, accountPage } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openGroup("Monday Beginners"));
+      await groupPage.deleteGroup();
+      await expect(accountPage.question).toBeVisible();
+
       const violations = await violationsOn(page);
 
       expect(summarise(violations)).toBe("");
@@ -148,7 +178,7 @@ main.describe("Accessibility", () => {
   );
 
   main(
-    "The group dialog has no axe violations",
+    "The page of a group has no axe violations",
     { tag: "@a11y" },
     async ({ actor, page }) => {
       await actor.attemptsTo(openGroup("Monday Beginners"));
@@ -160,7 +190,7 @@ main.describe("Accessibility", () => {
   );
 
   main(
-    "The group edit form has no axe violations",
+    "The form of a group has no axe violations",
     { tag: "@a11y" },
     async ({ actor, page }) => {
       // The form is where the label-to-control relationships live, so it is the
@@ -312,20 +342,24 @@ keyboard.describe("Accessibility", () => {
     "A group can be opened with the keyboard alone",
     { tag: "@a11y" },
     async ({ actor, page }) => {
-      const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
+      const { places, groupsPage, groupPage } = actor.abilityTo(BrowseTheWeb);
 
       // Focus must arrive by Tab, never `locator.focus()`: Chromium does not
       // match `:focus-visible` on programmatic focus, so a ring assertion after
       // one would pass for the wrong reason (testing.md).
       await page.keyboard.press("Tab");
-      await expect(planner.addGroupButton).toBeFocused();
+      await expect(places.calendarButton).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(places.groupsButton).toBeFocused();
+      await page.keyboard.press("Enter");
 
-      // Then on through Account, "Start" of the setup card and the three week
-      // buttons, past the lesson in the list, to the first card. Nine presses
-      // since batch 10.2, which took three buttons out of the header.
-      for (let press = 0; press < 9; press += 1) {
+      // The focus stays in the bar. Then on through Account, the two arrows of
+      // the month, + Add Group and Start, to the name of the first group.
+      await expect(groupsPage.heading).toBeVisible();
+      for (let press = 0; press < 6; press += 1) {
         await page.keyboard.press("Tab");
       }
+      await expect(groupsPage.nameButton("Monday Beginners")).toBeFocused();
       await page.keyboard.press("Enter");
 
       await expect(groupPage.section).toBeVisible();
@@ -338,14 +372,15 @@ keyboard.describe("Accessibility", () => {
     async ({ actor, page }) => {
       // 2.4.3. Losing the caret to the top of the page after every dialog is
       // the difference between a usable keyboard journey and a maddening one.
-      const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroup("Monday Beginners"));
-      await expect(groupPage.section).toBeVisible();
+      const { groupsPage, reviewModal } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openGroups());
+      await groupsPage.copyButton("Monday Beginners").click();
+      await expect(reviewModal.modal).toBeVisible();
 
       await page.keyboard.press("Escape");
 
-      await expect(groupPage.section).toBeHidden();
-      await expect(planner.groupNameButton("Monday Beginners")).toBeFocused();
+      await expect(reviewModal.modal).toBeHidden();
+      await expect(groupsPage.copyButton("Monday Beginners")).toBeFocused();
     },
   );
 
@@ -365,13 +400,14 @@ keyboard.describe("Accessibility", () => {
       // reaching it is not a leak, so a test demanding focus never leave the
       // subtree would fail on correct behaviour. Measured, not assumed: the
       // first version of this test failed on `BODY#` after four tabs.
-      const { groupPage } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroup("Monday Beginners"));
+      const { groupsPage, reviewModal } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openGroups());
+      await groupsPage.copyButton("Monday Beginners").click();
 
       const seen: string[] = [];
       for (let press = 0; press < 25; press += 1) {
         await page.keyboard.press("Tab");
-        const focused = await groupPage.section.evaluate((dialog) => {
+        const focused = await reviewModal.modal.evaluate((dialog) => {
           const active = document.activeElement;
           return {
             inside: dialog.contains(active),

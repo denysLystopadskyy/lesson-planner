@@ -4,6 +4,7 @@ import { PlacesBar } from "./places-bar";
 export class PlannerPage {
   readonly page: Page;
   readonly addGroupButton: Locator;
+  readonly addFirstGroupButton: Locator;
   readonly backupIndicator: Locator;
   readonly undoImportButton: Locator;
   /** Owned by the form of a group; held here only to wait for it to take focus. */
@@ -15,6 +16,9 @@ export class PlannerPage {
   constructor(page: Page) {
     this.page = page;
     this.addGroupButton = page.locator("#addGroupBtn");
+    this.addFirstGroupButton = page.getByRole("button", {
+      name: "Add your first group",
+    });
     this.backupIndicator = page.locator("#backupIndicator");
     this.undoImportButton = page.locator("#undoImportBtn");
     this.groupNameInput = page.locator("#groupNameInput");
@@ -87,7 +91,8 @@ export class PlannerPage {
   /** Opens **Add Group**, which is on the page Groups. */
   async openAddGroup() {
     await this.goToGroups();
-    await this.addGroupButton.click();
+    // A planner with no groups has one button for it, with other words.
+    await this.addGroupButton.or(this.addFirstGroupButton).click();
     await expect(this.groupNameInput).toBeFocused();
   }
 

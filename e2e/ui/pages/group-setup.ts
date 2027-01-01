@@ -1,8 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 
 /**
- * The start card above the week (batch 8.7). Its button opens the group dialog
- * for one group after another; the fields are on `GroupPage`.
+ * The start card on Groups (batch 8.7). Its button opens the form for one group
+ * after another; the fields are on `GroupPage`.
  */
 export class GroupSetup {
   readonly page: Page;
