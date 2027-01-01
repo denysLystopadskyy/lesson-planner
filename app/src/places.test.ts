@@ -226,5 +226,7 @@ describe("10.3 C9 the month that she chose on Groups — state transition testin
     expect(keepsMonth(TEXT, review)).toBe(true);
     expect(keepsMonth(ACCOUNT, review)).toBe(true);
     expect(keepsMonth(ACCOUNT, null)).toBe(false);
+    // Calendar ends it, also with a message that is still remembered.
+    expect(keepsMonth(MAIN, review)).toBe(false);
   });
 });

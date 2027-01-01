@@ -192,6 +192,8 @@ describe("10.3 C4 the addresses of Groups — equivalence partitioning", () => {
     `#/group/${GROUP_ID}/edit/2026-07`,
     `#/group/${GROUP_ID}/dates/`,
     `#/group/${GROUP_ID}/dates/2026-7`,
+    `#/group/${GROUP_ID}/dates/2026-07/x`,
+    `#/lesson/${GROUP_ID}/x`,
   ])("%s is the main page", (hash) => {
     expect(parseRoute(hash)).toEqual(MAIN);
   });

@@ -375,7 +375,8 @@ fourGroups.describe(
           })),
         }));
         await page.reload();
-        await new PlacesBar(page).openGroups();
+        // No press on Groups here: the address itself has to lead there.
+        await expect(page.locator("#groupsPage")).toBeVisible();
         await expect(page.getByTestId("group-card-name")).toHaveCount(4);
         await expect(groupPage.section).toHaveCount(0);
         await expect(groupSetup.card).toHaveCount(0);
@@ -620,7 +621,7 @@ onlyOldGroup.describe("C30 Old groups — decision table testing", () => {
       const { groupPage, groupSetup, planner } = actor.abilityTo(BrowseTheWeb);
       await page.goto("/#/setup");
       await page.reload();
-      await new PlacesBar(page).openGroups();
+      await expect(page.locator("#groupsPage")).toBeVisible();
       await expect(planner.groupRow("Old")).toBeVisible();
       await expect(groupSetup.card).toHaveCount(0);
       await expect(groupPage.section).toHaveCount(0);
@@ -1048,7 +1049,7 @@ twoGroups.describe("C24 Use 3, a new group — scenario-based testing", () => {
       const { groupPage, planner, groupSetup } = actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(addGroup(gamma), cancelDateChanges());
       await expect(groupPage.section).toBeHidden();
-      await new PlacesBar(page).openGroups();
+      await expect(page).toHaveURL(/#\/groups$/);
       await expect(planner.groupRow("Gamma")).toBeVisible();
       await expect(groupSetup.card).toContainText("3 to go");
     },

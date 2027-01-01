@@ -175,6 +175,8 @@ const twelve = configureTest({
         dates: ["2026-06-15"],
       }),
     ),
+    // A text of her own: with the one of the app, the step has a line more.
+    template: "{{month}}: {{lessons}} lessons, {{total}}",
   }),
 });
 
@@ -198,6 +200,88 @@ twelve.describe("10.3 C5 three places — state transition testing", () => {
       await expect
         .poll(() => page.evaluate(() => window.scrollY))
         .toBeCloseTo(top, -1);
+    },
+  );
+});
+
+/** Known defects of the way back, found by the review of the batch. */
+twelve.describe("10.3 C5 three places — error guessing", () => {
+  twelve(
+    "A second tap on Copy message does not copy before she can read it",
+    async ({ actor, page, request, sessionToken }) => {
+      twelve.fixme(
+        true,
+        "DEF-089: the second tap of a double tap lands on Copy & Close",
+      );
+      const { groupsPage, reviewModal } = actor.abilityTo(BrowseTheWeb);
+      await editServer(request, tokenOf(sessionToken), (items) => ({
+        ...items,
+        groups: items.groups.map((group) => ({
+          ...group,
+          participants: 4,
+          usualTimes: { "1": "17:00" },
+        })),
+      }));
+      await page.reload();
+      await page.setViewportSize({ width: 375, height: 667 });
+      await actor.attemptsTo(openGroups());
+      const third = groupsPage.rows
+        .nth(2)
+        .getByRole("button", { name: /^Copy message/ });
+      const box = await third.boundingBox();
+      if (box === null) throw new Error("the third row has no button");
+      const at = [box.x + box.width / 2, box.y + box.height / 2] as const;
+
+      await page.mouse.click(...at);
+      await expect(reviewModal.modal).toBeVisible();
+      await page.mouse.click(...at);
+
+      await page.evaluate(
+        () => new Promise((resolve) => setTimeout(resolve, 300)),
+      );
+      await expect(reviewModal.modal).toBeVisible();
+    },
+  );
+
+  twelve(
+    "Back to a row that moved: its Copy message is above the bar too",
+    async ({ actor, page }) => {
+      twelve.fixme(
+        true,
+        "DEF-090: only the name of the row is brought into view",
+      );
+      const { groupsPage, groupPage, places } = actor.abilityTo(BrowseTheWeb);
+      await page.setViewportSize({ width: 375, height: 667 });
+      await actor.attemptsTo(openGroup("Group 1"));
+      await groupPage.enterEditMode();
+      await groupPage.groupNameInput.fill("Zebra");
+      await groupPage.saveGroup();
+      await expect(groupPage.title).toHaveText("Zebra");
+      await page.goBack();
+
+      await expect(groupsPage.nameButton("Zebra")).toBeFocused();
+      const copy = await groupsPage.copyButton("Zebra").boundingBox();
+      const bar = await places.calendarButton.boundingBox();
+      expect((copy?.y ?? NaN) + (copy?.height ?? NaN)).toBeLessThanOrEqual(
+        bar?.y ?? NaN,
+      );
+    },
+  );
+
+  twelve(
+    "Back with a payment message open closes the message and stays on Groups",
+    async ({ actor, page }) => {
+      twelve.fixme(
+        true,
+        "DEF-091: Back goes to the page before, and the message has no address",
+      );
+      const { groupsPage, reviewModal } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openGroups());
+      await groupsPage.copyButton("Group 1").click();
+      await expect(reviewModal.modal).toBeVisible();
+      await page.goBack();
+      await expect(reviewModal.modal).toHaveCount(0);
+      await expect(groupsPage.section).toBeVisible();
     },
   );
 });
@@ -594,6 +678,24 @@ teacher.describe("10.3 C7 what she typed — decision table testing", () => {
       await expect(calendarEditor.container).toBeVisible();
       await expect(groupPage.title).toHaveText("Typed");
       await expect(accountPage.question).toHaveCount(0);
+    },
+  );
+
+  teacher(
+    "A price alone counts as typed in the lesson dates",
+    async ({ actor }) => {
+      const { accountPage, calendarEditor, groupPage } =
+        actor.abilityTo(BrowseTheWeb);
+      const words = "Discard the dates you have picked?";
+      await actor.attemptsTo(openGroup("Alpha"), openScheduleEditor());
+      await calendarEditor.setBulkPrice(260);
+
+      await actor.attemptsTo(pressCalendar);
+      await expect(accountPage.question).toContainText(words);
+      await actor.attemptsTo(answerQuestion("Keep editing"), goBackInHistory());
+      await expect(accountPage.question).toContainText(words);
+      await actor.attemptsTo(answerQuestion("Discard them"));
+      await expect(groupPage.editInfoButton).toBeVisible();
     },
   );
 
