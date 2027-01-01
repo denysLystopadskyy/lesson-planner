@@ -1181,6 +1181,8 @@ export const App = () => {
 
       {reviewed !== null && reviewedGroup !== null && (
         <ReviewModal
+          // It keeps its text for itself: another message is another one.
+          key={`${reviewed.groupId} ${reviewed.monthKey}`}
           ref={editor}
           about={`${reviewedGroup.name}, ${monthLabel(reviewed.monthKey)}`}
           message={generateMonthlyPaymentMessage(
@@ -1189,6 +1191,7 @@ export const App = () => {
             reviewed.monthKey,
             currencyOf(reviewedGroup, settings),
           )}
+          isAskedByPage={asksToDiscard}
           onEditText={() => {
             go({ view: "accountText" });
           }}

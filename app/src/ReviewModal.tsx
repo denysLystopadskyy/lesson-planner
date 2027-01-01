@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useEffectEvent,
   useImperativeHandle,
   useRef,
   useState,
@@ -32,6 +33,11 @@ type Props = {
   about: string;
   /** The message as the app made it. A later value does not replace hers. */
   message: string;
+  /**
+   * The browser's Back has led away from the page, so `App` asks the question.
+   * One question is enough: the message takes its own back.
+   */
+  isAskedByPage: boolean;
   /** To the text for all groups, on Account (batch 10.2). */
   onEditText: () => void;
   onClose: () => void;
@@ -43,6 +49,7 @@ export const ReviewModal = ({
   ref,
   about,
   message,
+  isAskedByPage,
   onEditText,
   onClose,
 }: Props) => {
@@ -50,7 +57,8 @@ export const ReviewModal = ({
   const [draft, setDraft] = useState(message);
   /** "Discard what you typed?" is open, and this is where she was going. */
   const [leavingTo, setLeavingTo] = useState<"planner" | "text" | null>(null);
-  const [label, setLabel] = useState(COPY_LABEL);
+  if (isAskedByPage && leavingTo !== null) setLeavingTo(null);
+  const [isCopied, setIsCopied] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
   // The page Account asks her to fill these in; this is the last place that
   // can notice she has not — plan batch 3.5. A message still carrying
@@ -66,7 +74,6 @@ export const ReviewModal = ({
     },
   }));
 
-  const isCopied = label !== COPY_LABEL;
   /** Every way out but Copy & Close: a change that is not copied asks first. */
   const leave = (to: "planner" | "text") => {
     if (draft !== first && !isCopied) setLeavingTo(to);
@@ -92,12 +99,20 @@ export const ReviewModal = ({
       );
       return;
     }
-    setLabel("Copied!");
-    setTimeout(() => {
-      setLabel(COPY_LABEL);
-      onClose();
-    }, 1000);
+    setIsCopied(true);
   };
+
+  // The message closes a second after its copy. An effect, so that the timer
+  // goes with this message: when she has closed it herself, the next one that
+  // she opens within the second must stay.
+  const closeCopied = useEffectEvent(onClose);
+  useEffect(() => {
+    if (!isCopied) return;
+    const timer = setTimeout(closeCopied, 1000);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isCopied]);
 
   useEffect(() => {
     textarea.current?.focus();
@@ -124,7 +139,7 @@ export const ReviewModal = ({
         onClose={() => {
           leave("planner");
         }}
-        escapeCloses={leavingTo === null}
+        escapeCloses={leavingTo === null && !isAskedByPage}
       >
         <div className="modal">
           <h3>Review Payment Message</h3>
@@ -187,7 +202,7 @@ export const ReviewModal = ({
                 void copyAndClose();
               }}
             >
-              {label}
+              {isCopied ? "Copied!" : COPY_LABEL}
             </button>
           </div>
         </div>
