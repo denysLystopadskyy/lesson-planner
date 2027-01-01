@@ -274,6 +274,119 @@ for (const name of ["Clear All Data", "Sign out"]) {
   );
 }
 
+/**
+ * A browser gives the focus to the button under a `mousedown`. So an early
+ * press that the question ignored still moved the focus from the safe answer to
+ * "Yes, clear all data", and the next Enter deleted everything (fix round 2).
+ * After a touch the browser sends its `mousedown` when the finger leaves.
+ */
+const SAFE: Record<
+  string,
+  { answer: string; afterEnter: (page: Page) => Promise<void> }
+> = {
+  "Clear All Data": {
+    answer: "Save a backup first",
+    afterEnter: (page) =>
+      expect(page.getByText("Backup saved in your downloads")).toBeVisible(),
+  },
+  "Sign out": {
+    answer: "Stay signed in",
+    afterEnter: (page) =>
+      expect(page.locator("#signOutQuestion")).toHaveCount(0),
+  },
+};
+
+for (const [name, safe] of Object.entries(SAFE)) {
+  const question = QUESTIONS[name];
+  if (question === undefined) throw new Error("the question is not listed");
+  teacher.describe(
+    `10.2 C22 a second press on “${name}”, then Enter — decision table testing`,
+    () => {
+      for (const size of [
+        { width: 375, height: 667 },
+        { width: 1280, height: 720 },
+      ]) {
+        for (const [kind, held] of [
+          ["double click", 0],
+          ["double tap", 0],
+          ["tap and a long touch", 700],
+        ] as const) {
+          teacher(
+            `${String(size.width)} × ${String(size.height)}, ${kind}: the safe answer keeps the focus, and Enter gives it`,
+            async ({ page, request, sessionToken }) => {
+              await page.setViewportSize(size);
+              await openAccount(page);
+              // On a laptop "Yes, clear all data" does not reach its button:
+              // the second click lands beside the answers, and took the focus
+              // from the safe one.
+              const button = question.opener(page);
+              let at = { x: 0, y: 0 };
+              if (name === "Clear All Data" && size.width === 1280) {
+                await button.scrollIntoViewIfNeeded();
+                const box = await boxOf(button);
+                at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+              } else {
+                at = await pointOnBoth(page, question);
+              }
+              const pointer =
+                kind === "double click"
+                  ? mouseAt(page, at)
+                  : await fingerAt(page, at);
+              const answer = question
+                .dialog(page)
+                .getByRole("button", { name: safe.answer });
+
+              await pointer.down();
+              await pointer.up();
+              await expect(answer).toBeFocused();
+              await page.clock.runFor(150);
+              await pointer.down();
+              await page.clock.runFor(held);
+              await pointer.up();
+              await page.clock.runFor(WAIT_MS);
+              await expect(question.dialog(page)).not.toHaveAttribute(
+                "data-too-early",
+              );
+
+              await expect(answer).toBeFocused();
+              await page.keyboard.press("Enter");
+              await safe.afterEnter(page);
+              await page.clock.runFor(5_000);
+              await expect(question.done(page)).toHaveCount(0);
+              expect(
+                await serverGroupNames(request, tokenOf(sessionToken)),
+              ).toEqual(GROUPS);
+            },
+          );
+        }
+
+        teacher(
+          `${String(size.width)} × ${String(size.height)}: after the half second a press on the other answer has the focus and works at once`,
+          async ({ page }) => {
+            await page.setViewportSize(size);
+            await openAccount(page);
+            await question.opener(page).click();
+            await page.clock.runFor(WAIT_MS);
+            await expect(question.dialog(page)).not.toHaveAttribute(
+              "data-too-early",
+            );
+            const yes = question
+              .dialog(page)
+              .getByRole("button", { name: question.yes, exact: true });
+
+            await yes.hover();
+            await page.mouse.down();
+            await expect(yes).toBeFocused();
+            await page.mouse.up();
+            await page.clock.resume();
+            await expect(question.done(page)).toBeVisible();
+          },
+        );
+      }
+    },
+  );
+}
+
 teacher.describe(
   "10.2 C22 more presses, the keyboard, and the other ways out — state transition testing",
   () => {
