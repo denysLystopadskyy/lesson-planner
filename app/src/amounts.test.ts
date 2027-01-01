@@ -21,7 +21,8 @@ import { addDays, mondayOf } from "./week";
  * The money of a day, a week or a month (batch 8.9a, C1 to C8). The test basis
  * is "The money" in the design of 2026-12-31 and "The amounts" in the design
  * of 2026-12-17. The expected amounts are worked out by hand, in minor units.
- * The page is docs/plan/p8-09a-amounts.md.
+ * The page is docs/plan/p8-09a-amounts.md. Batch 8.11 adds the rows of a
+ * written-off lesson and of a free one (docs/plan/p8-11-cancel-rule.md, C9).
  */
 
 const id = (n: number): string =>
@@ -141,6 +142,14 @@ describe("C1 which lesson counts, and how — decision table testing: state × e
   const moved = lesson({ status: "moved", movedTo: id(11) });
   /** The new lesson of the move is far outside every period here. */
   const target = lesson({ id: id(11), localDate: "2027-06-01" });
+  /** She called this one off late, far outside every period here. */
+  const source = lesson({
+    id: id(12),
+    localDate: "2027-05-03",
+    status: "postponed",
+    calledOff: "teacher-late",
+  });
+  const freeClosed = { earned: { ...closed.earned, priceMinor: 0 } };
 
   const states: {
     state: string;
@@ -184,6 +193,55 @@ describe("C1 which lesson counts, and how — decision table testing: state × e
       known: NOTHING,
       unknown: NOTHING,
     },
+    // Batch 8.11: the money stays with her (the owner: "Yes, it counts").
+    {
+      state: "written off",
+      lessons: [
+        lesson({ status: "written_off", calledOff: "teacher", ...closed }),
+      ],
+      known: inUah(120_000, 120_000, 120_000),
+      unknown: inUah(120_000, 120_000, 120_000),
+    },
+    // A free lesson is worth 0, also with no number of people: then its group
+    // is not one that makes the figure too low.
+    {
+      state: "a free lesson, planned",
+      lessons: [lesson({ freeFor: source.id }), source],
+      known: inUah(0, 0, 0),
+      unknown: inUah(0, 0, 0),
+    },
+    {
+      state: "a free lesson, given",
+      lessons: [completed({ freeFor: source.id, ...freeClosed }), source],
+      known: inUah(0, 0, 0),
+      unknown: inUah(0, 0, 0),
+    },
+    {
+      state: "a free lesson, counted as completed",
+      lessons: [cancelledLate({ freeFor: source.id, ...freeClosed }), source],
+      known: inUah(0, 0, 0),
+      unknown: inUah(0, 0, 0),
+    },
+    {
+      state: "a free lesson, written off",
+      lessons: [
+        lesson({
+          status: "written_off",
+          freeFor: source.id,
+          closedAt: closed.closedAt,
+          ...freeClosed,
+        }),
+        source,
+      ],
+      known: inUah(0, 0, 0),
+      unknown: inUah(0, 0, 0),
+    },
+    {
+      state: "a free lesson, postponed",
+      lessons: [lesson({ status: "postponed", freeFor: source.id }), source],
+      known: NOTHING,
+      unknown: NOTHING,
+    },
   ];
   const rules = states.flatMap(({ state, lessons, known, unknown }) =>
     [true, false].flatMap((endPassed) =>
@@ -201,7 +259,7 @@ describe("C1 which lesson counts, and how — decision table testing: state × e
   );
 
   it("has every combination", () => {
-    expect(rules).toHaveLength(6 * 2 * 2 * 2);
+    expect(rules).toHaveLength(12 * 2 * 2 * 2);
   });
 
   it.each(rules)(

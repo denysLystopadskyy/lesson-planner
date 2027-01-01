@@ -236,6 +236,77 @@ describe("C6 every check holds its limit — 3-value boundary value analysis and
         { status: "completed", ...EARNED, earned_currency: "uah" },
         "lessons_earned_currency_check",
       ],
+      // Batch 8.11, C14. Each check has a row for every value that can be
+      // empty, because a check that gives "unknown" lets the row pass.
+      [{ status: "written_off", ...EARNED }, "accepted"],
+      [{ status: "written_off" }, "lessons_closed_check"],
+      [
+        { status: "written_off", still_paid: true, ...EARNED },
+        "lessons_still_paid_check",
+      ],
+      [{ status: "postponed", called_off: null }, "accepted"],
+      [{ status: "postponed", called_off: "participants" }, "accepted"],
+      [{ status: "postponed", called_off: "participants-late" }, "accepted"],
+      [{ status: "postponed", called_off: "teacher" }, "accepted"],
+      [{ status: "postponed", called_off: "teacher-late" }, "accepted"],
+      [
+        { status: "postponed", called_off: "student" },
+        "lessons_called_off_check",
+      ],
+      [{ status: "postponed", called_off: "" }, "lessons_called_off_check"],
+      [
+        { status: "written_off", called_off: "teacher-late", ...EARNED },
+        "accepted",
+      ],
+      [{ called_off: "teacher" }, "lessons_called_off_status_check"],
+      [
+        { status: "completed", called_off: "teacher", ...EARNED },
+        "lessons_called_off_status_check",
+      ],
+      [
+        { status: "cancelled", called_off: "participants" },
+        "lessons_called_off_status_check",
+      ],
+      [
+        { status: "cancelled", called_off: "participants-late" },
+        "lessons_called_off_status_check",
+      ],
+      [
+        {
+          status: "cancelled",
+          called_off: "participants-late",
+          still_paid: true,
+          ...EARNED,
+        },
+        "accepted",
+      ],
+      [
+        {
+          status: "cancelled",
+          called_off: "teacher-late",
+          still_paid: true,
+          ...EARNED,
+        },
+        "lessons_called_off_status_check",
+      ],
+      [
+        {
+          status: "postponed",
+          called_off: "teacher-late",
+          free_written_off: true,
+        },
+        "accepted",
+      ],
+      [
+        { status: "postponed", called_off: "teacher", free_written_off: true },
+        "lessons_free_written_off_check",
+      ],
+      // A plain "=" gives "unknown" here, and the row would pass.
+      [
+        { status: "postponed", called_off: null, free_written_off: true },
+        "lessons_free_written_off_check",
+      ],
+      [{ free_written_off: true }, "lessons_free_written_off_check"],
     ])("%j: %s", async (overrides, expected) => {
       const { user, group } = await withGroup();
 
@@ -270,16 +341,49 @@ describe("C6 every check holds its limit — 3-value boundary value analysis and
       ).toBe("accepted");
     });
 
+    it("a free lesson costs 0 or nothing yet, and is not for itself (batch 8.11, C14)", async () => {
+      const { user, group } = await withGroup();
+      const source = lessonRow(user, group, {
+        status: "postponed",
+        called_off: "teacher-late",
+      });
+      await insert("lessons", source);
+      const free = (overrides: Record<string, unknown>) =>
+        outcome(() =>
+          insert(
+            "lessons",
+            lessonRow(user, group, { free_for: source.id, ...overrides }),
+          ),
+        );
+      const given = (price: number, day: string) => ({
+        local_date: day,
+        status: "completed",
+        ...EARNED,
+        earned_price_minor: price,
+      });
+      const id = randomUUID();
+
+      expect(await free({ local_date: "2026-12-15" })).toBe("accepted");
+      expect(await free(given(0, "2026-12-16"))).toBe("accepted");
+      expect(await free(given(1, "2026-12-17"))).toBe(
+        "lessons_free_price_check",
+      );
+      expect(await free({ id, free_for: id, local_date: "2026-12-18" })).toBe(
+        "lessons_free_for_check",
+      );
+    });
+
     it.each([
       ["planned", "planned", "lessons_one_active_per_day"],
       ["completed", "planned", "lessons_one_active_per_day"],
       ["cancelled", "planned", "accepted"],
+      ["written_off", "planned", "accepted"],
     ])(
       "one active lesson per group and day: %s, then %s: %s",
       async (first, second, expected) => {
         const { user, group } = await withGroup();
         const earned = (status: string) =>
-          status === "completed" ? EARNED : {};
+          status === "completed" || status === "written_off" ? EARNED : {};
         await insert(
           "lessons",
           lessonRow(user, group, { status: first, ...earned(first) }),
@@ -398,6 +502,49 @@ describe("C7 the database checks every link — equivalence partitioning", () =>
         ),
       ),
     ).toBe("lessons_moved_to_fk");
+    expect(
+      await outcome(() =>
+        insert(
+          "lessons",
+          lessonRow(her.user, her.group, { free_for: hisLesson.id }),
+        ),
+      ),
+    ).toBe("lessons_free_for_fk");
+  });
+
+  // Batch 8.11, C14: DM-9 and DM-10 for `free_for`.
+  it("a lesson with a free lesson cannot be deleted alone, both go in one statement, and the link has an index", async () => {
+    const { user, group } = await withGroup();
+    const source = lessonRow(user, group, {
+      status: "postponed",
+      called_off: "teacher-late",
+    });
+    await insert("lessons", source);
+    await insert("lessons", lessonRow(user, group, { free_for: source.id }));
+
+    expect(
+      await outcome(() =>
+        client.query("delete from lessons where user_id = $1 and id = $2", [
+          user,
+          source.id,
+        ]),
+      ),
+    ).toBe("lessons_free_for_fk");
+    expect(
+      await outcome(() =>
+        client.query("delete from lessons where user_id = $1", [user]),
+      ),
+    ).toBe("accepted");
+    expect(
+      await client.query(
+        `select indexdef from pg_indexes
+         where indexname = 'lessons_user_free_for_idx'`,
+      ),
+    ).toMatchObject({
+      rows: [
+        { indexdef: expect.stringContaining("(user_id, free_for)") as string },
+      ],
+    });
   });
 
   it("a group with a lesson or a month price cannot be deleted alone (DM-10)", async () => {
@@ -463,19 +610,121 @@ describe("C8 the migration only adds — equivalence partitioning: old tables / 
     ).rows,
   });
 
-  it("finds the migrations of batches 6.1, 8.3, 8.6c and 10.4", () => {
+  it("finds the migrations of batches 6.1, 8.3, 8.6c, 10.4 and 8.11", () => {
     expect(files).toEqual([
       "0000_furry_justice.sql",
       "0001_curved_joseph.sql",
       "0002_replaced_revision.sql",
       "0003_group_signs.sql",
+      "0004_cancel_rule.sql",
+    ]);
+  });
+
+  /**
+   * Batch 8.11, C15: the columns go to production before the code that reads
+   * them. So no row changes, and the statements of the code of before (each
+   * names its columns, as `writeLessons` and `neutralLessons` do) still work.
+   */
+  it("the columns of 8.11 leave every lesson as it was, and the code of before still saves", async () => {
+    expect(files).toHaveLength(5);
+    const pg = new PGlite();
+    for (const file of files.slice(0, 4)) {
+      for (const text of statements(file)) await pg.exec(text);
+    }
+    const user = "user-a";
+    const group = groupRow(user);
+    const write = (row: Record<string, unknown>) => {
+      const columns = Object.keys(row);
+      return pg.query(
+        `insert into lessons (${columns.join(", ")})
+         values (${columns.map((_c, n) => `$${String(n + 1)}`).join(", ")})
+         on conflict (user_id, id) do update set status = excluded.status,
+           still_paid = excluded.still_paid, closed_at = excluded.closed_at,
+           earned_price_minor = excluded.earned_price_minor,
+           earned_participants = excluded.earned_participants,
+           earned_currency = excluded.earned_currency`,
+        Object.values(row),
+      );
+    };
+    await pg.query(
+      `insert into groups (user_id, id, name, price_minor, currency, position,
+         created_at, updated_at)
+       values ($1, $2, 'Group', 25000, 'UAH', 0, '${NOW}', '${NOW}')`,
+      [user, group.id],
+    );
+    // A lesson in every state that the tables could hold before.
+    const target = lessonRow(user, group.id, { local_date: "2026-12-01" });
+    const old = [
+      target,
+      lessonRow(user, group.id, {
+        local_date: "2026-12-02",
+        status: "completed",
+        ...EARNED,
+      }),
+      lessonRow(user, group.id, { status: "cancelled" }),
+      lessonRow(user, group.id, {
+        status: "cancelled",
+        still_paid: true,
+        ...EARNED,
+      }),
+      lessonRow(user, group.id, { status: "postponed" }),
+      lessonRow(user, group.id, { status: "moved", moved_to: target.id }),
+    ];
+    for (const row of old) await write(row);
+    const all = async () =>
+      (await pg.query<object>("select * from lessons order by id")).rows;
+    const before = await all();
+    expect(before).toHaveLength(6);
+
+    for (const text of statements(files[4] ?? "")) await pg.exec(text);
+
+    const empty = { called_off: null, free_for: null, free_written_off: false };
+    expect(await all()).toEqual(before.map((row) => ({ ...row, ...empty })));
+    // An update, a new lesson, and the neutral row of the code of before.
+    await write({ ...target, status: "completed", ...EARNED });
+    await write(lessonRow(user, group.id, { local_date: "2026-12-03" }));
+    await pg.query(
+      `update lessons
+       set status = 'cancelled', moved_to = null, still_paid = false,
+           closed_at = null, earned_price_minor = null,
+           earned_participants = null, earned_currency = null
+       where user_id = $1`,
+      [user],
+    );
+    expect(await all()).toHaveLength(7);
+    const columns = await pg.query(
+      `select column_name, data_type, is_nullable, column_default
+       from information_schema.columns
+       where table_name = 'lessons'
+         and column_name in ('called_off', 'free_for', 'free_written_off')
+       order by column_name`,
+    );
+    expect(columns.rows).toEqual([
+      {
+        column_name: "called_off",
+        data_type: "text",
+        is_nullable: "YES",
+        column_default: null,
+      },
+      {
+        column_name: "free_for",
+        data_type: "uuid",
+        is_nullable: "YES",
+        column_default: null,
+      },
+      {
+        column_name: "free_written_off",
+        data_type: "boolean",
+        is_nullable: "NO",
+        column_default: "false",
+      },
     ]);
   });
 
   // Batch 10.4, C11: the columns go to production before the code that reads
   // them, so the rows and the statements of the code before must not notice.
   it("the columns of 10.4 leave every group as it was, with no sign", async () => {
-    expect(files).toHaveLength(4);
+    expect(files.length).toBeGreaterThanOrEqual(4);
     const pg = new PGlite();
     for (const file of files.slice(0, 3)) {
       for (const text of statements(file)) await pg.exec(text);

@@ -6,10 +6,13 @@ import {
   groupProblem,
   isTimeZone,
   lessonProblem,
+  lessonSetProblem,
   parseChanges,
   parseReplace,
   sameValue,
 } from "../shared/planner/changes.ts";
+
+import type { LessonItem } from "../shared/planner/types.ts";
 
 import { completed, group, lesson } from "./planner-harness.ts";
 
@@ -422,6 +425,262 @@ describe("C3 the rules of a lesson — decision table testing", () => {
     const problem = lessonProblem({ ...L, ...overrides });
     if (accepted) expect(problem).toBeNull();
     else expect(problem).toEqual(expect.any(String));
+  });
+});
+
+/**
+ * Batch 8.11, C12: the three optional fields and the status `written_off`. The
+ * oracle is "The database checks" of the design of 2027-01-01, and "A field is
+ * there only when it says something".
+ */
+describe("8.11 C12 the fields of the cancel rule — decision table testing and equivalence partitioning", () => {
+  const L = lesson(GID);
+  const other = randomUUID();
+  const closed = {
+    closedAt: "2027-01-12T18:00:00.000Z",
+    earned: { priceMinor: 25000, participants: 4, currency: "UAH" },
+  };
+  const states = {
+    planned: {},
+    completed: { status: "completed", ...closed },
+    "cancelled, not paid": { status: "cancelled" },
+    "cancelled, still paid": {
+      status: "cancelled",
+      stillPaid: true,
+      ...closed,
+    },
+    postponed: { status: "postponed" },
+    moved: { status: "moved", movedTo: other },
+    "written off": { status: "written_off", ...closed },
+  };
+  type State = keyof typeof states;
+  const VALUES = [
+    "participants",
+    "participants-late",
+    "teacher",
+    "teacher-late",
+  ];
+  /** The states that take each value of `calledOff`. */
+  const ANY: State[] = ["postponed", "moved", "written off"];
+  const takes: Record<string, State[]> = {
+    participants: ANY,
+    "participants-late": [...ANY, "cancelled, still paid"],
+    teacher: ANY,
+    "teacher-late": ANY,
+  };
+  const names = Object.keys(states) as State[];
+
+  it.each(names)("%s, with none of the fields: accepted", (state) => {
+    expect(lessonProblem({ ...L, ...states[state] })).toBeNull();
+  });
+
+  it.each(
+    names.flatMap((state) =>
+      VALUES.map(
+        (value) =>
+          [
+            state,
+            value,
+            (takes[value] ?? []).includes(state) ? "accepted" : "refused",
+          ] as const,
+      ),
+    ),
+  )("%s, called off: %s → %s", (state, calledOff, expected) => {
+    const problem = lessonProblem({ ...L, ...states[state], calledOff });
+    if (expected === "accepted") expect(problem).toBeNull();
+    else expect(problem).toEqual(expect.any(String));
+  });
+
+  it.each(
+    names.flatMap((state) =>
+      [undefined, ...VALUES].map((value) => [state, value] as const),
+    ),
+  )(
+    "%s, called off: %s, the free lesson written off: only after a late call-off by her",
+    (state, value) => {
+      const problem = lessonProblem({
+        ...L,
+        ...states[state],
+        ...(value === undefined ? {} : { calledOff: value }),
+        freeWrittenOff: true,
+      });
+      if (value === "teacher-late" && ANY.includes(state)) {
+        expect(problem).toBeNull();
+      } else expect(problem).toEqual(expect.any(String));
+    },
+  );
+
+  const earnedAt = (priceMinor: number) => ({
+    closedAt: closed.closedAt,
+    earned: { ...closed.earned, priceMinor },
+  });
+  const values: [string, Record<string, unknown>, boolean][] = [
+    ["a free lesson, planned", { freeFor: other }, true],
+    [
+      "a free lesson, given at 0",
+      { freeFor: other, status: "completed", ...earnedAt(0) },
+      true,
+    ],
+    [
+      "a free lesson, given at 1",
+      { freeFor: other, status: "completed", ...earnedAt(1) },
+      false,
+    ],
+    [
+      "a free lesson, written off at 1",
+      { freeFor: other, status: "written_off", ...earnedAt(1) },
+      false,
+    ],
+    ["a free lesson for itself", { freeFor: L.id }, false],
+    ["free for no UUID", { freeFor: "l2" }, false],
+    ["free for a UUID in capitals", { freeFor: other.toUpperCase() }, false],
+    // A field is there only when it says something.
+    ["free for null", { freeFor: null }, false],
+    ["called off null", { status: "postponed", calledOff: null }, false],
+    ["called off empty", { status: "postponed", calledOff: "" }, false],
+    [
+      "called off by nobody known",
+      { status: "postponed", calledOff: "student" },
+      false,
+    ],
+    [
+      "the free lesson not written off",
+      { status: "postponed", calledOff: "teacher-late", freeWrittenOff: false },
+      false,
+    ],
+    [
+      "the free lesson written off: null",
+      { status: "postponed", calledOff: "teacher-late", freeWrittenOff: null },
+      false,
+    ],
+    ["written off, open", { status: "written_off" }, false],
+    [
+      "written off, still paid",
+      { status: "written_off", stillPaid: true, ...closed },
+      false,
+    ],
+    [
+      "written off, moved",
+      { status: "written_off", movedTo: other, ...closed },
+      false,
+    ],
+  ];
+
+  it.each(labelled(values))("%s → %s", (_title, _label, fields, accepted) => {
+    const problem = lessonProblem({ ...L, ...fields });
+    if (accepted) expect(problem).toBeNull();
+    else expect(problem).toEqual(expect.any(String));
+  });
+});
+
+describe("8.11 C13 a free lesson and its lesson, in a whole set — decision table testing", () => {
+  const source = lesson(GID, {
+    localDate: "2027-01-05",
+    status: "postponed",
+    calledOff: "teacher-late",
+  });
+  const free = (overrides: Partial<LessonItem> = {}): LessonItem =>
+    lesson(GID, {
+      localDate: "2027-01-19",
+      freeFor: source.id,
+      ...overrides,
+    });
+  const onward = free({ localDate: "2027-01-26" });
+  const ordinary = lesson(GID, { localDate: "2027-01-26" });
+  const elsewhere = group({ position: 1 });
+  const NOT_DUE =
+    "a free lesson points to a lesson that has no free lesson due";
+  const TWICE = "a lesson has two free lessons";
+  const LOST = "a lesson and its new lesson are not free for the same lesson";
+
+  const cases: [string, LessonItem[], string | null][] = [
+    ["one free lesson", [source, free()], null],
+    ["the order does not count", [free(), source], null],
+    [
+      "the free lesson moved on, and its new lesson is free too",
+      [source, free({ status: "moved", movedTo: onward.id }), onward],
+      null,
+    ],
+    [
+      "the source moved on",
+      [{ ...source, status: "moved", movedTo: ordinary.id }, ordinary, free()],
+      null,
+    ],
+    ["its lesson is not there", [free()], NOT_DUE],
+    [
+      "its lesson is in another group",
+      [{ ...source, groupId: elsewhere.id }, free()],
+      NOT_DUE,
+    ],
+    ...(["participants", "participants-late", "teacher"] as const).map(
+      (calledOff): [string, LessonItem[], string] => [
+        `its lesson was called off: ${calledOff}`,
+        [{ ...source, calledOff }, free()],
+        NOT_DUE,
+      ],
+    ),
+    [
+      "its lesson is planned again",
+      [lesson(GID, { id: source.id, localDate: "2027-01-05" }), free()],
+      NOT_DUE,
+    ],
+    [
+      "its lesson says that the free one is written off",
+      [{ ...source, freeWrittenOff: true }, free()],
+      NOT_DUE,
+    ],
+    [
+      "two free lessons for one lesson",
+      [source, free(), free({ localDate: "2027-01-20" })],
+      TWICE,
+    ],
+    [
+      "a second one, also when the first is written off",
+      [
+        source,
+        free({
+          status: "written_off",
+          closedAt: "2027-01-12T18:00:00.000Z",
+          earned: { priceMinor: 0, participants: 4, currency: "UAH" },
+        }),
+        free({ localDate: "2027-01-20" }),
+      ],
+      TWICE,
+    ],
+    [
+      "the free lesson moved on to a lesson that is charged",
+      [source, free({ status: "moved", movedTo: ordinary.id }), ordinary],
+      LOST,
+    ],
+    [
+      "a paid lesson moved on to a free one",
+      [
+        source,
+        lesson(GID, {
+          localDate: "2027-01-21",
+          status: "moved",
+          movedTo: onward.id,
+        }),
+        onward,
+      ],
+      LOST,
+    ],
+  ];
+
+  it.each(cases)("%s", (_title, lessons, problem) => {
+    for (const entry of lessons) expect(lessonProblem(entry)).toBeNull();
+    expect(lessonSetProblem(lessons)).toBe(problem);
+    const body = {
+      revision: 3,
+      timeZone: "Europe/Warsaw",
+      groups: [G, elsewhere],
+      lessons,
+      settings: { defaultCurrency: "UAH" },
+      template: null,
+    };
+    expect(parseReplace(body)).toEqual(
+      problem === null ? { request: body } : { error: problem },
+    );
   });
 });
 
