@@ -552,6 +552,15 @@ teacher.describe("10.3 C7 what she typed — decision table testing", () => {
   );
 });
 
+/** The loads that the page asks for from now on. */
+const loadsFromNowOn = (page: Page): string[] => {
+  const opened: string[] = [];
+  page.on("request", (sent) => {
+    if (sent.url().endsWith("/api/planner/open")) opened.push(sent.url());
+  });
+  return opened;
+};
+
 teacher.describe(
   "10.3 C8 a load and the pages — state transition testing",
   () => {
@@ -570,11 +579,7 @@ teacher.describe(
         async ({ actor, page, request, sessionToken }) => {
           const { groupsPage, places } = actor.abilityTo(BrowseTheWeb);
           await actor.attemptsTo(...editor.open, ...editor.type);
-          const opened: string[] = [];
-          page.on("request", (sent) => {
-            if (sent.url().endsWith("/api/planner/open"))
-              opened.push(sent.url());
-          });
+          const opened = loadsFromNowOn(page);
           await comeBackAfterAMinute(
             page,
             renameBeta(request, tokenOf(sessionToken)),
@@ -634,6 +639,7 @@ teacher.describe(
         await actor.attemptsTo(openGroups());
         await groupsPage.copyButton("Alpha").click();
         await reviewModal.textarea.fill("Mine");
+        const opened = loadsFromNowOn(page);
         await comeBackAfterAMinute(
           page,
           renameBeta(request, tokenOf(sessionToken)),
@@ -642,6 +648,9 @@ teacher.describe(
           () => new Promise((resolve) => setTimeout(resolve, 300)),
         );
         await expect(reviewModal.textarea).toHaveValue("Mine");
+        // The field keeps its own text whatever is drawn behind it, so the
+        // request is the evidence that nothing was.
+        expect(opened).toEqual([]);
         await reviewModal.cancel();
         await expect(groupsPage.row("Beta Renamed")).toBeVisible();
       },

@@ -449,9 +449,13 @@ withLessons.describe(
         // then the form stays open and the load is not drawn under it,
         await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
         await expect(other.page.locator("#groupPriceInput")).toBeVisible();
+        expect(opened).toHaveLength(1);
 
-        // until she closes it.
+        // until she closes it. The answer that came under the form was thrown
+        // away, so the planner is asked for again. (With the answer drawn under
+        // the form there would be no second request.)
         await other.actor.attemptsTo(openGroups());
+        await expect.poll(() => opened.length).toBe(2);
         await expect(names).toHaveText(["Friday Juniors", "Monday Beginners"]);
         await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
         expect(
