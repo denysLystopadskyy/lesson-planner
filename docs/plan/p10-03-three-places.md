@@ -439,7 +439,14 @@ for two buttons, also with no **Enter details** in the list, so a name had 56 to
 - The title is on one line from 640 pixels on, and the header is 72 high, also with "Not saved — retrying". The title is 22 pixels
   to 719, 28 to 799, and 34 from 800, as before. Where the room ends, the saved line takes two lines.
 - **The range ends at 863 and not at 780,** because the same words broke up to about 825, and the header with "Not saved —
-  retrying" had two lines up to 850.
+  retrying" had two lines up to 850. The card said "640 to about 780", so this is wider than its words. The planning session ruled
+  to keep it (2027-01-01), and the owner sees it on a card before the merge.
+- **What moves, measured in the old and the new styles at 20 widths:** nothing below 640, and nothing from 864 on, with one
+  exception: with "Changed on another device" the header had two lines up to 889, and has one now. On the page of a group
+  only the header and what stands under it move, and only to 799.
+- **The height of the rows at 768.** With two buttons a row is 112 high. It was 96 with a short name, and 101 to 128 with the long
+  names of the picture. With one button it is 60, and was 80. At 768 × 1024, 6 whole groups are in view while every group needs
+  details (7 before), and 13 when none does (9 before).
 - **Left as it is:** "Changed on another device" takes three lines at 640 and at 800, and the header is then 91 high. It was 112
   or more. One word longer than its column still breaks, or the page would scroll sideways.
 
@@ -495,7 +502,8 @@ phone, which changed in `4d0fe26`, before this round.
 **Checks on this machine, 2027-01-01:** `format:check`, `lint`, the three typechecks and `check:pii` exit 0; `test:unit` 3351
 passed, 12 skipped; `test:e2e` 689 passed, 11 skipped. The fingerprint of the code is `aa469c8a…`, with the merge base `05d94b9`.
 
-**The sizes of this batch now include 768.** `groups-tablet.png` is the new picture.
+**The sizes of this batch now include 768.** `groups-tablet.png` is the new picture. The Linux one is from run
+53195022602 of the workflow Baselines, and was looked at beside the macOS one.
 
 ## Merge order and dependencies
 
