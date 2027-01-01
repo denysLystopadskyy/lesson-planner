@@ -36,3 +36,12 @@
   outline-color: var(--focus);
   box-shadow: 0 0 0 2px var(--focus-gap);
 }
+
+/* On a phone the controls of the header start at the left, so the menu opens from
+ * the left side of its button. */
+@media (width < 40rem) {
+  .panel {
+    right: auto;
+    left: 0;
+  }
+}

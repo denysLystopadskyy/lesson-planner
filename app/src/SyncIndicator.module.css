@@ -35,3 +35,10 @@
 .problem::before {
   mask-image: url("./signs/warning.svg");
 }
+
+/* On a phone the gap of the header is enough. */
+@media (width < 40rem) {
+  .indicator {
+    margin-right: 0;
+  }
+}

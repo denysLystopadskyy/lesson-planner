@@ -21,3 +21,10 @@
   margin: 0;
   color: var(--text-muted);
 }
+
+@media (width < 40rem) {
+  .card {
+    column-gap: var(--space-3);
+    padding-block: var(--space-2);
+  }
+}

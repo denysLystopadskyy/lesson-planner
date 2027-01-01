@@ -769,6 +769,42 @@ header button.primary:active {
   margin-right: var(--space-3);
 }
 
+/* On a phone the header gives its room to the groups below it: smaller words, a
+ * narrower edge inside a button, and one wrapping row for everything after the
+ * title. `contents` takes the box of the toolbar away and nothing else, so the
+ * controls keep their order and their 44 pixels. */
+@media (width < 40rem) {
+  header {
+    /* From the left, so that the Backup menu has room on the right of its
+     * button. */
+    justify-content: flex-start;
+    gap: var(--space-3);
+    padding-top: var(--space-3);
+    padding-bottom: calc(var(--space-3) + 7px);
+  }
+
+  header button {
+    padding: 0 var(--space-3);
+    font: var(--type-caption);
+    font-weight: 600;
+  }
+
+  .toolbar {
+    display: contents;
+  }
+
+  .toolbar #addGroupBtn {
+    margin-right: 0;
+  }
+
+  /* It takes the rest of the line. A long address wraps inside the button. */
+  .account-button {
+    flex: 1 1 8rem;
+    margin-left: 0;
+    text-align: center;
+  }
+}
+
 /* ---------------------------------------------------------------------------
  * The calendar editor. These rules have an id, and a CSS module cannot scope
  * an id; the rest is in `CalendarEditor.module.css`.
