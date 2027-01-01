@@ -39,7 +39,7 @@ Cases the spec implies and a person will meet. Each has a test in the batch name
 1. **The page stays open over midnight.** When she looks at it again on Monday, it shows the new week. → 8.1
 2. **Two groups have the same name, or a name is very long.** Both lessons are shown, and the row does not break the page. → 8.1
 3. **She clicks "Completed" twice on a slow connection.** The lesson is completed once and counted once. → 8.8b (added after the approval, 2026-12-31: was 8.8)
-4. **She travels, and her laptop has another time zone.** "Today" and "to confirm" follow the time zone of her account. → 8.7
+4. **She travels, and her laptop has another time zone.** Nothing follows the laptop: "today" and the start of confirming are in the time zone of her account, and a lesson ends in its own zone (DM-43). → 8.7 (Rewritten on 2027-01-01 in batch 8.8b: it said that "to confirm" follows the zone of the account.)
 5. **She changes the currency of a group after lessons were completed.** The old lessons stay in the old currency, and the week shows both totals. → 8.9a (added after the approval, 2026-12-31: was 8.9)
 
 ## The batches
@@ -296,6 +296,58 @@ const countsOf: (
   groupId: Id,
   month: MonthKey,
 ) => MonthCounts;
+
+// shared/planner/lesson-lists.ts — batch 8.8b, the rules. Built.
+// `planner` is the input of `applyAction`: timeZone, groups, lessons
+// the saved confirm_from, or this week's Monday in the account's zone
+const startOfConfirming: (
+  confirmFrom: DateKey | null,
+  now: Date,
+  timeZone: string,
+) => DateKey;
+// in the zone of the LESSON; with no start time, when its day ends
+const hasEnded: (lesson: LessonItem, now: Date) => boolean;
+const lessonLists: (
+  planner: LifePlanner,
+  confirmFrom: DateKey | null,
+  now: Date,
+) => {
+  toConfirm: LessonItem[];
+  earlier: LessonItem[]; // the line "N earlier lessons"
+  toReschedule: LessonItem[]; // postponed
+};
+// for the question, and again on "yes" with the same ids
+const completeAll: (
+  planner: LifePlanner,
+  lessonIds: readonly Id[],
+  now: Date,
+) => {
+  lessons: LessonItem[];
+  completed: Id[];
+  refused: { lessonId: Id; reason: Refusal }[];
+  sums: Record<string, number>; // minor units, by currency
+};
+// null: allowed. "cancel" is not paid; "cancelStillPaid" is the late one
+const stepsOf: (
+  planner: LifePlanner,
+  lessonId: Id,
+  now: Date,
+) => Record<LessonStep, Refusal | null>;
+// the days with a completed lesson
+const lockedDays: (
+  lessons: readonly LessonItem[],
+  groupId: Id,
+  month: MonthKey,
+) => DateKey[];
+const groupDeletionOf: (
+  planner: { groups: GroupItem[]; lessons: LessonItem[] },
+  groupId: Id,
+) => {
+  lessons: number; // every lesson item of the group
+  given: number; // completed
+  cancelledStillPaid: number;
+  lostByCurrency: Record<string, number>;
+};
 ```
 
 ## Phase 7 — Ground work
@@ -471,6 +523,7 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 
 ### 8.8b — The actions on a lesson (#173)
 
+- **Split on 2027-01-01,** so that more work runs at the same time, as the owner asked. **The rules of the lists** are a pull request of their own: [batch page](../../plan/p8-08b-lists.md), in review, she sees nothing new. The lines below are for **the screens**, which stay in issue #173.
 - **Needs:** 8.8a, 8.9a, 10.4; the demo approved.
 - **What she sees after the merge:** she can confirm, cancel and move lessons.
 - **Delivers:** the buttons **It was given**, **Cancel**, **Move** and **Undo**; the panel of a lesson with the actions that the rules of 8.8a allow; the cancel question (who and when); the bar with **Undo**; the line "1 lesson to confirm" with its lists and **Mark all as completed**; locked days in "Lesson dates"; the question before a group with given lessons is deleted.
@@ -480,7 +533,7 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 
 ### 8.9b — Two figures and the counts (#180)
 
-- **Split on 2027-01-01,** so that more work runs at the same time, as the owner asked. **The rules of the counts** are a pull request of their own: [batch page](../../plan/p8-09b-counts.md), in review, she sees nothing new. The two lines "Needs" and "What she sees" below are for **the screens**, which stay in issue #180.
+- **Split on 2027-01-01,** so that more work runs at the same time, as the owner asked. **The rules of the counts** are a pull request of their own: [batch page](../../plan/p8-09b-counts.md), merged (#188), she sees nothing new. The two lines "Needs" and "What she sees" below are for **the screens**, which stay in issue #180.
 - **Needs:** 8.8b, 8.9a; the demo approved.
 - **What she sees after the merge:** both figures; given, cancelled and rescheduled lessons counted.
 - **Delivers:** "Given" beside "If every lesson is given"; the line for lessons that did not take place but count; for each month of a group how many lessons were given, cancelled in time, cancelled late and rescheduled (the owner's words: "keep track of canceled event for statistics").
