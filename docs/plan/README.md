@@ -238,7 +238,8 @@ in the full hub at `39106ad`.
 | 10.3                                                              | Three places and the Groups page: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Being built, #178               |
 | [8.9a](p8-09a-amounts.md)                                         | Amounts for any period, rules (no screen)                                                            | Merged 2027-01-01, #186         |
 | [8.9b, rules](p8-09b-counts.md)                                   | The counts of a month (no screen)                                                                    | Merged 2027-01-01, #188         |
-| 10.4                                                              | The calendar and the money                                                                           | Demo approved, #179             |
+| [10.4, rules](p10-04-calendar.md)                                 | The value of a lesson, the signs of groups, two columns as a file (no screen)                        | In review, #179                 |
+| 10.4                                                              | The calendar and the money: screens, with the bar with Undo and the columns on production            | Demo approved, #179             |
 | [8.8b, rules](p8-08b-lists.md)                                    | The lists to confirm (no screen)                                                                     | Merged 2027-01-01, #190         |
 | 8.8b                                                              | Actions on a lesson: screens                                                                         | Planned, #173                   |
 | 8.9b                                                              | Two figures and the counts: screens                                                                  | Planned, #180                   |

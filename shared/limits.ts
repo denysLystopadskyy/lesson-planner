@@ -14,6 +14,9 @@ const PRICE_MAX = 1_000_000;
 const PRICE_RULE = "Prices are from 0 to 1,000,000 with at most two decimals.";
 const CURRENCY_RULE = "A currency is three capital letters, for example UAH.";
 
+/** How many colours the design system has for groups. */
+export const GROUP_COLORS = 8;
+
 export { PRICE_RULE };
 
 /** One stored value that breaks a limit. */
@@ -55,6 +58,17 @@ export const isParticipants = (value: unknown): boolean =>
 /** The length of a lesson in minutes: 5 to 1440, a whole day (batch 8.7). */
 export const isLessonMinutes = (value: unknown): boolean =>
   isWholeFrom(value, 5, 1440);
+
+/** The colour of a group: its place in the design system, 1 to 8 (batch 10.4). */
+export const isGroupColor = (value: unknown): value is number =>
+  isWholeFrom(value, 1, GROUP_COLORS);
+
+/**
+ * The letters of a group: one or two characters, no space (batch 10.4). It
+ * counts characters as Postgres does, not units of UTF-16.
+ */
+export const isGroupLetters = (value: unknown): boolean =>
+  typeof value === "string" && /^\S{1,2}$/u.test(value);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);

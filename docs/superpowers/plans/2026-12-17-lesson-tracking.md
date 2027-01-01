@@ -513,6 +513,8 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 
 ### 10.4 — The calendar and the money (#179)
 
+- **Split on 2027-01-01,** so that more work runs at the same time, as the owner asked. **The rules** are a pull request of their own ([batch page](../../plan/p10-04-calendar.md), Part A): the value of one lesson, the colour and the letters of a group, the two columns as a file, and the proof of the library. She sees nothing new. The lines below are for **the screens**, which stay in issue #179.
+- **Two changes of this plan, found in stage 1 (2027-01-01).** (1) **The bar with Undo comes with this batch,** for an added lesson and a new start time; 8.8b adds its own actions to it. The owner approved it with the demo (call 1). (2) **This batch changes the database:** a group gets the columns `color` and `letters` (call 4). They reach production before the screens merge, with the owner's yes.
 - **Needs:** 10.3, 8.9a; the demo approved; the teacher saw the demo.
 - **What she sees after the merge:** main page: the calendar with "If every lesson is given".
 - **Delivers:** Part 2 of the note without the actions of 8.8b: the calendar library FullCalendar 7, three views, the list on a phone, the row "No time", lessons side by side, one colour and one sign for each group, **Show** to hide a group, **Add lesson**, the lesson panel with the start time, **Payment messages** in month view.
@@ -526,12 +528,15 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 - **Split on 2027-01-01,** so that more work runs at the same time, as the owner asked. **The rules of the lists** are a pull request of their own: [batch page](../../plan/p8-08b-lists.md), merged (#190), she sees nothing new. The lines below are for **the screens**, which stay in issue #173.
 - **Needs:** 8.8a, 8.9a, 10.4; the demo approved.
 - **What she sees after the merge:** she can confirm, cancel and move lessons.
-- **Delivers:** the buttons **It was given**, **Cancel**, **Move** and **Undo**; the panel of a lesson with the actions that the rules of 8.8a allow; the cancel question (who and when); the bar with **Undo**; the line "1 lesson to confirm" with its lists and **Mark all as completed**; locked days in "Lesson dates"; the question before a group with given lessons is deleted.
+- **Delivers:** the buttons **It was given**, **Cancel**, **Move** and **Undo**; the panel of a lesson with the actions that the rules of 8.8a allow; the cancel question (who and when); its own actions in the bar with **Undo**, which 10.4 brings (changed on 2027-01-01); the line "1 lesson to confirm" with its lists and **Mark all as completed**; locked days in "Lesson dates"; the question before a group with given lessons is deleted.
+- **The cancel sheet changed on 2027-01-01** (the owner: "Approve, with exception"): one tap, and the app asks nothing about the 24 hours. **The owner also gave a new rule that no batch has built:** when the teacher cancels less than 24 hours before, the lesson is not held and the next lesson is free. It needs its own question, with amounts, before these screens. Both are on [issue #173](https://github.com/denysLystopadskyy/lesson-planner/issues/173#issuecomment-8284280519).
 - **The start of confirming.** Nearly all her saved lessons are in the past. So this batch also sets the start of confirming (`confirm_from`, the Monday of the week of the first start) and shows older lessons as one line, "N earlier lessons", with its own **Mark all as completed**. Without it the line would count every lesson she ever saved. The plan of 2026-12-17 had this in 8.9; it must come with the list.
 - **Gates:** the owner's approval of the demo.
 - **Test focus:** every row of the life table from the screen, and no button for a refused step; a double click on a slow connection counts once; 44 pixels on a phone. (Added after the approval: the redesign note asks for 44 pixels on touch screens; 24 pixels stay the lower limit elsewhere.)
 
 ### 8.9b — Two figures and the counts (#180)
+
+- **The words changed on 2027-01-01** (the owner: "Money says "Earned""): the figure is **Earned**, not "Given". The counts say "cancelled, not paid" and "cancelled, still paid". The record is on [issue #180](https://github.com/denysLystopadskyy/lesson-planner/issues/180#issuecomment-8284281005).
 
 - **Split on 2027-01-01,** so that more work runs at the same time, as the owner asked. **The rules of the counts** are a pull request of their own: [batch page](../../plan/p8-09b-counts.md), merged (#188), she sees nothing new. The two lines "Needs" and "What she sees" below are for **the screens**, which stay in issue #180.
 - **Needs:** 8.8b, 8.9a; the demo approved.

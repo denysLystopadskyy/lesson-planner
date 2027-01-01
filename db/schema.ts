@@ -160,6 +160,12 @@ export const planners = pgTable(
  * One row per group. `participants` is empty until she enters it (batch 8.7).
  * `usual_times` is a small object, "1" (Monday) to "7", each a start time; it
  * is read and saved with the group, so DM-2 allows it.
+ *
+ * `color` and `letters` are the sign of the group on the calendar (batch 10.4):
+ * its place in the eight group colours of the design system, and one or two
+ * characters. Empty means "not given yet". The app gives a group its sign at
+ * the next save and then keeps it (`shared/planner/group-signs.ts`), so no
+ * migration fills them. The limits are also in `shared/limits.ts`.
  */
 export const groups = pgTable(
   "groups",
@@ -175,6 +181,8 @@ export const groups = pgTable(
       .default(sql`'{}'::jsonb`),
     usualMinutes: integer("usual_minutes").notNull().default(60),
     position: integer("position").notNull(),
+    color: integer("color"),
+    letters: text("letters"),
     createdAt: moment("created_at").notNull(),
     updatedAt: moment("updated_at").notNull(),
   },
@@ -192,6 +200,12 @@ export const groups = pgTable(
       sql`${table.usualMinutes} between 5 and 1440`,
     ),
     check("groups_position_check", sql`${table.position} >= 0`),
+    check("groups_color_check", sql`${table.color} between 1 and 8`),
+    check(
+      "groups_letters_check",
+      sql`char_length(${table.letters}) between 1 and 2
+        and btrim(${table.letters}) = ${table.letters}`,
+    ),
     // `strict`: in the default lax mode the path unwraps an array, so
     // {"1": ["17:00"]} would pass (found by the final review of batch 8.3).
     check(

@@ -254,6 +254,23 @@ Owner decision, in chat, 2026-12-17, after reading RP-12.
     saved, the rules use this week's Monday. **(the design of 2026-12-17; the
     last sentence is ours)**
 
+- **Built in batch 10.4, rules (2027-01-01).** The value of one lesson, and the
+  sign of a group ([page](../../docs/plan/p10-04-calendar.md)). `groups` has two
+  new columns in the schema, `color` and `letters`. **They are not on production
+  yet**, and no code reads them yet.
+  - **DM-45. The value of one lesson comes from one function**, `lessonValueOf` in
+    `shared/planner/amounts.ts`, and the amounts of a period add it. So the panel
+    of a lesson and the money cannot differ. A screen never multiplies a price by
+    a number of people. The rule itself is DM-38. **(ours)**
+  - **DM-46. A group keeps its colour and its letters for life, so they are saved
+    on the group.** What is only worked out changes when another group goes. Empty
+    means "not given yet". Every edit first gives each group its missing sign
+    (`withSigns` in `shared/planner/group-signs.ts`) and saves it with the edit, so
+    no migration fills old rows. A new group takes the first colour that the
+    fewest groups have; the same letters get a number (TC, T2), and a Latin and a
+    Cyrillic pair that look the same count as the same. **(the design system of
+    2026-12-31; the owner on 2027-01-01: "Accept all three")**
+
 ## Changes and history
 
 - **DM-18. Do not delete a lesson that was cancelled or moved.** Change its
