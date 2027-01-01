@@ -374,6 +374,7 @@ The full page: [p8-01](../../plan/p8-01-week-schedule.md).
 
 #### 8.8a — The rules, no screen (#126)
 
+- **Merged and closed on 2026-12-31** (#183, `efc6240`). The owner checked release steps R1 to R3; R4 is not verified.
 - **Page:** [p8-08a](../../plan/p8-08a-lesson-rules.md). The rules, the repair of "Use the saved version" and `paymentMessageOf` are built there.
 - **Decided:** a step that the life table does not list is refused in the app only (owner, 2026-12-31: "In the app only (Recommended)").
 - **Left for 8.8b, before its first button writes a state:** the list "What issue #126 lists and this batch does not do" on that page.
@@ -489,7 +490,7 @@ Google Calendar, payments, and Classroom with Miro each get their own design and
 
 ## The owner's steps
 
-1. Click the card of batch 8.8a. (Done: the batch is being built. Added after the approval.)
+1. Click the card of batch 8.8a. (Done: the batch is merged and closed, 2026-12-31, #183. Added after the approval.)
 2. Done on 2026-12-31: the owner approved the design system.
 3. Approve one demo for each screen batch: 10.2, 10.3, 10.4, 8.8b with 8.9b, and 8.8c. Show the teacher the mock-ups before 10.3 (proposal E), and the demo of the calendar, the actions and the money before 10.4.
 4. Before Phase 9: the small trial with a real Google account (the note, Part 5, "Must be true before this part is built").

@@ -77,15 +77,16 @@ The phases, the merge order and every batch page are in the
   decided by the owner on 2026-12-21, in chat: "Checks only"). `tdd-evidence`
   is not required, because it fails a revert; read it before every merge
   ([deployment.md](.claude/context/deployment.md)). Merge only on green CI.
-- **The next work is Phases 7 and 8** (lesson tracking, approved 2026-12-17): the
-  [plan](docs/superpowers/plans/2026-12-17-lesson-tracking.md) has every batch.
-  Merged: 8.1 to 8.7. **Batch 8.7 is closed and live** (2026-12-31, `4eba791`):
-  the owner checked it on their own account; the teacher's first open of it is
-  not verified. **Next: 8.8a**
-  ([#126](https://github.com/denysLystopadskyy/lesson-planner/issues/126), rules
-  with no screen). After it, in the approved order: 10.1, 10.2, 10.3, 8.9a, 10.4,
-  8.8b, 8.9b, 8.8c and 8.10, then 7.7 with issue 102, and then Phase 9; 10.1 to
-  10.4 are the redesign (the
+- **The next work is the rest of Phase 8 and Phase 10, then Phase 9** (lesson
+  tracking, approved 2026-12-17; the redesign batch plan, approved 2026-12-31):
+  the [plan](docs/superpowers/plans/2026-12-17-lesson-tracking.md) has every
+  batch. Merged: 8.1 to 8.8a. **Batch 8.8a is closed and live** (2026-12-31,
+  `efc6240`): the owner checked it in release steps R1 to R3, and R4 is not
+  verified. The teacher's first open of this version is not verified. **Next:
+  10.1** ([#176](https://github.com/denysLystopadskyy/lesson-planner/issues/176),
+  the new look in the code). After it, in the approved order: 10.2, 10.3, 8.9a,
+  10.4, 8.8b, 8.9b, 8.8c and 8.10, then 7.7 with issue 102, and then Phase 9;
+  10.1 to 10.4 are the redesign (the
   [plan](docs/superpowers/plans/2026-12-17-lesson-tracking.md) has each batch).
   An account that has saved a value of 8.7 has no way back to the old document.
   **Each batch has a GitHub issue, and the issue holds its status.** The batch
