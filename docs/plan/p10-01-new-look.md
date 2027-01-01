@@ -313,8 +313,7 @@ verified.** No result is reported.
 ## Defects and lessons
 
 - **Fixed:** DEF-076, confirmed by its test without `test.fixme`.
-- **Open:** DEF-082 to DEF-085, the known limits that the owner did not choose
-  ([registry](def-registry.md)).
+- **Open:** DEF-082 to DEF-085, from the known limits above ([registry](def-registry.md)).
 - [Lesson 44](lessons-learned.md).
 
 ## TDD log

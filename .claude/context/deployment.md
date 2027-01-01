@@ -10,8 +10,8 @@ for the move to Vercel.
 
 - **What happened:** the records merge `c79dd9f` (pull request #184, documents
   only, 2026-12-31 23:25 UTC) got no Vercel deployment: no status on the commit
-  and no deployment record. Read 42 minutes after the merge, and again on
-  2027-01-01. A branch push six minutes before the merge was deployed as usual,
+  and no deployment record. Read on 2027-01-01 at 00:07 UTC, 42 minutes after
+  the merge, and again at about 10:30 UTC. A branch push six minutes before the merge was deployed as usual,
   and the status pages of Vercel and GitHub showed no incident. **The cause is
   not known.** The next merges, `ae06422` and `93d9819`, were deployed within
   two minutes (comments on

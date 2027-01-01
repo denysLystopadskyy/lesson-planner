@@ -843,7 +843,7 @@ been blocked.`
 - **Why it matters:** an approval covers what the card says in words. A test
   that passes does not show what it cannot see. A merge is not yet a
   deployment.
-- **Cost:** a fix round after the approval, with new pictures and two more
+- **Cost:** a fix round after the approval, with new pictures and three more
   questions to the owner.
 - **How to apply:** on an approval card for pictures, name in words everything
   that moves, with the numbers for a phone. Let a reviewer change one rule at a
