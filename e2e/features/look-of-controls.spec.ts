@@ -706,6 +706,46 @@ calendarOnPhone.describe(
   },
 );
 
+/** Fix round 1, B3: at 320 × 568 the foot of Copy & Close was cut off. */
+const messageOnPhone = configureTest({ serverState: planner() });
+
+messageOnPhone.describe(
+  "10.3 C14 the message step on a phone — boundary value analysis",
+  () => {
+    for (const [width, height, top] of [
+      [320, 568, null],
+      [360, 740, null],
+      // Where the owner approved it: here it must not move.
+      [375, 667, 536],
+      [375, 812, 608],
+    ] as const) {
+      messageOnPhone(
+        `at ${String(width)} × ${String(height)} Copy & Close is in full view with no scroll`,
+        async ({ actor, page }) => {
+          const { groupsPage, reviewModal } = actor.abilityTo(BrowseTheWeb);
+          await page.setViewportSize({ width, height });
+          await actor.attemptsTo(openGroups());
+          await groupsPage.copyButton(GROUP).click();
+          await expect(reviewModal.textarea).toBeFocused();
+          await page.evaluate(async () => {
+            await document.fonts.ready;
+          });
+          await expect(reviewModal.copyButton).toBeInViewport({ ratio: 1 });
+          expect(
+            await reviewModal.panel.evaluate(
+              (panel) => panel.scrollHeight - panel.clientHeight,
+            ),
+          ).toBe(0);
+          if (top !== null) {
+            const button = await reviewModal.copyButton.boundingBox();
+            expect(Math.abs((button?.y ?? NaN) - top)).toBeLessThanOrEqual(1);
+          }
+        },
+      );
+    }
+  },
+);
+
 /** The colour of a token on this page, in the form that a style reports. */
 const colourOf = (page: Page, token: string): Promise<string> =>
   page.evaluate((name) => {
