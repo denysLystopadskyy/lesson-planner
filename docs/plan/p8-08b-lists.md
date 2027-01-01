@@ -103,21 +103,24 @@ const groupDeletionOf: (
 | "Needs a new date" holds every postponed lesson, whenever it was                               | Redesign, line 92; the demo, call (10) on issue #179                          |
 | A lesson whose group is not in the planner is in no list **(builder)**                         | As `amountsOf`                                                                |
 
-**The time zone differs from the task.** The task of this batch said "the time zone of the account". The design says
-"the time zone of the lesson", so the design is followed. The two differ only for a lesson that kept an older zone.
-"Today" is still the date in the zone of the account (line 144).
+**Which time zone ends a lesson.** The task of this batch said "the time zone of the account", and Review Focus 4 of the
+plan says that "to confirm" follows it. The design says "the time zone of the lesson" (line 85), and the design is
+followed. The two agree when she travels with her laptop: a lesson's zone is a copy of the account's, never the
+device's. They differ only after she changes the zone of the account, for an older lesson that kept its zone. "Today"
+is the date in the zone of the account (line 144).
 
 ### The order of a list
 
 Oldest date first. On one day, lessons with no start time come first, then by time. The approved demo shows both: its
 calendar has the row "No time" above the hours, and its list sorts such a lesson first. The week list of today puts them
 last; batch 10.4 removes it. Then the group name, as the group list compares names, then the position of the group, then
-the id **(builder)**, so that two devices show one order.
+the id **(builder)**: a total order. Names compare in the locale of the browser.
 
 ### The start of confirming
 
 - The first day is the Monday of the week of the first start (design of 2026-12-17, line 157; the plan, 8.8b). The week is
   the week of **today in the time zone of the account** (line 144).
+- **The first start** is the first `open` by a version of the app that sends `confirmFrom`, while the server has none.
 - A saved `confirmFrom` never changes (line 158).
 - While none is saved, `startOfConfirming` gives this week's Monday **(builder)**. That is also the value to save.
 - A lesson that waits is "earlier" when **its own date** is before that day, and listed from that day on (line 159).
@@ -183,18 +186,18 @@ The numbers are the builder's; the owner has not rated them.
 
 `T` is `app/src/lesson-lists.test.ts`. The expected values are written by hand from the sources above.
 
-| ID  | Test condition                 | Test level        | Test type             | Technique                        | Coverage items                                                                                                                                    | File |
-| --- | ------------------------------ | ----------------- | --------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| C1  | Which list a lesson is in      | Component testing | Functional, black-box | Decision table testing           | 21: 6 states × before the start, from it, still to come; no number of people; no such group; years before                                         | T    |
-| C2  | Whether a lesson has ended     | Component testing | Functional, black-box | Boundary value analysis, 3-value | 41: 11 ends × 3 (lengths, midnight, summer time, both changes, three zones, no time); far past and future; unknown zone; lesson and account zones | T    |
-| C3  | The start of confirming        | Component testing | Functional, black-box | Boundary value analysis, 3-value | 26: 5 Mondays × 3 moments; 3 weeks of other years; 3 days at the split; a saved date; none saved; another account zone; another moment            | T    |
-| C4  | The order of a list            | Component testing | Functional, black-box | Equivalence partitioning         | 8: each of the 7 ties in both lists and both input orders; the earlier lessons                                                                    | T    |
-| C5  | Mark all as completed          | Component testing | Functional, black-box | State transition testing         | 10: completed; each refusal; saved values; sums; the money of 8.9a; a second run; an empty list; a part; the list after; two zones                | T    |
-| C6  | The steps of one lesson        | Component testing | Functional, black-box | Decision table testing           | 176: 22 columns (state and condition) × 8 steps, each also compared with the step itself                                                          | T    |
-| C7  | The locked days                | Component testing | Functional, black-box | Decision table testing           | 10: 6 states; agreement with `remove`; the month by the lesson's date; the group; an empty month                                                  | T    |
-| C8  | The question before a deletion | Component testing | Functional, black-box | Equivalence partitioning         | 6: a mixed group; another group; nothing given; only late cancellations; price 0; no lessons                                                      | T    |
+| ID  | Test condition                 | Test level        | Test type             | Technique                        | Coverage items                                                                                                                                     | File |
+| --- | ------------------------------ | ----------------- | --------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| C1  | Which list a lesson is in      | Component testing | Functional, black-box | Decision table testing           | 23: 6 states × before the start, from it, still to come; no number of people; no such group; years before; two lessons on a day; one still running | T    |
+| C2  | Whether a lesson has ended     | Component testing | Functional, black-box | Boundary value analysis, 3-value | 41: 11 ends × 3 (lengths, midnight, summer time, both changes, three zones, no time); far past and future; unknown zone; lesson and account zones  | T    |
+| C3  | The start of confirming        | Component testing | Functional, black-box | Boundary value analysis, 3-value | 26: 5 Mondays × 3 moments; 3 weeks of other years; 3 days at the split; a saved date; none saved; another account zone; another moment             | T    |
+| C4  | The order of a list            | Component testing | Functional, black-box | Equivalence partitioning         | 8: each of the 7 ties in both lists and both input orders; the earlier lessons                                                                     | T    |
+| C5  | Mark all as completed          | Component testing | Functional, black-box | State transition testing         | 10: completed; each refusal; saved values; sums; the money of 8.9a; a second run; an empty list; a part; the list after; two zones                 | T    |
+| C6  | The steps of one lesson        | Component testing | Functional, black-box | Decision table testing           | 176: 22 columns (state and condition) × 8 steps, each also compared with the step itself                                                           | T    |
+| C7  | The locked days                | Component testing | Functional, black-box | Decision table testing           | 10: 6 states; agreement with `remove`; the month by the lesson's date; the group; an empty month                                                   | T    |
+| C8  | The question before a deletion | Component testing | Functional, black-box | Equivalence partitioning         | 7: a mixed group; another group; nothing given; only late cancellations; price 0; two lessons on a day; no lessons                                 | T    |
 
-298 coverage items.
+301 coverage items.
 
 ## Tasks
 
@@ -211,6 +214,8 @@ The numbers are the builder's; the owner has not rated them.
 | Green    | `9488840` | `npx vitest run app/src/lesson-lists.test.ts` | passes (127)                                                                                                  |
 | Test     | `e06fa84` | `npx vitest run app/src/lesson-lists.test.ts` | Characterization of rules that were right already. Passes at once (136); closes the gaps of the fault seeding |
 | Refactor | `59577a5` | `npx vitest run app/src/lesson-lists.test.ts` | passes (136)                                                                                                  |
+| Test     | `f558034` | `npx vitest run app/src/lesson-lists.test.ts` | Characterization (C1, C8). Passes at once (139); each new test fails on its fault                             |
+| Refactor | `45a2a35` | `npx vitest run app/src/lesson-lists.test.ts` | passes (139); a comment only                                                                                  |
 
 ## Acceptance criteria
 
@@ -228,10 +233,10 @@ From issue #173, at component level. No screen shows them yet.
 
 - [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`, `test:unit`, `test:e2e` exit 0
       in CI.
-- [x] Coverage: 298 / 298 coverage items.
+- [x] Coverage: 301 / 301 coverage items.
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page. None was found.
-- [x] Counts: `test:unit` 2829 passed, 12 skipped (136 new). `test:e2e`: no spec changed.
+- [x] Counts: `test:unit` 2832 passed, 12 skipped (139 new). `test:e2e`: no spec changed.
 
 ## Confirmation and regression testing
 
@@ -241,19 +246,19 @@ existing file of the code changed, so the app and the built API entry are the sa
 
 ## Fault seeding
 
-88 faults, each put into `lesson-lists.ts` alone. All are caught by the tests at the head.
+92 faults, each put into `lesson-lists.ts` alone. All are caught by the tests at the head.
 
-| Defects put in on purpose                                                                                                                                                                                           | Caught by |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| **Start of confirming, 7:** the saved date ignored; today, not Monday; the first day of the month; the Sunday; the week of the UTC date; a day early; always Warsaw                                                 | C1, C3    |
-| **Has ended, 10:** the end itself counts; the start; always 90 minutes; the day itself; the UTC date; the day only; UTC; the account's zone; wall-clock arithmetic; an unknown zone read as UTC                     | C2        |
-| **Order, 12:** newest first; date or time or name or position or id ignored; no time last; names as text, or by case; time before date; by month then time; no order                                                | C4        |
-| **Lists, 14:** other states wait or need a new date; before the end; the split one day off, gone, or by charged month; unknown groups kept; groups with no number left out; the real clock                          | C1 to C3  |
-| **Mark all, 9:** stops at a refusal; each step from the first lessons; refusals lost or all one reason; all reported done; the sum of every completed lesson; all or nothing; the planned value; no change returned | C5        |
-| **Steps, 19:** a step asks another one or is always allowed (8); the two cancellations swapped (2); `changeTime` (2); the probe of a move (5); the real clock; a move always allowed                                | C6        |
-| **Locked days, 7:** planned or late cancelled too; every group; every month or year; by charged month; not in order                                                                                                 | C7        |
-| **Delete question, 8:** every group; only counted lessons; moved left out; late cancellations as given or not counted; every cancellation paid; money of given only, or of planned too                              | C8        |
-| **The money over every day, 2:** from 2002; to 2098                                                                                                                                                                 | C5, C8    |
+| Defects put in on purpose                                                                                                                                                                                                                          | Caught by |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| **Start of confirming, 7:** the saved date ignored; today, not Monday; the first day of the month; the Sunday; the week of the UTC date; a day early; always Warsaw                                                                                | C1, C3    |
+| **Has ended, 10:** the end itself counts; the start; always 90 minutes; the day itself; the UTC date; the day only; UTC; the account's zone; wall-clock arithmetic; an unknown zone read as UTC                                                    | C2        |
+| **Order, 12:** newest first; date or time or name or position or id ignored; no time last; names as text, or by case; time before date; by month then time; no order                                                                               | C4        |
+| **Lists, 16:** one lesson for each day; an earlier one before its end; other states wait or need a new date; before the end; the split one day off, gone, or by charged month; unknown groups kept; groups with no number left out; the real clock | C1 to C3  |
+| **Mark all, 10:** the real clock; stops at a refusal; each step from the first lessons; refusals lost or all one reason; all reported done; the sum of every completed lesson; all or nothing; the planned value; no change returned               | C5        |
+| **Steps, 19:** a step asks another one or is always allowed (8); the two cancellations swapped (2); `changeTime` (2); the probe of a move (5); the real clock; a move always allowed                                                               | C6        |
+| **Locked days, 7:** planned or late cancelled too; every group; every month or year; by charged month; not in order                                                                                                                                | C7        |
+| **Delete question, 9:** one lesson for each day; every group; only counted lessons; moved left out; late cancellations as given or not counted; every cancellation paid; money of given only, or of planned too                                    | C8        |
+| **The money over every day, 2:** from 2002; to 2098                                                                                                                                                                                                | C5, C8    |
 
 **Survivors of the first run of 82 faults, and the tests added for them** (`e06fa84`):
 
@@ -262,6 +267,10 @@ existing file of the code changed, so the app and the built API entry are the sa
 - **The probe of a move on the whole planner.** No test had a lesson on the probe's day, 1 January 2000. A case was added.
 - The same commit closed gaps that were seen while the survivors were read: one account zone, dates close to the real
   day of the run, and no pair with a later time on an earlier day. The six faults added with it are in the counts above.
+
+**A second reading** found gaps that no fault had tried: two lessons of a group on one day, in the lists and in the
+delete question; an earlier lesson that has not ended yet; and the clock of "Mark all". Four faults and three tests were
+added (`f558034`), and all four are caught.
 
 ## Results
 
