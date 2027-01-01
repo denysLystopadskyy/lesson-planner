@@ -48,8 +48,8 @@ export const ReviewModal = ({
 }: Props) => {
   const [first] = useState(message);
   const [draft, setDraft] = useState(message);
-  /** "Discard what you typed?" is open. */
-  const [asking, setAsking] = useState(false);
+  /** "Discard what you typed?" is open, and this is where she was going. */
+  const [leavingTo, setLeavingTo] = useState<"planner" | "text" | null>(null);
   const [label, setLabel] = useState(COPY_LABEL);
   const [copyError, setCopyError] = useState<string | null>(null);
   // The page Account asks her to fill these in; this is the last place that
@@ -65,6 +65,17 @@ export const ReviewModal = ({
       gone.current = true;
     },
   }));
+
+  const isCopied = label !== COPY_LABEL;
+  /** Every way out but Copy & Close: a change that is not copied asks first. */
+  const leave = (to: "planner" | "text") => {
+    if (draft !== first && !isCopied) setLeavingTo(to);
+    else go(to);
+  };
+  const go = (to: "planner" | "text") => {
+    if (to === "text") onEditText();
+    else onClose();
+  };
 
   const copyAndClose = async () => {
     setCopyError(null);
@@ -94,11 +105,26 @@ export const ReviewModal = ({
 
   return (
     <>
+      {/* Before the message, not after it: on "Discard it" both close in this
+          order, and the message can give the focus back only when the question
+          no longer makes the page inert. */}
+      {leavingTo !== null && (
+        <DiscardQuestion
+          onDiscard={() => {
+            go(leavingTo);
+          }}
+          onKeep={() => {
+            setLeavingTo(null);
+          }}
+        />
+      )}
       <Dialog
         id="reviewModal"
         label="Review Payment Message"
-        onClose={onClose}
-        escapeCloses={!asking}
+        onClose={() => {
+          leave("planner");
+        }}
+        escapeCloses={leavingTo === null}
       >
         <div className="modal">
           <h3>Review Payment Message</h3>
@@ -131,8 +157,7 @@ export const ReviewModal = ({
               type="button"
               className="link"
               onClick={() => {
-                if (draft === first) onEditText();
-                else setAsking(true);
+                leave("text");
               }}
             >
               Edit the text
@@ -148,7 +173,9 @@ export const ReviewModal = ({
               id="cancelReviewBtn"
               type="button"
               className="quiet"
-              onClick={onClose}
+              onClick={() => {
+                leave("planner");
+              }}
             >
               Cancel
             </button>
@@ -165,14 +192,6 @@ export const ReviewModal = ({
           </div>
         </div>
       </Dialog>
-      {asking && (
-        <DiscardQuestion
-          onDiscard={onEditText}
-          onKeep={() => {
-            setAsking(false);
-          }}
-        />
-      )}
     </>
   );
 };
