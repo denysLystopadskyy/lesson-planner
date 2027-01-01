@@ -86,6 +86,22 @@ research and the options that were rejected are on the batch page.
   until a Vitest project for `shared/` exists (none collects
   `shared/**/*.test.ts` yet).
 
+## Prepared in batch 10.4, rules (2027-01-01) — two columns for the sign of a group
+
+Batch [10.4](../../docs/plan/p10-04-calendar.md), DM-46.
+
+- **`db/migrations/0003_group_signs.sql`** adds `groups.color` (1 to 8) and
+  `groups.letters` (one or two characters), both empty by default. It changes no
+  row. **It has not run on production.** The batch page has the statements, the
+  read-back and the order.
+- **The code of today works with the columns:** the whole unit suite passed with
+  them alone. A save leaves a stored sign as it is, and a replacement of the whole
+  planner empties it.
+- **No shipped code reads or writes them yet.** The code that will do so must not
+  merge before the columns are on production, as in batch 8.6c.
+- **`db/runbooks/restore-planner.sql` needs the columns.** Its head says what to
+  do on a database without them.
+
 ## Built in batch 8.6c (2026-12-21 to 2026-12-31) — a device from before a replacement saves nothing
 
 Batch [8.6c](../../docs/plan/p8-06c-replaced-on-another-device.md), DEF-059.

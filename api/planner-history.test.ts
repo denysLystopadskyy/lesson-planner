@@ -27,6 +27,7 @@ import {
   newUser,
   put,
   readOpen,
+  replace,
   revisionOf,
   rowsIn,
   send,
@@ -95,6 +96,29 @@ const historyOf = (sub: string) =>
   rows(
     sql`select table_name, row_id, change, body
         from row_history where user_id = ${sub} order by id`,
+  );
+
+/**
+ * The signs of a user's groups (batch 10.4). The routes do not save them yet,
+ * so these tests write and read the columns themselves.
+ */
+const giveSign = (sub: string, id: string, color: number, letters: string) =>
+  rows(
+    sql`update groups set color = ${color}, letters = ${letters}
+        where user_id = ${sub} and id = ${id} returning id`,
+  );
+const signsOf = async (sub: string) =>
+  Object.fromEntries(
+    (
+      await rows(sql`select name, color, letters from groups
+                     where user_id = ${sub}`)
+    ).map(({ name, color, letters }) => [name, [color, letters]]),
+  ) as Record<string, unknown[]>;
+/** Makes the history one from before the columns: its bodies lack them. */
+const ageHistory = (sub: string) =>
+  rows(
+    sql`update row_history set body = body - 'color' - 'letters'
+        where user_id = ${sub} returning id`,
   );
 
 /** What a planner holds, without the versions. */
@@ -233,6 +257,44 @@ describe("C13 every update and deletion keeps the old row — equivalence partit
       sql`select body from document_versions where user_id = ${sub} and key = 'settings'`,
     );
     expect(versions).toEqual([{ body: { defaultCurrency: "UAH" } }]);
+  });
+});
+
+// Batch 10.4, C11: what the routes of before the columns do to a sign. A tab
+// that stays open from before the new version sends such a save.
+describe("C11 a save that knows no colour and no letters — equivalence partitioning", () => {
+  it("a changed group keeps its sign", async () => {
+    const { token, sub } = await newUser();
+    const item = group({ name: "Before" });
+    const first = await saved(token, [put("group", item)]);
+    await giveSign(sub, item.id, 3, "BE");
+
+    await saved(token, [
+      put("group", { ...item, name: "After" }, versionOf(first, item.id)),
+    ]);
+
+    expect(await signsOf(sub)).toEqual({ After: [3, "BE"] });
+  });
+
+  it("a replacement of the whole planner leaves its groups without one", async () => {
+    const { token, sub } = await newUser();
+    const item = group({ name: "Before" });
+    await saved(token, [put("group", item)]);
+    await giveSign(sub, item.id, 3, "BE");
+    const { revision, replacedRevision } = await readOpen(token);
+
+    const response = await replace(token, {
+      revision,
+      replacedRevision,
+      timeZone: "Europe/Warsaw",
+      groups: [item],
+      lessons: [],
+      settings: { defaultCurrency: "UAH" },
+      template: null,
+    });
+
+    expect(response.status).toBe(200);
+    expect(await signsOf(sub)).toEqual({ Before: [null, null] });
   });
 });
 
@@ -396,6 +458,37 @@ describe("C23 the runbook restores one row — state transition testing", () => 
     expect(after.groups.map((entry) => entry.value)).toEqual([item]);
   });
 
+  // Batch 10.4, C12.
+  it("a group comes back with the colour and the letters it had", async () => {
+    const { token, sub } = await newUser();
+    const item = group({ name: "Before" });
+    const first = await saved(token, [put("group", item)]);
+    await giveSign(sub, item.id, 3, "BE");
+    await saved(token, [
+      put("group", { ...item, name: "After" }, versionOf(first, item.id)),
+    ]);
+    await giveSign(sub, item.id, 5, "AF");
+
+    await restoreRow(sub, await historyId(sub, item.id));
+
+    expect(await signsOf(sub)).toEqual({ Before: [3, "BE"] });
+  });
+
+  it("a version from before the columns leaves the group its colour and letters", async () => {
+    const { token, sub } = await newUser();
+    const item = group({ name: "Before" });
+    const first = await saved(token, [put("group", item)]);
+    await saved(token, [
+      put("group", { ...item, name: "After" }, versionOf(first, item.id)),
+    ]);
+    await ageHistory(sub);
+    await giveSign(sub, item.id, 5, "AF");
+
+    await restoreRow(sub, await historyId(sub, item.id));
+
+    expect(await signsOf(sub)).toEqual({ Before: [5, "AF"] });
+  });
+
   it("a history id of another user restores nothing and changes nothing", async () => {
     const a = await newUser();
     const b = await newUser();
@@ -519,6 +612,48 @@ describe("C24 the runbook restores everything at a moment — state transition t
       ),
     ).toHaveLength(1);
   });
+
+  // Batch 10.4, C12. "Changed" has a version from after the moment, "Kept" has
+  // none, and "Gone" was deleted after it.
+  it.each([
+    ["signs that the history holds", false, [2, "CH"], [3, "GO"]],
+    ["a history from before the columns", true, [7, "NW"], [null, null]],
+  ])(
+    "the colours and the letters are as they were: %s",
+    async (_what, isOld, changedSign, goneSign) => {
+      const { token, sub } = await newUser();
+      const kept = group({ name: "Kept" });
+      const changed = group({ name: "Changed", position: 1 });
+      const gone = group({ name: "Gone", position: 2 });
+      const first = await saved(token, [
+        put("group", kept),
+        put("group", changed),
+        put("group", gone),
+      ]);
+      await giveSign(sub, kept.id, 1, "KE");
+      await giveSign(sub, changed.id, 2, "CH");
+      await giveSign(sub, gone.id, 3, "GO");
+      const at = await moment();
+      await saved(token, [
+        put(
+          "group",
+          { ...changed, name: "Changed later" },
+          versionOf(first, changed.id),
+        ),
+        drop("group", gone.id, versionOf(first, gone.id)),
+      ]);
+      await giveSign(sub, changed.id, 7, "NW");
+      if (isOld) await ageHistory(sub);
+
+      await restoreAt(sub, at);
+
+      expect(await signsOf(sub)).toEqual({
+        Kept: [1, "KE"],
+        Changed: changedSign,
+        Gone: goneSign,
+      });
+    },
+  );
 
   // Batch 8.7, C18: from then on this runbook is the way to undo a wrong save.
   it("participants, usual times and length, and lesson times and lengths are as they were", async () => {

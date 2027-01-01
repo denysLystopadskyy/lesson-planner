@@ -35,6 +35,19 @@
 --   - PART A does not check the moves of the lesson it puts back (DEF-046):
 --     after it, check that no two lessons move to one lesson, and that a
 --     moved lesson points to a lesson of its own group.
+--
+-- This file needs the columns groups.color and groups.letters (migration
+-- 0003, batch 10.4). On a database that has not got them yet it stops with an
+-- error and changes nothing: run `rollback;`, and use the version of this file
+-- from before that batch (`git show fd944b4:db/runbooks/restore-planner.sql`).
+--
+-- The colour and the letters of a group (batch 10.4) come back with it. A
+-- version that holds none, such as one from before those columns, leaves the
+-- group the ones it has now: a group keeps its sign for life. If the group is
+-- gone, they stay empty and the app gives new ones.
+-- A restored group can come back with the letters that a newer group took in
+-- the meantime. Then both show the same letters until she changes one in Edit:
+-- look at `select name, letters from groups where user_id = '{{SUB}}'`.
 -- A history id of another user matches no row: every statement of PART A
 -- changes nothing ("INSERT 0 0", "UPDATE 0").
 
@@ -75,9 +88,9 @@ where h.id = {{HISTORY_ID}} and h.user_id = '{{SUB}}';
 
 -- A2. A group: the row, then its month prices.
 insert into groups (user_id, id, name, price_minor, currency, participants,
-  usual_times, usual_minutes, position, created_at, updated_at)
+  usual_times, usual_minutes, position, color, letters, created_at, updated_at)
 select r.user_id, r.id, r.name, r.price_minor, r.currency, r.participants,
-  r.usual_times, r.usual_minutes, r.position,
+  r.usual_times, r.usual_minutes, r.position, r.color, r.letters,
   date_trunc('milliseconds', clock_timestamp()),
   date_trunc('milliseconds', clock_timestamp())
 from row_history h, jsonb_populate_record(null::groups, h.body) r
@@ -87,6 +100,8 @@ on conflict (user_id, id) do update set
   currency = excluded.currency, participants = excluded.participants,
   usual_times = excluded.usual_times, usual_minutes = excluded.usual_minutes,
   position = excluded.position,
+  color = coalesce(excluded.color, groups.color),
+  letters = coalesce(excluded.letters, groups.letters),
   updated_at = greatest(excluded.updated_at,
     groups.updated_at + interval '1 millisecond');
 
@@ -186,6 +201,9 @@ from groups g
 where g.user_id = '{{SUB}}' and g.created_at <= '{{AT}}'::timestamptz
   and g.id::text not in (select row_id from first_after);
 
+create temp table restore_signs on commit drop as
+select id, color, letters from groups where user_id = '{{SUB}}';
+
 create temp table restore_lessons on commit drop as
 with first_after as (
   select distinct on (row_id) row_id, body
@@ -242,12 +260,15 @@ delete from groups where user_id = '{{SUB}}';
 -- B4. Write the state at the moment, with new versions. The lessons are one
 -- statement: no day is taken on the way, and moved_to is checked at its end.
 insert into groups (user_id, id, name, price_minor, currency, participants,
-  usual_times, usual_minutes, position, created_at, updated_at)
+  usual_times, usual_minutes, position, color, letters, created_at, updated_at)
 select r.user_id, r.id, r.name, r.price_minor, r.currency, r.participants,
   r.usual_times, r.usual_minutes, r.position,
+  coalesce(r.color, s.color), coalesce(r.letters, s.letters),
   date_trunc('milliseconds', clock_timestamp()),
   date_trunc('milliseconds', clock_timestamp())
-from restore_groups t, jsonb_populate_record(null::groups, t.body) r
+from restore_groups t
+cross join lateral jsonb_populate_record(null::groups, t.body) r
+left join restore_signs s on s.id = r.id
 where r.user_id = '{{SUB}}';
 
 insert into group_months (user_id, group_id, month, price_minor)
