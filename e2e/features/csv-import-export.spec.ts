@@ -16,6 +16,11 @@ import {
   monthRowPerLessonText,
   monthRowTotalText,
 } from "../ui/screenplay/questions/monthly-questions";
+import {
+  readServer,
+  serverGroupNames,
+  tokenOf,
+} from "../ui/support/server-state";
 
 /**
  * These specs are about the CSV file and the planner in her account. The
@@ -190,3 +195,49 @@ importInvalidTest.describe("CSV import — decision table", () => {
     },
   );
 });
+
+const keepsDefaultsTest = configureTest({
+  serverState: plannerState({
+    groups: [buildGroup({ name: "Before", currency: "UAH" })],
+    defaultCurrency: "UAH",
+    template: ACCOUNT_TEMPLATE,
+  }),
+});
+
+keepsDefaultsTest.describe(
+  "10.2 C14 a CSV import and the defaults — decision table testing",
+  () => {
+    keepsDefaultsTest(
+      "A file in another currency keeps the default currency",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const csvPath = testInfo.outputPath("zloty.csv");
+        await fs.writeFile(
+          csvPath,
+          buildCsv([
+            [
+              "Name",
+              "Default Price",
+              "Currency",
+              "Month",
+              "Month Price",
+              "Dates",
+            ],
+            ["From the file", 50, "PLN", "", "", ""],
+          ]),
+          "utf-8",
+        );
+        page.on("dialog", (dialog) => {
+          void dialog.accept();
+        });
+        await actor.attemptsTo(importCsv(csvPath));
+        await expect
+          .poll(() => serverGroupNames(request, token))
+          .toEqual(["From the file"]);
+
+        const server = await readServer(request, token);
+        expect(server.settings?.body).toEqual({ defaultCurrency: "UAH" });
+      },
+    );
+  },
+);
