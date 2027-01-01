@@ -92,8 +92,8 @@ export const hasEnded = (
 
 /**
  * Oldest first; on one day the lessons with no start time come first, as the
- * approved calendar draws them. Then the group name, as the group list, the
- * position of the group, and the id, so that two devices show one order.
+ * approved calendar draws them. Then the group name, compared as the group
+ * list compares names, the position of the group, and the id: a total order.
  */
 const listOrder =
   ({ groups }: LifePlanner) =>
