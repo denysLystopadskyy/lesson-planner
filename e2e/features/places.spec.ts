@@ -166,6 +166,7 @@ teacher.describe("10.3 C5 three places — state transition testing", () => {
 });
 
 const twelve = configureTest({
+  clipboard: "working",
   serverState: plannerState({
     groups: Array.from({ length: 12 }, (_, index) =>
       buildTaughtGroup({
@@ -236,10 +237,11 @@ twelve.describe("10.3 C5 three places — error guessing", () => {
       await expect(reviewModal.modal).toBeVisible();
       await page.mouse.click(...at);
 
+      // The dialog stays for a moment after a copy, so the clipboard tells it.
       await page.evaluate(
         () => new Promise((resolve) => setTimeout(resolve, 300)),
       );
-      await expect(reviewModal.modal).toBeVisible();
+      expect(await page.evaluate(() => window.__copiedText)).toBe("");
     },
   );
 
