@@ -129,15 +129,19 @@ The review of [8.9b, rules](p8-09b-counts.md) left four readings for the owner (
 on the card came at 11:53 UTC, after the approval at 11:47. **So no card has named them.** None of them touches the
 screens of this batch.
 
-| #   | The rule                                                                                        | What the approved demo shows                                                                                                                                                                                                                             | Fits?                                           |
-| --- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| 1   | "In time" and "late" mean not paid and paid. Nothing else about lateness is stored              | On a lesson: "Cancelled, not paid" and "Cancelled, still paid". **On the month of a group: "1 cancelled in time · 1 cancelled late".** The panel says "The participants cancelled less than 24 hours before", and the question asks for the 24 hours too | **No.** False when she decides against the 24 h |
-| 2   | "Rescheduled" counts moves. A lesson moved twice counts 2                                       | The month line counts in the same way. No board shows a lesson that moved twice                                                                                                                                                                          | Yes, but not shown                              |
-| 3   | A cancellation by the teacher is never "cancelled"                                              | "I did" leads to "Move the lesson" or "Postpone the lesson". The month line then says "rescheduled" or "waiting for a new date"                                                                                                                          | Yes. The board s3group has no such lesson       |
-| 4   | The count "given" holds completed lessons only. The money "Given" also holds late cancellations | The same word for both: "3 given" on the month of a group, and the figure "Given"                                                                                                                                                                        | **No**                                          |
+"On a board" means that a picture of the approved demo shows it. "In the demo" means that the demo does it after some
+clicks, and no board shows it.
+
+| #   | The rule                                                                                        | What the approved demo says                                                                                                                                                                                                                                                                                                        | Where                                                                                                                                | Fits?                                                                                               |
+| --- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| 1   | "In time" and "late" mean not paid and paid. Nothing else about lateness is stored              | On a lesson: "Cancelled, still paid", and "Cancelled, not paid" in its panel. On the month of a group: "1 cancelled in time · 1 cancelled late". The cancel question asks "Less than 24 hours before the lesson?" with "Yes, it stays paid" and "No, it is not paid". The panel then says "less than 24 hours before" or "in time" | On boards: `s3`, `s3group`, `s2cancel`. The sentences of the panel: in the demo                                                      | **No.** To charge differently she must give a false answer about the time, and the month repeats it |
+| 2   | "Rescheduled" counts moves. A lesson moved twice counts 2                                       | The month line counts the same way                                                                                                                                                                                                                                                                                                 | In the demo: open Beginners A. No board shows the word, and no board has a lesson that moved twice                                   | Yes, but never shown                                                                                |
+| 3   | A cancellation by the teacher is never "cancelled"                                              | "I did" leads to "Move the lesson" or "Postpone the lesson". The month line then says "rescheduled" or "waiting for a new date"                                                                                                                                                                                                    | The question is on the boards `s2cancelI` and `s2cancelLater`. The month line: in the demo                                           | Yes, the line is never shown                                                                        |
+| 4   | The count "given" holds completed lessons only. The money "Given" also holds late cancellations | The same word for both: "2 given" on the month of a group, and the figure "Given" with the line "In 'Given': UAH 1,800.00 for cancelled lessons"                                                                                                                                                                                   | The figure is on the board `s3`. The count: in the demo, open Beginners A. The only board of a month, `s3group`, has no given lesson | **No**                                                                                              |
 
 **Points 1 and 4 go back to the owner on a card,** before the screens of 8.8b and 8.9b. Points 2 and 3 can stand on the
-same card, because no card named them. The orchestrating session asks.
+same card, because no card named them. **A card needs a new board:** the month of a group with all five counts, and a
+lesson that moved twice. The orchestrating session asks.
 
 ## Design, Part A
 
@@ -155,11 +159,15 @@ same card, because no card named them. The orchestrating session asks.
 `shared/planner/group-signs.ts`: `lettersOf(name)` and `withSigns(groups)`.
 
 - **Colour:** the first of the eight colours that the fewest groups have. So groups 1 to 8 get colours 1 to 8, group 9
-  gets colour 1 again, and a new group takes a colour that a deleted group left free.
+  gets colour 1 again, and a new group takes a colour that a deleted group left free. **The demo did it differently:** it
+  numbered the groups and never used the number of a deleted one again. So with groups 1 to 3, after group 2 goes, a new
+  group gets colour 4 in the demo and colour 2 here. The reason: with the demo's way a colour can be there twice while
+  another is free. No board shows it, and the card did not name it.
 - **Letters:** the first letters of two words, or the first two letters of one. Spaces and commas part words. A hyphen does
   not. Small letters become capital ones, and a stress mark goes. A name with no letter and no digit gives "??".
 - **Two groups with the same letters:** the later one gets its first letter and a number: TC, T2, T3. After 9 come letters
-  (TA, TB). Later means the position on the screen, then the id.
+  (TA, TB). For groups that get
+  their signs together, later means the position on the screen, then the id.
 - **Cyrillic:** the same rule: "Ранкова група" gives "РГ". A Latin "AB" and a Cyrillic "АВ" look the same on a badge, so
   they count as the same letters.
 - **What a group has is never changed.** Letters that she gave are reserved first, also for a later group.
@@ -308,19 +316,19 @@ so they count as medium. The numbers of the other rows are the builder's.
 
 ## TDD log
 
-| Step  | Commit    | Command                                                                       | Result                                                                      |
-| ----- | --------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Red   | `6407c77` | `npx vitest run app/src/lesson-value.test.ts`                                 | fails with: `not implemented` (19 failed)                                   |
-| Green | `dce4fba` | `npx vitest run app/src/lesson-value.test.ts`                                 | passes (19)                                                                 |
-| Red   | `541648e` | `npx vitest run app/src/group-signs.test.ts`                                  | fails with: `not implemented` (73 failed)                                   |
-| Green | `59d09fd` | `npx vitest run app/src/group-signs.test.ts`                                  | passes (73)                                                                 |
-| Red   | `b7b56fe` | `npx vitest run app/src/calendar-range.test.ts app/src/calendar-view.test.ts` | fails with: `not implemented` (70 failed, 2 passed)                         |
-| Green | `32930db` | `npx vitest run app/src/calendar-range.test.ts app/src/calendar-view.test.ts` | passes (72)                                                                 |
-| Red   | `3e1d813` | `npx vitest run api/planner-schema.test.ts`                                   | fails with: `to have a length of 4 but got 3` (20 failed)                   |
-| Red   | `3e1d813` | `npx vitest run api/planner-history.test.ts`                                  | fails with: `column "color" of relation "groups" does not exist` (4 failed) |
-| Green | `c62b0ef` | `npx vitest run api/planner-schema.test.ts`                                   | passes (97)                                                                 |
-| Green | `c574620` | `npx vitest run api/planner-history.test.ts`                                  | passes (24)                                                                 |
-| Test  | `8d6f9b6` | `npx vitest run api/planner-history.test.ts`                                  | Characterization (C11). Passes at once (26); fault S1 makes it fail         |
+| Step  | Commit    | Command                                                                       | Result                                                                                                   |
+| ----- | --------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Red   | `6407c77` | `npx vitest run app/src/lesson-value.test.ts`                                 | fails with: `not implemented` (19 failed)                                                                |
+| Green | `dce4fba` | `npx vitest run app/src/lesson-value.test.ts`                                 | passes (19)                                                                                              |
+| Red   | `541648e` | `npx vitest run app/src/group-signs.test.ts`                                  | fails with: `not implemented` (73 failed)                                                                |
+| Green | `59d09fd` | `npx vitest run app/src/group-signs.test.ts`                                  | passes (73)                                                                                              |
+| Red   | `b7b56fe` | `npx vitest run app/src/calendar-range.test.ts app/src/calendar-view.test.ts` | fails with: `not implemented` (70 failed, 2 passed)                                                      |
+| Green | `32930db` | `npx vitest run app/src/calendar-range.test.ts app/src/calendar-view.test.ts` | passes (72)                                                                                              |
+| Red   | `3e1d813` | `npx vitest run api/planner-schema.test.ts`                                   | fails with: `to have a length of 4 but got 3` (20 failed)                                                |
+| Red   | `3e1d813` | `npx vitest run api/planner-history.test.ts`                                  | fails with: `column "color" of relation "groups" does not exist` (4 failed)                              |
+| Green | `c62b0ef` | `npx vitest run api/planner-schema.test.ts`                                   | passes (97)                                                                                              |
+| Green | `c574620` | `npx vitest run api/planner-history.test.ts`                                  | passes (24)                                                                                              |
+| Test  | `8d6f9b6` | `npx vitest run api/planner-history.test.ts`                                  | Characterization (C11). Passes at once (26). One test fails on fault S1, the other on the default colour |
 
 - **Red `6407c77`, `541648e` and `b7b56fe`:** new modules and functions as stubs. In the last one two tests pass: one counts
   the recorded cases, and one reads the name of the key.
@@ -329,6 +337,9 @@ so they count as medium. The numbers of the other rows are the builder's.
   restore file that the next commit makes pass. So today's server works with the columns. The fourth new test of the
   restore file, "a version from before the columns leaves the group its colour and letters", passes there already: the
   old file does not touch the columns. Faults B2 and B3 make it fail.
+- **`8d6f9b6`, the test of a replacement,** pins what the server of today does. C13 decides whether it stays: when the new
+  version sends the signs, a replacement keeps them.
+- **`8951f59`** changes only an id in a test of C11. The check for personal data read the old one as a bank number.
 
 ## Acceptance criteria
 
@@ -457,11 +468,21 @@ No defect is fixed here. **Impact analysis of Part A:**
 | **W, 5 in `calendar-view.ts`:** another first view; any stored value; another key; a refused write or read stops her                                                                                                                                                                                                                                                | C9        |
 | **D, 6 in the migration:** colour 0; colour 9; bytes; spaces; colour 1 as a default; letters that must be there                                                                                                                                                                                                                                                     | C10, C11  |
 | **B, 5 in the restore file:** part A forgets the colour, empties the colour, empties the letters; part B keeps the colour of now, empties the letters                                                                                                                                                                                                               | C12       |
-| **S1 in `save.ts`:** a save empties the colour. It proves the two characterization tests of `8d6f9b6`                                                                                                                                                                                                                                                               | C11       |
+| **S1 in `save.ts`:** a save empties the colour. It proves "a changed group keeps its sign" of `8d6f9b6`. The colour 1 as a default, above, proves the other test of that commit, "a replacement … leaves its groups without one"                                                                                                                                    | C11       |
 
 ## Results
 
-- To be filled.
+Part A, on 2027-01-01, at `8951f59`:
+
+- `test:unit`: 2,882 passed, 12 skipped. Before this batch `main` had 2,693 passed.
+- The browser suite: 425 passed, 11 skipped. No spec changed. **It ran from a copy of the branch on port 4183,** with the
+  number of the port changed and nothing else, because a server of another session held 4173. So it was not
+  `npm run test:e2e` in the worktree.
+- `format:check`, `lint`, the three type checks and `check:pii` exit 0.
+- `scripts/check-tdd-evidence.mjs` ran locally against `origin/main` (`fae0510`): each of the five Red rows fails at its
+  commit with the stated message and passes at the head.
+- `api/[...all].js` is unchanged after `npm run build:api`.
+- Nothing is pushed, no dependency is added, and nothing ran on Neon.
 
 - **Not verified:** the columns on Neon; the live library beside `periodOf` (C16); a real phone; a real screen reader;
   dragging on a laptop with a touch screen; text at 200 %.
