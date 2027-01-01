@@ -56,6 +56,41 @@ reducers written now port into `createSlice` almost verbatim. The migration
 is mechanical, not a rewrite. Record the trigger and the date here when it
 happens.
 
+## Built in batch 10.3 (2027-01-01) — three places, and pages in place of a dialog
+
+Batch [10.3](../../docs/plan/p10-03-three-places.md).
+
+- **What an address means is a pure module**, `app/src/places.ts`: the place it
+  belongs to, the page above it, what it shows when its group is gone, and which
+  page stays while something typed would go. `App.tsx` keeps the state only.
+- **The group dialog is gone.** A group, its form, its lesson dates, Add Group and
+  the round are pages. Each has an address (`#/group/<id>/edit`, `/details`,
+  `/dates/<month>`), because Back must lead to the page that she saw before.
+- **A page that edits tells `App` what it holds** through a handle
+  (`app/src/editor-handle.ts`): `hasTyped()` and `letGo()`. `App` asks it at the
+  moment she leaves, so a value typed only in part counts too. A button of the app
+  asks first and goes after the answer. The browser's Back changes the address
+  first, so `useHashRoute` calls `App` before it changes the route, and the page is
+  **held** until she answers. This replaces the rule of batch 10.2 that
+  `useHashRoute` does not change; `close()` still calls the browser's Back once for
+  each press (DEF-068 stays open).
+- **After Save or Cancel a page takes no press** (`letGo`). The browser's Back comes
+  a moment later, and a second press until then would go back twice. A new page that
+  edits must do the same.
+- **What counts as "editing"** (`isPageThatEdits`): the five pages that change a group.
+  The page of a group holds no copy, so a load is drawn there. **A payment message
+  under review counts too** (DEF-067): no load changes the prices under it.
+- **The month of Groups is `App`'s state.** It stays while she is on a page of Groups, and
+  while she edits the text of a message. From another place the page opens on the month
+  of the day again. Today changes only when she comes back to the tab, so a month that
+  she did not choose never changes while she looks at it.
+- **A page says itself where it starts** (`app/src/use-page-start.ts`). A dialog got the
+  focus from the browser, and the page behind it did not move. A new page starts at its
+  top with the focus on its title or its first field; Groups starts at the row that she
+  left it by.
+- **No `window.confirm` is left** for a group. `window.alert` still says why a file or a
+  currency is refused.
+
 ## Built in batch 10.2 (2027-01-01) — whole edits as pure functions
 
 Batch [10.2](../../docs/plan/p10-02-account.md).
@@ -80,9 +115,7 @@ Batch [10.2](../../docs/plan/p10-02-account.md).
 - **A question of the app is an editor too** (`QuestionDialog`). `window.confirm`
   stopped the whole page, so no load could be drawn under it. A dialog of the app
   does not. An open question therefore counts as "editing", and what it does is worked
-  out at her yes. **A batch that replaces another `confirm` must do the same.** The
-  browser's questions that are left: delete a group, discard picked dates, discard
-  in the group form.
+  out at her yes. Batch 10.3 replaced the last three `confirm` questions in this way.
 - **A question takes no press in its first 500 ms** (`ignoresEarlyPress` of `Dialog`,
   `use-early-press-guard.ts`; fix round 1 of batch 10.2). Its answer can open right
   over the button that she pressed, and a double tap then gave the answer before she
@@ -90,14 +123,16 @@ Batch [10.2](../../docs/plan/p10-02-account.md).
   too, and an ignored press does not move the focus from the safe answer. A new dialog
   with an answer that loses something uses it. A
   spec waits for it with `questionTakesAnswers()`, and never with a fixed delay.
-- **The address of a group or a lesson that is not there shows the page behind it.** It
+- **The address of a group or a lesson that is not there shows the page behind it** (for
+  a group that is Groups since batch 10.3). It
   never opens an empty form: that one saved a new "Untitled Group" (batch 10.2).
 - **The words "saved" and "deleted" wait for the server's answer.** Until then the app
   says what it is doing, or that it did not work (batch 10.2).
 - **Leaving a page with something typed.** A button of the app asks first and
   navigates after the answer. The browser's Back changes the address before the app
   can ask, so `routeToShow` keeps the page on the screen with the question, and "Keep
-  editing" goes to the address again. `useHashRoute` did not change (DEF-068).
+  editing" goes to the address again. Batch 10.3 has the same rule for every page that
+  edits, above.
 - **Account does not depend on the session.** The planner stays open when the session
   ends somewhere else, and **Save Backup** is on Account now. So the page and its
   button stay, with the address she opened the planner with.

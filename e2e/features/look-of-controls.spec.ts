@@ -416,6 +416,41 @@ places.describe("10.3 C14 the three places — boundary value analysis", () => {
   );
 });
 
+/** A browser keeps `:hover` on what a finger touched last. */
+const withFinger = configureTest({ serverState: planner() });
+withFinger.describe("10.3 C14 a tap on a place — error guessing", () => {
+  // In the group: at the top it would hold for the whole file.
+  withFinger.use({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 375, height: 667 },
+  });
+
+  withFinger(
+    "After Back, the place that she tapped does not look chosen",
+    async ({ actor, page }) => {
+      const { places: bar } = actor.abilityTo(BrowseTheWeb);
+      await expect(bar.current).toHaveText("Calendar");
+      await bar.groupsButton.tap();
+      await expect(bar.current).toHaveText("Groups");
+      await page.goBack();
+      await expect(bar.current).toHaveText("Calendar");
+      // The colour of a press fades, so it is read after the press and the fade.
+      await expect
+        .poll(() => bar.groupsButton.evaluate((el) => el.matches(":active")))
+        .toBe(false);
+      const look = (button: typeof bar.groupsButton) =>
+        button.evaluate(async (element) => {
+          await Promise.all(
+            element.getAnimations().map((fade) => fade.finished),
+          );
+          return getComputedStyle(element).backgroundColor;
+        });
+      expect(await look(bar.groupsButton)).toBe(await look(bar.accountButton));
+    },
+  );
+});
+
 const manyGroups = configureTest({
   serverState: plannerState({
     groups: Array.from({ length: 12 }, (_, index) =>
