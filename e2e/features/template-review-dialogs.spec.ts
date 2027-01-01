@@ -179,6 +179,80 @@ leaving.describe(
   },
 );
 
+/* ---------- Escape many times (batch 10.3, fix round 2) ---------- */
+
+/** The browser makes the page behind inert only for a dialog in this state. */
+const modal = (page: Page, id: string) => page.locator(`#${id}:modal`);
+
+/**
+ * Chromium lets a page refuse Escape only for a while without a click or a
+ * typed key. Then it closes the dialog itself. Which press that is depends on
+ * the presses before, so these are many more than the five that it took.
+ */
+const MANY = 13;
+
+leaving.describe(
+  "10.3 C18 Escape many times in a row — state transition testing",
+  () => {
+    const BEFORE: Record<string, (page: Page) => Promise<void>> = {
+      "the focus in the text": () => Promise.resolve(),
+      "the focus on nothing": (page) =>
+        page.getByRole("heading", { name: "Review Payment Message" }).click(),
+    };
+    for (const [where, prepare] of Object.entries(BEFORE)) {
+      leaving(
+        `Pressed ${String(MANY)} times, ${where}: the message stays modal and keeps the text`,
+        async ({ actor, page }) => {
+          const { accountPage, reviewModal } = actor.abilityTo(BrowseTheWeb);
+          await openMessage(actor);
+          await reviewModal.textarea.fill("For one parent only");
+          await prepare(page);
+
+          for (let press = 1; press <= MANY; press += 1) {
+            await page.keyboard.press("Escape");
+            // The question comes with one press and goes with the next.
+            await expect(
+              modal(page, "discardQuestion"),
+              `press ${String(press)}`,
+            ).toHaveCount(press % 2);
+            await expect(
+              modal(page, "reviewModal"),
+              `press ${String(press)}`,
+            ).toHaveCount(1);
+          }
+
+          // The question is over the message: a click reaches its button.
+          await actor.attemptsTo(answerQuestion("Keep editing"));
+          await expect(accountPage.question).toHaveCount(0);
+          await expect(reviewModal.textarea).toHaveValue("For one parent only");
+          await expect(modal(page, "reviewModal")).toHaveCount(1);
+        },
+      );
+    }
+
+    leaving(
+      "Held down: the message stays modal and keeps the text",
+      async ({ actor, page }) => {
+        const { reviewModal } = actor.abilityTo(BrowseTheWeb);
+        await openMessage(actor);
+        await reviewModal.textarea.fill("For one parent only");
+
+        // Each further `down` is a repeat of the key.
+        for (let repeat = 0; repeat < 25; repeat += 1) {
+          await page.keyboard.down("Escape");
+        }
+        await page.keyboard.up("Escape");
+
+        await expect(modal(page, "discardQuestion")).toHaveCount(1);
+        await actor.attemptsTo(answerQuestion("Keep editing"));
+        await expect(modal(page, "reviewModal")).toHaveCount(1);
+        await expect(reviewModal.textarea).toBeFocused();
+        await expect(reviewModal.textarea).toHaveValue("For one parent only");
+      },
+    );
+  },
+);
+
 /* ---------- The copy flow, without a mouse ---------- */
 
 const keyboardCopy = configureTest({

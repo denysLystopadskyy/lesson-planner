@@ -1121,6 +1121,31 @@ teacher.describe(
       },
     );
 
+    // A dialog without a way out but its buttons. Chromium lets a page refuse
+    // Escape only for a while, and then closes the dialog itself (10.3, C18).
+    teacher(
+      "Escape many times: the conflict dialog stays modal",
+      async ({ actor, page, request, sessionToken }) => {
+        const token = tokenOf(sessionToken);
+        await actor.attemptsTo(openAccount(), typeMessageText("Typed by her"));
+        await comeBackAfterAMinute(page, () =>
+          editServer(request, token, (items) => ({
+            ...items,
+            template: "From elsewhere",
+          })),
+        );
+        await actor.abilityTo(BrowseTheWeb).accountPage.saveTextButton.click();
+        const conflict = page.locator("#conflictModal:modal");
+        await expect(conflict).toHaveCount(1);
+
+        for (let press = 1; press <= 8; press += 1) {
+          await page.keyboard.press("Escape");
+          // The page behind it stays out of reach for the whole time.
+          await expect(conflict, `press ${String(press)}`).toHaveCount(1);
+        }
+      },
+    );
+
     // The browser's own question stopped the whole page, so no load could be
     // drawn under it. A question of the app does not.
     teacher(
