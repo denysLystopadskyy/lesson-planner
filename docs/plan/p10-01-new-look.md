@@ -202,7 +202,8 @@ New: `look-of-controls.spec.ts`. No other spec changed.
       licences), C8 2, C9 11, C10 11, C11 10, C12 1. C13 is the 24 pictures, apart from this count.
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
-- [x] Counts: `test:unit` 2,484 passed and 12 skipped; `test:e2e` 417 passed and 11 skipped (on
+- [x] Counts: `test:unit` 2,484 passed and 12 skipped (2,603 passed with the tests of
+      batch 8.9a taken in); `test:e2e` 417 passed and 11 skipped (on
       macOS, with the new pictures, 2027-01-01).
 
 ## Confirmation and regression testing
