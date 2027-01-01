@@ -30,6 +30,26 @@ Owner decision, in chat, 2026-12-17, after reading RP-12.
   batch replaces two decisions of 2026-11-15 there: "no group ids" and "one row
   per key, not a normalised schema".
 
+## Decided on 2027-01-01 — the teacher's late cancel and the free lesson
+
+The **rule** is decided by the owner, in chat, 2027-01-01 ("Yes, this is the rule"). The
+**representation is `TBD`** until the owner has approved the
+[design](../../docs/superpowers/specs/2027-01-01-teacher-cancel-rule-design.md). Nothing is
+built yet; batch 8.11 builds it.
+
+- **The teacher cancels less than 24 hours before:** the lesson is not held, and no payment
+  changes, in any month. The group is owed 2 lessons, this one and 1 free one, until she has
+  given them. She adds the days herself. A lesson that is given as owed costs nothing.
+- **The teacher cancels 24 hours or more before:** she chooses "I cancelled" (skipped and not
+  paid) or "Move to another day" (held and paid there). No free lesson.
+- **The participants cancel:** as before. Less than 24 hours before it stays paid; earlier it
+  is not paid.
+- **`TBD`: how it is stored.** Proposed: a mark on the lesson that she cancelled late, and a
+  link from the free lesson to it. Drafts of the rules are in the design, from DM-47 on. Their
+  numbers are checked again at the merge. The owner decides with the approval of the design.
+- **`TBD`: three points that the owner's words do not decide.** They are at the end of the
+  design.
+
 ## Choosing the shape
 
 - **DM-1. Start from the questions the app asks.** Write down the screens and

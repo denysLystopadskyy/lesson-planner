@@ -88,6 +88,14 @@ are calculated when the page shows them and never stored (DM-4).
 
 ## Cancelling: who pays
 
+> **Changed by the owner on 2027-01-01: the row "The teacher" below is replaced.** If the
+> teacher cancels less than 24 hours before, the group is owed this lesson and 1 free one, and
+> no payment changes. If she cancels earlier, she chooses "I cancelled" (not paid) or "Move to
+> another day". So the text about **"I did"** and the row "Postpone: the teacher" in "The life
+> of a lesson" change too. The rule, the example and what is still open are in
+> [The teacher's late cancel and the free lesson](2027-01-01-teacher-cancel-rule-design.md).
+> Nothing of it is built yet. The rows for the participants stay. The old text is kept.
+
 The owner's two rules: if the participants cancel less than 24 hours before, the lesson
 stays paid although it does not take place. If the teacher cancels, the lesson gets a
 new date for free **(owner, approval)**. The other details were proposed and approved with the plan.
