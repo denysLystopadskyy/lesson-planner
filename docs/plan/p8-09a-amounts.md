@@ -62,7 +62,9 @@ const amountsOf: (
 ) => PeriodAmounts;
 ```
 
-For the period of today, the caller writes `periodOf(kind, todayIn(now, planner.timeZone))`.
+**The caller brings the time zone.** `amounts.ts` never gets one. For the period of today, the caller writes
+`periodOf(kind, todayIn(now, planner.timeZone))`. So "in the time zone of the account" holds only when the screen does
+that. C7 tests the two functions together.
 
 | Rule                                                                                                                                       | Source                                                                                                                                    |
 | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -128,19 +130,16 @@ The design proposes R9 and R12 as high. The numbers are the builder's; the owner
 
 ## Test conditions
 
-All in `app/src/amounts.test.ts`: component testing, functional, black-box. The tests of `lesson-life.ts` stand in the
-same folder.
-
-| ID  | Test condition                                           | Technique                                    | Coverage items                                                                                      |
-| --- | -------------------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| C1  | Which lesson counts, and how                             | Decision table testing                       | 48: 6 states × end passed × in the period × number of people known                                  |
-| C2  | The value of one lesson                                  | Decision table testing                       | 5: 4 × 500 is 2,000; saved values; values of now; the charged month; price 0                        |
-| C3  | Currencies are never added                               | Decision table testing                       | 3: two groups, one currency; two currencies; one group that changed its currency (Review Focus 5)   |
-| C4  | Groups with no number of people are reported, never as 1 | Equivalence partitioning                     | 4: once; in the order of the groups; not when nothing is missing; beside a given lesson             |
-| C5  | Only the lessons of the groups that are passed           | Equivalence partitioning                     | 1                                                                                                   |
-| C6  | The ends of a day, a week and a month                    | Boundary value analysis, 3-value             | 32: 16 periods, 15 lessons at the ends, and the same weeks as `week.ts`                             |
-| C7  | The period of today in the time zone of the account      | Boundary value analysis                      | 18: 14 moments in Warsaw, Los Angeles and Kiritimati; 3 device zones; a lesson made in another zone |
-| C8  | The sums                                                 | Boundary value analysis, metamorphic testing | 2: above 2.1 billion minor units; the days of a month give the same total as the month              |
+| ID  | Test condition                                           | Test level        | Test type             | Technique                                    | Coverage items                                                                                      | File                      |
+| --- | -------------------------------------------------------- | ----------------- | --------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------- |
+| C1  | Which lesson counts, and how                             | Component testing | Functional, black-box | Decision table testing                       | 48: 6 states × end passed × in the period × number of people known                                  | `app/src/amounts.test.ts` |
+| C2  | The value of one lesson                                  | Component testing | Functional, black-box | Decision table testing                       | 5: 4 × 500 is 2,000; saved values; values of now; the charged month; price 0                        | `app/src/amounts.test.ts` |
+| C3  | Currencies are never added                               | Component testing | Functional, black-box | Decision table testing                       | 3: two groups, one currency; two currencies; one group that changed its currency (Review Focus 5)   | `app/src/amounts.test.ts` |
+| C4  | Groups with no number of people are reported, never as 1 | Component testing | Functional, black-box | Equivalence partitioning                     | 4: once; in the order of the groups; not when nothing is missing; beside a given lesson             | `app/src/amounts.test.ts` |
+| C5  | Only the lessons of the groups that are passed           | Component testing | Functional, black-box | Equivalence partitioning                     | 1                                                                                                   | `app/src/amounts.test.ts` |
+| C6  | The ends of a day, a week and a month                    | Component testing | Functional, black-box | Boundary value analysis, 3-value             | 32: 16 periods, 15 lessons at the ends, and the same weeks as `week.ts`                             | `app/src/amounts.test.ts` |
+| C7  | The period of today in the time zone of the account      | Component testing | Functional, black-box | Boundary value analysis                      | 18: 14 moments in Warsaw, Los Angeles and Kiritimati; 3 device zones; a lesson made in another zone | `app/src/amounts.test.ts` |
+| C8  | The sums                                                 | Component testing | Functional, black-box | Boundary value analysis, metamorphic testing | 2: above 2.1 billion minor units; the days of a month give the same total as the month              | `app/src/amounts.test.ts` |
 
 113 coverage items. "Currency" is a factor of its own in C3, and not a fifth factor of C1, because it does not decide
 whether a lesson counts.
@@ -179,9 +178,9 @@ The four lines of issue #127. No screen shows them yet, so they are met here at 
 - [x] Coverage: 113 / 113 coverage items.
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page. None was found.
-- [x] The whole suite passes with no other change, and the payment message stays the same byte for byte: nothing imports
+- [ ] The whole suite passes with no other change, and the payment message stays the same byte for byte: nothing imports
       the new module.
-- [x] Counts: `test:unit` 2501 passed, 12 skipped (114 new). `test:e2e` is unchanged: no spec was added.
+- [ ] Counts: `test:unit` 2501 passed, 12 skipped (114 new; local run). `test:e2e` runs in CI; no spec was added.
 
 ## Confirmation and regression testing
 
@@ -207,11 +206,13 @@ built API entry are the same as before. The full suites run as regression testin
 
 ## Still open
 
-- **10.4:** leave a hidden group out of `groups`. Remove `mondayOf` and `addDays` from `app/src/week.ts` when the week
+- **10.4:** find the period of today with `todayIn(now, planner.timeZone)`, never with the date of the device, and test
+  that on the screen. Leave a hidden group out of `groups`. Remove `mondayOf` and `addDays` from `app/src/week.ts` when the week
   list goes, with the test that compares them.
 - **8.8b:** "Has this lesson ended?" for the line "1 lesson to confirm".
-- **Two comments name the old batch.** `shared/planner/types.ts` (`OpenRequest`) and `db/schema.ts` say that 8.9 sets the
-  start of confirming. The plan moved that to 8.8b, which can correct both.
+- **Three comments name the old batch.** `shared/planner/types.ts` (`OpenRequest`) and `db/schema.ts` say that 8.9 sets
+  the start of confirming, and `app/src/lesson-times.ts` says that 8.9 asks whether a lesson has ended. Both moved to
+  8.8b, which can correct them.
 
 ## Merge order and dependencies
 
