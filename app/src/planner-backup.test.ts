@@ -354,3 +354,18 @@ describe("10.2 C8 the defaults in a backup file — decision table testing", () 
     );
   });
 });
+
+/** Batch 8.11, C18: written before the fields of the cancel rule. */
+describe("8.11 C18 the backup file of a planner in which nothing was called off is as before — regression testing", () => {
+  it("the same bytes for the lesson, and the same checksum", () => {
+    const file = JSON.parse(fileOf()) as {
+      fingerprint: string;
+      data: PlannerItems;
+    };
+    expect(JSON.stringify(file.data.lessons)).toBe(
+      `[{"id":"00000000-0000-4000-8000-0000000000b1","groupId":"00000000-0000-4000-8000-0000000000a1","localDate":"2027-01-12","startTime":"17:00","minutes":60,"timeZone":"Europe/Warsaw","status":"completed","movedTo":null,"chargedMonth":"2027-01","stillPaid":false,"closedAt":"2027-01-12T18:00:00.000Z","earned":{"priceMinor":30000,"participants":4,"currency":"UAH"}}]`,
+    );
+    expect(file.fingerprint).toBe("fnv1a32:721bcce7");
+    expect(parsePlannerBackup(fileOf(), ACCOUNT)).toEqual(ITEMS);
+  });
+});
