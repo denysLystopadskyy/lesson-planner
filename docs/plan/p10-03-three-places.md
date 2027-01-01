@@ -427,6 +427,9 @@ place, **All groups**.
 
 ### Part B: the owner's three answers (2027-01-01)
 
+Given on one card at about 19:46 UTC, and recorded on
+[issue 178](https://github.com/denysLystopadskyy/lesson-planner/issues/178#issuecomment-8289472323).
+
 **1. Widths 640 to about 780: "Fix it, with a picture (Recommended)".** The review found that a group name broke inside a word
 there, and that the title of the app took two lines. The sizes of this batch had no width between 640 and 1280. The cause: every row kept 148 + 156 pixels
 for two buttons, also with no **Enter details** in the list, so a name had 56 to 128 pixels, and "Conversation" needs 117.
