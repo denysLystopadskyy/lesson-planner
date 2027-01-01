@@ -13,7 +13,7 @@ import {
   typeDefaults,
   typeMessageText,
 } from "../ui/screenplay/tasks/account-tasks";
-import { chooseCsv } from "../ui/screenplay/tasks/csv-tasks";
+import { chooseCsv, importBackup } from "../ui/screenplay/tasks/csv-tasks";
 import {
   skipGroup,
   startGroupSetup,
@@ -24,6 +24,7 @@ import { openCalendar, openGroups } from "../ui/screenplay/tasks/place-tasks";
 import {
   cancelDateChanges,
   openScheduleEditor,
+  saveDateChanges,
   selectCalendarDay,
 } from "../ui/screenplay/tasks/schedule-tasks";
 import {
@@ -513,6 +514,89 @@ teacher.describe("10.3 C7 what she typed — decision table testing", () => {
     },
   );
 
+  // Back holds the page, and Forward leads to the same address again. Then the
+  // page is no longer held: fix round 1 of the batch.
+  for (const [name, editor] of Object.entries(EDITORS)) {
+    teacher(
+      `${name}: Back, then Forward, and a tap on Calendar asks once`,
+      async ({ actor, page }) => {
+        const { accountPage, weekView } = actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(...editor.open, ...editor.type);
+        await page.goBack();
+        await expect(accountPage.question).toBeVisible();
+        await page.goForward();
+        await expect(accountPage.question).toHaveCount(0);
+        await editor.isThere(actor);
+
+        await actor.attemptsTo(pressCalendar, answerQuestion(editor.discard));
+        await expect(weekView.section).toBeVisible();
+        await expect(accountPage.question).toHaveCount(0);
+      },
+    );
+
+    teacher(
+      `${name}: its button asks, she presses Back, and the answer leads one page back`,
+      async ({ actor, page }) => {
+        const { accountPage, groupsPage, groupPage } =
+          actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(
+          openCalendar(),
+          ...editor.open,
+          ...editor.type,
+          editor.cancel,
+        );
+        await expect(accountPage.question).toBeVisible();
+        const before =
+          editor.before === "groups" ? groupsPage.section : groupPage.section;
+        await page.goBack();
+        await expect(page).not.toHaveURL(/edit|dates|details|setup|new/);
+        const address = page.url();
+
+        await actor.attemptsTo(answerQuestion(editor.discard));
+        await expect(accountPage.question).toHaveCount(0);
+        await expect(before).toBeVisible();
+        // A Back too many lands in a task of its own, some milliseconds later.
+        await page.evaluate(
+          () => new Promise((resolve) => setTimeout(resolve, 300)),
+        );
+        expect(page.url()).toBe(address);
+      },
+    );
+  }
+
+  teacher(
+    "Its button asks, she presses Back, and one Keep editing keeps the page",
+    async ({ actor, page }) => {
+      const { accountPage } = actor.abilityTo(BrowseTheWeb);
+      const edit = EDITORS["The form of a group"];
+      if (edit === undefined) throw new Error("no form");
+      await actor.attemptsTo(...edit.open, ...edit.type, edit.cancel);
+      await page.goBack();
+      await actor.attemptsTo(answerQuestion("Keep editing"));
+      await expect(accountPage.question).toHaveCount(0);
+      await edit.isThere(actor);
+    },
+  );
+
+  teacher(
+    "A new group after Back and Forward: Next leads to its dates",
+    async ({ actor, page }) => {
+      const { accountPage, calendarEditor, groupPage } =
+        actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openAddGroup(), typeName);
+      await page.goBack();
+      await expect(accountPage.question).toBeVisible();
+      await page.goForward();
+      await expect(accountPage.question).toHaveCount(0);
+
+      await groupPage.saveGroup();
+
+      await expect(calendarEditor.container).toBeVisible();
+      await expect(groupPage.title).toHaveText("Typed");
+      await expect(accountPage.question).toHaveCount(0);
+    },
+  );
+
   teacher(
     "A time typed only in part counts as typed, also for Back",
     async ({ actor, page }) => {
@@ -663,6 +747,78 @@ teacher.describe(
   },
 );
 
+/** Loads the planner as it is from a CSV file: every group has a new id. */
+const replaceByCsv = async (actor: Actor, page: Page, file: string) => {
+  const saving = page.waitForEvent("download");
+  await actor.attemptsTo(openAccount());
+  await actor.abilityTo(BrowseTheWeb).accountPage.saveCsvButton.click();
+  await (await saving).saveAs(file);
+  await actor.attemptsTo(chooseCsv(file), answerQuestion("Replace my planner"));
+};
+
+/**
+ * "Undo the import" replaces the whole planner, like a load. While a form was a
+ * dialog nobody could press it (fix round 1 of the batch).
+ */
+teacher.describe(
+  "10.3 C8 the undo of an import and the pages — decision table testing",
+  () => {
+    for (const [name, editor] of Object.entries(EDITORS)) {
+      teacher(
+        `${name}: no undo is offered there, and it is back when she has left`,
+        async ({ actor, page }, testInfo) => {
+          const { planner: screen } = actor.abilityTo(BrowseTheWeb);
+          await replaceByCsv(actor, page, testInfo.outputPath("planner.csv"));
+          await expect(screen.undoImportButton).toBeVisible();
+
+          await actor.attemptsTo(...editor.open);
+          await expect(screen.undoImportButton).toHaveCount(0);
+
+          await actor.attemptsTo(pressCalendar);
+          await expect(screen.undoImportButton).toBeVisible();
+        },
+      );
+    }
+
+    teacher(
+      "An old backup, its lesson dates opened, then the undo: the newer lesson is back",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const { accountPage, planner: screen } = actor.abilityTo(BrowseTheWeb);
+        const days = async () =>
+          (await serverItems(request, tokenOf(sessionToken))).lessons
+            .map(({ localDate }) => localDate)
+            .sort();
+        const mine = ["2026-06-08", "2026-06-15", "2026-06-18", "2026-06-22"];
+        // Given a backup, and a lesson that she added after it,
+        const file = testInfo.outputPath("backup.json");
+        const saving = page.waitForEvent("download");
+        await actor.attemptsTo(openAccount());
+        await accountPage.saveBackupButton.click();
+        await (await saving).saveAs(file);
+        await actor.attemptsTo(
+          openGroup("Alpha"),
+          openScheduleEditor(),
+          selectCalendarDay(2026, 5, 22),
+          saveDateChanges(),
+        );
+        await expect.poll(days).toEqual(mine);
+
+        // when she loads the old file and looks at the dates of the group,
+        await actor.attemptsTo(
+          importBackup(file),
+          openGroup("Alpha"),
+          openScheduleEditor(),
+        );
+        // then the days of the file cannot be saved over an undone import.
+        await expect(screen.undoImportButton).toHaveCount(0);
+        await actor.attemptsTo(cancelDateChanges());
+        await screen.undoImport();
+        await expect.poll(days).toEqual(mine);
+      },
+    );
+  },
+);
+
 // ---------------------------------------------------------------------------
 // C12
 // ---------------------------------------------------------------------------
@@ -767,15 +923,7 @@ teacher.describe(
       "Undo after an import",
       async ({ actor, page, request, sessionToken }, testInfo) => {
         const { planner: screen } = actor.abilityTo(BrowseTheWeb);
-        const file = testInfo.outputPath("planner.csv");
-        const saving = page.waitForEvent("download");
-        await actor.attemptsTo(openAccount());
-        await actor.abilityTo(BrowseTheWeb).accountPage.saveCsvButton.click();
-        await (await saving).saveAs(file);
-        await actor.attemptsTo(
-          chooseCsv(file),
-          answerQuestion("Replace my planner"),
-        );
+        await replaceByCsv(actor, page, testInfo.outputPath("planner.csv"));
         for (const [name, open] of Object.entries(PAGES)) {
           await actor.attemptsTo(open);
           await expect(screen.undoImportButton, name).toBeVisible();

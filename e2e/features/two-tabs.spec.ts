@@ -314,6 +314,31 @@ withLessons.describe(
       },
     );
 
+    // Back had left the form, and Forward had brought it back: it is an open
+    // form like any other (fix round 1 of batch 10.3).
+    withLessons(
+      "Use the saved version closes a form that she left with Back and opened again with Forward",
+      async ({ actor, page, context, request, sessionToken }) => {
+        const token = tokenOf(sessionToken);
+        const other = await secondTab(context, page.url(), token);
+        const { release } = await renameOnItsWay({ page, actor }, other);
+        await other.page.locator("#editGroupInfoBtn").click();
+        await other.page.locator("#groupPriceInput").fill("777");
+        await other.page.goBack();
+        await expect(other.page.getByRole("alertdialog")).toBeVisible();
+        await other.page.goForward();
+        await expect(other.page.getByRole("alertdialog")).toHaveCount(0);
+
+        release();
+        await useSaved(other.page).click();
+        await expect(other.page.locator("#conflictModal")).toHaveCount(0);
+
+        await expect(other.page.locator("#groupPriceInput")).toHaveCount(0);
+        await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
+        expect(await theGroups(request, token)).toEqual([FIRST_TAB_SAVED]);
+      },
+    );
+
     // The dialog and the form go in one step. The Back that ends the form's
     // route is a task of its own, some milliseconds later.
     withLessons(
