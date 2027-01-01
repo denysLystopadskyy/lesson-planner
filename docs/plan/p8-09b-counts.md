@@ -230,7 +230,9 @@ only while its day is still to come, is killed by the same test for 2001.
   histories: no blocker. `counts.ts` matches the note and the life table. The relation with the payment message held in
   every history, and the one with the money in all 2,868 cases with no closed lesson across months. Fix round 1 changed
   tests, records and one comment in `counts.ts`; no logic.
-- CI has not run on the fix round yet.
+- `checks` and `tdd-evidence` passed on head `bf5ad17` (run 53135676841, 2027-01-01). The last commit there that changes
+  code or a test is `57623ca`; later commits change records only. `tdd-evidence` ran the red commit again: it failed with
+  the stated message, and the same command passed at the head.
 - **Not verified:** nobody has seen the counts on a screen. Node ran the tests; no browser has run the module.
 
 ## What later batches must know
