@@ -85,9 +85,9 @@ The phases, the merge order and every batch page are in the
   R4 is not verified. The teacher's first open of the 8.8a version is not
   verified. **8.9a** (money rules, no screen) and **10.1** (the new look) are
   merged and live (2027-01-01, `ae06422` and `93d9819`); the owner's release
-  steps of 10.1 are not done yet. **Now: 10.2**
+  steps of 10.1 are not done yet. **In review: 10.2**
   ([#177](https://github.com/denysLystopadskyy/lesson-planner/issues/177),
-  Account) is being built. After it, in the approved order: 10.3, 10.4, 8.8b,
+  Account). After it, in the approved order: 10.3, 10.4, 8.8b,
   8.9b, 8.8c and 8.10, then 7.7 with issue 102, and then Phase 9;
   10.1 to 10.4 are the redesign (the
   [plan](docs/superpowers/plans/2026-12-17-lesson-tracking.md) has each batch).

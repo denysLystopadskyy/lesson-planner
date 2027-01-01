@@ -234,17 +234,20 @@ export const parseBackup = (text: string): Backup => {
   };
 };
 
-/**
- * One line describing what a planner holds, for the import preview.
- *
- * Both sides of the preview use it, so the two lines are always comparable —
- * a preview whose halves counted different things would be worse than none.
- */
-export const countsLine = (data: BackupData): string => {
-  const counts = countsOf(data);
+/** "3 groups, 26 lessons" */
+export const groupsAndLessonsOf = (groups: Group[]): string => {
   const plural = (n: number, one: string, many: string) =>
     `${String(n)} ${n === 1 ? one : many}`;
-  const template =
-    data.paymentTemplate === null ? "no template" : "a payment template";
-  return `${plural(counts.groups, "group", "groups")}, ${plural(counts.dates, "lesson", "lessons")}, ${template}`;
+  const lessons = groups.reduce((sum, group) => sum + group.dates.length, 0);
+  return `${plural(groups.length, "group", "groups")}, ${plural(lessons, "lesson", "lessons")}`;
 };
+
+/**
+ * One line describing what a planner holds, for the question before the
+ * account is deleted. The questions before an import are in
+ * `account-questions.ts` and count in the same way.
+ */
+export const countsLine = (data: BackupData): string =>
+  `${groupsAndLessonsOf(data.groupLessonPlannerData)}, ${
+    data.paymentTemplate === null ? "no template" : "a payment template"
+  }`;

@@ -58,14 +58,6 @@ export const CalendarIcon = ({ size }: IconProps) => (
   </svg>
 );
 
-/** A document with lines: the payment-message template. */
-export const TemplateIcon = ({ size }: IconProps) => (
-  <svg {...base(size)}>
-    <path d="M6 1.5h8.2L20 7.3V22.5H6A2.5 2.5 0 0 1 3.5 20V4A2.5 2.5 0 0 1 6 1.5Zm7 2H6a.5.5 0 0 0-.5.5v16a.5.5 0 0 0 .5.5h12V9h-5V3.5Zm2 .9V7h2.6L15 4.4Z" />
-    <path d="M7 11h9v2H7zM7 15h9v2H7z" />
-  </svg>
-);
-
 /** A clipboard: copying the payment message. */
 export const ClipboardIcon = ({ size }: IconProps) => (
   <svg {...base(size)}>

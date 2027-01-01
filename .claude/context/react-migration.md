@@ -137,7 +137,7 @@ because it pairs with Vitest for unit tests.
   modal overlay and moves screenshot baselines for a state no keyboard user is
   in.
 - **Routes live in the hash** (plan batch 2b.9): `#/`, `#/group/<index>`,
-  `#/group/new`, `#/template`, `#/week/<date>`. Not the History API — this is a project Pages
+  `#/group/new`, `#/account/text` (the old `#/template` leads there since batch 10.2), `#/week/<date>`. Not the History API — this is a project Pages
   site with no server to rewrite paths, so a real path would 404 on refresh and
   a shared link would be dead. Opening a dialog pushes an entry so Back closes
   it; closing goes back, except when the dialog was the entry point, which is

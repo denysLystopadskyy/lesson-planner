@@ -83,8 +83,10 @@ csp.describe(
         await expect(page.getByRole("dialog")).toBeVisible();
         await page.keyboard.press("Escape");
 
-        await page.getByRole("button", { name: "Edit Template" }).click();
-        await expect(page.getByRole("dialog")).toBeVisible();
+        // Account, and one of its questions (batch 10.2).
+        await page.getByRole("button", { name: "Account" }).click();
+        await page.getByRole("button", { name: "Clear All Data" }).click();
+        await expect(page.getByRole("alertdialog")).toBeVisible();
         await page.keyboard.press("Escape");
 
         expect(violations, "the app itself must violate nothing").toEqual([]);

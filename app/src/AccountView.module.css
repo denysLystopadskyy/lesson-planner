@@ -1,49 +1,153 @@
-/* The account view: one short column, not a dialog.
- *
- * A route rather than a modal because there is nothing to come back to — she
- * is not in the middle of editing a group when she checks which account she is
- * signed in as. Modals in this app interrupt a task; this does not. */
+/* The page Account (plan batch 10.2): one column of cards. */
 
 .account {
-  max-width: 32rem;
-  margin: var(--space-6) auto;
-  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  /* The cards are as wide as a comfortable line of text. */
+  max-width: 728px;
+  margin: 0 auto var(--space-7);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* The words of a quiet button start and end at the edge of the cards. */
+.head button {
+  margin-right: calc(-1 * var(--space-5));
+}
+
+.account h2,
+.account h3 {
+  margin: 0;
+}
+
+.account p {
+  margin: 0;
+}
+
+.account .field p {
+  margin-top: var(--space-2);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-5);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--surface-panel);
 }
 
-.account h2 {
-  margin: 0 0 var(--space-4);
+.card .lead {
+  margin-top: var(--space-2);
 }
 
-/* The address is data, so it reads as data: the same treatment the app gives
- * every other stored value, rather than body prose. */
-.email {
-  font-weight: 600;
-  overflow-wrap: anywhere;
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
 }
 
-/* The time zone and the button that changes it stand on one line. */
-.email + button {
-  margin-left: var(--space-3);
+/* The space between fields is the gap of the form. */
+.account .field {
+  margin-bottom: 0;
 }
 
-.label {
-  display: block;
-  margin-bottom: var(--space-2);
-  color: var(--text-muted);
+/* Price and currency share a line on a phone, and the length has its own. */
+.three {
+  display: grid;
+  grid-template-columns: 1fr 110px;
+  align-items: start;
+  gap: var(--space-5);
+}
+
+.length {
+  grid-column: 1 / -1;
+}
+
+.field textarea {
+  min-height: 268px;
+}
+
+/* An empty live region stays in the page and takes back the gap beside it. */
+.hint:empty {
+  margin-top: calc(-1 * var(--space-5));
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
-  margin-top: var(--space-5);
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
 }
 
-/* The erasure entry sits apart from the sign-out row, under its own heading,
- * so it is not reached by mistake as the next button after Sign out. */
-.dangerHeading {
-  margin: var(--space-7) 0 var(--space-3);
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4) var(--space-6);
+}
+
+.row + .row {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.what {
+  flex: 1;
+  min-width: 0;
+}
+
+/* An address is long and has no place to break. */
+.name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.about {
+  color: var(--text-muted);
+}
+
+.buttons {
+  display: flex;
+  flex: none;
+  gap: var(--space-3);
+}
+
+.buttons button {
+  flex: 1;
+}
+
+@media (min-width: 40rem) {
+  .account {
+    margin-top: var(--space-6);
+  }
+
+  .card {
+    padding: var(--space-6);
+  }
+
+  .three {
+    grid-template-columns: 1fr 130px 1fr;
+  }
+
+  .length {
+    grid-column: auto;
+  }
+
+  .row {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  /* As wide as their words: with equal widths the longer ones broke in two. */
+  .buttons button {
+    flex: none;
+  }
 }

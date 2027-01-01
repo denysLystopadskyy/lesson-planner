@@ -1,5 +1,6 @@
 import type { APIRequestContext, Page } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
+import { AccountPage } from "../ui/pages/account-page";
 import {
   allStoredItems,
   plannerKeys,
@@ -112,10 +113,7 @@ signedInEmpty.describe(
 
         // When she signs out (and confirms),
         await page.goto("/#/account");
-        page.once("dialog", (dialog) => {
-          void dialog.accept();
-        });
-        await page.getByRole("button", { name: "Sign out" }).click();
+        await new AccountPage(page).signOut();
 
         // Then the page loads again and shows the sign-in screen.
         await expect(page.getByTestId(SCREEN)).toBeVisible();
@@ -542,18 +540,12 @@ oldBrowserSignedIn.describe(
 
         // clears all data, and it is saved,
         saved = nextSaveAnswer(page);
-        page.once("dialog", (dialog) => {
-          void dialog.accept();
-        });
         await actor.attemptsTo(clearAllData());
         expect((await saved).status()).toBe(200);
 
         // and signs out,
         await page.goto("/#/account");
-        page.once("dialog", (dialog) => {
-          void dialog.accept();
-        });
-        await page.getByRole("button", { name: "Sign out" }).click();
+        await new AccountPage(page).signOut();
         await expect(page.getByTestId(SCREEN)).toBeVisible();
 
         // Then the browser holds exactly the old planner keys, no more and no
@@ -600,14 +592,22 @@ signedInEmpty.describe(
           document.dispatchEvent(new Event("visibilitychange"));
         });
         await answered;
-        // The header's account button goes with the session: the answer has
-        // reached the screen.
-        await expect(page.getByTestId("account-link")).toHaveCount(0);
-
         // Then her planner is still there, and no other screen replaced it.
+        // (Until batch 10.2 the account button went with the session. It stays
+        // now, because the backup is behind it: `account-page.spec.ts`.)
+        await expect(page.getByTestId("account-link")).toBeVisible();
         await expect(page.locator("#addGroupBtn")).toBeVisible();
         await expect(page.getByTestId(SCREEN)).toHaveCount(0);
         await expect(cannotReach(page)).toHaveCount(0);
+
+        // And the session has really ended: her next edit cannot be saved, and
+        // the planner says what to do. All of the above was so before it, too.
+        await page.goto("/#/account");
+        const account = new AccountPage(page);
+        await account.textInput.fill("Typed after the end");
+        await account.saveTextButton.click();
+        await expect(page.getByText("Sign in to save.")).toBeVisible();
+        await expect(page.getByTestId(SCREEN)).toHaveCount(0);
       },
     );
   },

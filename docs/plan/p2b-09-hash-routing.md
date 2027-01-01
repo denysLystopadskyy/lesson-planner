@@ -30,7 +30,8 @@ routes are in the hash, so they work on GitHub Pages without a 404 fallback.
 - **A group is addressed by its array position**, because the stored data has
   no id field. Deleting a group shifts the links after it, a CSV
   (comma-separated values) import can put another group at the same index, and
-  `#/group/9999` opens a dialog for a group that is not there. The old batch
+  `#/group/9999` opens a dialog for a group that is not there (since batch
+  [10.2](p10-02-account.md) such an address shows the planner). The old batch
   6.1 planned a stable id; it was dropped on 2026-11-15
   ([6.0](p6-00-record-server-first.md)), so routes keep the index. See
   [storage-data-contract.md](../../.claude/context/storage-data-contract.md).

@@ -475,13 +475,8 @@ describe("deserializeCsv — equivalence partitioning", () => {
     ]);
   });
 
-  it("A file with only a header gives no groups and the default currency", () => {
-    const result = deserializeCsv(HEADER_LINE);
-    expect(result.groups).toEqual([]);
-    // The literal, not `DEFAULT_CURRENCY`. Comparing the fallback against the
-    // constant that produces it would stay green if the constant changed,
-    // while claiming to test the fallback.
-    expect(result.defaultCurrency).toBe("UAH");
+  it("A file with only a header gives no groups", () => {
+    expect(deserializeCsv(HEADER_LINE).groups).toEqual([]);
   });
 
   it("A row with no name is skipped, and so is a row named with spaces", () => {
@@ -689,27 +684,15 @@ describe("deserializeCsv — equivalence partitioning", () => {
     ]);
   });
 
-  it("The file currency is taken from the first group alone", () => {
-    const text = file(
-      HEADER_LINE,
-      row("Group A", "100", "PLN", "2025-01", "100", "2025-01-06"),
-      row("Group B", "100", "EUR", "2025-01", "100", "2025-01-07"),
-      row("Group C", "100", "EUR", "2025-01", "100", "2025-01-08"),
-    );
-    expect(deserializeCsv(text).defaultCurrency).toBe("PLN");
-  });
-
-  it("The import returns groups and a currency, and no payment template", () => {
+  it("The import returns groups, and no default currency and no payment template", () => {
     // DEF-005 again, on the way back in. There is nothing in the file to
-    // restore the template from. Plan batch 3.3 replaces the CSV backup.
+    // restore the template from. Plan batch 3.3 replaces the CSV backup. Her
+    // default currency stays as it is since batch 10.2.
     const text = file(
       HEADER_LINE,
       row("Group A", "100", "UAH", "2025-01", "100", "2025-01-06"),
     );
-    expect(Object.keys(deserializeCsv(text))).toEqual([
-      "groups",
-      "defaultCurrency",
-    ]);
+    expect(Object.keys(deserializeCsv(text))).toEqual(["groups"]);
   });
 
   it("A whole date in the Month column stops the import", () => {

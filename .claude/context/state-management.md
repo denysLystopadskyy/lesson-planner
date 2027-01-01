@@ -56,6 +56,52 @@ reducers written now port into `createSlice` almost verbatim. The migration
 is mechanical, not a rewrite. Record the trigger and the date here when it
 happens.
 
+## Built in batch 10.2 (2027-01-01) — whole edits as pure functions
+
+Batch [10.2](../../docs/plan/p10-02-account.md).
+
+- **Three edits left `App.tsx`:** saving the form of a group, a CSV import and Clear
+  All Data. They are pure functions in `app/src/planner-edits.ts`: items in, items out.
+  `App.tsx` calls them and dispatches the result. The reason: each of them decides
+  what happens to her defaults, and in `App.tsx` only an end-to-end test could reach
+  that. **A new edit of the whole planner goes there too.**
+- **The drafts stay local**, as decided above. The form of the defaults has its
+  own draft (`app/src/defaults-draft.ts`), and the form of a group starts from
+  `app/src/group-draft.ts`.
+- **Trigger 4 did not fire.** Saving the defaults changes one kind of data, the
+  settings. The message text has its own Save.
+- **The forms on Account are editors without a dialog.** They are always on the
+  page, so an open form does not mean that she edits. The rule
+  (`app/src/account-state.ts`): an untouched form is `null` and shows the stored value, so a
+  load reaches it; a typed form is a copy, and `App` counts it as "editing". A
+  value typed back to the stored one is untouched again. The state is `App`'s
+  and not the page's, so `dropOldCopies` clears it in the render that shows the
+  loaded planner (DEF-064).
+- **A question of the app is an editor too** (`QuestionDialog`). `window.confirm`
+  stopped the whole page, so no load could be drawn under it. A dialog of the app
+  does not. An open question therefore counts as "editing", and what it does is worked
+  out at her yes. **A batch that replaces another `confirm` must do the same.** The
+  browser's questions that are left: delete a group, discard picked dates, discard
+  in the group form.
+- **A question takes no press in its first 500 ms** (`ignoresEarlyPress` of `Dialog`,
+  `use-early-press-guard.ts`; fix round 1 of batch 10.2). Its answer can open right
+  over the button that she pressed, and a double tap then gave the answer before she
+  could read the question. A press counts by its **beginning**, so a long one is ignored
+  too, and an ignored press does not move the focus from the safe answer. A new dialog
+  with an answer that loses something uses it. A
+  spec waits for it with `questionTakesAnswers()`, and never with a fixed delay.
+- **The address of a group or a lesson that is not there shows the page behind it.** It
+  never opens an empty form: that one saved a new "Untitled Group" (batch 10.2).
+- **The words "saved" and "deleted" wait for the server's answer.** Until then the app
+  says what it is doing, or that it did not work (batch 10.2).
+- **Leaving a page with something typed.** A button of the app asks first and
+  navigates after the answer. The browser's Back changes the address before the app
+  can ask, so `routeToShow` keeps the page on the screen with the question, and "Keep
+  editing" goes to the address again. `useHashRoute` did not change (DEF-068).
+- **Account does not depend on the session.** The planner stays open when the session
+  ends somewhere else, and **Save Backup** is on Account now. So the page and its
+  button stay, with the address she opened the planner with.
+
 ## Built in batch 8.7 (2026-12-31) — times and the zone, as editors
 
 Batch [8.7](../../docs/plan/p8-07-lesson-times.md).

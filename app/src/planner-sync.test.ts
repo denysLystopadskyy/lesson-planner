@@ -228,6 +228,15 @@ describe("C3 which items changed — equivalence partitioning", () => {
     expect(changesOf(itemsOf(fresh), fresh)).toEqual([]);
   });
 
+  // Batch 10.2, C11. Every stored settings document is from before the default
+  // price and length. Filling them in on the screen would show an unsaved
+  // change in every account at its first open.
+  it("settings with no default price and length are no change that waits", () => {
+    const old = viewWith([], [], { settings: at({ defaultCurrency: "PLN" }) });
+    expect(itemsOf(old).settings).toEqual({ defaultCurrency: "PLN" });
+    expect(changesOf(itemsOf(old), old)).toEqual([]);
+  });
+
   it("no settings on the server: a new value is sent with no base", () => {
     const fresh = viewWith([], [], { settings: null, template: null });
     const items = itemsFrom(fresh, {

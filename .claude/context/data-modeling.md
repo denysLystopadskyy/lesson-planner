@@ -227,6 +227,33 @@ Owner decision, in chat, 2026-12-17, after reading RP-12.
     After a move into another month the counts and the money of one month can
     differ (DM-39). **(the design of 2026-12-31)**
 
+- **Built in batch 10.2 (2027-01-01).** Her defaults for new groups
+  ([10.2 page](../../docs/plan/p10-02-account.md)).
+  - **DM-41. A default is copied when the group is made, and never followed.** A
+    group holds its own price, currency and length. So a changed default touches
+    no group that exists. (The design of 2026-12-31, Part 4.) A lesson is
+    different: it follows the usual time of its group (DM-33).
+  - **DM-42. A field that is added to a stored document is optional, and one
+    function says what its absence means.** Every stored document and every backup
+    file lacks it. Do not fill it in at load: the copy on the screen would differ
+    from the saved one, and the checksum of an older file would not fit. The type
+    marks the field as optional, so the compiler finds a reader that forgot. **(ours)**
+
+- **Built in batch 8.8b, rules (2027-01-01).** The lists to confirm
+  ([page](../../docs/plan/p8-08b-lists.md), `shared/planner/lesson-lists.ts`).
+  No table changed, and nothing of it is stored (DM-4).
+  - **DM-43. A lesson has ended when its end is before now in its own time
+    zone** (`hasEnded`). Its length is time that passes, also when the clocks
+    change. With no start time, or in a zone that the browser does not know, it
+    ends when its day ends. The zone of the account says only which day is
+    today (DM-39). **(the design of 2026-12-17; the clock change and the
+    unknown zone are ours)**
+  - **DM-44. A lesson that waits is "earlier" when its own date is before
+    `confirm_from`.** That date is the Monday of the week of the first start,
+    today taken in the zone of the account, and it never changes. While none is
+    saved, the rules use this week's Monday. **(the design of 2026-12-17; the
+    last sentence is ours)**
+
 ## Changes and history
 
 - **DM-18. Do not delete a lesson that was cancelled or moved.** Change its

@@ -210,9 +210,7 @@ const parsePrice = (
 };
 
 /** Reads an export back. Import always replaces; there is no merge. */
-export const deserializeCsv = (
-  csvText: string,
-): { groups: Group[]; defaultCurrency: string } => {
+export const deserializeCsv = (csvText: string): { groups: Group[] } => {
   // Strip our own BOM before parsing, so a file this app wrote reads back
   // identically and the first header cell is "Name" rather than "\ufeffName".
   const parsedRows = parseCsv(
@@ -300,8 +298,5 @@ export const deserializeCsv = (
     ),
   }));
 
-  return {
-    groups,
-    defaultCurrency: groups[0]?.currency ?? DEFAULT_CURRENCY,
-  };
+  return { groups };
 };

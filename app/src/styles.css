@@ -364,6 +364,31 @@ button.danger-solid:active {
   background: var(--danger-pressed);
 }
 
+/* A button inside a sentence (batch 10.2) looks like a link there. Its box is as
+ * high as the other controls, and the margins take that height back, so the
+ * line of text does not move. */
+button.link {
+  --reach: calc((var(--control-height) - 1lh) / 2);
+
+  display: inline-block;
+  min-height: 0;
+  margin-block: calc(-1 * var(--reach));
+  padding: var(--reach) 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+button.link:hover,
+button.link:active {
+  text-decoration-thickness: 2px;
+}
+
 /* A dashed edge, so that colour is not the only sign. */
 button:disabled,
 button:disabled:hover,
@@ -446,7 +471,15 @@ textarea {
   resize: vertical;
 }
 
-/* Checkbox and radio. No screen has one yet: batch 10.2 is the first that may.
+/* How to fill a field. When a value is refused, `.field-error` takes its place. */
+.field-help {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+  font: var(--type-caption);
+  font-variant-numeric: var(--digits);
+}
+
+/* Checkbox and radio. No screen has one yet.
  * The label is `.choice`, and the whole row is the target. */
 .choice {
   display: flex;
@@ -553,14 +586,18 @@ input[type="radio"]:checked::after {
   padding-top: 0;
 }
 
-#templateTextarea {
-  flex-grow: 1;
-  width: 100%;
-}
-
 #reviewTextarea {
   width: 100%;
-  min-height: 300px;
+  min-height: 268px;
+}
+
+#reviewTextarea + * {
+  margin-top: var(--space-4);
+}
+
+/* Where a change of the message goes (batch 10.2). */
+.review-note {
+  color: var(--text-muted);
 }
 
 /* ---------------------------------------------------------------------------
@@ -593,7 +630,7 @@ input[type="radio"]:checked::after {
   color: var(--warn);
 }
 
-/* Information. No screen has one yet; it goes with `role="status"`. */
+/* Information. It goes with `role="status"`. */
 .info-notice {
   background: var(--info-surface);
   color: var(--info);
@@ -680,6 +717,25 @@ input[type="radio"]:checked::after {
   height: 14px;
 }
 
+/* "Defaults saved", beside the button that saved them (batch 10.2). */
+.saved-line:not(:empty) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font: var(--type-caption);
+  font-variant-numeric: var(--digits);
+}
+
+.saved-line.is-saved:not(:empty)::before {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background: currentcolor;
+  content: "";
+  mask: url("./signs/tick.svg") center / contain no-repeat;
+}
+
 /* The undo button sits inside a sentence, so it looks like a link there. */
 #undoImportBtn {
   min-height: 0;
@@ -693,17 +749,17 @@ input[type="radio"]:checked::after {
 }
 
 /* ---------------------------------------------------------------------------
- * The header, and the toolbar in it
+ * The header: the title, the saved line, one button, and Account at the right
+ * edge (batch 10.2)
  *
  * The green band reaches the edges of the page, so it takes back the padding of
- * the body. What stands in it keeps its place in the row.
+ * the body. It wraps, or a phone scrolls sideways (WCAG 1.4.10 Reflow).
  * ------------------------------------------------------------------------- */
 
 header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-3) var(--space-5);
   margin: calc(-1 * var(--space-5)) calc(-1 * var(--space-5)) var(--space-5);
   padding: var(--space-4) var(--space-5) calc(var(--space-4) + 7px);
@@ -736,6 +792,15 @@ header button.primary:active {
   border-color: var(--text-on-cover);
 }
 
+/* She is there now: one step darker, and `aria-current` says it in words. */
+header button[aria-current="page"] {
+  background: var(--surface-sunken-hover);
+}
+
+.account-button {
+  margin-left: auto;
+}
+
 /* 32 pixels in the toolbar of a laptop. A phone and a tablet keep 44. */
 @media (min-width: 48rem) and (pointer: fine) {
   header button {
@@ -746,62 +811,23 @@ header button.primary:active {
   }
 }
 
-/* The label is an e-mail address: long, and with no place to break, so it may
- * wrap inside itself. `margin-left: auto` keeps it at the right edge, also on a
- * line of its own. */
-.account-button {
-  max-width: 18rem;
-  margin-left: auto;
-  overflow-wrap: anywhere;
-  text-align: left;
-}
-
-/* It wraps, or a phone scrolls sideways (WCAG 1.4.10 Reflow). */
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-3);
-}
-
-.toolbar #addGroupBtn {
-  margin-right: var(--space-3);
-}
-
 /* On a phone the header gives its room to the groups below it: smaller words, a
- * narrower edge inside a button, and one wrapping row for everything after the
- * title. `contents` takes the box of the toolbar away and nothing else, so the
- * controls keep their order and their 44 pixels. */
+ * narrower edge inside a button, and one line for everything after the title. */
 @media (width < 40rem) {
   header {
-    /* From the left, so that the Backup menu has room on the right of its
-     * button. */
-    justify-content: flex-start;
     gap: var(--space-3);
     padding-top: var(--space-3);
     padding-bottom: calc(var(--space-3) + 7px);
+  }
+
+  header h1 {
+    width: 100%;
   }
 
   header button {
     padding: 0 var(--space-3);
     font: var(--type-caption);
     font-weight: 600;
-  }
-
-  .toolbar {
-    display: contents;
-  }
-
-  .toolbar #addGroupBtn {
-    margin-right: 0;
-  }
-
-  /* It takes the rest of the line. A long address wraps inside the button. */
-  .account-button {
-    flex: 1 1 8rem;
-    margin-left: 0;
-    text-align: center;
   }
 }
 

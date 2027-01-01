@@ -11,7 +11,6 @@ import {
 import {
   checkPrice,
   currencyRefusal,
-  importedDefaultCurrency,
   importRefusal,
   messageRefusal,
   minutesRefusal,
@@ -265,20 +264,6 @@ describe("C4 a break counts only when it is new — decision table", () => {
       expect(currencyRefusal("Kunze", "zł", undefined)).toBe(
         '“Kunze”: the currency "zł" is not allowed. A currency is three capital letters, for example UAH.',
       );
-    });
-  });
-
-  /**
-   * A CSV has no default currency of its own: it is the first group's. Her own
-   * export must load again when that group holds a stored bad code.
-   */
-  describe("the default currency of a CSV import", () => {
-    it("is the file's, when it is a code", () => {
-      expect(importedDefaultCurrency("PLN", "UAH")).toBe("PLN");
-    });
-
-    it("stays as it is, when the file's is not a code", () => {
-      expect(importedDefaultCurrency("zł", "UAH")).toBe("UAH");
     });
   });
 

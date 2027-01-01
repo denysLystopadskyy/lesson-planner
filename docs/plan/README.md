@@ -24,20 +24,20 @@ still owed from before is in **Open items** below.
 
 ## Phases
 
-| Phase                     | Goal                                                                                      | Batches      | Status                                                     |
-| ------------------------- | ----------------------------------------------------------------------------------------- | ------------ | ---------------------------------------------------------- |
-| 1 — Test infrastructure   | Cover the one-file app with Playwright tests                                              | 1.0 – 1.13   | Closed 2026-09-06                                          |
-| 2a — React, one big App   | The same app inside one `<App>`, deployed the new way                                     | 2a.1 – 2a.4  | Closed 2026-09-06                                          |
-| 2b — Componentization     | Components, styles, icons, visual tests, routing, a state store                           | 2b.1 – 2b.10 | Closed 2026-09-07                                          |
-| 3 — Stabilization         | Fix the pinned defects, clean up, verify accessibility                                    | 3.1 – 3.7    | Closed 2026-09-12                                          |
-| 4 — Hosting migration     | A Vercel project, one API function, the move, GitHub Pages retired                        | 4.1 – 4.4    | Closed 2026-12-10                                          |
-| 5 — Sign-in               | Neon database plumbing, Google sign-in through Neon Auth, the allowlist webhook, a review | 5.0 – 5.10   | Closed 2026-10-17                                          |
-| T — Test process (ISTQB)  | The test strategy, the batch template, the session setup, a CI check for TDD evidence     | T.1 – T.10   | Closed 2026-12-09 (T.4–T.9 superseded)                     |
-| 6 — Data in the database  | Server-first: the documents API, remote mode, the move of local data, Backup, erasure     | 6.0 – 6.6    | Closed 2026-12-09                                          |
-| 7 — Ground work           | Safer releases, server code in several files, the signed-out planner removed              | 7.1 – 7.7    | Planned 2026-12-17                                         |
-| 8 — Lessons and week view | The week on the main page, tables for groups and lessons, confirmation, weekly earnings   | 8.1 – 8.10   | Planned 2026-12-17                                         |
-| 9 — Students' calendars   | One public Google calendar for each group, for the students; merged after Phase 10        | Outline      | Outline 2026-12-31                                         |
-| 10 — Redesign             | The new look, Account, three places, the calendar and the money                           | 10.1 – 10.4  | 10.1 merged 2027-01-01; 10.2 being built; the rest planned |
+| Phase                     | Goal                                                                                      | Batches      | Status                                                   |
+| ------------------------- | ----------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------- |
+| 1 — Test infrastructure   | Cover the one-file app with Playwright tests                                              | 1.0 – 1.13   | Closed 2026-09-06                                        |
+| 2a — React, one big App   | The same app inside one `<App>`, deployed the new way                                     | 2a.1 – 2a.4  | Closed 2026-09-06                                        |
+| 2b — Componentization     | Components, styles, icons, visual tests, routing, a state store                           | 2b.1 – 2b.10 | Closed 2026-09-07                                        |
+| 3 — Stabilization         | Fix the pinned defects, clean up, verify accessibility                                    | 3.1 – 3.7    | Closed 2026-09-12                                        |
+| 4 — Hosting migration     | A Vercel project, one API function, the move, GitHub Pages retired                        | 4.1 – 4.4    | Closed 2026-12-10                                        |
+| 5 — Sign-in               | Neon database plumbing, Google sign-in through Neon Auth, the allowlist webhook, a review | 5.0 – 5.10   | Closed 2026-10-17                                        |
+| T — Test process (ISTQB)  | The test strategy, the batch template, the session setup, a CI check for TDD evidence     | T.1 – T.10   | Closed 2026-12-09 (T.4–T.9 superseded)                   |
+| 6 — Data in the database  | Server-first: the documents API, remote mode, the move of local data, Backup, erasure     | 6.0 – 6.6    | Closed 2026-12-09                                        |
+| 7 — Ground work           | Safer releases, server code in several files, the signed-out planner removed              | 7.1 – 7.7    | Planned 2026-12-17                                       |
+| 8 — Lessons and week view | The week on the main page, tables for groups and lessons, confirmation, weekly earnings   | 8.1 – 8.10   | Planned 2026-12-17                                       |
+| 9 — Students' calendars   | One public Google calendar for each group, for the students; merged after Phase 10        | Outline      | Outline 2026-12-31                                       |
+| 10 — Redesign             | The new look, Account, three places, the calendar and the money                           | 10.1 – 10.4  | 10.1 merged 2027-01-01; 10.2 in review; the rest planned |
 
 ## History of the plan
 
@@ -231,12 +231,13 @@ in the full hub at `39106ad`.
 | [8.7](p8-07-lesson-times.md)                                      | Participants, usual times, lesson times and the time zone                                            | Merged 2026-12-31, #170         |
 | [8.8a](p8-08a-lesson-rules.md)                                    | Rules to confirm, cancel, postpone, move and undo (no screen)                                        | Merged 2026-12-31, #183         |
 | [10.1](p10-01-new-look.md)                                        | The new look in the code                                                                             | Merged 2027-01-01, #185         |
-| 10.2                                                              | Account and the defaults                                                                             | Planned, #177                   |
+| [10.2](p10-02-account.md)                                         | Account and the defaults                                                                             | In review, #177                 |
 | 10.3                                                              | Three places and the Groups page: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned, #178                   |
 | [8.9a](p8-09a-amounts.md)                                         | Amounts for any period, rules (no screen)                                                            | Merged 2027-01-01, #186         |
-| [8.9b, rules](p8-09b-counts.md)                                   | The counts of a month (no screen)                                                                    | In review, #180                 |
+| [8.9b, rules](p8-09b-counts.md)                                   | The counts of a month (no screen)                                                                    | Merged 2027-01-01, #188         |
 | 10.4                                                              | The calendar and the money                                                                           | Planned, #179                   |
-| 8.8b                                                              | Actions on a lesson                                                                                  | Planned, #173                   |
+| [8.8b, rules](p8-08b-lists.md)                                    | The lists to confirm (no screen)                                                                     | In review, #173                 |
+| 8.8b                                                              | Actions on a lesson: screens                                                                         | Planned, #173                   |
 | 8.9b                                                              | Two figures and the counts: screens                                                                  | Planned, #180                   |
 | 8.8c                                                              | Dragging                                                                                             | Planned, #181                   |
 | 8.10                                                              | Neutral words for other activities                                                                   | Planned, #128                   |

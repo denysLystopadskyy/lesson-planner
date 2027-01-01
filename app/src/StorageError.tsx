@@ -97,10 +97,21 @@ export const WriteError = ({ message }: { message: string }) => (
  * standing one rather than an interruption. It disappears once used, because an
  * undo button that no longer has a snapshot behind it is a lie.
  */
-export const ImportUndo = ({ onUndo }: { onUndo: () => void }) => (
+export const ImportUndo = ({
+  from,
+  onUndo,
+}: {
+  /** A CSV file replaces the groups and nothing else (batch 10.2). */
+  from: "backup" | "csv";
+  onUndo: () => void;
+}) => (
   <div role="status" className="storage-notice">
     <p>
-      The backup was loaded and everything here was replaced.{" "}
+      <strong>
+        {from === "backup"
+          ? "The backup was loaded and everything here was replaced."
+          : "The CSV file was loaded. Your defaults and your message text are the same."}
+      </strong>{" "}
       <button id="undoImportBtn" type="button" onClick={onUndo}>
         Undo the import
       </button>
