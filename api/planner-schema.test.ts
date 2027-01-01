@@ -6,6 +6,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { createPgliteDb } from "@lesson-planner/db/testing";
 
+import { isGroupColor, isGroupLetters } from "../shared/limits.ts";
+
 /**
  * The tables of batch 8.3 (test conditions C6, C7 and C8): the rules the
  * database itself checks, the links between rows, and that the migration only
@@ -139,6 +141,40 @@ describe("C6 every check holds its limit — 3-value boundary value analysis and
 
       expect(await outcome(() => insert("groups", row))).toBe(expected);
     });
+
+    // Batch 10.4, C10. An empty value means "not given yet", so it is allowed
+    // here and is no value for the limit of the app.
+    it.each([
+      ["color", null, "accepted"],
+      ["color", 0, "groups_color_check"],
+      ["color", 1, "accepted"],
+      ["color", 2, "accepted"],
+      ["color", 7, "accepted"],
+      ["color", 8, "accepted"],
+      ["color", 9, "groups_color_check"],
+      ["letters", null, "accepted"],
+      ["letters", "", "groups_letters_check"],
+      ["letters", "A", "accepted"],
+      ["letters", "AB", "accepted"],
+      ["letters", "ABC", "groups_letters_check"],
+      ["letters", "ЇЖ", "accepted"],
+      ["letters", "𝒜𝒷", "accepted"],
+      ["letters", "𝒜𝒷C", "groups_letters_check"],
+      ["letters", " ", "groups_letters_check"],
+      ["letters", "A ", "groups_letters_check"],
+      ["letters", " A", "groups_letters_check"],
+    ])(
+      "the sign: %s = %j: %s, and the app's limit agrees",
+      async (column, value, expected) => {
+        const row = groupRow(randomUUID(), { [column]: value });
+        const isAllowed = column === "color" ? isGroupColor : isGroupLetters;
+
+        expect(await outcome(() => insert("groups", row))).toBe(expected);
+        if (value !== null) {
+          expect(isAllowed(value)).toBe(expected === "accepted");
+        }
+      },
+    );
   });
 
   describe("group_months", () => {
@@ -427,15 +463,58 @@ describe("C8 the migration only adds — equivalence partitioning: old tables / 
     ).rows,
   });
 
-  it("finds the first migration, batch 8.3's and batch 8.6c's", () => {
-    expect(files).toHaveLength(3);
-    expect(files[0]).toBe("0000_furry_justice.sql");
+  it("finds the migrations of batches 6.1, 8.3, 8.6c and 10.4", () => {
+    expect(files).toEqual([
+      "0000_furry_justice.sql",
+      "0001_curved_joseph.sql",
+      "0002_replaced_revision.sql",
+      "0003_group_signs.sql",
+    ]);
+  });
+
+  // Batch 10.4, C11: the columns go to production before the code that reads
+  // them, so the rows and the statements of the code before must not notice.
+  it("the columns of 10.4 leave every group as it was, with no sign", async () => {
+    expect(files).toHaveLength(4);
+    const pg = new PGlite();
+    for (const file of files.slice(0, 3)) {
+      for (const text of statements(file)) await pg.exec(text);
+    }
+    const old = async (name: string) => {
+      // The statement names its columns, as `writeGroups` does.
+      await pg.query(
+        `insert into groups as g (user_id, id, name, price_minor, currency,
+           participants, usual_times, usual_minutes, position, created_at, updated_at)
+         values ('user-a', '00000000-0000-4000-8000-000000000001', $1, 25000,
+           'UAH', 4, '{"1":"17:00"}', 90, 0, '${NOW}', '${NOW}')
+         on conflict (user_id, id) do update set name = excluded.name`,
+        [name],
+      );
+      return (await pg.query<object>("select * from groups")).rows;
+    };
+    const before = await old("Before");
+
+    for (const text of statements(files[3] ?? "")) await pg.exec(text);
+
+    const after = (await pg.query<object>("select * from groups")).rows;
+    expect(after).toEqual([{ ...before[0], color: null, letters: null }]);
+    expect(await old("After")).toEqual([{ ...after[0], name: "After" }]);
+    const columns = await pg.query(
+      `select column_name, data_type, is_nullable, column_default
+       from information_schema.columns
+       where table_name = 'groups' and column_name in ('color', 'letters')
+       order by column_name`,
+    );
+    const empty = { is_nullable: "YES", column_default: null };
+    expect(columns.rows).toEqual([
+      { column_name: "color", data_type: "integer", ...empty },
+      { column_name: "letters", data_type: "text", ...empty },
+    ]);
   });
 
   // Batch 8.6c, C4: the column goes to production before the code that reads
   // it, so the rows and the statements of the code before it must not notice.
   it("the column of 8.6c leaves every planner as it was and counts it as never replaced", async () => {
-    expect(files).toHaveLength(3);
     const pg = new PGlite();
     for (const file of files.slice(0, 2)) {
       for (const text of statements(file)) await pg.exec(text);
