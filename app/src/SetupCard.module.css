@@ -21,3 +21,21 @@
   margin: 0;
   color: var(--text-muted);
 }
+
+/* On a phone the line is nearly full, and a font is a little wider on some
+ * devices. So the space after the title gives way first, and the count and the
+ * button stand at the right. In two lines the first group would be 32 pixels
+ * lower. */
+@media (width < 40rem) {
+  .card {
+    column-gap: var(--space-1);
+  }
+
+  .card h2 {
+    margin-right: auto;
+  }
+
+  .card p {
+    margin-right: var(--space-4);
+  }
+}
