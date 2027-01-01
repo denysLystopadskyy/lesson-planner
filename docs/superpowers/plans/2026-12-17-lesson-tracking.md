@@ -490,7 +490,7 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 - **Delivers:** Part 4 of the note. New fields: price for each person, lesson length (5 to 1440 minutes, 90 at first). Currency becomes its own field, and saving a group no longer changes it. The message text, backup, CSV and **Clear All Data** move to Account. The review step gets the link **Edit the text**.
 - **Data:** two more fields in the settings document. No table changes. An older backup loads with 0 and 90.
 - **Copy message:** 3 taps, as today.
-- **Status (2027-01-01):** in review. The [batch page](../../plan/p10-02-account.md) has the approved demo and the owner's answers.
+- **Status (2027-01-01):** merged and closed (#189, `fd944b4`) and live. Two release steps are not verified by hand. The [batch page](../../plan/p10-02-account.md) has the approved demo and the owner's answers.
 - **Test focus:** boundary values 4, 5, 1440, 1441 minutes; a new group takes the defaults and an existing group keeps its values (decision table); a backup with and without the new fields; a CSV import keeps her defaults; the payment message stays byte for byte.
 
 ### 10.3 — Three places and the Groups page (#178)
@@ -523,7 +523,7 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 
 ### 8.8b — The actions on a lesson (#173)
 
-- **Split on 2027-01-01,** so that more work runs at the same time, as the owner asked. **The rules of the lists** are a pull request of their own: [batch page](../../plan/p8-08b-lists.md), in review, she sees nothing new. The lines below are for **the screens**, which stay in issue #173.
+- **Split on 2027-01-01,** so that more work runs at the same time, as the owner asked. **The rules of the lists** are a pull request of their own: [batch page](../../plan/p8-08b-lists.md), merged (#190), she sees nothing new. The lines below are for **the screens**, which stay in issue #173.
 - **Needs:** 8.8a, 8.9a, 10.4; the demo approved.
 - **What she sees after the merge:** she can confirm, cancel and move lessons.
 - **Delivers:** the buttons **It was given**, **Cancel**, **Move** and **Undo**; the panel of a lesson with the actions that the rules of 8.8a allow; the cancel question (who and when); the bar with **Undo**; the line "1 lesson to confirm" with its lists and **Mark all as completed**; locked days in "Lesson dates"; the question before a group with given lessons is deleted.
