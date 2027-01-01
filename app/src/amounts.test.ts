@@ -220,6 +220,16 @@ describe("C1 which lesson counts, and how — decision table testing: state × e
       expect(amounts(lessons, { groups: [group], period })).toEqual(expected);
     },
   );
+
+  // The lesson is on 13 January 2027. Without these two, a rule that leaves
+  // out the days before today passes until the real date is past that day.
+  it.each([
+    ["a week after the lesson", "2027-01-20T12:00:00.000Z"],
+    ["a week before the lesson", "2027-01-06T12:00:00.000Z"],
+  ])("counts a planned lesson the same %s", (_when, now) => {
+    vi.useFakeTimers({ now: new Date(now) });
+    expect(amounts([lesson()])).toEqual(inUah(0, 0, 200_000));
+  });
 });
 
 describe("C2 the value of one lesson — decision table testing: given or planned × what changed since", () => {
@@ -259,6 +269,18 @@ describe("C2 the value of one lesson — decision table testing: given or planne
     expect(amounts([old, now], { period: december })).toEqual(NOTHING);
   });
 
+  it("keeps the cents of a given lesson", () => {
+    // 333.33 × 3 is 999.99.
+    const earned = { priceMinor: 33_333, participants: 3, currency: "UAH" };
+    expect(amounts([completed({ earned })])).toEqual(inUah(99_999, 0, 99_999));
+  });
+
+  it("keeps the cents of a planned lesson", () => {
+    // 123.45 × 4 is 493.80.
+    const groups = [{ ...groupA, priceMinor: 12_345 }];
+    expect(amounts([lesson()], { groups })).toEqual(inUah(0, 0, 49_380));
+  });
+
   it("names the currency of a lesson that costs nothing", () => {
     const groups = [{ ...groupA, priceMinor: 0 }];
     expect(amounts([lesson()], { groups })).toEqual(inUah(0, 0, 0));
@@ -286,6 +308,22 @@ describe("C3 currencies are never added — decision table testing: same or othe
     ];
     expect(amounts(lessons, { groups: [groupA, inPln] })).toEqual({
       byCurrency: { UAH: sums(0, 0, 200_000), PLN: sums(0, 0, 60_000) },
+      groupsWithoutNumber: [],
+    });
+  });
+
+  it("keeps given lessons in two currencies apart", () => {
+    // Completed: 400 × 3 in UAH. Cancelled late: 250 × 2 in PLN.
+    const earned = { priceMinor: 25_000, participants: 2, currency: "PLN" };
+    const lessons = [
+      completed({ id: id(20) }),
+      cancelledLate({ id: id(21), groupId: B, earned }),
+    ];
+    expect(amounts(lessons, { groups: [groupA, inPln] })).toEqual({
+      byCurrency: {
+        UAH: sums(120_000, 0, 120_000),
+        PLN: sums(50_000, 50_000, 50_000),
+      },
       groupsWithoutNumber: [],
     });
   });
