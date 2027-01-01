@@ -244,7 +244,7 @@ const edited = (
     const newDay = { to: day, startTime: target?.startTime ?? null, newId };
     // A move: from a lesson that waits it is "give it a day". Who and when
     // differ, and a free lesson is never placed: two devices that change a
-    // free lesson and its lesson are DEF-092, and are looked at there.
+    // free lesson and its lesson are DEF-093, and are looked at there.
     const who = at % 2 === 0 ? "teacher" : "participants";
     const late = at % 3 === 0;
     const move: LessonAction =
@@ -284,7 +284,7 @@ const twoLessons = (groupId: string): LessonItem[] =>
   );
 
 /**
- * **DEF-093 is open, and these random steps can meet it** with another seed: a
+ * **DEF-094 is open, and these random steps can meet it** with another seed: a
  * lesson that was never saved keeps `calledOff` when "Use the saved version"
  * takes its new day away, and the server answers `400`. With that one thing
  * repaired, 2,000 runs on four other seeds met no other refusal (2027-01-01).

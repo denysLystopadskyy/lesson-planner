@@ -335,7 +335,7 @@ describe("C11 the browser modules against the real server — scenario-based tes
  * are fixed in batch 8.8a, so their tests run. DEF-050, DEF-051,
  * DEF-079, DEF-080 and DEF-081 are open: Vitest has no `fixme`, so they are skipped. The
  * app first writes moves in batch 8.8b, so only DEF-079 can happen before it.
- * DEF-092 and DEF-093 are from batch 8.11, and wait for 8.8b too.
+ * DEF-093 and DEF-094 are from batch 8.11, and wait for 8.8b too.
  */
 describe("Defects of moves, fixed and pinned — error guessing", () => {
   /** A group with lessons, saved by one device; a second device opens. */
@@ -649,7 +649,7 @@ describe("Defects of moves, fixed and pinned — error guessing", () => {
   });
 
   /**
-   * DEF-092: two devices change a free lesson and its lesson. Today the answer
+   * DEF-093: two devices change a free lesson and its lesson. Today the answer
    * is `400` and nothing is saved (`planner-cancel-rule.test.ts`, C17), so the
    * laptop can never save again. It must be a conflict that she can answer.
    */
@@ -680,26 +680,26 @@ describe("Defects of moves, fixed and pinned — error guessing", () => {
     return { g, source, answerTo };
   };
 
-  it.skip("DEF-092: the phone gives the free lesson a day, and the laptop undoes the late step: a conflict, not a 400", async () => {
+  it.skip("DEF-093: the phone gives the free lesson a day, and the laptop undoes the late step: a conflict, not a 400", async () => {
     const { g, source, answerTo } = await aPlacedFreeLesson();
     const back = lesson(g.id, { id: source.id, localDate: "2027-01-05" });
     expect(await answerTo([back])).toBe("conflict");
   });
 
-  it.skip("DEF-092: the phone gives the free lesson a day, and the laptop says 'no longer owed': a conflict, not a 400", async () => {
+  it.skip("DEF-093: the phone gives the free lesson a day, and the laptop says 'no longer owed': a conflict, not a 400", async () => {
     const { source, answerTo } = await aPlacedFreeLesson();
     expect(await answerTo([{ ...source, freeWrittenOff: true }])).toBe(
       "conflict",
     );
   });
 
-  it.skip("DEF-092: both devices give the free lesson a day: a conflict, not a 400", async () => {
+  it.skip("DEF-093: both devices give the free lesson a day: a conflict, not a 400", async () => {
     const { g, source, answerTo } = await aPlacedFreeLesson();
     const mine = lesson(g.id, { localDate: "2027-01-20", freeFor: source.id });
     expect(await answerTo([source, mine])).toBe("conflict");
   });
 
-  it.skip("DEF-093: use the saved one on the new day of a lesson that was never saved leaves a lesson that the server takes", async () => {
+  it.skip("DEF-094: use the saved one on the new day of a lesson that was never saved leaves a lesson that the server takes", async () => {
     const { token, g, phone, laptop } = await twoDevices(() => []);
     await addOn(token, phone, lesson(g.id, { localDate: "2027-02-10" }));
     // The laptop adds a lesson and moves it to that day, before any save.
@@ -711,7 +711,9 @@ describe("Defects of moves, fixed and pinned — error guessing", () => {
           localDate: "2027-02-01",
           status: "moved",
           movedTo: n.id,
-          calledOff: "participants",
+          // `cut` must take both fields away.
+          calledOff: "teacher-late",
+          freeWrittenOff: true,
         }),
         n,
       ],

@@ -998,6 +998,35 @@ describe("C4 undo — decision table testing", () => {
     ).toEqual(refused("new-lesson-not-planned"));
   });
 
+  /** Two or three reasons at once: she hears the one that she must solve first. */
+  const LATE_MOVE = lesson({ status: "moved", movedTo: NEW, ...late });
+  const GIVEN = newLesson({ status: "completed", ...closed });
+  const ON_ITS_DAY = lesson({ id: id(20) });
+  it.each<[string, LessonItem[], string]>([
+    [
+      "the new lesson is given, and the free lesson has a day",
+      [LATE_MOVE, GIVEN, freeLesson()],
+      "new-lesson-not-planned",
+    ],
+    [
+      "the new lesson is given, and the day is taken",
+      [LATE_MOVE, GIVEN, ON_ITS_DAY],
+      "new-lesson-not-planned",
+    ],
+    [
+      "the free lesson has a day, and the day is taken",
+      [LATE_MOVE, newLesson(), freeLesson(), ON_ITS_DAY],
+      "free-lesson-exists",
+    ],
+    [
+      "all three",
+      [LATE_MOVE, GIVEN, freeLesson(), ON_ITS_DAY],
+      "new-lesson-not-planned",
+    ],
+  ])("the order of the refusals — %s", (_title, lessons, reason) => {
+    expect(run(lessons, { type: "undo" })).toEqual(refused(reason));
+  });
+
   it("a move whose new lesson is not on this screen is refused", () => {
     expect(
       run([lesson({ status: "moved", movedTo: NEW })], { type: "undo" }),
