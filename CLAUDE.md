@@ -94,8 +94,7 @@ The phases, the merge order and every batch page are in the
   merged and live (2027-01-01); two release steps of 10.2 are not verified by
   hand. **Being built: 10.3**
   ([#178](https://github.com/denysLystopadskyy/lesson-planner/issues/178)).
-  After it: 10.4, the screens of 8.8b and 8.9b, 8.8c, 8.12 to 8.16 (lessons
-  like a calendar, approved 2027-01-02) and 8.10, then 7.7 with
+  After it: 10.4, the screens of 8.8b and 8.9b, 8.8c and 8.10, then 7.7 with
   issue 102, and then Phase 9; 10.1 to 10.4 are the redesign (the
   [plan](docs/superpowers/plans/2026-12-17-lesson-tracking.md) has each batch).
   An account that has saved a value of 8.7 has no way back to the old document.

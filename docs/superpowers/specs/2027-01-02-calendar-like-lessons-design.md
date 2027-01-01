@@ -371,7 +371,7 @@ Every batch is one pull request, and can go to production alone. The [plan](../p
 | 8.8c                   | No change of scope. Until 8.13 a drop changes one lesson                                                                                                            |
 | 8.9b                   | None. A schedule change is in no count                                                                                                                              |
 | 8.10, 7.7              | None                                                                                                                                                                |
-| Phase 9                | One more row in "What students see": after a schedule change the entry stands on its new day, with no "Moved to" on the old one. Holidays are not shown to students |
+| Phase 9                | One more row in "What students see" of the redesign: after a schedule change the entry stands on its new day, with no "Moved to" on the old one. Holidays are not shown to students |
 
 ## Product risks
 
@@ -396,6 +396,8 @@ The names of types, steps and files; the exact words in B2 English; whether a fr
 - The teacher has seen nothing of this. Nobody asked her how often a group changes its weekday.
 - The number of taps to plan a month today, about 6 for each group, was counted from the code of the page and not in the app.
 - The pictures were looked at in Chromium only.
+
+**A known gap:** **Remove…** never takes a late lesson, but **Lesson dates** can still untick today's lesson as planning. The approved cancel design allows that, so this design does not change it.
 
 ## What the card of this design named
 

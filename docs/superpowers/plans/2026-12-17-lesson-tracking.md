@@ -634,7 +634,7 @@ Added on 2027-01-02, after the approval of this plan. The [design](../specs/2027
 #### 8.15 — Find a time, and the warning about an overlap
 
 - **Needs:** 8.14, 8.8b; the demo approved.
-- **What she sees after the merge:** **Find a free time** in **Add lesson**, **Move to another day** and when an owed lesson gets its day; a warning when two lessons are at the same time.
+- **What she sees after the merge:** **Find a free time** in **Add lesson**, **Move to another day** and when an owed lesson gets its day; a warning when two lessons are at the same time, and a line when a time is outside her teaching hours or in a holiday.
 - **Files:** new `shared/planner/free-times.ts` (two pure functions: the free gaps and the proposal of one day, and the lessons that overlap a time) with its tests; the sheets of 10.4 and 8.8b; **Add lesson** gets a start time.
 - **No library:** about 30 lines of our own (RP-19).
 - **Test focus:** boundary value analysis, 3-value: a gap of 89, 90 and 91 minutes for a lesson of 90; lessons that touch, and that overlap by one minute; the first and the last minute of the teaching hours; now, for today. Decision table testing: the day is over, a holiday, without hours, or taken by the group. Equivalence partitioning: a lesson with no time, past midnight, of a hidden group, given, called off; a group with no usual time. Metamorphic testing: a proposed time never overlaps, and one more lesson never adds a free time. Both clock changes. A day given to an owed lesson from here changes no payment message (system testing).
@@ -644,7 +644,7 @@ Added on 2027-01-02, after the approval of this plan. The [design](../specs/2027
 
 - **Needs:** 8.14, 10.3, 10.4; the demo approved.
 - **What she sees after the merge:** **Plan July** on **Groups**, and a page with one row for each group.
-- **Files:** new `shared/planner/plan-month.ts` with its tests: the row of each group, and the lessons after her choice; a new page and its route; `toggleWeekday` in `app/src/schedule.ts` leaves holidays out.
+- **Files:** new `shared/planner/plan-month.ts` with its tests: the row of each group, and the lessons after her choice; a new page and its route; `toggleWeekday` in `app/src/schedule.ts` leaves holidays out; `data-modeling.md` (DM-53).
 - **The price of a month that has none** is stored, as **Lesson dates** does (`commitSelection` in `app/src/schedule.ts`).
 - **Test focus:** decision table testing of a day: free, active, called off, in a holiday × the group has a lesson charged in the month or not. Scenario-based testing: July is planned, a schedule change gives a new weekday, and **Plan July** for the other groups charges this group nothing more; a lesson on 1 July that is paid in June. Boundary value analysis: months of 28 to 31 days; today in the middle of the month; 0 and 1 chosen days; more than 500 new lessons, which the app must split. Metamorphic testing: the number of the payment message rises by exactly the number of chosen days. A later change of the group's price leaves the month as it was.
 - **Exit criteria:** the numbers of the page are those of the payment message after the step; **Undo** takes out exactly the new lessons.
