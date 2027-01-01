@@ -12,13 +12,14 @@ import type { Task } from "../ui/screenplay/actor";
 import {
   openAccount,
   openTimeZoneDialog,
+  saveDefaults,
+  typeDefaults,
 } from "../ui/screenplay/tasks/account-tasks";
-import { openBackupMenu } from "../ui/screenplay/tasks/backup-menu-tasks";
+import { askToClearAllData } from "../ui/screenplay/tasks/data-reset-tasks";
 import { startGroupSetup } from "../ui/screenplay/tasks/group-setup-tasks";
 import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
 import { openScheduleEditor } from "../ui/screenplay/tasks/schedule-tasks";
-import { openTemplateEditor } from "../ui/screenplay/tasks/template-tasks";
 import { openLessonTime } from "../ui/screenplay/tasks/week-tasks";
 
 /**
@@ -69,20 +70,36 @@ const openWholeSetup = (): Task => async (actor) => {
   await groupModal.changeLengthButton.click();
 };
 
+const openTextFromMessage = (): Task => async (actor) => {
+  await actor.attemptsTo(
+    openGroupCard(GROUP),
+    openPaymentMessageForMonth(MONTH),
+  );
+  await actor.abilityTo(BrowseTheWeb).reviewModal.editTextButton.click();
+};
+
 const SCREENS: [string, Task[]][] = [
   ["The main screen", []],
-  ["The Backup menu", [openBackupMenu()]],
   ["The group dialog", [openGroupCard(GROUP)]],
   ["The group edit form", [openEditForm()]],
   ["The setup of a group", [openWholeSetup()]],
   ["The calendar", [openGroupCard(GROUP), openScheduleEditor()]],
-  ["The template editor", [openTemplateEditor()]],
   [
     "The review dialog",
     [openGroupCard(GROUP), openPaymentMessageForMonth(MONTH)],
   ],
   ["The time of a lesson", [openLessonTime(GROUP, "Mon 15 Jun")]],
   ["The account page", [openAccount()]],
+  [
+    "The account page with two refused fields",
+    [
+      openAccount(),
+      typeDefaults({ price: "1,5", minutes: "4" }),
+      saveDefaults(),
+    ],
+  ],
+  ["A question of the account page", [askToClearAllData()]],
+  ["The text, on the way from a message", [openTextFromMessage()]],
   ["The time zone dialog", [openAccount(), openTimeZoneDialog()]],
 ];
 
@@ -211,7 +228,8 @@ screens.describe("Sizes on every screen — checklist-based testing", () => {
  * The owner's decision of 2027-01-01 ("Fix the phone first"): on a phone of 375
  * pixels the first group is not lower than before the new look. The limits are
  * its places before batch 10.1, measured on `ae06422` with the same cards and
- * rounded down. Only 375 × 667 is held here: at 320, 331 to 345, 393 and 412
+ * rounded down. Batch 10.2 made the header one line shorter and lowered both
+ * limits by 52, which is that line, so that the gain is kept. Only 375 × 667 is held here: at 320, 331 to 345, 393 and 412
  * pixels the group is lower than before (the batch page has the numbers). A
  * change that pushes the groups down again fails; do not raise a limit without
  * the owner.
@@ -222,8 +240,8 @@ firstGroup.describe(
   "The first group on a phone — boundary value analysis",
   () => {
     for (const [state, setUp, limit] of [
-      ["with the start card", false, 434],
-      ["without the start card", true, 363],
+      ["with the start card", false, 382],
+      ["without the start card", true, 311],
     ] as const) {
       firstGroup(
         `${state}, it is in view without a scroll`,
@@ -264,37 +282,40 @@ firstGroup.describe(
 );
 
 /**
- * On a phone the Backup button moves with the width of the window, and its menu
- * is wider than the button. Each width puts the button in another place.
+ * Batch 10.2: the header has one button and the way to Account. They stand in
+ * one line under the title on a phone, and the phone demo that the owner
+ * approved has Account at the right edge.
  */
-const backupMenu = configureTest({ serverState: planner() });
+const header = configureTest({ serverState: planner() });
 
-backupMenu.describe(
-  "The Backup menu on a phone — equivalence partitioning",
-  () => {
-    for (const width of [320, 360, 375, 430, 540]) {
-      backupMenu(
-        `at ${String(width)} pixels all of it is on the screen`,
-        async ({ actor, page }) => {
-          await page.setViewportSize({ width, height: 667 });
-          await actor.attemptsTo(openBackupMenu());
+header.describe("The header on a phone — equivalence partitioning", () => {
+  for (const width of [320, 360, 375, 393, 540]) {
+    header(
+      `at ${String(width)} pixels it has two lines, and Account is at the right edge`,
+      async ({ actor, page }) => {
+        const { planner: screen, accountPage } = actor.abilityTo(BrowseTheWeb);
+        await page.setViewportSize({ width, height: 667 });
+        const title = await screen.pageTitle.boundingBox();
+        const add = await screen.addGroupButton.boundingBox();
+        const account = await accountPage.link.boundingBox();
 
-          const menu = await page.locator("#backupMenu").boundingBox();
-          expect(menu?.x).toBeGreaterThanOrEqual(0);
-          expect((menu?.x ?? 0) + (menu?.width ?? 0)).toBeLessThanOrEqual(
-            width,
-          );
-          expect((await measure(page)).sideways).toEqual([]);
-        },
-      );
-    }
-  },
-);
+        expect(add?.y).toBeGreaterThanOrEqual(
+          (title?.y ?? 0) + (title?.height ?? 0),
+        );
+        expect(account?.y).toBeCloseTo(add?.y ?? 0, 0);
+        expect((account?.x ?? 0) + (account?.width ?? 0)).toBeCloseTo(
+          width - 16,
+          0,
+        );
+      },
+    );
+  }
+});
 
 /**
  * "Saving…" is a shorter word than "Saved 12:00". If the line gets narrower,
- * the buttons after it move, and **Clear All Data** can stand where **Backup**
- * was a moment before (found by the review of batch 10.1).
+ * the buttons after it move under her finger (found by the review of batch
+ * 10.1, when they were **Backup** and **Clear All Data**).
  */
 const whileSaving = configureTest({ serverState: planner() });
 
@@ -302,16 +323,20 @@ whileSaving.describe(
   "The header on a phone while a change is saved — state transition testing",
   () => {
     whileSaving(
-      "At 393 pixels Backup and Clear All Data keep their place",
+      "At 393 pixels Add Group and Account keep their place",
       async ({ actor, page }) => {
-        const { groupModal, planner: screen } = actor.abilityTo(BrowseTheWeb);
+        const {
+          groupModal,
+          planner: screen,
+          accountPage,
+        } = actor.abilityTo(BrowseTheWeb);
         await page.setViewportSize({ width: 393, height: 812 });
         const indicator = page.locator("#syncIndicator");
         await expect(indicator).toHaveText(/^Saved \d\d:\d\d$/);
         const places = async () => {
-          const backup = await screen.backupMenuButton.boundingBox();
-          const clear = await screen.clearDataButton.boundingBox();
-          return [backup?.x, backup?.y, clear?.x, clear?.y].map(Number);
+          const add = await screen.addGroupButton.boundingBox();
+          const account = await accountPage.link.boundingBox();
+          return [add?.x, add?.y, account?.x, account?.y].map(Number);
         };
         const saved = await places();
         // Half a pixel is no move that a person can see.
@@ -444,10 +469,9 @@ states.describe("States of a control — state transition testing", () => {
         await colourOf(page, "focus-on-cover"),
       );
 
-      // Five more: Edit Template, Backup, Clear All Data, account, Start.
-      for (let press = 0; press < 5; press++) {
-        await page.keyboard.press("Tab");
-      }
+      // Two more: Account, Start.
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
       await expect(start).toBeFocused();
       expect(await styleOf(start, "outline-color")).toBe(
         await colourOf(page, "focus"),

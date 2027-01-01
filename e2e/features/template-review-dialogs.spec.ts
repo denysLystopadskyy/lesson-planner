@@ -4,11 +4,11 @@ import { buildGroup } from "../ui/support/test-data";
 import { formatCurrency } from "../ui/support/formatters";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
-import { openTemplateEditor } from "../ui/screenplay/tasks/template-tasks";
-import { serverTemplate, tokenOf } from "../ui/support/server-state";
 
 /**
- * The template and review dialogs, on the same footing as the group dialog.
+ * The review dialog, on the same footing as the group dialog. (Until batch
+ * 10.2 this file also held the dialog of the template. Its text is on the page
+ * Account now: `account-page.spec.ts`.)
  *
  * Batch 2b.3 moved all three onto the native `<dialog>` at once, because
  * DEF-023 was one defect and fixing a third of it would have left a pin nobody
@@ -42,41 +42,6 @@ const withLessons = () =>
 
 /* ---------- Dismissing by the backdrop ---------- */
 
-const templateBackdrop = configureTest({
-  serverState: withLessons(),
-});
-
-templateBackdrop.describe(
-  "Dismissing a dialog — equivalence partitioning",
-  () => {
-    templateBackdrop(
-      "A click on the backdrop closes the template editor and keeps the template",
-      async ({ actor, page, request, sessionToken }) => {
-        const { templateModal } = actor.abilityTo(BrowseTheWeb);
-        await actor.attemptsTo(openTemplateEditor());
-        await templateModal.setTemplate("Typed but never saved");
-
-        // A modal `<dialog>` fills the viewport, so a click at the very edge is a
-        // click on the backdrop. Before batch 2b.3 this dialog ignored it — the
-        // handler existed only on the group modal — and the teacher had to find
-        // Cancel.
-        await page.mouse.click(4, 4);
-
-        await expect(templateModal.modal).toBeHidden();
-        // The template is kept. The screen is the oracle that counts: the save
-        // is debounced, so a read of the account straight after would pass
-        // whatever the app did with the typed text. Reopening the editor shows
-        // the template the planner holds, and the account agrees.
-        await actor.attemptsTo(openTemplateEditor());
-        await expect(templateModal.textarea).toHaveValue(TEMPLATE);
-        expect(await serverTemplate(request, tokenOf(sessionToken))).toBe(
-          TEMPLATE,
-        );
-      },
-    );
-  },
-);
-
 const reviewBackdrop = configureTest({
   serverState: withLessons(),
 });
@@ -103,27 +68,6 @@ reviewBackdrop.describe(
     );
   },
 );
-
-/* ---------- Where focus lands ---------- */
-
-const templateFocus = configureTest({
-  serverState: withLessons(),
-});
-
-templateFocus.describe("Dismissing a dialog — equivalence partitioning", () => {
-  templateFocus(
-    "The template editor opens with the cursor in the text",
-    async ({ actor }) => {
-      const { templateModal } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openTemplateEditor());
-
-      // Editing the template is the only thing this dialog does, so the caret
-      // belongs in the box. The legacy page did this on a 100 ms timeout, which
-      // is the pattern that stole focus mid-typing in batch 1.10.
-      await expect(templateModal.textarea).toBeFocused();
-    },
-  );
-});
 
 /* ---------- The copy flow, without a mouse ---------- */
 
@@ -155,7 +99,10 @@ keyboardCopy.describe(
           `Lessons for June: ${String(DATES.length)} at ${formatCurrency(PRICE * DATES.length, "UAH")}.`,
         );
 
-        // Tab past Cancel to Copy & Close, and press it.
+        // Tab past Edit the text (batch 10.2) and Cancel to Copy & Close, and
+        // press it.
+        await page.keyboard.press("Tab");
+        await expect(reviewModal.editTextButton).toBeFocused();
         await page.keyboard.press("Tab");
         await page.keyboard.press("Tab");
         await expect(reviewModal.copyButton).toBeFocused();
@@ -173,38 +120,6 @@ keyboardCopy.describe(
         // journey from the top.
         await expect(groupModal.modal).toBeVisible();
         await expect(monthlyOverrides.copyButton(MONTH)).toBeFocused();
-      },
-    );
-  },
-);
-
-const keyboardTemplate = configureTest({
-  serverState: withLessons(),
-});
-
-keyboardTemplate.describe(
-  "Copying a payment message with the keyboard alone — state transition testing",
-  () => {
-    keyboardTemplate(
-      "Edit the template and save it, without a mouse",
-      async ({ actor, page, request, sessionToken }) => {
-        const { templateModal } = actor.abilityTo(BrowseTheWeb);
-        await actor.attemptsTo(openTemplateEditor());
-
-        await expect(templateModal.textarea).toBeFocused();
-        await page.keyboard.press("ControlOrMeta+a");
-        await page.keyboard.type("Due for {{month}}: {{total}}");
-
-        await page.keyboard.press("Tab");
-        await page.keyboard.press("Tab");
-        await expect(templateModal.saveButton).toBeFocused();
-        await page.keyboard.press("Enter");
-
-        await expect(templateModal.modal).toBeHidden();
-        // Saved to her account (the spec waits for the server, not a clock).
-        await expect
-          .poll(() => serverTemplate(request, tokenOf(sessionToken)))
-          .toBe("Due for {{month}}: {{total}}");
       },
     );
   },

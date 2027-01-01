@@ -2,6 +2,7 @@ import { configureTest } from "../ui/fixtures/test";
 import { expect } from "@playwright/test";
 import { expectAriaSnapshot } from "../ui/support/aria-snapshot";
 import { E2E_EMAIL } from "../ui/support/sign-in";
+import { AccountPage } from "../ui/pages/account-page";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 
@@ -110,12 +111,15 @@ const signedIn = configureTest({
 });
 
 signedIn.describe("Signed in — state transition testing", () => {
+  // Batch 10.2, the approved demo: the button says where it leads, and the
+  // address stands on the page.
   signedIn(
-    "The header shows the account instead of the button",
+    "The header shows Account instead of the sign-in button",
     async ({ page }) => {
       // Given a signed-in teacher, When the planner loads,
-      // Then the banner names the account she is signed in as.
-      await expect(page.getByTestId("account-link")).toHaveText(E2E_EMAIL);
+      // Then the banner has the way to her account, without her address.
+      await expect(page.getByTestId("account-link")).toHaveText("Account");
+      await expect(page.getByRole("banner")).not.toContainText(E2E_EMAIL);
       await expect(page.getByTestId("sign-in")).toHaveCount(0);
     },
   );
@@ -147,13 +151,59 @@ signedIn.describe("Signed in — state transition testing", () => {
         `
 - region "Account":
   - heading "Account" [level=2]
-  - paragraph: Signed in as ${E2E_EMAIL}
-  - paragraph: Your planner is saved in your account. Signing out does not delete it.
   - button "Back to the planner"
-  - button "Sign out"
-  - heading "Delete your data" [level=3]
-  - paragraph: Deleting your account removes your planner, every earlier saved version of it and your sign-in record. It cannot be undone.
-  - button "Delete my account and data"
+  - region "Defaults for new groups":
+    - heading "Defaults for new groups" [level=3]
+    - paragraph: A change here is for groups that you add later. Your groups keep their values.
+    - text: Price for each person
+    - textbox "Price for each person"
+    - paragraph: Empty means 0.
+    - text: Currency
+    - combobox "Currency":
+      - option "UAH"
+      - option "PLN"
+    - text: Lesson length (minutes)
+    - textbox "Lesson length (minutes)"
+    - paragraph: From 5 to 1440.
+    - button "Save defaults"
+    - status
+  - region "Payment message":
+    - heading "Payment message" [level=3]
+    - paragraph: One text for all groups. A change reaches every message that you copy from now on.
+    - status
+    - text: Text
+    - textbox "Text"
+    - paragraph: /The app fills in/
+    - button "Save text"
+    - status
+  - region "Time zone":
+    - heading "Time zone" [level=3]
+    - paragraph: UTC
+    - paragraph: “Today” and new lessons follow this zone.
+    - button "Change time zone"
+  - region "Backup and files":
+    - heading "Backup and files" [level=3]
+    - paragraph: Backup
+    - paragraph: Everything in your planner, with the defaults and the message text.
+    - button "Save Backup"
+    - button "Load Backup"
+    - paragraph: CSV, for a spreadsheet
+    - paragraph: Groups, dates and prices only. Loading one keeps your defaults and your text.
+    - button "Save CSV"
+    - button "Load CSV"
+  - region "Signed in":
+    - heading "Signed in" [level=3]
+    - paragraph: ${E2E_EMAIL}
+    - paragraph: Your planner is saved in your account. Signing out does not delete it.
+    - button "Sign out"
+  - region "Delete your data":
+    - heading "Delete your data" [level=3]
+    - paragraph: Start again with an empty planner
+    - paragraph: Deletes all groups and lessons, your message text and your defaults. Your account stays.
+    - button "Clear All Data"
+    - paragraph: Leave the app
+    - paragraph: Removes your planner, every earlier version of it and your sign-in record.
+    - button "Delete my account and data"
 `,
       );
     },
@@ -168,11 +218,18 @@ signedIn.describe("Signed in — state transition testing", () => {
     "Sign out asks first, and a refusal changes nothing",
     async ({ page }) => {
       await page.goto("/#/account");
-      page.once("dialog", (dialog) => {
-        void dialog.dismiss();
-      });
-
-      await page.getByRole("button", { name: "Sign out" }).click();
+      const account = new AccountPage(page);
+      await account.signOutButton.click();
+      await expect(account.question).toHaveAccessibleName(
+        "Sign out of this planner?",
+      );
+      await expect(account.question).toContainText(
+        "Your planner stays saved in your account.",
+      );
+      await expect(
+        account.question.getByRole("button", { name: "Stay signed in" }),
+      ).toBeFocused();
+      await account.answer("Stay signed in");
 
       // Still signed in, still on the account view.
       await expect(page.getByTestId("account-email")).toHaveText(E2E_EMAIL);
@@ -183,11 +240,7 @@ signedIn.describe("Signed in — state transition testing", () => {
     "Sign out, once confirmed, returns the signed-out header",
     async ({ page }) => {
       await page.goto("/#/account");
-      page.once("dialog", (dialog) => {
-        void dialog.accept();
-      });
-
-      await page.getByRole("button", { name: "Sign out" }).click();
+      await new AccountPage(page).signOut();
 
       // Batch 6.3: this browser holds no planner, so signing out lands on the
       // sign-in screen, not on a signed-out planner with a header button.

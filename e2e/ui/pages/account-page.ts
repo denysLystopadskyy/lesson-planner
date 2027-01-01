@@ -1,9 +1,40 @@
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
-/** The account page, and the time zone dialog it opens (batch 8.7). */
+/**
+ * The page Account (batch 10.2): the defaults, the text of the payment
+ * message, the files, and the questions it asks. Also the time zone dialog
+ * that it opens (batch 8.7).
+ */
 export class AccountPage {
   readonly page: Page;
+  /** "Account" in the header. */
+  readonly link: Locator;
   readonly section: Locator;
+  readonly backButton: Locator;
+
+  readonly defaults: Locator;
+  readonly priceInput: Locator;
+  readonly currencySelect: Locator;
+  readonly minutesInput: Locator;
+  readonly saveDefaultsButton: Locator;
+
+  readonly message: Locator;
+  readonly textInput: Locator;
+  readonly saveTextButton: Locator;
+  readonly backToMessageButton: Locator;
+  /** "Replace <recipient> and <account> with your payment details." */
+  readonly placeholderHelp: Locator;
+
+  readonly saveBackupButton: Locator;
+  readonly loadBackupButton: Locator;
+  readonly saveCsvButton: Locator;
+  readonly loadCsvButton: Locator;
+  readonly signOutButton: Locator;
+  readonly clearDataButton: Locator;
+
+  /** Any question that the page asks. */
+  readonly question: Locator;
+
   readonly changeTimeZoneButton: Locator;
   readonly timeZoneDialog: Locator;
   readonly timeZoneSelect: Locator;
@@ -12,7 +43,43 @@ export class AccountPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.section = page.getByRole("region", { name: "Account" });
+    this.link = page.getByTestId("account-link");
+    this.section = page.getByRole("region", { name: "Account", exact: true });
+    this.backButton = this.section.getByRole("button", {
+      name: "Back to the planner",
+    });
+
+    this.defaults = this.section.getByRole("region", {
+      name: "Defaults for new groups",
+    });
+    this.priceInput = this.defaults.getByLabel("Price for each person");
+    this.currencySelect = this.defaults.getByLabel("Currency");
+    this.minutesInput = this.defaults.getByLabel("Lesson length (minutes)");
+    this.saveDefaultsButton = this.defaults.getByRole("button", {
+      name: "Save defaults",
+    });
+
+    this.message = this.section.getByRole("region", {
+      name: "Payment message",
+    });
+    this.textInput = this.message.getByRole("textbox", { name: "Text" });
+    this.saveTextButton = this.message.getByRole("button", {
+      name: "Save text",
+    });
+    this.backToMessageButton = this.message.getByRole("button", {
+      name: "Back to the message",
+    });
+    this.placeholderHelp = page.locator("#templatePlaceholderHelp");
+
+    this.saveBackupButton = page.locator("#saveBackupBtn");
+    this.loadBackupButton = page.locator("#loadBackupBtn");
+    this.saveCsvButton = page.locator("#saveCsvBtn");
+    this.loadCsvButton = page.locator("#loadCsvBtn");
+    this.signOutButton = this.section.getByRole("button", { name: "Sign out" });
+    this.clearDataButton = page.locator("#clearDataBtn");
+
+    this.question = page.getByRole("alertdialog");
+
     this.changeTimeZoneButton = this.section.getByRole("button", {
       name: "Change time zone",
     });
@@ -26,5 +93,39 @@ export class AccountPage {
     this.cancelTimeZoneButton = this.timeZoneDialog.getByRole("button", {
       name: "Cancel",
     });
+  }
+
+  async open() {
+    await this.link.click();
+    await expect(this.section).toBeVisible();
+  }
+
+  async backToPlanner() {
+    await this.backButton.click();
+    await expect(this.section).toBeHidden();
+  }
+
+  /** Presses a button of the open question. */
+  async answer(button: string) {
+    await this.question.getByRole("button", { name: button }).click();
+  }
+
+  /** The whole way out: the button, and yes to the question. */
+  async signOut() {
+    await this.signOutButton.click();
+    await this.answer("Sign out");
+  }
+
+  /** Goes through the real button, not straight to the hidden input. */
+  async chooseBackup(filePath: string) {
+    const chooser = this.page.waitForEvent("filechooser");
+    await this.loadBackupButton.click();
+    await (await chooser).setFiles(filePath);
+  }
+
+  async chooseCsv(filePath: string) {
+    const chooser = this.page.waitForEvent("filechooser");
+    await this.loadCsvButton.click();
+    await (await chooser).setFiles(filePath);
   }
 }

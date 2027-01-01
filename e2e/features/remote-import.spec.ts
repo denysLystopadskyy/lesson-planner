@@ -4,14 +4,25 @@ import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { plannerKeys } from "../ui/support/planner-keys";
 import {
+  openServer,
   putServerDocument,
   readServer,
   replaceServer,
   tokenOf,
 } from "../ui/support/server-state";
 import { buildGroup } from "../ui/support/test-data";
+import { AccountPage } from "../ui/pages/account-page";
 import type { Actor } from "../ui/screenplay/actor";
+import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import {
+  answerQuestion,
+  backToPlanner,
+  openAccount,
+  typeMessageText,
+} from "../ui/screenplay/tasks/account-tasks";
+import {
+  chooseBackup,
+  chooseCsv,
   importBackup,
   importCsv,
   undoImport,
@@ -103,16 +114,6 @@ const namesOnServer = async (
     (group) => group.name,
   ) ?? [];
 
-/** Accepts every confirm and records what each one asked. */
-const answerConfirms = (page: Page) => {
-  const asked: string[] = [];
-  page.on("dialog", (dialog) => {
-    asked.push(dialog.message());
-    void dialog.accept();
-  });
-  return asked;
-};
-
 const indicator = (page: Page) => page.locator("#syncIndicator");
 const SAVED = /^Saved \d\d:\d\d$/;
 
@@ -133,18 +134,19 @@ nonEmpty.describe("C6 Import in remote mode — scenario-based", () => {
       const file = testInfo.outputPath("her-backup.json");
       await writeBackup(file);
       await expect(indicator(page)).toHaveText(SAVED);
-      const asked = answerConfirms(page);
+      const { question } = actor.abilityTo(BrowseTheWeb).accountPage;
 
-      // When she loads the backup file and confirms,
-      await actor.attemptsTo(importBackup(file));
+      // When she chooses the backup file, the question says what would be
+      // replaced,
+      await actor.attemptsTo(chooseBackup(file));
+      await expect(question).toContainText(
+        "The file replaces all groups, lessons, defaults and the message text.",
+      );
+      await expect(question).toContainText("2 groups");
+      await expect(question).toContainText("3 groups");
 
-      // Then the confirmation said what would be replaced, and where,
-      await expect.poll(() => asked.length).toBe(1);
-      expect(asked[0]).toContain("This replaces the planner in your account");
-      expect(asked[0]).toContain("2 groups");
-      expect(asked[0]).toContain("3 groups");
-
-      // and the server holds the file's groups and template,
+      // and when she says yes, the server holds the file's groups and template,
+      await actor.attemptsTo(answerQuestion("Replace my planner"));
       await expect
         .poll(() => namesOnServer(read))
         .toEqual(["Alpha", "Beta", "Gamma"]);
@@ -170,11 +172,12 @@ nonEmpty.describe("C6 Import in remote mode — scenario-based", () => {
       if (sessionToken === null) throw new Error("signed in without a token");
       const file = testInfo.outputPath("her-backup.json");
       await writeBackup(file);
-      page.on("dialog", (dialog) => {
-        void dialog.dismiss();
-      });
 
-      await actor.attemptsTo(importBackup(file));
+      await actor.attemptsTo(
+        chooseBackup(file),
+        answerQuestion("Keep my planner"),
+        backToPlanner(),
+      );
 
       await expect(page.getByTestId("group-card-name")).toHaveText([
         "Monday Beginners",
@@ -195,12 +198,9 @@ nonEmpty.describe("C6 Import in remote mode — scenario-based", () => {
       const file = testInfo.outputPath("groups.csv");
       await writeCsv(file);
       await expect(indicator(page)).toHaveText(SAVED);
-      const asked = answerConfirms(page);
 
       await actor.attemptsTo(importCsv(file));
 
-      await expect.poll(() => asked.length).toBe(1);
-      expect(asked[0]).toContain("This replaces the planner in your account");
       await expect.poll(() => namesOnServer(read)).toEqual(["From Csv"]);
       // A CSV never carries the template, so hers is kept.
       expect((await read()).template?.body).toBe("Account template");
@@ -237,11 +237,13 @@ nonEmpty.describe(
             monthlyOverrides: {},
           },
         ]);
-        answerConfirms(page);
 
         // When she loads a backup, and its replacement meets the newer
         // revision (batch 8.6b: a replacement names the revision it replaces),
-        await actor.attemptsTo(importBackup(file));
+        await actor.attemptsTo(
+          chooseBackup(file),
+          answerQuestion("Replace my planner"),
+        );
         await expect(page.locator("#conflictModal")).toBeVisible();
         await expect(page.locator("#conflictModal")).toContainText(
           "nothing was replaced",
@@ -253,6 +255,7 @@ nonEmpty.describe(
         // Then there is nothing left to undo: an undo would send the planner
         // from before the import over the newer data she has just been shown.
         await expect(page.locator("#undoImportBtn")).toHaveCount(0);
+        await actor.attemptsTo(backToPlanner());
         await expect(page.getByTestId("group-card-name")).toHaveText([
           "From Another Device",
         ]);
@@ -278,8 +281,10 @@ nonEmpty.describe(
             monthlyOverrides: {},
           },
         ]);
-        answerConfirms(page);
-        await actor.attemptsTo(importBackup(file));
+        await actor.attemptsTo(
+          chooseBackup(file),
+          answerQuestion("Replace my planner"),
+        );
         const dialog = page.locator("#conflictModal");
         await expect(dialog).toContainText("nothing was replaced");
 
@@ -299,6 +304,7 @@ nonEmpty.describe(
         // and a second Reload shows the newer data.
         await dialog.getByRole("button", { name: "Reload" }).click();
         await expect(dialog).toHaveCount(0);
+        await actor.attemptsTo(backToPlanner());
         await expect(page.getByTestId("group-card-name")).toHaveText([
           "From Another Device",
         ]);
@@ -314,6 +320,11 @@ nonEmpty.describe(
  * refused, loading (she clicked Reload), then loaded or failed. The saved
  * planner is drawn when the load answers, not at her click, so an editor can
  * also be opened while it loads. Its copy is of the planner on screen then.
+ *
+ * Until batch 10.2 the editor here was the dialog of the template. Its text is
+ * a form on Account now, which is an editor while something is typed in it.
+ * What can open over the conflict dialog is a dialog with an address, so those
+ * cases use the group and the time zone.
  * ------------------------------------------------------------------------- */
 
 type RefusedImport = {
@@ -335,7 +346,6 @@ const refusedImport = async (
   await writeBackup(file);
   await expect(indicator(page)).toHaveText(SAVED);
   await putServerDocument(request, token, "template", "From elsewhere");
-  answerConfirms(page);
   let release = (): void => undefined;
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -352,11 +362,6 @@ const refusedImport = async (
   await expect(page.locator("#conflictModal")).toContainText(
     "nothing was replaced",
   );
-};
-
-const openTemplateEditor = async (page: Page) => {
-  await page.getByRole("button", { name: "Edit Template" }).click();
-  await expect(page.locator("#templateModal")).toBeVisible();
 };
 
 /** Clicks Reload; the load is out until `answer` is called. */
@@ -404,20 +409,22 @@ nonEmpty.describe(
   "C29 an old copy and a Reload after a refused import — state transition testing",
   () => {
     nonEmpty(
-      "An editor opened before the refusal of her import is closed by Reload",
+      "Text that she typed before the refusal of her import is dropped by Reload",
       async ({ actor, page, request, sessionToken }, testInfo) => {
         const token = tokenOf(sessionToken);
         const file = testInfo.outputPath("her-backup.json");
+        const { accountPage } = actor.abilityTo(BrowseTheWeb);
         await refusedImport({ actor, page, request, token, file }, () =>
-          openTemplateEditor(page),
+          actor.attemptsTo(openAccount(), typeMessageText("Typed by her")),
         );
 
         await page.getByRole("button", { name: "Reload" }).click();
 
+        // Then the form shows what was loaded, and nothing asks about a copy
+        // that is gone.
         await expect(page.locator("#conflictModal")).toHaveCount(0);
-        await expect(page.locator("#templateModal")).toHaveCount(0);
-        // and her address is the page's again, not the editor's.
-        await expect(page).not.toHaveURL(/#\/template/);
+        await expect(accountPage.textInput).toHaveValue("From elsewhere");
+        await actor.attemptsTo(backToPlanner());
         expect((await readServer(request, token)).template?.body).toBe(
           "From elsewhere",
         );
@@ -451,34 +458,34 @@ nonEmpty.describe(
       async ({ actor, page, request, sessionToken }, testInfo) => {
         const token = tokenOf(sessionToken);
         const file = testInfo.outputPath("her-backup.json");
-        const editor = page.locator("#templateModal");
-        // Given the refused import, and an editor she left with Back,
+        const { groupModal } = actor.abilityTo(BrowseTheWeb);
+        // Given the refused import, and a group of it that she left with Back,
         await refusedImport({ actor, page, request, token, file }, () =>
-          openTemplateEditor(page),
+          actor.attemptsTo(openGroupCard("Alpha")),
         );
         await page.goBack();
-        await expect(editor).toHaveCount(0);
+        await expect(groupModal.modal).toHaveCount(0);
 
-        // when she clicks Reload, and goes Forward to the editor,
+        // when she clicks Reload, goes Forward to the group and edits it,
         const { answer } = await reloadOnItsWay(page);
         await page.goForward();
-        await expect(page.locator("#templateTextarea")).toHaveValue(
-          "From her file",
-        );
+        await groupModal.enterEditMode();
+        await expect(groupModal.groupNameInput).toHaveValue("Alpha");
         // and the load answers, and she presses Save if it is there,
         answer();
         await expect(page.locator("#conflictModal")).toHaveCount(0);
         await page.evaluate(() => {
-          document.querySelector<HTMLElement>("#saveTemplateBtn")?.click();
+          document.querySelector<HTMLElement>("#saveGroupBtn")?.click();
         });
 
-        // then the other device's template stays.
+        // then her account has the groups of the other device, without it.
         await expect(indicator(page)).toHaveText(SAVED);
-        expect((await readServer(request, token)).template?.body).toBe(
-          "From elsewhere",
-        );
-        await expect(editor).toHaveCount(0);
-        await expect(page).not.toHaveURL(/#\/template/);
+        expect(await namesOnServer(() => readServer(request, token))).toEqual([
+          "Monday Beginners",
+          "Thursday Advanced",
+        ]);
+        await expect(groupModal.modal).toHaveCount(0);
+        await expect(page).not.toHaveURL(/#\/group/);
       },
     );
 
@@ -494,15 +501,15 @@ nonEmpty.describe(
         );
         const { answer } = await reloadOnItsWay(page);
         await page.evaluate(() => {
-          window.location.hash = "#/template";
+          window.location.hash = "#/account/time-zone";
         });
-        await expect(page.locator("#templateModal")).toBeVisible();
+        await expect(page.locator("#timeZoneModal")).toBeVisible();
         await page.evaluate(() => {
           (window as Watched).uncovered = false;
           new MutationObserver(() => {
             if (
               document.querySelector("#conflictModal") === null &&
-              document.querySelector("#templateModal") !== null
+              document.querySelector("#timeZoneModal") !== null
             ) {
               (window as Watched).uncovered = true;
             }
@@ -519,15 +526,14 @@ nonEmpty.describe(
     );
 
     nonEmpty(
-      "A Reload that fails replaces nothing, so the open editor keeps what she typed until a load is drawn",
+      "A Reload that fails replaces nothing, so the page keeps what she typed until a load is drawn",
       async ({ actor, page, request, sessionToken }, testInfo) => {
         const token = tokenOf(sessionToken);
         const file = testInfo.outputPath("her-backup.json");
-        const text = page.locator("#templateTextarea");
-        await refusedImport({ actor, page, request, token, file }, async () => {
-          await openTemplateEditor(page);
-          await text.fill("Typed by her");
-        });
+        const text = new AccountPage(page).textInput;
+        await refusedImport({ actor, page, request, token, file }, () =>
+          actor.attemptsTo(openAccount(), typeMessageText("Typed by her")),
+        );
         const dialog = page.locator("#conflictModal");
 
         // When her first Reload gets no answer,
@@ -541,14 +547,13 @@ nonEmpty.describe(
           "The saved planner could not be loaded.",
         );
 
-        // then her text is still there,
-        await expect(page.locator("#templateModal")).toHaveCount(1);
-        await expect(text).toHaveValue("Typed by her");
+        // then her text is still there, under the dialog,
+        await expect(page.locator("#messageText")).toHaveValue("Typed by her");
 
         // and it goes with the load that replaces the planner.
         await dialog.getByRole("button", { name: "Reload" }).click();
         await expect(dialog).toHaveCount(0);
-        await expect(page.locator("#templateModal")).toHaveCount(0);
+        await expect(text).toHaveValue("From elsewhere");
       },
     );
 
@@ -558,7 +563,7 @@ nonEmpty.describe(
     // load. (Found by the scoped re-read of 043e259; it holds from the
     // refusal on.)
     nonEmpty(
-      "A Save pressed in an editor opened before her click on Reload sends nothing, and the load shows the other device's template",
+      "A Save pressed in an editor opened before her click on Reload sends nothing, and the load shows the other device's text",
       async ({ actor, page, request, sessionToken }, testInfo) => {
         const token = tokenOf(sessionToken);
         const file = testInfo.outputPath("her-backup.json");
@@ -566,16 +571,17 @@ nonEmpty.describe(
           Promise.resolve(),
         );
         const sent = plannerRequests(page);
+        const account = new AccountPage(page);
 
         // Given an editor opened from its address, over the dialog,
         await page.evaluate(() => {
-          window.location.hash = "#/template";
+          window.location.hash = "#/account/time-zone";
         });
-        await page.locator("#templateTextarea").fill("Typed under the dialog");
+        await account.timeZoneSelect.selectOption("Asia/Tokyo");
 
         // when she presses Save and then Reload,
-        await page.locator("#saveTemplateBtn").click();
-        await expect(page.locator("#templateModal")).toHaveCount(0);
+        await account.saveTimeZoneButton.click();
+        await expect(account.timeZoneDialog).toHaveCount(0);
         // (an edit is sent after a wait of one second, so wait longer)
         await quietFor(page, 1500);
         await page.getByRole("button", { name: "Reload" }).click();
@@ -584,18 +590,15 @@ nonEmpty.describe(
 
         // then only the load went out, and nothing was written.
         expect(sent).toEqual(["POST /api/planner/open"]);
-        expect((await readServer(request, token)).template?.body).toBe(
-          "From elsewhere",
-        );
-        await openTemplateEditor(page);
-        await expect(page.locator("#templateTextarea")).toHaveValue(
-          "From elsewhere",
-        );
+        expect((await openServer(request, token)).timeZone.value).toBe("UTC");
+        await actor.attemptsTo(openAccount());
+        await expect(account.textInput).toHaveValue("From elsewhere");
+        await expect(account.section).toContainText("UTC");
       },
     );
 
     nonEmpty(
-      "A Save pressed in an editor opened while the load is out sends nothing, and the load shows the other device's template",
+      "A Save pressed in an editor opened while the load is out sends nothing, and the load shows the other device's text",
       async ({ actor, page, request, sessionToken }, testInfo) => {
         const token = tokenOf(sessionToken);
         const file = testInfo.outputPath("her-backup.json");
@@ -603,18 +606,19 @@ nonEmpty.describe(
           Promise.resolve(),
         );
         const sent = plannerRequests(page);
+        const account = new AccountPage(page);
 
         // Given her Reload is on its way and an editor is opened over the
         // dialog,
         const { answer } = await reloadOnItsWay(page);
         await page.evaluate(() => {
-          window.location.hash = "#/template";
+          window.location.hash = "#/account/time-zone";
         });
-        await page.locator("#templateTextarea").fill("Typed under the dialog");
+        await account.timeZoneSelect.selectOption("Asia/Tokyo");
 
         // when she presses Save, and then the load answers,
-        await page.locator("#saveTemplateBtn").click();
-        await expect(page.locator("#templateModal")).toHaveCount(0);
+        await account.saveTimeZoneButton.click();
+        await expect(account.timeZoneDialog).toHaveCount(0);
         await quietFor(page, 1500);
         answer();
         await expect(page.locator("#conflictModal")).toHaveCount(0);
@@ -622,13 +626,10 @@ nonEmpty.describe(
 
         // then only the load went out, and nothing was written.
         expect(sent).toEqual(["POST /api/planner/open"]);
-        expect((await readServer(request, token)).template?.body).toBe(
-          "From elsewhere",
-        );
-        await openTemplateEditor(page);
-        await expect(page.locator("#templateTextarea")).toHaveValue(
-          "From elsewhere",
-        );
+        expect((await openServer(request, token)).timeZone.value).toBe("UTC");
+        await actor.attemptsTo(openAccount());
+        await expect(account.textInput).toHaveValue("From elsewhere");
+        await expect(account.section).toContainText("UTC");
       },
     );
 
@@ -643,13 +644,13 @@ nonEmpty.describe(
         );
         const token = tokenOf(sessionToken);
         const file = testInfo.outputPath("her-backup.json");
-        await refusedImport({ actor, page, request, token, file }, async () => {
-          await openTemplateEditor(page);
-        });
+        await refusedImport({ actor, page, request, token, file }, () =>
+          actor.attemptsTo(openGroupCard("Alpha")),
+        );
         await page.goBack();
         const { answer } = await reloadOnItsWay(page);
         await page.goForward();
-        await expect(page.locator("#templateModal")).toBeVisible();
+        await expect(page.locator("#groupModal")).toBeVisible();
         await page.evaluate(() => {
           const back = window.history.back.bind(window.history);
           window.history.back = () => {
@@ -657,8 +658,8 @@ nonEmpty.describe(
           };
         });
 
-        // When she cancels the editor and the load is drawn at once,
-        await page.locator("#cancelTemplateBtn").click();
+        // When she closes the group and the load is drawn at once,
+        await page.keyboard.press("Escape");
         answer();
         await expect(page.locator("#conflictModal")).toHaveCount(0);
 
@@ -690,7 +691,6 @@ emptyAccount.describe("C7 The teacher's cutover path — scenario-based", () => 
 
       // Given she is signed in and her account is empty,
       await expect(page.getByText("No groups yet")).toBeVisible();
-      const asked = answerConfirms(page);
 
       // When she loads her backup file,
       await actor.attemptsTo(importBackup(file));
@@ -700,8 +700,7 @@ emptyAccount.describe("C7 The teacher's cutover path — scenario-based", () => 
         .poll(() => namesOnServer(read))
         .toEqual(["Alpha", "Beta", "Gamma"]);
       expect((await read()).template?.body).toBe("From her file");
-      // and the confirmation promised an undo, which is offered.
-      expect(asked[0]).toContain("This replaces the planner in your account");
+      // and the undo is offered, as the question promised.
       await expect(page.locator("#undoImportBtn")).toBeVisible();
 
       // When she undoes it (DEF-029: on an empty planner, in remote mode),
@@ -717,12 +716,11 @@ emptyAccount.describe("C7 The teacher's cutover path — scenario-based", () => 
 
   emptyAccount(
     "Load CSV on an empty account, then Undo: the account is empty again",
-    async ({ actor, page, request, sessionToken }, testInfo) => {
+    async ({ actor, request, sessionToken }, testInfo) => {
       if (sessionToken === null) throw new Error("signed in without a token");
       const read = () => readServer(request, sessionToken);
       const file = testInfo.outputPath("groups.csv");
       await writeCsv(file);
-      answerConfirms(page);
 
       await actor.attemptsTo(importCsv(file));
       await expect.poll(() => namesOnServer(read)).toEqual(["From Csv"]);
@@ -748,7 +746,6 @@ nonEmpty.describe(
         const file = testInfo.outputPath("her-backup.json");
         await writeBackup(file);
         await expect(indicator(page)).toHaveText(SAVED);
-        answerConfirms(page);
         await actor.attemptsTo(importBackup(file));
         await expect(page.locator("#undoImportBtn")).toBeVisible();
         await expect(indicator(page)).toHaveText(SAVED);
@@ -784,7 +781,6 @@ nonEmpty.describe(
         const file = testInfo.outputPath("her-backup.json");
         await writeBackup(file);
         await expect(indicator(page)).toHaveText(SAVED);
-        answerConfirms(page);
         await actor.attemptsTo(importBackup(file));
         await expect(page.locator("#undoImportBtn")).toBeVisible();
         await expect(indicator(page)).toHaveText(SAVED);
@@ -850,7 +846,6 @@ nonEmpty.describe(
         // when she imports a file and edits on,
         const file = testInfo.outputPath("her-backup.json");
         await writeBackup(file);
-        answerConfirms(page);
         await actor.attemptsTo(importBackup(file));
         await expect(indicator(page)).toHaveText(SAVED);
         await actor.attemptsTo(
@@ -870,7 +865,6 @@ nonEmpty.describe(
         const file = testInfo.outputPath("her-backup.json");
         await writeBackup(file);
         await expect(indicator(page)).toHaveText(SAVED);
-        answerConfirms(page);
         await actor.attemptsTo(importBackup(file));
         await expect(indicator(page)).toHaveText(SAVED);
 
@@ -904,7 +898,6 @@ nonEmpty.describe(
         const file = testInfo.outputPath("groups.csv");
         await writeCsv(file);
         await expect(indicator(page)).toHaveText(SAVED);
-        answerConfirms(page);
 
         // Given another device saves a new template and a new group,
         await putServerDocument(request, token, "template", "From elsewhere");
@@ -941,14 +934,15 @@ nonEmpty.describe(
             };
           };
         });
-        await actor.attemptsTo(importCsv(file));
+        await actor.attemptsTo(chooseCsv(file));
         release();
-        await expect(page.getByTestId("group-card-name")).toContainText([
-          "From Another Device",
-        ]);
+        await expect(
+          actor.abilityTo(BrowseTheWeb).accountPage.textInput,
+        ).toHaveValue("From elsewhere");
         await page.evaluate(() => {
           (window as HeldRead).readTheFile?.();
         });
+        await actor.attemptsTo(answerQuestion("Replace my planner"));
 
         // then the import replaces the groups and keeps the new template,
         await expect.poll(() => namesOnServer(read)).toEqual(["From Csv"]);

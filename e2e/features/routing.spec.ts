@@ -116,16 +116,16 @@ const deepLinkTemplate = configureTest({
 
 deepLinkTemplate.describe("Routes — state transition testing", () => {
   deepLinkTemplate(
-    "A link to the template editor opens it",
+    "An old link to the template editor opens Account at the text",
     async ({ page, basePath, resolvedBaseURL, actor }) => {
-      const { templateModal } = actor.abilityTo(BrowseTheWeb);
+      const { accountPage } = actor.abilityTo(BrowseTheWeb);
 
       await page.goto(
         new URL(`${basePath}#/template`, resolvedBaseURL).toString(),
       );
 
-      await expect(templateModal.modal).toBeVisible();
-      await expect(templateModal.textarea).toBeFocused();
+      await expect(accountPage.section).toBeVisible();
+      await expect(accountPage.textInput).toBeFocused();
     },
   );
 });

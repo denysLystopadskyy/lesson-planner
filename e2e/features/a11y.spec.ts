@@ -8,14 +8,15 @@ import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import {
   openAccount,
   openTimeZoneDialog,
+  saveDefaults,
+  typeDefaults,
 } from "../ui/screenplay/tasks/account-tasks";
 import { openLessonTime } from "../ui/screenplay/tasks/week-tasks";
 import { startGroupSetup } from "../ui/screenplay/tasks/group-setup-tasks";
-import { openBackupMenu } from "../ui/screenplay/tasks/backup-menu-tasks";
 import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
 import { openScheduleEditor } from "../ui/screenplay/tasks/schedule-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
-import { openTemplateEditor } from "../ui/screenplay/tasks/template-tasks";
+import { askToClearAllData } from "../ui/screenplay/tasks/data-reset-tasks";
 
 /**
  * Automated accessibility scans — plan batch 3.6.
@@ -147,20 +148,6 @@ main.describe("Accessibility", () => {
   );
 
   main(
-    "The open Backup menu has no axe violations",
-    { tag: "@a11y" },
-    async ({ actor, page }) => {
-      // Batch 6.4. The four actions are only in the document while the menu is
-      // open, so the plain main-screen scan above never sees them.
-      await actor.attemptsTo(openBackupMenu());
-
-      const violations = await violationsOn(page);
-
-      expect(summarise(violations)).toBe("");
-    },
-  );
-
-  main(
     "The group dialog has no axe violations",
     { tag: "@a11y" },
     async ({ actor, page }) => {
@@ -253,10 +240,25 @@ main.describe("Accessibility", () => {
   );
 
   main(
-    "The template editor has no axe violations",
+    "The page Account has no axe violations, also with a refused field",
     { tag: "@a11y" },
     async ({ actor, page }) => {
-      await actor.attemptsTo(openTemplateEditor());
+      await actor.attemptsTo(openAccount());
+      expect(summarise(await violationsOn(page))).toBe("");
+
+      await actor.attemptsTo(
+        typeDefaults({ price: "1,5", minutes: "4" }),
+        saveDefaults(),
+      );
+      expect(summarise(await violationsOn(page))).toBe("");
+    },
+  );
+
+  main(
+    "A question of the page Account has no axe violations",
+    { tag: "@a11y" },
+    async ({ actor, page }) => {
+      await actor.attemptsTo(askToClearAllData());
 
       const violations = await violationsOn(page);
 

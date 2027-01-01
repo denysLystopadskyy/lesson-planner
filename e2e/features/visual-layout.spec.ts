@@ -7,6 +7,8 @@ import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import {
   openAccount,
   openTimeZoneDialog,
+  saveDefaults,
+  typeDefaults,
 } from "../ui/screenplay/tasks/account-tasks";
 import {
   startGroupSetup,
@@ -19,10 +21,9 @@ import {
   saveDateChanges,
   selectCalendarDays,
 } from "../ui/screenplay/tasks/schedule-tasks";
-import { openTemplateEditor } from "../ui/screenplay/tasks/template-tasks";
+import { askToClearAllData } from "../ui/screenplay/tasks/data-reset-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
 import { expectAriaSnapshot } from "../ui/support/aria-snapshot";
-import { E2E_EMAIL } from "../ui/support/sign-in";
 
 /**
  * What the app looks like, as opposed to what it does.
@@ -108,24 +109,27 @@ const mainScreen = configureTest({ serverState: populated() });
 
 mainScreen.describe("Visual layout — state transition testing", () => {
   mainScreen("The main screen", async ({ actor, page }) => {
-    const { planner } = actor.abilityTo(BrowseTheWeb);
+    const { planner, accountPage } = actor.abilityTo(BrowseTheWeb);
 
-    // The toolbar shares the title's row and ends at the right margin. This is
-    // the assertion the 2a.3e layout bug would have failed: the buttons sat on
-    // their own row, 46 px below the title.
+    // The button shares the title's row, and Account ends that row at the right
+    // margin. This is the assertion the 2a.3e layout bug would have failed: the
+    // buttons sat on their own row, 46 px below the title.
     const title = await planner.pageTitle.boundingBox();
     const addGroup = await planner.addGroupButton.boundingBox();
-    const clearData = await planner.clearDataButton.boundingBox();
+    const account = await accountPage.link.boundingBox();
     const list = await page.locator("#groupList").boundingBox();
+    const viewport = page.viewportSize();
     expect(title).not.toBeNull();
     expect(addGroup).not.toBeNull();
-    expect(clearData).not.toBeNull();
+    expect(account).not.toBeNull();
     expect(list).not.toBeNull();
+    expect(viewport).not.toBeNull();
     if (
       title === null ||
       addGroup === null ||
-      clearData === null ||
-      list === null
+      account === null ||
+      list === null ||
+      viewport === null
     ) {
       return;
     }
@@ -136,29 +140,10 @@ mainScreen.describe("Visual layout — state transition testing", () => {
     expect(Math.abs(rowOf(addGroup) - rowOf(title))).toBeLessThan(
       addGroup.height / 2,
     );
-    expect(Math.abs(rowOf(clearData) - rowOf(addGroup))).toBeLessThan(2);
-    // The last control in the banner reaches the right margin: 20 px of body
-    // padding. Until batch 6.4 that was "Clear All Data", because seven buttons
-    // filled the row and pushed the account button onto a second line. With the
-    // four backup buttons under one Backup menu the toolbar is narrower, the
-    // account button fits on the title's row, and it is the one at the margin.
-    // Signed in, that button carries her address.
-    // "Clear All Data" must then end before it, on the same row: that is what
-    // this assertion guarded — the destructive button is not pushed away from
-    // the others by a status message or a stray control.
-    const account = await page
-      .getByRole("button", { name: E2E_EMAIL })
-      .boundingBox();
-    expect(account).not.toBeNull();
-    const viewport = page.viewportSize();
-    expect(viewport).not.toBeNull();
-    if (viewport !== null && account !== null) {
-      expect(viewport.width - (account.x + account.width)).toBeLessThan(30);
-      expect(clearData.x + clearData.width).toBeLessThanOrEqual(account.x);
-      expect(Math.abs(rowOf(account) - rowOf(clearData))).toBeLessThan(
-        clearData.height,
-      );
-    }
+    expect(Math.abs(rowOf(account) - rowOf(addGroup))).toBeLessThan(2);
+    // The last control in the banner reaches the right margin: 16 px of padding.
+    expect(viewport.width - (account.x + account.width)).toBeLessThan(30);
+    expect(addGroup.x + addGroup.width).toBeLessThanOrEqual(account.x);
     // The group list starts below the header, not beside or behind it.
     expect(list.y).toBeGreaterThan(title.y + title.height);
 
@@ -192,10 +177,7 @@ headerStructure.describe("Visual layout — state transition testing", () => {
 - banner:
   - heading "Group Lesson Planner" [level=1]
   - button "+ Add Group"
-  - button "Edit Template"
-  - button "Backup"
-  - button "Clear All Data"
-  - button "${E2E_EMAIL}"
+  - button "Account"
 - region "Set up your groups":
   - heading "Set up your groups" [level=2]
   - paragraph: 2 to go
@@ -447,28 +429,32 @@ calendar.describe("Visual layout — state transition testing", () => {
   });
 });
 
-const templateModal = configureTest({
-  serverState: populated(),
-});
+/** Batch 10.2: the page Account whole, and the two states that matter most. */
+const account = configureTest({ serverState: populated() });
 
-templateModal.describe("Visual layout — state transition testing", () => {
-  templateModal("The template editor", async ({ actor, page }) => {
-    const { templateModal: modal } = actor.abilityTo(BrowseTheWeb);
-    await actor.attemptsTo(openTemplateEditor());
-
-    await expectAriaSnapshot(
-      modal.panel,
-      `
-- heading "Edit Payment Message Template" [level=3]
-- paragraph: /You can use/
-- textbox
-- button "Cancel"
-- button "Save"
-`,
-    );
-
+account.describe("Visual layout — state transition testing", () => {
+  account("The page Account", async ({ actor, page }) => {
+    await actor.attemptsTo(openAccount());
     await pinSavedTime(page);
-    await expect(page).toHaveScreenshot("template-editor.png");
+    await expect(page).toHaveScreenshot("account.png", { fullPage: true });
+  });
+
+  account("The defaults, refused", async ({ actor }) => {
+    const { accountPage } = actor.abilityTo(BrowseTheWeb);
+    await actor.attemptsTo(
+      openAccount(),
+      typeDefaults({ price: "1,5", minutes: "4" }),
+      saveDefaults(),
+    );
+    await expect(accountPage.defaults).toHaveScreenshot(
+      "account-defaults-refused.png",
+    );
+  });
+
+  account("The question before Clear All Data", async ({ actor, page }) => {
+    await actor.attemptsTo(askToClearAllData());
+    await pinSavedTime(page);
+    await expect(page).toHaveScreenshot("clear-all-data.png");
   });
 });
 
@@ -487,6 +473,9 @@ reviewModal.describe("Visual layout — state transition testing", () => {
       `
 - heading "Review Payment Message" [level=3]
 - textbox
+- paragraph:
+  - text: "A change here is for this message only. For all groups:"
+  - button "Edit the text"
 - button "Cancel"
 - button "Copy & Close"
 `,
