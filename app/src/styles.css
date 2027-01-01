@@ -610,6 +610,14 @@ input[type="radio"]:checked::after {
   min-height: 268px;
 }
 
+/* The smallest phone, 320 × 568: a lower field, so that Copy & Close is in full
+ * view. Narrower than 360 only: on the other phones nothing may move. */
+@media (width < 22.5rem) and (height < 37.5rem) {
+  #reviewTextarea {
+    min-height: 236px;
+  }
+}
+
 #reviewTextarea + * {
   margin-top: var(--space-4);
 }
