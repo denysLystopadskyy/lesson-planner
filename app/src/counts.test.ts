@@ -19,7 +19,7 @@ import type {
 import { chargedLessons } from "./message";
 
 /**
- * The counts of a month for a group (batch 8.9b, rules; C1 to C6). The test
+ * The counts of a month for a group (batch 8.9b, rules; C1 to C7). The test
  * basis is "Counts for statistics" in the design of 2026-12-31, and "The life
  * of a lesson" in the design of 2026-12-17. The lessons are made by the steps
  * of that table. The page is docs/plan/p8-09b-counts.md.
@@ -63,12 +63,13 @@ const step = (
   lessonId: Id,
   action: LessonAction,
   groups: GroupItem[] = [groupA, groupB],
+  now: Date = NOW,
 ): LessonItem[] => {
   const result = applyAction(
     { timeZone: "Europe/Warsaw", groups, lessons },
     lessonId,
     action,
-    NOW,
+    now,
   );
   if (!result.ok) throw new Error(`${action.type}: ${result.reason}`);
   return result.lessons;
@@ -208,6 +209,36 @@ describe("C1 which count a lesson is in — decision table testing: state × of 
     expect(counted(lessons)).toEqual(counts());
   });
 
+  /**
+   * One year is long past and one far ahead, whatever day the suite runs on.
+   * So a rule that reads the clock fails on one of them.
+   */
+  it.each(["2001", "2099"])(
+    "counts each state the same for lessons of %s",
+    (year) => {
+      const later = new Date("2100-01-01T12:00:00.000Z");
+      const steps = [
+        complete,
+        inTime,
+        late,
+        postpone,
+        move(`${year}-01-20`, id(300)),
+      ];
+      const lessons = steps.reduce((found: LessonItem[], action, index) => {
+        const lessonId = id(310 + index);
+        const added = add(found, lessonId, `${year}-01-0${String(index + 1)}`);
+        return step(added, lessonId, action, undefined, later);
+      }, []);
+      expect(counted(lessons, `${year}-01`)).toEqual({
+        given: 1,
+        cancelledInTime: 1,
+        cancelledLate: 1,
+        rescheduled: 1,
+        waiting: 1,
+      });
+    },
+  );
+
   it("adds up two lessons of each state", () => {
     const day = (n: number): string => `2027-01-${String(n).padStart(2, "0")}`;
     const steps = [complete, inTime, late, postpone, move(day(20), id(200))];
@@ -267,6 +298,14 @@ describe("C2 the counts after each step — state transition testing: every step
     {
       name: "postpone, then choose a date",
       steps: [[FIRST, postpone], toMoved],
+      expected: counts({ rescheduled: 1 }),
+    },
+    {
+      name: "postpone, then choose the same day again",
+      steps: [
+        [FIRST, postpone],
+        [FIRST, move("2027-01-13", SECOND)],
+      ],
       expected: counts({ rescheduled: 1 }),
     },
     { name: "remove", steps: [[FIRST, remove]], expected: counts() },
@@ -494,6 +533,12 @@ describe("C7 every lesson counts, whatever its other fields are — equivalence 
     let lessons = life([FIRST, inTime]);
     lessons = step(add(lessons, SECOND, "2027-01-13"), SECOND, complete);
     expect(counted(lessons)).toEqual(counts({ cancelledInTime: 1, given: 1 }));
+  });
+
+  it("counts two lessons of the same state on one day", () => {
+    let lessons = life([FIRST, inTime]);
+    lessons = step(add(lessons, SECOND, "2027-01-13"), SECOND, inTime);
+    expect(counted(lessons)).toEqual(counts({ cancelledInTime: 2 }));
   });
 
   /** The lessons of the move from the old document have no start time. */
