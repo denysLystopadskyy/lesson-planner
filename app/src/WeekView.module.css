@@ -87,8 +87,9 @@ button.time {
   color: var(--text-muted);
 }
 
-/* On a phone the three buttons stand on one line, and the title has the step of
- * the other cards, so that the groups below come into view. */
+/* On a phone the title has the step of the other cards, and the three buttons
+ * stand on one line from 346 pixels on (two lines on a narrower phone), so that
+ * the groups below come into view. */
 @media (width < 40rem) {
   .week {
     padding-block: var(--space-3);

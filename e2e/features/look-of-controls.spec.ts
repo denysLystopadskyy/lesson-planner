@@ -208,11 +208,13 @@ screens.describe("Sizes on every screen — checklist-based testing", () => {
 });
 
 /**
- * The owner's decision of 2027-01-01 ("Fix the phone first"): on a phone the
- * first group is not lower than before the new look. The limits are its places
- * before batch 10.1, measured on `ae06422` with the same cards. A change that
- * pushes the groups down again fails here; do not raise a limit without the
- * owner.
+ * The owner's decision of 2027-01-01 ("Fix the phone first"): on a phone of 375
+ * pixels the first group is not lower than before the new look. The limits are
+ * its places before batch 10.1, measured on `ae06422` with the same cards and
+ * rounded down. Only 375 × 667 is held here: at 320, 331 to 345, 393 and 412
+ * pixels the group is lower than before (the batch page has the numbers). A
+ * change that pushes the groups down again fails; do not raise a limit without
+ * the owner.
  */
 const firstGroup = configureTest({ serverState: planner() });
 
