@@ -82,7 +82,10 @@ export type LessonValue = {
   currency: string;
   /** `null`: the number of people of the group is not known. */
   participants: number | null;
-  /** The price × the people; `null` when the number is not known. */
+  /**
+   * The price × the people; `null` when the number is not known. A free lesson
+   * is 0 in both cases.
+   */
   valueMinor: number | null;
 };
 

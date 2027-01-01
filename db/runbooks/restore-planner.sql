@@ -30,6 +30,9 @@
 --   - a restored lesson whose day another active lesson holds now, or whose
 --     group is gone, makes PART A fail and change nothing: read the error,
 --     restore the group first or move the other lesson;
+--   - a restored free lesson (free_for, batch 8.11) whose own lesson is gone
+--     makes PART A fail too, with lessons_free_for_fk, and change nothing:
+--     restore the lesson that it is for first;
 --   - row_history keeps 90 days (a save removes older versions), so PART B
 --     refuses a moment older than that, and a moment with no offset;
 --   - PART A does not check the moves of the lesson it puts back (DEF-046):
