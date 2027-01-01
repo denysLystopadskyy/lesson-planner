@@ -168,12 +168,12 @@ The fourth line of issue #180. No screen shows the counts yet, so it is met here
 
 ## Exit criteria
 
-- [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`, `test:unit`, `test:e2e` exit 0
+- [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`, `test:unit`, `test:e2e` exit 0
       in CI.
 - [x] Coverage: 85 / 85 coverage items.
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page. None was found.
-- [ ] Counts: `test:unit` and `test:e2e` as in "Results".
+- [x] Counts: `test:unit` 2689 passed, 12 skipped (86 new). `test:e2e` 425 passed, 11 skipped; no spec changed.
 
 ## Confirmation and regression testing
 
@@ -203,7 +203,8 @@ No defect is fixed here. **Impact analysis:** only `app/src/counts.test.ts` impo
 
 ## Results
 
-- Not yet run in CI.
+- `checks` and `tdd-evidence` passed on head `9f71a1a` (run 53130095045, 2027-01-01). `tdd-evidence` ran the red commit
+  again: it failed with the stated message, and the same command passed at the head.
 - **Not verified:** nobody has seen the counts on a screen. Node ran the tests; no browser has run the module.
 
 ## What later batches must know
