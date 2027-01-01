@@ -211,6 +211,33 @@ describe("C1 which list a lesson is in — decision table testing", () => {
     });
   });
 
+  it("keeps two lessons of one group on one day", () => {
+    const entries = [
+      lesson(10, "2027-01-12"),
+      lesson(11, "2027-01-12", { status: "postponed" }),
+      lesson(12, "2027-01-12", { status: "postponed" }),
+    ];
+    const lists = lessonLists(planner(entries), FROM, NOW);
+    expect(ids(lists.toConfirm)).toEqual([id(10)]);
+    expect(ids(lists.toReschedule)).toEqual([id(11), id(12)]);
+  });
+
+  it("counts an earlier lesson only once it has ended", () => {
+    // The Sunday before the start, 23:00, for a whole day.
+    const entry = lesson(10, "2027-01-10", {
+      startTime: "23:00",
+      minutes: 1440,
+    });
+    const during = at("2027-01-11T11:00:00.000Z");
+    const after = at("2027-01-11T22:00:00.001Z");
+    expect(lessonLists(planner([entry]), FROM, during)).toEqual({
+      toConfirm: [],
+      earlier: [],
+      toReschedule: [],
+    });
+    expect(lessonLists(planner([entry]), FROM, after).earlier).toEqual([entry]);
+  });
+
   it("counts every earlier lesson, also from years ago", () => {
     const entries = [
       lesson(10, "2001-03-05"),
@@ -961,6 +988,19 @@ describe("C8 the question before a group is deleted — equivalence partitioning
     expect(of([free])).toMatchObject({
       given: 1,
       lostByCurrency: { PLN: 0 },
+    });
+  });
+
+  it("counts two lessons of one day", () => {
+    const sameDay = [
+      lesson(10, "2027-01-04", { status: "completed", ...closed() }),
+      lesson(12, "2027-01-04", STATES["cancelled, still paid"]),
+    ];
+    expect(of(sameDay)).toEqual({
+      lessons: 2,
+      given: 1,
+      cancelledStillPaid: 1,
+      lostByCurrency: { PLN: 360000 },
     });
   });
 
