@@ -800,6 +800,34 @@ header h1 .icon {
   margin-right: var(--space-3);
 }
 
+/* From 640 pixels on the title, the saved line and the places share one line,
+ * and the title never breaks: the saved line gives way first. Its size follows
+ * the room that is left. */
+@media (width >= 40rem) {
+  header h1 {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
+@media (40rem <= width < 50rem) {
+  header {
+    column-gap: var(--space-3);
+    /* As high as with the title of a laptop. */
+    min-height: 72px;
+  }
+
+  header h1 {
+    font: var(--type-title-section);
+  }
+}
+
+@media (40rem <= width < 45rem) {
+  header h1 {
+    font: var(--type-title-card);
+  }
+}
+
 /* Ink does not show on green, so the outer ring is paper there. */
 header :focus-visible {
   outline-color: var(--focus-on-cover);

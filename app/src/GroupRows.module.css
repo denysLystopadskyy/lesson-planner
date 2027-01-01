@@ -136,6 +136,34 @@
   margin-right: var(--space-2);
 }
 
+/* Between a phone and a laptop there is no room for two columns of buttons:
+ * with them a name had 56 to 128 pixels and broke inside a word. So **Enter
+ * details** stands above the main button, in the same column. */
+@media (40rem <= width < 54rem) {
+  .columns,
+  .row {
+    grid-template-columns:
+      minmax(0, 1.2fr) minmax(0, 1.1fr) minmax(0, 1fr)
+      156px;
+    gap: var(--space-3) var(--space-5);
+  }
+
+  /* The months have one button only, and room enough. */
+  .months .row {
+    column-gap: var(--space-6);
+  }
+
+  .withDetails > .name,
+  .withDetails > .usual,
+  .withDetails > .sum {
+    grid-row: 1 / span 2;
+  }
+
+  .withDetails .action {
+    grid-row: 2;
+  }
+}
+
 @media (width < 40rem) {
   .columns {
     display: none;

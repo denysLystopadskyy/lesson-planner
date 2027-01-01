@@ -38,6 +38,14 @@
   mask-image: url("./signs/warning.svg");
 }
 
+/* Where the header is narrow this line can take two lines. Its ground may then
+ * reach into the padding of the header, which keeps its height. */
+@media (width >= 40rem) {
+  .problem {
+    margin-block: calc(-1 * var(--space-2));
+  }
+}
+
 /* On a phone it has the second line of the header, under the title. */
 @media (width < 40rem) {
   .indicator {

@@ -13,6 +13,7 @@
 
 .bar .place {
   display: inline-flex;
+  flex: none;
   align-items: center;
   min-height: 40px;
   padding: var(--space-2) var(--space-4);
@@ -32,6 +33,18 @@
 .bar .account.account {
   order: 2;
   margin-left: 0;
+}
+
+/* The gap of the header is 8 pixels here, not 16: 4 between two places, as on
+ * a laptop. */
+@media (40rem <= width < 50rem) {
+  .bar .place:first-child {
+    margin-left: 0;
+  }
+
+  .bar .place + .place {
+    margin-left: -4px;
+  }
 }
 
 .bar .place:active {

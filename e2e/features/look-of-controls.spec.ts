@@ -352,12 +352,17 @@ places.describe("10.3 C14 the three places — boundary value analysis", () => {
           ),
         );
         const title = await screen.pageTitle.boundingBox();
-        const top = isBar ? 610 : (title?.y ?? NaN);
+        const middle = (box: typeof title) =>
+          (box?.y ?? NaN) + (box?.height ?? NaN) / 2;
         for (const box of boxes) {
-          expect(box?.y).toBeGreaterThanOrEqual(top);
+          expect(box?.y).toBeGreaterThanOrEqual(isBar ? 610 : 0);
           expect((box?.y ?? NaN) + (box?.height ?? NaN)).toBeLessThanOrEqual(
             isBar ? 667 : 73,
           );
+          // In the header they are on the line of the title.
+          if (!isBar) {
+            expect(Math.abs(middle(box) - middle(title))).toBeLessThan(1);
+          }
         }
         const [first, , last] = boxes;
         expect(last?.x).toBeGreaterThan((first?.x ?? NaN) + 100);
