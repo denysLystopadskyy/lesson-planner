@@ -145,8 +145,11 @@ type Question =
   | { kind: "backup"; file: PlannerItems }
   | { kind: "csv"; file: Group[] }
   | { kind: "sign out" }
-  /** She leaves with something typed; `then` is where she was going. */
-  | { kind: "discard"; then: () => void }
+  /**
+   * She leaves with something typed; `then` is where she was going. `left`: the
+   * browser's Back has left the page since she was asked.
+   */
+  | { kind: "discard"; then: (left: boolean) => void }
   | { kind: "delete group"; id: string };
 
 /**
@@ -223,6 +226,9 @@ export const App = () => {
     address,
     hasTyped(account) ? ACCOUNT : held,
   );
+  // Forward leads to the address of the held page again. Then nothing holds it:
+  // it is an open page like any other.
+  if (held !== null && !asksToDiscard) setHeld(null);
   // The clock, read again whenever the page becomes visible: a tab left open
   // overnight must show the new day, not the day it was opened. Today is the
   // date in the zone of the **account** (batch 8.7), worked out in the render,
@@ -619,14 +625,29 @@ export const App = () => {
    * A way off a page that the app itself offers: with something typed it asks
    * first, and goes only then, so that "Keep editing" changes no history.
    */
-  const leave = (then: () => void) => {
-    const goNow = () => {
+  const leave = (then: (left: boolean) => void) => {
+    const goNow = (left: boolean) => {
       editor.current?.letGo();
-      then();
+      if (left) setHeld(null);
+      then(left);
     };
     if (hasTyped(account) || editor.current?.hasTyped() === true) {
       setQuestion({ kind: "discard", then: goNow });
-    } else goNow();
+    } else goNow(false);
+  };
+
+  /** To the page before. When Back has led there already, it is done. */
+  const leaveBack = () => {
+    leave((left) => {
+      if (!left) close();
+    });
+  };
+
+  /** **Keep editing**: also the address is the one of the page again. */
+  const keepEditing = () => {
+    setQuestion(null);
+    if (asksToDiscard) go(route);
+    setHeld(null);
   };
 
   /** The row that she left Groups by, for the way back. */
@@ -812,13 +833,7 @@ export const App = () => {
                   });
                   setAccount(afterTextSaved(account));
                 }}
-                onBackToMessage={
-                  review === null
-                    ? null
-                    : () => {
-                        leave(close);
-                      }
-                }
+                onBackToMessage={review === null ? null : leaveBack}
               />
             }
             clear={
@@ -951,9 +966,7 @@ export const App = () => {
               // she started and not to the form of a group that is there now.
               replace({ view: "groupDates", id, month: null });
             }}
-            onLeave={() => {
-              leave(close);
-            }}
+            onLeave={leaveBack}
           />
         )}
         {(shown.view === "groupEdit" || shown.view === "groupDetails") &&
@@ -972,9 +985,7 @@ export const App = () => {
                 else saveTimes(openGroup.id, draft.times);
                 close();
               }}
-              onLeave={() => {
-                leave(close);
-              }}
+              onLeave={leaveBack}
             />
           )}
         {shown.view === "groupDates" && openGroup !== null && (
@@ -1000,9 +1011,7 @@ export const App = () => {
                 replace({ view: "groupDetails", id: openGroup.id });
               } else close();
             }}
-            onLeave={() => {
-              leave(close);
-            }}
+            onLeave={leaveBack}
           />
         )}
         {shown.view === "setup" && (
@@ -1014,7 +1023,11 @@ export const App = () => {
             settings={settings}
             timeZone={items.timeZone}
             onSave={saveTimes}
-            onSkip={leave}
+            onSkip={(next) => {
+              leave((left) => {
+                if (!left) next();
+              });
+            }}
             onClose={close}
           />
         )}
@@ -1075,9 +1088,9 @@ export const App = () => {
           onDiscard={() => {
             setAccount(NOTHING_TYPED);
             setQuestion(null);
-            question.then();
+            question.then(asksToDiscard);
           }}
-          onKeep={closeQuestion}
+          onKeep={keepEditing}
         />
       )}
       {/* The browser's Back, or another address, has left the page already. */}
@@ -1088,10 +1101,7 @@ export const App = () => {
             setAccount(NOTHING_TYPED);
             setHeld(null);
           }}
-          onKeep={() => {
-            go(route);
-            setHeld(null);
-          }}
+          onKeep={keepEditing}
         />
       )}
       {changingTimeZone && (
