@@ -2,7 +2,7 @@ import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 import { openScheduleEditor } from "../ui/screenplay/tasks/schedule-tasks";
 import { serverGroups, tokenOf } from "../ui/support/server-state";
 
@@ -42,7 +42,7 @@ const tabStop = configureTest({ serverState: noDates() });
 tabStop.describe("Calendar keyboard access — boundary value analysis", () => {
   tabStop("The whole grid is one tab stop", async ({ actor, page }) => {
     const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-    await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+    await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
     // From the last control before the grid, one Tab reaches the grid and the
     // next leaves it. Thirty cells and seven headers add a single stop.
@@ -67,7 +67,7 @@ entryFocus.describe(
   () => {
     entryFocus("Opening the editor puts focus on today", async ({ actor }) => {
       const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+      await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
       // The editor replaces the control that had focus — the pencil unmounts and
       // the monthly section is hidden — so without moving focus it would fall to
@@ -84,7 +84,7 @@ const arrows = configureTest({ serverState: noDates() });
 arrows.describe("Calendar keyboard access — boundary value analysis", () => {
   arrows("Arrows move by a day and by a week", async ({ actor, page }) => {
     const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-    await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+    await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
     await calendarEditor.dayCell(2026, 5, 15).focus();
 
     await page.keyboard.press("ArrowRight");
@@ -103,7 +103,7 @@ const edges = configureTest({ serverState: noDates() });
 edges.describe("Calendar keyboard access — boundary value analysis", () => {
   edges("An arrow never leaves the month", async ({ actor, page }) => {
     const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-    await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+    await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
     // The month is clamped rather than spilling into the next one. That is a
     // deliberate choice: a spill re-renders the grid under the key press, and
@@ -131,7 +131,7 @@ rowEnds.describe("Calendar keyboard access — boundary value analysis", () => {
     "Home and End reach the ends of the week",
     async ({ actor, page }) => {
       const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+      await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
       await calendarEditor.dayCell(2026, 5, 17).focus();
 
       // 17 June 2026 is a Wednesday, so its week runs Monday the 15th to Sunday
@@ -157,7 +157,7 @@ paging.describe("Calendar keyboard access — boundary value analysis", () => {
     "Page Up and Page Down change the month, keeping the day",
     async ({ actor, page }) => {
       const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+      await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
       await calendarEditor.dayCell(2026, 5, 15).focus();
 
       await page.keyboard.press("PageDown");
@@ -193,7 +193,7 @@ selecting.describe("Calendar keyboard access — boundary value analysis", () =>
     "Space selects the focused date and Space again clears it",
     async ({ actor, page }) => {
       const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+      await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
       await calendarEditor.dayCell(2026, 5, 15).focus();
 
       await page.keyboard.press(" ");
@@ -226,7 +226,7 @@ headers.describe("Calendar keyboard access — boundary value analysis", () => {
     "Arrow up from the top row reaches the weekday headings",
     async ({ actor, page }) => {
       const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+      await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
       // 1 June 2026 is a Monday and sits in the top row, so up from it is the
       // Monday heading rather than the previous month.
@@ -260,7 +260,7 @@ focusRing.describe("Calendar keyboard access — boundary value analysis", () =>
     "A cell reached by keyboard shows a focus ring",
     async ({ actor, page }) => {
       const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+      await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
       await calendarEditor.clearMonthButton.focus();
       await page.keyboard.press("Tab");
@@ -298,7 +298,7 @@ journey.describe(
       "Select two dates, price them and save, without a mouse",
       async ({ actor, page, request, sessionToken }) => {
         const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-        await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+        await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
         // Two Mondays, reached with arrows and selected with Space.
         await calendarEditor.dayCell(2026, 5, 1).focus();

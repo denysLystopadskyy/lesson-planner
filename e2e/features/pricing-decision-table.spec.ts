@@ -2,7 +2,7 @@ import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 import { expectAriaSnapshot } from "../ui/support/aria-snapshot";
 import { serverGroups, tokenOf } from "../ui/support/server-state";
 
@@ -74,13 +74,13 @@ cascade.describe("Effective price — decision table", () => {
   cascade(
     "Raising the default rewrites only current and future months still on the old default",
     async ({ actor, request, sessionToken }) => {
-      const { groupModal } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard(GROUP));
+      const { groupPage } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openGroup(GROUP));
 
       // When the group default price is raised
-      await groupModal.enterEditMode();
-      await groupModal.groupPriceInput.fill(String(NEW_DEFAULT));
-      await groupModal.saveGroup();
+      await groupPage.enterEditMode();
+      await groupPage.groupPriceInput.fill(String(NEW_DEFAULT));
+      await groupPage.saveGroup();
 
       // Then exactly the two eligible months move.
       await expect
@@ -103,17 +103,17 @@ noCascadeWithoutMatch.describe("Effective price — decision table", () => {
   noCascadeWithoutMatch(
     "A month priced by hand is never touched by a later default change",
     async ({ actor, request, sessionToken }) => {
-      const { groupModal } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard(GROUP));
+      const { groupPage } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openGroup(GROUP));
 
       // Two default changes in a row, so the second cannot match the first's
       // old value either.
-      await groupModal.enterEditMode();
-      await groupModal.groupPriceInput.fill("300");
-      await groupModal.saveGroup();
-      await groupModal.enterEditMode();
-      await groupModal.groupPriceInput.fill("400");
-      await groupModal.saveGroup();
+      await groupPage.enterEditMode();
+      await groupPage.groupPriceInput.fill("300");
+      await groupPage.saveGroup();
+      await groupPage.enterEditMode();
+      await groupPage.groupPriceInput.fill("400");
+      await groupPage.saveGroup();
 
       // The cascade still follows the moving default for eligible months. The
       // poll waits for the save, so the hand-priced month is read from the
@@ -137,7 +137,7 @@ rowTotals.describe("Effective price — decision table", () => {
     "Each month row shows its own price times its own lessons",
     async ({ actor }) => {
       const { monthlyOverrides } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard(GROUP));
+      await actor.attemptsTo(openGroup(GROUP));
 
       // Two lessons per month in the fixture, so the totals are derived rather
       // than copied from the app.
@@ -162,7 +162,7 @@ const rowStructure = configureTest({ serverState: fixture() });
 rowStructure.describe("Effective price — decision table", () => {
   rowStructure("A month row keeps its structure", async ({ actor }) => {
     const { monthlyOverrides } = actor.abilityTo(BrowseTheWeb);
-    await actor.attemptsTo(openGroupCard(GROUP));
+    await actor.attemptsTo(openGroup(GROUP));
 
     await expectAriaSnapshot(
       monthlyOverrides.rowByMonthKey("2026-07"),

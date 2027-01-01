@@ -1,11 +1,12 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { PlacesBar } from "./places-bar";
 
 export class PlannerPage {
   readonly page: Page;
   readonly addGroupButton: Locator;
   readonly backupIndicator: Locator;
   readonly undoImportButton: Locator;
-  /** Owned by the group dialog; held here only to wait for it to take focus. */
+  /** Owned by the form of a group; held here only to wait for it to take focus. */
   readonly groupNameInput: Locator;
   readonly emptyState: Locator;
   /** The page title. Held for layout checks — see visual-layout.spec.ts. */
@@ -24,42 +25,28 @@ export class PlannerPage {
     this.pageTitle = page.getByRole("heading", { level: 1 });
   }
 
-  groupCard(name: string) {
+  /** The row of a group on the page Groups. */
+  groupRow(name: string) {
     return this.page.locator(`[data-group-name=${JSON.stringify(name)}]`);
   }
 
-  /**
-   * The control inside a card's heading — what a keyboard actually focuses.
-   *
-   * The card itself is a `<div>` carrying the frozen dataset hooks; the button
-   * inside its `<h2>` is the thing that opens the group (batch 2b.2). A click
-   * anywhere on the card still reaches this button, through a stretched
-   * `::after`, so `openGroupCard` needs no change.
-   */
-  groupCardOpenButton(name: string) {
-    return this.groupCard(name).getByRole("button", { name });
-  }
-
-  /** The card's focus ring, read from the computed style. */
-  async cardOutline(name: string) {
-    return this.groupCard(name).evaluate((element) => {
-      const style = getComputedStyle(element);
-      return { style: style.outlineStyle, width: style.outlineWidth };
-    });
+  /** The name in a row, which opens the page of the group. */
+  groupNameButton(name: string) {
+    return this.groupRow(name).getByRole("button", { name, exact: true });
   }
 
   /**
-   * Presses Tab until the named card holds focus, then stops.
+   * Presses Tab until the name of the group holds focus, then stops.
    *
    * Focus must arrive by Tab and never by `locator.focus()`: Chromium does not
    * match `:focus-visible` on programmatic focus, so a ring assertion after
    * `.focus()` would fail against a correct implementation.
    */
-  async tabToGroupCard(name: string, limit = 12) {
+  async tabToGroup(name: string, limit = 16) {
     for (let step = 0; step < limit; step += 1) {
       await this.page.keyboard.press("Tab");
       if (
-        await this.groupCardOpenButton(name).evaluate(
+        await this.groupNameButton(name).evaluate(
           (el) => el === document.activeElement,
         )
       ) {
@@ -67,7 +54,7 @@ export class PlannerPage {
       }
     }
     throw new Error(
-      `Tab never reached the card "${name}" within ${String(limit)} stops`,
+      `Tab never reached the group "${name}" within ${String(limit)} stops`,
     );
   }
 
@@ -87,30 +74,26 @@ export class PlannerPage {
     return names;
   }
 
-  groupCardLessonCount(name: string) {
-    return this.groupCard(name).getByTestId("group-card-lesson-count");
+  /** "each person, 4 lessons", for the month of the page. */
+  groupRowLessonCount(name: string) {
+    return this.groupRow(name).getByTestId("group-card-lesson-count");
   }
 
-  /**
-   * Opens the add-group dialog and waits until it is safe to type into.
-   *
-   * The wait is not padding. `openGroupModal` ends with
-   * `setTimeout(() => groupNameInput.focus(), 100)`, so the app steals focus
-   * back to the name field a tenth of a second after the dialog appears. A test
-   * that starts filling immediately can be mid-way through the price field when
-   * that fires, and the price text lands in the name box instead — producing a
-   * group called "Price the smallest fraction0.01" with a price of 0.
-   *
-   * Waiting for the focus to arrive uses the app's own signal that the timeout
-   * has run, so there is no sleep and no race left.
-   */
-  async openAddGroupModal() {
+  /** Every action on groups starts on the page Groups (batch 10.3). */
+  private async goToGroups() {
+    await new PlacesBar(this.page).openGroups();
+  }
+
+  /** Opens **Add Group**, which is on the page Groups. */
+  async openAddGroup() {
+    await this.goToGroups();
     await this.addGroupButton.click();
     await expect(this.groupNameInput).toBeFocused();
   }
 
-  async openGroupCard(name: string) {
-    await this.groupCard(name).click();
+  async openGroup(name: string) {
+    await this.goToGroups();
+    await this.groupNameButton(name).click();
   }
 
   async undoImport() {

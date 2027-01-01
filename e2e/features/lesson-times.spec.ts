@@ -3,10 +3,8 @@ import { plannerState } from "../ui/support/planner-state";
 import { nextSaveAnswer } from "../ui/support/save-signal";
 import { editServer, serverItems, tokenOf } from "../ui/support/server-state";
 import { buildGroup } from "../ui/support/test-data";
-import {
-  closeModalWithEscape,
-  openGroupCard,
-} from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
+import { openCalendar } from "../ui/screenplay/tasks/place-tasks";
 import {
   openScheduleEditor,
   saveDateChanges,
@@ -88,7 +86,7 @@ twoGroups.describe(
 
         // When she unticks Wednesday and presses Done,
         await actor.attemptsTo(
-          openGroupCard("Alpha"),
+          openGroup("Alpha"),
           openScheduleEditor(),
           selectCalendarDay(2026, 5, 17),
           saveDateChanges(),
@@ -99,7 +97,7 @@ twoGroups.describe(
           openScheduleEditor(),
           selectCalendarDay(2026, 5, 17),
           saveDateChanges(),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         expect((await answer).status()).toBe(200);
 
@@ -123,12 +121,12 @@ twoGroups.describe(
       "Unticked and ticked again before Done, the lesson keeps its time",
       async ({ actor }) => {
         await actor.attemptsTo(
-          openGroupCard("Alpha"),
+          openGroup("Alpha"),
           openScheduleEditor(),
           selectCalendarDay(2026, 5, 17),
           selectCalendarDay(2026, 5, 17),
           saveDateChanges(),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         await expect(await actor.asks(weekLessons())).toHaveText([
           "Mon 15 Jun 17:00 Alpha today",
@@ -197,13 +195,13 @@ twoGroups.describe(
     twoGroups(
       "A time set by hand stays when the usual time changes later",
       async ({ actor }) => {
-        const { groupModal } = actor.abilityTo(BrowseTheWeb);
+        const { groupPage } = actor.abilityTo(BrowseTheWeb);
         await actor.attemptsTo(
           openLessonTime("Alpha", "Mon 15 Jun"),
           saveLessonTime("16:30"),
-          openGroupCard("Alpha"),
+          openGroup("Alpha"),
         );
-        await groupModal.enterEditMode();
+        await groupPage.enterEditMode();
         await actor.attemptsTo(
           typeTimes({ times: { Monday: "18:00" } }),
           saveEditor(),

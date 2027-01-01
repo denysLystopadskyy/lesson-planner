@@ -27,11 +27,8 @@ import {
   importCsv,
   undoImport,
 } from "../ui/screenplay/tasks/csv-tasks";
-import {
-  addGroup,
-  closeModalWithEscape,
-  openGroupCard,
-} from "../ui/screenplay/tasks/group-tasks";
+import { addGroup, openGroup } from "../ui/screenplay/tasks/group-tasks";
+import { openCalendar } from "../ui/screenplay/tasks/place-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
 
 /**
@@ -439,7 +436,7 @@ nonEmpty.describe(
         const message = page.locator("#reviewTextarea");
         await refusedImport({ actor, page, request, token, file }, async () => {
           await actor.attemptsTo(
-            openGroupCard("Alpha"),
+            openGroup("Alpha"),
             openPaymentMessageForMonth("2030-05"),
           );
           await expect(message).toHaveValue("From her file");
@@ -449,7 +446,7 @@ nonEmpty.describe(
 
         await expect(page.locator("#conflictModal")).toHaveCount(0);
         await expect(page.locator("#reviewModal")).toHaveCount(0);
-        await expect(page.locator("#groupModal")).toHaveCount(0);
+        await expect(page.locator("#groupPage")).toHaveCount(0);
       },
     );
 
@@ -458,19 +455,19 @@ nonEmpty.describe(
       async ({ actor, page, request, sessionToken }, testInfo) => {
         const token = tokenOf(sessionToken);
         const file = testInfo.outputPath("her-backup.json");
-        const { groupModal } = actor.abilityTo(BrowseTheWeb);
+        const { groupPage } = actor.abilityTo(BrowseTheWeb);
         // Given the refused import, and a group of it that she left with Back,
         await refusedImport({ actor, page, request, token, file }, () =>
-          actor.attemptsTo(openGroupCard("Alpha")),
+          actor.attemptsTo(openGroup("Alpha")),
         );
         await page.goBack();
-        await expect(groupModal.modal).toHaveCount(0);
+        await expect(groupPage.section).toHaveCount(0);
 
         // when she clicks Reload, goes Forward to the group and edits it,
         const { answer } = await reloadOnItsWay(page);
         await page.goForward();
-        await groupModal.enterEditMode();
-        await expect(groupModal.groupNameInput).toHaveValue("Alpha");
+        await groupPage.enterEditMode();
+        await expect(groupPage.groupNameInput).toHaveValue("Alpha");
         // and the load answers, and she presses Save if it is there,
         answer();
         await expect(page.locator("#conflictModal")).toHaveCount(0);
@@ -484,7 +481,7 @@ nonEmpty.describe(
           "Monday Beginners",
           "Thursday Advanced",
         ]);
-        await expect(groupModal.modal).toHaveCount(0);
+        await expect(groupPage.section).toHaveCount(0);
         await expect(page).not.toHaveURL(/#\/group/);
       },
     );
@@ -645,12 +642,12 @@ nonEmpty.describe(
         const token = tokenOf(sessionToken);
         const file = testInfo.outputPath("her-backup.json");
         await refusedImport({ actor, page, request, token, file }, () =>
-          actor.attemptsTo(openGroupCard("Alpha")),
+          actor.attemptsTo(openGroup("Alpha")),
         );
         await page.goBack();
         const { answer } = await reloadOnItsWay(page);
         await page.goForward();
-        await expect(page.locator("#groupModal")).toBeVisible();
+        await expect(page.locator("#groupPage")).toBeVisible();
         await page.evaluate(() => {
           const back = window.history.back.bind(window.history);
           window.history.back = () => {
@@ -760,7 +757,7 @@ nonEmpty.describe(
         // when her next save shows it and the tab loads it,
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         await expect(page.getByTestId("group-card-name")).toContainText([
           "From Another Device",
@@ -836,7 +833,7 @@ nonEmpty.describe(
         ]);
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         await expect(page.getByTestId("group-card-name")).toContainText([
           "From Another Device",
@@ -850,7 +847,7 @@ nonEmpty.describe(
         await expect(indicator(page)).toHaveText(SAVED);
         await actor.attemptsTo(
           addGroup({ name: "Saturday Seniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         await expect(indicator(page)).toHaveText(SAVED);
 
@@ -870,7 +867,7 @@ nonEmpty.describe(
 
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         await expect(indicator(page)).toHaveText(SAVED);
 
@@ -918,7 +915,7 @@ nonEmpty.describe(
         const loading = page.waitForRequest("**/api/planner/open");
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         await loading;
 

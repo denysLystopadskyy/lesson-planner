@@ -2,7 +2,7 @@ import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 import { serverGroupNames, tokenOf } from "../ui/support/server-state";
 
 /**
@@ -19,20 +19,20 @@ nameOnAdd.describe("Group name — equivalence partitioning", () => {
   nameOnAdd(
     "Ordinary text is kept as typed",
     async ({ actor, request, sessionToken }) => {
-      const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+      const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
 
       // Given an empty planner
       // When a group is added with an ordinary name
-      await planner.openAddGroupModal();
-      await groupModal.groupNameInput.fill("Tuesday Beginners");
-      await groupModal.saveGroup();
+      await planner.openAddGroup();
+      await groupPage.groupNameInput.fill("Tuesday Beginners");
+      await groupPage.saveGroup();
 
       // Then that is the name stored and shown.
       await expect
         .poll(() => serverGroupNames(request, tokenOf(sessionToken)))
         .toEqual(["Tuesday Beginners"]);
       await expect(
-        planner.groupCard("Tuesday Beginners").getByTestId("group-card-name"),
+        planner.groupRow("Tuesday Beginners").getByTestId("group-card-name"),
       ).toHaveText("Tuesday Beginners");
     },
   );
@@ -40,12 +40,12 @@ nameOnAdd.describe("Group name — equivalence partitioning", () => {
   nameOnAdd(
     "A blank name on create falls back to 'Untitled Group'",
     async ({ actor, request, sessionToken }) => {
-      const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+      const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
 
       // When a group is saved with the name left blank
-      await planner.openAddGroupModal();
-      await groupModal.groupNameInput.fill("");
-      await groupModal.saveGroup();
+      await planner.openAddGroup();
+      await groupPage.groupNameInput.fill("");
+      await groupPage.saveGroup();
 
       // Then the create fallback is used. Note this differs from the edit
       // fallback below — the app uses two different defaults.
@@ -64,15 +64,15 @@ nameOnEdit.describe("Group name — equivalence partitioning", () => {
   nameOnEdit(
     "A blank name on edit falls back to 'Untitled', not 'Untitled Group'",
     async ({ actor, request, sessionToken }) => {
-      const { groupModal } = actor.abilityTo(BrowseTheWeb);
+      const { groupPage } = actor.abilityTo(BrowseTheWeb);
 
       // Given an existing group
-      await actor.attemptsTo(openGroupCard("Original"));
+      await actor.attemptsTo(openGroup("Original"));
 
       // When its name is cleared and saved
-      await groupModal.enterEditMode();
-      await groupModal.groupNameInput.fill("");
-      await groupModal.saveGroup();
+      await groupPage.enterEditMode();
+      await groupPage.groupNameInput.fill("");
+      await groupPage.saveGroup();
 
       // Then a different default appears than the one create uses. This is the
       // app's real behaviour and the test pins it, but the inconsistency is
@@ -93,13 +93,13 @@ duplicateName.describe("Group name — equivalence partitioning", () => {
   duplicateName(
     "A duplicate name is accepted and produces two indistinguishable cards",
     async ({ actor, page, request, sessionToken }) => {
-      const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+      const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
 
       // Given a group called "Same Name"
       // When a second group is created with exactly that name
-      await planner.openAddGroupModal();
-      await groupModal.groupNameInput.fill("Same Name");
-      await groupModal.saveGroup();
+      await planner.openAddGroup();
+      await groupPage.groupNameInput.fill("Same Name");
+      await groupPage.saveGroup();
       await page.keyboard.press("Escape");
 
       // Then both exist, and nothing on the card distinguishes them. The tests
@@ -108,7 +108,7 @@ duplicateName.describe("Group name — equivalence partitioning", () => {
       await expect
         .poll(() => serverGroupNames(request, tokenOf(sessionToken)))
         .toEqual(["Same Name", "Same Name"]);
-      await expect(planner.groupCard("Same Name")).toHaveCount(2);
+      await expect(planner.groupRow("Same Name")).toHaveCount(2);
     },
   );
 });

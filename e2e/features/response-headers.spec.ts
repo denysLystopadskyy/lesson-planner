@@ -57,7 +57,7 @@ csp.describe(
     /**
      * A policy nobody has exercised is a guess. This walks the surfaces that
      * would break first — every dialog, and the one component that sets a style
-     * from JavaScript (`GroupModal`'s date section) — and fails on any violation
+     * from JavaScript (`GroupPage`'s date section) — and fails on any violation
      * the browser reports.
      *
      * The collector is proved before it is trusted: an inline script is injected
@@ -76,7 +76,7 @@ csp.describe(
           if (text.includes("Content Security Policy")) violations.push(text);
         });
 
-        // Open every dialog. `GroupModal` is the one that sets a style from
+        // Open every dialog. `GroupPage` is the one that sets a style from
         // JavaScript, which is what `style-src 'self'` would block if React wrote a
         // style attribute rather than going through the CSSOM.
         await page.getByRole("button", { name: "Policy Group" }).click();

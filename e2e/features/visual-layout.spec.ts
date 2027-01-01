@@ -15,7 +15,7 @@ import {
   typeTimes,
 } from "../ui/screenplay/tasks/group-setup-tasks";
 import { openLessonTime } from "../ui/screenplay/tasks/week-tasks";
-import { addGroup, openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { addGroup, openGroup } from "../ui/screenplay/tasks/group-tasks";
 import {
   openScheduleEditor,
   saveDateChanges,
@@ -229,10 +229,10 @@ const dialog = configureTest({ serverState: populated() });
 
 dialog.describe("Visual layout — state transition testing", () => {
   dialog("The group dialog", async ({ actor, page }) => {
-    const { groupModal } = actor.abilityTo(BrowseTheWeb);
-    await actor.attemptsTo(openGroupCard("Monday Beginners"));
+    const { groupPage } = actor.abilityTo(BrowseTheWeb);
+    await actor.attemptsTo(openGroup("Monday Beginners"));
 
-    const panel = await groupModal.panel.boundingBox();
+    const panel = await groupPage.section.boundingBox();
     const viewport = page.viewportSize();
     expect(panel).not.toBeNull();
     expect(viewport).not.toBeNull();
@@ -243,7 +243,7 @@ dialog.describe("Visual layout — state transition testing", () => {
       expect(panel.width).toBeLessThanOrEqual(viewport.width);
       // The backdrop covers the window — this is what makes a click outside the
       // panel close the dialog, and it is what the port lacked before 2a.3e.
-      const overlay = await groupModal.modal.boundingBox();
+      const overlay = await groupPage.section.boundingBox();
       expect(overlay?.width).toBeGreaterThanOrEqual(viewport.width - 1);
       expect(overlay?.height).toBeGreaterThanOrEqual(viewport.height - 1);
     }
@@ -257,12 +257,12 @@ const editForm = configureTest({ serverState: populated() });
 
 editForm.describe("Visual layout — state transition testing", () => {
   editForm("The group edit form", async ({ actor, page }) => {
-    const { groupModal } = actor.abilityTo(BrowseTheWeb);
-    await actor.attemptsTo(openGroupCard("Monday Beginners"));
-    await groupModal.enterEditMode();
+    const { groupPage } = actor.abilityTo(BrowseTheWeb);
+    await actor.attemptsTo(openGroup("Monday Beginners"));
+    await groupPage.enterEditMode();
 
     await expectAriaSnapshot(
-      groupModal.panel,
+      groupPage.section,
       `
 - heading "Edit Group" [level=3]
 - text: Group Name
@@ -287,7 +287,7 @@ editForm.describe("Visual layout — state transition testing", () => {
     );
 
     // The pencil is gone while the form is open, as it is in the legacy page.
-    await expect(groupModal.editInfoButton).toBeHidden();
+    await expect(groupPage.editInfoButton).toBeHidden();
 
     await pinSavedTime(page);
     await expect(page).toHaveScreenshot("group-edit-form.png");
@@ -300,7 +300,7 @@ const setupForm = configureTest({ serverState: populated() });
 
 setupForm.describe("Visual layout — state transition testing", () => {
   setupForm("The editor in the first setup", async ({ actor, page }) => {
-    const { groupModal } = actor.abilityTo(BrowseTheWeb);
+    const { groupPage } = actor.abilityTo(BrowseTheWeb);
     await actor.attemptsTo(
       startGroupSetup(),
       typeTimes({
@@ -310,7 +310,7 @@ setupForm.describe("Visual layout — state transition testing", () => {
     );
 
     await expectAriaSnapshot(
-      groupModal.panel,
+      groupPage.section,
       `
 - heading "Monday Beginners" [level=3]
 - text: 1 of 2
@@ -323,8 +323,8 @@ setupForm.describe("Visual layout — state transition testing", () => {
 `,
     );
     // On a wide screen the number and the times stand side by side.
-    const people = await groupModal.participantsInput.boundingBox();
-    const monday = await groupModal.dayInput("Monday").boundingBox();
+    const people = await groupPage.participantsInput.boundingBox();
+    const monday = await groupPage.dayInput("Monday").boundingBox();
     expect(people).not.toBeNull();
     expect(monday).not.toBeNull();
     if (people !== null && monday !== null) {
@@ -341,13 +341,13 @@ const newGroup = configureTest({ serverState: populated() });
 
 newGroup.describe("Visual layout — state transition testing", () => {
   newGroup("The editor of a new group", async ({ actor, page }) => {
-    const { groupModal } = actor.abilityTo(BrowseTheWeb);
+    const { groupPage } = actor.abilityTo(BrowseTheWeb);
     await actor.attemptsTo(
       addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
       selectCalendarDays(2026, 5, [16, 19]),
       saveDateChanges(),
     );
-    await expect(groupModal.dayInputs).toHaveCount(2);
+    await expect(groupPage.dayInputs).toHaveCount(2);
 
     await pinSavedTime(page);
     await expect(page).toHaveScreenshot("new-group-times.png");
@@ -397,11 +397,8 @@ const calendar = configureTest({ serverState: populated() });
 
 calendar.describe("Visual layout — state transition testing", () => {
   calendar("The calendar editor", async ({ actor, page }) => {
-    const { calendarEditor, groupModal } = actor.abilityTo(BrowseTheWeb);
-    await actor.attemptsTo(
-      openGroupCard("Monday Beginners"),
-      openScheduleEditor(),
-    );
+    const { calendarEditor, groupPage } = actor.abilityTo(BrowseTheWeb);
+    await actor.attemptsTo(openGroup("Monday Beginners"), openScheduleEditor());
 
     // Seven columns, and the grid sits under its weekday header rather than
     // beside it.
@@ -422,7 +419,7 @@ calendar.describe("Visual layout — state transition testing", () => {
     }
     // The pencil is hidden here too — `renderGroupInfo` hides it whenever
     // either editor is open.
-    await expect(groupModal.editInfoButton).toBeHidden();
+    await expect(groupPage.editInfoButton).toBeHidden();
 
     await pinSavedTime(page);
     await expect(page).toHaveScreenshot("calendar-editor.png");
@@ -464,7 +461,7 @@ reviewModal.describe("Visual layout — state transition testing", () => {
   reviewModal("The review dialog", async ({ actor, page }) => {
     const { reviewModal: modal } = actor.abilityTo(BrowseTheWeb);
     await actor.attemptsTo(
-      openGroupCard("Monday Beginners"),
+      openGroup("Monday Beginners"),
       openPaymentMessageForMonth(MONTH),
     );
 

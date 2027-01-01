@@ -4,7 +4,7 @@ import { plannerState } from "../ui/support/planner-state";
 import { openServer, tokenOf } from "../ui/support/server-state";
 import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 
 /**
  * Views have URLs.
@@ -56,12 +56,12 @@ opening.describe("Routes — state transition testing", () => {
   opening(
     "Opening a group puts its id in the URL",
     async ({ actor, page, request, sessionToken }) => {
-      const { groupModal } = actor.abilityTo(BrowseTheWeb);
+      const { groupPage } = actor.abilityTo(BrowseTheWeb);
       expect(new URL(page.url()).hash).toBe("");
 
-      await actor.attemptsTo(openGroupCard("Wednesday Advanced"));
+      await actor.attemptsTo(openGroup("Wednesday Advanced"));
 
-      await expect(groupModal.modal).toBeVisible();
+      await expect(groupPage.section).toBeVisible();
       expect(new URL(page.url()).hash).toMatch(GROUP_HASH);
       expect(new URL(page.url()).hash).toBe(
         `#/group/${await groupIdOf(request, sessionToken, "Wednesday Advanced")}`,
@@ -83,29 +83,29 @@ deepLink.describe("Routes — state transition testing", () => {
       request,
       sessionToken,
     }) => {
-      const { groupModal } = actor.abilityTo(BrowseTheWeb);
+      const { groupPage } = actor.abilityTo(BrowseTheWeb);
       const id = await groupIdOf(request, sessionToken, "Monday Beginners");
 
       await page.goto(
         new URL(`${basePath}#/group/${id}`, resolvedBaseURL).toString(),
       );
 
-      await expect(groupModal.modal).toBeVisible();
-      await expect(groupModal.nameDisplay).toHaveText("Monday Beginners");
+      await expect(groupPage.section).toBeVisible();
+      await expect(groupPage.title).toHaveText("Monday Beginners");
     },
   );
 
   deepLink(
     "An old link with a number opens the main page",
     async ({ page, basePath, resolvedBaseURL, actor }) => {
-      const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+      const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
 
       await page.goto(
         new URL(`${basePath}#/group/0`, resolvedBaseURL).toString(),
       );
 
-      await expect(planner.groupCard("Monday Beginners")).toBeVisible();
-      await expect(groupModal.modal).toBeHidden();
+      await expect(planner.groupRow("Monday Beginners")).toBeVisible();
+      await expect(groupPage.section).toBeHidden();
     },
   );
 });
@@ -138,7 +138,7 @@ unknownRoute.describe("Routes — equivalence partitioning", () => {
   unknownRoute(
     "A route nobody wrote shows the planner",
     async ({ page, basePath, resolvedBaseURL, actor }) => {
-      const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+      const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
 
       // A stale bookmark, a truncated link, a hand-edited URL. Each should show
       // the planner rather than a blank page or an error.
@@ -146,8 +146,8 @@ unknownRoute.describe("Routes — equivalence partitioning", () => {
         await page.goto(
           new URL(`${basePath}${hash}`, resolvedBaseURL).toString(),
         );
-        await expect(planner.groupCard("Monday Beginners")).toBeVisible();
-        await expect(groupModal.modal).toBeHidden();
+        await expect(planner.groupRow("Monday Beginners")).toBeVisible();
+        await expect(groupPage.section).toBeHidden();
       }
     },
   );
@@ -157,15 +157,15 @@ unknownRoute.describe("Routes — equivalence partitioning", () => {
   unknownRoute(
     "The address of a group that is not there shows the planner",
     async ({ page, basePath, resolvedBaseURL, actor }) => {
-      const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+      const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
       await page.goto(
         new URL(
           `${basePath}#/group/aaaaaaaa-0000-4000-8000-aaaaaaaaaaa1`,
           resolvedBaseURL,
         ).toString(),
       );
-      await expect(planner.groupCard("Monday Beginners")).toBeVisible();
-      await expect(groupModal.modal).toBeHidden();
+      await expect(planner.groupRow("Monday Beginners")).toBeVisible();
+      await expect(groupPage.section).toBeHidden();
     },
   );
 });
@@ -176,16 +176,16 @@ backButton.describe("Routes — state transition testing", () => {
   backButton(
     "Back closes the dialog and Forward reopens it",
     async ({ actor, page }) => {
-      const { groupModal } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard("Monday Beginners"));
-      await expect(groupModal.modal).toBeVisible();
+      const { groupPage } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openGroup("Monday Beginners"));
+      await expect(groupPage.section).toBeVisible();
 
       await page.goBack();
-      await expect(groupModal.modal).toBeHidden();
+      await expect(groupPage.section).toBeHidden();
       expect(new URL(page.url()).hash).toBe("");
 
       await page.goForward();
-      await expect(groupModal.modal).toBeVisible();
+      await expect(groupPage.section).toBeVisible();
     },
   );
 });
@@ -196,18 +196,18 @@ closeButton.describe("Routes — state transition testing", () => {
   closeButton(
     "Escape leaves no entry to go back into",
     async ({ actor, page }) => {
-      const { groupModal } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard("Monday Beginners"));
+      const { groupPage } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openGroup("Monday Beginners"));
       await page.keyboard.press("Escape");
-      await expect(groupModal.modal).toBeHidden();
+      await expect(groupPage.section).toBeHidden();
 
       // Closing goes back rather than pushing, so the history is where it was
       // before the dialog opened. Pushing `#/` instead would make Back reopen
       // the dialog, which is the behaviour that makes a routed modal annoying.
       await page.goForward();
-      await expect(groupModal.modal).toBeVisible();
+      await expect(groupPage.section).toBeVisible();
       await page.goBack();
-      await expect(groupModal.modal).toBeHidden();
+      await expect(groupPage.section).toBeHidden();
     },
   );
 });
@@ -227,20 +227,20 @@ deepLinkClose.describe("Routes — state transition testing", () => {
       request,
       sessionToken,
     }) => {
-      const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+      const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
       const id = await groupIdOf(request, sessionToken, "Monday Beginners");
       await page.goto(
         new URL(`${basePath}#/group/${id}`, resolvedBaseURL).toString(),
       );
-      await expect(groupModal.modal).toBeVisible();
+      await expect(groupPage.section).toBeVisible();
 
       await page.keyboard.press("Escape");
 
       // The dialog WAS the entry point, so there is nothing of ours behind it.
       // Going back here would send someone who followed a shared link out of the
       // app entirely, so this case replaces the entry instead.
-      await expect(groupModal.modal).toBeHidden();
-      await expect(planner.groupCard("Monday Beginners")).toBeVisible();
+      await expect(groupPage.section).toBeHidden();
+      await expect(planner.groupRow("Monday Beginners")).toBeVisible();
       expect(new URL(page.url()).hash).toBe("#/");
     },
   );
@@ -252,20 +252,20 @@ addFlow.describe("Routes — state transition testing", () => {
   addFlow(
     "Saving a new group replaces the add route",
     async ({ actor, page }) => {
-      const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+      const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
 
-      await planner.openAddGroupModal();
+      await planner.openAddGroup();
       expect(new URL(page.url()).hash).toBe("#/group/new");
-      await groupModal.groupNameInput.fill("First Group");
-      await groupModal.saveGroup();
+      await groupPage.groupNameInput.fill("First Group");
+      await groupPage.saveGroup();
 
       // The dialog stays open on the saved group, and the add route is gone
       // rather than sitting behind it: Back should return to the list, not to an
       // empty form for a group that now exists.
       expect(new URL(page.url()).hash).toMatch(GROUP_HASH);
       await page.goBack();
-      await expect(groupModal.modal).toBeHidden();
-      await expect(planner.groupCard("First Group")).toBeVisible();
+      await expect(groupPage.section).toBeHidden();
+      await expect(planner.groupRow("First Group")).toBeVisible();
     },
   );
 });
@@ -274,12 +274,12 @@ const reload = configureTest({ serverState: twoGroups() });
 
 reload.describe("Routes — state transition testing", () => {
   reload("A reload keeps you where you were", async ({ actor, page }) => {
-    const { groupModal } = actor.abilityTo(BrowseTheWeb);
-    await actor.attemptsTo(openGroupCard("Wednesday Advanced"));
+    const { groupPage } = actor.abilityTo(BrowseTheWeb);
+    await actor.attemptsTo(openGroup("Wednesday Advanced"));
 
     await page.reload();
 
-    await expect(groupModal.modal).toBeVisible();
-    await expect(groupModal.nameDisplay).toHaveText("Wednesday Advanced");
+    await expect(groupPage.section).toBeVisible();
+    await expect(groupPage.title).toHaveText("Wednesday Advanced");
   });
 });

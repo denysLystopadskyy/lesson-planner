@@ -12,11 +12,11 @@ import { nextSaveAnswer } from "../ui/support/save-signal";
 import { buildGroup } from "../ui/support/test-data";
 import {
   addGroup,
-  closeModalWithEscape,
   deleteGroup,
   editGroupInfo,
-  openGroupCard,
+  openGroup,
 } from "../ui/screenplay/tasks/group-tasks";
+import { openCalendar } from "../ui/screenplay/tasks/place-tasks";
 import {
   backToPlanner,
   openAccount,
@@ -133,7 +133,7 @@ signedIn.describe(
         // Checklist item 1 — when she adds a group,
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         // then the server holds it, and this browser holds no planner key.
         await expect
@@ -148,13 +148,13 @@ signedIn.describe(
 
         // Checklist item 2 — when she edits a price,
         await actor.attemptsTo(
-          openGroupCard("Monday Beginners"),
+          openGroup("Monday Beginners"),
           editGroupInfo({
             name: "Monday Beginners",
             price: 320,
             currency: "UAH",
           }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         await expect
           .poll(
@@ -210,7 +210,7 @@ signedIn.describe(
         // When she adds a group,
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
 
         // Then the indicator says it is saving, not saved — during the
@@ -240,7 +240,7 @@ signedIn.describe(
         // When she adds a group,
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         await expect(indicator(page)).toHaveText("Saving…");
 
@@ -276,7 +276,7 @@ signedIn.describe(
         // When she adds a group,
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
 
         // Then the indicator says the change is not saved,
@@ -341,7 +341,7 @@ signedIn.describe(
         // When she adds a group,
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
 
         // Then the app asks the auth server for a fresh token, retries once,
@@ -384,7 +384,7 @@ signedIn.describe(
         // When she adds a group,
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
 
         // Then she is asked to sign in, the change is marked not saved, and the
@@ -448,7 +448,7 @@ signedIn.describe("C7 Review focus 2 — two devices — error guessing", () => 
       // When she adds a group here,
       await actor.attemptsTo(
         addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-        closeModalWithEscape(),
+        openCalendar(),
       );
 
       // Then both are saved, no dialog asks her anything, and the screen
@@ -490,13 +490,13 @@ signedIn.describe("C7 Review focus 2 — two devices — error guessing", () => 
 
       // When she changes the same group here,
       await actor.attemptsTo(
-        openGroupCard("Monday Beginners"),
+        openGroup("Monday Beginners"),
         editGroupInfo({
           name: "Monday Beginners",
           price: 320,
           currency: "UAH",
         }),
-        closeModalWithEscape(),
+        openCalendar(),
       );
 
       // Then a dialog names the group, and nothing is overwritten yet.
@@ -542,7 +542,7 @@ signedIn.describe("C7 Review focus 2 — two devices — error guessing", () => 
       await expect(indicator(page)).toHaveText(SAVED);
 
       // Given she opened her group and left the tab,
-      await actor.attemptsTo(openGroupCard("Monday Beginners"));
+      await actor.attemptsTo(openGroup("Monday Beginners"));
       await page.evaluate(() => {
         const state = window as unknown as { shownState: string };
         state.shownState = "hidden";
@@ -564,10 +564,10 @@ signedIn.describe("C7 Review focus 2 — two devices — error guessing", () => 
         document.dispatchEvent(new Event("visibilitychange"));
       });
       // and renames the group in the same dialog,
-      const { groupModal } = actor.abilityTo(BrowseTheWeb);
-      await groupModal.enterEditMode();
-      await groupModal.groupNameInput.fill("Renamed Here");
-      await groupModal.saveGroup();
+      const { groupPage } = actor.abilityTo(BrowseTheWeb);
+      await groupPage.enterEditMode();
+      await groupPage.groupNameInput.fill("Renamed Here");
+      await groupPage.saveGroup();
 
       // then a dialog asks her, and the other device's price is still saved.
       await expect(
@@ -588,9 +588,9 @@ signedIn.describe("C7 Review focus 2 — two devices — error guessing", () => 
       );
 
       await actor.attemptsTo(
-        openGroupCard("Monday Beginners"),
+        openGroup("Monday Beginners"),
         editGroupInfo({ name: "Renamed Here", price: 300, currency: "UAH" }),
-        closeModalWithEscape(),
+        openCalendar(),
       );
       const dialog = page.getByRole("dialog", {
         name: "Changed on another device",
@@ -643,7 +643,7 @@ signedIn.describe("C7 Review focus 2 — two devices — error guessing", () => 
       page.once("dialog", (confirm) => {
         void confirm.accept();
       });
-      await actor.attemptsTo(openGroupCard("Monday Beginners"), deleteGroup());
+      await actor.attemptsTo(openGroup("Monday Beginners"), deleteGroup());
 
       // Then the dialog says that its lessons changed elsewhere,
       const dialog = page.getByRole("dialog", {
@@ -695,7 +695,7 @@ signedIn.describe(
         // When she adds a group and closes the tab,
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         const dialog = await closeTab(page);
 
@@ -712,7 +712,7 @@ signedIn.describe(
 
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         await expect(indicator(page)).toHaveText(RETRYING);
         const dialog = await closeTab(page);
@@ -730,7 +730,7 @@ signedIn.describe(
         const answer = nextSaveAnswer(page);
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         expect((await answer).status()).toBe(200);
         await expect(indicator(page)).toHaveText(SAVED);
@@ -777,13 +777,13 @@ datedGroupOnServer.describe(
         expect(before).toHaveLength(3);
 
         await actor.attemptsTo(
-          openGroupCard("Monday Beginners"),
+          openGroup("Monday Beginners"),
           editGroupInfo({
             name: "Monday Beginners",
             price: 320,
             currency: "UAH",
           }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         await expect
           .poll(
@@ -819,7 +819,7 @@ signedIn.describe(
 
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
 
         const alert = page.getByRole("alert");

@@ -17,7 +17,7 @@ import {
 } from "../ui/screenplay/tasks/account-tasks";
 import { askToClearAllData } from "../ui/screenplay/tasks/data-reset-tasks";
 import { startGroupSetup } from "../ui/screenplay/tasks/group-setup-tasks";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
 import { openScheduleEditor } from "../ui/screenplay/tasks/schedule-tasks";
 import { openLessonTime } from "../ui/screenplay/tasks/week-tasks";
@@ -58,36 +58,30 @@ const PHONE = { width: 375, height: 812 };
 const LAPTOP = { width: 1280, height: 720 };
 
 const openEditForm = (): Task => async (actor) => {
-  await actor.attemptsTo(openGroupCard(GROUP));
-  await actor.abilityTo(BrowseTheWeb).groupModal.enterEditMode();
+  await actor.attemptsTo(openGroup(GROUP));
+  await actor.abilityTo(BrowseTheWeb).groupPage.enterEditMode();
 };
 
 const openWholeSetup = (): Task => async (actor) => {
   // The setup with everything that it can show at once.
-  const { groupModal } = actor.abilityTo(BrowseTheWeb);
+  const { groupPage } = actor.abilityTo(BrowseTheWeb);
   await actor.attemptsTo(startGroupSetup());
-  await groupModal.addDayButton.click();
-  await groupModal.changeLengthButton.click();
+  await groupPage.addDayButton.click();
+  await groupPage.changeLengthButton.click();
 };
 
 const openTextFromMessage = (): Task => async (actor) => {
-  await actor.attemptsTo(
-    openGroupCard(GROUP),
-    openPaymentMessageForMonth(MONTH),
-  );
+  await actor.attemptsTo(openGroup(GROUP), openPaymentMessageForMonth(MONTH));
   await actor.abilityTo(BrowseTheWeb).reviewModal.editTextButton.click();
 };
 
 const SCREENS: [string, Task[]][] = [
   ["The main screen", []],
-  ["The group dialog", [openGroupCard(GROUP)]],
+  ["The group dialog", [openGroup(GROUP)]],
   ["The group edit form", [openEditForm()]],
   ["The setup of a group", [openWholeSetup()]],
-  ["The calendar", [openGroupCard(GROUP), openScheduleEditor()]],
-  [
-    "The review dialog",
-    [openGroupCard(GROUP), openPaymentMessageForMonth(MONTH)],
-  ],
+  ["The calendar", [openGroup(GROUP), openScheduleEditor()]],
+  ["The review dialog", [openGroup(GROUP), openPaymentMessageForMonth(MONTH)]],
   ["The time of a lesson", [openLessonTime(GROUP, "Mon 15 Jun")]],
   ["The account page", [openAccount()]],
   [
@@ -345,7 +339,7 @@ whileSaving.describe(
       "At 393 pixels Add Group and Account keep their place",
       async ({ actor, page }) => {
         const {
-          groupModal,
+          groupPage,
           planner: screen,
           accountPage,
         } = actor.abilityTo(BrowseTheWeb);
@@ -370,12 +364,12 @@ whileSaving.describe(
           await held;
           await route.continue();
         });
-        await actor.attemptsTo(openGroupCard("Wednesday Advanced"));
-        await groupModal.enterEditMode();
-        await groupModal.groupPriceInput.fill("310");
-        await groupModal.saveButton.click();
+        await actor.attemptsTo(openGroup("Wednesday Advanced"));
+        await groupPage.enterEditMode();
+        await groupPage.groupPriceInput.fill("310");
+        await groupPage.saveButton.click();
         await page.keyboard.press("Escape");
-        await expect(groupModal.modal).toBeHidden();
+        await expect(groupPage.section).toBeHidden();
         await expect(indicator).toHaveText("Saving…");
 
         // Then both stand where they stood, and also after the answer
@@ -428,9 +422,9 @@ states.describe("States of a control — state transition testing", () => {
   states(
     "A quiet button has no edge and a line under its word",
     async ({ actor, page }) => {
-      const { groupModal } = actor.abilityTo(BrowseTheWeb);
+      const { groupPage } = actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(openEditForm());
-      const cancel = groupModal.cancelButton;
+      const cancel = groupPage.cancelButton;
 
       expect(await styleOf(cancel, "border-top-color")).toBe(
         "rgba(0, 0, 0, 0)",
@@ -444,9 +438,9 @@ states.describe("States of a control — state transition testing", () => {
 
   states("A disabled button has a dashed edge", async ({ actor, page }) => {
     // Given a group with no lesson, so there is no message to copy
-    const { groupModal } = actor.abilityTo(BrowseTheWeb);
-    await actor.attemptsTo(openGroupCard("Wednesday Advanced"));
-    const copy = groupModal.modal.getByTestId("copy-payment-message");
+    const { groupPage } = actor.abilityTo(BrowseTheWeb);
+    await actor.attemptsTo(openGroup("Wednesday Advanced"));
+    const copy = groupPage.section.getByTestId("copy-payment-message");
 
     await expect(copy.first()).toBeDisabled();
     expect(await styleOf(copy.first(), "border-top-style")).toBe("dashed");
@@ -458,20 +452,20 @@ states.describe("States of a control — state transition testing", () => {
   states(
     "A refused field has a thicker red edge, and its words are red",
     async ({ actor, page }) => {
-      const { groupModal } = actor.abilityTo(BrowseTheWeb);
+      const { groupPage } = actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(openEditForm());
-      const price = groupModal.groupPriceInput;
+      const price = groupPage.groupPriceInput;
       expect(await styleOf(price, "border-top-width")).toBe("1px");
 
       await price.fill("-1");
-      await groupModal.saveButton.click();
+      await groupPage.saveButton.click();
 
       const danger = await colourOf(page, "danger");
-      await expect(groupModal.priceError).toBeVisible();
+      await expect(groupPage.priceError).toBeVisible();
       await expect(price).toHaveAttribute("aria-invalid", "true");
       expect(await styleOf(price, "border-top-width")).toBe("2px");
       expect(await styleOf(price, "border-top-color")).toBe(danger);
-      expect(await styleOf(groupModal.priceError, "color")).toBe(danger);
+      expect(await styleOf(groupPage.priceError, "color")).toBe(danger);
     },
   );
 
@@ -588,7 +582,7 @@ letters.describe(
 
         // And the payment message has the same letters in its own field
         await actor.attemptsTo(
-          openGroupCard(LETTERS),
+          openGroup(LETTERS),
           openPaymentMessageForMonth(MONTH),
         );
         await expect(

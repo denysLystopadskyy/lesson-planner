@@ -78,7 +78,7 @@ focusRing.describe(
       async ({ actor }) => {
         const { planner } = actor.abilityTo(BrowseTheWeb);
 
-        await planner.tabToGroupCard("Monday Beginners");
+        await planner.tabToGroup("Monday Beginners");
 
         // WCAG 2.2 AA 2.4.7. The negative half is what makes this a real check —
         // a rule that put a ring on every card would pass the first assertion.
@@ -100,11 +100,11 @@ focusOnly.describe(
   "Group card keyboard access — state transition testing",
   () => {
     focusOnly("Focus alone does not open the group", async ({ actor }) => {
-      const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+      const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
 
-      await planner.tabToGroupCard("Monday Beginners");
+      await planner.tabToGroup("Monday Beginners");
 
-      await expect(groupModal.modal).toBeHidden();
+      await expect(groupPage.section).toBeHidden();
     });
   },
 );
@@ -118,13 +118,13 @@ for (const key of ["Enter", "Space"]) {
       activate(
         `${key} on a focused card opens that group`,
         async ({ actor, page }) => {
-          const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
-          await planner.tabToGroupCard("Wednesday Advanced");
+          const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
+          await planner.tabToGroup("Wednesday Advanced");
 
           await page.keyboard.press(key);
 
-          await expect(groupModal.modal).toBeVisible();
-          await expect(groupModal.nameDisplay).toHaveText("Wednesday Advanced");
+          await expect(groupPage.section).toBeVisible();
+          await expect(groupPage.title).toHaveText("Wednesday Advanced");
           // Space on a button must not scroll the page. It is the reason a button
           // is used here rather than a div with a keydown handler, which has to
           // call preventDefault by hand and usually forgets.
@@ -145,8 +145,8 @@ pointerTarget.describe(
     pointerTarget(
       "A click below the name, near the card's corner, still opens the group",
       async ({ actor, page }) => {
-        const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
-        const card = planner.groupCard("Monday Beginners");
+        const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
+        const card = planner.groupRow("Monday Beginners");
         const box = await card.boundingBox();
         expect(box).not.toBeNull();
         if (box === null) return;
@@ -159,8 +159,8 @@ pointerTarget.describe(
         // the target would shrink to the width of the name.
         await page.mouse.click(box.x + box.width - 4, box.y + box.height - 4);
 
-        await expect(groupModal.modal).toBeVisible();
-        await expect(groupModal.nameDisplay).toHaveText("Monday Beginners");
+        await expect(groupPage.section).toBeVisible();
+        await expect(groupPage.title).toHaveText("Monday Beginners");
       },
     );
   },
@@ -176,10 +176,10 @@ mouseLeavesNoRing.describe(
     mouseLeavesNoRing(
       "A click leaves no focus ring behind the open dialog",
       async ({ actor }) => {
-        const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+        const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
 
-        await planner.groupCard("Monday Beginners").click();
-        await expect(groupModal.modal).toBeVisible();
+        await planner.groupRow("Monday Beginners").click();
+        await expect(groupPage.section).toBeVisible();
 
         // Why the stylesheet uses `:has(:focus-visible)` and not
         // `:focus-within`. With the latter the ring would survive the click and
@@ -233,15 +233,15 @@ focusTrap.describe(
     focusTrap(
       "Opening a group moves focus into the dialog and keeps it there",
       async ({ actor, page }) => {
-        const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
-        await planner.tabToGroupCard("Monday Beginners");
+        const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
+        await planner.tabToGroup("Monday Beginners");
         await page.keyboard.press("Enter");
-        await expect(groupModal.modal).toBeVisible();
+        await expect(groupPage.section).toBeVisible();
 
         // Focus should be inside the dialog the moment it opens.
         expect(
           await page.evaluate(
-            () => document.activeElement?.closest("#groupModal") !== null,
+            () => document.activeElement?.closest("#groupPage") !== null,
           ),
         ).toBe(true);
 
@@ -259,7 +259,7 @@ focusTrap.describe(
           const stop = await page.evaluate(() => {
             const el = document.activeElement;
             if (el === null || el === document.body) return null;
-            return el.closest("#groupModal") === null
+            return el.closest("#groupPage") === null
               ? `${el.tagName.toLowerCase()} "${el.textContent.trim()}"`
               : null;
           });
@@ -296,22 +296,22 @@ keyboardJourney.describe(
     keyboardJourney(
       "Open, rename, save and close, without a mouse",
       async ({ actor, page, request, sessionToken }) => {
-        const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+        const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
 
         // Given the planner, and a keyboard
-        await planner.tabToGroupCard("Monday Beginners");
+        await planner.tabToGroup("Monday Beginners");
         await page.keyboard.press("Enter");
-        await expect(groupModal.modal).toBeVisible();
+        await expect(groupPage.section).toBeVisible();
 
         // The dialog opens with focus on its first control, which is the
         // pencil, so Enter starts the edit without a single Tab.
-        await expect(groupModal.editInfoButton).toBeFocused();
+        await expect(groupPage.editInfoButton).toBeFocused();
         await page.keyboard.press("Enter");
 
         // The name field takes focus when the form appears — the port does that
         // synchronously, which is what made the legacy app's 100 ms timeout a
         // suite-wide flake in batch 1.10.
-        await expect(groupModal.groupNameInput).toBeFocused();
+        await expect(groupPage.groupNameInput).toBeFocused();
         await page.keyboard.press("ControlOrMeta+a");
         await page.keyboard.type("Monday Improvers");
 
@@ -346,20 +346,18 @@ keyboardJourney.describe(
 
         // Then the rename is saved to her account (the spec waits for the
         // server, not for a clock), and Escape leaves.
-        await expect(groupModal.nameDisplay).toHaveText("Monday Improvers");
+        await expect(groupPage.title).toHaveText("Monday Improvers");
         await expect
           .poll(() => serverGroupNames(request, tokenOf(sessionToken)))
           .toEqual(["Monday Improvers", "Wednesday Advanced"]);
 
         await page.keyboard.press("Escape");
-        await expect(groupModal.modal).toBeHidden();
+        await expect(groupPage.section).toBeHidden();
 
         // And focus is back on the card that opened it, renamed with it, so the
         // next Tab continues from where the user was rather than at the top of
         // the page.
-        await expect(
-          planner.groupCardOpenButton("Monday Improvers"),
-        ).toBeFocused();
+        await expect(planner.groupNameButton("Monday Improvers")).toBeFocused();
       },
     );
   },

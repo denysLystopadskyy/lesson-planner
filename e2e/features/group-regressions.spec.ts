@@ -4,12 +4,12 @@ import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import {
   addGroup,
-  closeModalWithEscape,
   deleteGroup,
   editGroupInfo,
-  openGroupCard,
+  openGroup,
 } from "../ui/screenplay/tasks/group-tasks";
-import { groupCardLessonCount } from "../ui/screenplay/questions/group-questions";
+import { openCalendar } from "../ui/screenplay/tasks/place-tasks";
+import { groupRowLessonCount } from "../ui/screenplay/questions/group-questions";
 import { groupInfoUpdated } from "../ui/screenplay/assertions/group-assertions";
 import { emptyStateVisible } from "../ui/screenplay/assertions/planner-assertions";
 import {
@@ -43,7 +43,7 @@ emptyPlanner.describe("Ported groups", () => {
       );
 
       await expect(
-        await actor.asks(groupCardLessonCount("Ported Group")),
+        await actor.asks(groupRowLessonCount("Ported Group")),
       ).toHaveText("0 planned lessons");
     },
   );
@@ -59,7 +59,7 @@ oneGroup.describe("Ported groups", () => {
   oneGroup(
     "Editing name, price and currency updates the card",
     async ({ actor, request, sessionToken }) => {
-      await actor.attemptsTo(openGroupCard("Editable"));
+      await actor.attemptsTo(openGroup("Editable"));
       await actor.attemptsTo(
         editGroupInfo({ name: "Renamed", price: 321, currency: "PLN" }),
       );
@@ -67,7 +67,7 @@ oneGroup.describe("Ported groups", () => {
       await actor.verifies(
         groupInfoUpdated({ name: "Renamed", price: 321, currency: "PLN" }),
       );
-      await actor.attemptsTo(closeModalWithEscape());
+      await actor.attemptsTo(openCalendar());
       await expect
         .poll(() => serverGroups(request, tokenOf(sessionToken)))
         .toMatchObject([{ name: "Renamed", price: 321, currency: "PLN" }]);
@@ -85,7 +85,7 @@ deletable.describe("Ported groups", () => {
   deletable(
     "Deleting the only group returns the empty state",
     async ({ actor, page, request, sessionToken }) => {
-      await actor.attemptsTo(openGroupCard("Doomed"));
+      await actor.attemptsTo(openGroup("Doomed"));
 
       const dialogPromise = page.waitForEvent("dialog");
       const deletePromise = actor.attemptsTo(deleteGroup());
@@ -118,17 +118,17 @@ cancelRevertsPrice.describe("Ported groups", () => {
   cancelRevertsPrice(
     "Cancel discards a price edit — DEF-008 is not inherited",
     async ({ actor, request, sessionToken }) => {
-      const { groupModal } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard("Exit Fixture"));
+      const { groupPage } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openGroup("Exit Fixture"));
 
-      await groupModal.enterEditMode();
-      await groupModal.groupPriceInput.fill("777");
-      await groupModal.cancelButton.click();
+      await groupPage.enterEditMode();
+      await groupPage.groupPriceInput.fill("777");
+      await groupPage.cancelButton.click();
 
       // The legacy app shows "UAH 777.00" here while storage still holds 100.
       // The screen is the oracle that counts: a save is debounced, so a read
       // of the account straight after would pass whatever the app did.
-      await expect(groupModal.priceDisplay).toHaveText("UAH 100.00");
+      await expect(groupPage.priceDisplay).toHaveText("UAH 100.00");
       expect(
         await serverPriceOf(request, tokenOf(sessionToken), "Exit Fixture"),
       ).toBe(100);
@@ -146,16 +146,16 @@ priceKeepsName.describe("Ported groups", () => {
   priceKeepsName(
     "Changing the price keeps an unsaved name — DEF-009 is not inherited",
     async ({ actor }) => {
-      const { groupModal } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard("Exit Fixture"));
+      const { groupPage } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openGroup("Exit Fixture"));
 
-      await groupModal.enterEditMode();
-      await groupModal.groupNameInput.fill("Typed But Unsaved");
-      await groupModal.groupPriceInput.fill("250");
-      await groupModal.groupPriceInput.blur();
+      await groupPage.enterEditMode();
+      await groupPage.groupNameInput.fill("Typed But Unsaved");
+      await groupPage.groupPriceInput.fill("250");
+      await groupPage.groupPriceInput.blur();
 
       // In the legacy app the name box reverts to the stored name here.
-      await expect(groupModal.groupNameInput).toHaveValue("Typed But Unsaved");
+      await expect(groupPage.groupNameInput).toHaveValue("Typed But Unsaved");
     },
   );
 });
@@ -166,11 +166,11 @@ markupName.describe("Ported groups", () => {
   markupName(
     "A name that looks like markup is shown as text — DEF-014 is not inherited",
     async ({ actor, page, request, sessionToken }) => {
-      const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+      const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
 
-      await planner.openAddGroupModal();
-      await groupModal.groupNameInput.fill("<b>bold</b>");
-      await groupModal.saveGroup();
+      await planner.openAddGroup();
+      await groupPage.groupNameInput.fill("<b>bold</b>");
+      await groupPage.saveGroup();
       await page.keyboard.press("Escape");
 
       // The legacy card writes the name into `innerHTML` and renders a real
@@ -203,7 +203,7 @@ hookSubset.describe("Ported groups", () => {
     "The group-level frozen hooks are present on the ported markup",
     async ({ actor }) => {
       const { planner } = actor.abilityTo(BrowseTheWeb);
-      const card = planner.groupCard("Hooked");
+      const card = planner.groupRow("Hooked");
 
       // The four hooks this slice is responsible for. The remaining ten need
       // the monthly rows and calendar from 2a.3c, and the full contract spec
@@ -237,9 +237,9 @@ otherCurrency.describe("Ported groups — DEF-026", () => {
     async ({ actor, page, request, sessionToken }) => {
       const token = tokenOf(sessionToken);
       await actor.attemptsTo(
-        openGroupCard("In Zloty"),
+        openGroup("In Zloty"),
         editGroupInfo({ name: "Still Zloty", price: 100, currency: "PLN" }),
-        closeModalWithEscape(),
+        openCalendar(),
       );
       await expect
         .poll(() => serverGroupNames(request, token))
@@ -268,9 +268,9 @@ sameCurrency.describe("10.2 C14 the defaults — decision table testing", () => 
     async ({ actor, page, request, sessionToken }) => {
       const token = tokenOf(sessionToken);
       await actor.attemptsTo(
-        openGroupCard("In Hryvnia"),
+        openGroup("In Hryvnia"),
         editGroupInfo({ name: "Now Zloty", price: 100, currency: "PLN" }),
-        closeModalWithEscape(),
+        openCalendar(),
       );
       await expect
         .poll(() => serverGroupNames(request, token))

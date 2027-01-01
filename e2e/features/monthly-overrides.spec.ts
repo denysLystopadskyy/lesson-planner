@@ -8,7 +8,7 @@ import {
   pickMonthContext,
   randomDatesInMonth,
 } from "../ui/support/test-data";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 import {
   openScheduleEditor,
   selectCalendarDays,
@@ -51,7 +51,7 @@ editMonthPriceTest.describe(
         const { year, monthIndex, key } = pickMonthContext();
 
         await actor.attemptsTo(
-          openGroupCard(editingGroup.name),
+          openGroup(editingGroup.name),
           openScheduleEditor(),
           setCalendarMonthYear(year, monthIndex),
         );
@@ -113,7 +113,7 @@ persistedOverrideTest.describe(
     persistedOverrideTest(
       "A saved override shows its own price in the monthly list",
       async ({ actor }) => {
-        await actor.attemptsTo(openGroupCard(overrideGroup.name));
+        await actor.attemptsTo(openGroup(overrideGroup.name));
         const web = actor.abilityTo(BrowseTheWeb);
         await expectAriaSnapshot(
           web.monthlyOverrides.rowByMonthKey(key),

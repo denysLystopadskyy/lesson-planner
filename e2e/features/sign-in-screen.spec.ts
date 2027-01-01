@@ -7,10 +7,8 @@ import {
   profileWith,
 } from "../ui/support/planner-keys";
 import { nextSaveAnswer } from "../ui/support/save-signal";
-import {
-  addGroup,
-  closeModalWithEscape,
-} from "../ui/screenplay/tasks/group-tasks";
+import { addGroup } from "../ui/screenplay/tasks/group-tasks";
+import { openCalendar } from "../ui/screenplay/tasks/place-tasks";
 import { clearAllData } from "../ui/screenplay/tasks/data-reset-tasks";
 import { plannerState } from "../ui/support/planner-state";
 import { mintToken } from "../ui/support/session-token";
@@ -536,7 +534,7 @@ oldBrowserSignedIn.describe(
           addGroup({ name: "New Group", price: 10, currency: "PLN" }),
         );
         expect((await saved).status()).toBe(200);
-        await actor.attemptsTo(closeModalWithEscape());
+        await actor.attemptsTo(openCalendar());
 
         // clears all data, and it is saved,
         saved = nextSaveAnswer(page);

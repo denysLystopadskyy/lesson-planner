@@ -5,11 +5,8 @@ import { stubSession } from "../ui/support/sign-in";
 import { buildGroup } from "../ui/support/test-data";
 import { Actor } from "../ui/screenplay/actor";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
-import {
-  closeModalWithEscape,
-  editGroupInfo,
-  openGroupCard,
-} from "../ui/screenplay/tasks/group-tasks";
+import { editGroupInfo, openGroup } from "../ui/screenplay/tasks/group-tasks";
+import { openCalendar } from "../ui/screenplay/tasks/place-tasks";
 import {
   saveEditor,
   typeTimes,
@@ -66,9 +63,9 @@ oneGroup.describe(
 
         // and the first window renames the group and saves it.
         await actor.attemptsTo(
-          openGroupCard("Alpha"),
+          openGroup("Alpha"),
           editGroupInfo({ name: "Renamed", price: 300, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         await expect
           .poll(async () => (await serverItems(request, token)).groups[0]?.name)
@@ -79,8 +76,8 @@ oneGroup.describe(
         const conflict = second.getByRole("dialog", {
           name: "Changed on another device",
         });
-        await other.attemptsTo(openGroupCard("Alpha"));
-        await other.abilityTo(BrowseTheWeb).groupModal.enterEditMode();
+        await other.attemptsTo(openGroup("Alpha"));
+        await other.abilityTo(BrowseTheWeb).groupPage.enterEditMode();
         await other.attemptsTo(
           typeTimes({ times: { Monday: "18:00", Wednesday: "18:00" } }),
           saveEditor(),

@@ -9,10 +9,7 @@ import {
   openAccount,
   openTimeZoneDialog,
 } from "../ui/screenplay/tasks/account-tasks";
-import {
-  editGroupInfo,
-  openGroupCard,
-} from "../ui/screenplay/tasks/group-tasks";
+import { editGroupInfo, openGroup } from "../ui/screenplay/tasks/group-tasks";
 import { openScheduleEditor } from "../ui/screenplay/tasks/schedule-tasks";
 import {
   weekLessons,
@@ -111,7 +108,7 @@ atTheTurnOfTheMonth.describe(
       "The calendar opens on the account's month, marks its today, and Today returns to it",
       async ({ actor, page }) => {
         const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-        await actor.attemptsTo(openGroupCard("Alpha"), openScheduleEditor());
+        await actor.attemptsTo(openGroup("Alpha"), openScheduleEditor());
 
         const marked = page.locator('#calendar [aria-current="date"]');
         await expect(marked).toHaveAttribute("data-date", "2026-07-01");
@@ -129,7 +126,7 @@ atTheTurnOfTheMonth.describe(
         // When the price goes from 250 to 300 on 1 July in Warsaw,
         const answer = nextSaveAnswer(page);
         await actor.attemptsTo(
-          openGroupCard("Alpha"),
+          openGroup("Alpha"),
           editGroupInfo({ name: "Alpha", price: 300, currency: "UAH" }),
         );
         expect((await answer).status()).toBe(200);
@@ -304,19 +301,23 @@ atMidnight.describe(
     atMidnight(
       "The group editor, which names the zone beside “from today on”, says so too",
       async ({ actor, page }) => {
-        const { groupModal } = actor.abilityTo(BrowseTheWeb);
-        await actor.attemptsTo(openGroupCard("Alpha"));
-        await groupModal.enterEditMode();
-        await expect(groupModal.modal).toContainText(`Times are in ${WARSAW}.`);
-        await expect(groupModal.modal).not.toContainText(
+        const { groupPage } = actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(openGroup("Alpha"));
+        await groupPage.enterEditMode();
+        await expect(groupPage.section).toContainText(
+          `Times are in ${WARSAW}.`,
+        );
+        await expect(groupPage.section).not.toContainText(
           "This browser does not know",
         );
 
         await page.addInitScript(refuseZone, WARSAW);
         await page.reload();
-        await groupModal.enterEditMode();
-        await expect(groupModal.modal).toContainText(`Times are in ${WARSAW}.`);
-        await expect(groupModal.modal).toContainText(
+        await groupPage.enterEditMode();
+        await expect(groupPage.section).toContainText(
+          `Times are in ${WARSAW}.`,
+        );
+        await expect(groupPage.section).toContainText(
           "This browser does not know this time zone, so “today” is the date on this device.",
         );
       },

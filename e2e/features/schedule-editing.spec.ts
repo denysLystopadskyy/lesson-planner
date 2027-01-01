@@ -13,7 +13,7 @@ import {
 } from "../ui/support/test-data";
 import { plannerState } from "../ui/support/planner-state";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 import {
   clearMonthSelection,
   openScheduleEditor,
@@ -64,7 +64,7 @@ scheduleTest.describe("Schedule editing — state transition testing", () => {
     const snapshotMonthIndex = 1;
 
     await actor.attemptsTo(
-      openGroupCard(scheduleGroup.name),
+      openGroup(scheduleGroup.name),
       openScheduleEditor(),
       setCalendarMonthYear(snapshotYear, snapshotMonthIndex),
     );
@@ -100,14 +100,14 @@ scheduleTest.describe("Schedule editing — state transition testing", () => {
 `,
     );
     await expect(web.calendarEditor.container).toBeVisible();
-    await expect(web.groupModal.monthlySection).toBeHidden();
+    await expect(web.groupPage.monthlySection).toBeHidden();
   });
 
   scheduleTest("Select individual dates", async ({ actor }) => {
     const { year, monthIndex, key } = pickMonthContext();
 
     await actor.attemptsTo(
-      openGroupCard(scheduleGroup.name),
+      openGroup(scheduleGroup.name),
       openScheduleEditor(),
       setCalendarMonthYear(year, monthIndex),
     );
@@ -132,7 +132,7 @@ scheduleTest.describe("Schedule editing — state transition testing", () => {
     const weekdayLabel = dayLabels[weekdayIndex];
 
     await actor.attemptsTo(
-      openGroupCard(scheduleGroup.name),
+      openGroup(scheduleGroup.name),
       openScheduleEditor(),
       setCalendarMonthYear(year, monthIndex),
       toggleWeekday(weekdayLabel),
@@ -158,7 +158,7 @@ scheduleTest.describe("Schedule editing — state transition testing", () => {
     const { year, monthIndex } = pickMonthContext();
 
     await actor.attemptsTo(
-      openGroupCard(scheduleGroup.name),
+      openGroup(scheduleGroup.name),
       openScheduleEditor(),
       setCalendarMonthYear(year, monthIndex),
     );
@@ -182,7 +182,7 @@ scheduleTest.describe("Schedule editing — state transition testing", () => {
     const monthKeyValue = monthKey(year, monthIndex);
 
     await actor.attemptsTo(
-      openGroupCard(scheduleGroup.name),
+      openGroup(scheduleGroup.name),
       openScheduleEditor(),
       setCalendarMonthYear(year, monthIndex),
     );
@@ -219,7 +219,7 @@ scheduleTest.describe("Schedule editing — state transition testing", () => {
     const monthKeyValue = monthKey(year, monthIndex);
 
     await actor.attemptsTo(
-      openGroupCard(scheduleGroup.name),
+      openGroup(scheduleGroup.name),
       openScheduleEditor(),
       setCalendarMonthYear(year, monthIndex),
     );

@@ -2,7 +2,7 @@ import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 import { openScheduleEditor } from "../ui/screenplay/tasks/schedule-tasks";
 import { serverGroups, tokenOf } from "../ui/support/server-state";
 
@@ -43,18 +43,18 @@ openEditor.describe("Calendar editing — state transition testing", () => {
   openEditor(
     "Opening the editor hides the monthly list and shows the pinned month",
     async ({ actor }) => {
-      const { calendarEditor, groupModal } = actor.abilityTo(BrowseTheWeb);
+      const { calendarEditor, groupPage } = actor.abilityTo(BrowseTheWeb);
 
       // Given the group overview
-      await actor.attemptsTo(openGroupCard(GROUP));
-      await expect(groupModal.monthlySection).toBeVisible();
+      await actor.attemptsTo(openGroup(GROUP));
+      await expect(groupPage.monthlySection).toBeVisible();
 
       // When the schedule editor opens
       await actor.attemptsTo(openScheduleEditor());
 
       // Then the two swap, and the calendar starts on the pinned month.
       await expect(calendarEditor.container).toBeVisible();
-      await expect(groupModal.monthlySection).toBeHidden();
+      await expect(groupPage.monthlySection).toBeHidden();
       await expect(calendarEditor.monthSelect).toHaveValue("5");
       await expect(calendarEditor.yearInput).toHaveValue("2026");
     },
@@ -69,8 +69,8 @@ doneExit.describe("Calendar editing — state transition testing", () => {
   doneExit(
     "Done keeps the selection and returns to the list",
     async ({ actor, request, sessionToken }) => {
-      const { calendarEditor, groupModal } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+      const { calendarEditor, groupPage } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
       // When two days are picked and Done is pressed
       await calendarEditor.dayCell(2026, 5, 8).click();
@@ -82,7 +82,7 @@ doneExit.describe("Calendar editing — state transition testing", () => {
       await expect
         .poll(() => overrideKeys(request, sessionToken))
         .toEqual(["2026-06"]);
-      await expect(groupModal.monthlySection).toBeVisible();
+      await expect(groupPage.monthlySection).toBeVisible();
       await expect(calendarEditor.container).toBeHidden();
     },
   );
@@ -96,9 +96,9 @@ cancelExit.describe("Calendar editing — state transition testing", () => {
   cancelExit(
     "Cancel discards the selection and returns to the list",
     async ({ actor, request, sessionToken }) => {
-      const { calendarEditor, groupModal, monthlyOverrides } =
+      const { calendarEditor, groupPage, monthlyOverrides } =
         actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+      await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
       await calendarEditor.dayCell(2026, 5, 8).click();
       await calendarEditor.cancelButton.click();
@@ -113,8 +113,8 @@ cancelExit.describe("Calendar editing — state transition testing", () => {
         "(0 lessons)",
       );
       expect(await overrideKeys(request, sessionToken)).toEqual([]);
-      await expect(groupModal.monthlySection).toBeVisible();
-      await expect(groupModal.modal).toBeVisible();
+      await expect(groupPage.monthlySection).toBeVisible();
+      await expect(groupPage.section).toBeVisible();
     },
   );
 });
@@ -130,7 +130,7 @@ escapeExitDuringEdit.describe(
       "Escape asks before throwing away a pending selection",
       async ({ actor, page }) => {
         const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-        await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+        await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
         // Given a day picked but not saved
         await calendarEditor.dayCell(2026, 5, 8).click();

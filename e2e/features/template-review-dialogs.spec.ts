@@ -3,7 +3,7 @@ import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { formatCurrency } from "../ui/support/formatters";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 
 /**
  * The review dialog, on the same footing as the group dialog. (Until batch
@@ -52,9 +52,9 @@ reviewBackdrop.describe(
     reviewBackdrop(
       "A click on the backdrop closes the review dialog",
       async ({ actor, page }) => {
-        const { monthlyOverrides, reviewModal, groupModal } =
+        const { monthlyOverrides, reviewModal, groupPage } =
           actor.abilityTo(BrowseTheWeb);
-        await actor.attemptsTo(openGroupCard("Copy Group"));
+        await actor.attemptsTo(openGroup("Copy Group"));
         await monthlyOverrides.copyPaymentMessage(MONTH);
         await expect(reviewModal.modal).toBeVisible();
 
@@ -63,7 +63,7 @@ reviewBackdrop.describe(
         // The review dialog goes and the group dialog behind it stays: closing
         // the top dialog must not close the one that opened it.
         await expect(reviewModal.modal).toBeHidden();
-        await expect(groupModal.modal).toBeVisible();
+        await expect(groupPage.section).toBeVisible();
       },
     );
   },
@@ -82,9 +82,9 @@ keyboardCopy.describe(
     keyboardCopy(
       "Open the message, read it, copy it and land back on the row",
       async ({ actor, page }) => {
-        const { monthlyOverrides, reviewModal, groupModal } =
+        const { monthlyOverrides, reviewModal, groupPage } =
           actor.abilityTo(BrowseTheWeb);
-        await actor.attemptsTo(openGroupCard("Copy Group"));
+        await actor.attemptsTo(openGroup("Copy Group"));
 
         // The month row's copy control is a real button, so Tab reaches it and
         // Enter opens the review dialog.
@@ -118,7 +118,7 @@ keyboardCopy.describe(
         // And focus is back on the control that opened it, inside the group
         // dialog, so the next month's message is one Tab away rather than a
         // journey from the top.
-        await expect(groupModal.modal).toBeVisible();
+        await expect(groupPage.section).toBeVisible();
         await expect(monthlyOverrides.copyButton(MONTH)).toBeFocused();
       },
     );

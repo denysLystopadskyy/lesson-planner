@@ -3,7 +3,7 @@ import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { formatCurrency } from "../ui/support/formatters";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
 
 /**
@@ -51,7 +51,7 @@ copyWorks.describe("Copying the message — decision table", () => {
     "A successful copy writes the message and closes the dialog",
     async ({ actor }) => {
       const { page, reviewModal } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard("Copy Group"));
+      await actor.attemptsTo(openGroup("Copy Group"));
       await actor.attemptsTo(openPaymentMessageForMonth(MONTH));
 
       await reviewModal.copyButton.click();
@@ -76,7 +76,7 @@ copyFails.describe("Copying the message — decision table", () => {
     "A failed copy tells the user instead of claiming success",
     async ({ actor }) => {
       const { reviewModal } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard("Copy Group"));
+      await actor.attemptsTo(openGroup("Copy Group"));
       await actor.attemptsTo(openPaymentMessageForMonth(MONTH));
 
       // Given a clipboard that refuses — what a real browser does when the
@@ -117,7 +117,7 @@ nothingToCopy.describe("Copying the message — decision table", () => {
     "A month with no lessons offers no copy control",
     async ({ actor }) => {
       const { monthlyOverrides } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard("Copy Group"));
+      await actor.attemptsTo(openGroup("Copy Group"));
 
       // An override with an empty date list renders no row of its own, so the
       // only row is the current month — and its control is disabled.

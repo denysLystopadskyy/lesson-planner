@@ -1,12 +1,9 @@
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
-import {
-  addGroup,
-  closeModalWithEscape,
-  openGroupCard,
-} from "../ui/screenplay/tasks/group-tasks";
-import { groupCardLessonCount } from "../ui/screenplay/questions/group-questions";
+import { addGroup, openGroup } from "../ui/screenplay/tasks/group-tasks";
+import { openCalendar } from "../ui/screenplay/tasks/place-tasks";
+import { groupRowLessonCount } from "../ui/screenplay/questions/group-questions";
 import { emptyStateVisible } from "../ui/screenplay/assertions/planner-assertions";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 
@@ -79,9 +76,9 @@ emptyPlanner("A group can be added from the empty state", async ({ actor }) => {
   );
 
   // Then its card appears, counting no lessons yet.
-  await expect(
-    await actor.asks(groupCardLessonCount("Smoke Group")),
-  ).toHaveText("0 planned lessons");
+  await expect(await actor.asks(groupRowLessonCount("Smoke Group"))).toHaveText(
+    "0 planned lessons",
+  );
 });
 
 /**
@@ -102,7 +99,7 @@ const oneGroup = configureTest({
 oneGroup(
   "Closed modals stay out of the tab order and the accessibility tree",
   async ({ actor }) => {
-    const { page, planner, groupModal, reviewModal } =
+    const { page, planner, groupPage, reviewModal } =
       actor.abilityTo(BrowseTheWeb);
 
     // Given the planner with every dialog closed
@@ -113,21 +110,21 @@ oneGroup(
       "no dialog control should be reachable while every dialog is closed",
     ).toHaveText(REACHABLE_WITH_ONE_GROUP);
 
-    for (const modal of [groupModal.modal, reviewModal.modal]) {
+    for (const modal of [groupPage.section, reviewModal.modal]) {
       await expect(modal).toBeHidden();
     }
 
     // When a dialog is opened, its controls join the accessibility tree.
-    await actor.attemptsTo(openGroupCard("Reachability Group"));
-    await expect(groupModal.modal).toBeVisible();
+    await actor.attemptsTo(openGroup("Reachability Group"));
+    await expect(groupPage.section).toBeVisible();
     await expect(
       page.getByRole("button"),
       "the open dialog should add controls beyond the toolbar",
     ).not.toHaveText(REACHABLE_WITH_ONE_GROUP);
 
     // When it is closed again, Then they leave it.
-    await actor.attemptsTo(closeModalWithEscape());
-    await expect(groupModal.modal).toBeHidden();
+    await actor.attemptsTo(openCalendar());
+    await expect(groupPage.section).toBeHidden();
     await expect(
       page.getByRole("button"),
       "closing the dialog should return the page to the toolbar and the cards",

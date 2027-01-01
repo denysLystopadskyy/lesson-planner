@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import type { GroupModal } from "../../pages/group-modal";
+import type { GroupPage } from "../../pages/group-page";
 import { BrowseTheWeb } from "../abilities/browse-the-web";
 import type { Task } from "../actor";
 import { step } from "../../support/steps";
@@ -14,24 +14,24 @@ export type TypedTimes = {
 
 /** Fills the editor. A day that is not shown is added first, as she would. */
 const fillTimes = async (
-  groupModal: GroupModal,
+  groupPage: GroupPage,
   { participants, minutes, times = {} }: TypedTimes,
 ): Promise<void> => {
-  await expect(groupModal.participantsInput).toBeVisible();
+  await expect(groupPage.participantsInput).toBeVisible();
   if (participants !== undefined) {
-    await groupModal.participantsInput.fill(participants);
+    await groupPage.participantsInput.fill(participants);
   }
   if (minutes !== undefined) {
-    if (await groupModal.changeLengthButton.isVisible()) {
-      await groupModal.changeLengthButton.click();
+    if (await groupPage.changeLengthButton.isVisible()) {
+      await groupPage.changeLengthButton.click();
     }
-    await groupModal.lengthInput.fill(minutes);
+    await groupPage.lengthInput.fill(minutes);
   }
   for (const [day, time] of Object.entries(times)) {
-    if (!(await groupModal.dayInput(day).isVisible())) {
-      await groupModal.addDay(day);
+    if (!(await groupPage.dayInput(day).isVisible())) {
+      await groupPage.addDay(day);
     }
-    await groupModal.dayInput(day).fill(time);
+    await groupPage.dayInput(day).fill(time);
   }
 };
 
@@ -47,19 +47,19 @@ export const typeTimes =
   (typed: TypedTimes): Task =>
   async (actor) => {
     await step("Type people and times", async () => {
-      await fillTimes(actor.abilityTo(BrowseTheWeb).groupModal, typed);
+      await fillTimes(actor.abilityTo(BrowseTheWeb).groupPage, typed);
     });
   };
 
 /** Save, Next, or Save and next: the one main button of the dialog. */
 export const saveEditor = (): Task => async (actor) => {
   await step("Save the editor", async () => {
-    await actor.abilityTo(BrowseTheWeb).groupModal.saveGroup();
+    await actor.abilityTo(BrowseTheWeb).groupPage.saveGroup();
   });
 };
 
 export const skipGroup = (): Task => async (actor) => {
   await step("Skip this group", async () => {
-    await actor.abilityTo(BrowseTheWeb).groupModal.skipButton.click();
+    await actor.abilityTo(BrowseTheWeb).groupPage.skipButton.click();
   });
 };

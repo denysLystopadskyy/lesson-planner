@@ -3,7 +3,7 @@ import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 import {
   serverGroupNames,
   serverPriceOf,
@@ -80,19 +80,19 @@ saveExit.describe("Leaving the group form — decision table", () => {
   saveExit(
     "Save keeps the change and leaves the dialog open",
     async ({ actor, request, sessionToken }) => {
-      const { groupModal } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard(START_NAME));
+      const { groupPage } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openGroup(START_NAME));
 
-      await groupModal.enterEditMode();
-      await groupModal.groupNameInput.fill("Saved Name");
-      await groupModal.saveGroup();
+      await groupPage.enterEditMode();
+      await groupPage.groupNameInput.fill("Saved Name");
+      await groupPage.saveGroup();
 
       // The account holds the new name once the save has gone out (the save is
       // debounced, so the spec waits for the server and not for a clock).
       await expect
         .poll(() => serverGroupNames(request, tokenOf(sessionToken)))
         .toEqual(["Saved Name"]);
-      await expect(groupModal.modal).toBeVisible();
+      await expect(groupPage.section).toBeVisible();
     },
   );
 });
@@ -105,17 +105,17 @@ cancelNameExit.describe("Leaving the group form — decision table", () => {
   cancelNameExit(
     "Cancel discards a name edit",
     async ({ actor, page, request, sessionToken }) => {
-      const { groupModal } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard(START_NAME));
+      const { groupPage } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openGroup(START_NAME));
 
-      await groupModal.enterEditMode();
-      await groupModal.groupNameInput.fill("Discarded");
-      await groupModal.cancelButton.click();
+      await groupPage.enterEditMode();
+      await groupPage.groupNameInput.fill("Discarded");
+      await groupPage.cancelButton.click();
 
       await expectNameKept(page, request, sessionToken);
       // Cancel leaves edit mode but keeps the dialog open — it cancels the edit,
       // not the dialog. Escape and the overlay are what close it.
-      await expect(groupModal.modal).toBeVisible();
+      await expect(groupPage.section).toBeVisible();
     },
   );
 });
@@ -126,16 +126,16 @@ escapeExit.describe("Leaving the group form — decision table", () => {
   escapeExit(
     "Escape asks, discards the edit and closes the dialog",
     async ({ actor, page, request, sessionToken }) => {
-      const { groupModal } = actor.abilityTo(BrowseTheWeb);
+      const { groupPage } = actor.abilityTo(BrowseTheWeb);
       const asked = acceptingQuestions(page);
-      await actor.attemptsTo(openGroupCard(START_NAME));
+      await actor.attemptsTo(openGroup(START_NAME));
 
-      await groupModal.enterEditMode();
-      await groupModal.groupNameInput.fill("Never Saved");
+      await groupPage.enterEditMode();
+      await groupPage.groupNameInput.fill("Never Saved");
       await page.keyboard.press("Escape");
 
       await expectNameKept(page, request, sessionToken);
-      await expect(groupModal.modal).toBeHidden();
+      await expect(groupPage.section).toBeHidden();
       expect(asked).toEqual([ASKS]);
     },
   );
@@ -147,18 +147,18 @@ overlayExit.describe("Leaving the group form — decision table", () => {
   overlayExit(
     "Clicking the overlay asks, discards the edit and closes the dialog",
     async ({ actor, page, request, sessionToken }) => {
-      const { groupModal } = actor.abilityTo(BrowseTheWeb);
+      const { groupPage } = actor.abilityTo(BrowseTheWeb);
       const asked = acceptingQuestions(page);
-      await actor.attemptsTo(openGroupCard(START_NAME));
+      await actor.attemptsTo(openGroup(START_NAME));
 
-      await groupModal.enterEditMode();
-      await groupModal.groupNameInput.fill("Never Saved");
+      await groupPage.enterEditMode();
+      await groupPage.groupNameInput.fill("Never Saved");
       // The overlay is the dialog's backdrop; clicking its corner avoids the
       // panel in the middle.
-      await groupModal.modal.click({ position: { x: 5, y: 5 } });
+      await groupPage.section.click({ position: { x: 5, y: 5 } });
 
       await expectNameKept(page, request, sessionToken);
-      await expect(groupModal.modal).toBeHidden();
+      await expect(groupPage.section).toBeHidden();
       expect(asked).toEqual([ASKS]);
     },
   );
@@ -170,30 +170,30 @@ noChangeExit.describe("Leaving the group form — decision table", () => {
   noChangeExit(
     "Leaving without changing anything is a no-op, however you leave",
     async ({ actor, page, request, sessionToken }) => {
-      const { groupModal } = actor.abilityTo(BrowseTheWeb);
+      const { groupPage } = actor.abilityTo(BrowseTheWeb);
 
       // The "without changes" column collapses to one case: nothing the four
       // exits do can alter state that was never edited.
       for (const leave of [
         async () => {
-          await groupModal.enterEditMode();
-          await groupModal.saveGroup();
+          await groupPage.enterEditMode();
+          await groupPage.saveGroup();
         },
         async () => {
-          await groupModal.enterEditMode();
-          await groupModal.cancelButton.click();
+          await groupPage.enterEditMode();
+          await groupPage.cancelButton.click();
         },
         async () => {
           await page.keyboard.press("Escape");
         },
       ]) {
-        await actor.attemptsTo(openGroupCard(START_NAME));
+        await actor.attemptsTo(openGroup(START_NAME));
         await leave();
         await expectNameKept(page, request, sessionToken);
         // Reopening shows the price the planner holds, and the account agrees.
         await page.keyboard.press("Escape");
-        await actor.attemptsTo(openGroupCard(START_NAME));
-        await expect(groupModal.priceDisplay).toHaveText("UAH 100.00");
+        await actor.attemptsTo(openGroup(START_NAME));
+        await expect(groupPage.priceDisplay).toHaveText("UAH 100.00");
         expect(
           await serverPriceOf(request, tokenOf(sessionToken), START_NAME),
         ).toBe(START_PRICE);

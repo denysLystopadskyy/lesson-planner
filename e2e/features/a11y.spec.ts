@@ -13,7 +13,7 @@ import {
 } from "../ui/screenplay/tasks/account-tasks";
 import { openLessonTime } from "../ui/screenplay/tasks/week-tasks";
 import { startGroupSetup } from "../ui/screenplay/tasks/group-setup-tasks";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 import { openScheduleEditor } from "../ui/screenplay/tasks/schedule-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
 import { askToClearAllData } from "../ui/screenplay/tasks/data-reset-tasks";
@@ -151,7 +151,7 @@ main.describe("Accessibility", () => {
     "The group dialog has no axe violations",
     { tag: "@a11y" },
     async ({ actor, page }) => {
-      await actor.attemptsTo(openGroupCard("Monday Beginners"));
+      await actor.attemptsTo(openGroup("Monday Beginners"));
 
       const violations = await violationsOn(page);
 
@@ -165,9 +165,9 @@ main.describe("Accessibility", () => {
     async ({ actor, page }) => {
       // The form is where the label-to-control relationships live, so it is the
       // view a scan has most to say about.
-      const { groupModal } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard("Monday Beginners"));
-      await groupModal.editInfoButton.click();
+      const { groupPage } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openGroup("Monday Beginners"));
+      await groupPage.editInfoButton.click();
 
       const violations = await violationsOn(page);
 
@@ -180,7 +180,7 @@ main.describe("Accessibility", () => {
     { tag: "@a11y" },
     async ({ actor, page }) => {
       await actor.attemptsTo(
-        openGroupCard("Monday Beginners"),
+        openGroup("Monday Beginners"),
         openScheduleEditor(),
       );
 
@@ -195,11 +195,11 @@ main.describe("Accessibility", () => {
     "The editor of the first setup has no axe violations",
     { tag: "@a11y" },
     async ({ actor, page }) => {
-      const { groupModal } = actor.abilityTo(BrowseTheWeb);
+      const { groupPage } = actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(startGroupSetup());
-      await expect(groupModal.participantsInput).toBeVisible();
-      await groupModal.addDayButton.click();
-      await groupModal.changeLengthButton.click();
+      await expect(groupPage.participantsInput).toBeVisible();
+      await groupPage.addDayButton.click();
+      await groupPage.changeLengthButton.click();
 
       const violations = await violationsOn(page);
 
@@ -271,7 +271,7 @@ main.describe("Accessibility", () => {
     { tag: "@a11y" },
     async ({ actor, page }) => {
       await actor.attemptsTo(
-        openGroupCard("Monday Beginners"),
+        openGroup("Monday Beginners"),
         openPaymentMessageForMonth(MONTH),
       );
 
@@ -312,7 +312,7 @@ keyboard.describe("Accessibility", () => {
     "A group can be opened with the keyboard alone",
     { tag: "@a11y" },
     async ({ actor, page }) => {
-      const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+      const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
 
       // Focus must arrive by Tab, never `locator.focus()`: Chromium does not
       // match `:focus-visible` on programmatic focus, so a ring assertion after
@@ -328,7 +328,7 @@ keyboard.describe("Accessibility", () => {
       }
       await page.keyboard.press("Enter");
 
-      await expect(groupModal.modal).toBeVisible();
+      await expect(groupPage.section).toBeVisible();
     },
   );
 
@@ -338,16 +338,14 @@ keyboard.describe("Accessibility", () => {
     async ({ actor, page }) => {
       // 2.4.3. Losing the caret to the top of the page after every dialog is
       // the difference between a usable keyboard journey and a maddening one.
-      const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard("Monday Beginners"));
-      await expect(groupModal.modal).toBeVisible();
+      const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openGroup("Monday Beginners"));
+      await expect(groupPage.section).toBeVisible();
 
       await page.keyboard.press("Escape");
 
-      await expect(groupModal.modal).toBeHidden();
-      await expect(
-        planner.groupCardOpenButton("Monday Beginners"),
-      ).toBeFocused();
+      await expect(groupPage.section).toBeHidden();
+      await expect(planner.groupNameButton("Monday Beginners")).toBeFocused();
     },
   );
 
@@ -367,13 +365,13 @@ keyboard.describe("Accessibility", () => {
       // reaching it is not a leak, so a test demanding focus never leave the
       // subtree would fail on correct behaviour. Measured, not assumed: the
       // first version of this test failed on `BODY#` after four tabs.
-      const { groupModal } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard("Monday Beginners"));
+      const { groupPage } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openGroup("Monday Beginners"));
 
       const seen: string[] = [];
       for (let press = 0; press < 25; press += 1) {
         await page.keyboard.press("Tab");
-        const focused = await groupModal.modal.evaluate((dialog) => {
+        const focused = await groupPage.section.evaluate((dialog) => {
           const active = document.activeElement;
           return {
             inside: dialog.contains(active),

@@ -29,11 +29,14 @@ export class MonthlyOverrides {
     return this.rowByMonthKey(key).getByTestId("price-per-lesson");
   }
 
-  async copyPaymentMessage(key: string) {
-    await this.copyButton(key).click();
+  /** The name of the month, which opens its lesson dates. */
+  openDatesButton(key: string) {
+    return this.rowByMonthKey(key)
+      .getByTestId("month-name")
+      .getByRole("button");
   }
 
-  async isCopyEnabled(key: string) {
-    return this.copyButton(key).isEnabled();
+  async copyPaymentMessage(key: string) {
+    await this.copyButton(key).click();
   }
 }

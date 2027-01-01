@@ -16,10 +16,10 @@ import { Actor } from "../ui/screenplay/actor";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import {
   addGroup,
-  closeModalWithEscape,
   editGroupInfo,
-  openGroupCard,
+  openGroup,
 } from "../ui/screenplay/tasks/group-tasks";
+import { openCalendar } from "../ui/screenplay/tasks/place-tasks";
 import {
   saveEditor,
   startGroupSetup,
@@ -93,7 +93,7 @@ signedIn.describe(
         // Given the first tab adds a group and saves it,
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         await expect(page.locator("#syncIndicator")).toHaveText(SAVED);
         await expect
@@ -110,13 +110,13 @@ signedIn.describe(
 
         // When the second tab, still on the old planner, changes its group,
         await other.actor.attemptsTo(
-          openGroupCard("Monday Beginners"),
+          openGroup("Monday Beginners"),
           editGroupInfo({
             name: "Monday Beginners",
             price: 320,
             currency: "UAH",
           }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
 
         // Then its save goes through, it sees that the planner moved on, and
@@ -148,13 +148,13 @@ signedIn.describe(
 
         // Given the first tab renames the group and saves it,
         await actor.attemptsTo(
-          openGroupCard("Monday Beginners"),
+          openGroup("Monday Beginners"),
           editGroupInfo({
             name: "From The First Tab",
             price: 300,
             currency: "UAH",
           }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         await expect(page.getByTestId("group-card-name")).toHaveText([
           "From The First Tab",
@@ -163,13 +163,13 @@ signedIn.describe(
 
         // When the second tab renames the same group,
         await other.actor.attemptsTo(
-          openGroupCard("Monday Beginners"),
+          openGroup("Monday Beginners"),
           editGroupInfo({
             name: "From The Second Tab",
             price: 300,
             currency: "UAH",
           }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
 
         // Then it is asked, and nothing is overwritten yet,
@@ -237,9 +237,9 @@ const renameOnItsWay = async (
   other: { page: Page; actor: Actor },
 ) => {
   await first.actor.attemptsTo(
-    openGroupCard("Monday Beginners"),
+    openGroup("Monday Beginners"),
     editGroupInfo({ name: "Monday Beginners", price: 450, currency: "UAH" }),
-    closeModalWithEscape(),
+    openCalendar(),
   );
   await expect(first.page.locator("#syncIndicator")).toHaveText(SAVED);
   let release = (): void => undefined;
@@ -252,7 +252,7 @@ const renameOnItsWay = async (
   });
   const sent = other.page.waitForRequest("**/api/planner/changes");
   await other.actor.attemptsTo(
-    openGroupCard("Monday Beginners"),
+    openGroup("Monday Beginners"),
     editGroupInfo({ name: "Renamed", price: 300, currency: "UAH" }),
   );
   await sent;
@@ -300,7 +300,7 @@ withLessons.describe(
         await expect(other.page.locator("#conflictModal")).toHaveCount(0);
 
         // then no form with the old price is left to save.
-        await expect(other.page.locator("#groupModal")).toHaveCount(0);
+        await expect(other.page.locator("#groupPage")).toHaveCount(0);
         await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
         expect(await theGroups(request, token)).toEqual([FIRST_TAB_SAVED]);
       },
@@ -364,7 +364,7 @@ withLessons.describe(
 
         await expect(other.page.locator("#conflictModal")).toHaveCount(0);
         await expect(calendar).toHaveCount(0);
-        await expect(other.page.locator("#groupModal")).toHaveCount(0);
+        await expect(other.page.locator("#groupPage")).toHaveCount(0);
         await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
         expect(await theGroups(request, token)).toEqual([FIRST_TAB_SAVED]);
       },
@@ -388,7 +388,7 @@ withLessons.describe(
         await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
         // and the message she opens now has the saved price.
         await other.actor.attemptsTo(
-          openGroupCard("Monday Beginners"),
+          openGroup("Monday Beginners"),
           openPaymentMessageForMonth("2026-06"),
         );
         await expect(other.page.locator("#reviewTextarea")).toHaveValue(/900/);
@@ -408,7 +408,7 @@ withLessons.describe(
         // Given the first tab also added a group, which only a load can show,
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         const { release } = await renameOnItsWay({ page, actor }, other);
         await other.page.locator("#editGroupInfoBtn").click();
@@ -428,11 +428,11 @@ withLessons.describe(
         await expect(useSaved(other.page)).toBeVisible();
         expect(opened).toHaveLength(0);
         await useSaved(other.page).click();
-        await expect(other.page.locator("#groupModal")).toHaveCount(0);
+        await expect(other.page.locator("#groupPage")).toHaveCount(0);
         await expect.poll(() => opened.length).toBe(1);
 
         // and when she opens the same group's form before the load answers,
-        await other.actor.attemptsTo(openGroupCard("Monday Beginners"));
+        await other.actor.attemptsTo(openGroup("Monday Beginners"));
         await other.page.locator("#editGroupInfoBtn").click();
         await expect(other.page.locator("#groupPriceInput")).toHaveValue("450");
         const answered = other.page.waitForResponse("**/api/planner/open");
@@ -445,7 +445,7 @@ withLessons.describe(
         await expect(names).toHaveText(["Monday Beginners"]);
 
         // until she closes it.
-        await other.actor.attemptsTo(closeModalWithEscape());
+        await other.actor.attemptsTo(openCalendar());
         await expect(names).toHaveText(["Friday Juniors", "Monday Beginners"]);
         await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
         expect(
@@ -462,8 +462,8 @@ withLessons.describe(
         const token = tokenOf(sessionToken);
         const other = await secondTab(context, page.url(), token);
         const { release } = await renameOnItsWay({ page, actor }, other);
-        await other.actor.attemptsTo(closeModalWithEscape());
-        await expect(other.page.locator("#groupModal")).toHaveCount(0);
+        await other.actor.attemptsTo(openCalendar());
+        await expect(other.page.locator("#groupPage")).toHaveCount(0);
         await other.page.getByRole("button", { name: "Next week" }).click();
         await expect(other.page).toHaveURL(/#\/week\//);
         const week = other.page.url();
@@ -522,15 +522,15 @@ withLessons.describe(
       async ({ actor, page, context, request, sessionToken }) => {
         const token = tokenOf(sessionToken);
         const other = await secondTab(context, page.url(), token);
-        const { groupModal } = other.actor.abilityTo(BrowseTheWeb);
+        const { groupPage } = other.actor.abilityTo(BrowseTheWeb);
         const { release } = await renameOnItsWay({ page, actor }, other);
         // Given she starts the setup, which copies this screen,
         await other.actor.attemptsTo(
-          closeModalWithEscape(),
+          openCalendar(),
           startGroupSetup(),
           typeTimes({ participants: "4" }),
         );
-        await expect(groupModal.title).toHaveText("Renamed");
+        await expect(groupPage.title).toHaveText("Renamed");
 
         // when the conflict comes and she takes the saved version,
         release();
@@ -538,7 +538,7 @@ withLessons.describe(
 
         // then the editor is gone, and nothing of it was saved.
         await expect(other.page.locator("#conflictModal")).toHaveCount(0);
-        await expect(groupModal.modal).toHaveCount(0);
+        await expect(groupPage.section).toHaveCount(0);
         await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
         expect(await theGroups(request, token)).toEqual([FIRST_TAB_SAVED]);
       },
@@ -556,7 +556,7 @@ withLessons.describe(
         const { weekView } = other.actor.abilityTo(BrowseTheWeb);
         const { release } = await renameOnItsWay({ page, actor }, other);
         await other.actor.attemptsTo(
-          closeModalWithEscape(),
+          openCalendar(),
           openLessonTime("Renamed", "Mon 15 Jun"),
         );
         await weekView.timeInput.fill("10:00");
@@ -584,14 +584,14 @@ withTwoGroups.describe(
           "Monday Beginners",
           "Tuesday",
         ]);
-        const { groupModal } = other.actor.abilityTo(BrowseTheWeb);
+        const { groupPage } = other.actor.abilityTo(BrowseTheWeb);
         const names = other.page.getByTestId("group-card-name");
         // Given the first tab added a group, and the second tab's own save is
         // on its way: its answer will say that another tab saved,
         const added = nextSaveAnswer(page);
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         expect((await added).status()).toBe(200);
         let release = (): void => undefined;
@@ -607,16 +607,16 @@ withTwoGroups.describe(
           if (sent.url().endsWith("/api/planner/open")) opened.push(sent.url());
         });
         await other.actor.attemptsTo(
-          openGroupCard("Monday Beginners"),
+          openGroup("Monday Beginners"),
           editGroupInfo({
             name: "Monday Beginners",
             price: 320,
             currency: "UAH",
           }),
-          closeModalWithEscape(),
+          openCalendar(),
           startGroupSetup(),
         );
-        await expect(groupModal.title).toHaveText("Monday Beginners");
+        await expect(groupPage.title).toHaveText("Monday Beginners");
 
         // when the answer comes while the setup is open,
         const answer = nextSaveAnswer(other.page);
@@ -625,7 +625,7 @@ withTwoGroups.describe(
         await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
 
         // then nothing is loaded under it,
-        await expect(groupModal.modal).toBeVisible();
+        await expect(groupPage.section).toBeVisible();
         expect(opened).toHaveLength(0);
         await expect(names).toHaveText(["Monday Beginners", "Tuesday"]);
 
@@ -636,12 +636,12 @@ withTwoGroups.describe(
           saveEditor(),
         );
         expect((await next).status()).toBe(200);
-        await expect(groupModal.title).toHaveText("Tuesday");
+        await expect(groupPage.title).toHaveText("Tuesday");
         await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
         expect(opened).toHaveLength(0);
 
         // and the load runs once it is closed.
-        await other.actor.attemptsTo(closeModalWithEscape());
+        await other.actor.attemptsTo(openCalendar());
         await expect(names).toHaveText([
           "Friday Juniors",
           "Monday Beginners",
@@ -725,9 +725,9 @@ const replacedUnder = async (
   });
   const sent = other.page.waitForRequest("**/api/planner/changes");
   await other.actor.attemptsTo(
-    openGroupCard("Monday Beginners"),
+    openGroup("Monday Beginners"),
     editGroupInfo({ name: "Renamed Too Late", price: 300, currency: "UAH" }),
-    closeModalWithEscape(),
+    openCalendar(),
   );
   await sent;
   await meanwhile();
@@ -775,7 +775,7 @@ signedIn.describe(
         // when the other tab, still on the old planner, renames its group
         // (the group's own dialog stays open),
         await other.actor.attemptsTo(
-          openGroupCard("Monday Beginners"),
+          openGroup("Monday Beginners"),
           editGroupInfo({
             name: "Renamed Too Late",
             price: 300,

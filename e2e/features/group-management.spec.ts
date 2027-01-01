@@ -5,15 +5,15 @@ import { buildGroup, pickCurrency } from "../ui/support/test-data";
 import { expectAriaSnapshot } from "../ui/support/aria-snapshot";
 import {
   addGroup,
-  closeModalWithEscape,
   deleteGroup,
   editGroupInfo,
-  openGroupCard,
+  openGroup,
 } from "../ui/screenplay/tasks/group-tasks";
-import { groupCardLessonCount } from "../ui/screenplay/questions/group-questions";
+import { openCalendar } from "../ui/screenplay/tasks/place-tasks";
+import { groupRowLessonCount } from "../ui/screenplay/questions/group-questions";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import {
-  groupCardVisible,
+  groupRowVisible,
   groupInfoUpdated,
 } from "../ui/screenplay/assertions/group-assertions";
 import { emptyStateVisible } from "../ui/screenplay/assertions/planner-assertions";
@@ -56,7 +56,7 @@ addGroupTest.describe("Group management — state transition testing", () => {
 
     // Then its card appears in the list, counting no lessons yet.
     await expect(
-      await actor.asks(groupCardLessonCount(addGroupData.name)),
+      await actor.asks(groupRowLessonCount(addGroupData.name)),
     ).toHaveText("0 planned lessons");
   });
 });
@@ -75,7 +75,7 @@ editGroupTest.describe("Group editing — state transition testing", () => {
     "Editing name, price and currency updates both the modal and the card",
     async ({ actor }) => {
       // Given an existing group, opened
-      await actor.attemptsTo(openGroupCard(editGroupExisting.name));
+      await actor.attemptsTo(openGroup(editGroupExisting.name));
 
       // The dialog's structure is checked once, as an accessibility smoke check.
       // The assertions that carry the meaning of this test come after it.
@@ -84,7 +84,7 @@ editGroupTest.describe("Group editing — state transition testing", () => {
       // always renders for the current month. It is month- and year-agnostic on
       // purpose: the seeded group has no lessons, so exactly one row renders and
       // this stays true across any month or year boundary without clock control.
-      const modal = actor.abilityTo(BrowseTheWeb).groupModal.panel;
+      const modal = actor.abilityTo(BrowseTheWeb).groupPage.section;
       await expectAriaSnapshot(
         modal,
         `
@@ -124,8 +124,8 @@ editGroupTest.describe("Group editing — state transition testing", () => {
       );
 
       // And the card behind it follows the rename.
-      await actor.attemptsTo(closeModalWithEscape());
-      await actor.verifies(groupCardVisible(updatedName));
+      await actor.attemptsTo(openCalendar());
+      await actor.verifies(groupRowVisible(updatedName));
     },
   );
 });
@@ -144,7 +144,7 @@ deleteGroupTest.describe("Group deletion — state transition testing", () => {
     "Deleting the only group returns the planner to its empty state",
     async ({ actor, page }) => {
       // Given the only group, opened
-      await actor.attemptsTo(openGroupCard(deleteGroupExisting.name));
+      await actor.attemptsTo(openGroup(deleteGroupExisting.name));
 
       // When the user deletes it and confirms
       const dialogPromise = page.waitForEvent("dialog");
