@@ -589,7 +589,7 @@ updated_at)` with primary key `(user_id, key)`, and `document_versions`
 
   **A migration that must be atomic does not use these two tools.** They do not
   promise one transaction. It runs through `run_sql_transaction`, on the
-  temporary branch and on `production` (batch 8.11 below).
+  temporary branch and on `production` ("Built in batch 8.11" above).
 
   Preview branches inherit the tables. This resolves the TBD below on
   preview branches: **each preview gets its own Neon branch, made by the Vercel
