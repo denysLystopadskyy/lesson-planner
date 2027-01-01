@@ -405,7 +405,7 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 
 ### 10.1 — The new look in the code (#176)
 
-- **Status (2027-01-01):** in review. The owner saw the pictures and answered "Approve as shown". The [batch page](../../plan/p10-01-new-look.md) says for each of the eight approved calls where it lands. The 12 pixels of the letters are decided in 10.4, which builds the first badge.
+- **Status (2027-01-01):** merged (#185, `93d9819`) and live. The owner's release steps R1 to R8 are not done yet. The owner saw the pictures and answered "Approve as shown". The [batch page](../../plan/p10-01-new-look.md) says for each of the eight approved calls where it lands. The 12 pixels of the letters are decided in 10.4, which builds the first badge.
 - **Needs:** the owner's yes to this plan. The owner sees the new pictures before the merge.
 - **What she sees after the merge:** the same screens in the new look.
 - **Delivers:** the tokens of the approved design system (`docs/superpowers/specs/2026-12-31-design-system.md`, in pull request 175) in `app/src/styles.css`, and the shared controls (buttons, fields, dialogs, cards) in that look. No layout and no flow changes. Parts that the redesign removes (the week section, the toolbar) get the tokens only.
@@ -436,7 +436,7 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 
 ### 8.9a — Amounts for any period, rules only (#127, proposal C)
 
-- **Status (2027-01-01):** in review. The [batch page](../../plan/p8-09a-amounts.md) names the source of each rule.
+- **Status (2027-01-01):** merged and closed (#186, `ae06422`). It has no release steps, because no screen uses it. The [batch page](../../plan/p8-09a-amounts.md) names the source of each rule.
 - **Needs:** 8.8a.
 - **What she sees after the merge:** nothing new.
 - **Delivers:** the rules that give "Given" and "If every lesson is given" for a day, a week or a month, for each currency. No screen.
@@ -507,6 +507,7 @@ Google Calendar, payments, and Classroom with Miro each get their own design and
 2. Done on 2026-12-31: the owner approved the design system.
 3. Approve one demo for each screen batch: 10.2, 10.3, 10.4, 8.8b with 8.9b, and 8.8c. Show the teacher the mock-ups before 10.3 (proposal E), and the demo of the calendar, the actions and the money before 10.4.
 4. Before Phase 9: the small trial with a real Google account (the note, Part 5, "Must be true before this part is built").
+5. Do release steps R1 to R8 of batch 10.1 on the live site, with your own account ([its page](../../plan/p10-01-new-look.md)). Not done yet. (Added after the approval, 2027-01-01.)
 
 ## Not verified
 

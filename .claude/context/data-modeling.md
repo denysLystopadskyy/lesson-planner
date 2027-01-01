@@ -217,11 +217,11 @@ Owner decision, in chat, 2026-12-17, after reading RP-12.
 
 - **Built in batch 10.2 (2027-01-01).** Her defaults for new groups
   ([10.2 page](../../docs/plan/p10-02-account.md)).
-  - **DM-40. A default is copied when the group is made, and never followed.** A
+  - **DM-41. A default is copied when the group is made, and never followed.** A
     group holds its own price, currency and length. So a changed default touches
     no group that exists. (The design of 2026-12-31, Part 4.) A lesson is
     different: it follows the usual time of its group (DM-33).
-  - **DM-41. A field that is added to a stored document is optional, and one
+  - **DM-42. A field that is added to a stored document is optional, and one
     function says what its absence means.** Every stored document and every backup
     file lacks it. Do not fill it in at load: the copy on the screen would differ
     from the saved one, and the checksum of an older file would not fit. The type

@@ -80,12 +80,15 @@ The phases, the merge order and every batch page are in the
 - **The next work is the rest of Phase 8 and Phase 10, then Phase 9** (lesson
   tracking, approved 2026-12-17; the redesign batch plan, approved 2026-12-31):
   the [plan](docs/superpowers/plans/2026-12-17-lesson-tracking.md) has every
-  batch. Merged: 8.1 to 8.8a. **Batch 8.8a is closed and live** (2026-12-31,
-  `efc6240`): the owner checked it in release steps R1 to R3, and R4 is not
-  verified. The teacher's first open of this version is not verified. **Next:
-  10.1** ([#176](https://github.com/denysLystopadskyy/lesson-planner/issues/176),
-  the new look in the code; merged on 2027-01-01 as `93d9819`). In review: 10.2 ([#177](https://github.com/denysLystopadskyy/lesson-planner/issues/177), Account). After it, in the approved order: 10.3,
-  10.4, 8.8b, 8.9b, 8.8c and 8.10, then 7.7 with issue 102, and then Phase 9;
+  batch. Merged: 8.1 to 8.8a, 8.9a and 10.1. **Batch 8.8a is closed and live**
+  (2026-12-31, `efc6240`): the owner checked it in release steps R1 to R3, and
+  R4 is not verified. The teacher's first open of the 8.8a version is not
+  verified. **8.9a** (money rules, no screen) and **10.1** (the new look) are
+  merged and live (2027-01-01, `ae06422` and `93d9819`); the owner's release
+  steps of 10.1 are not done yet. **In review: 10.2**
+  ([#177](https://github.com/denysLystopadskyy/lesson-planner/issues/177),
+  Account). After it, in the approved order: 10.3, 10.4, 8.8b,
+  8.9b, 8.8c and 8.10, then 7.7 with issue 102, and then Phase 9;
   10.1 to 10.4 are the redesign (the
   [plan](docs/superpowers/plans/2026-12-17-lesson-tracking.md) has each batch).
   An account that has saved a value of 8.7 has no way back to the old document.
