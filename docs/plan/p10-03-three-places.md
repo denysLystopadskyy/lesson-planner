@@ -319,7 +319,8 @@ message in 3 taps and the next in 2, the round, both questions, a new group, the
 renders of the files of the demo. Nobody looked at the canvas itself: the browser of the session was not signed in.
 
 **Part B, 2027-01-01, on this machine at `c82416c`:** `format:check`, `lint`, the three typechecks and `check:pii` exit 0;
-`test:unit` 3124 passed, 12 skipped; `test:e2e` 647 passed, 8 skipped. Before this batch, on the merged `main`: 545 passed, 11
+`test:unit` 3124 passed, 12 skipped; `test:e2e` 647 passed, 8 skipped. After `main` with the rules of 10.4 came in
+(`868b19f`): 3338 and 647. Before this batch, on the merged `main`: 545 passed, 11
 skipped. The case of DEF-088 passed 60 times in a row.
 
 **The real screens beside the demo,** with the same invented groups, at 375 × 667, 375 × 812 and 1280 × 720:
@@ -338,7 +339,7 @@ skipped. The case of DEF-088 passed 60 times in a row.
 **The pictures:** the Linux ones are from run 53170419351 of the workflow Baselines. Each was looked at beside the macOS one.
 
 **Fingerprints,** to see in a fix round what changed (`git diff <merge-base> <head> -- <paths> | git patch-id --stable`, with the
-merge base `5bf7c9d`): `321eed54…` for `app server shared api db ':!*.test.ts'`, and `b66ffc26…` for the pictures, with
+merge base `9bcabc1`): `321eed54…` for `app server shared api db ':!*.test.ts'`, and `b66ffc26…` for the pictures, with
 `--binary`.
 
 **Not verified:** Safari, Firefox, a real phone (the safe area, and the bar above its keyboard), a screen reader, a text size of
