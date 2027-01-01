@@ -68,14 +68,28 @@ still gives the browser's own message with OK; the demo did not show this case. 
 today's line "90 minutes" with "Change", with her default in it; the demo had a plain field. Nothing else moved. The
 pictures are in the chat above." **Answer:** "Approve as shown"
 
-**Question 2:** "A default lesson length of 60 minutes. Today a group that was never set up, and has 60 from the old app,
-is shown with 90 in its form (your rule of 2026-12-31). What should happen if the teacher sets her default length to 60?"
-The options were "Show 60 (Recommended)" and "Keep showing 90". The second one said: "Old groups that were never set up
-show 90, as today. But a new group would also show 90 in its last step, although her default is 60." **Answer:** "Keep
-showing 90"
+**Question 2, word for word:** "A default lesson length of 60 minutes. Today a group that was never set up, and has 60 from
+the old app, is shown with 90 in its form (your rule of 2026-12-31). What should happen if the teacher sets her default
+length to 60?" The options:
 
-**Question 3:** "May I start the GitHub workflow "baselines.yml" on the branch of batch 10.2? …" **Answer:** "Yes, start
-it"
+- "Show 60 (Recommended)": "New groups show 60, as she chose. Old groups that were never set up then show 60 too, not 90.
+  This is how it is built now."
+- "Keep showing 90": "Old groups that were never set up show 90, as today. But a new group would also show 90 in its last
+  step, although her default is 60."
+
+**Answer:** "Keep showing 90"
+
+**Question 3, word for word:** "May I start the GitHub workflow "baselines.yml" on the branch of batch 10.2? It makes the 13
+Linux test pictures that CI compares with: 10 that show the new header, and 3 new ones (the Account page, refused defaults,
+the question before Clear All Data). It changes nothing in the repository; I check the pictures and commit them."
+**Answer:** "Yes, start it"
+
+**Three details that the card did not name.** They came after it, or were missed:
+
+- **Sign out with something typed** asks two questions: first "Sign out of this planner?", and after her yes "Discard what
+  you typed?". The demo did not show this case.
+- **The text field of the review step** is 268 pixels high, as in the demo, and 300 today.
+- **The Account button stays** in the header when her session ends on another device. Her address went away then.
 
 ## Design of Part A
 
@@ -182,15 +196,15 @@ The numbers are the builder's; the owner has not rated them.
 | C12 | The server saves the fields and gives them back                                                                                    | Component integration testing | Functional, black-box                  | Equivalence partitioning                                                                       | 2: a save, a replacement                                                                                          | `api/planner-save.test.ts`                                                                        |
 | C13 | The conflict dialog names the settings                                                                                             | Component testing             | Functional, black-box                  | Equivalence partitioning                                                                       | 1                                                                                                                 | `app/src/conflict-lines.test.ts`                                                                  |
 | C14 | `App.tsx` uses the rules: a group in another currency, and a CSV file, keep the default                                            | System testing                | Functional, black-box                  | Decision table testing                                                                         | 2                                                                                                                 | `e2e/features/group-regressions.spec.ts`, `csv-import-export.spec.ts`                             |
-| C15 | The two forms: what they show, refuse, save, and say after it                                                                      | Component and system testing  | Functional, black-box                  | Boundary value analysis (4, 5, 1440, 1441); equivalence partitioning; state transition testing | 22: 10 rules, 12 on the screen                                                                                    | `app/src/account-state.test.ts`, `account-questions.test.ts`, `e2e/features/account-page.spec.ts` |
+| C15 | The two forms: what they show, refuse, save, and say after it                                                                      | Component and system testing  | Functional, black-box                  | Boundary value analysis (4, 5, 1440, 1441); equivalence partitioning; state transition testing | 23: 10 rules, 13 on the screen                                                                                    | `app/src/account-state.test.ts`, `account-questions.test.ts`, `e2e/features/account-page.spec.ts` |
 | C16 | A new group starts with the defaults on the screen; an old one does not change; Cancel shows the planner                           | System testing                | Functional, black-box                  | Scenario-based testing                                                                         | 2                                                                                                                 | `account-page.spec.ts`                                                                            |
-| C17 | The questions: Clear All Data, both files, sign out, leaving with something typed (4 ways × 2 answers); the session ends elsewhere | Component and system testing  | Functional, black-box                  | Decision table testing; state transition testing; boundary value analysis                      | 38: 22 rules, 16 on the screen                                                                                    | the three files of C15                                                                            |
+| C17 | The questions: Clear All Data, both files, sign out, leaving with something typed (4 ways × 2 answers); the session ends elsewhere | Component and system testing  | Functional, black-box                  | Decision table testing; state transition testing; boundary value analysis                      | 39: 22 rules, 17 on the screen                                                                                    | the three files of C15                                                                            |
 | C18 | **Edit the text**, **Back to the message**, the addresses                                                                          | System testing                | Functional, black-box                  | State transition testing; equivalence partitioning                                             | 7                                                                                                                 | `account-page.spec.ts`                                                                            |
 | C19 | **Copy message** in 3 taps for the first group on a phone, each control in view before the tap                                     | System testing                | Functional, black-box                  | Scenario-based testing                                                                         | 1. The golden messages are unchanged                                                                              | `account-page.spec.ts`                                                                            |
 | C20 | No load replaces what she types or what a question is about; an untouched form follows the load                                    | Component and system testing  | Functional, black-box                  | State transition testing                                                                       | 13: 9 rules, 4 on the screen                                                                                      | the three files of C15                                                                            |
 | C21 | The look of Account and of the shorter header, laptop and phone                                                                    | System testing                | Non-functional (layout, accessibility) | Checklist-based testing; boundary value analysis; equivalence partitioning                     | 33: 12 screens, 2 places of the first group, 5 widths of the header, 1 save, 13 pictures                          | `look-of-controls.spec.ts`, `visual-layout.spec.ts`                                               |
 
-Part A has 113 coverage items, and Part B 116.
+Part A has 113 coverage items, and Part B 118.
 
 ## Tasks
 
@@ -217,6 +231,8 @@ Part A has 113 coverage items, and Part B 116.
 | Test  | `3ea7bba` | `npx vitest run app/src/account-state.test.ts`                                                                                                                  | characterization, found by fault seeding: each field of the defaults alone counts as typed                                                                          |
 | Red   | `1c88e7d` | `npx vitest run app/src/times-draft.test.ts`                                                                                                                    | fails with: `expected '60' to be '90'` (1 failed)                                                                                                                   |
 | Green | `d4b3179` | `npx vitest run app/src/times-draft.test.ts`                                                                                                                    | passes                                                                                                                                                              |
+| Red   | `15267aa` | `npx playwright test e2e/features/account-page.spec.ts --grep tick`                                                                                             | fails with: `Expected: "none"` (3 failed with the two sign-out cases: a tick beside "Saving…", and typed text lost before "Stay signed in")                         |
+| Green | `2db1fb2` | the same                                                                                                                                                        | passes                                                                                                                                                              |
 
 **C14 was written after Green,** because it needs the app and not a module. Both cases were run against the red commit in a
 copy of the repository, and both failed there: `defaultCurrency` was `PLN` where `UAH` was expected. They pass on the green commit.
@@ -246,10 +262,10 @@ of Account stands on two lines. Without the fix it failed with `Load Backup` and
 
 - [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 in CI.
-- [x] Coverage: Part A 113 / 113. Part B 116 / 116.
+- [x] Coverage: Part A 113 / 113. Part B 118 / 118.
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
-- [x] Counts: `test:unit` 2750 passed, 12 skipped, `test:e2e` 458 passed, 11 skipped.
+- [x] Counts: `test:unit` 2750 passed, 12 skipped, `test:e2e` 460 passed, 11 skipped.
 
 ## Specs that changed, and why
 
@@ -343,7 +359,7 @@ Measured with the same planner before (`7787016`, batch 10.1) and after. Top of 
 The foot of **Copy & Close**: 561 at 375 × 667 (541 before), 634 at 375 × 812 (614), 576 at 1280 × 720 (568). The dialog does not
 scroll at any of the three.
 
-- On this machine: `lint`, the three typechecks and `check:pii` exit 0; `test:unit` 2750 passed, 12 skipped; `test:e2e` 458 passed, 11 skipped.
+- On this machine: `lint`, the three typechecks and `check:pii` exit 0; `test:unit` 2750 passed, 12 skipped; `test:e2e` 460 passed, 11 skipped.
 
 ### Not verified
 
