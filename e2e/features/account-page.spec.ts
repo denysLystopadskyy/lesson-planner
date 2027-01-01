@@ -17,6 +17,7 @@ import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import {
   answerQuestion,
   backToPlanner,
+  chooseTimeZone,
   openAccount,
   openTimeZoneDialog,
   saveDefaults,
@@ -1093,6 +1094,192 @@ teacher.describe(
         expect(await serverGroupNames(request, token)).toContain(
           "From Another Device",
         );
+      },
+    );
+  },
+);
+
+/* ---------------------------------------------------------------------------
+ * C23 — the planner was replaced, and something old is still there
+ * ------------------------------------------------------------------------- */
+
+const writeCsv = async (path: string) => {
+  await fs.writeFile(
+    path,
+    [
+      "Name,Default Price,Currency,Month,Month Price,Dates",
+      '"From Csv","275","PLN","2030-06","275","2030-06-03 2030-06-10"',
+    ].join("\r\n"),
+  );
+};
+
+teacher.describe(
+  "10.2 C23 after the planner was replaced — state transition testing",
+  () => {
+    teacher(
+      "Undo the import of a CSV file keeps the defaults and the text that she saved since",
+      async ({ actor, page, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const { accountPage } = actor.abilityTo(BrowseTheWeb);
+        const file = testInfo.outputPath("groups.csv");
+        await writeCsv(file);
+        await actor.attemptsTo(openAccount());
+        await accountPage.chooseCsv(file);
+        await actor.attemptsTo(
+          answerQuestion("Replace my planner"),
+          typeDefaults({ price: "450", minutes: "120" }),
+          saveDefaults(),
+          saveMessageText("Saved after the import"),
+        );
+        await expect(indicator(page)).toHaveText(SAVED);
+
+        await actor.attemptsTo(undoImport());
+
+        await expect
+          .poll(() => serverGroupNames(request, token))
+          .toEqual(["Monday Beginners", "Wednesday Advanced"]);
+        await expect(accountPage.textInput).toHaveValue(
+          "Saved after the import",
+        );
+        await expect(accountPage.priceInput).toHaveValue("450");
+        const server = await readServer(request, token);
+        expect(server.template?.body).toBe("Saved after the import");
+        expect(server.settings?.body).toMatchObject({
+          defaultPriceMinor: 45000,
+          defaultMinutes: 120,
+        });
+      },
+    );
+
+    for (const [what, replace] of [
+      [
+        "Clear All Data",
+        async (actor: Actor) => {
+          await actor
+            .abilityTo(BrowseTheWeb)
+            .accountPage.clearDataButton.click();
+          await actor.attemptsTo(answerQuestion("Yes, clear all data"));
+        },
+      ],
+      [
+        "Load CSV",
+        async (actor: Actor, file: string) => {
+          await writeCsv(file);
+          await actor.abilityTo(BrowseTheWeb).accountPage.chooseCsv(file);
+          await actor.attemptsTo(answerQuestion("Replace my planner"));
+        },
+      ],
+    ] as const) {
+      teacher(
+        `${what} from Edit the text: the message is over, and no way leads to its group`,
+        async ({ actor, page }, testInfo) => {
+          const { reviewModal, accountPage, groupModal } =
+            actor.abilityTo(BrowseTheWeb);
+          await actor.attemptsTo(...openMessage);
+          await reviewModal.editTextButton.click();
+          await expect(accountPage.backToMessageButton).toBeVisible();
+
+          await replace(actor, testInfo.outputPath("groups.csv"));
+          await expect(accountPage.question).toHaveCount(0);
+          await expect(accountPage.backToMessageButton).toHaveCount(0);
+
+          // The browser's Back goes to the address of the old group. It shows
+          // the planner, not an empty form that would save "Untitled Group".
+          await page.goBack();
+          await expect(accountPage.section).toBeHidden();
+          await expect(page.locator("#addGroupBtn")).toBeVisible();
+          await expect(groupModal.modal).toHaveCount(0);
+        },
+      );
+    }
+
+    // The same with a file that holds the same group: she asked for the
+    // planner, and the group's dialog is the entry before this one.
+    teacher(
+      "Load Backup from Edit the text, then Back to the planner: the planner, no dialog",
+      async ({ actor, page }, testInfo) => {
+        const { reviewModal, accountPage, groupModal } =
+          actor.abilityTo(BrowseTheWeb);
+        const file = testInfo.outputPath("mine.json");
+        await actor.attemptsTo(openAccount());
+        const [download] = await Promise.all([
+          page.waitForEvent("download"),
+          accountPage.saveBackupButton.click(),
+        ]);
+        await download.saveAs(file);
+        await actor.attemptsTo(backToPlanner(), ...openMessage);
+        await reviewModal.editTextButton.click();
+        await accountPage.chooseBackup(file);
+        await actor.attemptsTo(
+          answerQuestion("Replace my planner"),
+          backToPlanner(),
+        );
+        await expect(page.getByTestId("group-card-name")).toHaveCount(2);
+        await expect(groupModal.modal).toHaveCount(0);
+      },
+    );
+
+    teacher("A refusal goes with the refused values", async ({ actor }) => {
+      const { accountPage } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(
+        openAccount(),
+        typeDefaults({ price: "1,5", minutes: "4" }),
+        saveDefaults(),
+      );
+      await expect(accountPage.defaults.getByRole("alert")).toHaveCount(2);
+
+      await accountPage.clearDataButton.click();
+      await actor.attemptsTo(answerQuestion("Yes, clear all data"));
+
+      await expect(accountPage.priceInput).toHaveValue("0");
+      await expect(accountPage.minutesInput).toHaveValue("90");
+      await expect(accountPage.defaults.getByRole("alert")).toHaveCount(0);
+      for (const field of [accountPage.priceInput, accountPage.minutesInput]) {
+        await expect(field).toHaveAttribute("aria-invalid", "false");
+      }
+    });
+
+    teacher(
+      "Clear All Data offline says that nothing is deleted yet, and says it is done after the answer",
+      async ({ actor, page, request, sessionToken }) => {
+        const token = tokenOf(sessionToken);
+        const { accountPage } = actor.abilityTo(BrowseTheWeb);
+        const done = accountPage.section.getByText(
+          "All groups and lessons are deleted.",
+        );
+        await page.route("**/api/planner", (route) =>
+          route.abort("internetdisconnected"),
+        );
+        await actor.attemptsTo(
+          askToClearAllData(),
+          answerQuestion("Yes, clear all data"),
+        );
+
+        // While nothing has answered, it does not say "deleted".
+        await expect(
+          accountPage.section.getByText("Deleting all groups and lessons…"),
+        ).toBeInViewport();
+        await expect(done).toHaveCount(0);
+        await expect(
+          accountPage.section.getByText("Not deleted yet."),
+        ).toBeInViewport();
+        await expect(done).toHaveCount(0);
+        expect(await serverGroupNames(request, token)).toHaveLength(2);
+
+        await page.unroute("**/api/planner");
+        await expect(done).toBeVisible({ timeout: 15_000 });
+        expect(await serverGroupNames(request, token)).toEqual([]);
+
+        // And it stays said while she makes another change.
+        await page.route("**/api/planner/changes", (route) =>
+          route.abort("internetdisconnected"),
+        );
+        await actor.attemptsTo(
+          openTimeZoneDialog(),
+          chooseTimeZone("Asia/Tokyo"),
+        );
+        await expect(indicator(page)).toHaveText("Not saved — retrying");
+        await expect(done).toBeVisible();
       },
     );
   },

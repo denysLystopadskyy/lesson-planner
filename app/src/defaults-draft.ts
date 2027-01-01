@@ -33,6 +33,12 @@ export const defaultsRefusal = (draft: DefaultsDraft): DefaultsRefusal => {
   };
 };
 
+export const shownRefusal = (
+  tried: DefaultsDraft | null,
+  draft: DefaultsDraft,
+): DefaultsRefusal =>
+  tried === null ? { price: null, minutes: null } : defaultsRefusal(draft);
+
 /**
  * What the form saves. Call it only after `defaultsRefusal` refused nothing.
  * An empty price is 0.

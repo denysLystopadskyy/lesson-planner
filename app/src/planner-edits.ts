@@ -90,6 +90,13 @@ export const itemsOfCsv = (
   return { ...items, groups: converted.groups, lessons: converted.lessons };
 };
 
+export const undoneImport = (
+  now: PlannerItems,
+  before: PlannerItems,
+  from: "backup" | "csv",
+  at: Date,
+): PlannerItems => (from === "csv" && at > new Date(0) ? before : now);
+
 /** The items after Clear All Data. Only the time zone stays. */
 export const clearedItems = (items: PlannerItems): PlannerItems => ({
   timeZone: items.timeZone,

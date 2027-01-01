@@ -3,11 +3,13 @@ import {
   NOTHING_TYPED,
   afterDefaultsSaved,
   afterTextSaved,
+  afterUndo,
   hasTyped,
   isOnAccount,
   routeToShow,
   shownDefaults,
   shownText,
+  withClearAnswered,
   withTypedDefaults,
   withTypedText,
   type AccountState,
@@ -149,6 +151,8 @@ describe("10.2 C15 after a save — state transition testing", () => {
   });
 
   it.each([
+    ["clearing", "defaults", null],
+    ["clearing", "text", null],
     ["cleared", "defaults", null],
     ["cleared", "text", null],
     ["older backup", "defaults", null],
@@ -163,6 +167,57 @@ describe("10.2 C15 after a save — state transition testing", () => {
       expect(next.notice).toBe(after);
     },
   );
+});
+
+describe("10.2 C23 Clear All Data and its answer — state transition testing", () => {
+  const clearing: AccountState = { ...NOTHING_TYPED, notice: "clearing" };
+
+  it("It is not done while the screen holds what the server has not taken", () => {
+    expect(withClearAnswered(clearing, true)).toBe(clearing);
+  });
+
+  it("The answer makes it done", () => {
+    expect(withClearAnswered(clearing, false)).toEqual({
+      ...NOTHING_TYPED,
+      notice: "cleared",
+    });
+  });
+
+  it("Done stays done: a later edit that is not saved yet does not take it back", () => {
+    const done: AccountState = { ...NOTHING_TYPED, notice: "cleared" };
+    expect(withClearAnswered(done, true)).toBe(done);
+    expect(withClearAnswered(done, false)).toBe(done);
+  });
+
+  it.each([null, "older backup"] as const)(
+    "No clear is out (%s): nothing changes",
+    (notice) => {
+      const state = { ...NOTHING_TYPED, notice };
+      expect(withClearAnswered(state, false)).toBe(state);
+    },
+  );
+});
+
+describe("10.2 C23 after Undo the import — decision table testing", () => {
+  const state: AccountState = {
+    defaults: TYPED,
+    text: "Typed",
+    defaultsSaved: true,
+    textSaved: true,
+    notice: "older backup",
+  };
+
+  it("A CSV file: her saved defaults and text stay, and so do the words about it", () => {
+    expect(afterUndo(state, "csv")).toEqual({ ...state, notice: null });
+  });
+
+  it("A backup: what she saved since went back too, so nothing says “saved”", () => {
+    expect(afterUndo(state, "backup")).toEqual({
+      ...NOTHING_TYPED,
+      defaults: TYPED,
+      text: "Typed",
+    });
+  });
 });
 
 describe("10.2 C17 leaving Account with the browser — decision table testing", () => {

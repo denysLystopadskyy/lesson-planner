@@ -151,6 +151,23 @@ unknownRoute.describe("Routes — equivalence partitioning", () => {
       }
     },
   );
+
+  // It opened "Add Group" for an "Untitled Group", and Save made a real one
+  // (batch 10.2, C23). The address of a lesson that is gone did this already.
+  unknownRoute(
+    "The address of a group that is not there shows the planner",
+    async ({ page, basePath, resolvedBaseURL, actor }) => {
+      const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+      await page.goto(
+        new URL(
+          `${basePath}#/group/aaaaaaaa-0000-4000-8000-aaaaaaaaaaa1`,
+          resolvedBaseURL,
+        ).toString(),
+      );
+      await expect(planner.groupCard("Monday Beginners")).toBeVisible();
+      await expect(groupModal.modal).toBeHidden();
+    },
+  );
 });
 
 const backButton = configureTest({ serverState: twoGroups() });

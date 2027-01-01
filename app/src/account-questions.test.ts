@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Settings } from "../../shared/planner/types";
 import {
   backupQuestion,
+  clearWords,
   csvQuestion,
   defaultsSavedText,
   groupsAndLessons,
@@ -145,5 +146,59 @@ describe("10.2 C15 the words after Save defaults — boundary value analysis", (
     [2, "Defaults saved. Your 2 groups keep their values."],
   ])("%i groups", (groups, words) => {
     expect(defaultsSavedText(groups)).toBe(words);
+  });
+});
+
+describe("10.2 C23 what Account says about Clear All Data — decision table testing", () => {
+  const quiet = { problem: null, conflict: null };
+  const LATER = {
+    strong: "Not deleted yet.",
+    rest: "The app cannot save in your account now, and it keeps trying. Keep this page open until the top says “Saved”.",
+  };
+  const NOT = { strong: "Nothing is deleted in your account.", rest: "" };
+
+  it("Done: the groups and lessons are deleted", () => {
+    expect(clearWords(true, quiet)).toEqual({
+      strong: "All groups and lessons are deleted.",
+      rest: "The message text and the defaults are back to the start.",
+    });
+  });
+
+  it("Done stays true while a later save has a problem", () => {
+    expect(
+      clearWords(true, { problem: { kind: "network" }, conflict: null }),
+    ).toEqual(clearWords(true, quiet));
+  });
+
+  it("The request is out: it says what the app does, not what it did", () => {
+    expect(clearWords(false, quiet)).toEqual({
+      strong: "Deleting all groups and lessons…",
+      rest: "",
+    });
+  });
+
+  // The app tries these again on its own.
+  it.each(["network", "sign-in", "closed"] as const)(
+    "No answer (%s): not yet, and keep the page open",
+    (kind) => {
+      expect(clearWords(false, { problem: { kind }, conflict: null })).toEqual(
+        LATER,
+      );
+    },
+  );
+
+  it("The server refused it: nothing is deleted", () => {
+    expect(
+      clearWords(false, {
+        problem: { kind: "refused", message: "no" },
+        conflict: null,
+      }),
+    ).toEqual(NOT);
+  });
+
+  it("Another device saved first: nothing is deleted", () => {
+    expect(
+      clearWords(false, { problem: null, conflict: { kind: "replaced" } }),
+    ).toEqual(NOT);
   });
 });

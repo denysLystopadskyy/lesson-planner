@@ -2,6 +2,7 @@ import type { Settings } from "../../shared/planner/types";
 import { groupsAndLessonsOf } from "./backup";
 import { screenGroupsOf } from "./planner-screen";
 import type { PlannerItems } from "./planner-sync";
+import type { SyncState } from "./store";
 import type { Group } from "./types";
 
 /**
@@ -60,6 +61,16 @@ export const csvQuestion = (
     "The file replaces all groups and lessons. It has no lesson times, no states and no number of people: they will be lost.",
     "Your defaults, your message text and your time zone stay.",
   ],
+});
+
+export type NoticeWords = { strong: string; rest: string };
+
+export const clearWords = (
+  done: boolean,
+  sync: Pick<SyncState, "problem" | "conflict">,
+): NoticeWords => ({
+  strong: done || sync.problem === null ? "" : "",
+  rest: "",
 });
 
 export const defaultsSavedText = (groups: number): string => {

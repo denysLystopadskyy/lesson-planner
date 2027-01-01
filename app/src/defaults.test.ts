@@ -8,10 +8,16 @@ import {
   defaultsRefusal,
   draftOfDefaults,
   settingsOfDraft,
+  shownRefusal,
 } from "./defaults-draft";
 import { draftFromGroup, emptyDraft } from "./group-draft";
 import type { GroupDraft } from "./GroupEditor";
-import { clearedItems, itemsOfCsv, withSavedGroup } from "./planner-edits";
+import {
+  clearedItems,
+  itemsOfCsv,
+  undoneImport,
+  withSavedGroup,
+} from "./planner-edits";
 import { screenGroupsOf } from "./planner-screen";
 import type { PlannerItems } from "./planner-sync";
 import { fullSettings } from "./settings";
@@ -371,5 +377,75 @@ describe("10.2 C10 Clear All Data — equivalence partitioning", () => {
       },
       template: null,
     });
+  });
+});
+
+describe("10.2 C23 how long a refusal stays — decision table testing", () => {
+  const refused = { price: "1,5", currency: "UAH", minutes: "4" };
+  const both = defaultsRefusal(refused);
+
+  it("Nothing was saved yet: no refusal, whatever the fields hold", () => {
+    expect(shownRefusal(null, refused)).toEqual({ price: null, minutes: null });
+  });
+
+  it("The refused values stand in the fields: both reasons", () => {
+    expect(both.price).not.toBeNull();
+    expect(both.minutes).not.toBeNull();
+    expect(shownRefusal(refused, refused)).toEqual(both);
+  });
+
+  it("She types in one field: only the other reason stays", () => {
+    expect(shownRefusal(refused, { ...refused, price: "1,55" })).toEqual({
+      price: null,
+      minutes: both.minutes,
+    });
+    expect(shownRefusal(refused, { ...refused, minutes: "3" })).toEqual({
+      price: both.price,
+      minutes: null,
+    });
+  });
+
+  it("The planner was replaced and the fields show its values: no refusal", () => {
+    expect(
+      shownRefusal(refused, { price: "0", currency: "UAH", minutes: "90" }),
+    ).toEqual({ price: null, minutes: null });
+  });
+});
+
+describe("10.2 C23 Undo the import — decision table testing", () => {
+  const AT = new Date("2026-06-15T12:00:00.000Z");
+  const before = items();
+  // What the file brought, and what she saved after it.
+  const now: PlannerItems = {
+    timeZone: before.timeZone,
+    groups: [{ ...group, id: newId(), name: "From the file" }],
+    lessons: [],
+    settings: { ...MINE, defaultPriceMinor: 99900 },
+    template: "Saved after the import",
+  };
+
+  it("A CSV file: the groups and lessons go back, and what she saved since stays", () => {
+    expect(undoneImport(now, before, "csv", AT)).toEqual({
+      ...now,
+      groups: before.groups,
+      lessons: before.lessons,
+    });
+  });
+
+  it("A backup replaced everything, so everything goes back", () => {
+    expect(undoneImport(now, before, "backup", AT)).toEqual(before);
+  });
+
+  // The old lessons come back into an account that is in another zone now.
+  it("A CSV file, and another time zone since: planned lessons from today on are in it", () => {
+    const moved = { ...now, timeZone: "Asia/Tokyo" };
+    const after = undoneImport(moved, before, "csv", AT);
+    expect(after.timeZone).toBe("Asia/Tokyo");
+    expect(
+      after.lessons.map(({ localDate, timeZone }) => [localDate, timeZone]),
+    ).toEqual([
+      ["2026-05-18", "Europe/Warsaw"],
+      ["2026-06-22", "Asia/Tokyo"],
+    ]);
   });
 });

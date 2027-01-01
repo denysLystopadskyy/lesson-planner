@@ -22,7 +22,7 @@ export type AccountState = {
   defaultsSaved: boolean;
   textSaved: boolean;
   /** The message at the top of the page, or above the defaults. */
-  notice: "cleared" | "older backup" | null;
+  notice: "clearing" | "cleared" | "older backup" | null;
 };
 
 export const NOTHING_TYPED: AccountState = {
@@ -82,6 +82,16 @@ export const afterTextSaved = (state: AccountState): AccountState => ({
   textSaved: true,
   notice: state.notice === "cleared" ? null : state.notice,
 });
+
+export const withClearAnswered = (
+  state: AccountState,
+  unsaved: boolean,
+): AccountState => (unsaved ? state : state);
+
+export const afterUndo = (
+  state: AccountState,
+  from: "backup" | "csv",
+): AccountState => (from === "csv" ? state : state);
 
 export const hasTyped = (state: AccountState): boolean =>
   state.defaults !== null || state.text !== null;
