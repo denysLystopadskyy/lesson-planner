@@ -11,6 +11,9 @@ no page yet · Issue: [#126](https://github.com/denysLystopadskyy/lesson-planner
 to R3. **Release step R4 is not verified.** Shortened on 2026-12-31. Full text:
 `efc6240:docs/plan/p8-08a-lesson-rules.md`.
 
+**Changed on 2027-01-01 by batch [8.11](p8-11-cancel-rule.md):** one step, "call off", replaced the
+steps cancel, postpone and move from planned.
+
 ## Goal
 
 The rules of a lesson's life exist as pure code with tests. "Use the saved version" after a
@@ -182,6 +185,8 @@ must be done before the first button of 8.8b writes a state:**
 - **Earlier, in batch 10.4:** a month with no price of its own ("The month a lesson is charged in"). The approved
   plan gives 10.4 **Add lesson** and **Payment messages**, before 8.8b. "Add lesson" can make such a month, and the old
   function has no message for it. So 10.4 must use `paymentMessageOf`, or give the month a price.
+- **From batch [8.11](p8-11-cancel-rule.md): DEF-092 and DEF-093.** A free lesson and its lesson on two
+  devices, and a lesson that keeps `calledOff` after "Use the saved version".
 - **DEF-080:** "Keep this screen" on a lesson that the other device **moved** leaves the other device's new
   lesson, so one lesson becomes two. The conflict does not show that lesson, so the screen cannot remove it:
   the answer of the server must carry it, as DEF-051 needs too.

@@ -9,6 +9,9 @@ Issue: [#173](https://github.com/denysLystopadskyy/lesson-planner/issues/173) (s
 owner, because no screen uses the module. Shortened on 2027-01-01. Full text:
 `89c073c:docs/plan/p8-08b-lists.md`.
 
+**Changed on 2027-01-01 by batch [8.11](p8-11-cancel-rule.md):** `stepsOf` has the steps of the cancel
+rule, `lessonLists` also gives the free lessons with no day, and `groupDeletionOf` says what is owed.
+
 ## Goal
 
 Pure rules say which lessons wait to be confirmed, what "Mark all as completed" does, which steps one lesson can take,

@@ -36,8 +36,9 @@ The **rule** is decided by the owner, in chat, 2027-01-01, about 20:04 UTC ("Yes
 rule"). It replaces the rule of the same afternoon. **How it is stored** is decided too: the
 owner approved the
 [design](../../docs/superpowers/specs/2027-01-01-teacher-cancel-rule-design.md) the same day,
-about 22:00 UTC ("Approve the design (Recommended)"). Nothing is built yet; batch 8.11 builds
-it. Until then DM-35, DM-38 and DM-40 say what runs.
+about 22:00 UTC ("Approve the design (Recommended)"). Batch
+[8.11](../../docs/plan/p8-11-cancel-rule.md) built the rules and the columns, with no screen: see
+"Built in batch 8.11" below.
 
 - **"Cancelled" and "rescheduled" are the same thing.** "Rescheduled" means that the new day is
   chosen at once, "cancelled" means that it is chosen later.
@@ -56,8 +57,7 @@ it. Until then DM-35, DM-38 and DM-40 say what runs.
   late (`called_off`); a free lesson points to that lesson (`free_for`); a free lesson that never
   got a day and is no longer owed is a mark on that lesson (`free_written_off`); a new status
   `written_off`.
-- **DM-47 to DM-50 are drafts in the design,** with the changes of DM-35, DM-38 and DM-40. Batch
-  8.11 makes them rules here, and checks the numbers at its merge.
+- **The rules are DM-47 to DM-50,** with the changes of DM-35, DM-38 and DM-40.
 
 ## Choosing the shape
 
@@ -209,7 +209,8 @@ it. Until then DM-35, DM-38 and DM-40 say what runs.
     (`charged_month`). The new lesson of a move takes it from the old one, so a
     move changes the cost of no month. Never work it out from the day of the
     lesson, and count the lessons of a payment message by it. **(the design of
-    2026-12-17)**
+    2026-12-17)** A free lesson holds the charged month of the lesson it is for,
+    and is charged in none (DM-49, batch 8.11).
   - **DM-36. A local time becomes a moment in one function**, `momentIn` in
     `shared/planner/clock.ts`. When the clocks change, a time that is there twice
     is the first one, and a missing one is as much later as the clocks jumped
@@ -235,7 +236,9 @@ it. Until then DM-35, DM-38 and DM-40 say what runs.
     and currency come from `earned`, never from the group. Planned: the price
     of its **charged** month × the people of the group, in the group's currency.
     After a change of currency a period can show both. **(the design of
-    2026-12-17)**
+    2026-12-17)** Since batch 8.11: a lesson that was written off is worth its
+    saved amount too, and counts as not held (the owner, 2027-01-01: "Yes, it
+    counts"). A free lesson is worth 0 (DM-49).
   - **DM-39. A lesson belongs to a day, a week or a month by its own stored
     date.** Nothing is converted between time zones. The zone of the account
     says only which day is today. So the money of a month is not the sum of its
@@ -247,14 +250,17 @@ it. Until then DM-35, DM-38 and DM-40 say what runs.
 - **Built in batch 8.9b, rules (2027-01-01).** The counts of a month for a
   group ([page](../../docs/plan/p8-09b-counts.md), `shared/planner/counts.ts`).
   No table changed, and nothing of it is stored (DM-4).
-  - **DM-40. The counts of a month go by the charged month, and each lesson is
-    in one count or in none.** Completed is "given"; a late cancellation is
-    not, though its money is in "Given" (DM-38). Every moved lesson is
-    "rescheduled", so a lesson that moved twice counts twice. A planned lesson
-    is in none. "Cancelled in time" really means "not charged": only
-    `stillPaid` is stored, and she may decide the charge against the 24 hours.
-    After a move into another month the counts and the money of one month can
-    differ (DM-39). **(the design of 2026-12-31)**
+  - **DM-40. The counts of a month go by the charged month, and they are two
+    groups and one number** (rewritten in batch 8.11). **Where the paid lessons
+    are:** planned, given, counted as completed, waiting, written off. Each paid
+    lesson is in exactly one, and the sum is the number in the payment message.
+    **What happened:** each time that a lesson was called off counts once, by
+    who and by late or in time, also when it got a day later, and also for a free
+    lesson. "In time" means in time: it says nothing about the payment. **Free:**
+    the free lessons that were given or used up. There is no "rescheduled": a
+    move is the same thing as a cancel. A lesson from before the rule names
+    nobody. After a new day in another month the counts and the money of one
+    month can differ (DM-39). **(the design of 2027-01-01)**
 
 - **Built in batch 10.2 (2027-01-01).** Her defaults for new groups
   ([10.2 page](../../docs/plan/p10-02-account.md)).
@@ -285,8 +291,10 @@ it. Until then DM-35, DM-38 and DM-40 say what runs.
 
 - **Built in batch 10.4, rules (2027-01-01).** The value of one lesson, and the
   sign of a group ([page](../../docs/plan/p10-04-calendar.md)). `groups` has two
-  new columns in the schema, `color` and `letters`. **They are not on production
-  yet**, and no code reads them yet.
+  new columns, `color` and `letters`. **They are on production since 2027-01-01,
+  about 17:49 UTC** (the record is on
+  [#179](https://github.com/denysLystopadskyy/lesson-planner/issues/179)). No code
+  reads them yet.
   - **DM-45. The value of one lesson comes from one function**, `lessonValueOf` in
     `shared/planner/amounts.ts`, and the amounts of a period add it. So the panel
     of a lesson and the money cannot differ. A screen never multiplies a price by
@@ -299,6 +307,32 @@ it. Until then DM-35, DM-38 and DM-40 say what runs.
     fewest groups have; the same letters get a number (TC, T2), and a Latin and a
     Cyrillic pair that look the same count as the same. **(the design system of
     2026-12-31; the owner on 2027-01-01: "Accept all three")**
+
+- **Built in batch 8.11 (2027-01-01).** The cancel rule
+  ([page](../../docs/plan/p8-11-cancel-rule.md),
+  [design](../../docs/superpowers/specs/2027-01-01-teacher-cancel-rule-design.md)).
+  `lessons` has three new columns, `called_off`, `free_for` and
+  `free_written_off`, and the status `written_off` (migration `0004`). No screen
+  writes them yet. The fields of the app are optional and there only when they say
+  something, as DM-42 asks: never `null`, never `false`.
+  - **DM-47. A lesson that leaves its day says who called it off, and whether it
+    was late.** A cancel and a move are one thing, so both store it in
+    `called_off`. Empty on such a lesson means "not known", never "the teacher".
+    **(the owner, 2027-01-01; the one column for both facts is ours)**
+  - **DM-48. Only planning changes what a month costs:** days added or removed in
+    "Lesson dates", and the price. Calling a lesson off, giving it a day, a
+    write-off and their undo never change a payment message. One exception: the
+    undo of a "cancelled, not paid" lesson from before this rule puts it back into
+    its month. **(the owner, 2027-01-01)**
+  - **DM-49. A free lesson says so itself.** `free_for` points to the lesson that
+    the teacher called off late. It is worth 0 and is in no payment message, in any
+    state. A move copies the link. **(the owner, 2027-01-01; the link is ours)**
+  - **DM-50. What a group is owed is worked out, never stored** (`owedOf` in
+    `shared/planner/lesson-lists.ts`). A free lesson is stored only when it has a
+    day. Never store a lesson with an invented day. **(ours)**
+  - **The rules between two lessons are the server's**, as for DEF-046:
+    `freeLessonsProblem` in `shared/planner/changes.ts`. The database checks each
+    row alone.
 
 ## Changes and history
 
