@@ -255,14 +255,14 @@ what to do on a database without them.
 
 ## Exit criteria
 
-- [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`, `test:unit`, `test:e2e` exit 0
+- [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`, `test:unit`, `test:e2e` exit 0
       in CI.
 - [x] Coverage: every coverage item of C1 to C22 has a passing test (22 / 22 test conditions; the numbers of tests are below).
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row: DEF-092 and DEF-093.
 - [x] The migration runs on PGlite and changes no row (C15). The runbook restores a called off lesson and a free one (C19).
 - [x] No screen offers a new step. `git diff` has no `.tsx` file.
-- [ ] Counts: `test:unit` 3,829 passed, 16 skipped (601 passed and 4 skipped more than before); `test:e2e` in CI.
+- [x] Counts: `test:unit` 3,829 passed, 16 skipped (601 passed and 4 skipped more than before); `test:e2e` 545 passed, 11 skipped, as before. No spec changed.
 
 ## Confirmation and regression testing
 
@@ -302,7 +302,9 @@ both are caught now. C18 is proven by S1 and S2.
   [DEF registry](def-registry.md).
 - **Random steps of two devices on other seeds** (C10 of 8.8a) met DEF-093 and nothing else: with that defect repaired in the
   test, 2,000 runs on four seeds passed.
-- **Not run locally:** the browser suite. Port 4173 was held by a server of another session, so CI runs it.
+- **CI run 53212283614, 2027-01-01, on `d744acb`:** `checks` and `tdd-evidence` passed. `checks` took 9 minutes, in the range of
+  the other runs of that evening (7 to 12); the unit suite took 88 seconds of it.
+- **Not run locally:** the browser suite. Port 4173 was held by a server of another session, so only CI ran it.
 - **Not verified:** nothing was read or run on Neon. That production holds no cancelled, postponed or moved lesson is from the
   records; release step 1 reads it. No browser has used the new steps.
 
