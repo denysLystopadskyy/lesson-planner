@@ -28,6 +28,7 @@ import {
 import {
   chooseBackup,
   importBackup,
+  importCsv,
   undoImport,
 } from "../ui/screenplay/tasks/csv-tasks";
 import { askToClearAllData } from "../ui/screenplay/tasks/data-reset-tasks";
@@ -1252,6 +1253,27 @@ teacher.describe(
         },
       );
     }
+
+    teacher(
+      "Undo the import from Edit the text: the message of an imported group is over",
+      async ({ actor }, testInfo) => {
+        const { reviewModal, accountPage } = actor.abilityTo(BrowseTheWeb);
+        const file = testInfo.outputPath("groups.csv");
+        await writeCsv(file);
+        await actor.attemptsTo(
+          importCsv(file),
+          openGroupCard("From Csv"),
+          openPaymentMessageForMonth("2030-06"),
+        );
+        await reviewModal.editTextButton.click();
+        await expect(accountPage.backToMessageButton).toBeVisible();
+
+        await actor.attemptsTo(undoImport());
+
+        await expect(accountPage.section).toBeVisible();
+        await expect(accountPage.backToMessageButton).toHaveCount(0);
+      },
+    );
 
     // The same with a file that holds the same group: she asked for the
     // planner, and the group's dialog is the entry before this one.
