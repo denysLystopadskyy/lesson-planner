@@ -3,7 +3,9 @@
   "regions": ["fra1"],
   "git": {
     "deploymentEnabled": {
-      "claude/**": false
+      "claude/**": false,
+      "revert-*": false,
+      "revert-*/**": false
     }
   },
   "ignoreCommand": "node scripts/should-build-preview.mjs",
