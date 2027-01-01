@@ -6,7 +6,7 @@ import {
   giveUsualTimes,
   tokenOf,
 } from "../ui/support/server-state";
-import { buildGroup } from "../ui/support/test-data";
+import { buildGroup, buildTaughtGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import {
   openAccount,
@@ -195,6 +195,42 @@ groupsPage.describe("Visual layout — state transition testing", () => {
     await pinSavedTime(page);
     await expect(page).toHaveScreenshot("group-phone.png");
   });
+});
+
+/**
+ * Fix round 1 of batch 10.3: the width between the two others. Long names, full
+ * amounts, and a row with **Enter details** beside one without it.
+ */
+const tablet = configureTest({
+  serverState: plannerState({
+    groups: [
+      "Wednesday Conversation",
+      "Monday Beginners",
+      "Intermediate Preparation",
+    ].map((name) =>
+      buildTaughtGroup({
+        name,
+        price: 2500,
+        currency: "UAH",
+        dates: ["2026-06-15", "2026-06-16", "2026-06-17", "2026-06-18"],
+      }),
+    ),
+    template: TEMPLATE,
+  }),
+});
+
+tablet.describe("Visual layout — state transition testing", () => {
+  tablet(
+    "Groups at 768 pixels",
+    async ({ actor, page, request, sessionToken }) => {
+      await giveDetails(request, tokenOf(sessionToken), "Monday Beginners");
+      await page.reload();
+      await page.setViewportSize({ width: 768, height: 1024 });
+      await actor.attemptsTo(openGroups());
+      await pinSavedTime(page);
+      await expect(page).toHaveScreenshot("groups-tablet.png");
+    },
+  );
 });
 
 /**
