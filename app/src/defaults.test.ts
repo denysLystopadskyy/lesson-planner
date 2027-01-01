@@ -355,6 +355,14 @@ describe("10.2 C9 a CSV import keeps her defaults — equivalence partitioning",
     ]);
   });
 
+  // A CSV file has no length, and her default is for the groups that she adds.
+  it("gives its groups and lessons 90 minutes, also when her default is another number", () => {
+    expect(MINE.defaultMinutes).toBe(120);
+    const after = itemsOfCsv(items(MINE), file, newId);
+    expect(after.groups.map(({ usualMinutes }) => usualMinutes)).toEqual([90]);
+    expect(after.lessons.map(({ minutes }) => minutes)).toEqual([90]);
+  });
+
   it("refuses a file that the tables cannot hold, and says that nothing changed", () => {
     const [first] = file;
     if (first === undefined) throw new Error("the file has one group");

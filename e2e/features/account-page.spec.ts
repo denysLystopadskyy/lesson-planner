@@ -155,6 +155,28 @@ teacher.describe(
       },
     );
 
+    teacher(
+      "Saved defaults leave the stored text alone, and the text that she typed stays typed",
+      async ({ actor, page, request, sessionToken }) => {
+        const { accountPage } = actor.abilityTo(BrowseTheWeb);
+        const answer = nextSaveAnswer(page);
+        await actor.attemptsTo(
+          openAccount(),
+          typeMessageText("Typed by her"),
+          typeDefaults({ price: "450" }),
+          saveDefaults(),
+        );
+        expect((await answer).status()).toBe(200);
+
+        const server = await readServer(request, tokenOf(sessionToken));
+        expect(server.settings?.body).toMatchObject({
+          defaultPriceMinor: 45000,
+        });
+        expect(server.template?.body).toBe(TEXT);
+        await expect(accountPage.textInput).toHaveValue("Typed by her");
+      },
+    );
+
     for (const minutes of ["5", "1440"]) {
       teacher(
         `A length of ${minutes} is saved`,
@@ -326,6 +348,36 @@ teacher.describe(
   },
 );
 
+teacher.describe("10.2 C15 the files — checklist-based testing", () => {
+  teacher(
+    "Tab reaches the four file buttons in their order, and Enter works on each kind",
+    async ({ actor, page }) => {
+      const { accountPage } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openAccount());
+      await accountPage.changeTimeZoneButton.focus();
+
+      for (const button of [
+        accountPage.saveBackupButton,
+        accountPage.loadBackupButton,
+        accountPage.saveCsvButton,
+        accountPage.loadCsvButton,
+      ]) {
+        await page.keyboard.press("Tab");
+        await expect(button).toBeFocused();
+      }
+
+      // The input of the file is hidden, so its button must open the chooser.
+      const chooser = page.waitForEvent("filechooser");
+      await page.keyboard.press("Enter");
+      await chooser;
+      await page.keyboard.press("Shift+Tab");
+      const download = page.waitForEvent("download");
+      await page.keyboard.press("Enter");
+      expect((await download).suggestedFilename()).toMatch(/\.csv$/);
+    },
+  );
+});
+
 /* ---------------------------------------------------------------------------
  * C16 — a new group
  * ------------------------------------------------------------------------- */
@@ -469,6 +521,14 @@ teacher.describe("10.2 C17 Clear All Data — state transition testing", () => {
   for (const [way, leave] of [
     ["Keep my data", answerQuestion("Keep my data")],
     ["Escape", closeModalWithEscape()],
+    [
+      "A click beside the question",
+      async (actor: Actor) => {
+        const { accountPage, page } = actor.abilityTo(BrowseTheWeb);
+        await accountPage.questionTakesAnswers();
+        await page.mouse.click(5, 5);
+      },
+    ],
   ] as const) {
     teacher(
       `${way} changes nothing`,
@@ -1319,6 +1379,11 @@ teacher.describe(
         const download = page.waitForEvent("download");
         await accountPage.saveBackupButton.click();
         expect((await download).suggestedFilename()).toMatch(/\.json$/);
+
+        // The session has really ended: her next save is told to sign in.
+        await actor.attemptsTo(saveMessageText("Typed after the end"));
+        await expect(page.getByText("Sign in to save.")).toBeVisible();
+        await expect(accountPage.textInput).toHaveValue("Typed after the end");
       },
     );
   },

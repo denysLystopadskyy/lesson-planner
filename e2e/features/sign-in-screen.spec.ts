@@ -599,6 +599,15 @@ signedInEmpty.describe(
         await expect(page.locator("#addGroupBtn")).toBeVisible();
         await expect(page.getByTestId(SCREEN)).toHaveCount(0);
         await expect(cannotReach(page)).toHaveCount(0);
+
+        // And the session has really ended: her next edit cannot be saved, and
+        // the planner says what to do. All of the above was so before it, too.
+        await page.goto("/#/account");
+        const account = new AccountPage(page);
+        await account.textInput.fill("Typed after the end");
+        await account.saveTextButton.click();
+        await expect(page.getByText("Sign in to save.")).toBeVisible();
+        await expect(page.getByTestId(SCREEN)).toHaveCount(0);
       },
     );
   },
