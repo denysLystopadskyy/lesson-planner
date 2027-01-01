@@ -214,7 +214,7 @@ Part A has 113 coverage items, and Part B 118.
 - [x] Part B, after 10.1: `main` taken in with a merge; Account, the header, the review step, the questions; C15 to C21.
 - [x] Part B: the comparison with the demo at three sizes; the second card.
 - [x] Part B: the pictures for macOS.
-- [ ] Part B: the pictures for Linux.
+- [x] Part B: the pictures for Linux.
 - [x] Part B: the hub, the plan block, the context files.
 
 ## TDD log
