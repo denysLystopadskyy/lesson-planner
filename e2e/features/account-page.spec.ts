@@ -702,11 +702,9 @@ const WAYS = [
     (page: Page) => page.getByTestId("group-card-name").first(),
   ],
   [
-    "Sign out",
-    (actor: Actor) =>
-      actor.abilityTo(BrowseTheWeb).accountPage.signOutButton.click(),
-    (page: Page) =>
-      page.getByRole("alertdialog", { name: "Sign out of this planner?" }),
+    "a yes to Sign out",
+    (actor: Actor) => actor.abilityTo(BrowseTheWeb).accountPage.signOut(),
+    (page: Page) => page.getByTestId("sign-in-screen"),
   ],
 ] as const;
 
@@ -751,6 +749,21 @@ teacher.describe(
         },
       );
     }
+
+    teacher(
+      "Sign out, then Stay signed in: what she typed is still there",
+      async ({ actor }) => {
+        const { accountPage } = actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(openAccount(), typeMessageText("Typed by her"));
+        await accountPage.signOutButton.click();
+        await expect(accountPage.question).toHaveAccessibleName(
+          "Sign out of this planner?",
+        );
+        await actor.attemptsTo(answerQuestion("Stay signed in"));
+        await expect(accountPage.question).toHaveCount(0);
+        await expect(accountPage.textInput).toHaveValue("Typed by her");
+      },
+    );
 
     teacher(
       "Nothing typed, or typed and put back: no question",
@@ -1142,7 +1155,36 @@ teacher.describe(
   },
 );
 
+/** The sign before the words of a saved line: the tick, or none. */
+const signOf = (page: Page, form: string) =>
+  page
+    .getByRole("region", { name: form })
+    .locator(".saved-line")
+    .evaluate((line) => getComputedStyle(line, "::before").content);
+
 teacher.describe("10.2 C15 a save and its answer — error guessing", () => {
+  teacher(
+    "A save that fails has no tick, and says that it is not saved",
+    async ({ actor, page }) => {
+      const { accountPage } = actor.abilityTo(BrowseTheWeb);
+      const line = accountPage.message.getByRole("status").last();
+      await page.route("**/api/planner/changes", (route) =>
+        route.abort("internetdisconnected"),
+      );
+      await actor.attemptsTo(openAccount(), saveMessageText("New text"));
+
+      await expect(line).toHaveText("Saving…");
+      expect(await signOf(page, "Payment message")).toBe("none");
+      await expect(line).toHaveText("Not saved — retrying");
+      expect(await signOf(page, "Payment message")).toBe("none");
+
+      // When the connection is back, the tick comes with the words.
+      await page.unroute("**/api/planner/changes");
+      await expect(line).toHaveText("Text saved", { timeout: 15_000 });
+      expect(await signOf(page, "Payment message")).not.toBe("none");
+    },
+  );
+
   teacher(
     "Save defaults with nothing changed says that they are saved",
     async ({ actor, page }) => {
