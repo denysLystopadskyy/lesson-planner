@@ -643,6 +643,10 @@ by accident.
   - `setFixedTime`, not `install` or `pauseAt`. It freezes what `Date.now()`
     reports but leaves timers running. The app has focus `setTimeout`s that
     `pauseAt` would stop.
+  - **One exception: a spec whose stimulus is a time.** `question-second-press.spec.ts`
+    (batch 10.2) stops the clock with `pauseAt` after the page is open and moves it
+    with `runFor`. So a press comes exactly 499 or 500 ms after a question, on a slow
+    machine too.
 - **Node:** `faker.setDefaultRefDate(FIXED_NOW)` at module scope in
   `test-data.ts`. `pickMonthContext()` runs while specs are collected and reads
   the Node clock through `faker.date.soon()`, which `page.clock` cannot reach.

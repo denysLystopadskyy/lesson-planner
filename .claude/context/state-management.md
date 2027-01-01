@@ -83,6 +83,15 @@ Batch [10.2](../../docs/plan/p10-02-account.md).
   out at her yes. **A batch that replaces another `confirm` must do the same.** The
   browser's questions that are left: delete a group, discard picked dates, discard
   in the group form.
+- **A question takes no press in its first 500 ms** (`ignoresEarlyPress` of `Dialog`,
+  `use-early-press-guard.ts`; fix round 1 of batch 10.2). Its answer can open right
+  over the button that she pressed, and a double tap then gave the answer before she
+  could read the question. A new dialog with an answer that loses something uses it. A
+  spec waits for it with `questionTakesAnswers()`, and never with a fixed delay.
+- **The address of a group or a lesson that is not there shows the page behind it.** It
+  never opens an empty form: that one saved a new "Untitled Group" (batch 10.2).
+- **The words "saved" and "deleted" wait for the server's answer.** Until then the app
+  says what it is doing, or that it did not work (batch 10.2).
 - **Leaving a page with something typed.** A button of the app asks first and
   navigates after the answer. The browser's Back changes the address before the app
   can ask, so `routeToShow` keeps the page on the screen with the question, and "Keep
