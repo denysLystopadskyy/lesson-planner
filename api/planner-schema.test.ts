@@ -480,15 +480,16 @@ describe("C8 the migration only adds — equivalence partitioning: old tables / 
     for (const file of files.slice(0, 3)) {
       for (const text of statements(file)) await pg.exec(text);
     }
+    const id = randomUUID();
     const old = async (name: string) => {
       // The statement names its columns, as `writeGroups` does.
       await pg.query(
         `insert into groups as g (user_id, id, name, price_minor, currency,
            participants, usual_times, usual_minutes, position, created_at, updated_at)
-         values ('user-a', '00000000-0000-4000-8000-000000000001', $1, 25000,
+         values ('user-a', $1, $2, 25000,
            'UAH', 4, '{"1":"17:00"}', 90, 0, '${NOW}', '${NOW}')
          on conflict (user_id, id) do update set name = excluded.name`,
-        [name],
+        [id, name],
       );
       return (await pg.query<object>("select * from groups")).rows;
     };
