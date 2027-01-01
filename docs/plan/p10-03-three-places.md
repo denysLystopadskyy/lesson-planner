@@ -29,8 +29,8 @@ page and no dialog. Nothing that she typed is lost when she goes to another plac
 
 - **Guides and studies:** [RP-17](../research/rp17-three-places.md).
 - **Reused from this repository:** `daysInMonth`, `monthOf`, `isoDate` and `isSupportedYear` (`schedule.ts`),
-  `groupsToSetUp` and `nextToSetUp` (`times-draft.ts`), the steps of `group-steps.ts`, the hash routes. The numbers of a row
-  come from the same source as the message that the row copies, so the two cannot differ.
+  `groupsToSetUp` and `nextToSetUp` (`times-draft.ts`), the steps of `group-steps.ts`, the hash routes. Part B takes the numbers
+  of a row from the source that the message uses, so that the two cannot differ.
 - **No library.** A router would bring little: the app has about ten addresses and a small hook of its own.
 
 ## UI research, demo and approval
@@ -49,19 +49,36 @@ page and no dialog. Nothing that she typed is lost when she goes to another plac
   checked yet that she finds it there."
 - **The owner's answer, word for word:** "Yes, she has seen them". The answer has no note about what she said.
 
-**The moves that the card named, on a phone of 375 × 667.** The numbers are measured on the demo.
+**The moves that the card named, on a phone of 375 × 667.** "In the demo" is measured on the demo. "Before" is corrected:
+see "Where the card was not exact" below.
 
-| What                                  | Before                             | In the demo                                                     |
-| ------------------------------------- | ---------------------------------- | --------------------------------------------------------------- |
-| The groups and the start card         | On the main page                   | On Groups. Calendar shows only the week list                    |
-| The bar at the bottom                 | None                               | 58 pixels high, from 609                                        |
-| The header                            | About 160 pixels                   | 81: the title and the saved line                                |
-| The first group                       | 363, with the start card 434       | 206, with the start card 280                                    |
-| The end of its **Copy message**       | In the dialog of the group         | 326; with the card 400; after an import 416; a refused save 496 |
-| Groups in view without a scroll       | Not recorded                       | 3, with the start card 2                                        |
-| A day in the calendar of lesson dates | 34 pixels high                     | 44                                                              |
-| **Done** in that calendar             | 208 pixels below the edge (of 667) | 96 pixels below the bar                                         |
-| Taps for the first and the next group | 3 and 4                            | 3 and 2, if the page opens on the month that she wants          |
+| What                                  | Before                                                                           | In the demo                                                                   |
+| ------------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| The groups and the start card         | On the main page                                                                 | On Groups. Calendar shows only the week list                                  |
+| The bar at the bottom                 | None                                                                             | 58 pixels high, from 609                                                      |
+| The header                            | About 160 pixels, read from a picture of batch 10.1                              | 81: the title and the saved line                                              |
+| The first group                       | 360, with the start card 430 ([10.1](p10-01-new-look.md), "After the phone fix") | 206, with the start card 280                                                  |
+| The end of its **Copy message**       | In the dialog of the group                                                       | 326; with the card 400; after an import 416; a refused save 496               |
+| Groups in view without a scroll       | Not recorded                                                                     | 3, with the start card 2                                                      |
+| A day in the calendar of lesson dates | 34 pixels high, from the styles                                                  | 44                                                                            |
+| **Done** in that calendar             | Not measured at 667. At 375 × 812 it needs a scroll                              | At 667 it ends 96 pixels below the top of the bar. At 375 × 812 it is in view |
+| Taps for the first and the next group | 3 and 4                                                                          | 3 and 2, if the page opens on the month that she wants                        |
+
+**Where the card was not exact** (found after the answer, 2027-01-01; told to the owner, and a comment on #178):
+
+- "Today, on the main page: 363 (434)". These are the limits of the phone test. The groups stand at 360 (430).
+- "**Done** still needs a scroll of about 96 pixels; today it is 208 below the edge". The 208 is from a phone of 375 × 812,
+  and it is how much of the whole dialog is below the edge. The 96 is for 375 × 667. The two cannot be compared.
+
+**In the demo, and not named on the card.** They go on the card that compares the real screens with the demo:
+
+- With no groups, Calendar and Groups say "No groups yet" and have the button **Add your first group**.
+- The page of a group has no lines Group Name and Currency: the name is the title, and the price has the code.
+- **Enter details** opens the people and the times of that one group, and **Save** leads back to Groups.
+- `#/setup` opens Groups when no group needs details (only in RP-17).
+- On a laptop too, **+ Add Group** leaves the header for Groups. The words of the three places there are 40 pixels high.
+
+The demo cannot show the browser's Back or an old link, so the owner approved call 8 in words only.
 
 **The ten approved calls.** The batch session proposed them, because the design note is silent there.
 
@@ -188,7 +205,8 @@ and about the payment message must stay as they are. A changed assertion is name
 **Part A, 2027-01-01:** `npx vitest run app/src/message-month.test.ts`, 37 passed.
 
 **The demo, 2027-01-01:** its source was clicked through by a script at 375 × 667 and 1280 × 720, with no failure: the first
-message in 3 taps and the next in 2, the round, both questions, a new group, the undo on every place.
+message in 3 taps and the next in 2, the round, both questions, a new group, the undo on every place. These were local
+renders of the files of the demo. Nobody looked at the canvas itself: the browser of the session was not signed in.
 
 ## Merge order and dependencies
 
