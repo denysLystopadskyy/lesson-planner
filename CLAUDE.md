@@ -84,7 +84,7 @@ The phases, the merge order and every batch page are in the
   `efc6240`): the owner checked it in release steps R1 to R3, and R4 is not
   verified. The teacher's first open of this version is not verified. **Next:
   10.1** ([#176](https://github.com/denysLystopadskyy/lesson-planner/issues/176),
-  the new look in the code). After it, in the approved order: 10.2, 10.3, 8.9a,
+  the new look in the code; in review since 2027-01-01). After it, in the approved order: 10.2, 10.3, 8.9a,
   10.4, 8.8b, 8.9b, 8.8c and 8.10, then 7.7 with issue 102, and then Phase 9;
   10.1 to 10.4 are the redesign (the
   [plan](docs/superpowers/plans/2026-12-17-lesson-tracking.md) has each batch).

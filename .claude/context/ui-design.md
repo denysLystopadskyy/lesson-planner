@@ -84,8 +84,18 @@ approved the full system on a question card: "Approve it as shown".
   [the design system](../../docs/superpowers/specs/2026-12-31-design-system.md).
   Every part in every state: [in Claude design](https://claude.ai/artifact/DzEVewJjMuavPAPH9Qfw8Q)
   (private to the owner).
-- **It is not in the app yet.** A later batch applies it, with tests and new pixel
-  baselines. Until then the values in `app/src/styles.css` stay.
+- **In the app since batch [10.1](../../docs/plan/p10-01-new-look.md):** the tokens in
+  `app/src/styles.css`, the two fonts, and the shared controls: buttons, fields,
+  checkbox, radio, dialogs, cards, messages and the saved line. The parts that need a
+  new screen come with that screen.
+- **What a new screen uses:** a token, never a colour of its own (a test checks it);
+  `button` with `primary`, `quiet`, `danger` or `danger-solid`; `.field` with
+  `.field-error`; `.choice` for a checkbox or a radio; `.storage-notice`,
+  `.storage-error` and `.info-notice` for messages.
+- **Three things that the system does not say, decided with the pictures of 10.1**
+  (owner, 2027-01-01, "Approve as shown"): a main button on the green header has a light
+  edge; a problem in the saved line stands on the ground of a warning message there;
+  the title of the page is 28 pixels on a phone and 34 from 640 pixels on.
 - **New UI uses it.** A demo in Claude design starts from these tokens and parts.
 - **Four rules to know before you draw:**
   1. Colour says which group. Shape and words say which state.

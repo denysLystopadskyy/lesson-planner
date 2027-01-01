@@ -37,7 +37,7 @@ still owed from before is in **Open items** below.
 | 7 — Ground work           | Safer releases, server code in several files, the signed-out planner removed              | 7.1 – 7.7    | Planned 2026-12-17                     |
 | 8 — Lessons and week view | The week on the main page, tables for groups and lessons, confirmation, weekly earnings   | 8.1 – 8.10   | Planned 2026-12-17                     |
 | 9 — Students' calendars   | One public Google calendar for each group, for the students; merged after Phase 10        | Outline      | Outline 2026-12-31                     |
-| 10 — Redesign             | The new look, Account, three places, the calendar and the money                           | 10.1 – 10.4  | Planned 2026-12-31                     |
+| 10 — Redesign             | The new look, Account, three places, the calendar and the money                           | 10.1 – 10.4  | 10.1 in review; the rest planned       |
 
 ## History of the plan
 
@@ -229,7 +229,7 @@ in the full hub at `39106ad`.
 | [8.6c](p8-06c-replaced-on-another-device.md)                      | After a replacement on another device: reload, and no old Undo                                       | Merged 2026-12-31, #168         |
 | [8.7](p8-07-lesson-times.md)                                      | Participants, usual times, lesson times and the time zone                                            | Merged 2026-12-31, #170         |
 | [8.8a](p8-08a-lesson-rules.md)                                    | Rules to confirm, cancel, postpone, move and undo (no screen)                                        | Merged 2026-12-31, #183         |
-| 10.1                                                              | The new look in the code                                                                             | Planned, #176                   |
+| [10.1](p10-01-new-look.md)                                        | The new look in the code                                                                             | In review, #176                 |
 | 10.2                                                              | Account and the defaults                                                                             | Planned, #177                   |
 | 10.3                                                              | Three places and the Groups page: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Planned, #178                   |
 | 8.9a                                                              | Amounts for any period, rules                                                                        | Planned, #127                   |
