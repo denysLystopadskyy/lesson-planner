@@ -850,5 +850,33 @@ been blocked.`
   time and see which tests fail. After a merge, read `/api/health` for the merge
   commit.
 
+### 45. A guard against a second press counted only the clock
+
+- **What:** in batch [10.2](p10-02-account.md) two reviews found, before the
+  merge, that a double tap on **Clear All Data** deleted everything. The first guard made a question take no press for
+  500 ms. A second look found that a long press still answered: it began too
+  early, and its release came after the time. The work on that found that an
+  ignored press also moved the focus to the answer under it, so the next Enter
+  deleted everything.
+- **Why it matters:** the guard protects the action that cannot be undone. Its
+  test held a press for only 100 ms.
+- **Cost:** a second fix round, with two new Red and Green pairs.
+- **How to apply:** a guard against a press that was not meant must count by
+  where the press **began**, and must not move the focus. Test it with long
+  presses, with the mouse and with a finger, and with the Enter that follows.
+
+### 46. The release steps were written after the merge
+
+- **What:** the page of batch [10.2](p10-02-account.md) had no release steps. They
+  were written after the merge, from the acceptance criteria. The built-in
+  browser of the Claude app could not verify two of them: it refuses every
+  clipboard write, and it opens its own save dialog for a file download.
+- **Why it matters:** a step that nobody can run is found only at the release,
+  when the change is already live.
+- **Cost:** two steps are not verified by hand (the owner: "Skip both").
+- **How to apply:** write the release steps on the batch page before the merge.
+  A clipboard copy or a file download needs the owner's own browser, or is
+  recorded as not verified.
+
 When a batch teaches something that changes how later batches are run, add an
 entry here in the same PR, and promote it to a context file if it is a rule.
