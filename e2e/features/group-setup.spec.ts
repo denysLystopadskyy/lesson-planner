@@ -701,6 +701,32 @@ twoGroups.describe(
       },
     );
 
+    // The round would go on to "after the last group", which is a step back of
+    // its own. Back has made that step already.
+    twoGroups(
+      "The last group, typed: Skip asks, then Back, then “Discard it” leads to Groups and not further",
+      async ({ actor, page }) => {
+        const { groupPage, groupsPage, accountPage } =
+          actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(startGroupSetup(), skipGroup());
+        await expect(groupPage.title).toHaveText("Beta");
+        await actor.attemptsTo(typeTimes({ participants: "4" }), skipGroup());
+        await expect(accountPage.question).toContainText(ASKS);
+
+        await actor.attemptsTo(goBackInHistory());
+        await expect(page).toHaveURL(/#\/groups$/);
+        await actor.attemptsTo(answerQuestion("Discard it"));
+        await expect(groupsPage.section).toBeVisible();
+
+        // A second step back would have landed by now.
+        await page.evaluate(
+          () => new Promise((resolve) => setTimeout(resolve, 300)),
+        );
+        await expect(page).toHaveURL(/#\/groups$/);
+        await expect(groupsPage.section).toBeVisible();
+      },
+    );
+
     // Confirmation testing of DEF-073: a dialog hid the message.
     twoGroups(
       "A save that the server refuses during the setup is told on the same page",
