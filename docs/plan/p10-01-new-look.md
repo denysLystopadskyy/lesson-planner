@@ -1,40 +1,30 @@
 # Batch 10.1 — The new look in the code
 
 Phase 10 · [Plan home](README.md) · Prev: [8.8a](p8-08a-lesson-rules.md) · Next: 10.2
-([#177](https://github.com/denysLystopadskyy/lesson-planner/issues/177), no page yet) · Issue:
+([#177](https://github.com/denysLystopadskyy/lesson-planner/issues/177)) · Issue:
 [#176](https://github.com/denysLystopadskyy/lesson-planner/issues/176)
+
+**Merged** on 2027-01-01 at 10:22 UTC in
+[#185](https://github.com/denysLystopadskyy/lesson-planner/pull/185) as squash commit
+`93d9819`. Live since 10:23 UTC. **The owner's release steps R1 to R8 are not done yet.**
+Shortened on 2027-01-01. Full text: `93d9819:docs/plan/p10-01-new-look.md`.
 
 ## Goal
 
 The app has the look of the approved design system: its colours, fonts, sizes and shared
 controls. Every screen has the same parts, in the same order, with the same words as before.
 
-## Test basis
+## What landed
 
-- The [design system](../superpowers/specs/2026-12-31-design-system.md), approved by the owner on
-  2026-12-31. It is binding for every value.
-- [Issue #176](https://github.com/denysLystopadskyy/lesson-planner/issues/176) and the plan,
-  [section 10.1](../superpowers/plans/2026-12-17-lesson-tracking.md).
-- The app of `efc6240`: `app/src/styles.css`, 14 CSS modules, and the account page, which uses four
-  names that do not exist (`--border`, `--radius`, `--surface`, `--muted`).
-- `vercel.json`: there is no `font-src`, so a font falls under `default-src 'self'`.
-- DEF-076 in the [registry](def-registry.md): the calendar scrolls sideways on a phone.
+- The tokens of the approved [design system](../superpowers/specs/2026-12-31-design-system.md)
+  in `app/src/styles.css`, and the shared controls in every state.
+- Two fonts that the app serves itself
+  ([react-migration.md](../../.claude/context/react-migration.md)).
+- DEF-076 is fixed (the [registry](def-registry.md)).
+- No change under `server/`, `api/`, `db/` or `shared/`, none to `message.ts` or `format.ts`,
+  and no new dependency.
 
-## Existing solutions
-
-Looked at on 2026-12-31. The font files and the way to serve them are the only new mechanism.
-
-| Option                                                                                     | Decision                                                                                                          |
-| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| Link to Google Fonts                                                                       | No. The app asks no other company for anything, and the security policy blocks it                                 |
-| [Fontsource](https://fontsource.org/docs/getting-started/install) packages as dependencies | No. The package holds every weight and subset, and its variable family has another name, "Source Sans 3 Variable" |
-| **Six files copied from the Fontsource packages**                                          | **Yes.** No new dependency. The files are the ones that Google Fonts serves, not cut again                        |
-| Cut our own subsets from the original fonts                                                | No. It needs a new tool, and Adobe reserves the name "Source" for unchanged fonts                                 |
-
-The decision, with versions and checksums, is in
-[react-migration.md](../../.claude/context/react-migration.md).
-
-## UI research, demo and approval
+## Approval of the pictures
 
 - **Research:** the sources in the design system, section
   [Existing solutions and sources](../superpowers/specs/2026-12-31-design-system.md#existing-solutions-and-sources).
@@ -105,44 +95,6 @@ owner's answer, word for word: **"Merge with them (Recommended)"**. So nothing c
 | 7. A dashed edge means cancelled            | 8.8b                                                  | No screen shows a cancelled lesson. A disabled control has a dashed edge too, as the system says                                                                                          |
 | 8. Amounts start with the three-letter code | 10.3 and later: the batch that builds each screen     | UAH and PLN, the two currencies she can choose, already start with the code. An older or imported currency would change its text. `showCurrency` and the payment message stay as they are |
 
-## Product risks
-
-| Risk                                                     | Likelihood | Impact | Risk level | Effect on testing                                                                      |
-| -------------------------------------------------------- | ---------- | ------ | ---------- | -------------------------------------------------------------------------------------- |
-| R7: a layout change hides or moves a control             | 3          | 2      | 6, high    | Every screen at 1280 and 375 pixels: control height, sideways scrolling, a picture     |
-| New: text or an edge is too weak to see                  | 2          | 2      | 4, medium  | Every measured pair from the values in `styles.css`; the axe scans                     |
-| New: a font does not load, or comes from another company | 2          | 2      | 4, medium  | A test on the built CSS, and one in the browser under the real security policy         |
-| R1: the payment message changes                          | 1          | 3      | 3, medium  | No file that builds it changes; the golden message and all payment specs run unchanged |
-
-Likelihood and impact are the builder's estimate. The owner rated none of them.
-
-## Entry criteria
-
-- [x] 8.8a is merged (`efc6240`), and the batch plan of the redesign is on `main`.
-- [x] The test basis above is written down.
-- [x] This batch can pass its own exit criteria with only what it ships.
-
-## Test conditions
-
-| ID  | Test condition                                                                                                                                                                                             | Test level | Test type                      | Technique                | Coverage items                                                                                                               | File                        |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------------------------ | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| C1  | Every colour pair that the system measures has the measured contrast and meets WCAG 2.2 AA                                                                                                                 | component  | non-functional (accessibility) | checklist-based testing  | 28 pairs of the table "Contrast"                                                                                             | `contrast.test.ts`          |
-| C2  | Every group colour: the text on it, on a panel, on the page                                                                                                                                                | component  | non-functional (accessibility) | checklist-based testing  | 8 colours × 3 = 24                                                                                                           | `contrast.test.ts`          |
-| C3  | Pairs that today's screens show and the system does not measure                                                                                                                                            | component  | non-functional (accessibility) | checklist-based testing  | 10 pairs; no colour token without a pair or a reason                                                                         | `contrast.test.ts`          |
-| C4  | Sizes, spaces, corners and times have the values of the system                                                                                                                                             | component  | functional                     | checklist-based testing  | 20 sizes and 9 type steps                                                                                                    | `design-tokens.test.ts`     |
-| C5  | A stylesheet uses only names that exist, and no colour of its own                                                                                                                                          | component  | functional                     | equivalence partitioning | 3: each `var()` name is declared; no colour value outside the tokens; no token is a named colour                             | `design-tokens.test.ts`     |
-| C6  | In the built CSS, every font file is one of the app's own files                                                                                                                                            | component  | non-functional (security)      | equivalence partitioning | 4 kinds of address: own file (valid); another origin, `data:`, a missing file (invalid)                                      | `fonts.test.ts`             |
-| C7  | The fonts have the letters that she uses, and their licences are there                                                                                                                                     | component  | functional                     | equivalence partitioning | 5 kinds of letter × 2 fonts; 2 licences                                                                                      | `fonts.test.ts`             |
-| C8  | In the browser, both fonts load under the security policy, also for a Cyrillic message                                                                                                                     | system     | functional                     | equivalence partitioning | 2 fonts, each with Latin, Ukrainian and Polish letters                                                                       | `look-of-controls.spec.ts`  |
-| C9  | On a phone, every button and field is 44 pixels high, no text is under 13 pixels, nothing goes sideways. **Not measured: the days and the weekday headings of the calendar,** which are no buttons (below) | system     | non-functional (accessibility) | checklist-based testing  | 11 screens                                                                                                                   | `look-of-controls.spec.ts`  |
-| C10 | On a laptop, nothing goes sideways, and only the three toolbars are 32 pixels                                                                                                                              | system     | non-functional (layout)        | checklist-based testing  | the same 11 screens                                                                                                          | `look-of-controls.spec.ts`  |
-| C11 | Each state of a control looks as the system says                                                                                                                                                           | system     | functional                     | state transition testing | 10: button at rest, hovered, pressed, quiet, disabled; field at rest, refused; focus on the header, on the page; less motion | `look-of-controls.spec.ts`  |
-| C12 | The focus ring of a calendar day has the new colour                                                                                                                                                        | system     | non-functional (accessibility) | checklist-based testing  | 1                                                                                                                            | `calendar-keyboard.spec.ts` |
-| C13 | Every screen looks as in its approved picture                                                                                                                                                              | system     | non-functional (layout)        | state transition testing | 12 pictures × 2 platforms                                                                                                    | `visual-layout.spec.ts`     |
-| C14 | On a phone of 375 × 667 the first group is not lower than before batch 10.1, and all of it is in view. Other widths are not held (see "After the phone fix")                                               | system     | non-functional (layout)        | boundary value analysis  | 2: with the start card (434), without it (363)                                                                               | `look-of-controls.spec.ts`  |
-| C15 | On a phone the whole Backup menu is on the screen                                                                                                                                                          | system     | functional                     | equivalence partitioning | 5 widths: 320, 360, 375, 430, 540                                                                                            | `look-of-controls.spec.ts`  |
-| C16 | On a phone Backup and Clear All Data keep their place while a change is saved                                                                                                                              | system     | functional                     | state transition testing | 2 transitions at 393 pixels: saved to saving, saving to saved                                                                | `look-of-controls.spec.ts`  |
-
 ### Decisions of this batch
 
 1. **The 12-pixel letters of a badge are not decided here.** This batch builds no badge, because a
@@ -170,66 +122,34 @@ Likelihood and impact are the builder's estimate. The owner rated none of them.
    "machine-readable metadata" with each copy, and each font file that the site serves holds its own
    copyright line and the address of the licence.
 
-## Tasks
+## Test conditions
 
-- [x] Before pictures; a throwaway probe of the header row and the 44 pixels.
-- [x] Red, then Green: tokens (C1 to C5).
-- [x] Red, then Green: fonts (C6 to C8).
-- [x] Red, then Green: the shared controls (C9 to C11).
-- [x] After pictures; the owner's words.
-- [x] Baselines on both platforms; records; pull request.
+The full text holds the levels, techniques and coverage items. 154 coverage items, all covered,
+and 24 pictures (C13) apart from that count.
 
-## TDD log
+| ID         | Test condition                                                  | File                                                 |
+| ---------- | --------------------------------------------------------------- | ---------------------------------------------------- |
+| C1 to C3   | Colour pairs and group colours meet WCAG 2.2 AA                 | `contrast.test.ts`                                   |
+| C4, C5     | Sizes have the values of the system; only names that exist      | `design-tokens.test.ts`                              |
+| C6, C7     | Every font is the app's own file, with its letters and licences | `fonts.test.ts`                                      |
+| C8 to C11  | Fonts load; sizes on a phone and a laptop; states of a control  | `look-of-controls.spec.ts`                           |
+| C12, C13   | The focus ring of a calendar day; the screen pictures           | `calendar-keyboard.spec.ts`, `visual-layout.spec.ts` |
+| C14 to C16 | The first group, the Backup menu and saving on a phone          | `look-of-controls.spec.ts`                           |
 
-| Step  | Commit    | Command                                                                 | Result                                                                                                                                                    |
-| ----- | --------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Red   | `88480b4` | `npx vitest run app/src/contrast.test.ts app/src/design-tokens.test.ts` | fails with: `No --surface-cover token in styles.css` (79 failed, each on a missing token, an old value, a name that does not exist or a colour in a rule) |
-| Green | `d344592` | the same                                                                | passes                                                                                                                                                    |
-| Red   | `fe6e644` | `npx vitest run app/src/fonts.test.ts app/src/design-tokens.test.ts`    | fails with: `eb-garamond-OFL.txt is missing` (23 failed)                                                                                                  |
-| Red   | `fe6e644` | `npx playwright test e2e/features/look-of-controls.spec.ts`             | fails with: `Expected: "dashed"` (18 failed: 29-pixel controls, 11-pixel text, sideways scrolling, no states, a font of the computer)                     |
-| Red   | `fe6e644` | `npx playwright test e2e/features/group-setup.spec.ts --grep sideways`  | fails with: `expect(wider).toEqual([])` (DEF-076, which lost its `test.fixme`: it measured 4)                                                             |
-| Green | `30f058d` | the three above                                                         | passes                                                                                                                                                    |
-| Green | `8bb3b2a` | the same                                                                | passes; the columns of the group dialog are as before                                                                                                     |
-| Red   | `aa3b157` | `npx playwright test e2e/features/look-of-controls.spec.ts --grep card` | fails with: `Expected: <= 434` (2 failed: 624 with the start card, 538 without)                                                                           |
-| Green | `bfbc7c8` | the same                                                                | passes: 430 and 360                                                                                                                                       |
-| Red   | `144d961` | `npx playwright test e2e/features/look-of-controls.spec.ts --grep keep` | fails with: `NumberCloseTo 102.296875` (1 failed: Backup jumps from (16, 102) to (241, 50), and Clear All Data to (16, 102))                              |
-| Green | `e0b73a9` | the same                                                                | passes                                                                                                                                                    |
+## Checks and reviews
 
-**Three changes of the tests in the Green commit `30f058d`.** The reader of `unicode-range` learned the
-short form that the minifier writes (`U+??`), and the font check counts a font once when Chromium
-reports it once for each file. Both tests had failed
-before for the stated reason. The third one relaxes a rule: on a laptop the line above the days of the
-calendar may be 32 pixels high too. The system allows 32 for "a laptop toolbar", and this line is one;
-with 44 pixels **Done** was below the edge on a laptop. On a phone it stays 44.
-
-**One characterization test** (the commit `Test: no control cuts its own text`): the check `cut` in
-`look-of-controls.spec.ts` was added after the code and passed at once. The seeded fault for it is the
-last row of the table below.
-
-**Two more characterization tests, from the review** (`e89a94f`). The guard of the colour tokens
-compared values. So a new token with the value of an old one looked checked: the reader's
-`--text-hint: var(--paper-300)`, used as text, passed all 108 tests. It compares names now. The check
-"No rule has a colour of its own" knew only `white` and `black`; it now knows every named colour of
-CSS, and values on more than one line. "No token is a named colour" is new. All pass at once on the
-code of this batch; the seeded faults are in the second table below.
-
-**C15 is a characterization test too** (`5beb251`): the menu was on the screen before the phone fix,
-and a first try of the fix pushed it off at 320 and 430 pixels. Its two faults are in the second table.
-
-**C12 has no Red row.** The colour of the ring changed with the tokens in `d344592`, and the spec was
-changed after it, in `fe6e644`.
-
-## Specs that changed, and why
-
-Issue #176 asks for "no change except pictures". Three other changes were needed:
-
-| File                                        | Change                                                          | Why                                                                                |
-| ------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `calendar-keyboard.spec.ts`                 | One expected colour: `rgb(15, 23, 42)` became `rgb(33, 31, 26)` | The spec had the old focus colour written in it. The approved system gives another |
-| `group-setup.spec.ts`                       | `test.fixme` of DEF-076 is gone                                 | Confirmation testing: the new width of a dialog fixes the defect                   |
-| `fixtures/test.ts`, `visual-layout.spec.ts` | They wait for the fonts                                         | Allowed by the task of this batch                                                  |
-
-New: `look-of-controls.spec.ts`. No other spec changed.
+- **Two independent reviews** ran the code: the whole batch, then the phone fix as a
+  differential against `2e5d28a`. Neither found a blocker. Each fix round was read as a
+  differential.
+- CI was green on `9bad256`, the head that was merged.
+- The Linux pictures: the owner's yes, "Yes, start it"; the workflow ran on `8bb3b2a`
+  ([run 53060742126](https://github.com/denysLystopadskyy/lesson-planner/actions/runs/53060742126)).
+- `test:unit` 2,484 passed and 12 skipped (2,603 passed with the tests of batch 8.9a taken
+  in); `test:e2e` 425 passed and 11 skipped (on macOS, with the phone fix).
+- After the merge Vercel deployed the commit within two minutes. Signed out, the page answers,
+  the style sheet and the six font files come from the site itself, and the security policy
+  header is unchanged
+  ([issue #176](https://github.com/denysLystopadskyy/lesson-planner/issues/176)).
 
 ## Acceptance criteria
 
@@ -244,59 +164,7 @@ New: `look-of-controls.spec.ts`. No other spec changed.
 - [x] **Given** a month with lessons **When** she copies its payment message **Then** it takes 3 taps
       (the group, **Copy Payment Message**, **Copy & Close**), and the text is as before.
 
-## Exit criteria
-
-- [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`,
-      `test:unit`, `test:e2e` exit 0 in CI. Green on `e0fb285` and on `2e5d28a`. Read again on the last head
-      before the merge.
-- [x] Coverage: 154 / 154. C1 28, C2 24, C3 10, C4 29, C5 3, C6 4, C7 12 (10 kinds of letter and 2
-      licences), C8 2, C9 11, C10 11, C11 10, C12 1, C14 2, C15 5, C16 2. C13 is the 24 pictures, apart from this count.
-- [x] The TDD log is complete.
-- [x] Every new anomaly has a DEF row or an explanation on this page.
-- [x] Counts: `test:unit` 2,484 passed and 12 skipped (2,603 passed with the tests of
-      batch 8.9a taken in); `test:e2e` 425 passed and 11 skipped
-      (on macOS, with the phone fix, 2027-01-01).
-
-## Confirmation and regression testing
-
-- **Confirmation testing:** DEF-076, above.
-- **Impact analysis:** the change touches every screen and no rule. No file under `server/`, `api/`,
-  `db/` or `shared/` changed, and neither did `message.ts` or `format.ts`. In the components only
-  class names changed, and the save line picks its sign from the text that it already had.
-- The whole browser suite passed with the new look before the pictures were renewed (417 passed, 11
-  skipped). The golden payment message and every payment spec ran unchanged.
-
-## Fault seeding
-
-| Defect put in on purpose                       | Result                                                                                                                                                                                                          |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Vite writes the fonts as `data:` addresses     | "Every font is a file of the app itself" fails                                                                                                                                                                  |
-| One font comes from `fonts.gstatic.com`        | the same test fails                                                                                                                                                                                             |
-| The Cyrillic range is cut to two letters       | 2 tests of C7 fail                                                                                                                                                                                              |
-| The accent is one step lighter                 | 7 tests of C1 and C3 fail                                                                                                                                                                                       |
-| A name that does not exist in the account page | "Every name that a stylesheet uses exists" fails                                                                                                                                                                |
-| A colour written in a rule of the week list    | "No rule has a colour of its own" fails                                                                                                                                                                         |
-| The header keeps the ink ring                  | the focus test fails                                                                                                                                                                                            |
-| A refused field has an edge of 1 pixel         | its test fails                                                                                                                                                                                                  |
-| A quiet button keeps its edge                  | its test fails                                                                                                                                                                                                  |
-| The Polish letters are cut from the range      | the test of the letters in the browser fails                                                                                                                                                                    |
-| The controls of the calendar do not wrap       | At first **no test failed**: nothing goes sideways, but the year field shrinks to 26 pixels and "2026" cannot be read. So C9 and C10 now also check that no control cuts its own text, and "The calendar" fails |
-
-**Faults for the tests of `e89a94f`,** put in one at a time on 2027-01-01:
-
-| Defect put in on purpose                                                          | Result                                                                                                             |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| The reader's fault: `--text-hint: var(--paper-300)`, used as the colour of a text | "Every colour token is in a pair or has a written exemption" fails. With the old guard nothing failed (108 passed) |
-| A new base value that no token names                                              | the same test fails                                                                                                |
-| A new token written as `rgb(1, 2, 3)`                                             | the same test fails                                                                                                |
-| A new token written as `navy`                                                     | "No token is a named colour" fails                                                                                 |
-| `background: navy` in a rule of the week list                                     | "No rule has a colour of its own" fails                                                                            |
-| `tan` on the second line of a gradient                                            | the same test fails                                                                                                |
-| A private name in a module with the value `teal`                                  | the same test fails                                                                                                |
-| The Backup menu opens from the right side of its button (for C15)                 | C15 fails at 360 and 375 pixels                                                                                    |
-| The controls of the header are spread over the row (for C15)                      | C15 fails at 320 and 430 pixels                                                                                    |
-
-## Results
+## Results and known limits
 
 ### Each screen that got taller or broke
 
@@ -409,13 +277,6 @@ SHA-256 of the font files, first 16 characters: `310b7d8488e5bda7` (Garamond, Cy
 `b6b721e08d0324b9` (Sans, Cyrillic), `a85a7459bdb3cdc1` (Sans, extended Latin), `19143dca075972bc`
 (Sans, Latin).
 
-### The Linux pictures
-
-The owner's yes on 2027-01-01, word for word: "Yes, start it". The workflow ran on `8bb3b2a`
-([run 53060742126](https://github.com/denysLystopadskyy/lesson-planner/actions/runs/53060742126)):
-it drew 12 pictures and compared them in a second pass. The builder looked at them: the same screens
-as on macOS, with the same two fonts.
-
 ### Not verified
 
 - Safari, Firefox, a real phone, a tablet, and a screen reader. A browser that does not know `mask`
@@ -444,8 +305,84 @@ Do these after the merge, on the live site, with your own account. Each step sta
 **If R2 fails,** stop and do not send the message. Tell the session: the release is taken back with a
 revert, and no data is touched by it.
 
-## Merge order and dependencies
+**The state of R1 to R8** (read on issue #176 on 2027-01-01): **not done yet, so not
+verified.** No result is reported.
 
-Depends on 8.8a (merged, `efc6240`). Deployable: yes. Only styles, fonts and class names change, and a
-revert brings the old look back. **No merge on green alone:** an independent reader reviews the change
-first. The pull request ends with `Closes #176`.
+**The way back:** `git revert` of #185. Only styles, fonts and class names changed.
+
+## Defects and lessons
+
+- **Fixed:** DEF-076, confirmed by its test without `test.fixme`.
+- **Open:** DEF-082 to DEF-085, the known limits that the owner did not choose
+  ([registry](def-registry.md)).
+- [Lesson 44](lessons-learned.md).
+
+## TDD log
+
+| Step  | Commit    | Command                                                                 | Result                                                                                                                                                    |
+| ----- | --------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Red   | `88480b4` | `npx vitest run app/src/contrast.test.ts app/src/design-tokens.test.ts` | fails with: `No --surface-cover token in styles.css` (79 failed, each on a missing token, an old value, a name that does not exist or a colour in a rule) |
+| Green | `d344592` | the same                                                                | passes                                                                                                                                                    |
+| Red   | `fe6e644` | `npx vitest run app/src/fonts.test.ts app/src/design-tokens.test.ts`    | fails with: `eb-garamond-OFL.txt is missing` (23 failed)                                                                                                  |
+| Red   | `fe6e644` | `npx playwright test e2e/features/look-of-controls.spec.ts`             | fails with: `Expected: "dashed"` (18 failed: 29-pixel controls, 11-pixel text, sideways scrolling, no states, a font of the computer)                     |
+| Red   | `fe6e644` | `npx playwright test e2e/features/group-setup.spec.ts --grep sideways`  | fails with: `expect(wider).toEqual([])` (DEF-076, which lost its `test.fixme`: it measured 4)                                                             |
+| Green | `30f058d` | the three above                                                         | passes                                                                                                                                                    |
+| Green | `8bb3b2a` | the same                                                                | passes; the columns of the group dialog are as before                                                                                                     |
+| Red   | `aa3b157` | `npx playwright test e2e/features/look-of-controls.spec.ts --grep card` | fails with: `Expected: <= 434` (2 failed: 624 with the start card, 538 without)                                                                           |
+| Green | `bfbc7c8` | the same                                                                | passes: 430 and 360                                                                                                                                       |
+| Red   | `144d961` | `npx playwright test e2e/features/look-of-controls.spec.ts --grep keep` | fails with: `NumberCloseTo 102.296875` (1 failed: Backup jumps from (16, 102) to (241, 50), and Clear All Data to (16, 102))                              |
+| Green | `e0b73a9` | the same                                                                | passes                                                                                                                                                    |
+
+**Three changes of the tests in the Green commit `30f058d`.** The reader of `unicode-range` learned the
+short form that the minifier writes (`U+??`), and the font check counts a font once when Chromium
+reports it once for each file. Both tests had failed
+before for the stated reason. The third one relaxes a rule: on a laptop the line above the days of the
+calendar may be 32 pixels high too. The system allows 32 for "a laptop toolbar", and this line is one;
+with 44 pixels **Done** was below the edge on a laptop. On a phone it stays 44.
+
+**One characterization test** (the commit `Test: no control cuts its own text`): the check `cut` in
+`look-of-controls.spec.ts` was added after the code and passed at once. The seeded fault for it is the
+last row of the table below.
+
+**Two more characterization tests, from the review** (`e89a94f`). The guard of the colour tokens
+compared values. So a new token with the value of an old one looked checked: the reader's
+`--text-hint: var(--paper-300)`, used as text, passed all 108 tests. It compares names now. The check
+"No rule has a colour of its own" knew only `white` and `black`; it now knows every named colour of
+CSS, and values on more than one line. "No token is a named colour" is new. All pass at once on the
+code of this batch; the seeded faults are in the second table below.
+
+**C15 is a characterization test too** (`5beb251`): the menu was on the screen before the phone fix,
+and a first try of the fix pushed it off at 320 and 430 pixels. Its two faults are in the second table.
+
+**C12 has no Red row.** The colour of the ring changed with the tokens in `d344592`, and the spec was
+changed after it, in `fe6e644`.
+
+## Fault seeding
+
+| Defect put in on purpose                       | Result                                                                                                                                                                                                          |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vite writes the fonts as `data:` addresses     | "Every font is a file of the app itself" fails                                                                                                                                                                  |
+| One font comes from `fonts.gstatic.com`        | the same test fails                                                                                                                                                                                             |
+| The Cyrillic range is cut to two letters       | 2 tests of C7 fail                                                                                                                                                                                              |
+| The accent is one step lighter                 | 7 tests of C1 and C3 fail                                                                                                                                                                                       |
+| A name that does not exist in the account page | "Every name that a stylesheet uses exists" fails                                                                                                                                                                |
+| A colour written in a rule of the week list    | "No rule has a colour of its own" fails                                                                                                                                                                         |
+| The header keeps the ink ring                  | the focus test fails                                                                                                                                                                                            |
+| A refused field has an edge of 1 pixel         | its test fails                                                                                                                                                                                                  |
+| A quiet button keeps its edge                  | its test fails                                                                                                                                                                                                  |
+| The Polish letters are cut from the range      | the test of the letters in the browser fails                                                                                                                                                                    |
+| The controls of the calendar do not wrap       | At first **no test failed**: nothing goes sideways, but the year field shrinks to 26 pixels and "2026" cannot be read. So C9 and C10 now also check that no control cuts its own text, and "The calendar" fails |
+
+**Faults for the tests of `e89a94f`,** put in one at a time on 2027-01-01:
+
+| Defect put in on purpose                                                          | Result                                                                                                             |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| The reader's fault: `--text-hint: var(--paper-300)`, used as the colour of a text | "Every colour token is in a pair or has a written exemption" fails. With the old guard nothing failed (108 passed) |
+| A new base value that no token names                                              | the same test fails                                                                                                |
+| A new token written as `rgb(1, 2, 3)`                                             | the same test fails                                                                                                |
+| A new token written as `navy`                                                     | "No token is a named colour" fails                                                                                 |
+| `background: navy` in a rule of the week list                                     | "No rule has a colour of its own" fails                                                                            |
+| `tan` on the second line of a gradient                                            | the same test fails                                                                                                |
+| A private name in a module with the value `teal`                                  | the same test fails                                                                                                |
+| The Backup menu opens from the right side of its button (for C15)                 | C15 fails at 360 and 375 pixels                                                                                    |
+| The controls of the header are spread over the row (for C15)                      | C15 fails at 320 and 430 pixels                                                                                    |
