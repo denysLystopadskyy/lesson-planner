@@ -1,4 +1,4 @@
-import { useEffect, useState, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 
 /**
  * How long a question takes no press after it opened, in milliseconds.
@@ -17,8 +17,13 @@ export const EARLY_PRESS_MS = 500;
  * two meet depends on the window and on how far the page is scrolled.
  *
  * **An ignored press starts the time again.** So a third and a fourth tap do
- * not get through, and neither does a press that began too early and ends after
- * the time.
+ * not get through.
+ *
+ * **A press counts by its beginning.** One that began too early is no answer,
+ * however long it is held: its click comes at the release, when the time can be
+ * over. The next press begins anew. A click of the keyboard has no press before
+ * it (`detail` is 0), so an early press that ended without a click, because the
+ * finger slid away, does not swallow a later Enter.
  *
  * Nothing shows it. The buttons are not disabled: a disabled button loses the
  * focus, and a screen reader would call the safe answer "unavailable".
@@ -26,6 +31,7 @@ export const EARLY_PRESS_MS = 500;
 export const useEarlyPressGuard = (on: boolean) => {
   const [tooEarly, setTooEarly] = useState(on);
   const [ignored, setIgnored] = useState(0);
+  const beganTooEarly = useRef(false);
 
   useEffect(() => {
     if (!on) return;
@@ -40,11 +46,13 @@ export const useEarlyPressGuard = (on: boolean) => {
   return {
     tooEarly,
     onPointerDownCapture: () => {
+      beganTooEarly.current = tooEarly;
       if (tooEarly) setIgnored((count) => count + 1);
     },
     // Before any button of the dialog, and before the click beside it.
-    onClickCapture: (event: SyntheticEvent) => {
-      if (!tooEarly) return;
+    onClickCapture: (event: MouseEvent) => {
+      const ofEarlyPress = beganTooEarly.current && event.detail !== 0;
+      if (!tooEarly && !ofEarlyPress) return;
       event.preventDefault();
       event.stopPropagation();
     },
