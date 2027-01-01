@@ -83,14 +83,37 @@ export type LessonValue = {
   valueMinor: number | null;
 };
 
+/**
+ * The value of one lesson (DM-38), or `null` when it is in no amount: cancelled
+ * and not paid, postponed or moved. `amountsOf` adds these values, so the panel
+ * of a lesson and the money of the period cannot differ (batch 10.4).
+ *
+ * A given lesson is worth what was saved on it. A planned one is worth what its
+ * group says now, at the price of the month it is charged in.
+ */
 export const lessonValueOf = (
-  _group: Pick<
-    GroupItem,
-    "currency" | "months" | "participants" | "priceMinor"
-  >,
-  _lesson: Pick<LessonItem, "chargedMonth" | "earned" | "status">,
+  group: Pick<GroupItem, "currency" | "months" | "participants" | "priceMinor">,
+  lesson: Pick<LessonItem, "chargedMonth" | "earned" | "status">,
 ): LessonValue | null => {
-  throw new Error("not implemented");
+  // Exactly the completed and the late cancelled lessons have `earned`
+  // (`lessonProblem`). It holds the values of that moment (DM-5).
+  const from =
+    lesson.earned ??
+    (lesson.status === "planned"
+      ? {
+          priceMinor: monthPriceMinor(group, lesson.chargedMonth),
+          currency: group.currency,
+          participants: group.participants,
+        }
+      : null);
+  if (from === null) return null;
+  const { priceMinor, currency, participants } = from;
+  return {
+    priceMinor,
+    currency,
+    participants,
+    valueMinor: participants === null ? null : priceMinor * participants,
+  };
 };
 
 /**
@@ -120,26 +143,22 @@ export const amountsOf = (
   };
 
   for (const lesson of planner.lessons) {
-    const { localDate, earned } = lesson;
+    const { localDate } = lesson;
     if (localDate < period.first || localDate > period.last) continue;
     const group = groupOf.get(lesson.groupId);
     if (group === undefined) continue;
-
-    // Exactly the completed and the late cancelled lessons have `earned`
-    // (`lessonProblem`). It holds the values of that moment (DM-5).
-    if (earned !== null) {
-      const value = earned.priceMinor * earned.participants;
-      const total = totalOf(earned.currency);
-      total.givenMinor += value;
-      total.ifAllGivenMinor += value;
-      if (lesson.status === "cancelled") total.givenNotHeldMinor += value;
-    } else if (lesson.status === "planned") {
-      if (group.participants === null) {
-        withoutNumber.add(group.id);
-        continue;
-      }
-      totalOf(group.currency).ifAllGivenMinor +=
-        monthPriceMinor(group, lesson.chargedMonth) * group.participants;
+    const value = lessonValueOf(group, lesson);
+    if (value === null) continue;
+    if (value.valueMinor === null) {
+      withoutNumber.add(group.id);
+      continue;
+    }
+    const total = totalOf(value.currency);
+    total.ifAllGivenMinor += value.valueMinor;
+    if (lesson.status === "planned") continue;
+    total.givenMinor += value.valueMinor;
+    if (lesson.status === "cancelled") {
+      total.givenNotHeldMinor += value.valueMinor;
     }
   }
 
