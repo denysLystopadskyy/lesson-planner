@@ -58,6 +58,27 @@ type Props = {
   children: ReactNode;
 };
 
+/**
+ * Keeps a dialog modal when the browser does not let it refuse to close.
+ *
+ * Chromium takes a refusal of Escape, or of the back gesture of a phone, only
+ * for a while without a click or a typed key. After that `cancel` cannot be
+ * prevented, and the browser closes the element while React still draws it:
+ * no dark ground, and the page behind in reach (batch 10.3, fix round 2).
+ *
+ * The close comes right after this event, for the opening that it began with.
+ * A new opening is not closed. It is made here and not on `close`, which comes
+ * later: by then a question can be open, and this dialog would cover it.
+ */
+const openAgain = (element: HTMLDialogElement) => {
+  const focused = document.activeElement;
+  element.close();
+  element.showModal();
+  if (focused instanceof HTMLElement && element.contains(focused)) {
+    focused.focus({ preventScroll: true });
+  }
+};
+
 export const Dialog = ({
   id,
   label,
@@ -121,6 +142,7 @@ export const Dialog = ({
         // element behind React's back, leaving the component mounted and the
         // dialog gone.
         event.preventDefault();
+        if (!event.cancelable) openAgain(event.currentTarget);
         if (escapeCloses) onClose();
       }}
       onClick={(event) => {
