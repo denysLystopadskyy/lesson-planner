@@ -226,9 +226,16 @@ stands.
 | The line after a CSV file                                          | "The backup was loaded and everything here was replaced." | "The CSV file was loaded. Your defaults and your message text are the same." |
 | "It cannot be undone" about deleting the account                   | On Account and in the confirmation                        | In the confirmation only                                                     |
 
-### What the third card did not name
+### The fourth card: six effects of the fixes (2027-01-01, about 13:55 UTC)
 
-The card was asked while this round was being built. These follow from the fixes, and **the owner has not been asked about them**:
+The third card was asked while this round was being built, and it did not name them. The orchestrating session asked again.
+**The question, word for word:**
+
+> Batch 10.2 (pull request 189): the fixes are in, and they have six visible effects that my last card did not name. (1) In the first half second of any question, a tap, a click beside it and Enter do nothing. (2) "Delete my account and data" has the same half second. (3) A link to a group that no longer exists shows the planner; before, it opened a form for "Untitled Group". (4) "Back to the message" disappears after she loads a backup, clears the data or undoes an import. (5) In the defaults, the red reason comes back when she types a refused value again. (6) Clear All Data has new words. While it waits: "Deleting all groups and lessons…". Offline: "Not deleted yet. The app cannot save in your account now, and it keeps trying. Keep this page open until the top says 'Saved'." If the server refuses or another device saved first: "Nothing is deleted in your account." Do you accept these six?
+
+**Answer:** "Accept them (Recommended)"
+
+The same six in detail. "Back to the message" goes after a CSV file too:
 
 | What                                                                                         | Before this round (`f992f42`)                               | After                                                                                                                                                                                                                                       |
 | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
