@@ -317,6 +317,7 @@ export const App = () => {
   useLayoutEffect(() => {
     remote?.setEditing(editing);
   }, [remote, editing]);
+
   // What is on screen now, for the callbacks that run later than the render
   // that made them: a file is read in a task of its own, and a load can be
   // drawn before it ends. They must import into the planner she sees.

@@ -166,6 +166,10 @@ for (const [name, question] of Object.entries(QUESTIONS)) {
           await page.mouse.click(x, y);
           await expect(question.dialog(page)).toBeVisible();
           await page.clock.runFor(WAIT_MS);
+          // The clock still stands, so this is the page catching up, not time.
+          await expect(question.dialog(page)).not.toHaveAttribute(
+            "data-too-early",
+          );
           await page.mouse.click(x, y);
           await page.clock.resume();
 
