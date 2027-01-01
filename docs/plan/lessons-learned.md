@@ -852,8 +852,8 @@ been blocked.`
 
 ### 45. A guard against a second press counted only the clock
 
-- **What:** in batch [10.2](p10-02-account.md) two reviews found, before the
-  merge, that a double tap on **Clear All Data** deleted everything. The first guard made a question take no press for
+- **What:** in batch [10.2](p10-02-account.md) the review of the screens found,
+  before the merge, that a double tap on **Clear All Data** deleted everything. The first guard made a question take no press for
   500 ms. A second look found that a long press still answered: it began too
   early, and its release came after the time. The work on that found that an
   ignored press also moved the focus to the answer under it, so the next Enter
