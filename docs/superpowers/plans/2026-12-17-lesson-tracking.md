@@ -598,7 +598,7 @@ Added on 2027-01-02, after the approval of this plan. The [design](../specs/2027
 - **Files:** new `shared/planner/later-lessons.ts` and `app/src/later-lessons.test.ts`; `app/src/use-saved.ts` and `app/src/planner-sync.ts` for two devices; `data-modeling.md` (DM-51, DM-52, the addition to DM-48).
 - **Produces,** for 8.13 (the builder may change a name, and then changes it here):
   - `laterLessonsOf(planner, pickedId)`: the later lessons, by the four conditions of the design, or why the second choice is not there;
-  - `changeSchedule(planner, pickedId, { to, startTime, late }, now)`: the new lessons and the new usual times, or a refusal. `late` is her answer about a picked lesson that is late, and `null` else. It calls `applyAction` with `callOff` or `countAsCompleted` for that one lesson;
+  - `changeSchedule(planner, pickedId, { to, startTime, late, newId }, now)`: the new lessons and the new usual times, or a refusal. With `to` on the day of the picked lesson it is a new time only. `newId` is for the lesson that a late move makes. `late` is her answer about a picked lesson that is late, and `null` else. It calls `applyAction` with `callOff` or `countAsCompleted` for that one lesson;
   - `removeLater(planner, pickedId, scope, now)`: `scope` is the lesson, the weekday or the group;
   - each result has one line for every lesson: it moves, it stays and why, or it goes.
 - **Two devices, before the other code:** a test for "Keep this screen" on a taken day, where today a paid lesson is deleted; and a test for "Use the saved version" on the group, where today the lessons keep the new day.
