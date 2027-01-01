@@ -98,8 +98,8 @@ record that holds the detail.
 - **From batch 7.4:** two items with no issue yet, both on the
   [7.4 page](p7-04-server-in-several-files.md) under "Still open": signed in
   on the live site, loading and saving are not confirmed after the server
-  split; and the preview guard does not count `scripts/`, although Vercel's
-  build runs one script.
+  split; and the preview guard did not count `scripts/build-api.mjs`, which
+  Vercel's build runs (solved by [DEF-035b](def-035-no-automatic-previews.md)).
 - **From DEF-049** ([page](def-049-broken-character.md)): DEF-049 is fixed, which the 8.4 line below was
   written before. DEF-056 (a very deep body is a `500`, found by its review) is open.
 - **Lesson tracking, from batch 8.1:** [#139](https://github.com/denysLystopadskyy/lesson-planner/issues/139) (fix DEF-036 to DEF-039),

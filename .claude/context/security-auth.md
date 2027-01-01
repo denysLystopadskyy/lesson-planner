@@ -441,6 +441,9 @@ The results, by what they change in this record:
   2026-12-10 (owner, in chat): accept this, and delete each preview Neon branch
   after its pull request merges.** Previews stay as they are; the copy of her
   data lives only while the pull request is open. The fix itself stays `TBD`.
+  **Superseded on 2027-01-01 (owner): "No automatic previews (Recommended)".** A
+  pull request gets no preview and so no copy
+  ([DEF-035b](../../docs/plan/def-035-no-automatic-previews.md)).
 
 ## Decided in batch 8.6d (2026-12-19) — the Neon API key in GitHub Actions
 
@@ -823,8 +826,8 @@ frame-ancestors 'none'; base-uri 'none'; object-src 'none'`. RP-10 called a
   workflow uses** and that was never named here first, which this file requires.
   (Still open on 2026-12-21: Neon's GitHub integration made it on 2026-09-17;
   see "Decided in batch 8.6d".) **Decided on 2027-01-01 (owner, on a question
-  card): "Remove it (Recommended)".** The owner disconnects Neon's GitHub
-  integration, which removes the key, the secret and the variable
+  card): "Remove it (Recommended)".** The owner disconnects Neon's **GitHub**
+  integration (not the Vercel one, which the live site needs), which removes the key, the secret and the variable
   `NEON_PROJECT_ID` (step O3 on the
   [DEF-035b](../../docs/plan/def-035-no-automatic-previews.md) page). Not done
   yet when this was written. No workflow reads either name.
@@ -942,7 +945,7 @@ only where the records already set one (batch 6.6 rule, 2026-12-08).
   [deployment.md](deployment.md)). A pull request gets no preview, so Neon
   makes no copy. **What stays open:** a preview made on request still copies
   her rows, carries production's database password and verifies production's
-  tokens.
+  tokens. The manual Neon snapshot is a copy of production too.
 - The findings D1 to D5 of batch 6.6 are decided; see "Decided on 2026-12-08"
   above. What is still owed from them is in that section.
 - Resolved on 2026-09-09: "everything database-related is Phase 4

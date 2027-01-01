@@ -78,7 +78,9 @@ The phases, the merge order and every batch page are in the
   ([#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101);
   decided by the owner on 2026-12-21, in chat: "Checks only"). `tdd-evidence`
   is not required, because it fails a revert; read it before every merge
-  ([deployment.md](.claude/context/deployment.md)). Merge only on green CI.
+  ([deployment.md](.claude/context/deployment.md)). Merge only on green CI: use
+  `gh pr checks <n> --required` and read `tdd-evidence` by name, because one
+  Vercel status stays "pending" on every pull request.
 - **The next work is the rest of Phase 8 and Phase 10, then Phase 9** (lesson
   tracking, approved 2026-12-17; the redesign batch plan, approved 2026-12-31):
   the [plan](docs/superpowers/plans/2026-12-17-lesson-tracking.md) has every

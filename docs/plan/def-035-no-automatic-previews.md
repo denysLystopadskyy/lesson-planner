@@ -80,7 +80,9 @@ No UI change.
 | New: a fault that only Vercel shows reaches production  | low        | high   | medium     | Accepted by the owner on the card. See "What this costs"  |
 | New: Vercel reads the setting in another way than we do | low        | high   | medium     | C3: this pull request is the test, before the merge       |
 
-**What this costs.** Vercel no longer builds a pull request before its merge. In
+**What this costs.** Vercel no longer builds a pull request before its merge. So
+the first build of a change on Vercel is the production deployment, and the
+3-minute check after each merge is the only test of that build. In
 September two faults showed only on Vercel (lessons 26 and 31).
 `api/deployed-entry.test.ts` guards both known causes in CI. A fault of a new
 kind would be found after the merge, by the read of `/api/health`.
@@ -94,12 +96,13 @@ kind would be found after the merge, by the read of `/api/health`.
 
 ## Test conditions
 
-| ID  | Test condition                                                 | Test level                 | Test type             | Technique                | Coverage items                                                               | File                                   |
-| --- | -------------------------------------------------------------- | -------------------------- | --------------------- | ------------------------ | ---------------------------------------------------------------------------- | -------------------------------------- |
-| C1  | A push to a pull request branch makes no deployment            | component testing          | functional, black-box | equivalence partitioning | 4: `claude/…` with one and two name parts, `revert-…` with and without a `/` | `scripts/preview-deployments.test.mjs` |
-| C2  | `main` deploys, and a branch with another name gets a preview  | component testing          | functional, black-box | equivalence partitioning | 2: `main`, another name                                                      | `scripts/preview-deployments.test.mjs` |
-| C3  | The push of this branch makes no deployment and no Neon branch | system integration testing | functional, black-box | scenario-based testing   | 2: the Vercel list, the Neon list                                            | by hand, Results                       |
-| C4  | The merge of this batch deploys                                | system integration testing | functional, black-box | scenario-based testing   | 1: `/api/health` shows the merge commit in 3 minutes                         | by hand, after the merge               |
+| ID  | Test condition                                                             | Test level                 | Test type             | Technique                | Coverage items                                                               | File                                    |
+| --- | -------------------------------------------------------------------------- | -------------------------- | --------------------- | ------------------------ | ---------------------------------------------------------------------------- | --------------------------------------- |
+| C1  | A push to a pull request branch makes no deployment                        | component testing          | functional, black-box | equivalence partitioning | 4: `claude/…` with one and two name parts, `revert-…` with and without a `/` | `scripts/preview-deployments.test.mjs`  |
+| C2  | `main` deploys, and a branch with another name gets a preview              | component testing          | functional, black-box | equivalence partitioning | 2: `main`, another name                                                      | `scripts/preview-deployments.test.mjs`  |
+| C3  | The push of this branch makes no deployment and no Neon branch             | system integration testing | functional, black-box | scenario-based testing   | 2: the Vercel list, the Neon list                                            | by hand, Results                        |
+| C4  | The merge of this batch deploys                                            | system integration testing | functional, black-box | scenario-based testing   | 1: `/api/health` shows the merge commit in 3 minutes                         | by hand, after the merge                |
+| C5  | A change to the script that Vercel's build runs builds a requested preview | component testing          | functional, black-box | equivalence partitioning | 2: `scripts/build-api.mjs`, its test file                                    | `scripts/should-build-preview.test.mjs` |
 
 The test in C1 and C2 applies the rule that Vercel documents. It does not ask
 Vercel. C3 does.
@@ -121,21 +124,23 @@ Vercel. C3 does.
 
 Each step stands on its own. None of them has to wait for the merge.
 
-| ID  | Do this                                                                                                                                                                              | Expected result                                                                                                                                                                                                                           |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| O1  | Neon console, project Lesson Planner: **Integrations**, **Manage** next to Vercel, tab **Branches**, **Automation workflows**: turn on "Automatically delete obsolete Neon branches" | The setting is on. It may be on already; nobody has read it                                                                                                                                                                               |
-| O2  | GitHub, the repository: **Settings**, **General**, **Pull Requests**: turn on "Automatically delete head branches"                                                                   | The next merged pull request loses its branch on GitHub. Its commits stay under `refs/pull/<n>/head`                                                                                                                                      |
-| O3  | Neon console, project Lesson Planner: **Integrations**, **Manage** next to GitHub, **Disconnect**                                                                                    | In GitHub, **Settings**, **Secrets and variables**, **Actions**: `NEON_API_KEY` and `NEON_PROJECT_ID` are gone. If Neon shows no GitHub link: revoke the key "GitHub repo …" under **API keys**, then delete both names in GitHub by hand |
-| O4  | Optional. Vercel, project lesson-planner: **Settings**, **Git**: turn off the consolidated commit status                                                                             | A new commit of a pull request shows no pending "Vercel Deployments" line. The exact name of the switch was not read                                                                                                                      |
+| ID  | Do this                                                                                                                                                                                                            | Expected result                                                                                                                                                                                                                           |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| O1  | Neon console, project Lesson Planner: **Integrations**, **Manage** next to Vercel, tab **Branches**, **Automation workflows**: turn on "Automatically delete obsolete Neon branches"                               | The setting is on. It may be on already; nobody has read it                                                                                                                                                                               |
+| O2  | GitHub, the repository: **Settings**, **General**, **Pull Requests**: turn on "Automatically delete head branches"                                                                                                 | The next merged pull request loses its branch on GitHub. Its commits stay under `refs/pull/<n>/head`                                                                                                                                      |
+| O3  | Neon console, project Lesson Planner: **Integrations**, **Manage** next to **GitHub**, **Disconnect**. Only the GitHub link: never disconnect the **Vercel** link, which gives the live site its database settings | In GitHub, **Settings**, **Secrets and variables**, **Actions**: `NEON_API_KEY` and `NEON_PROJECT_ID` are gone. If Neon shows no GitHub link: revoke the key "GitHub repo …" under **API keys**, then delete both names in GitHub by hand |
+| O4  | Optional. Vercel, project lesson-planner: **Settings**, **Git**: turn off the consolidated commit status                                                                                                           | A new commit of a pull request shows no pending "Vercel Deployments" line. The exact name of the switch was not read                                                                                                                      |
 
 ## TDD log
 
-| Step  | Commit    | Command                                                     | Result                                                  |
-| ----- | --------- | ----------------------------------------------------------- | ------------------------------------------------------- |
-| Red   | `68e6a17` | `npm run test:unit -- scripts/preview-deployments.test.mjs` | fails with: `AssertionError: expected true to be false` |
-| Green | `e34d12e` | `npm run test:unit -- scripts/preview-deployments.test.mjs` | passes, 4 tests                                         |
-| Red   | `905fed8` | `npm run test:unit -- scripts/preview-deployments.test.mjs` | fails with: `AssertionError: expected true to be false` |
-| Green | `6314b50` | `npm run test:unit -- scripts/preview-deployments.test.mjs` | passes, 6 tests                                         |
+| Step  | Commit    | Command                                                      | Result                                                  |
+| ----- | --------- | ------------------------------------------------------------ | ------------------------------------------------------- |
+| Red   | `68e6a17` | `npm run test:unit -- scripts/preview-deployments.test.mjs`  | fails with: `AssertionError: expected true to be false` |
+| Green | `e34d12e` | `npm run test:unit -- scripts/preview-deployments.test.mjs`  | passes, 4 tests                                         |
+| Red   | `905fed8` | `npm run test:unit -- scripts/preview-deployments.test.mjs`  | fails with: `AssertionError: expected true to be false` |
+| Green | `6314b50` | `npm run test:unit -- scripts/preview-deployments.test.mjs`  | passes, 6 tests                                         |
+| Red   | `4112c2e` | `npm run test:unit -- scripts/should-build-preview.test.mjs` | fails with: `AssertionError: expected false to be true` |
+| Green | `3026eb9` | `npm run test:unit -- scripts/should-build-preview.test.mjs` | passes, 40 tests                                        |
 
 At the first red commit the two `claude/…` cases of C1 fail, and at the second the
 two `revert-…` cases. The two cases of C2 pass from the
@@ -156,33 +161,40 @@ they can fail.
 - [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 in CI (the run below; the last
       head is read before the merge).
-- [x] Coverage: C1 4 / 4, C2 2 / 2, C3 2 / 2. C4 is read after the merge.
+- [x] Coverage: C1 4 / 4, C2 2 / 2, C3 2 / 2, C5 2 / 2. C4 is read after the merge.
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
 - [x] Counts, CI run 53176589114 on `9218170`: `test:unit` 3,224 passed and 12
       skipped, `test:e2e` 545 passed and 11 skipped. The second red-green pair
-      came after that run and adds 2 unit tests.
+      came after that run and adds 2 unit tests, and the third adds 2 more.
 
 ## Confirmation and regression testing
 
 The change is one key in `vercel.json`. The headers, the rewrites and the region
 are unchanged, and the tests that read them run in `test:unit` and `test:e2e`.
-Confirmation testing of DEF-035 is C3. The preview guard
-(`scripts/should-build-preview.mjs`) stays: it still decides for a branch with
-another name, and it always builds production.
+Confirmation testing of DEF-035 is C3.
+
+**The preview guard changed** (`scripts/should-build-preview.mjs`, fix round 1).
+It stays, because it still decides for a preview made on request, and it always
+builds production. The review found that it answered "skip" for a change to
+`scripts/build-api.mjs`, although Vercel's build command runs that script. A
+requested preview would then have copied her data and built nothing. The guard
+counts that file now. The code was fixed, and not only the recipe, because the
+packaging of the API is the main reason to ask for a preview.
 
 ## Fault seeding
 
 F1 to F4 ran on the first pair (4 tests), F5 on the second (6 tests). F1 ran
 again on the second pair: 2 of 6 fail, the same two.
 
-| Defect put in on purpose               | Result                                                    |
-| -------------------------------------- | --------------------------------------------------------- |
-| F1: `**` instead of `claude/**`        | 2 of 4 fail: `main` and the branch with another name      |
-| F2: `claude/*` instead of `claude/**`  | 1 of 4 fails: the name with two parts                     |
-| F3: `true` instead of `false`          | 2 of 4 fail: both cases of C1                             |
-| F4: `deploymentEnabled: false` for all | 2 of 4 fail: both cases of C1 (the test expects patterns) |
-| F5: `revert-*` without `revert-*/**`   | 1 of 6 fails: `revert-193-claude/…`                       |
+| Defect put in on purpose               | Result                                                           |
+| -------------------------------------- | ---------------------------------------------------------------- |
+| F1: `**` instead of `claude/**`        | 2 of 4 fail: `main` and the branch with another name             |
+| F2: `claude/*` instead of `claude/**`  | 1 of 4 fails: the name with two parts                            |
+| F3: `true` instead of `false`          | 2 of 4 fail: both cases of C1                                    |
+| F4: `deploymentEnabled: false` for all | 2 of 4 fail: both cases of C1 (the test expects patterns)        |
+| F5: `revert-*` without `revert-*/**`   | 1 of 6 fails: `revert-193-claude/…`                              |
+| F6: the guard's entry without `.mjs`   | 1 of 40 fails: "scripts/build-api.mjs can change the deployment" |
 
 ## Results
 
@@ -202,9 +214,11 @@ again on the second pair: 2 of 6 fail, the same two.
   repositories with several projects and that it is set in the Git settings of
   the project. It is not a required check on `main`; only `checks` is. Step O4
   turns it off.
-- **Branches that do not have this change yet** (the heads of #193 and #194)
-  still make copies, until they take `main` in. Their copies are deleted after
-  their merges, as before.
+- **Branches that do not have this change** still make copies, until they take
+  `main` in. Two were open on 2027-01-01. The copy of #193 is deleted after its
+  merge, as before. **#194 was closed without a merge at 18:27 UTC,** and its git
+  branch and its copy were still there afterwards. Step O2 does not help there:
+  GitHub deletes a branch only after a merge. So its copy needs a delete by hand.
 
 ### Still open
 
@@ -223,6 +237,23 @@ again on the second pair: 2 of 6 fail, the same two.
   PR #97 merges". Not touched here.
 - **The Neon MCP tool for migrations** makes a short copy of production too
   (`mcp-migration-…`). `complete_database_migration` removes it.
+- **The manual Neon snapshot** is a copy of production as well. One exists, made
+  on 2026-12-31 before batch 8.7 (read on 2027-01-01). It is a backup, and it
+  stays until somebody deletes it.
+
+## Release step
+
+The orchestrating session does this right after the merge (C4).
+
+1. **Read `/api/health` on the live site.** Expected, within about 3 minutes: the
+   merge commit, and `db: ok`.
+2. **If it does not show the merge commit:** the old version keeps running, and
+   no app code changed. Stop and tell the owner. There are two ways on:
+   - _Without a Vercel write:_ merge a pull request that reverts #195. It needs a
+     green `checks`. Its branch lacks the setting, so it should deploy and make
+     one copy (an inference).
+   - _With the owner's yes for a Vercel write:_ make a production deployment from
+     `main`. Never redeploy the last deployment: that builds the old commit again.
 
 ## Merge order and dependencies
 
