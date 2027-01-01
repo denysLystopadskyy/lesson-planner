@@ -149,6 +149,10 @@ type-checked by `typecheck:api`.
   own credentials, not through a public preview URL. The owner decides the
   next step (raised 2026-12-09).
 
+- **Added on 2027-01-01:** the copy that this guard could not stop is stopped by
+  [DEF-035b](def-035-no-automatic-previews.md), which makes no deployment at all
+  for a pull request branch. The guard stays for a preview made on request.
+
 ## Merge order and dependencies
 
 Depends on 6.6. Merges before the post-migration records batch, which is the

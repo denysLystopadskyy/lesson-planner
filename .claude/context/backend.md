@@ -562,7 +562,9 @@ updated_at)` with primary key `(user_id, key)`, and `document_versions`
 
   Preview branches inherit the tables. This resolves the TBD below on
   preview branches: **each preview gets its own Neon branch, made by the Vercel
-  integration** (`preview/<git-branch>`, from `production`).
+  integration** (`preview/<git-branch>`, from `production`). Since 2027-01-01 a
+  pull request gets no preview, and so no Neon branch, unless one is asked for
+  (DEF-035b, in [deployment.md](deployment.md)).
 
 - **Restoring from `document_versions`** is a developer SQL runbook. Batch 6.5
   wrote it: see "Built in batch 6.5" below.
