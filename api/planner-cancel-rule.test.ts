@@ -206,6 +206,35 @@ describe("8.11 C16 the fields of the cancel rule are saved and read — CRUD tes
     expect(values(await readOpen(token))).toStrictEqual(sorted(after));
   });
 
+  it("update: a lesson that is called off, and then its free lesson is no longer owed", async () => {
+    const { token, lessons } = await withLessons((groupId) => [
+      lesson(groupId, { localDate: day(5) }),
+    ]);
+    const [planned] = lessons;
+    if (!planned) throw new Error("expected a lesson");
+    const off: LessonItem = {
+      ...planned,
+      status: "postponed",
+      calledOff: "teacher-late",
+    };
+    await saved(await change(token, [off]));
+    expect(values(await readOpen(token))).toStrictEqual([off]);
+    const writtenOff = { ...off, freeWrittenOff: true as const };
+    await saved(await change(token, [writtenOff]));
+    expect(values(await readOpen(token))).toStrictEqual([writtenOff]);
+  });
+
+  it("delete: a lesson goes in the request in which its free lesson becomes an ordinary one", async () => {
+    const { token, lessons } = await withLessons((groupId) =>
+      Object.values(pair(groupId)),
+    );
+    const [source, free] = lessons;
+    if (!source || !free) throw new Error("expected two lessons");
+    const ordinary = lesson(free.groupId, { id: free.id, localDate: day(19) });
+    await saved(await change(token, [ordinary], [source]));
+    expect(values(await readOpen(token))).toStrictEqual([ordinary]);
+  });
+
   it("delete: a group goes with a free lesson and its lesson, and the history keeps the fields", async () => {
     const { token, sub, g } = await withLessons((groupId) =>
       Object.values(pair(groupId)),
