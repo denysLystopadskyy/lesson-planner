@@ -71,6 +71,18 @@ describe("10.2 C20 what the two forms show — state transition testing", () => 
     expect(hasTyped(state)).toBe(true);
   });
 
+  // Found by fault seeding: the price alone did not show that each field counts.
+  it.each([
+    ["price", "350"],
+    ["currency", "PLN"],
+    ["minutes", "60"],
+  ])("One changed field is enough: %s", (field, value) => {
+    const typed = { ...SHOWN, [field]: value };
+    const state = withTypedDefaults(NOTHING_TYPED, typed, stored);
+    expect(shownDefaults(state, stored)).toEqual(typed);
+    expect(hasTyped(state)).toBe(true);
+  });
+
   // Without this, a form that she put back would hold an old copy, and the
   // next load would leave that copy on the screen as if she had typed it.
   it("A value typed back to the stored one is untouched again", () => {
