@@ -21,7 +21,7 @@
 | 2   | A lesson that ends after midnight is also drawn on the next day, in the next week           | Give the library an end of 23:59:59 on the lesson's own day. Else Monday shows a lesson that the money of that week does not count      |
 | 3   | On a phone, its week is unreadable and its list leaves out the empty days                   | The week on a phone is our own list (`WeekView.tsx` exists), and the month a small grid of our own. Both are what the note describes    |
 | 4   | The focus is lost when a lesson moves to another day                                        | The app puts the focus back after an action. Without a move (a lesson becomes "given") the focus stays                                 |
-| 5   | An empty day cannot be reached with the keyboard                                            | **Add lesson** is a button and asks for the day. The click on an empty day is an extra                                                |
+| 5   | An empty day cannot be reached with the keyboard                                            | **Add lesson** is a button and asks for the day. The click on an empty day is an extra, and it needs the same part of the library as dragging                                                |
 | 6   | Dragging has no keyboard form, and **Escape does not stop a drag**                          | The panel can do the same (approved), and the bar with **Undo** takes a drop back. A drop outside the calendar or on a refused day also |
 | 7   | With five lessons at the same time, each is 34 pixels wide in a week on a laptop            | `eventMaxStack` shows some and a button "+3". The demo decides how many                                                                |
 
@@ -64,7 +64,7 @@ Compressed (`gzip -9`), against a page with React only, built the same way [trie
 
 - RP-15 measured 88 kB, because it included a theme.
 - The app on `main` (`93d9819`) is **145.6 kB** of JavaScript and CSS, without fonts. So 10.4 makes it about **56 percent bigger**.
-- Two savings [ours]: 10.4 needs no dragging and no list view from the library, so it adds about **71 kB**, and 8.8c adds about **10 kB** more.
+- **Batch 10.4 adds about 81 kB** [ours]: it needs no list view, but it does need the part for dragging (`@fullcalendar/react/interaction`), because **the click on an empty day comes from that part too**. Without it six clicks on empty days did nothing; with it all six gave the right day [tried]. Batch 8.8c then adds only its own code.
 
 ## The period on screen and `periodOf`
 
