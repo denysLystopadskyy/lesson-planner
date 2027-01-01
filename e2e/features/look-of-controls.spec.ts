@@ -510,6 +510,32 @@ between.describe(
       );
     }
 
+    between(
+      "months: the columns of a month keep the gap of a laptop",
+      async ({ actor, page }) => {
+        const { monthlyOverrides } = actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(openGroup(GROUP));
+        const gaps: string[] = [];
+        for (const width of [640, 768, 863, 864]) {
+          await page.setViewportSize({ width, height: 1024 });
+          // The amount ends where its column ends, and the last one begins at
+          // the left edge of the button.
+          gaps.push(
+            await monthlyOverrides.copyButton("2026-06").evaluate((button) => {
+              const row = button.closest("li");
+              const sum = row?.querySelector("strong")?.parentElement;
+              const gap =
+                button.getBoundingClientRect().right -
+                156 -
+                (sum?.getBoundingClientRect().right ?? NaN);
+              return String(Math.round(gap));
+            }),
+          );
+        }
+        expect(gaps).toEqual(["24", "24", "24", "24"]);
+      },
+    );
+
     for (const state of ["saved", "not saved"] as const) {
       between(
         `header: one line and 72 high from 640 on, when the planner is ${state}`,
