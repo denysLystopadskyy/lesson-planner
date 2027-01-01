@@ -36,6 +36,11 @@
 --     after it, check that no two lessons move to one lesson, and that a
 --     moved lesson points to a lesson of its own group.
 --
+-- This file needs the columns groups.color and groups.letters (migration
+-- 0003, batch 10.4). On a database that has not got them yet it stops with an
+-- error and changes nothing: run `rollback;`, and use the version of this file
+-- from before that batch (`git show fd944b4:db/runbooks/restore-planner.sql`).
+--
 -- The colour and the letters of a group (batch 10.4) come back with it. A
 -- version that holds none, such as one from before those columns, leaves the
 -- group the ones it has now: a group keeps its sign for life. If the group is

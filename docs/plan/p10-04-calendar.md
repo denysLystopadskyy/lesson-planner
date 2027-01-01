@@ -5,8 +5,19 @@ Phase 10 · [Plan home](README.md) · Prev: 10.3
 ([#173](https://github.com/denysLystopadskyy/lesson-planner/issues/173)) · Issue:
 [#179](https://github.com/denysLystopadskyy/lesson-planner/issues/179)
 
-**This page is written in two parts.** Part A has no screen: rules and two database columns. It is built, on the branch
-only. Part B is the screens and the saving of the two new fields. It waits until batches 10.2 and 10.3 are on `main`.
+**This page has two parts, and each is a pull request of its own.** The owner wants as much work in parallel as possible.
+
+- **Part A, "Batch 10.4, rules",** has no screen: rules with tests, two database columns as a file, and the research. It is
+  the first pull request. She sees nothing new.
+- **Part B** is the screens and the saving of the two new fields. It waits until batch 10.3 is on `main`, and it stays in
+  issue #179.
+
+**Does Part A read or write the two new columns on production? No.** No code that runs on production names
+`groups.color` or `groups.letters`: only `db/schema.ts`, the tests and the restore file do, and the deployment holds none
+of them. The build runs no migration, so the merge does not create the columns either. **So Part A
+can merge before the migration has run.** One file needs the columns: `db/runbooks/restore-planner.sql`, which a maintainer
+runs by hand. Its head says so, and names what to do until then. Part B reads the columns, so there the order is: review,
+the columns on production with the owner's yes, then the merge.
 
 ## Goal
 
@@ -25,11 +36,11 @@ is one figure, "If every lesson is given".
 
 ## Two changes of the plan
 
-Stage 1 found both. They go into the plan with the pull request of this batch.
+Stage 1 found both. They are in the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) and in the hub since the pull request of Part A.
 
-1. **The bar with Undo comes with this batch,** for an added lesson and for a new start time. The plan has the bar in
+1. **The bar with Undo comes with this batch,** for an added lesson and for a new start time. The plan had the bar in
    8.8b. Batch 8.8b then adds its own actions to it. Source: call 1 of the approved demo.
-2. **This batch changes the database.** A group gets two columns, `color` and `letters`. The plan's section names no
+2. **This batch changes the database.** A group gets two columns, `color` and `letters`. The plan's section named no
    database change. Source: call 4 of the approved demo. By the rule of [backend.md](../../.claude/context/backend.md)
    the columns reach production before the merge, with the owner's yes.
 
@@ -139,9 +150,25 @@ clicks, and no board shows it.
 | 3   | A cancellation by the teacher is never "cancelled"                                              | "I did" leads to "Move the lesson" or "Postpone the lesson". The month line then says "rescheduled" or "waiting for a new date"                                                                                                                                                                                                    | The question is on the boards `s2cancelI` and `s2cancelLater`. The month line: in the demo                                           | Yes, the line is never shown                                                                        |
 | 4   | The count "given" holds completed lessons only. The money "Given" also holds late cancellations | The same word for both: "2 given" on the month of a group, and the figure "Given" with the line "In 'Given': UAH 1,800.00 for cancelled lessons"                                                                                                                                                                                   | The figure is on the board `s3`. The count: in the demo, open Beginners A. The only board of a month, `s3group`, has no given lesson | **No**                                                                                              |
 
-**Points 1 and 4 go back to the owner on a card,** before the screens of 8.8b and 8.9b. Points 2 and 3 can stand on the
-same card, because no card named them. **A card needs a new board:** the month of a group with all five counts, and a
-lesson that moved twice. The orchestrating session asks.
+**Points 1 and 4 went back to the owner on 2027-01-01,** with new boards: section 10 of the demo. The month of one group
+there has all five counts, and one lesson that moved twice.
+
+## The second round of cards (2027-01-01)
+
+The whole record, with every answer in its order, is on the issues:
+[#173](https://github.com/denysLystopadskyy/lesson-planner/issues/173#issuecomment-8284280519),
+[#180](https://github.com/denysLystopadskyy/lesson-planner/issues/180#issuecomment-8284281005) and
+[#179](https://github.com/denysLystopadskyy/lesson-planner/issues/179#issuecomment-8284281397).
+
+| What                                                                                                                                  | The owner, word for word                                                                                        | What follows                                                                                                                        | Batch                        |
+| ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| The colour and the letters of a group: a free colour is used again; TC, T2, T3; a Latin "AB" and a Cyrillic "АВ" are the same letters | "Accept all three"                                                                                              | Built here as it is                                                                                                                 | 10.4                         |
+| The word over the money                                                                                                               | "Money says "Earned""                                                                                           | **Earned** beside **If every lesson is given**. A lesson and the count keep "Given"                                                 | 8.9b                         |
+| The cancel sheet, when the participants cancel                                                                                        | "Approve, with exception"                                                                                       | One tap. The 24 hours decide, and the app asks nothing about them. The counts say "cancelled, not paid" and "cancelled, still paid" | 8.8b, 8.9b                   |
+| The teacher cancels less than 24 hours before                                                                                         | "the lesson is not conducted and the next lesson is conducted for free as a compensation for the inconvenience" | **A new rule. No batch has built it.** It waits for its own question, with amounts                                                  | 8.8b and the rules behind it |
+
+- **Decided by the design, so not asked:** "rescheduled" counts moves, so one lesson that moved twice gives 2.
+- **None of this changes a screen of 10.4.** This batch shows one figure, "If every lesson is given", and it cancels nothing.
 
 ## Design, Part A
 
@@ -162,7 +189,7 @@ lesson that moved twice. The orchestrating session asks.
   gets colour 1 again, and a new group takes a colour that a deleted group left free. **The demo did it differently:** it
   numbered the groups and never used the number of a deleted one again. So with groups 1 to 3, after group 2 goes, a new
   group gets colour 4 in the demo and colour 2 here. The reason: with the demo's way a colour can be there twice while
-  another is free. No board shows it, and the card did not name it.
+  another is free. The owner accepted the rule of this page on a second card.
 - **Letters:** the first letters of two words, or the first two letters of one. Spaces and commas part words. A hyphen does
   not. Small letters become capital ones, and a stress mark goes. A name with no letter and no digit gives "??".
 - **Two groups with the same letters:** the later one gets its first letter and a number: TC, T2, T3. After 9 come letters
@@ -172,8 +199,8 @@ lesson that moved twice. The orchestrating session asks.
   they count as the same letters.
 - **What a group has is never changed.** Letters that she gave are reserved first, also for a later group.
 
-**These are the builder's calls** where the design system is silent: the freed colour, the comma and the hyphen, "??", the
-letters after 9, and the look-alike pairs.
+**Accepted by the owner on 2027-01-01** ("Accept all three"): the free colour, T2 and T3, and the look-alike pairs. **The
+builder's calls** where the design system is silent: the comma and the hyphen, "??", and the letters after 9.
 
 ### "Not set", and a colour for life
 
@@ -210,10 +237,10 @@ not written by hand. The 5,976 cases of stage 1 ran in the trial and are **not**
 other value, no value, or a browser that blocks its storage gives the week. The name starts like none of the old planner
 keys, so the checks of batch 7.5 stay true. It holds nothing of the planner.
 
-## Part B: what waits for 10.2 and 10.3
+## Part B: what waits for 10.3
 
-Batch 10.2 changes `shared/planner/types.ts`, `shared/planner/changes.ts` and the built `api/[...all].js`. So nothing of
-this batch touches them yet.
+Reading and saving the sign also waits for Part B. That code needs the columns on production, and Part A must be able to
+merge without them.
 
 1. **Saving the sign.** `GroupItem` gets `color?` and `letters?`. Both are optional, as 10.2 does for its new fields.
    - **A missing field means "keep what is stored".** `groupProblem` refuses a group that lacks a field today. If the two
@@ -251,9 +278,9 @@ so they count as medium. The numbers of the other rows are the builder's.
 - [x] Batch 8.9a (`ae06422`) is merged.
 - [x] The test basis above is written down.
 - [x] The owner approved the demo, and the teacher has seen it.
-- [ ] Batch 10.2 ([#177](https://github.com/denysLystopadskyy/lesson-planner/issues/177)) is merged. Part B needs it.
+- [x] Batch 10.2 (`fd944b4`, #189) is merged.
 - [ ] Batch 10.3 ([#178](https://github.com/denysLystopadskyy/lesson-planner/issues/178)) is merged. Part B needs it.
-- [x] This batch can pass its own exit criteria with only what it ships. The columns are a release step of this batch.
+- [x] Part A can pass its own exit criteria with only what it ships: no code of it needs the columns on production.
 
 ## Test conditions
 
@@ -312,7 +339,8 @@ so they count as medium. The numbers of the other rows are the builder's.
 - [x] Part A: the value of a lesson, the signs, the range, the last view, the columns and the restore file.
 - [ ] Part B, after 10.3 is on `main`: merge `main` into the branch, save the sign (C13, C14), then the screens.
 - [ ] The release steps for the columns.
-- [ ] Records: see "Texts for the context files".
+- [x] Records of Part A: the plan, the hub, `data-modeling.md`, `backend.md` and the list of research reports.
+- [ ] Records of Part B: see "Texts for the context files".
 
 ## TDD log
 
@@ -333,6 +361,7 @@ so they count as medium. The numbers of the other rows are the builder's.
 - **Red `6407c77`, `541648e` and `b7b56fe`:** new modules and functions as stubs. In the last one two tests pass: one counts
   the recorded cases, and one reads the name of the key.
 - **Red `3e1d813`:** 20 tests of the schema and 4 of the history fail, each because a column or the migration is missing.
+- **`main` was merged twice** into the branch, and nothing was rebased, so every commit above keeps its name.
 - **The columns alone, `c62b0ef`:** the whole unit suite ran there. 2,877 tests passed and 3 failed: the three tests of the
   restore file that the next commit makes pass. So today's server works with the columns. The fourth new test of the
   restore file, "a version from before the columns leaves the group its colour and letters", passes there already: the
@@ -362,7 +391,8 @@ From issue #179.
 
 **The orchestrating session runs these steps, and only with the owner's yes.** The builder ran nothing on Neon.
 
-**When.** Before the merge, because the new code answers `500` without the columns. **Best before the push of Part B:** a
+**When.** Before the merge of **Part B**, because its code will answer `500` without the columns. Any time after the merge of
+Part A is right. **Best before the push of Part B:** a
 preview gets a copy of production at its first build, so a preview from before the columns has no working planner.
 
 **Step 1. Read the fingerprint of today.** Keep both values.
@@ -421,29 +451,30 @@ error and changes nothing.
 
 ## Texts for the context files
 
-Batch 10.2 changes these files too. So the texts stand here and go in with the pull request.
+Part A records its own decisions: DM-45 and DM-46 in `data-modeling.md`, and the columns in `backend.md`. These texts go in
+with Part B, because nothing of them is true before:
 
-- **data-modeling.md,** with the next free DM numbers (10.2 takes DM-41 and DM-42):
-  - _A group keeps its colour and its letters for life, so they are saved on the group. Empty means "not given yet". Every
-    edit fills the empty ones first (`withSigns`), because what is only worked out changes when another group goes._
-  - _A save that does not name a new field keeps what is stored. Only a value empties a value._
-  - _The value of one lesson comes from `lessonValueOf`. A screen never multiplies a price and a number of people._
+- **data-modeling.md:** _A save that does not name a new field keeps what is stored. Only a value replaces a value._
 - **storage-data-contract.md:** _`lessonCalendarView` in `localStorage` holds `day`, `week` or `month`: the view used last in
   this browser. It is the only key that the app writes itself, and it holds nothing of the planner._
-- **backend.md:** the columns, the order "columns first, then code", and the two limits about old tabs above.
+- **backend.md:** the two limits about old tabs above.
 - **react-migration.md or the file that the owner names for dependencies:** FullCalendar 7.2.0, with a link to RP-18.
-- **The plan:** the two changes at the top of this page, and the two fields of `GroupItem` in "Names that several batches
-  share".
-- **docs/research/README.md:** the line for RP-18.
+- **The plan:** the two fields of `GroupItem` in "Names that several batches share".
 
 ## Exit criteria
 
+**Part A:**
+
 - [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`, `test:unit`, `test:e2e` exit 0
       in CI.
-- [ ] Coverage: Part A 194 / 194 coverage items. Part B: not started.
-- [ ] The TDD log is complete.
-- [ ] Every new anomaly has a DEF row or an explanation on this page.
-- [ ] Counts: `test:unit` and `test:e2e`, when Part B is done.
+- [x] Coverage: 194 / 194 coverage items (C1 to C12).
+- [x] The TDD log is complete.
+- [x] Every new anomaly has a DEF row or an explanation on this page. None was found.
+- [x] No code that runs on production names the two columns, and the pull request adds no dependency.
+- [x] Counts: `test:unit` 3,195 passed, 12 skipped (189 new). `test:e2e` 545 passed, 11 skipped; no spec changed.
+
+**Part B:** the same commands, C13 to C33, the release steps for the columns, and the card that compares the real screens
+with the demo. Not started.
 
 ## Confirmation and regression testing
 
@@ -472,23 +503,23 @@ No defect is fixed here. **Impact analysis of Part A:**
 
 ## Results
 
-Part A, on 2027-01-01, at `8951f59`:
+Part A, on 2027-01-01, on the branch with `main` at `89c073c` merged in:
 
-- `test:unit`: 2,882 passed, 12 skipped. Before this batch `main` had 2,693 passed.
-- The browser suite: 425 passed, 11 skipped. No spec changed. **It ran from a copy of the branch on port 4183,** with the
-  number of the port changed and nothing else, because a server of another session held 4173. So it was not
-  `npm run test:e2e` in the worktree.
+- `test:unit`: 3,195 passed, 12 skipped. 189 tests are new.
+- `test:e2e`: 545 passed, 11 skipped. No spec changed.
 - `format:check`, `lint`, the three type checks and `check:pii` exit 0.
-- `scripts/check-tdd-evidence.mjs` ran locally against `origin/main` (`fae0510`): each of the five Red rows fails at its
-  commit with the stated message and passes at the head.
+- `scripts/check-tdd-evidence.mjs` ran locally at `8951f59`: each of the five Red rows fails at its commit with the stated message and
+  passes at the head.
 - `api/[...all].js` is unchanged after `npm run build:api`.
-- Nothing is pushed, no dependency is added, and nothing ran on Neon.
+- No dependency is added, and nothing ran on Neon.
 
 - **Not verified:** the columns on Neon; the live library beside `periodOf` (C16); a real phone; a real screen reader;
   dragging on a laptop with a touch screen; text at 200 %.
 
 ## Merge order and dependencies
 
-Depends on 8.9a, 10.2 and 10.3. Deployable: yes, after the release steps for the columns.
+**Part A** depends on 8.8a and 8.9a. Deployable: yes. The app does not load the new modules, except `shared/limits.ts`, where
+two new functions wait unused. **The way back:** `git revert`; nothing is stored. Its pull request says `Part of #179`, so
+the merge does not close the issue.
 
-The pull request description ends with `Closes #179`.
+**Part B** depends on Part A, 10.3 and the columns on production. Its pull request ends with `Closes #179`.

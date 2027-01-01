@@ -6,7 +6,8 @@ Nine reports on the Group Lesson Planner, produced 2026-08-20, a tenth on 2026-0
 (RP-12, how to organise the data for lesson tracking), a thirteenth on 2026-12-19
 (RP-13, testing an app that signs in with Google), two on 2026-12-31
 (RP-14, a simpler flow for participants and lesson times, and RP-15, a redesign of the
-whole app around a calendar), and one on 2027-01-01 (RP-16, the Account page).
+whole app around a calendar), and two on 2027-01-01 (RP-16, the Account page, and RP-18, the
+calendar library).
 
 **Only the Markdown is committed, and it is the source of record.** Each report can also be
 built as a standalone offline HTML file and an A4 PDF with page numbers, identical in
@@ -44,6 +45,7 @@ RP-09, and the three pages under it hold the vendor figures with access dates.
 | RP-13 | [Testing apps with Google sign-in](rp13-google-sign-in-testing/rp13-google-sign-in-testing.md) | Whether a session signed in by hand can drive checks on production, and what other products do instead | — (markdown, one page) |
 | RP-14 | [Setting up groups and lesson times: a simpler flow](rp14-ux-lesson-times-setup.md) | How lesson products, calendars, schedulers and design guides handle weekly times, and ranked proposals to simplify the screens of batch 8.7 | — (markdown, one page) |
 | RP-15 | [A redesign of the whole app around a calendar](rp15-app-redesign/rp15-app-redesign.md) | Whether Google Calendar can be the main page (an embed cannot), who should hold the lessons, which calendar library fits, where every feature and default goes, and what the owner chose | — (markdown wiki, nine pages) |
+| RP-18 | [The calendar library under our security policy](rp18-calendar-library.md) | Whether FullCalendar 7 works under the security policy, its size, its keyboard use, and seven limits with what the app does about each | — (markdown, one page) |
 | RP-16 | [The Account page: defaults, files and deleting](rp16-account-defaults.md) | How products explain a changed default, where backup, import and deleting go in the settings, and how **Clear All Data** asks | — (markdown, one page) |
 
 Totals for RP-01 to RP-09: about 136,000 words, 142 tables, 246 cited sources each with an
