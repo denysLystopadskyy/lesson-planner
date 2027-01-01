@@ -222,8 +222,10 @@ Owner decision, in chat, 2026-12-17, after reading RP-12.
     in one count or in none.** Completed is "given"; a late cancellation is
     not, though its money is in "Given" (DM-38). Every moved lesson is
     "rescheduled", so a lesson that moved twice counts twice. A planned lesson
-    is in none. After a move into another month the counts and the money of one
-    month differ (DM-39). **(the design of 2026-12-31)**
+    is in none. "Cancelled in time" really means "not charged": only
+    `stillPaid` is stored, and she may decide the charge against the 24 hours.
+    After a move into another month the counts and the money of one month can
+    differ (DM-39). **(the design of 2026-12-31)**
 
 ## Changes and history
 

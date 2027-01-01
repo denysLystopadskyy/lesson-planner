@@ -285,7 +285,7 @@ const amountsOf: (
 // "Counts for statistics" of the redesign note
 type MonthCounts = {
   given: number; // completed only; a late cancellation is in cancelledLate
-  cancelledInTime: number;
+  cancelledInTime: number; // in fact "not charged": stillPaid is false
   cancelledLate: number;
   rescheduled: number; // every lesson with the state moved
   waiting: number; // postponed, with no new date yet

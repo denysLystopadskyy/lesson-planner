@@ -23,7 +23,9 @@ page of a group.
 - Issue #180, "Done when", the fourth line.
 - [data-modeling.md](../../.claude/context/data-modeling.md): DM-4, DM-18, DM-35 and DM-39.
 
-The specs answer every question of this batch, so the owner was not asked.
+The owner was not asked. The specs name each count. For one case they say nothing: a cancellation whose charge does not
+follow the 24 hours. The stored data allows one reading of it ("In time means not charged", below). The words on the
+screen are the owner's to choose.
 
 ## Existing solutions
 
@@ -74,6 +76,13 @@ a message by the same field (DM-35). A moved lesson and its new lesson have the 
 | The new lesson of a move               | by its own state  | It is a lesson like any other                                                          |
 | Removed, or a step that was undone     | as it is now      | A removed lesson is gone. If it was the new lesson of a move, the old one is postponed |
 
+### "In time" means not charged
+
+`cancelledInTime` is a cancelled lesson that is not charged (`stillPaid` is false), and `cancelledLate` is one that is.
+The design of 2026-12-17, "Cancelling", says of the 24 hours: "She can decide differently each time". Nothing else about
+lateness is stored. So a late cancellation that she does not charge counts as "in time", and an early one that she charges
+counts as "late". This also fits the payment message.
+
 ### What follows from the table
 
 - **Each lesson item is in one count or in none.** No item is counted twice.
@@ -92,8 +101,8 @@ The money goes by the own date of a lesson (DM-39), the counts by its charged mo
 
 - **When no closed lesson left its charged month,** the lessons behind `givenMinor` of a month are the `given` and the
   `cancelledLate` lessons of that month, and those behind `givenNotHeldMinor` are the `cancelledLate` ones.
-- **After a move into another month** the lesson is counted in the month it was first planned for, and its money is in the
-  month of its date. Over all months the two agree.
+- **A closed lesson that moved into another month** is counted in the month it was first planned for, and its money is in
+  the month of its date. So the two can differ for one month. Over all months they agree.
 
 ### Time zone
 
@@ -124,17 +133,17 @@ The numbers are the builder's; the owner has not rated them.
 The lessons are made by the steps of the life table (`applyAction`), and each one passes `lessonProblem` and
 `lessonSetProblem`. One test of C3 changes a charged month by hand. `T` is `app/src/counts.test.ts`.
 
-| ID  | Test condition                              | Test level        | Test type             | Technique                        | Coverage items                                                                                                          | File |
-| --- | ------------------------------------------- | ----------------- | --------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ---- |
-| C1  | Which count a lesson is in                  | Component testing | Functional, black-box | Decision table testing           | 27: 6 states × of the month × of the group; a planned lesson a week before and after its end; two lessons of each state | T    |
-| C2  | The counts after each step                  | Component testing | Functional, black-box | State transition testing         | 21: every row of the life table, the states of a new lesson of a move, two moves                                        | T    |
-| C3  | The month is the charged month              | Component testing | Functional, black-box | Boundary value analysis, 3-value | 13: both ends of months of 28, 29, 30 and 31 days; 6 moves across a month end; two moves; other years; a stored move    | T    |
-| C4  | Nothing to count                            | Component testing | Functional, black-box | Equivalence partitioning         | 3: no lessons; a group with no lessons; a month with no lessons                                                         | T    |
-| C5  | The counts fit the payment message          | Component testing | Functional, black-box | Metamorphic testing              | 10: the counts of a mixed planner; 2 groups × 4 months; the example of the design (8 lessons, one moved)                | T    |
-| C6  | The counts agree with the money of 8.9a     | Component testing | Functional, black-box | Metamorphic testing              | 8: one more lesson of each of 6 states; a month with no move; a move into another month                                 | T    |
-| C7  | Every lesson counts, whatever else it holds | Component testing | Functional, black-box | Equivalence partitioning         | 3: two lessons of a group on one day; no start time; another time zone and length                                       | T    |
+| ID  | Test condition                              | Test level        | Test type             | Technique                        | Coverage items                                                                                                                 | File |
+| --- | ------------------------------------------- | ----------------- | --------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---- |
+| C1  | Which count a lesson is in                  | Component testing | Functional, black-box | Decision table testing           | 29: 6 states × of the month × of the group; a planned lesson a week before and after its end; two of each state; 2001 and 2099 | T    |
+| C2  | The counts after each step                  | Component testing | Functional, black-box | State transition testing         | 22: every row of the life table, the same day chosen again, the states of a new lesson of a move, two moves                    | T    |
+| C3  | The month is the charged month              | Component testing | Functional, black-box | Boundary value analysis, 3-value | 13: both ends of months of 28, 29, 30 and 31 days; 6 moves across a month end; two moves; other years; a stored move           | T    |
+| C4  | Nothing to count                            | Component testing | Functional, black-box | Equivalence partitioning         | 3: no lessons; a group with no lessons; a month with no lessons                                                                | T    |
+| C5  | The counts fit the payment message          | Component testing | Functional, black-box | Metamorphic testing              | 10: the counts of a mixed planner; 2 groups × 4 months; the example of the design (8 lessons, one moved)                       | T    |
+| C6  | The counts agree with the money of 8.9a     | Component testing | Functional, black-box | Metamorphic testing              | 8: one more lesson of each of 6 states; a month with no move; a move into another month                                        | T    |
+| C7  | Every lesson counts, whatever else it holds | Component testing | Functional, black-box | Equivalence partitioning         | 4: two lessons of a group on one day, in two states and in one; no start time; another time zone and length                    | T    |
 
-85 coverage items.
+89 coverage items.
 
 **A limit of C3.** `countsOf` never reads a day. The boundary values act on the charged month that `add` gives a lesson.
 The moves are the tests that part the charged month from the own date.
@@ -154,6 +163,7 @@ The moves are the tests that part the charged month from the own date.
 | Green | `4a997b6` | `npx vitest run app/src/counts.test.ts` | passes (82)                                                                                                              |
 | Test  | `2bcdeb5` | `npx vitest run app/src/counts.test.ts` | Characterization of rules that were right already (C7). Passes at once (85); each new test fails on its own seeded fault |
 | Test  | `bccc5f3` | `npx vitest run app/src/counts.test.ts` | Characterization (C3). Passes at once (86); the changed and new tests fail on the two faults that survived               |
+| Test  | `4123203` | `npx vitest run app/src/counts.test.ts` | Review of #188 (C1, C2, C7). Passes at once (90); each new test fails on its own seeded fault                            |
 
 ## Acceptance criteria
 
@@ -170,10 +180,10 @@ The fourth line of issue #180. No screen shows the counts yet, so it is met here
 
 - [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`, `test:unit`, `test:e2e` exit 0
       in CI.
-- [x] Coverage: 85 / 85 coverage items.
+- [x] Coverage: 89 / 89 coverage items.
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page. None was found.
-- [x] Counts: `test:unit` 2689 passed, 12 skipped (86 new). `test:e2e` 425 passed, 11 skipped; no spec changed.
+- [x] Counts: `test:unit` 2693 passed, 12 skipped (90 new). `test:e2e` 425 passed, 11 skipped; no spec changed.
 
 ## Confirmation and regression testing
 
@@ -182,7 +192,7 @@ No defect is fixed here. **Impact analysis:** only `app/src/counts.test.ts` impo
 
 ## Fault seeding
 
-35 faults, each put into `counts.ts` alone. All are caught by the tests at the head.
+38 faults, each put into `counts.ts` alone. All are caught by the tests at the head.
 
 | Defects put in on purpose                                                                                                                                                                                                                                                                         | Caught by        |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
@@ -192,26 +202,48 @@ No defect is fixed here. **Impact analysis:** only `app/src/counts.test.ts` impo
 | **Moves, 6 faults:** moved only while the new lesson is planned; moved only within its month; a chain counted once; the new lesson of a move also rescheduled, or in no count; rescheduled counted on the new lesson and not the old one                                                          | C1 to C3, C5, C6 |
 | **The sums, 2 faults:** counts kept between calls; each count at most 1                                                                                                                                                                                                                           | C1 to C7         |
 | **Other fields, 3 faults:** one lesson for each day; only lessons with a start time; only lessons of one time zone                                                                                                                                                                                | C7               |
+| **The review, 3 faults:** in the last table below                                                                                                                                                                                                                                                 | C1 to C7         |
 
 **Survivors, and the tests added for them.**
 
-- The first run of 29 faults had 3 survivors: the last row. Each test lesson had its own day, a start time and one time
+- The first run of 29 faults had 3 survivors: "Other fields". Each test lesson had its own day, a start time and one time
   zone. C7 was added.
 - A second run added 6 faults and had 2 survivors: rescheduled counted on the new lesson, and waiting by the month of its
   own date. No test had a postponed lesson dated outside its charged month, or a move whose two lessons differ in it. The
   rows of C3 were changed.
+- **The review of #188** (an independent reader, at `a84395c`) ran 23 mutants: 21 were killed and 2 survived. It also
+  found that one test result depended on the day the suite runs. After the three new tests, these faults were put in
+  again, alone, and all are **killed**:
+
+| Fault of the review                       | Before           | Killed now by                                        |
+| ----------------------------------------- | ---------------- | ---------------------------------------------------- |
+| One lesson counted for each day and state | survived         | C7 "counts two lessons of the same state on one day" |
+| A move to the same day is not counted     | survived         | C2 "postpone, then choose the same day again"        |
+| `given` only when its day has come        | killed by chance | C1 "counts each state the same for lessons of 2099"  |
+
+The third was killed before only because every test lesson was still to come on the day of the run. Its mirror, `given`
+only while its day is still to come, is killed by the same test for 2001.
 
 ## Results
 
-- `checks` and `tdd-evidence` passed with the code and the tests of `bccc5f3`: on head `9f71a1a` (run 53130095045) and on
-  head `a84395c` (run 53131022114), both on 2027-01-01. Later commits change records only. `tdd-evidence` ran the red
-  commit again: it failed with the stated message, and the same command passed at the head.
+- **Review of #188** at `a84395c`, by an independent reader who changed the rules by hand and ran 400 random lesson
+  histories: no blocker. `counts.ts` matches the note and the life table. The relation with the payment message held in
+  every history, and the one with the money in all 2,868 cases with no closed lesson across months. Fix round 1 changed
+  tests, records and one comment in `counts.ts`; no logic.
+- CI has not run on the fix round yet.
 - **Not verified:** nobody has seen the counts on a screen. Node ran the tests; no browser has run the module.
 
 ## What later batches must know
 
 - **The screen passes `planner.lessons` without their versions,** as for `amountsOf`.
-- **The counts name no planned lessons.** The number of lessons and the amount of a group row come from `chargedLessons`.
+- **The owner decides the words on the screen** for the two counts of cancelled lessons, for example "cancelled, not
+  paid" and "cancelled, still paid". "In time" and "late" can be wrong when she decided the charge herself. This is noted
+  on issue #180.
+- **Readings for the owner to confirm with the demo:**
+  - A lesson moved twice counts 2 in `rescheduled`. The figure counts moves, not lessons.
+  - A cancellation by the teacher shows as `waiting` or `rescheduled`, never as cancelled.
+- **There is no `planned` count.** A screen gets it as the number of `chargedLessons` minus `given`, `cancelledLate` and
+  `waiting`. It does not classify the lessons again.
 - **Word "given" twice.** See "What follows from the table".
 - **This module trusts the check of a lesson.** A completed lesson counts also without `earned`; `lessonRuleProblem` and
   the database refuse such a lesson.
