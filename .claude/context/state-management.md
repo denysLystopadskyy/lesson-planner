@@ -56,6 +56,22 @@ reducers written now port into `createSlice` almost verbatim. The migration
 is mechanical, not a rewrite. Record the trigger and the date here when it
 happens.
 
+## Built in batch 10.2 (2027-01-01) — whole edits as pure functions
+
+Batch [10.2](../../docs/plan/p10-02-account.md). The screens of this batch follow
+after batch 10.1.
+
+- **Three edits left `App.tsx`:** saving the form of a group, a CSV import and Clear
+  All Data. They are pure functions in `app/src/planner-edits.ts`: items in, items out.
+  `App.tsx` calls them and dispatches the result. The reason: each of them decides
+  what happens to her defaults, and in `App.tsx` only an end-to-end test could reach
+  that. **A new edit of the whole planner goes there too.**
+- **The drafts stay local**, as decided above. The form of the defaults has its
+  own draft (`app/src/defaults-draft.ts`), and the form of a group starts from
+  `app/src/group-draft.ts`.
+- **Trigger 4 did not fire.** Saving the defaults changes one kind of data, the
+  settings. The message text has its own Save.
+
 ## Built in batch 8.7 (2026-12-31) — times and the zone, as editors
 
 Batch [8.7](../../docs/plan/p8-07-lesson-times.md).

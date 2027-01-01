@@ -141,18 +141,24 @@ Part A has 113 coverage items.
 ## Tasks
 
 - [x] Research, demo, approval.
-- [ ] Part A. Red: the stubs and the tests. Green: the rules. `App.tsx` and `GroupModal.tsx` call them.
-- [ ] Part A. Records: `storage-data-contract.md`, `data-modeling.md`, `state-management.md`.
+- [x] Part A. Red: the stubs and the tests. Green: the rules. `App.tsx` and `GroupModal.tsx` call them.
+- [x] Part A. Records: `storage-data-contract.md`, `data-modeling.md`, `state-management.md`.
 - [ ] Part B, after 10.1: take `main` in; Account, the header, the review step, the questions; the tests C15 to C21.
 - [ ] Part B: the pictures for macOS, and for Linux after the owner's yes.
 - [ ] Part B: the hub, the plan block, the pull request.
 
 ## TDD log
 
-| Step  | Commit | Command | Result |
-| ----- | ------ | ------- | ------ |
-| Red   |        |         |        |
-| Green |        |         |        |
+| Step  | Commit    | Command                                                                                                                                                         | Result                                                                                                      |
+| ----- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Red   | `db80902` | `npx vitest run app/src/defaults.test.ts app/src/times-draft.test.ts app/src/planner-backup.test.ts app/src/conflict-lines.test.ts api/planner-changes.test.ts` | fails with: `not implemented` (84 failed; also 90 in place of her default, and values that the server took) |
+| Green | `188327f` | `npx vitest run app/src/defaults.test.ts app/src/times-draft.test.ts app/src/planner-backup.test.ts app/src/conflict-lines.test.ts api/planner-changes.test.ts` | passes                                                                                                      |
+| Test  | `d7e0155` | `npx vitest run app/src/planner-sync.test.ts api/planner-save.test.ts`                                                                                          | C11 and C12: characterization, passes at once. The same commit adds the two end-to-end cases of C14         |
+
+**C14 was written after Green,** because it needs the app and not a module. Both cases were run against the red commit in a
+copy of the repository, and both failed there: `defaultCurrency` was `PLN` where `UAH` was expected. They pass on the green commit.
+
+**Do not rebase this branch.** Take `main` in with a merge, or the commit names above change.
 
 ## Acceptance criteria
 
@@ -173,22 +179,60 @@ Part A has 113 coverage items.
 
 - [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 in CI.
-- [ ] Coverage: Part A _N_ / 113. Part B _N / N_.
+- [ ] Coverage: Part A 113 / 113. Part B _N / N_.
 - [ ] The TDD log is complete.
 - [ ] Every new anomaly has a DEF row or an explanation on this page.
 - [ ] Counts: `test:unit` _N_, `test:e2e` _N_.
 
 ## Confirmation and regression testing
 
-_Filled with the results of Part A._
+No defect is fixed here. **DEF-026** (renaming a group changed the default currency) was closed earlier. Its rule is now
+stronger: no edit of a group changes a default. Its end-to-end case stays.
+
+**Impact analysis of Part A.** Three handlers moved out of `App.tsx`: saving a group, the CSV import and Clear All Data. The
+rules that must not change are pinned in C6: a blank name, an empty price, and a new price that reaches this month and later
+ones. The generated `api/[...all].js` changed, because the server checks the settings. The full unit suite and the full
+end-to-end suite ran, with the golden payment messages and all pictures.
+
+**Removed with their tests:** `importedDefaultCurrency` (`limits.ts`) and the `defaultCurrency` that `deserializeCsv` returned.
+Both only served the old rule, that a CSV file sets the default currency.
 
 ## Fault seeding
 
-_Filled with the results of Part A._
+30 faults in Part A, each put in alone in a copy of the repository. A control with no fault passed (462 tests), and **all 30
+were caught**.
+
+| Defects put in on purpose                                                                                                                                                                                                                                               | Result |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| **The stored values, 6:** an absent price is not 0; an absent length is 60; the stored value loses to the first one; the price is not rounded; the price is shown in the smallest unit; only the first wrong field is named                                             | caught |
+| **New or existing group, 6:** a new group ignores the price, the currency or the length; an existing group takes the price, the currency or the length                                                                                                                  | caught |
+| **Edits, 9:** saving a group changes the default currency; a new price reaches no month; a CSV file sets the currency, resets the defaults or drops the text; Clear All Data keeps the defaults, keeps the text or resets the time zone; defaults are filled in at load | caught |
+| **The length of 60, 2:** still read as converted when her default is 60; her default proposed for a converted group                                                                                                                                                     | caught |
+| **Backup, 2:** a new file without the absent values; the checksum made of the filled settings                                                                                                                                                                           | caught |
+| **Limits, 5:** the server checks no length, no price, or asks for a length; the length from 4; the length to 1441                                                                                                                                                       | caught |
 
 ## Results
 
-_Filled with the results of Part A._
+**Part A, 2027-01-01, on this machine.** Nothing is pushed, so CI has not run.
+
+- `lint`, `typecheck`, `typecheck:app`, `typecheck:api` and `check:pii` exit 0. Prettier passes on every file of the change. The
+  built API file matches its source.
+- `test:unit`: 2612 passed, 12 skipped.
+- `test:e2e`: 400 passed, 12 skipped. Two of them are new. No picture changed, and the golden payment messages are the same.
+
+### Where the demo and the data do not fit together
+
+1. **A default of 60 minutes.** See the builder's call 1. One gap stays: she sets 60, adds a group and leaves it unfinished, then
+   changes the default to another value. The form of that group then shows 90, not 60. Nothing is saved until she saves.
+2. **The last step of a new group** has a text field for the length in the demo. The app shows "90 minutes" with **Change**. Part B
+   keeps the control of the app, with her default in it. The demo simplified that step.
+3. **The message about an older backup** can be shown only while the loaded settings have no price or no length. So Part B must read
+   the settings of the file itself, before `fullSettings`.
+
+### For Part B
+
+- The select of the default currency must also list a stored code that is not one of the two, as the form of a group does.
+- The note on `DEF-026` in the registry, the hub and the plan block wait, because batch 10.1 changes the same files.
 
 ## Merge order and dependencies
 
