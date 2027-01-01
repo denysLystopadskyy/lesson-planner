@@ -58,8 +58,7 @@ happens.
 
 ## Built in batch 10.2 (2027-01-01) — whole edits as pure functions
 
-Batch [10.2](../../docs/plan/p10-02-account.md). The screens of this batch follow
-after batch 10.1.
+Batch [10.2](../../docs/plan/p10-02-account.md).
 
 - **Three edits left `App.tsx`:** saving the form of a group, a CSV import and Clear
   All Data. They are pure functions in `app/src/planner-edits.ts`: items in, items out.
@@ -71,6 +70,26 @@ after batch 10.1.
   `app/src/group-draft.ts`.
 - **Trigger 4 did not fire.** Saving the defaults changes one kind of data, the
   settings. The message text has its own Save.
+- **The forms on Account are editors without a dialog.** They are always on the
+  page, so an open form does not mean that she edits. The rule
+  (`app/src/account-state.ts`): an untouched form is `null` and shows the stored value, so a
+  load reaches it; a typed form is a copy, and `App` counts it as "editing". A
+  value typed back to the stored one is untouched again. The state is `App`'s
+  and not the page's, so `dropOldCopies` clears it in the render that shows the
+  loaded planner (DEF-064).
+- **A question of the app is an editor too** (`QuestionDialog`). `window.confirm`
+  stopped the whole page, so no load could be drawn under it. A dialog of the app
+  does not. An open question therefore counts as "editing", and what it does is worked
+  out at her yes. **A batch that replaces another `confirm` must do the same.** The
+  browser's questions that are left: delete a group, discard picked dates, discard
+  in the group form.
+- **Leaving a page with something typed.** A button of the app asks first and
+  navigates after the answer. The browser's Back changes the address before the app
+  can ask, so `routeToShow` keeps the page on the screen with the question, and "Keep
+  editing" goes to the address again. `useHashRoute` did not change (DEF-068).
+- **Account does not depend on the session.** The planner stays open when the session
+  ends somewhere else, and **Save Backup** is on Account now. So the page and its
+  button stay, with the address she opened the planner with.
 
 ## Built in batch 8.7 (2026-12-31) — times and the zone, as editors
 

@@ -93,11 +93,11 @@ describe("8.7 C23 the length a form proposes — decision table testing", () => 
 });
 
 describe("10.2 C7 the length a form proposes with a default of her own — decision table testing", () => {
-  // 60 on a group that was never set up came from the conversion (8.7 C23).
-  // With a default of 60 that is no longer true: a new group has it from her.
+  // 60 on a group that was never set up came from the conversion (8.7 C23). The
+  // owner on 2027-01-01, for a default of 60 too: "Keep showing 90".
   const none = { participants: null, usualTimes: {} };
   it.each<[string, Partial<GroupTimes>, number, string]>([
-    ["60, never set up, default 60", { ...none, usualMinutes: 60 }, 60, "60"],
+    ["60, never set up, default 60", { ...none, usualMinutes: 60 }, 60, "90"],
     ["60, never set up, default 90", { ...none, usualMinutes: 60 }, 90, "90"],
     // Her default is for groups that she adds later, so it is not proposed.
     ["60, never set up, default 120", { ...none, usualMinutes: 60 }, 120, "90"],
