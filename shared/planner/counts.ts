@@ -18,7 +18,10 @@ export type MonthCounts = {
   cancelledInTime: number;
   /** Cancelled late by the participants, so still paid. */
   cancelledLate: number;
-  /** Moved to another date, also when it was postponed first. */
+  /**
+   * Moved, also when it was postponed first. Then the date chosen for the new
+   * lesson can be the old one.
+   */
   rescheduled: number;
   /** Postponed, and still without a new date. */
   waiting: number;
