@@ -34,7 +34,13 @@ function deploys(branch) {
 }
 
 describe("the branches Vercel deploys by itself — equivalence partitioning", () => {
-  it.each(["claude/p10-03-three-places-bf92f2", "claude/a/nested-name"])(
+  it.each([
+    "claude/p10-03-three-places-bf92f2",
+    "claude/a/nested-name",
+    // GitHub's Revert button: revert-<number>-<branch>, with and without a "/".
+    "revert-193-claude/p10-03-three-places-bf92f2",
+    "revert-12-patch-1",
+  ])(
     "a push to %s makes no deployment, so Neon has nothing to copy",
     (branch) => {
       expect(deploys(branch)).toBe(false);
