@@ -87,17 +87,23 @@ export const ReviewModal = ({ message, onClose }: Props) => {
           </p>
         )}
         {copyError !== null && (
-          <p id="copyError" role="alert" className="copy-error">
+          <p id="copyError" role="alert" className="field-error">
             {copyError}
           </p>
         )}
         <div className="dialog-actions no-rule">
-          <button id="cancelReviewBtn" type="button" onClick={onClose}>
+          <button
+            id="cancelReviewBtn"
+            type="button"
+            className="quiet"
+            onClick={onClose}
+          >
             Cancel
           </button>
           <button
             id="copyAndCloseBtn"
             type="button"
+            className="primary"
             onClick={() => {
               void copyAndClose();
             }}

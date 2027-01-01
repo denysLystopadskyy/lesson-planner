@@ -77,14 +77,14 @@ export const LessonDialog = ({ lesson, groupName, onSave, onClose }: Props) => {
             }}
           />
           {refused && (
-            <p id="lessonTimeError" role="alert" className={styles.refusal}>
+            <p id="lessonTimeError" role="alert" className="field-error">
               The time is not complete. Type a time such as 17:00, or leave it
               empty.
             </p>
           )}
         </div>
-        <div className={cx("dialog-actions", styles.actions)}>
-          <button type="button" onClick={onClose}>
+        <div className="dialog-actions">
+          <button type="button" className="quiet" onClick={onClose}>
             Cancel
           </button>
           <button type="submit" className="primary">

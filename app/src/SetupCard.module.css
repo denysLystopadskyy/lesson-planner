@@ -4,24 +4,27 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 16px;
-  margin-bottom: 16px;
-  padding: 12px 16px;
+  gap: var(--space-2) var(--space-5);
+  margin-bottom: var(--space-5);
+  padding: var(--space-4) var(--space-5);
   background: var(--surface-panel);
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 
 .card h2 {
   margin: 0;
-  font-size: 18px;
+  font: var(--type-title-card);
 }
 
 .card p {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 
-.card button {
-  min-height: 24px;
+@media (width < 40rem) {
+  .card {
+    column-gap: var(--space-3);
+    padding-block: var(--space-2);
+  }
 }

@@ -60,6 +60,29 @@ because it pairs with Vitest for unit tests.
   Everything else is scoped, so two components cannot collide and a rule nobody
   imports is visibly dead. That is the specific failure the legacy stylesheet
   had: rules nobody could attribute and therefore nobody could delete.
+- **The app serves its two fonts itself** (plan batch
+  [10.1](../../docs/plan/p10-01-new-look.md), 2027-01-01): EB Garamond, weight 500, for
+  titles and money, and Source Sans 3, all weights in one file, for the rest. The owner
+  approved the fonts with the design system; which files is the builder's decision:
+  - **Source:** the npm packages `@fontsource/eb-garamond` 5.3.1 and
+    `@fontsource-variable/source-sans-3` 5.3.2, which hold the files of Google Fonts
+    (EB Garamond 1.003, Source Sans 3.052). Six woff2 files are **copied** to
+    `app/src/fonts/`; the packages are not a dependency. Version 6 was one to seven days
+    old, so it was not taken. The checksums are on the batch page.
+  - **Letters:** Latin, extended Latin and Cyrillic. A payment message has Cyrillic
+    letters, and the time zone of the account suggests that Polish ones may come.
+    Extended Latin is 124 kB in the build, and it costs a visit nothing: with
+    `unicode-range` the browser loads a file only when the page has such a letter.
+  - **Licence:** both are under the SIL Open Font License 1.1. The two texts stand beside
+    the files, and each font file holds its own copyright line. **Do not cut or change a
+    font file:** Adobe reserves the name "Source" for unchanged fonts.
+  - **The security policy did not change.** There is no `font-src`, so a font must be a
+    file of our own origin. `fonts.test.ts` fails on another origin and on a `data:`
+    address, which Vite writes for a file under 4 kB.
+  - `font-display: swap`: the text shows at once in a font of the computer.
+- **The signs of the messages and of the saved line are CSS masks** (batch 10.1,
+  `app/src/signs/`), not icon components: they need no element, take the colour of the
+  text, and a screen reader does not meet them. Every other icon stays a component.
 - **Accessibility target: WCAG 2.2 Level AA**, built into the components
   (dialog semantics, keyboard-operable calendar), not patched later.
 - **Vestigial features are dropped on purpose** during the port. The list is in
@@ -107,8 +130,9 @@ because it pairs with Vitest for unit tests.
   button: a heading takes its accessible name from its contents, so labelling
   the descendant renames the heading.
 - **A focus ring is drawn with `:has(:focus-visible)`, never `:focus-within`**,
-  and in `#0f172a` rather than the accent green, which is about 2.7:1 against
-  the page background and below the 3:1 WCAG 2.2 AA 1.4.11 asks of an indicator.
+  and never in the accent colour alone. Since batch 10.1 it is two rings outside the
+  control, 2 pixels of paper and then 2 of ink (`--focus-gap`, `--focus`); on the green
+  header the outer ring is paper.
   `:focus-within` keeps the ring after a mouse click, where it shows through the
   modal overlay and moves screenshot baselines for a state no keyboard user is
   in.

@@ -88,6 +88,11 @@ const populated = () =>
  * touched, and the geometry and accessibility checks run before this.
  */
 const pinSavedTime = async (page: Page): Promise<void> => {
+  // A picture without the app's fonts is of another page (batch 10.1). The
+  // fixture waits once; a reload or a new letter loads a file again.
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
   // Every pictured account holds data, so the indicator reads "Saved hh:mm"
   // once the account is loaded. Wait for that first: a pin made before it
   // would be overwritten by the real time (seen on Linux in batch 7.5).

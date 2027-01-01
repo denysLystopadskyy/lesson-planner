@@ -72,12 +72,18 @@ export const TemplateModal = ({ template, onSave, onClose }: Props) => {
           }}
         />
         <div className="dialog-actions no-rule">
-          <button id="cancelTemplateBtn" type="button" onClick={onClose}>
+          <button
+            id="cancelTemplateBtn"
+            type="button"
+            className="quiet"
+            onClick={onClose}
+          >
             Cancel
           </button>
           <button
             id="saveTemplateBtn"
             type="button"
+            className="primary"
             onClick={() => {
               onSave(draft);
             }}

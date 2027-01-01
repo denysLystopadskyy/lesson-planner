@@ -10,12 +10,10 @@
 .card {
   background: var(--surface-panel);
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   cursor: pointer;
-  transition:
-    box-shadow 0.2s ease-in-out,
-    transform 0.2s ease-in-out;
-  padding: 16px;
+  transition: border-color var(--duration-fast);
+  padding: var(--space-5);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -23,19 +21,26 @@
   position: relative;
 }
 
+/* A line and an underlined title: a card has no shadow and does not move. */
 .card:hover {
-  box-shadow: 0 4px 12px var(--shadow-card);
-  transform: translateY(-2px);
+  border-color: var(--border-control);
+}
+
+.card:hover h2 {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
 }
 
 .card h2 {
-  font-size: 18px;
-  margin: 0 0 8px 0;
+  margin: 0 0 var(--space-3);
+  font: var(--type-title-card);
+  font-variant-numeric: var(--digits);
 }
 
 .info {
-  font-size: 14px;
   color: var(--text-muted);
+  font: var(--type-caption);
 }
 
 /*
@@ -67,4 +72,5 @@
 .card:has(:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--focus-gap);
 }

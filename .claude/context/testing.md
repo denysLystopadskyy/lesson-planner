@@ -94,7 +94,18 @@ non-functional: accessibility").
     [5.4](../../docs/plan/p5-04-security-review.md) review checklist;
   - colour contrast: `contrast.test.ts` checks every colour token pair in
     `styles.css`. A token in no checked pair fails the suite, unless it has a
-    written exemption.
+    written exemption; the guard compares names, because a token by meaning has
+    the value of a base colour. Since batch 10.1 it also compares each ratio with the one
+    that the design system records;
+  - the look of the controls: `look-of-controls.spec.ts` measures 11 screens at
+    375 and at 1280 pixels (buttons and fields of 44 pixels, no text under 13,
+    nothing sideways) and reads the states of a button and a field. On
+    a phone it also holds the place of the first group and the Backup menu. It does not
+    measure the days of the calendar, which are no buttons, and not the sign-in
+    screen, the conflict dialog and the dialog that deletes the account. `design-tokens.test.ts` lets a
+    stylesheet use only names that exist and no colour of its own.
+    `fonts.test.ts` reads the CSS that Vite writes: every font is the app's own
+    file.
   - There is **no performance testing** of the app. The suite has a runtime
     budget ([§2.11](#211-budgets-and-pointers)), and batch 5.7 recorded the
     bundle size.
@@ -756,6 +767,8 @@ is not coverage. GitHub Actions is the container runtime.
   update changes font rendering, regenerate them rather than trust them. Batch
   [5.10](../../docs/plan/p5-10-dead-test-door.md) recorded this anomaly on
   macOS 27.0.1.
+- **A picture waits for the fonts** (batch 10.1). The `page` fixture waits once
+  after the first layout, and the visual spec waits again before each picture.
 - Emoji icons were a source of pixel changes. Batch
   [2b.6](../../docs/plan/p2b-06-svg-icons.md) replaced them with SVG, and the
   baselines were regenerated through the loop above.

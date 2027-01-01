@@ -1,7 +1,8 @@
 # Design system
 
-**Status:** approved by the owner on 2026-12-31. It is not in the app yet: a later
-batch applies it, with tests and new pixel baselines. Light theme only.
+**Status:** approved by the owner on 2026-12-31. Batch
+[10.1](../../plan/p10-01-new-look.md) put the colours, sizes, fonts and shared controls in
+the app. The parts that need a new screen come with that screen. Light theme only.
 **Added after the approval of the system, and not seen by the owner with it:** the
 section [Together with the redesign](#together-with-the-redesign), and the three parts
 with no look in [Not decided here](#not-decided-here). A few phrases were made clearer;
