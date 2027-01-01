@@ -331,6 +331,17 @@ teacher.describe(
   "10.3 C11 Enter details in a row — state transition testing",
   () => {
     teacher(
+      "Cancel leads back to the button that she pressed",
+      async ({ actor }) => {
+        const { groupsPage, groupPage } = actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(openGroups());
+        await groupsPage.enterDetailsButton("Beta").click();
+        await groupPage.cancelGroupEdit();
+        await expect(groupsPage.enterDetailsButton("Beta")).toBeFocused();
+      },
+    );
+
+    teacher(
       "People and times of that one group; Save leads back to the row, and the card counts one less",
       async ({ actor, page, request, sessionToken }) => {
         const { groupsPage, groupPage, groupSetup } =
