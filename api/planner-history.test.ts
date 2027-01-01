@@ -27,6 +27,7 @@ import {
   newUser,
   put,
   readOpen,
+  replace,
   revisionOf,
   rowsIn,
   send,
@@ -256,6 +257,44 @@ describe("C13 every update and deletion keeps the old row — equivalence partit
       sql`select body from document_versions where user_id = ${sub} and key = 'settings'`,
     );
     expect(versions).toEqual([{ body: { defaultCurrency: "UAH" } }]);
+  });
+});
+
+// Batch 10.4, C11: what the routes of before the columns do to a sign. A tab
+// that stays open from before the new version sends such a save.
+describe("C11 a save that knows no colour and no letters — equivalence partitioning", () => {
+  it("a changed group keeps its sign", async () => {
+    const { token, sub } = await newUser();
+    const item = group({ name: "Before" });
+    const first = await saved(token, [put("group", item)]);
+    await giveSign(sub, item.id, 3, "BE");
+
+    await saved(token, [
+      put("group", { ...item, name: "After" }, versionOf(first, item.id)),
+    ]);
+
+    expect(await signsOf(sub)).toEqual({ After: [3, "BE"] });
+  });
+
+  it("a replacement of the whole planner leaves its groups without one", async () => {
+    const { token, sub } = await newUser();
+    const item = group({ name: "Before" });
+    await saved(token, [put("group", item)]);
+    await giveSign(sub, item.id, 3, "BE");
+    const { revision, replacedRevision } = await readOpen(token);
+
+    const response = await replace(token, {
+      revision,
+      replacedRevision,
+      timeZone: "Europe/Warsaw",
+      groups: [item],
+      lessons: [],
+      settings: { defaultCurrency: "UAH" },
+      template: null,
+    });
+
+    expect(response.status).toBe(200);
+    expect(await signsOf(sub)).toEqual({ Before: [null, null] });
   });
 });
 
