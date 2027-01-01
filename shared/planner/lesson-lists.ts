@@ -116,6 +116,10 @@ const listOrder =
  * The lessons that wait, in all weeks. A planned lesson waits to be confirmed
  * once it has ended; its own date says whether it is listed or is one of the
  * earlier ones. A postponed lesson waits for a new date, whenever it was.
+ *
+ * **Pass every group, also hidden ones.** A lesson whose group is not in
+ * `planner.groups` is in no list. The lists do not follow **Show**, unlike the
+ * money of `amountsOf`.
  */
 export const lessonLists = (
   planner: LifePlanner,
@@ -156,6 +160,7 @@ const givenByCurrency = (
  *
  * A screen calls it twice: for the numbers of the question, and again on
  * "yes" with **the same ids**, so that she confirms what she was shown.
+ * Pass every group, also hidden ones: else the lesson is `unknown-group`.
  */
 export const completeAll = (
   planner: LifePlanner,
@@ -251,6 +256,9 @@ export const lockedDays = (
 /**
  * What the question before a group is deleted can name. The group has given
  * lessons when `given` is not 0.
+ *
+ * The group must be in `planner.groups`, also when it is hidden. Without it
+ * the counts are right and `lostByCurrency` is empty.
  */
 export const groupDeletionOf = (
   planner: Pick<LifePlanner, "groups" | "lessons">,
