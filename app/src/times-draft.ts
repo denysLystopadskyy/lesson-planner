@@ -32,13 +32,8 @@ export type TimesField = "participants" | "minutes" | Weekday;
 /** Why a form was refused, and the field she has to correct. */
 export type TimesRefusal = { field: TimesField; text: string };
 
-/** What the form of a new group starts with. */
-const NEW_GROUP: GroupTimes = {
-  id: "",
-  participants: null,
-  usualTimes: {},
-  usualMinutes: DEFAULT_USUAL_MINUTES,
-};
+/** What the form of a new group starts with, besides its length. */
+const NEW_GROUP = { participants: null, usualTimes: {} } as const;
 
 /** What the conversion wrote on every group before batch 8.7. */
 const CONVERTED_MINUTES = 60;
@@ -48,21 +43,38 @@ const CONVERTED_MINUTES = 60;
  * has it from the conversion, and nobody chose it, so the form shows the usual
  * 90 and her Save writes it (the owner, 2026-12-31). A form must therefore
  * show the length of every group that it saves.
+ *
+ * Not when her own default is 60 (batch 10.2): then a new group has it from
+ * her. Another default of hers is not proposed here, because it is only for
+ * groups that she adds later.
  */
-const proposedMinutes = (group: GroupTimes): number =>
+const proposedMinutes = (
+  group: Omit<GroupTimes, "id">,
+  defaultMinutes: number,
+): number =>
+  defaultMinutes !== CONVERTED_MINUTES &&
   group.usualMinutes === CONVERTED_MINUTES &&
   group.participants === null &&
   Object.keys(group.usualTimes).length === 0
     ? DEFAULT_USUAL_MINUTES
     : group.usualMinutes;
 
-/** A group's values as the form shows them; `null` is a new group. */
-export const draftOfTimes = (group: GroupTimes | null): TimesDraft => {
-  const shown = group ?? NEW_GROUP;
+/**
+ * A group's values as the form shows them; `null` is a new group, which starts
+ * with her default length.
+ */
+export const draftOfTimes = (
+  group: GroupTimes | null,
+  defaultMinutes: number,
+): TimesDraft => {
+  const shown: Omit<GroupTimes, "id"> = group ?? {
+    ...NEW_GROUP,
+    usualMinutes: defaultMinutes,
+  };
   const { participants, usualTimes } = shown;
   return {
     participants: participants === null ? "" : String(participants),
-    minutes: String(proposedMinutes(shown)),
+    minutes: String(proposedMinutes(shown, defaultMinutes)),
     times: Object.fromEntries(
       WEEKDAYS.map((day) => [day, usualTimes[day] ?? ""]),
     ) as Record<Weekday, string>,

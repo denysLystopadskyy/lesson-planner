@@ -19,15 +19,11 @@ import { LessonDialog } from "./LessonDialog";
 import { ImportUndo } from "./StorageError";
 import { SyncIndicator, SyncNotice } from "./SyncIndicator";
 import { Toolbar } from "./Toolbar";
+import { clearedItems, itemsOfCsv, withSavedGroup } from "./planner-edits";
 import { ReviewModal } from "./ReviewModal";
 import { SetupCard } from "./SetupCard";
 import { TemplateModal } from "./TemplateModal";
 import { countsLine, type BackupData } from "./backup";
-import {
-  fromDocument,
-  refusalsOf,
-  withCurrencies,
-} from "../../shared/planner/convert.ts";
 import { deletePlanner } from "./planner-api";
 import {
   createPlannerBackup,
@@ -41,11 +37,7 @@ import {
 } from "./planner-screen";
 import type { PlannerItems } from "./planner-sync";
 import { deserializeCsv, serializeCsv } from "./csv";
-import {
-  importedDefaultCurrency,
-  importRefusal,
-  messageRefusal,
-} from "./limits";
+import { importRefusal, messageRefusal } from "./limits";
 import { backupFilename, downloadFile } from "./download";
 import { DEFAULT_TEMPLATE, generateMonthlyPaymentMessage } from "./message";
 import {
@@ -55,7 +47,7 @@ import {
   withTimeZone,
   type GroupTimes,
 } from "./lesson-times";
-import { cascadeDefaultPrice, monthKeyOf, overridesOf } from "./schedule";
+import { overridesOf } from "./schedule";
 import { currencyOf } from "./storage";
 import {
   useGroups,
@@ -74,12 +66,7 @@ import { groupsToSetUp, timesOfDraft, type TimesDraft } from "./times-draft";
 import { TimeZoneDialog } from "./TimeZoneDialog";
 import { canChangeTime, mondayOf } from "./week";
 import { MAIN, type Route } from "./route";
-import {
-  DEFAULT_CURRENCY,
-  type DateKey,
-  type MonthKey,
-  type Settings,
-} from "./types";
+import { type DateKey, type MonthKey } from "./types";
 
 /** A new id for a group or a lesson: a lower-case UUID (DM-7). */
 const newId = (): string => crypto.randomUUID();
@@ -298,26 +285,15 @@ export const App = () => {
   /**
    * An edit of the groups on screen, as the items to save (batch 8.6b): a
    * lesson is matched by its group and day, so a kept day keeps its lesson
-   * (`withScreenGroups`). The settings go first, so a new group without a
-   * currency would take the new default. `times` are the participants and
+   * (`withScreenGroups`). `times` are the participants and
    * usual times of groups in `next` (batch 8.7): the planned lessons from
    * today on follow them.
    */
-  const commitGroups = (
-    next: ScreenGroup[],
-    nextSettings?: Settings,
-    times: GroupTimes[] = [],
-  ) => {
+  const commitGroups = (next: ScreenGroup[], times: GroupTimes[] = []) => {
     dispatch({
       type: "items/edit",
       items: withGroupTimes(
-        withScreenGroups(
-          nextSettings === undefined
-            ? items
-            : { ...items, settings: nextSettings },
-          next,
-          newId,
-        ),
+        withScreenGroups(items, next, newId),
         times,
         todayIn(new Date(), items.timeZone),
       ),
@@ -329,100 +305,32 @@ export const App = () => {
     dispatch({ type: "items/replace", items: next });
   };
 
-  /** The old document of a file (CSV, backup version 1) as items. */
-  const itemsOfDocument = (
-    data: BackupData["groupLessonPlannerData"],
-    nextSettings: Settings,
-    { timeZone, template: nextTemplate }: PlannerItems,
-  ): PlannerItems => {
-    const document = withCurrencies(data, nextSettings.defaultCurrency);
-    const reasons = refusalsOf(document);
-    if (reasons.length > 0) {
-      throw new Error(`${reasons.join(" ")} Nothing has been changed.`);
-    }
-    const converted = fromDocument(document, timeZone, newId);
-    return {
-      timeZone,
-      groups: converted.groups,
-      lessons: converted.lessons,
-      settings: nextSettings,
-      template: nextTemplate,
-    };
-  };
-
+  /**
+   * The form of a group. Her defaults stay as they are (batch 10.2): they are
+   * set on the page Account, and until then the currency of the last saved
+   * group became the default (DEF-026 was one case of it).
+   */
   const saveDraft = (draft: GroupDraft) => {
-    const price = Number(draft.price) || 0;
-    const next = [...groups];
-    const savedId = openGroup?.id ?? newId();
-
-    if (isAdding) {
-      next.push({
-        id: savedId,
-        // Blank falls back to "Untitled Group" on create and to "Untitled" on
-        // edit. The two differ in the legacy app and the port keeps both; which
-        // one is right is an open question for the owner, listed on the batch
-        // page.
-        name: draft.name.trim() || "Untitled Group",
-        price,
-        currency: draft.currency,
-        dates: [],
-        monthlyOverrides: {},
-      });
-      // Stay open on the new group: the dialog goes on to the calendar (batch
-      // 8.7, the approved design). And replace the
-      // history entry rather than pushing, so Back returns to the list instead
-      // of to the add form the group was just created from.
-      replace({ view: "group", id: savedId });
-    } else if (openGroup !== null) {
-      const openIndex = next.findIndex((group) => group.id === openGroup.id);
-      const existing = next[openIndex];
-      if (existing !== undefined) {
-        const currentMonthKey = monthKeyOf(todayIn(new Date(), items.timeZone));
-        next[openIndex] = {
-          ...existing,
-          name: draft.name.trim() || "Untitled",
-          price,
-          currency: draft.currency,
-          // Raising the default carries current and future months that were
-          // still on the old one with it. The legacy app does this from the
-          // price field's `change` event, which is also how it manages to show
-          // a price it has not saved (DEF-008); here it happens on Save, so
-          // the stored result is the same and the defect is not inherited.
-          monthlyOverrides: cascadeDefaultPrice(
-            overridesOf(existing),
-            existing.price,
-            price,
-            currentMonthKey,
-          ),
-        };
-      }
-    }
-
-    // DEF-026. This used to send the settings every time, so saving a group's
-    // details reset the **app-wide** default currency to that group's currency
-    // whether or not the select had been touched — a teacher with one PLN group
-    // among her UAH ones flipped the default every time she renamed it.
-    //
-    // `store.ts` already documented the intended rule: "A group edit carries
-    // settings only when the currency select changed." The reducer honoured it;
-    // this call site did not. What counts as changed is the currency the dialog
-    // opened with — the group's own, or the app default when it has none.
-    const previousCurrency = isAdding
-      ? settings.defaultCurrency
-      : (openGroup?.currency ?? settings.defaultCurrency);
-
-    commitGroups(
-      next,
-      draft.currency === previousCurrency
-        ? undefined
-        : { defaultCurrency: draft.currency },
-      [timesOfDraft(savedId, draft.times)],
-    );
+    const id = openGroup?.id ?? newId();
+    // Stay open on a new group: the dialog goes on to the calendar (batch
+    // 8.7, the approved design). And replace the history entry rather than
+    // pushing, so Back returns to the list instead of to the add form the
+    // group was just created from.
+    if (isAdding) replace({ view: "group", id });
+    dispatch({
+      type: "items/edit",
+      items: withSavedGroup(
+        items,
+        { id, draft },
+        todayIn(new Date(), items.timeZone),
+        newId,
+      ),
+    });
   };
 
   /** People and times alone, from the setup and the last step of Add Group. */
   const saveTimes = (id: string, times: TimesDraft) => {
-    commitGroups(groups, undefined, [timesOfDraft(id, times)]);
+    commitGroups(groups, [timesOfDraft(id, times)]);
   };
 
   const exportCsv = () => {
@@ -531,23 +439,13 @@ export const App = () => {
         const now = latest.current;
         const current = backupDataOf(now.items);
         const parsed = deserializeCsv(text);
-        const defaultCurrency = importedDefaultCurrency(
-          parsed.defaultCurrency,
-          now.items.settings.defaultCurrency,
-        );
+        const { settings: kept } = now.items;
         const refused = importRefusal(
-          {
-            groups: current.groupLessonPlannerData,
-            settings: now.items.settings,
-          },
-          { groups: parsed.groups, settings: { defaultCurrency } },
+          { groups: current.groupLessonPlannerData, settings: kept },
+          { groups: parsed.groups, settings: kept },
         );
         if (refused !== null) throw new Error(refused);
-        const imported = itemsOfDocument(
-          parsed.groups,
-          { defaultCurrency },
-          now.items,
-        );
+        const imported = itemsOfCsv(now.items, parsed.groups, newId);
         // DEF-004. The file picker used to be the only step between a mis-click
         // and losing every group. The same three steps the backup import uses —
         // preview both sides, ask, snapshot — apply here, because the
@@ -563,7 +461,7 @@ export const App = () => {
               `Now:  ${countsLine(current)}`,
               `File: ${countsLine({
                 groupLessonPlannerData: parsed.groups,
-                groupLessonPlannerSettings: { defaultCurrency },
+                groupLessonPlannerSettings: kept,
                 paymentTemplate: null,
               })}`,
               "",
@@ -601,13 +499,7 @@ export const App = () => {
       )
     )
       return;
-    replaceItems({
-      timeZone: items.timeZone,
-      groups: [],
-      lessons: [],
-      settings: { defaultCurrency: DEFAULT_CURRENCY },
-      template: null,
-    });
+    replaceItems(clearedItems(items));
     close();
   };
 

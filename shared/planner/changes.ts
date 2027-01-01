@@ -383,14 +383,29 @@ export const lessonProblem = (value: unknown): string | null => {
   return lessonRuleProblem(value);
 };
 
-/** The settings as the documents API accepts them (`validateDocument`). */
-const settingsProblem = (value: unknown): string | null =>
-  isRecord(value) &&
-  typeof value["defaultCurrency"] === "string" &&
-  value["defaultCurrency"] !== "" &&
-  !holdsUnstorableText(value)
-    ? null
-    : "the settings need a defaultCurrency";
+/**
+ * The settings as the documents API accepts them (`validateDocument`), and the
+ * two defaults of batch 10.2. Both may be missing: a tab or a backup file from
+ * before that batch has neither.
+ */
+const settingsProblem = (value: unknown): string | null => {
+  if (
+    !isRecord(value) ||
+    typeof value["defaultCurrency"] !== "string" ||
+    value["defaultCurrency"] === "" ||
+    holdsUnstorableText(value)
+  ) {
+    return "the settings need a defaultCurrency";
+  }
+  const { defaultPriceMinor: price, defaultMinutes: minutes } = value;
+  if (price !== undefined && !isWhole(price, 0, PRICE_MINOR_MAX)) {
+    return `the default price must be a whole number, 0 to ${String(PRICE_MINOR_MAX)}`;
+  }
+  if (minutes !== undefined && !isLessonMinutes(minutes)) {
+    return "the default length must be 5 to 1440 minutes";
+  }
+  return null;
+};
 
 const templateProblem = (value: unknown): string | null =>
   value === null || (typeof value === "string" && isStorableText(value))

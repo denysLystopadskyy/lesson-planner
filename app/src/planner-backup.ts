@@ -7,6 +7,7 @@ import {
 import type { Id } from "../../shared/planner/types";
 import { BACKUP_FORMAT, parseBackup } from "./backup";
 import type { PlannerItems } from "./planner-sync";
+import { fullSettings } from "./settings";
 
 /**
  * Backup files of version 2, and version 1 through the conversion of the
@@ -73,12 +74,16 @@ const fingerprintOf = (data: PlannerItems): string => {
   return `fnv1a32:${(hash >>> 0).toString(16).padStart(8, "0")}`;
 };
 
-/** The items in a fixed key order, so that the fingerprint is stable. */
+/**
+ * The items in a fixed key order, so that the fingerprint is stable. The
+ * settings are written in full (batch 10.2), so that only a file from before
+ * that batch has no default price and no default length.
+ */
 const ordered = (data: PlannerItems): PlannerItems => ({
   timeZone: data.timeZone,
   groups: data.groups,
   lessons: data.lessons,
-  settings: data.settings,
+  settings: fullSettings(data.settings),
   template: data.template,
 });
 
