@@ -465,7 +465,7 @@ const brokenWords = (part: Locator): Promise<string[]> =>
 between.describe(
   "10.3 C13 between a phone and a laptop — boundary value analysis",
   () => {
-    for (const width of [640, 700, 768, 799, 800]) {
+    for (const width of [640, 700, 768, 800, 863, 864]) {
       between(
         `rows: at ${String(width)} a name breaks only between words, and the amount fits its column`,
         async ({ actor, page, request, sessionToken }) => {
@@ -538,13 +538,16 @@ between.describe(
             const title = await screen.pageTitle.boundingBox();
             const lines =
               (title?.height ?? NaN) < 45 ? "one line" : "two lines";
+            const over = await page.evaluate(
+              () => document.documentElement.scrollWidth - window.innerWidth,
+            );
             sizes.push(
-              `${String(width)}: ${String(Math.round(header?.height ?? NaN))}, ${lines}`,
+              `${String(width)}: ${String(Math.round(header?.height ?? NaN))}, ${lines}, ${String(over)} too wide`,
             );
           }
           expect(sizes).toEqual(
             [640, 700, 719, 720, 768, 799, 800, 1024, 1280].map(
-              (width) => `${String(width)}: 72, one line`,
+              (width) => `${String(width)}: 72, one line, 0 too wide`,
             ),
           );
         },

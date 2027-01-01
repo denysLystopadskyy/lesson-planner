@@ -3,6 +3,7 @@ import { configureTest, expect } from "../ui/fixtures/test";
 import { ReviewModal } from "../ui/pages/review-modal";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
+import { FIXED_NOW } from "../ui/support/clock";
 import { formatCurrency } from "../ui/support/formatters";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import type { Actor } from "../ui/screenplay/actor";
@@ -162,6 +163,9 @@ leaving.describe(
         const { accountPage, reviewModal } = actor.abilityTo(BrowseTheWeb);
         await openMessage(actor);
         await reviewModal.textarea.fill("For one parent only");
+        // The message closes by itself a second after the copy, and would take
+        // a wrong question with it. So time stands still.
+        await page.clock.pauseAt(new Date(FIXED_NOW.getTime() + 60_000));
         await reviewModal.copyAndClose();
         await expect(reviewModal.copyButton).toHaveText("Copied!");
         await page.keyboard.press("Escape");
