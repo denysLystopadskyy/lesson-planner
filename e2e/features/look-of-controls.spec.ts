@@ -6,7 +6,7 @@ import {
   giveUsualTimes,
   tokenOf,
 } from "../ui/support/server-state";
-import { buildGroup } from "../ui/support/test-data";
+import { buildGroup, buildTaughtGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import type { Task } from "../ui/screenplay/actor";
 import {
@@ -415,6 +415,138 @@ places.describe("10.3 C14 the three places — boundary value analysis", () => {
     },
   );
 });
+
+/**
+ * Fix round 1 of plan batch 10.3: a tablet, or a narrow window of a laptop. The
+ * sizes before it were up to 640 and from 1280, and between them a name broke
+ * inside a word and the title of the app took two lines.
+ */
+const between = configureTest({
+  serverState: plannerState({
+    groups: ["Wednesday Conversation", GROUP, "Intermediate Preparation"].map(
+      (name) =>
+        buildTaughtGroup({
+          name,
+          price: 2500,
+          currency: "UAH",
+          dates: ["2026-06-15", "2026-06-16", "2026-06-17", "2026-06-18"],
+        }),
+    ),
+  }),
+});
+
+/** The words inside `part` that stand on more than one line. */
+const brokenWords = (part: Locator): Promise<string[]> =>
+  part.evaluateAll((parts) =>
+    parts.flatMap((element) => {
+      const broken: string[] = [];
+      const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode() !== null) {
+        const text = texts.currentNode;
+        for (const word of (text.textContent ?? "").matchAll(/\S+/g)) {
+          const range = document.createRange();
+          range.setStart(text, word.index);
+          range.setEnd(text, word.index + word[0].length);
+          const lines = new Set(
+            [...range.getClientRects()].map((box) => Math.round(box.top)),
+          );
+          if (lines.size > 1) broken.push(word[0]);
+        }
+      }
+      return broken;
+    }),
+  );
+
+between.describe(
+  "10.3 C13 between a phone and a laptop — boundary value analysis",
+  () => {
+    for (const width of [640, 700, 768, 799, 800]) {
+      between(
+        `rows: at ${String(width)} a name breaks only between words, and the amount fits its column`,
+        async ({ actor, page, request, sessionToken }) => {
+          const { groupsPage } = actor.abilityTo(BrowseTheWeb);
+          // A row with Enter details, and rows without it.
+          for (const name of [GROUP, "Intermediate Preparation"]) {
+            await giveDetails(request, tokenOf(sessionToken), name);
+          }
+          await page.setViewportSize({ width, height: 1024 });
+          await page.reload();
+          await actor.attemptsTo(openGroups());
+          await expect(
+            groupsPage.enterDetailsButton("Wednesday Conversation"),
+          ).toBeVisible();
+          await expect(groupsPage.enterDetailsButton(GROUP)).toHaveCount(0);
+          await page.evaluate(async () => {
+            await document.fonts.ready;
+          });
+
+          expect(
+            await brokenWords(groupsPage.rows.getByRole("button")),
+          ).toEqual([]);
+          const amounts = groupsPage.rows.getByText(/^UAH\s10,000\.00$/);
+          await expect(amounts).toHaveCount(3);
+          expect(
+            await amounts.evaluateAll((all) =>
+              all.map((amount) => {
+                const range = document.createRange();
+                range.selectNodeContents(amount);
+                const text = range.getBoundingClientRect();
+                const column = amount.getBoundingClientRect();
+                return text.height < 30 && text.right <= column.right + 0.5;
+              }),
+            ),
+          ).toEqual([true, true, true]);
+          expect(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth - window.innerWidth,
+            ),
+          ).toBeLessThanOrEqual(0);
+        },
+      );
+    }
+
+    for (const state of ["saved", "not saved"] as const) {
+      between(
+        `header: one line and 72 high from 640 on, when the planner is ${state}`,
+        async ({ actor, page }) => {
+          const { planner: screen } = actor.abilityTo(BrowseTheWeb);
+          const indicator = page.locator("#syncIndicator");
+          await expect(indicator).toHaveText(/^Saved \d\d:\d\d$/);
+          if (state === "not saved") {
+            await page.route("**/api/planner/changes", (route) =>
+              route.abort(),
+            );
+            await actor.attemptsTo(
+              openAccount(),
+              typeDefaults({ price: "310" }),
+              saveDefaults(),
+            );
+            await expect(indicator).toHaveText("Not saved — retrying");
+          }
+          await page.evaluate(async () => {
+            await document.fonts.ready;
+          });
+          const sizes: string[] = [];
+          for (const width of [640, 700, 719, 720, 768, 799, 800, 1024, 1280]) {
+            await page.setViewportSize({ width, height: 1024 });
+            const header = await page.locator("header").boundingBox();
+            const title = await screen.pageTitle.boundingBox();
+            const lines =
+              (title?.height ?? NaN) < 45 ? "one line" : "two lines";
+            sizes.push(
+              `${String(width)}: ${String(Math.round(header?.height ?? NaN))}, ${lines}`,
+            );
+          }
+          expect(sizes).toEqual(
+            [640, 700, 719, 720, 768, 799, 800, 1024, 1280].map(
+              (width) => `${String(width)}: 72, one line`,
+            ),
+          );
+        },
+      );
+    }
+  },
+);
 
 /** A browser keeps `:hover` on what a finger touched last. */
 const withFinger = configureTest({ serverState: planner() });
