@@ -3,20 +3,8 @@ import { expect, type Locator, type Page } from "@playwright/test";
 export class PlannerPage {
   readonly page: Page;
   readonly addGroupButton: Locator;
-  readonly editTemplateButton: Locator;
-  readonly loadCsvButton: Locator;
-  readonly saveCsvButton: Locator;
-  readonly saveBackupButton: Locator;
-  readonly loadBackupButton: Locator;
-  /** The disclosure button that reveals the four backup and CSV buttons. */
-  readonly backupMenuButton: Locator;
-  /** The panel the button controls. Rendered only while the menu is open. */
-  readonly backupMenu: Locator;
-  readonly backupInput: Locator;
   readonly backupIndicator: Locator;
   readonly undoImportButton: Locator;
-  readonly clearDataButton: Locator;
-  readonly csvInput: Locator;
   /** Owned by the group dialog; held here only to wait for it to take focus. */
   readonly groupNameInput: Locator;
   readonly emptyState: Locator;
@@ -26,18 +14,8 @@ export class PlannerPage {
   constructor(page: Page) {
     this.page = page;
     this.addGroupButton = page.locator("#addGroupBtn");
-    this.editTemplateButton = page.locator("#editTemplateBtn");
-    this.loadCsvButton = page.locator("#loadCsvBtn");
-    this.saveCsvButton = page.locator("#saveCsvBtn");
-    this.saveBackupButton = page.locator("#saveBackupBtn");
-    this.loadBackupButton = page.locator("#loadBackupBtn");
-    this.backupMenuButton = page.locator("#backupMenuBtn");
-    this.backupMenu = page.locator("#backupMenu");
-    this.backupInput = page.locator("#backupInput");
     this.backupIndicator = page.locator("#backupIndicator");
     this.undoImportButton = page.locator("#undoImportBtn");
-    this.clearDataButton = page.locator("#clearDataBtn");
-    this.csvInput = page.locator("#csvInput");
     this.groupNameInput = page.locator("#groupNameInput");
     // Located by its user-facing text, not the .empty-state styling class:
     // testing.md prefers role and text locators, and this keeps index.html
@@ -133,58 +111,6 @@ export class PlannerPage {
 
   async openGroupCard(name: string) {
     await this.groupCard(name).click();
-  }
-
-  async openTemplateModal() {
-    await this.editTemplateButton.click();
-  }
-
-  /**
-   * Opens the Backup menu, unless it is already open.
-   *
-   * The four backup and CSV buttons live inside it since batch 6.4, so every
-   * method below starts here and the specs that call them stay unchanged.
-   */
-  async openBackupMenu() {
-    if (
-      (await this.backupMenuButton.getAttribute("aria-expanded")) !== "true"
-    ) {
-      await this.backupMenuButton.click();
-    }
-    await expect(this.backupMenu).toBeVisible();
-  }
-
-  async saveCsv() {
-    await this.openBackupMenu();
-    await this.saveCsvButton.click();
-  }
-
-  /**
-   * Goes through the real button, not straight to the hidden input. Choosing
-   * the action closes the menu, so the next step starts from a closed menu —
-   * as it does for the teacher.
-   */
-  async loadCsv(filePath: string) {
-    await this.openBackupMenu();
-    const chooser = this.page.waitForEvent("filechooser");
-    await this.loadCsvButton.click();
-    await (await chooser).setFiles(filePath);
-  }
-
-  async clearAllData() {
-    await this.clearDataButton.click();
-  }
-
-  async saveBackup() {
-    await this.openBackupMenu();
-    await this.saveBackupButton.click();
-  }
-
-  async loadBackup(filePath: string) {
-    await this.openBackupMenu();
-    const chooser = this.page.waitForEvent("filechooser");
-    await this.loadBackupButton.click();
-    await (await chooser).setFiles(filePath);
   }
 
   async undoImport() {

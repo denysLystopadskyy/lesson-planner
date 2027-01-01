@@ -280,6 +280,22 @@ const amountsOf: (
   planner: { groups: GroupItem[]; lessons: LessonItem[] },
   period: Period,
 ) => PeriodAmounts;
+
+// shared/planner/counts.ts — batch 8.9b, the rules. Built.
+// "Counts for statistics" of the redesign note
+type MonthCounts = {
+  given: number; // completed only; a late cancellation is in cancelledLate
+  cancelledInTime: number; // in fact "not charged": stillPaid is false
+  cancelledLate: number;
+  rescheduled: number; // every lesson with the state moved
+  waiting: number; // postponed, with no new date yet
+};
+// the lessons of the group that are CHARGED in the month; a planned one is in no count
+const countsOf: (
+  lessons: readonly LessonItem[],
+  groupId: Id,
+  month: MonthKey,
+) => MonthCounts;
 ```
 
 ## Phase 7 — Ground work
@@ -405,7 +421,7 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 
 ### 10.1 — The new look in the code (#176)
 
-- **Status (2027-01-01):** in review. The owner saw the pictures and answered "Approve as shown". The [batch page](../../plan/p10-01-new-look.md) says for each of the eight approved calls where it lands. The 12 pixels of the letters are decided in 10.4, which builds the first badge.
+- **Status (2027-01-01):** merged (#185, `93d9819`) and live. The owner's release steps R1 to R8 are not done yet. The owner saw the pictures and answered "Approve as shown". The [batch page](../../plan/p10-01-new-look.md) says for each of the eight approved calls where it lands. The 12 pixels of the letters are decided in 10.4, which builds the first badge.
 - **Needs:** the owner's yes to this plan. The owner sees the new pictures before the merge.
 - **What she sees after the merge:** the same screens in the new look.
 - **Delivers:** the tokens of the approved design system (`docs/superpowers/specs/2026-12-31-design-system.md`, in pull request 175) in `app/src/styles.css`, and the shared controls (buttons, fields, dialogs, cards) in that look. No layout and no flow changes. Parts that the redesign removes (the week section, the toolbar) get the tokens only.
@@ -422,6 +438,7 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 - **Delivers:** Part 4 of the note. New fields: price for each person, lesson length (5 to 1440 minutes, 90 at first). Currency becomes its own field, and saving a group no longer changes it. The message text, backup, CSV and **Clear All Data** move to Account. The review step gets the link **Edit the text**.
 - **Data:** two more fields in the settings document. No table changes. An older backup loads with 0 and 90.
 - **Copy message:** 3 taps, as today.
+- **Status (2027-01-01):** in review. The [batch page](../../plan/p10-02-account.md) has the approved demo and the owner's answers.
 - **Test focus:** boundary values 4, 5, 1440, 1441 minutes; a new group takes the defaults and an existing group keeps its values (decision table); a backup with and without the new fields; a CSV import keeps her defaults; the payment message stays byte for byte.
 
 ### 10.3 — Three places and the Groups page (#178)
@@ -435,7 +452,7 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 
 ### 8.9a — Amounts for any period, rules only (#127, proposal C)
 
-- **Status (2027-01-01):** in review. The [batch page](../../plan/p8-09a-amounts.md) names the source of each rule.
+- **Status (2027-01-01):** merged and closed (#186, `ae06422`). It has no release steps, because no screen uses it. The [batch page](../../plan/p8-09a-amounts.md) names the source of each rule.
 - **Needs:** 8.8a.
 - **What she sees after the merge:** nothing new.
 - **Delivers:** the rules that give "Given" and "If every lesson is given" for a day, a week or a month, for each currency. No screen.
@@ -463,6 +480,7 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 
 ### 8.9b — Two figures and the counts (#180)
 
+- **Split on 2027-01-01,** so that more work runs at the same time, as the owner asked. **The rules of the counts** are a pull request of their own: [batch page](../../plan/p8-09b-counts.md), in review, she sees nothing new. The two lines "Needs" and "What she sees" below are for **the screens**, which stay in issue #180.
 - **Needs:** 8.8b, 8.9a; the demo approved.
 - **What she sees after the merge:** both figures; given, cancelled and rescheduled lessons counted.
 - **Delivers:** "Given" beside "If every lesson is given"; the line for lessons that did not take place but count; for each month of a group how many lessons were given, cancelled in time, cancelled late and rescheduled (the owner's words: "keep track of canceled event for statistics").
@@ -506,6 +524,7 @@ Google Calendar, payments, and Classroom with Miro each get their own design and
 2. Done on 2026-12-31: the owner approved the design system.
 3. Approve one demo for each screen batch: 10.2, 10.3, 10.4, 8.8b with 8.9b, and 8.8c. Show the teacher the mock-ups before 10.3 (proposal E), and the demo of the calendar, the actions and the money before 10.4.
 4. Before Phase 9: the small trial with a real Google account (the note, Part 5, "Must be true before this part is built").
+5. Do release steps R1 to R8 of batch 10.1 on the live site, with your own account ([its page](../../plan/p10-01-new-look.md)). Not done yet. (Added after the approval, 2027-01-01.)
 
 ## Not verified
 

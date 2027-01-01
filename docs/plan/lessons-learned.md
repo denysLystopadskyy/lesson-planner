@@ -830,5 +830,25 @@ been blocked.`
   change. In a random test, take every answer a person can give, in any order,
   and edit while a save is out.
 
+### 44. A card for pictures did not name everything that had moved
+
+- **What:** in batch [10.1](p10-01-new-look.md) the owner approved the pictures
+  ("Approve as shown"). The card named two visible changes. A third was only in
+  a picture about 180 pixels wide: on a phone the first group stood 190 pixels
+  lower. The independent review found it, and the owner sent the batch back
+  ("Fix the phone first"). In batch [8.9a](p8-09a-amounts.md) the tests passed,
+  and a reviewer who changed the rules one at a time found three gaps in them.
+  After a merge of documents, Vercel made no deployment at all
+  ([deployment.md](../../.claude/context/deployment.md)).
+- **Why it matters:** an approval covers what the card says in words. A test
+  that passes does not show what it cannot see. A merge is not yet a
+  deployment.
+- **Cost:** a fix round after the approval, with new pictures and three more
+  questions to the owner.
+- **How to apply:** on an approval card for pictures, name in words everything
+  that moves, with the numbers for a phone. Let a reviewer change one rule at a
+  time and see which tests fail. After a merge, read `/api/health` for the merge
+  commit.
+
 When a batch teaches something that changes how later batches are run, add an
 entry here in the same PR, and promote it to a context file if it is a rule.

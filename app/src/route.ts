@@ -23,8 +23,9 @@ export type Route =
   | { view: "main" }
   | { view: "group"; id: string }
   | { view: "newGroup" }
-  | { view: "template" }
   | { view: "account" }
+  /** Account, at the text of the payment message (batch 10.2). */
+  | { view: "accountText" }
   /** The time zone dialog, over the account page (batch 8.7). */
   | { view: "timeZone" }
   /** The groups that still need details, one after another (batch 8.7). */
@@ -44,8 +45,12 @@ export const MAIN: Route = { view: "main" };
  */
 export const parseRoute = (hash: string): Route => {
   const path = hash.replace(/^#/, "");
-  if (path === "/template") return { view: "template" };
   if (path === "/account") return { view: "account" };
+  // The second is the address of the template editor, which batch 10.2 took
+  // away: an old bookmark still leads to the text.
+  if (path === "/account/text" || path === "/template") {
+    return { view: "accountText" };
+  }
   if (path === "/account/time-zone") return { view: "timeZone" };
   if (path === "/setup") return { view: "setup" };
   if (path === "/group/new") return { view: "newGroup" };
@@ -81,10 +86,10 @@ export const formatRoute = (route: Route): string => {
       return `#/lesson/${route.id}`;
     case "newGroup":
       return "#/group/new";
-    case "template":
-      return "#/template";
     case "account":
       return "#/account";
+    case "accountText":
+      return "#/account/text";
     case "timeZone":
       return "#/account/time-zone";
     case "setup":

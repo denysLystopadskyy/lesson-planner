@@ -1,4 +1,4 @@
-/* The save status, first in the toolbar (batch 6.2). It stands on the green
+/* The save status, first after the title (batch 6.2). It stands on the green
  * header, so it takes the colour of the header's text. */
 .indicator {
   display: inline-flex;
@@ -38,8 +38,7 @@
 
 /* On a phone the gap of the header is enough. The line is never narrower than
  * "Saved 12:00", which is 89.86 pixels wide for every time: "Saving…" is
- * shorter, and the buttons after it would move, with Clear All Data to the
- * place of Backup. The value is just under that width, so that the saved line
+ * shorter, and the button after it would move under her finger. The value is just under that width, so that the saved line
  * itself does not change. */
 @media (width < 40rem) {
   .indicator {

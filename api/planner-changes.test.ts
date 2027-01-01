@@ -804,3 +804,55 @@ describe("8.5 C1 the lessons of a group deletion — equivalence partitioning", 
     expect((parsed as { error: string }).error).toMatch(/^change 1: /);
   });
 });
+
+describe("10.2 C1 and C2 the defaults for new groups, as the server takes them — boundary value analysis, 3-value, and equivalence partitioning", () => {
+  const LENGTH = "the default length must be 5 to 1440 minutes";
+  const PRICE = "the default price must be a whole number, 0 to 100000000";
+  const rows: [string, Record<string, unknown>, string | null][] = [
+    ["neither value", {}, null],
+    ["4 minutes", { defaultMinutes: 4 }, LENGTH],
+    ["5 minutes", { defaultMinutes: 5 }, null],
+    ["6 minutes", { defaultMinutes: 6 }, null],
+    ["1439 minutes", { defaultMinutes: 1439 }, null],
+    ["1440 minutes", { defaultMinutes: 1440 }, null],
+    ["1441 minutes", { defaultMinutes: 1441 }, LENGTH],
+    ["90.5 minutes", { defaultMinutes: 90.5 }, LENGTH],
+    ["a length that is text", { defaultMinutes: "90" }, LENGTH],
+    ["a length of null", { defaultMinutes: null }, LENGTH],
+    ["a price of -1", { defaultPriceMinor: -1 }, PRICE],
+    ["a price of 0", { defaultPriceMinor: 0 }, null],
+    ["a price of 1", { defaultPriceMinor: 1 }, null],
+    ["a price of 99999999", { defaultPriceMinor: 99_999_999 }, null],
+    ["a price of 100000000", { defaultPriceMinor: 100_000_000 }, null],
+    ["a price of 100000001", { defaultPriceMinor: 100_000_001 }, PRICE],
+    ["a price of 0.5", { defaultPriceMinor: 0.5 }, PRICE],
+    ["a price that is text", { defaultPriceMinor: "300" }, PRICE],
+    ["a price of null", { defaultPriceMinor: null }, PRICE],
+  ];
+
+  it.each(rows)("a save with %s", (_title, more, error) => {
+    const value = { defaultCurrency: "UAH", ...more };
+    const change = { kind: "settings", id: "settings", base: null, value };
+    const answer = parseChanges({ changes: [change] });
+    if (error === null)
+      expect(answer).toEqual({ request: { changes: [change] } });
+    else
+      expect(answer).toEqual({
+        error: expect.stringContaining(error) as string,
+      });
+  });
+
+  it.each(rows)("a replacement with %s", (_title, more, error) => {
+    const body = {
+      revision: 3,
+      timeZone: "Europe/Warsaw",
+      groups: [],
+      lessons: [],
+      settings: { defaultCurrency: "UAH", ...more },
+      template: null,
+    };
+    expect(parseReplace(body)).toEqual(
+      error === null ? { request: body } : { error },
+    );
+  });
+});

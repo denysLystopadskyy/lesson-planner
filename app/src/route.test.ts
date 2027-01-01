@@ -38,8 +38,11 @@ describe("parseRoute — equivalence partitioning", () => {
     expect(parseRoute("#/group/new")).toEqual({ view: "newGroup" });
   });
 
-  it("The template editor has a route", () => {
-    expect(parseRoute("#/template")).toEqual({ view: "template" });
+  // Batch 10.2: the message text is on Account. An old bookmark of the template
+  // editor opens the page at the text.
+  it("The message text has a route on Account, and the old one leads to it", () => {
+    expect(parseRoute("#/account/text")).toEqual({ view: "accountText" });
+    expect(parseRoute("#/template")).toEqual({ view: "accountText" });
   });
 
   // Batch 8.7: the first setup and the time zone are dialogs, and a dialog has
@@ -122,8 +125,8 @@ describe("formatRoute — equivalence partitioning", () => {
     const routes: Route[] = [
       MAIN,
       { view: "newGroup" },
-      { view: "template" },
       { view: "account" },
+      { view: "accountText" },
       { view: "group", id: "aaaaaaaa-0000-4000-8000-aaaaaaaaaaa1" },
       { view: "week", monday: "2026-06-15" },
     ];
@@ -145,6 +148,7 @@ describe("formatRoute — equivalence partitioning", () => {
   it("Reads the account view, and is not fooled by something near it", () => {
     expect(parseRoute("#/account")).toEqual({ view: "account" });
     expect(parseRoute("#/account/")).toEqual(MAIN);
+    expect(parseRoute("#/account/text/")).toEqual(MAIN);
     expect(parseRoute("#/accounts")).toEqual(MAIN);
     expect(parseRoute("#/account/settings")).toEqual(MAIN);
   });

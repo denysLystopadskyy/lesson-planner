@@ -571,7 +571,13 @@ var lessonProblem = (value) => {
 	}
 	return lessonRuleProblem(value);
 };
-var settingsProblem = (value) => isRecord$1(value) && typeof value["defaultCurrency"] === "string" && value["defaultCurrency"] !== "" && !holdsUnstorableText$1(value) ? null : "the settings need a defaultCurrency";
+var settingsProblem = (value) => {
+	if (!isRecord$1(value) || typeof value["defaultCurrency"] !== "string" || value["defaultCurrency"] === "" || holdsUnstorableText$1(value)) return "the settings need a defaultCurrency";
+	const { defaultPriceMinor: price, defaultMinutes: minutes } = value;
+	if (price !== void 0 && !isWhole(price, 0, PRICE_MINOR_MAX)) return `the default price must be a whole number, 0 to ${String(PRICE_MINOR_MAX)}`;
+	if (minutes !== void 0 && !isLessonMinutes(minutes)) return "the default length must be 5 to 1440 minutes";
+	return null;
+};
 var templateProblem = (value) => value === null || typeof value === "string" && isStorableText(value) ? null : "the template must be empty or text the database can store";
 var valueProblem = (kind, value) => {
 	switch (kind) {

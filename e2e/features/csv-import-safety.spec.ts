@@ -1,8 +1,14 @@
 import { promises as fs } from "fs";
+import type { Page } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
-import { importCsv } from "../ui/screenplay/tasks/csv-tasks";
+import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
+import {
+  answerQuestion,
+  backToPlanner,
+} from "../ui/screenplay/tasks/account-tasks";
+import { chooseCsv } from "../ui/screenplay/tasks/csv-tasks";
 import type { Actor } from "../ui/screenplay/actor";
 import { expectAccountKeeps } from "../ui/support/account-oracle";
 import { serverGroupNames, tokenOf } from "../ui/support/server-state";
@@ -35,28 +41,36 @@ const existing = () =>
     ],
   });
 
-/** Writes `content` to a temp file and imports it, capturing any dialog text. */
-const importText = async (
+/** Writes `content` to a file and chooses it on Account. */
+const chooseText = async (
   actor: Actor,
-  page: import("@playwright/test").Page,
   outputPath: string,
   content: string,
 ) => {
   await fs.writeFile(outputPath, content, "utf-8");
-  let dialogText: string | null = null;
-  page.on("dialog", (dialog) => {
-    dialogText ??= dialog.message();
-    void dialog.accept();
-  });
-  // Since batch 3.4b **every** import shows a dialog first: the confirm for a
-  // readable file, the alert for a refused one. So the helper can wait on that
-  // event instead of sleeping. The 300ms sleep it replaced was the elapsed-time
-  // wait testing.md forbids, and CI proved the point on this batch's first run.
-  await Promise.all([
-    page.waitForEvent("dialog"),
-    actor.attemptsTo(importCsv(outputPath)),
-  ]);
-  return () => dialogText;
+  await actor.attemptsTo(chooseCsv(outputPath));
+};
+
+/**
+ * The same for a file that the app refuses. Gives the words of the browser's
+ * message, and leaves her on the planner. The message is the signal to wait
+ * for: the file is read in a task of its own.
+ */
+const refusalOf = async (
+  actor: Actor,
+  page: Page,
+  outputPath: string,
+  content: string,
+): Promise<string> => {
+  const told = page.waitForEvent("dialog");
+  const chosen = chooseText(actor, outputPath, content);
+  const alert = await told;
+  const words = alert.message();
+  expect(alert.type()).toBe("alert");
+  await alert.accept();
+  await chosen;
+  await actor.attemptsTo(backToPlanner());
+  return words;
 };
 
 const REJECTED = [
@@ -90,14 +104,14 @@ for (const bad of REJECTED) {
     rejectTest(
       `Importing ${bad.label} is refused and keeps the existing data`,
       async ({ actor, page, request, sessionToken }, testInfo) => {
-        const dialog = await importText(
+        const refusal = await refusalOf(
           actor,
           page,
           testInfo.outputPath("bad.csv"),
           bad.content,
         );
 
-        expect(dialog()).toContain("Unable to load CSV:");
+        expect(refusal).toContain("Unable to load CSV:");
         await expectAccountKeeps(page, request, tokenOf(sessionToken), [
           "KeepMe",
           "AlsoKeep",
@@ -119,14 +133,12 @@ unreadablePrice.describe("CSV import — equivalence partitioning", () => {
       // hunting. The row number is the one she can see in her own editor, and
       // the example is the difference between knowing something is wrong and
       // knowing what to change.
-      const dialog = await importText(
+      const message = await refusalOf(
         actor,
         page,
         testInfo.outputPath("comma-price.csv"),
         `${HEADER}\r\n"Kids","300","UAH","2026-07","250,50","2026-07-06"`,
       );
-
-      const message = dialog() ?? "";
 
       expect(message).toContain("Row 2");
       expect(message).toContain("Month Price");
@@ -141,21 +153,19 @@ const validImport = configureTest({ serverState: existing() });
 validImport.describe("CSV import — equivalence partitioning", () => {
   validImport(
     "A valid file replaces everything that was there, once confirmed",
-    async ({ actor, page, request, sessionToken }, testInfo) => {
-      const dialog = await importText(
+    async ({ actor, request, sessionToken }, testInfo) => {
+      await chooseText(
         actor,
-        page,
         testInfo.outputPath("ok.csv"),
         `${HEADER}\r\n${VALID_ROW}`,
       );
 
       // Before batch 3.4b nothing was asked at all: the file picker was the
       // only step between a mis-click and losing every group (DEF-004). Now the
-      // replacement happens, but only after the question — and `importText`
-      // accepts it, which is what makes this the "yes" branch of the pair.
-      expect(dialog()).toContain("Replace everything");
-      // Polled: accepting the confirm returns before the reducer has written,
-      // and the save to her account leaves a second after that.
+      // replacement happens, but only after the question. This is the "yes"
+      // branch of the pair.
+      await actor.attemptsTo(answerQuestion("Replace my planner"));
+      // Polled: the save to her account leaves after the answer.
       await expect
         .poll(() => serverGroupNames(request, tokenOf(sessionToken)))
         .toEqual(["Imported"]);
@@ -170,47 +180,42 @@ const confirmBeforeReplace = configureTest({
 confirmBeforeReplace.describe("CSV import — equivalence partitioning", () => {
   confirmBeforeReplace(
     "The question names everything that a CSV does not hold",
-    async ({ actor, page }, testInfo) => {
+    async ({ actor }, testInfo) => {
       confirmBeforeReplace.fixme(
         true,
         "DEF-075: usual times and the usual length are not named",
       );
-      const dialog = await importText(
+      await chooseText(
         actor,
-        page,
         testInfo.outputPath("named.csv"),
         `${HEADER}\r\n${VALID_ROW}`,
       );
-      await expect.poll(dialog).toContain("participants");
-      expect(dialog()).toContain("usual times");
-      expect(dialog()).toContain("usual length");
+      const { question } = actor.abilityTo(BrowseTheWeb).accountPage;
+      await expect(question).toContainText("number of people");
+      await expect(question).toContainText("usual times");
+      await expect(question).toContainText("usual length");
     },
   );
 
   confirmBeforeReplace(
     "Importing over existing data asks first",
     async ({ actor, page, request, sessionToken }, testInfo) => {
-      await fs.writeFile(
+      await chooseText(
+        actor,
         testInfo.outputPath("ok.csv"),
         `${HEADER}\r\n${VALID_ROW}`,
-        "utf-8",
       );
-
-      // Waits for the dialog **event**, not for the import call to return.
-      // `setInputFiles` resolves as soon as the file is attached; the confirm
-      // comes later, out of `FileReader.onload`. An assertion straight after
-      // the import therefore races the reader — which is exactly how this test
-      // passed here and failed in CI on its first run.
-      const [dialog] = await Promise.all([
-        page.waitForEvent("dialog"),
-        actor.attemptsTo(importCsv(testInfo.outputPath("ok.csv"))),
-      ]);
 
       // Before batch 3.4b nothing was asked at all and the replacement was
       // immediate: the file picker was the only step between a mis-click and
       // losing every group (DEF-004).
-      expect(dialog.message()).toContain("Replace everything");
-      await dialog.dismiss();
+      await expect(
+        actor.abilityTo(BrowseTheWeb).accountPage.question,
+      ).toHaveAccessibleName("Replace your planner with this CSV file?");
+      await actor.attemptsTo(
+        answerQuestion("Keep my planner"),
+        backToPlanner(),
+      );
 
       // And dismissing keeps them. The absence of a write has no event to wait
       // for, so the screen is the oracle and the server confirms.
@@ -230,7 +235,7 @@ balancedQuote.describe("CSV import — equivalence partitioning", () => {
   balancedQuote(
     "A mis-quoted field is refused rather than silently accepted",
     async ({ actor, page, request, sessionToken }, testInfo) => {
-      const dialog = await importText(
+      const refusal = await refusalOf(
         actor,
         page,
         testInfo.outputPath("evil.csv"),
@@ -246,7 +251,7 @@ balancedQuote.describe("CSV import — equivalence partitioning", () => {
       // total, and the only copy of the data is the one it just overwrote. The
       // parser rejects a quote left open at end of file and nothing else.
       // Fixed in plan batch 3.4b.
-      expect(dialog()).toContain("Unable to load CSV:");
+      expect(refusal).toContain("Unable to load CSV:");
       await expectAccountKeeps(page, request, tokenOf(sessionToken), [
         "KeepMe",
         "AlsoKeep",

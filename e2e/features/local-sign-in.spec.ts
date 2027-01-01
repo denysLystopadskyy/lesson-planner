@@ -1,4 +1,5 @@
 import { test, expect } from "../ui/fixtures/test";
+import { AccountPage } from "../ui/pages/account-page";
 import { E2E_EMAIL } from "../ui/support/sign-in";
 
 /**
@@ -29,15 +30,14 @@ test.describe("The local test sign-in — scenario-based testing", () => {
     await page.getByRole("button", { name: "Sign in with Google" }).click();
 
     // Then her planner opens, signed in as the test address
-    await expect(page.getByTestId("account-link")).toHaveText(E2E_EMAIL);
+    await expect(page.getByTestId("account-link")).toBeVisible();
     await expect(page.locator("#addGroupBtn")).toBeVisible();
 
     // When she signs out, and confirms
-    await page.getByTestId("account-link").click();
-    page.once("dialog", (dialog) => {
-      void dialog.accept();
-    });
-    await page.getByRole("button", { name: "Sign out" }).click();
+    const account = new AccountPage(page);
+    await account.open();
+    await expect(page.getByTestId("account-email")).toHaveText(E2E_EMAIL);
+    await account.signOut();
 
     // Then the sign-in screen is back, and no planner
     await expect(page.getByTestId("sign-in-screen")).toBeVisible();

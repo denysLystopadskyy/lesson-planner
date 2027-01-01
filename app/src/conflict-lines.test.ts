@@ -76,7 +76,7 @@ describe("C22 the conflict dialog names each conflict — equivalence partitioni
     [
       "newer, the settings",
       { kind: "settings", id: "settings", reason: "newer", current: null },
-      "The default currency was changed on another device.",
+      "The setting for new groups was changed on another device.",
     ],
     [
       "newer, the template",

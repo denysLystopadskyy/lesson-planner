@@ -3,7 +3,8 @@ import type { Page } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
-import { importBackup, importCsv } from "../ui/screenplay/tasks/csv-tasks";
+import { backToPlanner } from "../ui/screenplay/tasks/account-tasks";
+import { chooseBackup, chooseCsv } from "../ui/screenplay/tasks/csv-tasks";
 import { expectAccountKeeps } from "../ui/support/account-oracle";
 import { tokenOf } from "../ui/support/server-state";
 
@@ -22,21 +23,21 @@ const existing = () =>
     groups: [buildGroup({ name: "KeepMe", price: 10, currency: "UAH" })],
   });
 
-/** Writes a file, imports it with `choose`, and returns every dialog text. */
-const importFile = async (
+/** Writes a file, chooses it, and gives the words of the refusal. */
+const refusalOf = async (
   page: Page,
   filePath: string,
   content: string,
   choose: () => Promise<unknown>,
-): Promise<string[]> => {
+): Promise<string> => {
   await fs.writeFile(filePath, content, "utf-8");
-  const asked: string[] = [];
-  page.on("dialog", (dialog) => {
-    asked.push(dialog.message());
-    void dialog.accept();
-  });
-  await Promise.all([page.waitForEvent("dialog"), choose()]);
-  return asked;
+  const told = page.waitForEvent("dialog");
+  const chosen = choose();
+  const alert = await told;
+  const words = alert.message();
+  await alert.accept();
+  await chosen;
+  return words;
 };
 
 const refusedCsv: readonly (readonly [string, string, string])[] = [
@@ -60,14 +61,15 @@ for (const [label, row, message] of refusedCsv) {
       `A CSV file with ${label} is refused whole`,
       async ({ actor, page, request, sessionToken }, testInfo) => {
         const file = testInfo.outputPath("limits.csv");
-        const asked = await importFile(
+        const refusal = await refusalOf(
           page,
           file,
           `${HEADER}\r\n"Fine","5","UAH","","",""\r\n${row}`,
-          () => actor.attemptsTo(importCsv(file)),
+          () => actor.attemptsTo(chooseCsv(file)),
         );
 
-        expect(asked[0]).toContain(message);
+        expect(refusal).toContain(message);
+        await actor.attemptsTo(backToPlanner());
         await expectAccountKeeps(page, request, tokenOf(sessionToken), [
           "KeepMe",
         ]);
@@ -94,16 +96,17 @@ backup.describe("Import limits — equivalence partitioning", () => {
           paymentTemplate: null,
         },
       });
-      const asked = await importFile(page, file, content, () =>
-        actor.attemptsTo(importBackup(file)),
+      const refusal = await refusalOf(page, file, content, () =>
+        actor.attemptsTo(chooseBackup(file)),
       );
 
       // Since batch 8.6b a version 1 file is converted as the move converts
       // the old document, and that conversion names the refused value.
-      expect(asked[0]).toContain(
+      expect(refusal).toContain(
         'In group 1 ("Kunze"), the price 1000000.01 is not allowed.',
       );
-      expect(asked[0]).toContain("Nothing has been changed.");
+      expect(refusal).toContain("Nothing has been changed.");
+      await actor.attemptsTo(backToPlanner());
       await expectAccountKeeps(page, request, tokenOf(sessionToken), [
         "KeepMe",
       ]);

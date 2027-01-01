@@ -18,9 +18,10 @@ import {
   openGroupCard,
 } from "../ui/screenplay/tasks/group-tasks";
 import {
-  openTemplateEditor,
-  saveTemplate,
-} from "../ui/screenplay/tasks/template-tasks";
+  backToPlanner,
+  openAccount,
+  saveMessageText,
+} from "../ui/screenplay/tasks/account-tasks";
 import { clearAllData } from "../ui/screenplay/tasks/data-reset-tasks";
 
 /**
@@ -165,8 +166,8 @@ signedIn.describe(
 
         // Checklist item 3 — when she saves the template,
         await actor.attemptsTo(
-          openTemplateEditor(),
-          saveTemplate("Lessons in {{month}}: {{count}}"),
+          openAccount(),
+          saveMessageText("Lessons in {{month}}: {{count}}"),
         );
         await expect
           .poll(async () => (await server()).template?.body)
@@ -174,10 +175,7 @@ signedIn.describe(
         expect(await plannerKeys(page, storagePrefix)).toEqual([]);
 
         // Checklist item 4 — when she clears all data,
-        page.once("dialog", (dialog) => {
-          void dialog.accept();
-        });
-        await actor.attemptsTo(clearAllData());
+        await actor.attemptsTo(backToPlanner(), clearAllData());
         await expect
           .poll(async () => (await server()).data?.body ?? [])
           .toEqual([]);

@@ -6,6 +6,21 @@ for the GitHub Pages era; the
 [RP-10 hosting page](../../docs/research/rp10-service-evaluation/hosting.md)
 for the move to Vercel.
 
+## Added on 2027-01-01: after each merge, check that Vercel deployed it
+
+- **What happened:** the records merge `c79dd9f` (pull request #184, documents
+  only, 2026-12-31 23:25 UTC) got no Vercel deployment: no status on the commit
+  and no deployment record. Read on 2027-01-01 at 00:07 UTC, 42 minutes after
+  the merge, and again at about 10:30 UTC. A branch push six minutes before the merge was deployed as usual,
+  and the status pages of Vercel and GitHub showed no incident. **The cause is
+  not known.** The next merges, `ae06422` and `93d9819`, were deployed within
+  two minutes (comments on
+  [issue #176](https://github.com/denysLystopadskyy/lesson-planner/issues/176)).
+- **The check:** after each merge, `/api/health` must show the merge commit
+  within about 3 minutes. If it does not, stop and tell the owner. The old code
+  keeps running, so waiting is safe. A redeploy is a Vercel write and needs the
+  owner's yes. A preview of the branch does not prove that the merge deploys.
+
 ## Release reads added on 2026-12-30 (from the release day of batch 8.6b)
 
 Source: [issue #124](https://github.com/denysLystopadskyy/lesson-planner/issues/124), comments of 2026-12-30 and 2026-12-31. The

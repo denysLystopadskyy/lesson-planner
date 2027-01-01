@@ -1,7 +1,6 @@
 import { configureTest, expect, test } from "../ui/fixtures/test";
 import { plannerKeys } from "../ui/support/planner-keys";
 import { readServer, tokenOf } from "../ui/support/server-state";
-import { E2E_EMAIL } from "../ui/support/sign-in";
 
 /**
  * Where a spec starts — plan batch 7.6, test conditions C1 and C2.
@@ -20,7 +19,7 @@ test.describe("C1 A spec that says nothing — checklist-based testing", () => {
   }) => {
     // Given a spec that sets no option, When its page opens,
     // Then she is signed in as the test address,
-    await expect(page.getByTestId("account-link")).toHaveText(E2E_EMAIL);
+    await expect(page.getByTestId("account-link")).toBeVisible();
     await expect(page.getByText("No groups yet")).toBeVisible();
     // her account holds nothing,
     expect(await readServer(request, tokenOf(sessionToken))).toEqual({

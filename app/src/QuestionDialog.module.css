@@ -1,0 +1,40 @@
+/* A question of the app (plan batch 10.2). The panel and the buttons are the
+ * shared ones of `styles.css`. */
+
+.text > * {
+  margin: 0;
+}
+
+.text > * + * {
+  margin-top: var(--space-4);
+}
+
+/* What is there now, and what the file has. */
+.compare {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+
+.compare dt {
+  color: var(--text-muted);
+}
+
+.compare dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* On a phone each answer has a line of its own, the main one on top. */
+@media (width < 40rem) {
+  .answers {
+    flex-direction: column;
+  }
+
+  .lastOnTop {
+    flex-direction: column-reverse;
+  }
+}

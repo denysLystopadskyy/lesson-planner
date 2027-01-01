@@ -7,6 +7,7 @@ import {
   type GroupDraft,
   type GroupEditorHandle,
 } from "./GroupEditor";
+import { draftFromGroup, emptyDraft } from "./group-draft";
 import { nextStep, type GroupAction, type GroupStep } from "./group-steps";
 import styles from "./GroupModal.module.css";
 import { MonthlyOverrides } from "./MonthlyOverrides";
@@ -15,14 +16,8 @@ import { priceRefusal, scheduleRefusal } from "./limits";
 import { todayIn, type GroupTimes } from "./lesson-times";
 import { commitSelection, isoDate, monthOf, overridesOf } from "./schedule";
 import { currencyOf } from "./storage";
+import { daysToShow, usualTimesText, type TimesDraft } from "./times-draft";
 import {
-  daysToShow,
-  draftOfTimes,
-  usualTimesText,
-  type TimesDraft,
-} from "./times-draft";
-import {
-  DEFAULT_CURRENCY,
   type DateKey,
   type Group,
   type MonthKey,
@@ -46,24 +41,6 @@ import { DEFAULT_USUAL_MINUTES } from "../../shared/planner/types";
  * `Intl`. And no timer moves the focus: the legacy app's 100 ms `setTimeout`
  * stole it back mid-typing, the cause of the flake found in batch 1.10.
  */
-
-export const draftFromGroup = (
-  group: Group,
-  settings: Settings,
-  times: GroupTimes | null,
-): GroupDraft => ({
-  name: group.name,
-  price: String(group.price),
-  currency: currencyOf(group, settings),
-  times: draftOfTimes(times),
-});
-
-export const emptyDraft = (settings: Settings): GroupDraft => ({
-  name: "Untitled Group",
-  price: "0",
-  currency: settings.defaultCurrency || DEFAULT_CURRENCY,
-  times: draftOfTimes(null),
-});
 
 type Props = {
   /** The group, or null when adding a new one that is not saved yet. */
