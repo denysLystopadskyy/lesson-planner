@@ -201,7 +201,6 @@ export const stepsOf = (
   now: Date,
 ): Record<LessonStep, Refusal | null> => {
   const lesson = planner.lessons.find((entry) => entry.id === lessonId);
-  const startTime = lesson?.startTime ?? null;
   const refusal = (action: LessonAction, on = planner): Refusal | null => {
     const result = applyAction(on, lessonId, action, now);
     return result.ok ? null : result.reason;
@@ -212,17 +211,18 @@ export const stepsOf = (
     cancelStillPaid: refusal({ type: "cancel", stillPaid: true }),
     postpone: refusal({ type: "postpone" }),
     // Tried on the lesson alone, so that no other lesson can take the day,
-    // with another day than its own and an id that no lesson has.
+    // with another day than its own and an id that no lesson has. The time
+    // does not change what the step allows here, so none is sent.
     move: refusal(
       {
         type: "move",
         to: lesson?.localDate === "2000-01-01" ? "2000-01-02" : "2000-01-01",
-        startTime,
+        startTime: null,
         newId: "",
       },
       { ...planner, lessons: lesson === undefined ? [] : [lesson] },
     ),
-    changeTime: refusal({ type: "changeTime", startTime }),
+    changeTime: refusal({ type: "changeTime", startTime: null }),
     remove: refusal({ type: "remove" }),
     undo: refusal({ type: "undo" }),
   };
