@@ -1,6 +1,6 @@
 # Managing lessons like a calendar — design
 
-**Status:** written on 2027-01-02. It waits for the owner's approval. Nothing is built.
+**Status:** **approved by the owner** on 2027-01-02, on a question card ("Approve the design (Recommended)"). Nothing is built, and no question is open.
 **Research:** [RP-19](../../research/rp19-calendar-like-lessons.md).
 **Pictures:** [Lesson Planner: manage lessons like a calendar](https://claude.ai/artifact/ErVmwhzVdM3g4JVGcjsGfb), 16 boards with invented data, private to the owner. The owner said "Right direction (Recommended)". They are the base of this design, and not the approval of a screen: each batch still shows a clickable demo. **Two boards changed after that answer,** because the check of the design found a gap: the late question has a fourth answer, and in **Plan July** a group with planned lessons starts with nothing chosen.
 **Builds on:** [The cancel rule](2027-01-01-teacher-cancel-rule-design.md) (batch 8.11) and [The planner around a calendar](2026-12-31-app-redesign-design.md). **One rule of the cancel design gets an exception (owner):** a move asks who wanted it, but a schedule change asks only about a late lesson. Nothing else of the two designs changes.
@@ -41,6 +41,8 @@ On question cards, in the night from 2027-01-01 to 2027-01-02. Each row has the 
 | "Etc."                                                       | "Remove this and all later,Holidays for all groups" | Both were chosen. A note on a lesson was not                                                                                                |
 | How the app knows the later lessons                          | "A. Group and weekday (Recommended)"                | No change to the database. A lesson placed by hand stays                                                                                    |
 | The pictures                                                 | "Right direction (Recommended)"                     | The eight points of the card are the base of this design                                                                                    |
+| This design                                                  | "Approve the design (Recommended)"                  | With ten of my calls, named on the card. See the end of this page                                                                           |
+| The order of the batches                                     | "Before Phase 9 (Recommended)"                      | After 8.8c. 8.10 and 7.7 keep their place and can run beside them                                                                           |
 
 ## Goals, non-goals, anti-goals
 
@@ -296,7 +298,7 @@ Then she plans July: the Thursdays are 1, 8, 15, 22 and 29 July. The 1st has a t
 
 DM-47 to DM-50 belong to batch 8.11. **The numbers are checked again at the merge.**
 
-- **DM-51 (draft). A schedule change gives a lesson a new day; calling off gives the group a new lesson.** In the first the lesson keeps its id and its charged month, nothing is owed, and nobody is asked who. In the second the old lesson says who called it off. A lesson that is late is always called off. Never use one for the other.
+- **DM-51 (draft). A schedule change gives a lesson a new day; calling off gives the group a new lesson.** In the first the lesson keeps its id and its charged month, nothing is owed, and nobody is asked who. In the second the old lesson says who called it off. A late lesson is called off, unless she says that the change was agreed in time. Never use one for the other.
 - **DM-52 (draft). "Later lessons" are worked out, never stored:** the same group and weekday, planned, and not placed by hand.
 - **DM-53 (draft). A lesson that was called off still holds its day when a month is planned.** A new lesson there is a second charge, so it needs a tap of hers.
 
@@ -311,7 +313,7 @@ A schedule change is the first action that gives a stored lesson another day. Th
 - **A day that is taken only when she saves** is a conflict, as today.
 - **A change of more than 500 items** is split, as today. A schedule change of one group is far below that.
 
-**Likelihood: low.** One teacher uses the app about once a month. So a case with no cheap repair gets a DEF row and a skipped test, and does not hold the batch.
+**Likelihood: low.** One teacher uses the app about once a month. So another case of two devices with no cheap repair gets a DEF row and a skipped test, and does not hold the batch. **The two cases above are not such cases:** the owner approved that no lesson is lost.
 
 ## Students, later
 
@@ -347,7 +349,7 @@ Each batch shows a clickable demo first. The boards give the base.
 
 ## Batches
 
-Every batch is one pull request, and can go to production alone. The [plan](../plans/2026-12-17-lesson-tracking.md) gets them after the approval.
+Every batch is one pull request, and can go to production alone. The [plan](../plans/2026-12-17-lesson-tracking.md) has a section for each.
 
 | Batch | What it delivers                                                        | Needs                  |
 | ----- | ----------------------------------------------------------------------- | ---------------------- |
@@ -357,7 +359,7 @@ Every batch is one pull request, and can go to production alone. The [plan](../p
 | 8.15  | Find a time, and the warning about an overlap                           | 8.14, 8.8b; demo       |
 | 8.16  | Plan a month                                                            | 8.14, 10.3, 10.4; demo |
 
-**Their place (my proposal):** after 8.8c and before Phase 9. The rules of 8.12 can run beside other work as soon as 8.11 is merged.
+**Their place (owner: "Before Phase 9 (Recommended)"):** after 8.8c and before Phase 9. 8.10 and 7.7 can run beside them. The rules of 8.12 can start as soon as 8.11 is merged, because they have no screen.
 
 ### What changes for the batches that are planned already
 
@@ -394,3 +396,20 @@ The names of types, steps and files; the exact words in B2 English; whether a fr
 - The teacher has seen nothing of this. Nobody asked her how often a group changes its weekday.
 - The number of taps to plan a month today, about 6 for each group, was counted from the code of the page and not in the app.
 - The pictures were looked at in Chromium only.
+
+## What the card of this design named
+
+The owner approved the design with these calls in it:
+
+1. A schedule change keeps the same lesson and gives it a new day. The old day shows no trace; Undo is in the bar only.
+2. "All later" moves at most 6 days, and not to a weekday on which the group already meets. Lessons with their own time keep it.
+3. Late change: a fourth answer, "It was agreed more than 24 hours before". No free lesson then.
+4. Remove never takes a lesson that starts within 24 hours, or an owed one. She cancels those.
+5. Find a time: one proposal a day, nearest to the usual time, starts at full and half hours. Hours at first: Monday to Saturday, 09:00 to 21:00, one range a day.
+6. Plan July: a group that already has July lessons starts with nothing chosen, and a cancelled day is never chosen by itself.
+7. Plan July stores the month's price, as Lesson dates does today.
+8. A holiday is two dates without a name. It touches no lesson.
+9. Hours and holidays go into the settings. No change of the production database.
+10. Two devices change the same day: no lesson is lost. Hers stays on its old day, and the app says so.
+
+The card also said what is not in it: an end or archive for a group that stopped. "Plan a month" keeps offering it until she deletes it.

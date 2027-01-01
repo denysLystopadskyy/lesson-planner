@@ -59,6 +59,25 @@ it. Until then DM-35, DM-38 and DM-40 say what runs.
 - **DM-47 to DM-50 are drafts in the design,** with the changes of DM-35, DM-38 and DM-40. Batch
   8.11 makes them rules here, and checks the numbers at its merge.
 
+## Decided on 2027-01-02 — a schedule change, and no repeating rule
+
+Decided by the owner on question cards, with the approval of the
+[design](../../docs/superpowers/specs/2027-01-02-calendar-like-lessons-design.md)
+("Approve the design (Recommended)"). Nothing is built yet; the batches 8.12 to 8.16 build it.
+
+- **The app stores no repeating rule.** She plans each month on purpose, for all groups in one step
+  ("A month for all groups (Recommended)").
+- **"This and all later lessons" is worked out** from the group and the weekday, with no mark on a
+  lesson ("A. Group and weekday (Recommended)").
+- **A schedule change gives the same lesson a new day.** It keeps its id and its charged month, and
+  nothing is owed ("Same lessons, new days (Recommended)"). If the first lesson starts in less than
+  24 hours, that one follows the cancel rule ("Cancel rule for that one (Recommended)").
+- **Teaching hours and holidays are two optional fields of the settings** (DM-2, DM-42). No table
+  changes.
+- **No student data is stored** ("1 and 2, students later (Recommended)").
+- **DM-51 to DM-53 are drafts in the design.** The batches make them rules here, and check the
+  numbers at their merge.
+
 ## Choosing the shape
 
 - **DM-1. Start from the questions the app asks.** Write down the screens and

@@ -141,14 +141,15 @@ This design says "students" because the owner does. **On the screen the words ar
 - **The title is a field of its own, "Name that others see", with "Lesson" filled in.** The group's real name is never used by itself, because it can be the name of a person and the calendar is public **(my call)**.
 - **The calendar has a name too.** It is that name with the usual weekdays, for example "Lesson (Mon, Wed)", so that she can tell her calendars apart in Google **(my call)**.
 
-| The lesson is                                  | In the shared calendar                                                |
-| ---------------------------------------------- | --------------------------------------------------------------------- |
-| Planned or given                               | "Lesson"                                                              |
-| Cancelled by the participants, in time or late | "Cancelled: Lesson". The entry stays, so that everybody sees it       |
-| Postponed by her                               | "Postponed: Lesson"                                                   |
-| Moved                                          | On the old day "Moved to Thu 24 Dec: Lesson". On the new day "Lesson" |
-| Removed in **Lesson dates**                    | The entry goes                                                        |
-| Without a start time                           | An entry for the whole day                                            |
+| The lesson is                                                                                      | In the shared calendar                                                |
+| -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Planned or given                                                                                   | "Lesson"                                                              |
+| Cancelled by the participants, in time or late                                                     | "Cancelled: Lesson". The entry stays, so that everybody sees it       |
+| Postponed by her                                                                                   | "Postponed: Lesson"                                                   |
+| Moved                                                                                              | On the old day "Moved to Thu 24 Dec: Lesson". On the new day "Lesson" |
+| Removed in **Lesson dates**                                                                        | The entry goes                                                        |
+| Part of a schedule change (added 2027-01-02, [design](2027-01-02-calendar-like-lessons-design.md)) | The entry stands on its new day. Nothing stays on the old one         |
+| Without a start time                                                                               | An entry for the whole day                                            |
 
 - **Only lessons from the day of sharing on** are copied **(my call)**. Entries stay when their day has passed.
 
