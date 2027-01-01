@@ -289,6 +289,59 @@ backupMenu.describe(
   },
 );
 
+/**
+ * "Saving…" is a shorter word than "Saved 12:00". If the line gets narrower,
+ * the buttons after it move, and **Clear All Data** can stand where **Backup**
+ * was a moment before (found by the review of batch 10.1).
+ */
+const whileSaving = configureTest({ serverState: planner() });
+
+whileSaving.describe(
+  "The header on a phone while a change is saved — state transition testing",
+  () => {
+    whileSaving(
+      "At 393 pixels Backup and Clear All Data keep their place",
+      async ({ actor, page }) => {
+        const { groupModal, planner: screen } = actor.abilityTo(BrowseTheWeb);
+        await page.setViewportSize({ width: 393, height: 812 });
+        const indicator = page.locator("#syncIndicator");
+        await expect(indicator).toHaveText(/^Saved \d\d:\d\d$/);
+        const places = async () => {
+          const backup = await screen.backupMenuButton.boundingBox();
+          const clear = await screen.clearDataButton.boundingBox();
+          return [backup?.x, backup?.y, clear?.x, clear?.y].map(Number);
+        };
+        const saved = await places();
+        // Half a pixel is no move that a person can see.
+        const same = saved.map((at): unknown => expect.closeTo(at, 0));
+
+        // When a change is on its way and the server has not answered yet
+        let answer = (): void => undefined;
+        const held = new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        await page.route("**/api/planner/changes", async (route) => {
+          await held;
+          await route.continue();
+        });
+        await actor.attemptsTo(openGroupCard("Wednesday Advanced"));
+        await groupModal.enterEditMode();
+        await groupModal.groupPriceInput.fill("310");
+        await groupModal.saveButton.click();
+        await page.keyboard.press("Escape");
+        await expect(groupModal.modal).toBeHidden();
+        await expect(indicator).toHaveText("Saving…");
+
+        // Then both stand where they stood, and also after the answer
+        expect(await places()).toEqual(same);
+        answer();
+        await expect(indicator).toHaveText(/^Saved \d\d:\d\d$/);
+        expect(await places()).toEqual(same);
+      },
+    );
+  },
+);
+
 /** The colour of a token on this page, in the form that a style reports. */
 const colourOf = (page: Page, token: string): Promise<string> =>
   page.evaluate((name) => {
