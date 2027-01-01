@@ -158,26 +158,27 @@ The numbers are the builder's; the owner has not rated them.
 
 ## Test conditions
 
-The five pages that edit are: the form of a group, its lesson dates, its details, Add Group, and the round. C4 to C16 are Part B.
+The five pages that edit are: the form of a group, its lesson dates, its details, Add Group, and the round. C4 to C17 are Part B.
 
-| ID  | Test condition                                                       | Test level        | Test type                      | Technique                                                        | Coverage items                                                                                                                                                                                                                                                                       | File                                                            |
-| --- | -------------------------------------------------------------------- | ----------------- | ------------------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| C1  | The month that Groups opens on                                       | Component testing | Functional, black-box          | Boundary value analysis, 3-value                                 | 21: for 28, 29, 30 and 31 days the day before, on and after the boundary and the last day (16); the first of a month (2); December into January (3)                                                                                                                                  | `app/src/message-month.test.ts`                                 |
-| C2  | The arrows beside the month                                          | Component testing | Functional, black-box          | Boundary value analysis, 2-value                                 | 8: inside a year (2); over the end of a year (2); the first and last month of the years 2000 to 2100 and their neighbours (4)                                                                                                                                                        | `app/src/message-month.test.ts`                                 |
-| C3  | The small words under the month                                      | Component testing | Functional, black-box          | Equivalence partitioning                                         | 8: this, next, last, next and last over a year, two months away on both sides, the same month of another year                                                                                                                                                                        | `app/src/message-month.test.ts`                                 |
-| C4  | What an address means                                                | Component testing | Functional, black-box          | Equivalence partitioning; boundary value analysis for the month  | Every address of the table in RP-17 and the seven new ones, there and back; an id that is missing; a number in place of an id; nonsense. The month of an address: 00, 01, 12, 13 and the years 1999 to 2101                                                                          | `app/src/route.test.ts`, `places.test.ts`                       |
-| C5  | The three places, with a tap and with Back                           | System testing    | Functional, black-box          | State transition testing, 0-switch and round trips               | 12: the 6 ways between two places with Back; a tap on Groups from the page of a group; a second tap on the same place; from a group to its row, with Back and with **All groups**; the week that she looked at; the scroll of a long list                                            | `e2e/features/places.spec.ts`, `app/src/places.test.ts`         |
-| C6  | Old links as the first page of a visit                               | System testing    | Functional, black-box          | Equivalence partitioning                                         | 12: a week, a group, its form, its dates, its details, Groups, three addresses of a group that is gone, a number, the round with and without something to do, Account                                                                                                                | `e2e/features/places.spec.ts`, `app/src/places.test.ts`         |
-| C7  | What she typed is not lost                                           | System testing    | Functional, black-box          | Decision table testing                                           | 42: 5 pages that edit × (another place, Back, **Cancel**) × (**Keep editing**, **Discard**), and each with nothing typed; Back then Forward (6); Back while a button asks (6); a price alone; Back twice; a time typed only in part; after **Save**; Account                         | `e2e/features/places.spec.ts`, `app/src/places.test.ts`         |
-| C8  | No load replaces a page that edits                                   | System testing    | Functional, black-box          | State transition testing                                         | 14: a load during each of the 5 pages that edit waits; the page of a group draws it; a load that deletes the group; a message under review; the undo of an import on each of the 5 pages, and after them                                                                             | `e2e/features/places.spec.ts`, `app/src/places.test.ts`         |
-| C9  | **Copy message** from Groups; the message stays byte for byte        | System testing    | Functional, black-box          | Scenario-based testing                                           | 7: 3 taps and 2; the golden message, byte for byte; another month; **Cancel**; a copy that fails; **Edit the text** and back; the month stays or starts again                                                                                                                        | `e2e/features/groups-page.spec.ts`, `app/src/places.test.ts`    |
-| C10 | What a row shows                                                     | System testing    | Functional, black-box          | Decision table testing                                           | Details complete, or one or both missing × lessons or none; the price of the month; a third currency; one lesson and one person; the order of the list; what the page of a group says                                                                                                | `app/src/group-row.test.ts`, `e2e/features/groups-page.spec.ts` |
-| C11 | The start card, **Enter details** and the round on Groups            | System testing    | Functional, black-box          | State transition testing                                         | **Enter details** and back, the card counts one less; the round of batch 8.7, now on a page                                                                                                                                                                                          | `e2e/features/groups-page.spec.ts`, `group-setup.spec.ts`       |
-| C12 | The save status, the conflict dialog and the undo on every page      | System testing    | Functional, black-box          | Combinatorial testing, every pair                                | 8 cases with 5 states (saved, refused, sign in, conflict, undo after an import), each seen on Calendar, Groups, a group and Account                                                                                                                                                  | `e2e/features/places.spec.ts`                                   |
-| C13 | On a phone the first row and its **Copy message** are in view        | System testing    | Non-functional (visual layout) | Boundary value analysis                                          | 5 at 375 × 667: the first row at 206 or higher; with the start card at 280 or higher, also with 12 groups to set up; **Copy message** above the bar after an import; after a refused save                                                                                            | `e2e/features/look-of-controls.spec.ts`                         |
-| C14 | Sizes, names and focus on every new page                             | System testing    | Non-functional (accessibility) | Checklist-based testing; boundary value analysis; error guessing | Sizes and names of every new page; the bar at 320, 375, 639, 640 and 1280 pixels; the bar keeps its place when a save fails; the bar never covers the focus (3 pages); a day is 44 pixels high; **Done** in view at 375 × 812 and at 1366 × 650; a tapped place does not stay marked | `look-of-controls.spec.ts`, `a11y.spec.ts`                      |
-| C15 | No groups yet, on Calendar and on Groups; a long name; twelve groups | System testing    | Functional, black-box          | Equivalence partitioning                                         | 5: 2 empty pages with **Add your first group**; a long name at 320, 375 and 1280 pixels. Twelve groups are in C5 and C14                                                                                                                                                             | `e2e/features/groups-page.spec.ts`                              |
-| C16 | **Delete Group** asks in the app                                     | System testing    | Functional, black-box          | State transition testing; boundary value analysis                | 4: **Keep the group**, **Delete group**, Escape; a press 499 ms after the question answers nothing                                                                                                                                                                                   | `groups-page.spec.ts`, `question-second-press.spec.ts`          |
+| ID  | Test condition                                                                            | Test level        | Test type                      | Technique                                                        | Coverage items                                                                                                                                                                                                                                                                                                                                                                        | File                                                            |
+| --- | ----------------------------------------------------------------------------------------- | ----------------- | ------------------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| C1  | The month that Groups opens on                                                            | Component testing | Functional, black-box          | Boundary value analysis, 3-value                                 | 21: for 28, 29, 30 and 31 days the day before, on and after the boundary and the last day (16); the first of a month (2); December into January (3)                                                                                                                                                                                                                                   | `app/src/message-month.test.ts`                                 |
+| C2  | The arrows beside the month                                                               | Component testing | Functional, black-box          | Boundary value analysis, 2-value                                 | 8: inside a year (2); over the end of a year (2); the first and last month of the years 2000 to 2100 and their neighbours (4)                                                                                                                                                                                                                                                         | `app/src/message-month.test.ts`                                 |
+| C3  | The small words under the month                                                           | Component testing | Functional, black-box          | Equivalence partitioning                                         | 8: this, next, last, next and last over a year, two months away on both sides, the same month of another year                                                                                                                                                                                                                                                                         | `app/src/message-month.test.ts`                                 |
+| C4  | What an address means                                                                     | Component testing | Functional, black-box          | Equivalence partitioning; boundary value analysis for the month  | Every address of the table in RP-17 and the seven new ones, there and back; an id that is missing; a number in place of an id; nonsense. The month of an address: 00, 01, 12, 13 and the years 1999 to 2101                                                                                                                                                                           | `app/src/route.test.ts`, `places.test.ts`                       |
+| C5  | The three places, with a tap and with Back                                                | System testing    | Functional, black-box          | State transition testing, 0-switch and round trips               | 12: the 6 ways between two places with Back; a tap on Groups from the page of a group; a second tap on the same place; from a group to its row, with Back and with **All groups**; the week that she looked at; the scroll of a long list                                                                                                                                             | `e2e/features/places.spec.ts`, `app/src/places.test.ts`         |
+| C6  | Old links as the first page of a visit                                                    | System testing    | Functional, black-box          | Equivalence partitioning                                         | 12: a week, a group, its form, its dates, its details, Groups, three addresses of a group that is gone, a number, the round with and without something to do, Account                                                                                                                                                                                                                 | `e2e/features/places.spec.ts`, `app/src/places.test.ts`         |
+| C7  | What she typed is not lost                                                                | System testing    | Functional, black-box          | Decision table testing                                           | 42: 5 pages that edit × (another place, Back, **Cancel**) × (**Keep editing**, **Discard**), and each with nothing typed; Back then Forward (6); Back while a button asks (6); a price alone; Back twice; a time typed only in part; after **Save**; Account                                                                                                                          | `e2e/features/places.spec.ts`, `app/src/places.test.ts`         |
+| C8  | No load replaces a page that edits                                                        | System testing    | Functional, black-box          | State transition testing                                         | 14: a load during each of the 5 pages that edit waits; the page of a group draws it; a load that deletes the group; a message under review; the undo of an import on each of the 5 pages, and after them                                                                                                                                                                              | `e2e/features/places.spec.ts`, `app/src/places.test.ts`         |
+| C9  | **Copy message** from Groups; the message stays byte for byte                             | System testing    | Functional, black-box          | Scenario-based testing                                           | 7: 3 taps and 2; the golden message, byte for byte; another month; **Cancel**; a copy that fails; **Edit the text** and back; the month stays or starts again                                                                                                                                                                                                                         | `e2e/features/groups-page.spec.ts`, `app/src/places.test.ts`    |
+| C10 | What a row shows                                                                          | System testing    | Functional, black-box          | Decision table testing                                           | Details complete, or one or both missing × lessons or none; the price of the month; a third currency; one lesson and one person; the order of the list; what the page of a group says                                                                                                                                                                                                 | `app/src/group-row.test.ts`, `e2e/features/groups-page.spec.ts` |
+| C11 | The start card, **Enter details** and the round on Groups                                 | System testing    | Functional, black-box          | State transition testing                                         | **Enter details** and back, the card counts one less; the round of batch 8.7, now on a page                                                                                                                                                                                                                                                                                           | `e2e/features/groups-page.spec.ts`, `group-setup.spec.ts`       |
+| C12 | The save status, the conflict dialog and the undo on every page                           | System testing    | Functional, black-box          | Combinatorial testing, every pair                                | 8 cases with 5 states (saved, refused, sign in, conflict, undo after an import), each seen on Calendar, Groups, a group and Account                                                                                                                                                                                                                                                   | `e2e/features/places.spec.ts`                                   |
+| C13 | On a phone the first row and its **Copy message** are in view; from 640 on nothing breaks | System testing    | Non-functional (visual layout) | Boundary value analysis                                          | 5 at 375 × 667: the first row at 206 or higher; with the start card at 280 or higher, also with 12 groups to set up; **Copy message** above the bar after an import; after a refused save. Between a phone and a laptop: whole words and the amount in its column at 640, 700, 768, 800, 863 and 864; the header 72 high, one line, at 9 widths from 640 to 1280, saved and not saved | `e2e/features/look-of-controls.spec.ts`                         |
+| C14 | Sizes, names and focus on every new page                                                  | System testing    | Non-functional (accessibility) | Checklist-based testing; boundary value analysis; error guessing | Sizes and names of every new page; the bar at 320, 375, 639, 640 and 1280 pixels; the bar keeps its place when a save fails; the bar never covers the focus (3 pages); a day is 44 pixels high; **Done** in view at 375 × 812 and at 1366 × 650; a tapped place does not stay marked; **Copy & Close** in full view at 320 × 568, 360 × 740, 375 × 667 and 375 × 812                  | `look-of-controls.spec.ts`, `a11y.spec.ts`                      |
+| C15 | No groups yet, on Calendar and on Groups; a long name; twelve groups                      | System testing    | Functional, black-box          | Equivalence partitioning                                         | 5: 2 empty pages with **Add your first group**; a long name at 320, 375 and 1280 pixels. Twelve groups are in C5 and C14                                                                                                                                                                                                                                                              | `e2e/features/groups-page.spec.ts`                              |
+| C16 | **Delete Group** asks in the app                                                          | System testing    | Functional, black-box          | State transition testing; boundary value analysis                | 4: **Keep the group**, **Delete group**, Escape; a press 499 ms after the question answers nothing                                                                                                                                                                                                                                                                                    | `groups-page.spec.ts`, `question-second-press.spec.ts`          |
+| C17 | Leaving a payment message                                                                 | System testing    | Functional, black-box          | Decision table testing; error guessing                           | 8: **Cancel**, Escape and a tap beside × the text changed or not; a double tap beside; **Copy & Close**, and Escape right after it                                                                                                                                                                                                                                                    | `e2e/features/template-review-dialogs.spec.ts`                  |
 
 Part A has 37 coverage items. In Part B the numbers are test cases of the browser suite; the file has each one by name.
 
@@ -216,6 +217,13 @@ card; since batch 10.2 at 311 and 382. The groups leave that page, so it has no 
 | Green | `4318361` | `npx playwright test e2e/features/places.spec.ts --grep Forward`                        | passes (6)                                                |
 | Red   | `b9546c1` | `npx playwright test e2e/features/groups-page.spec.ts --grep pressed`                   | fails with: `toBeFocused`                                 |
 | Green | `1a389e5` | `npx playwright test e2e/features/groups-page.spec.ts --grep pressed`                   | passes (1)                                                |
+| Red   | `a705f4a` | `npx playwright test e2e/features/look-of-controls.spec.ts --grep breaks`               | fails with: `Conversation`                                |
+| Red   | `a705f4a` | `npx playwright test e2e/features/look-of-controls.spec.ts --grep high`                 | fails with: `two lines`                                   |
+| Green | `27b3208` | `npx playwright test e2e/features/look-of-controls.spec.ts --grep "between a phone"`    | passes (7)                                                |
+| Red   | `d17a5fa` | `npx playwright test e2e/features/template-review-dialogs.spec.ts --grep leaving`       | fails with: `toHaveAccessibleName`                        |
+| Green | `46d2a9b` | `npx playwright test e2e/features/template-review-dialogs.spec.ts --grep leaving`       | passes (8)                                                |
+| Red   | `cce743e` | `npx playwright test e2e/features/look-of-controls.spec.ts --grep step`                 | fails with: `viewport ratio`                              |
+| Green | `0da2b07` | `npx playwright test e2e/features/look-of-controls.spec.ts --grep step`                 | passes (4)                                                |
 
 At `be3c5cc` 91 of the 92 cases failed. The log names two, because the CI job runs each Red again.
 
@@ -248,11 +256,11 @@ too. Now the space after the title gives way first; the button stands where it s
 
 - [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`, `test:unit`, `test:e2e` exit 0
       in CI.
-- [x] Coverage: every coverage item of C1 to C16 has a test, and every seeded fault fails at least one.
+- [x] Coverage: every coverage item of C1 to C17 has a test, and every seeded fault fails at least one.
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
 - [x] Each real screen was compared with the demo at the three sizes.
-- [x] Counts: `test:unit` 3351, `test:e2e` 668, on this machine, after Part A of fix round 1.
+- [x] Counts: `test:unit` 3351, `test:e2e` 689, on this machine, after Part B of fix round 1.
 
 ## Confirmation and regression testing
 
@@ -300,6 +308,8 @@ and read too early. It now asks the account until it has the values.
 | The double press on "Delete my account and data": the place where both lie, above the bar                                             | What lies under the bar cannot be pressed                                          |
 | "After the form is closed the waiting load runs" and "A load waits until the setup is closed": the names behind the form are not read | No list stands behind a page. The count of the loads is the evidence               |
 | The stops of the keyboard on the page of a group: at least 4                                                                          | The focus starts on the title                                                      |
+| "A message under review: the load waits" answers **Discard it** after **Cancel**                                                      | Fix round 1: **Cancel** asks when the text is changed                              |
+| The places at 640: on the middle line of the title, in place of not higher than its top                                               | The title is smaller there than the buttons beside it                              |
 
 ## Fault seeding
 
@@ -384,7 +394,9 @@ After the merge, on production, with the owner's account. Scenario-based testing
 ## Fix round 1
 
 Two independent reviews of `8178a2d`, 2027-01-01: one read the rules, the routes and the tests, and one used Chromium on the
-built app beside a build of `main`. No blocker. The round has two parts: this one, and the points that wait for the owner.
+built app beside a build of `main`. No blocker. Part A has the points that need no answer of the owner, and Part B the owner's three answers.
+
+### Part A
 
 **Fixed, each seen in the browser before the fix:**
 
@@ -412,6 +424,75 @@ put in, one for each case, and each was found.
 **Known defects, each pinned:** DEF-089 (a double tap on **Copy message** of the third row copies at once), DEF-090 (the button of
 a row that moved is under the bar after Back), DEF-091 (Back with a message open leads to the page before). DEF-068 names one more
 place, **All groups**.
+
+### Part B: the owner's three answers (2027-01-01)
+
+**1. Widths 640 to about 780: "Fix it, with a picture (Recommended)".** The review found that a group name broke inside a word
+there, and that the title of the app took two lines. The sizes of this batch had no width between 640 and 1280. The cause: every row kept 148 + 156 pixels
+for two buttons, also with no **Enter details** in the list, so a name had 56 to 128 pixels, and "Conversation" needs 117.
+
+- From 640 to 863 pixels **Enter details** stands above the main button, in one column. A name has 134 pixels or more, and the
+  amount fits its column. The list of months did not change.
+- The title is on one line from 640 pixels on, and the header is 72 high, also with "Not saved — retrying". The title is 22 pixels
+  to 719, 28 to 799, and 34 from 800, as before. Where the room ends, the saved line takes two lines.
+- **The range ends at 863 and not at 780,** because the same words broke up to about 825, and the header with "Not saved —
+  retrying" had two lines up to 850.
+- **Left as it is:** "Changed on another device" takes three lines at 640 and at 800, and the header is then 91 high. It was 112
+  or more. One word longer than its column still breaks, or the page would scroll sideways.
+
+**2. The message step: "Fix both (Recommended)".**
+
+- **Cancel**, Escape and a tap beside the dialog dropped a changed text with no question. They now ask "Discard what you typed?",
+  like every form, with the focus on **Keep editing**, and a press in the first half second answers nothing. With the text of the
+  app they close at once. **Copy & Close** never asks, and a way out in the second after the copy does not ask either.
+- At 320 × 568 **Copy & Close** ended at 558 in a dialog that ends at 552. The field is 32 pixels lower there, and the button
+  ends at 531. The rule is for a screen narrower than 360 pixels and lower than 600. At 375 wide the button did not move.
+
+**3. Details that no card had named: "Accept them (Recommended)".** The owner accepted these eight:
+
+1. Lesson days that share a time are written together: "Mon, Thu 18:30".
+2. On the page of a group only the name of the month opens its lesson dates. Before, the whole row did.
+3. From about day 21 the rows show the next month. If it has no dates yet, every row shows **Edit Schedule**, the message for
+   the current month takes 4 taps, and the month goes forward again after a visit to Calendar.
+4. At 320 × 568 the first **Copy message** is under the bar in three rare states: after a refused save, with "Sign in to save",
+   and after a CSV import with the start card. At 375 wide it is above the bar in every state.
+5. While a form or the lesson dates are open, "Undo the import" is hidden. It is back when she leaves that page.
+6. Known, not fixed: DEF-089.
+7. Known, not fixed: DEF-091.
+8. Known, not fixed: DEF-090.
+
+**More measurements of the review** (top of the first group, end of its **Copy message**):
+
+| Screen    | State                                  | First group | Copy message ends  | The bar |
+| --------- | -------------------------------------- | ----------- | ------------------ | ------- |
+| 375 × 667 | "Sign in to save"                      | 404         | 524                | 609     |
+| 375 × 667 | "Sign in to save", start card          | 478         | 598                | 609     |
+| 375 × 667 | A refused save, start card             | 454         | 574                | 609     |
+| 375 × 667 | After a CSV import, start card         | 394         | 514                | 609     |
+| 320 × 568 | Start card: **Start** on a second line | 312         | 462                | 510     |
+| 320 × 568 | A refused save                         |             | 534, under the bar | 510     |
+| 320 × 568 | "Sign in to save"                      |             | 558, under the bar | 510     |
+| 320 × 568 | After a CSV import, start card         |             | 576, under the bar | 510     |
+
+**Copy & Close** stands 18 pixels lower than on `main` at 375 wide. At 320 it stood 29 lower, and since Part B it is
+2 lower.
+
+**Known, and not a defect of this batch:** a reload, or Back out of the app from a direct link to a form, drops typed text with no
+question, as on `main`.
+
+**Faults put in for Part B:** a question after the copy; the question takes an early press; the lower field on every phone; the
+saved line does not give way; two columns of buttons again from 768. The first and the fourth passed at first. The message closes
+by itself after a second and took the wrong question with it, so time stands still in that case now; and the header case now also
+asks if the page is too wide. All five are found.
+
+**Nothing approved moved.** The script of the real screens ran again at 375 × 667, 375 × 812 and 1280 × 720 over 19 states. All
+57 lines of measurements are the same as the approved ones. In the pictures only the time in the saved line differs, and the start card on a
+phone, which changed in `4d0fe26`, before this round.
+
+**Checks on this machine, 2027-01-01:** `format:check`, `lint`, the three typechecks and `check:pii` exit 0; `test:unit` 3351
+passed, 12 skipped; `test:e2e` 689 passed, 11 skipped. The fingerprint of the code is `aa469c8a…`, with the merge base `05d94b9`.
+
+**The sizes of this batch now include 768.** `groups-tablet.png` is the new picture.
 
 ## Merge order and dependencies
 

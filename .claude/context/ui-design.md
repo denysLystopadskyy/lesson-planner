@@ -95,7 +95,9 @@ approved the full system on a question card: "Approve it as shown".
 - **Three things that the system does not say, decided with the pictures of 10.1**
   (owner, 2027-01-01, "Approve as shown"): a main button on the green header has a light
   edge; a problem in the saved line stands on the ground of a warning message there;
-  the title of the page is 28 pixels on a phone and 34 from 640 pixels on.
+  the title of the page is 28 pixels on a phone and 34 from 640 pixels on. Since fix
+  round 1 of batch 10.3 the title in the header is 22 pixels from 640, 28 from 720 and 34
+  from 800, so that it stays on one line.
 - **Parts that batch [10.2](../../docs/plan/p10-02-account.md) added,** from its approved
   demo: a question of the app (`QuestionDialog`: its buttons say what they do, and the
   safe one has the focus; on a phone each has a line of its own, the main one on top);
@@ -113,6 +115,8 @@ approved the full system on a question card: "Approve it as shown".
   `:hover` on what was tapped last, so the place she had left looked chosen (batch 10.3). The other
   buttons still have the general `button:hover`, so one that stays on the screen, the arrows of a
   month for example, keeps its darker ground until the next tap. That says nothing wrong.
+- **Look at 768 pixels too,** not only at a phone and a laptop (batch 10.3, fix round 1). Between
+  640 and 864 a row has one column of buttons. A name breaks only between words.
 - **New UI uses it.** A demo in Claude design starts from these tokens and parts.
 - **On a phone of 375 × 667 or larger the first group is in view without a scroll** (owner, 2027-01-01, "Fix the phone first",
   then "3. The fix (Recommended)"). Since batch 10.3 the groups are on the page Groups, and its

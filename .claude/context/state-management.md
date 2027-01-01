@@ -80,6 +80,8 @@ Batch [10.3](../../docs/plan/p10-03-three-places.md).
 - **What counts as "editing"** (`isPageThatEdits`): the five pages that change a group.
   The page of a group holds no copy, so a load is drawn there. **A payment message
   under review counts too** (DEF-067): no load changes the prices under it.
+  Its **Cancel**, Escape and a tap beside it ask like a form, when the text is changed and
+  not copied (owner, 2027-01-01, "Fix both").
 - **The month of Groups is `App`'s state.** It stays while she is on a page of Groups, and
   while she edits the text of a message. From another place the page opens on the month
   of the day again. Today changes only when she comes back to the tab, so a month that
