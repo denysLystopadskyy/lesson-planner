@@ -1,0 +1,554 @@
+# Batch 10.4 — The calendar and the money of the period
+
+Phase 10 · [Plan home](README.md) · Prev: 10.3
+([#178](https://github.com/denysLystopadskyy/lesson-planner/issues/178)) · Next: 8.8b
+([#173](https://github.com/denysLystopadskyy/lesson-planner/issues/173)) · Issue:
+[#179](https://github.com/denysLystopadskyy/lesson-planner/issues/179)
+
+**This page has two parts, and each is a pull request of its own.** The owner wants as much work in parallel as possible.
+
+- **Part A, "Batch 10.4, rules",** has no screen: rules with tests, two database columns as a file, and the research. It is
+  the first pull request. She sees nothing new.
+- **Part B** is the screens and the saving of the two new fields. It waits until batch 10.3 is on `main`, and it stays in
+  issue #179.
+
+**Does Part A read or write the two new columns on production? No.** No code that runs on production names
+`groups.color` or `groups.letters`: only `db/schema.ts`, the tests and the restore file do, and the deployment holds none
+of them. The build runs no migration, so the merge does not create the columns either. **So Part A
+can merge before the migration has run.** One file needs the columns: `db/runbooks/restore-planner.sql`, which a maintainer
+runs by hand. Its head says so, and names what to do until then. Part B reads the columns, so there the order is: review,
+the columns on production with the owner's yes, then the merge.
+
+## Goal
+
+The main page is a calendar with day, week and month, and the money for the period on screen. Until batch 8.8b the money
+is one figure, "If every lesson is given".
+
+## Test basis
+
+- Issue #179, "Done when", and its comments.
+- [The planner around a calendar](../superpowers/specs/2026-12-31-app-redesign-design.md), Part 2, without the actions of 8.8b.
+- The [design system](../superpowers/specs/2026-12-31-design-system.md): "Group colours", "Group badge and chip", "Lesson".
+- The [plan](../superpowers/plans/2026-12-17-lesson-tracking.md), section 10.4, with the two changes below.
+- The approved demo and its 13 calls, below.
+- [data-modeling.md](../../.claude/context/data-modeling.md): DM-4, DM-5, DM-11, DM-12, DM-22, DM-35, DM-38 and DM-39.
+- The code that exists: `amounts.ts`, `lesson-life.ts`, `clock.ts`, `message.ts`, `WeekView.tsx`, `LessonDialog.tsx`.
+
+## Two changes of the plan
+
+Stage 1 found both. They are in the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) and in the hub since the pull request of Part A.
+
+1. **The bar with Undo comes with this batch,** for an added lesson and for a new start time. The plan had the bar in
+   8.8b. Batch 8.8b then adds its own actions to it. Source: call 1 of the approved demo.
+2. **This batch changes the database.** A group gets two columns, `color` and `letters`. The plan's section named no
+   database change. Source: call 4 of the approved demo. By the rule of [backend.md](../../.claude/context/backend.md)
+   the columns reach production before the merge, with the owner's yes.
+
+## Existing solutions
+
+- **The calendar:** FullCalendar 7.2.0. The research, the trial and the verdict are
+  [RP-18](../research/rp18-calendar-library.md). The next section has its limits.
+- **The value of a lesson:** `amountsOf` had the rule inside. It is now one exported function, and `amountsOf` uses it.
+- **The sign of a group:** no function exists here. `groupsToSetUp`, `screenGroupsOf` and the others know no colour. A
+  library for initials is not needed for two letters, and none that we know compares Latin and Cyrillic shapes. We did
+  not search for one: **our own rule, about 60 lines**.
+- **The last view:** one value in `localStorage`. No library.
+
+### The seven limits of the library
+
+| #   | Limit                                                                          | What this batch does                                                                                      |
+| --- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| 1   | The end of its range does not belong to the range                              | The app keeps the view and one date. Title, money and lists come from `periodOf`                          |
+| 2   | A lesson that ends after midnight is also drawn on the next day                | The library gets an end of 23:59:59 on the lesson's own day                                               |
+| 3   | On a phone its week is unreadable, and its list leaves out the empty days      | On a phone the week is our own list and the month our own small grid. The library draws the day           |
+| 4   | The focus is lost when a lesson moves to another day                           | The app puts the focus back after an action                                                               |
+| 5   | The keyboard cannot reach an empty day, and a click on one needs `interaction` | **Add lesson** is a button and asks for the day. The click is an extra, and `interaction` is in the build |
+| 6   | Dragging has no keyboard form, and Escape does not stop a drag                 | Batch 8.8c. The panel can do the same, and Undo takes a drop back                                         |
+| 7   | Five lessons at the same time are each 34 pixels wide in a week on a laptop    | At most 3 side by side, then "+2"                                                                         |
+
+**Two traps for the tests.** With Playwright's fake clock the library writes a wrong label at 01:00. In WebKit a
+screenshot by Playwright itself breaks the security policy, so a test counts violations before it takes a screenshot.
+
+## UI research, demo and approval
+
+- **Research:** [RP-18](../research/rp18-calendar-library.md) and [RP-15](../research/rp15-app-redesign/rp15-app-redesign.md).
+- **Demo:** [The calendar, the actions and the money](https://claude.ai/artifact/NwTPjcG7oc2jd5kBQHwsjQ) in Claude
+  design. Private to the owner, invented data only. Each board names its batch: 10.4, 8.8b, 8.9b or 8.8c.
+- **Both answers are from 2027-01-01,** on two question cards. They are also on
+  [issue #179](https://github.com/denysLystopadskyy/lesson-planner/issues/179#issuecomment-8280297292).
+
+**Question 1, word for word:**
+
+> Do you approve the demo of the calendar, the actions and the money (https://claude.ai/artifact/NwTPjcG7oc2jd5kBQHwsjQ) for batches 10.4, 8.8b, 8.9b and 8.8c, with the moves below and the calls listed under "Approve as shown"?
+>
+> "Before" is the Calendar page that you approved for 10.3.
+>
+> PHONE, 375 × 667
+>
+> - New above the lessons: arrows with the dates, Day/Week/Month, Today, + Add lesson, and the money (134 pixels high with two currencies).
+> - So the first lesson of the week moves down by 128 pixels: from 211 to 339 in 10.4, to 367 in 8.8b and to 415 in 8.9b.
+> - Whole lessons in view without a scroll: all 6 before; 5 of 7 in 10.4; 4 of 7 in 8.8b and 8.9b. She scrolls 134 pixels for the rest in 10.4, and 210 in 8.9b. With one currency it is less. At 375 × 812, 10.4 needs no scroll.
+> - A lesson row grows from 28 to 44 pixels, and the whole row opens the lesson.
+> - Previous week, This week and Next week become arrows and Today.
+> - Month: Payment messages ends at 370 (446 in 8.9b), above the bar at 609. The last week of the month needs a scroll. A tap on a day scrolls its list into view.
+> - A lesson opens as a sheet from below, over half to two thirds of the screen.
+>
+> LAPTOP, 1280 × 720
+>
+> - The list becomes a calendar with hours, from 273 down. A normal week fits without a scroll.
+> - A lesson opens at the right, 324 pixels wide, and the calendar gets narrower.
+>
+> COPY MESSAGE
+>
+> - 3 taps through Groups, 4 through the month. No scroll on the small phone.
+
+**The text of the option "Approve as shown": the 13 calls.**
+
+> My calls: (1) The bar with Undo comes with 10.4 already, for an added lesson and a new time; the plan has it in 8.8b. (2) Until 8.8b a past lesson has no "To confirm". (3) Badge letters are 13 pixels. (4) Colour and letters are saved with the group: two new database columns, and I ask you again before production. She changes the letters in Edit. (5) Only hours with lessons are drawn, at least 9 (6 in Day); the row "No time" shows when needed. (6) At most 3 lessons side by side, then "+2"; it lies over the third one. (7) On a phone, week and month are our own drawing; Show is a sheet. (8) Amounts are 22 pixels, her default currency first. (9) "Mark all as given" replaces "as completed". (10) Lessons that need a new date stand in the list of lessons to confirm; on a phone the line names only those to confirm. (11) Late cancellations read "In 'Given': UAH 1,800.00 for cancelled lessons". (12) A drag moves in 30-minute steps; Escape does not stop it, Undo takes it back. (13) The phone test will hold the first lesson at 339 and Payment messages above the bar.
+
+The other option was "Change something". **The owner's answer, word for word:** "Approve as shown"
+
+**Question 2, word for word:**
+
+> Has the teacher seen this demo: the calendar, the actions on a lesson, and the money (https://claude.ai/artifact/NwTPjcG7oc2jd5kBQHwsjQ)? The plan says that she sees it before batch 10.4 is built. The demo is private to you, so you would show it to her yourself. If she said something, please write it in the notes, without her name.
+
+The options were "Not yet" and "Yes, she has seen it". **The owner's answer, word for word:** "Yes, she has seen it". The
+answer has no note about what she said.
+
+### Two numbers on the card that were not exact
+
+- **"All 6 before; 5 of 7".** The two demos do not have the same lessons. The new one has one more in that week, to show
+  two lessons side by side.
+- **"A lesson row grows from 28 to 44 pixels".** 28 was the button with the time. The row around it was about 37.
+
+### In the demo, but not named on the card
+
+These points come back on the card that compares the real screens with the demo.
+
+- The bar with Undo stands at the bottom, on a phone above the three places. It covers nothing and has no timer.
+- After **Add lesson** the calendar goes to the day of the new lesson.
+- A cell of the month holds at most 3 lessons, then "2 more". That button and "+2" open the list of the day in the panel.
+- On a phone every day of the week is in the list, with "No lessons" on an empty one.
+- The sign of a group is also on Groups and on the page of the group.
+- **Enter it** opens the number of people and the times of the first group that needs them, then goes on to the next.
+- In 8.8b, "I did" in the cancel question has two ways: a new day now, or "Later. It waits in Lessons to confirm".
+- A price and a number of people stand in the panel only for a lesson that counts.
+
+## The demo and the rules of the counts
+
+The review of [8.9b, rules](p8-09b-counts.md) left four readings for the owner (issue #180). The note that asked for them
+on the card came at 11:53 UTC, after the approval at 11:47. **So no card has named them.** None of them touches the
+screens of this batch.
+
+"On a board" means that a picture of the approved demo shows it. "In the demo" means that the demo does it after some
+clicks, and no board shows it.
+
+| #   | The rule                                                                                        | What the approved demo says                                                                                                                                                                                                                                                                                                        | Where                                                                                                                                | Fits?                                                                                               |
+| --- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| 1   | "In time" and "late" mean not paid and paid. Nothing else about lateness is stored              | On a lesson: "Cancelled, still paid", and "Cancelled, not paid" in its panel. On the month of a group: "1 cancelled in time · 1 cancelled late". The cancel question asks "Less than 24 hours before the lesson?" with "Yes, it stays paid" and "No, it is not paid". The panel then says "less than 24 hours before" or "in time" | On boards: `s3`, `s3group`, `s2cancel`. The sentences of the panel: in the demo                                                      | **No.** To charge differently she must give a false answer about the time, and the month repeats it |
+| 2   | "Rescheduled" counts moves. A lesson moved twice counts 2                                       | The month line counts the same way                                                                                                                                                                                                                                                                                                 | In the demo: open Beginners A. No board shows the word, and no board has a lesson that moved twice                                   | Yes, but never shown                                                                                |
+| 3   | A cancellation by the teacher is never "cancelled"                                              | "I did" leads to "Move the lesson" or "Postpone the lesson". The month line then says "rescheduled" or "waiting for a new date"                                                                                                                                                                                                    | The question is on the boards `s2cancelI` and `s2cancelLater`. The month line: in the demo                                           | Yes, the line is never shown                                                                        |
+| 4   | The count "given" holds completed lessons only. The money "Given" also holds late cancellations | The same word for both: "2 given" on the month of a group, and the figure "Given" with the line "In 'Given': UAH 1,800.00 for cancelled lessons"                                                                                                                                                                                   | The figure is on the board `s3`. The count: in the demo, open Beginners A. The only board of a month, `s3group`, has no given lesson | **No**                                                                                              |
+
+**Points 1 and 4 went back to the owner on 2027-01-01,** with new boards: section 10 of the demo. The month of one group
+there has all five counts, and one lesson that moved twice.
+
+## The second round of cards (2027-01-01)
+
+The whole record, with every answer in its order, is on the issues:
+[#173](https://github.com/denysLystopadskyy/lesson-planner/issues/173#issuecomment-8284280519),
+[#180](https://github.com/denysLystopadskyy/lesson-planner/issues/180#issuecomment-8284281005) and
+[#179](https://github.com/denysLystopadskyy/lesson-planner/issues/179#issuecomment-8284281397).
+
+| What                                                                                                                                  | The owner, word for word                                                                                        | What follows                                                                                                                        | Batch                        |
+| ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| The colour and the letters of a group: a free colour is used again; TC, T2, T3; a Latin "AB" and a Cyrillic "АВ" are the same letters | "Accept all three"                                                                                              | Built here as it is                                                                                                                 | 10.4                         |
+| The word over the money                                                                                                               | "Money says "Earned""                                                                                           | **Earned** beside **If every lesson is given**. A lesson and the count keep "Given"                                                 | 8.9b                         |
+| The cancel sheet, when the participants cancel                                                                                        | "Approve, with exception"                                                                                       | One tap. The 24 hours decide, and the app asks nothing about them. The counts say "cancelled, not paid" and "cancelled, still paid" | 8.8b, 8.9b                   |
+| The teacher cancels less than 24 hours before                                                                                         | "the lesson is not conducted and the next lesson is conducted for free as a compensation for the inconvenience" | **A new rule. No batch has built it.** It waits for its own question, with amounts                                                  | 8.8b and the rules behind it |
+
+- **Decided by the design, so not asked:** "rescheduled" counts moves, so one lesson that moved twice gives 2.
+- **None of this changes a screen of 10.4.** This batch shows one figure, "If every lesson is given", and it cancels nothing.
+
+## Design, Part A
+
+### The value of one lesson
+
+`lessonValueOf(group, lesson)` in `shared/planner/amounts.ts`:
+
+- `null` when the lesson is in no amount: cancelled and not paid, postponed, moved.
+- Else the price, the currency, the people and the value. `participants` and `valueMinor` are `null` when the number of
+  people is not known. So the panel can say "No number of people" and never multiplies.
+- `amountsOf` adds these values. Fault V6 shows it: one fault in the function fails the tests of both.
+- **One output differs from before, for a lesson that cannot be stored:** a planned lesson with `earned`. It was in "given",
+  and now it is only in "if every lesson is given". `lessonProblem` and the database refuse such a lesson. The review compared
+  the old and the new `amountsOf` on 3,000 random planners and found no difference.
+
+### The colour and the letters of a group
+
+`shared/planner/group-signs.ts`: `lettersOf(name)` and `withSigns(groups)`.
+
+- **Colour:** the first of the eight colours that the fewest groups have. So groups 1 to 8 get colours 1 to 8, group 9
+  gets colour 1 again, and a new group takes a colour that a deleted group left free. **The demo did it differently:** it
+  numbered the groups and never used the number of a deleted one again. So with groups 1 to 3, after group 2 goes, a new
+  group gets colour 4 in the demo and colour 2 here. The reason: with the demo's way a colour can be there twice while
+  another is free. The owner accepted the rule of this page on a second card.
+- **Letters:** the first letters of two words, or the first two letters of one. Spaces and commas part words. A hyphen does
+  not. Small letters become capital ones, and a stress mark goes. A name with no letter and no digit gives "??".
+- **Two groups with the same letters:** the later one gets its first letter and a number: TC, T2, T3. After 9 come letters
+  (TA, TB). For groups that get
+  their signs together, later means the position on the screen, then the id.
+- **Cyrillic:** the same rule: "Ранкова група" gives "РГ". A Latin "AB" and a Cyrillic "АВ" look the same on a badge, so
+  they count as the same letters.
+- **What a group has is never changed.** Letters that she gave are reserved first, also for a later group.
+
+**Accepted by the owner on 2027-01-01** ("Accept all three"): the free colour, T2 and T3, and the look-alike pairs. **The
+builder's calls** where the design system is silent: the comma and the hyphen, "??", and the letters after 9.
+
+### "Not set", and a colour for life
+
+Both columns can be empty, and empty means "not given yet". A group from before this batch has an empty sign.
+
+**A sign that is only worked out is not for life.** It depends on the other groups. If group 1 goes, group 2 would become
+colour 1. So the sign must be saved before the list of groups can change.
+
+- **No migration fills it.** The rule for letters would then exist twice, in SQL and in TypeScript.
+- **Part B fills it at her first edit:** every edit of the planner takes the groups through `withSigns` first and saves
+  them with the edit. Before that edit nothing can have changed, so the signs on the screen are already the ones it saves.
+- **An import** fills the signs in the same way, for a backup file from before this batch.
+- **`null` and a missing field mean the same:** not given yet. The database gives `null`, and a saved item lacks the field.
+- **34 groups with one first letter get 34 signs.** The next one gets the plain letters again. This is accepted.
+- **The limit:** a group that an old tab adds, deletes or moves in between. The next edit of the new version then gives the
+  missing signs as they are at that time.
+
+### The two columns
+
+`groups.color integer` and `groups.letters text`, both with no default. `groups_color_check` allows 1 to 8.
+`groups_letters_check` allows one or two characters with no space at the ends. `isGroupColor` and `isGroupLetters` in
+`shared/limits.ts` hold the same limits for the app. The app refuses every kind of space, and the database only the
+plain one.
+
+### The days that the library shows
+
+`periodOfRange` in `app/src/calendar-range.ts` turns `currentStart` and `currentEnd` into the first and the last day. **The
+money does not use it.** It is for the check that the library and `periodOf` show the same days.
+
+`calendar-range.recorded.json` holds 54 ranges that FullCalendar 7.2.0 gave in Chromium on 2027-01-01. They are recorded,
+not written by hand. **How:** the page of the trial in RP-18 went to each date in each view, once for each time zone of an
+account, and a script saved `currentStart` and `currentEnd` of the view. The three time zones of the browser gave the same file.
+The script is not in the repository. **The file is fixed, so it cannot notice a new version of the library.** The live check is
+C16, in Part B. The 5,976 cases of stage 1 ran in the trial and are **not** part of this suite.
+
+### The view that she used last
+
+`app/src/calendar-view.ts`, with the key `lessonCalendarView` in `localStorage`. It holds `day`, `week` or `month`. Any
+other value, no value, or a browser that blocks its storage gives the week. The name starts like none of the old planner
+keys, so the checks of batch 7.5 stay true. It holds nothing of the planner.
+
+## Part B: what waits for 10.3
+
+Reading and saving the sign also waits for Part B. That code needs the columns on production, and Part A must be able to
+merge without them.
+
+1. **Saving the sign.** `GroupItem` gets `color?` and `letters?`. Both are optional, as 10.2 does for its new fields.
+   - **A missing field means "keep what is stored".** `groupProblem` refuses a group that lacks a field today. If the two
+     were required, an open tab of the old version could not save a group. If a missing one meant "empty", that tab would
+     take the sign away.
+   - `GROUP_COLUMNS`, `groupOf` and `writeGroups` in `server/planner/` read and write them, with `coalesce`.
+   - `alreadySaved` compares whole values. A repeated save of an old tab, which lacks the two fields, must not become a
+     conflict.
+   - `groupItemOf` and `sameGroup` in `app/src/planner-screen.ts` build a group from named fields. They must carry both, or
+     every edit loses them.
+   - After a revert of the code, a tab of this version is refused by the old server ("not a field the planner holds"),
+     until she reloads. Batch 8.6c had the same limit.
+2. **Notes of the review of Part A, for the builder of Part B:**
+   - **Check an imported sign before `withSigns`.** A stored colour that is not 1 to 8 does not disturb the other groups, but
+     `withSigns` leaves it as it is, and the database refuses it.
+   - **`isGroupLetters` looks only at the length and at spaces.** It accepts U+0000 and half of a surrogate pair. The check of
+     a group must also call `isStorableText`, as it does for the name.
+   - **The same letters twice, for life:** group "TC" is deleted, a new group takes "TC", and then the old one comes back, by
+     Undo, by an import or by the restore file. **To decide:** do both keep "TC", or does one get new letters?
+   - **For the owner's card with the real screens:** the numbers can mislead. "Group 1", "Group 10" and "Group 2" give G1, G2
+     and G3. "B1 Monday", "B1 Morning" and "B2 Evening" give BM, B2 and BE, so a B1 group shows "B2". "Anna B" and "Анна В"
+     give AB and А2. These pairs look alike and are not caught: Ё and Ë, Ї and Ï, and the letters "ТЗ" beside "T3".
+3. **The screens:** everything in the test conditions C14 to C32.
+4. **The dependency:** `@fullcalendar/react` 7.2.0 and `temporal-polyfill` 1.0.9.
+5. **Clean up:** `mondayOf` and `addDays` of `app/src/week.ts` go with the old week list. One test of `amounts.test.ts`
+   uses them.
+
+## Product risks
+
+R1, R2 and R7 are in [testing.md §1.8](../../.claude/context/testing.md#18-product-risks) and the owner has not rated them,
+so they count as medium. The numbers of the other rows are the builder's.
+
+| Risk                                                                            | Likelihood | Impact | Risk level | Effect on testing                                                                  |
+| ------------------------------------------------------------------------------- | ---------- | ------ | ---------- | ---------------------------------------------------------------------------------- |
+| The money does not fit the period on screen (the main risk of the design)       | 2          | 3      | 6 high     | 3-value boundary values, both ends of each period, fault seeding, the live library |
+| R1: the payment message is wrong, now also for a month with no price of its own | 2          | 3      | 6 high     | The golden messages; `paymentMessageOf` for the new month                          |
+| R4: an edit is lost or refused, because an old tab does not know the two fields | 2          | 3      | 6 high     | Old tab × new server and new tab × old server; fault seeding                       |
+| The new version runs before the columns exist: every planner route answers 500  | 1          | 3      | 3 medium   | The release steps, in this order; the suite with the columns alone                 |
+| R7: a control leaves the first screen of a phone                                | 2          | 2      | 4 medium   | Measured positions at 375 × 667 and 375 × 812                                      |
+| A group changes its colour or letters                                           | 2          | 1      | 2 low      | Metamorphic testing over every deleted group                                       |
+| The library breaks the security policy                                          | 1          | 3      | 3 medium   | A count of violations in each view, with a planted one that must be found          |
+
+## Entry criteria
+
+- [x] Batch 8.9a (`ae06422`) is merged.
+- [x] The test basis above is written down.
+- [x] The owner approved the demo, and the teacher has seen it.
+- [x] Batch 10.2 (`fd944b4`, #189) is merged.
+- [ ] Batch 10.3 ([#178](https://github.com/denysLystopadskyy/lesson-planner/issues/178)) is merged. Part B needs it.
+- [x] Part A can pass its own exit criteria with only what it ships: no code of it needs the columns on production.
+
+## Test conditions
+
+**Part A. All are covered.** `V` is `app/src/lesson-value.test.ts`, `G` `app/src/group-signs.test.ts`, `R`
+`app/src/calendar-range.test.ts`, `W` `app/src/calendar-view.test.ts`, `S` `api/planner-schema.test.ts` and `H`
+`api/planner-history.test.ts`.
+
+| ID  | Test condition                                   | Test level                    | Test type             | Technique                        | Coverage items                                                                                                                                                                          | File |
+| --- | ------------------------------------------------ | ----------------------------- | --------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| C1  | The value of one lesson                          | Component testing             | Functional, black-box | Decision table testing           | 15: 6 states × number of people known or not; another charged month; a free lesson; the dearest lesson                                                                                  | V    |
+| C2  | The value is the lesson's part of the period     | Component testing             | Functional, black-box | Metamorphic testing              | 4: planned, charged in another month, completed, cancelled and still paid                                                                                                               | V    |
+| C3  | The letters that a name gives                    | Component testing             | Functional, black-box | Equivalence partitioning         | 20: words, digits, spaces, signs, Cyrillic, letters in two parts, ß, emoji, letters above 65,536                                                                                        | G    |
+| C4  | Two groups never get the same letters            | Component testing             | Functional, black-box | Equivalence partitioning         | 22: the second, the third, the order, the same position, letters of her own, look-alike letters, 20 groups; saved look-alike letters; each of the 13 look-alike pairs; 34 and 35 groups | G    |
+| C5  | The colour of a group                            | Component testing             | Functional, black-box | Boundary value analysis, 3-value | 13: 0, 1, 7, 8, 9 and 17 groups; groups 1 and 9; a free colour; the colour with the fewest groups; beside a stored 0, 9, 10 and 1.5                                                     | G    |
+| C6  | A group keeps its sign for life                  | Component testing             | Functional, black-box | Metamorphic testing              | 15: nine groups, each one deleted; another order; new names; a new first group; the same object; nothing given is changed                                                               | G    |
+| C7  | The limits of a colour and of the letters        | Component testing             | Functional, black-box | Boundary value analysis, 3-value | 22: 9 colours, 13 letters                                                                                                                                                               | G    |
+| C8  | The days that the library shows are `periodOf`'s | Component testing             | Functional, black-box | Boundary value analysis          | 57: 3 zones × 3 views × 6 dates, recorded; 2 device zones; one week worked out by hand                                                                                                  | R    |
+| C9  | The view that she used last                      | Component testing             | Functional, black-box | Equivalence partitioning         | 15: 3 views; the first time; only the last one; 6 wrong values; a refused read and write; the name of the key, and that it is no old key                                                | W    |
+| C10 | The checks of the two columns, and the app's     | Component integration testing | Functional, black-box | Boundary value analysis, 3-value | 18: 7 colours and 11 letters, in the database and in `limits.ts`                                                                                                                        | S    |
+| C11 | The code of before works with the columns        | Component integration testing | Functional, black-box | Equivalence partitioning         | 5: an old row, today's insert and update, a saved group keeps its sign, a replaced planner has none                                                                                     | S, H |
+| C12 | The restore file brings the sign back            | Component integration testing | Functional, black-box | State transition testing         | 8: part A and part B × a history with and without the columns; in part B a group unchanged, changed and deleted                                                                         | H    |
+| C34 | An empty value of the database is no sign        | Component testing             | Functional, black-box | Equivalence partitioning         | 5: both empty; only the letters empty; only the colour empty; only a colour; only letters                                                                                               | G    |
+
+**219 coverage items, all covered.** C34 came with the review.
+
+**Part B. None is covered yet.** The items are counted when the tests are written.
+
+| ID  | Test condition                                         | Test level                    | Test type                              | Technique                        | Coverage items                                                                                                                                                                                  |
+| --- | ------------------------------------------------------ | ----------------------------- | -------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C13 | The sign is saved, and an old tab cannot lose it       | Component integration testing | Functional, black-box                  | Decision table testing           | Sent or missing × stored or empty × new group, changed group or replacement; a repeated save; a wrong colour and wrong letters; the history                                                     |
+| C14 | Every edit saves the missing signs first               | Component testing             | Functional, black-box                  | State transition testing         | First edit, second edit; deleting one of two groups with the same letters; Undo of the first edit; an import with and without signs; a group item keeps its sign through `withScreenGroups`     |
+| C15 | The money fits the period on screen                    | System testing                | Functional, black-box                  | Boundary value analysis, 3-value | 3 views × the first and last day and the days beside them; previous, next, Today and a change of view; days of another month in the month view; two currencies, hers first; no number of people |
+| C16 | The live library shows the days of `periodOf`          | System testing                | Functional, black-box                  | Boundary value analysis          | The cases of C8 in the built app                                                                                                                                                                |
+| C17 | The calendar opens in the view used last, on today     | System testing                | Functional, black-box                  | State transition testing         | First time; each view, then a reload; the account's day is not the device's day                                                                                                                 |
+| C18 | Each lesson stands at its own day and time             | System testing                | Functional, black-box                  | Equivalence partitioning         | With a time; with none (row "No time"); an end after midnight; both clock changes; another time zone of the device; each of the 5 states                                                        |
+| C19 | Lessons at the same time                               | System testing                | Functional, black-box                  | Boundary value analysis, 3-value | 1, 2, 3, 4 and 5 at once in the week; 3, 4 and 5 in a cell of the month; "+2" and "2 more" open the day                                                                                         |
+| C20 | The hours that are drawn                               | Component testing             | Functional, black-box                  | Boundary value analysis, 2-value | No lesson; 8, 9 and 10 hours of lessons; 5, 6 and 7 in Day; lessons at 00:00 and 23:30                                                                                                          |
+| C21 | **Add lesson** keeps one active lesson a group and day | System testing                | Functional, black-box                  | Decision table testing           | Day free or taken × group with or without usual times × from the button or from a day; a day that does not exist; the calendar goes to the new lesson                                           |
+| C22 | The panel changes the start time                       | System testing                | Functional, black-box                  | Equivalence partitioning         | A new time; no time; a group with no usual times; a closed lesson; price × people, no number of people, and a lesson that does not count; a past lesson shows no "To confirm"                   |
+| C23 | The bar with Undo                                      | System testing                | Functional, black-box                  | State transition testing         | Add, Undo; new time, Undo; a second action; another place; changes from another device take the offer away (DEF-062)                                                                            |
+| C24 | The payment message through the month                  | System testing                | Functional, black-box                  | Scenario-based testing           | 3 taps through Groups, 4 through the month; the text is the one of `paymentMessageOf`; **a month with a lesson and no price of its own**; a moved lesson stays in its charged month             |
+| C25 | **Show** hides a group                                 | System testing                | Functional, black-box                  | State transition testing         | One hidden, all hidden, shown again; the money and its title "3 of 4 groups"; a reload shows all                                                                                                |
+| C26 | The letters in **Edit**                                | System testing                | Functional, black-box                  | Boundary value analysis, 3-value | 0, 1, 2 and 3 characters; small letters; a space; letters of another group; a new name keeps the letters                                                                                        |
+| C27 | The security policy holds with the library             | System testing                | Non-functional: security               | Checklist-based testing          | 3 views, the panel, "+2" and the phone; no violation; a planted one is found; `vercel.json` is unchanged                                                                                        |
+| C28 | Keyboard                                               | System testing                | Non-functional: accessibility          | Checklist-based testing          | In each view: reach and open each lesson; the focus after the panel closes, after a new time and after Undo; no trap; every control at least 24 × 24 pixels                                     |
+| C29 | Screen reader, as far as a tool can tell               | System testing                | Non-functional: accessibility          | Checklist-based testing          | axe in each view and the panel; the name of a lesson has the group, the time and the state; the badge is not read twice; a new period is announced                                              |
+| C30 | The phone                                              | System testing                | Non-functional: usability              | Checklist-based testing          | 375 × 667: the first lesson at 339 and Payment messages above the bar (call 13); a lesson row of 44; the week as a list with empty days; the sheet. 375 × 812: no scroll                        |
+| C31 | The look, and the size of the app                      | System testing                | Non-functional: usability, performance | Checklist-based testing          | Pixel baselines on both platforms; compressed size before and after, against about 81 kB more                                                                                                   |
+| C32 | Only the view is in `localStorage`                     | System testing                | Non-functional: security               | Checklist-based testing          | Signed out: no key. Signed in, after a change of view: one key                                                                                                                                  |
+| C33 | The columns on Neon                                    | System integration testing    | Functional, black-box                  | Checklist-based testing          | The release steps below, on a branch of production and then on production                                                                                                                       |
+
+**Not covered by any row:** a real phone and a real screen reader. A person must try them.
+
+## Tasks
+
+- [x] Stage 1: the research, the demo and the approval.
+- [x] Part A: the value of a lesson, the signs, the range, the last view, the columns and the restore file.
+- [ ] Part B, after 10.3 is on `main`: merge `main` into the branch, save the sign (C13, C14), then the screens.
+- [ ] The release steps for the columns.
+- [x] Records of Part A: the plan, the hub, `data-modeling.md`, `backend.md` and the list of research reports.
+- [ ] Records of Part B: see "Texts for the context files".
+
+## TDD log
+
+| Step  | Commit    | Command                                                                       | Result                                                                                                   |
+| ----- | --------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Red   | `6407c77` | `npx vitest run app/src/lesson-value.test.ts`                                 | fails with: `not implemented` (19 failed)                                                                |
+| Green | `dce4fba` | `npx vitest run app/src/lesson-value.test.ts`                                 | passes (19)                                                                                              |
+| Red   | `541648e` | `npx vitest run app/src/group-signs.test.ts`                                  | fails with: `not implemented` (73 failed)                                                                |
+| Green | `59d09fd` | `npx vitest run app/src/group-signs.test.ts`                                  | passes (73)                                                                                              |
+| Red   | `b7b56fe` | `npx vitest run app/src/calendar-range.test.ts app/src/calendar-view.test.ts` | fails with: `not implemented` (70 failed, 2 passed)                                                      |
+| Green | `32930db` | `npx vitest run app/src/calendar-range.test.ts app/src/calendar-view.test.ts` | passes (72)                                                                                              |
+| Red   | `3e1d813` | `npx vitest run api/planner-schema.test.ts`                                   | fails with: `to have a length of 4 but got 3` (20 failed)                                                |
+| Red   | `3e1d813` | `npx vitest run api/planner-history.test.ts`                                  | fails with: `column "color" of relation "groups" does not exist` (4 failed)                              |
+| Green | `c62b0ef` | `npx vitest run api/planner-schema.test.ts`                                   | passes (97)                                                                                              |
+| Green | `c574620` | `npx vitest run api/planner-history.test.ts`                                  | passes (24)                                                                                              |
+| Red   | `fb648e4` | `npx vitest run app/src/group-signs.test.ts`                                  | fails with: `Cannot read properties of null (reading 'replace')` (4 failed, 76 passed)                   |
+| Green | `04163f0` | `npx vitest run app/src/group-signs.test.ts`                                  | passes (80)                                                                                              |
+| Test  | `bd99ada` | `npx vitest run app/src/group-signs.test.ts app/src/calendar-view.test.ts`    | Characterization from the review. Passes at once (112); each test fails on its own fault, N1 to N7       |
+| Test  | `8d6f9b6` | `npx vitest run api/planner-history.test.ts`                                  | Characterization (C11). Passes at once (26). One test fails on fault S1, the other on the default colour |
+
+- **Red `6407c77`, `541648e` and `b7b56fe`:** new modules and functions as stubs. In the last one two tests pass: one counts
+  the recorded cases, and one reads the name of the key.
+- **Red `3e1d813`:** 20 tests of the schema and 4 of the history fail, each because a column or the migration is missing.
+- **Red `fb648e4`:** the three empty values of C34, and a stored colour 10. The other three wrong colours (0, 9 and 1.5) pass
+  there already.
+- **`main` was merged three times** into the branch, and nothing was rebased, so every commit above keeps its name.
+- **The columns alone, `c62b0ef`:** the whole unit suite ran there. 2,877 tests passed and 3 failed: the three tests of the
+  restore file that the next commit makes pass. So today's server works with the columns. The fourth new test of the
+  restore file, "a version from before the columns leaves the group its colour and letters", passes there already: the
+  old file does not touch the columns. Faults B2 and B3 make it fail.
+- **`8d6f9b6`, the test of a replacement,** pins what the server of today does. C13 decides whether it stays: when the new
+  version sends the signs, a replacement keeps them.
+- **`8951f59`** changes only an id in a test of C11. The check for personal data read the old one as a bank number.
+
+## Acceptance criteria
+
+From issue #179.
+
+- [ ] **Given** lessons of four groups **When** she opens the app on a wide screen **Then** she sees them in the day, the
+      week or the month, the ones with no time in a row of their own, and two at the same time side by side.
+- [ ] **Given** a phone **When** she opens the week **Then** it is a list of all seven days.
+- [ ] **Given** any view and any period **When** she looks at the money **Then** it is the sum of the lessons of exactly
+      that period, for each currency.
+- [ ] **Given** groups with a colour and letters **When** she deletes, adds or renames a group **Then** every other group
+      keeps its colour and its letters.
+- [ ] **Given** a group with a lesson on a day **When** she adds another lesson there **Then** the app refuses and says why.
+- [ ] **Given** a planned lesson **When** she changes its start time in the panel **Then** the lesson stands at the new
+      time, and **Undo** takes it back.
+- [ ] **Given** the month of a group **When** she wants the payment message **Then** she has it after 3 taps through
+      Groups, or 4 through the month.
+
+## Release steps for the columns
+
+**The orchestrating session runs these steps, and only with the owner's yes.** The builder ran nothing on Neon.
+
+**When.** Before the merge of **Part B**, because its code will answer `500` without the columns. Any time after the merge of
+Part A is right. **Best before the push of Part B:** a
+preview gets a copy of production at its first build, so a preview from before the columns has no working planner.
+
+**Step 1. Read the fingerprint of today.** Keep both values.
+
+```sql
+select count(*) as groups,
+  md5(string_agg((to_jsonb(g) - 'color' - 'letters')::text, '|' order by g.user_id, g.id)) as fingerprint
+from groups g;
+```
+
+**Step 2. The statements,** exactly as in `db/migrations/0003_group_signs.sql`. First on a temporary branch of production,
+then on production.
+
+```sql
+ALTER TABLE "groups" ADD COLUMN "color" integer;
+ALTER TABLE "groups" ADD COLUMN "letters" text;
+ALTER TABLE "groups" ADD CONSTRAINT "groups_color_check" CHECK ("groups"."color" between 1 and 8);
+ALTER TABLE "groups" ADD CONSTRAINT "groups_letters_check" CHECK (char_length("groups"."letters") between 1 and 2
+        and btrim("groups"."letters") = "groups"."letters");
+```
+
+They change no row and no value. The columns can be empty and have no default, so Postgres does not write the table again.
+Each `check` reads the table once, and a save waits for that moment.
+
+**Step 3. Read back.** On PGlite, with two invented groups, the answers were:
+
+```sql
+select column_name, data_type, is_nullable, column_default
+from information_schema.columns
+where table_schema = 'public' and table_name = 'groups' and column_name in ('color', 'letters')
+order by column_name;
+-- color, integer, YES, null
+-- letters, text, YES, null
+
+select conname, convalidated, pg_get_constraintdef(oid) as definition
+from pg_constraint
+where conrelid = 'public.groups'::regclass
+  and conname in ('groups_color_check', 'groups_letters_check')
+order by conname;
+-- groups_color_check, true, CHECK (((color >= 1) AND (color <= 8)))
+-- groups_letters_check, true, CHECK ((((char_length(letters) >= 1) AND (char_length(letters) <= 2)) AND (btrim(letters) = letters)))
+
+select count(*) as groups, count(color) as with_color, count(letters) as with_letters from groups;
+-- with_color 0, with_letters 0
+```
+
+**Step 4. Run step 1 again.** Both values must be the same as before, if nobody saved in between.
+
+**Step 5. Use the live app of before once:** open it and save one change of a group. It must save as always.
+
+**The way back:** `git revert` of the code, and the columns stay. She then reloads every open tab. Do not drop the columns:
+a migration only adds (DM-22), and her letters would be lost.
+
+**`db/runbooks/restore-planner.sql` needs the columns from this commit on.** On a database without them it stops with an
+error and changes nothing.
+
+## Texts for the context files
+
+Part A records its own decisions: DM-45 and DM-46 in `data-modeling.md`, the columns in `backend.md`, and the key of the last
+view in `storage-data-contract.md`, as prepared. These texts go in
+with Part B, because nothing of them is true before:
+
+- **data-modeling.md:** _A save that does not name a new field keeps what is stored. Only a value replaces a value._
+- **storage-data-contract.md:** the key `lessonCalendarView` is then in use.
+- **backend.md:** the two limits about old tabs above.
+- **react-migration.md or the file that the owner names for dependencies:** FullCalendar 7.2.0, with a link to RP-18.
+- **The plan:** the two fields of `GroupItem` in "Names that several batches share".
+
+## Exit criteria
+
+**Part A:**
+
+- [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`, `test:unit`, `test:e2e` exit 0
+      in CI.
+- [x] Coverage: 219 / 219 coverage items (C1 to C12 and C34).
+- [x] The TDD log is complete.
+- [x] Every new anomaly has a DEF row or an explanation on this page. None was found.
+- [x] No code that runs on production names the two columns, and the pull request adds no dependency.
+- [x] Counts: `test:unit` 3,220 passed, 12 skipped (214 new). `test:e2e` 545 passed, 11 skipped; no spec changed.
+
+**Part B:** the same commands, C13 to C33, the release steps for the columns, and the card that compares the real screens
+with the demo. Not started.
+
+## Confirmation and regression testing
+
+No defect is fixed here. **Impact analysis of Part A:**
+
+- **`amountsOf` was rewritten inside.** Its 119 tests pass unchanged, and no screen calls it yet.
+- **`shared/limits.ts` has two new functions.** The app and the server use this file. `npm run build:api` gives the same
+  `api/[...all].js` as before, byte for byte.
+- **The new columns** reach every test on PGlite and the local server of the browser suite. Both suites ran whole.
+- **The restore file** changed for every group. Its older tests pass unchanged.
+
+## Fault seeding
+
+59 faults, each put in alone on 2027-01-01. All are caught. After the review, the 21 faults of the signs ran again with the 10
+new ones.
+
+| Defects put in on purpose                                                                                                                                                                                                                                                                                                                                           | Caught by       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| **V, 7 in `lessonValueOf`:** the price of the group and not of the month; an unknown number is 1; a given lesson takes today's values; a cancelled one that is not paid counts; 32 bits; 1 too much; the currency of the group for a given lesson. **Each one fails `lesson-value.test.ts` and `amounts.test.ts`**                                                  | C1, C2          |
+| **G, 17 in `group-signs.ts`:** saved colours or letters not counted; look-alike letters not seen; the order of the list; no order by id; letters in two parts; units of UTF-16; small letters; the hyphen; the comma; always colour 1; the last free colour; only 2 to 9; a saved colour or saved letters made again; always a new object; new letters not reserved | C3 to C6        |
+| **L, 4 in `limits.ts`:** nine colours; three letters; UTF-16; a space                                                                                                                                                                                                                                                                                               | C5, C7          |
+| **R, 4 in `calendar-range.ts`:** the end belongs to the range; the end less 24 hours; the first day in UTC; the zone of the device                                                                                                                                                                                                                                  | C8              |
+| **W, 5 in `calendar-view.ts`:** another first view; any stored value; another key; a refused write or read stops her                                                                                                                                                                                                                                                | C9              |
+| **D, 6 in the migration:** colour 0; colour 9; bytes; spaces; colour 1 as a default; letters that must be there                                                                                                                                                                                                                                                     | C10, C11        |
+| **B, 5 in the restore file:** part A forgets the colour, empties the colour, empties the letters; part B keeps the colour of now, empties the letters                                                                                                                                                                                                               | C12             |
+| **N, 10 after the review:** half a sign is a whole one (N1); saved letters compared as text (N2); the pair X missing (N3); Н paired with N (N4); two pairs changed (N5); another name of the key (N6); "??" when nothing is free (N7); `null` is a saved colour (N8); `null` is saved letters (N9); a wrong colour is counted (N10)                                 | C4, C5, C9, C34 |
+| **S1 in `save.ts`:** a save empties the colour. It proves "a changed group keeps its sign" of `8d6f9b6`. The colour 1 as a default, above, proves the other test of that commit, "a replacement … leaves its groups without one"                                                                                                                                    | C11             |
+
+## Results
+
+Part A, on 2027-01-01, on the branch with `main` at `5bf7c9d` merged in, after the fix round:
+
+- `test:unit`: 3,220 passed, 12 skipped. 214 tests are new.
+- `test:e2e`: 545 passed, 11 skipped. No spec changed.
+- `format:check`, `lint`, the three type checks and `check:pii` exit 0.
+- `scripts/check-tdd-evidence.mjs` ran locally: each of the six Red rows fails at its commit with the stated message and
+  passes at the head.
+- `api/[...all].js` is unchanged after `npm run build:api`.
+- No dependency is added, and nothing ran on Neon.
+- **Review of #192** at `faaf271`, by an independent reader who seeded 72 faults and reran every Red and Green: no blocker.
+  It confirmed that no deployed code touches the two columns. The fix round made `null` mean "no sign", kept a wrong stored
+  colour from disturbing the next group, and added 25 tests.
+
+- **Not verified:** the columns on Neon; the live library beside `periodOf` (C16); a real phone; a real screen reader;
+  dragging on a laptop with a touch screen; text at 200 %.
+
+## Merge order and dependencies
+
+**Part A** depends on 8.8a and 8.9a. Deployable: yes. The app does not load the new modules, except `shared/limits.ts`, where
+two new functions wait unused. **The way back:** `git revert`; nothing is stored. Its pull request says `Part of #179`, so
+the merge does not close the issue.
+
+**Part B** depends on Part A, 10.3 and the columns on production. Its pull request ends with `Closes #179`.

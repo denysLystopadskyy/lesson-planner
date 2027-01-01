@@ -24,10 +24,12 @@ built with Vite, in `app/`.
   compared with her old `data` document, which is untouched.
 - **GitHub Pages is retired** (batch 4.4): disabled on 2026-12-10. The old site
   had no sign-in and kept data only in `localStorage`.
-- **Every preview copies her data.** A Vercel preview gets a Neon branch, and a
-  Neon branch copies production (DEF-035, high). A pull request that cannot
-  change the deployment builds no preview (batch DEF-035a), but Neon still
-  makes its branch.
+- **A preview copies her data, so a pull request gets none.** A Vercel preview
+  makes Neon copy production (DEF-035). Since batch DEF-035b (2027-01-01) a
+  branch named `claude/…` or `revert-…` gets no deployment; any other name still
+  does. **Name every branch `claude/…`.**
+  A preview is made only on request
+  ([deployment.md](.claude/context/deployment.md)).
 
 ## How we test and build — read before any work
 
@@ -76,7 +78,9 @@ The phases, the merge order and every batch page are in the
   ([#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101);
   decided by the owner on 2026-12-21, in chat: "Checks only"). `tdd-evidence`
   is not required, because it fails a revert; read it before every merge
-  ([deployment.md](.claude/context/deployment.md)). Merge only on green CI.
+  ([deployment.md](.claude/context/deployment.md)). Merge only on green CI: use
+  `gh pr checks <n> --required` and read `tdd-evidence` by name, because one
+  Vercel status stays "pending" on every pull request.
 - **The next work is the rest of Phase 8 and Phase 10, then Phase 9** (lesson
   tracking, approved 2026-12-17; the redesign batch plan, approved 2026-12-31):
   the [plan](docs/superpowers/plans/2026-12-17-lesson-tracking.md) has every

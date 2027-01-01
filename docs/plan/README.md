@@ -75,8 +75,8 @@ What is still owed is a list of GitHub issues, and each batch has its own issue
 before is in `065f727:docs/plan/README.md`. Each issue links to the page or
 record that holds the detail.
 
-- **Security and data:** [#102](https://github.com/denysLystopadskyy/lesson-planner/issues/102) (DEF-035, a preview copies her data),
-  [#106](https://github.com/denysLystopadskyy/lesson-planner/issues/106) (the preview guard does not stop the Neon copy),
+- **Security and data:** [#102](https://github.com/denysLystopadskyy/lesson-planner/issues/102) (DEF-035: since [DEF-035b](def-035-no-automatic-previews.md) a pull request gets no preview; a preview made on request still copies her data),
+  [#106](https://github.com/denysLystopadskyy/lesson-planner/issues/106) (the preview guard does not stop the Neon copy; solved by DEF-035b),
   [#101](https://github.com/denysLystopadskyy/lesson-planner/issues/101) (the `checks` job is a required check on `main` since 2026-12-21, owner: "Checks only"; closed with pull request #164 on 2026-12-21), [#103](https://github.com/denysLystopadskyy/lesson-planner/issues/103) (backups reach
   back 6 hours; the retention period and Neon's 90-day rule). #103 (batch 7.7) is a post step after batch 8.10
   (owner, 2026-12-19: "Postpone backups as post steps in our plan"); it is no longer a condition of batch 8.6.
@@ -98,8 +98,8 @@ record that holds the detail.
 - **From batch 7.4:** two items with no issue yet, both on the
   [7.4 page](p7-04-server-in-several-files.md) under "Still open": signed in
   on the live site, loading and saving are not confirmed after the server
-  split; and the preview guard does not count `scripts/`, although Vercel's
-  build runs one script.
+  split; and the preview guard did not count `scripts/build-api.mjs`, which
+  Vercel's build runs (solved by [DEF-035b](def-035-no-automatic-previews.md)).
 - **From DEF-049** ([page](def-049-broken-character.md)): DEF-049 is fixed, which the 8.4 line below was
   written before. DEF-056 (a very deep body is a `500`, found by its review) is open.
 - **Lesson tracking, from batch 8.1:** [#139](https://github.com/denysLystopadskyy/lesson-planner/issues/139) (fix DEF-036 to DEF-039),
@@ -118,7 +118,7 @@ record that holds the detail.
 - **Block the screen while a whole-planner operation runs:** [#166](https://github.com/denysLystopadskyy/lesson-planner/issues/166), design only, low priority, not scheduled.
 - **Housekeeping and friends:** [#116](https://github.com/denysLystopadskyy/lesson-planner/issues/116) (old branches and preview
   databases; the preview branches of #116 itself were deleted on 2026-12-18),
-  [#144](https://github.com/denysLystopadskyy/lesson-planner/issues/144) (delete the Neon preview branch when a pull request closes),
+  [#144](https://github.com/denysLystopadskyy/lesson-planner/issues/144) (delete the Neon preview branch when a pull request closes: two settings of the owner, steps O1 and O2 of [DEF-035b](def-035-no-automatic-previews.md)),
   [#117](https://github.com/denysLystopadskyy/lesson-planner/issues/117) (the checklist before the first friend joins).
 
 ## Batches
@@ -231,6 +231,7 @@ in the full hub at `39106ad`.
 | [8.6b](p8-06b-the-switch.md)                                      | The switch: her planner moves into the tables                                                        | Merged 2026-12-31, #159         |
 | [8.6e](p8-06e-environment-branch-rule.md)                         | The first check of that workflow asks for "main only" and no administrator bypass                    | Merged 2026-12-21, #164         |
 | [DEF-066](def-066-hook-time-limit.md)                             | A hook that starts a database gets 60 seconds, not 10                                                | Merged 2026-12-21, #165         |
+| [DEF-035b](def-035-no-automatic-previews.md)                      | No automatic preview for a pull request                                                              | In review                       |
 | [8.6c](p8-06c-replaced-on-another-device.md)                      | After a replacement on another device: reload, and no old Undo                                       | Merged 2026-12-31, #168         |
 | [8.7](p8-07-lesson-times.md)                                      | Participants, usual times, lesson times and the time zone                                            | Merged 2026-12-31, #170         |
 | [8.8a](p8-08a-lesson-rules.md)                                    | Rules to confirm, cancel, postpone, move and undo (no screen)                                        | Merged 2026-12-31, #183         |
@@ -239,7 +240,8 @@ in the full hub at `39106ad`.
 | 10.3                                                              | Three places and the Groups page: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Being built, #178               |
 | [8.9a](p8-09a-amounts.md)                                         | Amounts for any period, rules (no screen)                                                            | Merged 2027-01-01, #186         |
 | [8.9b, rules](p8-09b-counts.md)                                   | The counts of a month (no screen)                                                                    | Merged 2027-01-01, #188         |
-| 10.4                                                              | The calendar and the money                                                                           | Demo approved, #179             |
+| [10.4, rules](p10-04-calendar.md)                                 | The value of a lesson, the signs of groups, two columns as a file (no screen)                        | In review, #179                 |
+| 10.4                                                              | The calendar and the money: screens, with the bar with Undo and the columns on production            | Demo approved, #179             |
 | [8.8b, rules](p8-08b-lists.md)                                    | The lists to confirm (no screen)                                                                     | Merged 2027-01-01, #190         |
 | 8.11                                                              | The teacher's late cancel and the free lesson, rules and data (no screen)                            | Planned, issue to be opened     |
 | 8.8b                                                              | Actions on a lesson: screens                                                                         | Planned, #173                   |
