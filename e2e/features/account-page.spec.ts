@@ -454,8 +454,8 @@ teacher.describe("10.2 C17 Clear All Data — state transition testing", () => {
         }),
       ).toBeFocused();
 
-      // An Enter pressed at once saves a file, deletes nothing, and the
-      // question stays.
+      // Enter saves a file, deletes nothing, and the question stays.
+      await accountPage.questionTakesAnswers();
       const download = page.waitForEvent("download");
       await page.keyboard.press("Enter");
       expect((await download).suggestedFilename()).toMatch(/\.json$/);

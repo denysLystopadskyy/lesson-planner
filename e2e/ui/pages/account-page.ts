@@ -105,8 +105,18 @@ export class AccountPage {
     await expect(this.section).toBeHidden();
   }
 
+  /**
+   * A question takes no press in its first half second (test condition C22), so
+   * a spec that presses a button, or Enter on it, waits for this.
+   */
+  async questionTakesAnswers() {
+    await expect(this.question).toBeVisible();
+    await expect(this.question).not.toHaveAttribute("data-too-early");
+  }
+
   /** Presses a button of the open question. */
   async answer(button: string) {
+    await this.questionTakesAnswers();
     await this.question.getByRole("button", { name: button }).click();
   }
 

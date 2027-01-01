@@ -46,6 +46,16 @@ const dialog = (page: Page) => page.locator("#eraseAccountModal");
 const openEntry = (page: Page) =>
   page.getByRole("button", { name: "Delete my account and data" });
 
+/**
+ * Opens the confirmation and waits until it takes an answer: a press in its
+ * first half second is ignored (batch 10.2, test condition C22).
+ */
+const openConfirmation = async (page: Page) => {
+  await openEntry(page).click();
+  await expect(dialog(page)).toBeVisible();
+  await expect(dialog(page)).not.toHaveAttribute("data-too-early");
+};
+
 const isDeleteRows = (url: string, method: string) =>
   method === "DELETE" && new URL(url).pathname === "/api/planner";
 
@@ -89,7 +99,7 @@ signedIn.describe("C3 Delete my account and data — scenario-based", () => {
         if (isDeleteRows(r.url(), r.method())) deletes.push(r.url());
       });
 
-      await openEntry(page).click();
+      await openConfirmation(page);
 
       await expect(dialog(page)).toBeVisible();
       expect(deletes).toEqual([]);
@@ -100,7 +110,7 @@ signedIn.describe("C3 Delete my account and data — scenario-based", () => {
   signedIn(
     "The confirmation names what goes, and its safe action has the focus",
     async ({ page }) => {
-      await openEntry(page).click();
+      await openConfirmation(page);
 
       // What goes: her planner with its counts, every earlier version, and the
       // sign-in record. The wording does not promise more than the app can do.
@@ -130,10 +140,10 @@ signedIn.describe("C3 Delete my account and data — scenario-based", () => {
   );
 
   signedIn(
-    "Pressing Enter the moment the confirmation opens deletes nothing",
+    "Enter on the open confirmation saves a file and deletes nothing",
     async ({ page, request, sessionToken }) => {
       if (sessionToken === null) throw new Error("signed in without a token");
-      await openEntry(page).click();
+      await openConfirmation(page);
       await expect(dialog(page)).toBeVisible();
 
       const download = page.waitForEvent("download");
@@ -149,7 +159,7 @@ signedIn.describe("C3 Delete my account and data — scenario-based", () => {
     "Download a backup first saves a file and deletes nothing",
     async ({ page, request, sessionToken }) => {
       if (sessionToken === null) throw new Error("signed in without a token");
-      await openEntry(page).click();
+      await openConfirmation(page);
 
       const [download] = await Promise.all([
         page.waitForEvent("download"),
@@ -167,11 +177,11 @@ signedIn.describe("C3 Delete my account and data — scenario-based", () => {
     "Cancel and Escape close the confirmation and delete nothing",
     async ({ page, request, sessionToken }) => {
       if (sessionToken === null) throw new Error("signed in without a token");
-      await openEntry(page).click();
+      await openConfirmation(page);
       await dialog(page).getByRole("button", { name: "Cancel" }).click();
       await expect(dialog(page)).toHaveCount(0);
 
-      await openEntry(page).click();
+      await openConfirmation(page);
       await page.keyboard.press("Escape");
       await expect(dialog(page)).toHaveCount(0);
 
@@ -194,7 +204,7 @@ signedIn.describe("C3 Delete my account and data — scenario-based", () => {
         status: 200,
         body: { success: true, message: "User deleted" },
       });
-      await openEntry(page).click();
+      await openConfirmation(page);
 
       await dialog(page)
         .getByRole("button", { name: "Yes, delete my account and data" })
@@ -224,7 +234,7 @@ signedIn.describe("C3 Delete my account and data — scenario-based", () => {
         status: 400,
         body: { message: "User deletion is not enabled" },
       });
-      await openEntry(page).click();
+      await openConfirmation(page);
 
       await dialog(page)
         .getByRole("button", { name: "Yes, delete my account and data" })
@@ -247,7 +257,7 @@ signedIn.describe("C3 Delete my account and data — scenario-based", () => {
         status: 200,
         body: { success: true, message: "Verification email sent" },
       });
-      await openEntry(page).click();
+      await openConfirmation(page);
 
       await dialog(page)
         .getByRole("button", { name: "Yes, delete my account and data" })
@@ -281,7 +291,7 @@ signedIn.describe("C3 Delete my account and data — scenario-based", () => {
         }
         await route.continue();
       });
-      await openEntry(page).click();
+      await openConfirmation(page);
 
       await dialog(page)
         .getByRole("button", { name: "Yes, delete my account and data" })
@@ -321,7 +331,7 @@ signedIn.describe("C3 Delete my account and data — scenario-based", () => {
         if (route.request().method() === "DELETE") await gate;
         await route.continue();
       });
-      await openEntry(page).click();
+      await openConfirmation(page);
 
       const status = dialog(page).locator('[role="status"]');
       await expect(status).toBeAttached();
@@ -351,7 +361,7 @@ signedIn.describe("C3 Delete my account and data — scenario-based", () => {
         status: 200,
         body: { success: true, message: "User deleted" },
       });
-      await openEntry(page).click();
+      await openConfirmation(page);
 
       // When the first account is erased,
       await dialog(page)

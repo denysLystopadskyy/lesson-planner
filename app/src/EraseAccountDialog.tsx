@@ -71,6 +71,7 @@ export const EraseAccountDialog = ({
           : "Delete your account and data?"
       }
       describedBy={done ? undefined : "eraseWarning"}
+      ignoresEarlyPress
       onClose={busy || done ? () => undefined : onCancel}
     >
       <div className="modal">

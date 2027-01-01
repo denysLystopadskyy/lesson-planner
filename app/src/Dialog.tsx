@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import styles from "./Dialog.module.css";
+import { useEarlyPressGuard } from "./use-early-press-guard";
 
 /**
  * The shell every dialog in the app sits in.
@@ -49,6 +50,11 @@ type Props = {
    * closes a single dialog. Without it both handlers fire and two dialogs go.
    */
   escapeCloses?: boolean;
+  /**
+   * For a question whose answer can lose something: it takes no press in its
+   * first half second (`use-early-press-guard.ts`). Escape works at once.
+   */
+  ignoresEarlyPress?: boolean;
   children: ReactNode;
 };
 
@@ -59,9 +65,11 @@ export const Dialog = ({
   role,
   onClose,
   escapeCloses = true,
+  ignoresEarlyPress = false,
   children,
 }: Props) => {
   const dialog = useRef<HTMLDialogElement>(null);
+  const guard = useEarlyPressGuard(ignoresEarlyPress);
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -92,6 +100,10 @@ export const Dialog = ({
       className={styles.overlay}
       aria-label={label}
       aria-describedby={describedBy}
+      // For the tests: a press before this is gone is ignored on purpose.
+      data-too-early={guard.tooEarly || undefined}
+      onPointerDownCapture={guard.onPointerDownCapture}
+      onClickCapture={guard.onClickCapture}
       onKeyDown={(event) => {
         // Only in a time field. Preventing the key ends the browser's own
         // close request, so no `cancel` follows. With the picker open, the

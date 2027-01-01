@@ -7,7 +7,8 @@ import styles from "./QuestionDialog.module.css";
  * A question of the app, in the place of the browser's OK and Cancel (plan
  * batch 10.2). Its buttons say what they do, and the safe one has the focus:
  * an Enter pressed at once loses nothing. Escape and a click beside it are the
- * safe answer too.
+ * safe answer too. A press in its first half second is no answer: it was meant
+ * for the page (`use-early-press-guard.ts`).
  *
  * **It does not stop the page,** as the browser's question did. So `App`
  * counts an open question as an editor, and no load replaces the planner that
@@ -56,6 +57,7 @@ export const QuestionDialog = ({
       role="alertdialog"
       label={title}
       describedBy={`${id}Text`}
+      ignoresEarlyPress
       onClose={onClose}
     >
       <div className="modal">
