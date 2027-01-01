@@ -206,15 +206,18 @@ card; since batch 10.2 at 311 and 382. The groups leave that page, so it has no 
 | Red   | `be3c5cc` | `npx playwright test e2e/features/groups-page.spec.ts --grep golden`                    | fails with: `getByRole('navigation', { name: 'Places' })` |
 | Red   | `be3c5cc` | `npx playwright test e2e/features/places.spec.ts --grep twice`                          | fails with: `getByRole('navigation', { name: 'Places' })` |
 | Green | `66b5912` | `npx playwright test e2e/features/groups-page.spec.ts e2e/features/places.spec.ts`      | passes (92)                                               |
-| Red   | `77664d0` | `npx playwright test e2e/features/look-of-controls.spec.ts --grep chosen`               | fails with: `rgb(236, 228, 208)`                          |
-| Green | `e719daa` | `npx playwright test e2e/features/look-of-controls.spec.ts --grep chosen`               | passes (1)                                                |
+| Red   | `416eb0c` | `npx playwright test e2e/features/look-of-controls.spec.ts --grep chosen`               | fails with: `rgb(236, 228, 208)`                          |
+| Green | `0a3296a` | `npx playwright test e2e/features/look-of-controls.spec.ts --grep chosen`               | passes (1)                                                |
 | Red   | `baf6d2a` | `npx playwright test e2e/features/look-of-controls.spec.ts --grep twelve`               | fails with: `Expected: <= 280`                            |
 | Green | `4d0fe26` | `npx playwright test e2e/features/look-of-controls.spec.ts --grep twelve`               | passes (1)                                                |
 
 At `be3c5cc` 91 of the 92 cases failed. The log names two, because the CI job runs each Red again.
 
 **Found after the first Green:** a phone keeps the hover look on what a finger touched last. After a tap on Groups and Back,
-Groups still had the ground of a chosen place. `77664d0` and `e719daa` are its Red and Green.
+Groups still had the ground of a chosen place. Its first Red and Green were `77664d0` and `e719daa`. In CI that Red passed without the fix
+(run 53171333526): the test waited until the button was not pressed, and on a slow machine that is true before the tap
+begins. Now it waits for the finger gone and `:hover` still there. `416eb0c` has the stronger test and takes the fix out, and
+`0a3296a` puts the same fix back, so the log has a Red that fails everywhere.
 
 **Found in the first Linux pictures:** the line of the start card had 0.4 pixels to spare on the Mac. On Linux **Start** went to a
 second line, and the first group stood 32 pixels lower than the approved 280. Two digits ("12 to go") broke the line on the Mac
