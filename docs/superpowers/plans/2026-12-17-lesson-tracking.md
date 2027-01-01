@@ -280,6 +280,22 @@ const amountsOf: (
   planner: { groups: GroupItem[]; lessons: LessonItem[] },
   period: Period,
 ) => PeriodAmounts;
+
+// shared/planner/counts.ts — batch 8.9b, the rules. Built.
+// "Counts for statistics" of the redesign note
+type MonthCounts = {
+  given: number; // completed only; a late cancellation is in cancelledLate
+  cancelledInTime: number; // in fact "not charged": stillPaid is false
+  cancelledLate: number;
+  rescheduled: number; // every lesson with the state moved
+  waiting: number; // postponed, with no new date yet
+};
+// the lessons of the group that are CHARGED in the month; a planned one is in no count
+const countsOf: (
+  lessons: readonly LessonItem[],
+  groupId: Id,
+  month: MonthKey,
+) => MonthCounts;
 ```
 
 ## Phase 7 — Ground work
@@ -464,6 +480,7 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 
 ### 8.9b — Two figures and the counts (#180)
 
+- **Split on 2027-01-01,** so that more work runs at the same time, as the owner asked. **The rules of the counts** are a pull request of their own: [batch page](../../plan/p8-09b-counts.md), in review, she sees nothing new. The two lines "Needs" and "What she sees" below are for **the screens**, which stay in issue #180.
 - **Needs:** 8.8b, 8.9a; the demo approved.
 - **What she sees after the merge:** both figures; given, cancelled and rescheduled lessons counted.
 - **Delivers:** "Given" beside "If every lesson is given"; the line for lessons that did not take place but count; for each month of a group how many lessons were given, cancelled in time, cancelled late and rescheduled (the owner's words: "keep track of canceled event for statistics").

@@ -215,6 +215,18 @@ Owner decision, in chat, 2026-12-17, after reading RP-12.
   - **An unknown number of people is never read as 1.** The planned lessons of
     such a group give no amount, and `groupsWithoutNumber` names the group.
 
+- **Built in batch 8.9b, rules (2027-01-01).** The counts of a month for a
+  group ([page](../../docs/plan/p8-09b-counts.md), `shared/planner/counts.ts`).
+  No table changed, and nothing of it is stored (DM-4).
+  - **DM-40. The counts of a month go by the charged month, and each lesson is
+    in one count or in none.** Completed is "given"; a late cancellation is
+    not, though its money is in "Given" (DM-38). Every moved lesson is
+    "rescheduled", so a lesson that moved twice counts twice. A planned lesson
+    is in none. "Cancelled in time" really means "not charged": only
+    `stillPaid` is stored, and she may decide the charge against the 24 hours.
+    After a move into another month the counts and the money of one month can
+    differ (DM-39). **(the design of 2026-12-31)**
+
 - **Built in batch 10.2 (2027-01-01).** Her defaults for new groups
   ([10.2 page](../../docs/plan/p10-02-account.md)).
   - **DM-41. A default is copied when the group is made, and never followed.** A
