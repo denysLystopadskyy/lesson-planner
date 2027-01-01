@@ -1,8 +1,12 @@
+import type { Page } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
+import { ReviewModal } from "../ui/pages/review-modal";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { formatCurrency } from "../ui/support/formatters";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
+import type { Actor } from "../ui/screenplay/actor";
+import { answerQuestion } from "../ui/screenplay/tasks/account-tasks";
 import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 
 /**
@@ -64,6 +68,108 @@ reviewBackdrop.describe(
         // the top dialog must not close the one that opened it.
         await expect(reviewModal.modal).toBeHidden();
         await expect(groupPage.section).toBeVisible();
+      },
+    );
+  },
+);
+
+/* ---------- Leaving a message that she changed (batch 10.3, B2) ---------- */
+
+const leaving = configureTest({
+  serverState: withLessons(),
+  clipboard: "working",
+});
+
+/** Three ways out that lose what she typed. Copy & Close is the fourth. */
+const WAYS_OUT: Record<string, (page: Page) => Promise<void>> = {
+  Cancel: (page) => new ReviewModal(page).cancel(),
+  Escape: (page) => page.keyboard.press("Escape"),
+  "A tap beside the dialog": (page) => page.mouse.click(4, 4),
+};
+
+const openMessage = async (actor: Actor) => {
+  const { monthlyOverrides, reviewModal } = actor.abilityTo(BrowseTheWeb);
+  await actor.attemptsTo(openGroup("Copy Group"));
+  await monthlyOverrides.copyPaymentMessage(MONTH);
+  await expect(reviewModal.textarea).toBeFocused();
+};
+
+leaving.describe(
+  "10.3 C17 leaving a payment message — decision table testing",
+  () => {
+    for (const [way, leave] of Object.entries(WAYS_OUT)) {
+      leaving(
+        `${way}, the text changed: it asks, and only “Discard it” closes the message`,
+        async ({ actor, page }) => {
+          const { accountPage, monthlyOverrides, reviewModal } =
+            actor.abilityTo(BrowseTheWeb);
+          await openMessage(actor);
+          await reviewModal.textarea.fill("For one parent only");
+
+          await leave(page);
+          await expect(accountPage.question).toHaveAccessibleName(
+            "Discard what you typed?",
+          );
+          await expect(
+            accountPage.question.getByRole("button", { name: "Keep editing" }),
+          ).toBeFocused();
+          await actor.attemptsTo(answerQuestion("Keep editing"));
+          await expect(accountPage.question).toHaveCount(0);
+          await expect(reviewModal.textarea).toHaveValue("For one parent only");
+
+          await leave(page);
+          await actor.attemptsTo(answerQuestion("Discard it"));
+          await expect(reviewModal.modal).toHaveCount(0);
+          await expect(monthlyOverrides.copyButton(MONTH)).toBeFocused();
+          // The next message is the app's own text again.
+          await monthlyOverrides.copyPaymentMessage(MONTH);
+          await expect(reviewModal.textarea).toHaveValue(/^Lessons for June/);
+        },
+      );
+
+      leaving(
+        `${way}, the text not changed: the message closes at once`,
+        async ({ actor, page }) => {
+          const { accountPage, reviewModal } = actor.abilityTo(BrowseTheWeb);
+          await openMessage(actor);
+          // Typed and taken back is not a change.
+          const own = await reviewModal.messageValue();
+          await reviewModal.textarea.fill("Something else");
+          await reviewModal.textarea.fill(own);
+
+          await leave(page);
+          await expect(reviewModal.modal).toHaveCount(0);
+          await expect(accountPage.question).toHaveCount(0);
+        },
+      );
+    }
+
+    leaving(
+      "A double tap beside the dialog does not answer the question",
+      async ({ actor, page }) => {
+        const { accountPage, reviewModal } = actor.abilityTo(BrowseTheWeb);
+        await openMessage(actor);
+        await reviewModal.textarea.fill("For one parent only");
+        await page.mouse.dblclick(4, 4);
+        await expect(accountPage.question).toBeVisible();
+        await expect(reviewModal.textarea).toHaveValue("For one parent only");
+      },
+    );
+
+    leaving(
+      "Copy & Close never asks, and a way out after it does not ask either",
+      async ({ actor, page }) => {
+        const { accountPage, reviewModal } = actor.abilityTo(BrowseTheWeb);
+        await openMessage(actor);
+        await reviewModal.textarea.fill("For one parent only");
+        await reviewModal.copyAndClose();
+        await expect(reviewModal.copyButton).toHaveText("Copied!");
+        await page.keyboard.press("Escape");
+        await expect(accountPage.question).toHaveCount(0);
+        await expect(reviewModal.modal).toHaveCount(0);
+        expect(await page.evaluate(() => window.__copiedText)).toBe(
+          "For one parent only",
+        );
       },
     );
   },

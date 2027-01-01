@@ -845,6 +845,7 @@ teacher.describe(
         // request is the evidence that nothing was.
         expect(opened).toEqual([]);
         await reviewModal.cancel();
+        await actor.attemptsTo(answerQuestion("Discard it"));
         await expect(groupsPage.row("Beta Renamed")).toBeVisible();
       },
     );
