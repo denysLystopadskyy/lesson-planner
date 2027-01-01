@@ -121,6 +121,10 @@ because it pairs with Vitest for unit tests.
   falsely. `Dialog.tsx` is the shared shell; it also remembers the element that
   opened it and puts focus back, because React unmounts the dialog rather than
   closing it, so the browser's own restore never runs.
+  **A dialog cannot refuse Escape for ever** (batch 10.3, fix round 2). Chromium
+  closes it itself after some presses without a click or a typed key, so
+  `Dialog.tsx` opens it again inside that `cancel` event. Test such a dialog with
+  `:modal` and not with `toBeVisible`: a closed one is still drawn.
 - **A clickable card is a `<div>` with a `<button>` inside its heading**, not a
   card-wide button and not `role="button"` (plan batch 2b.2). A `<button>` may
   contain phrasing content only, so wrapping an `<h2>` is invalid; and both

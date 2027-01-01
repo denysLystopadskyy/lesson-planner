@@ -158,7 +158,7 @@ The numbers are the builder's; the owner has not rated them.
 
 ## Test conditions
 
-The five pages that edit are: the form of a group, its lesson dates, its details, Add Group, and the round. C4 to C17 are Part B.
+The five pages that edit are: the form of a group, its lesson dates, its details, Add Group, and the round. C4 to C19 are Part B.
 
 | ID  | Test condition                                                                            | Test level        | Test type                      | Technique                                                        | Coverage items                                                                                                                                                                                                                                                                                                                                                                        | File                                                            |
 | --- | ----------------------------------------------------------------------------------------- | ----------------- | ------------------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -179,6 +179,8 @@ The five pages that edit are: the form of a group, its lesson dates, its details
 | C15 | No groups yet, on Calendar and on Groups; a long name; twelve groups                      | System testing    | Functional, black-box          | Equivalence partitioning                                         | 5: 2 empty pages with **Add your first group**; a long name at 320, 375 and 1280 pixels. Twelve groups are in C5 and C14                                                                                                                                                                                                                                                              | `e2e/features/groups-page.spec.ts`                              |
 | C16 | **Delete Group** asks in the app                                                          | System testing    | Functional, black-box          | State transition testing; boundary value analysis                | 4: **Keep the group**, **Delete group**, Escape; a press 499 ms after the question answers nothing                                                                                                                                                                                                                                                                                    | `groups-page.spec.ts`, `question-second-press.spec.ts`          |
 | C17 | Leaving a payment message                                                                 | System testing    | Functional, black-box          | Decision table testing; error guessing                           | 8: **Cancel**, Escape and a tap beside × the text changed or not; a double tap beside; **Copy & Close**, and Escape right after it                                                                                                                                                                                                                                                    | `e2e/features/template-review-dialogs.spec.ts`                  |
+| C18 | Escape many times in a row in a dialog that refuses it                                    | System testing    | Functional, black-box          | State transition testing; error guessing                         | 5: 13 presses with the focus in the text and on nothing; the press that the browser does not let a page refuse is the one that opens the question; the key held down; 8 presses in the conflict dialog                                                                                                                                                                                | `template-review-dialogs.spec.ts`, `account-page.spec.ts`       |
+| C19 | One payment message after another                                                         | System testing    | Functional, black-box          | State transition testing; error guessing                         | 6: another group's message over a changed one; "Copied!" for one second; a copy and then the next message within the second; a copy that ends after its message was closed; **Cancel** and **Edit the text**, each asked and then the browser's Back                                                                                                                                  | `template-review-dialogs.spec.ts`                               |
 
 Part A has 37 coverage items. In Part B the numbers are test cases of the browser suite; the file has each one by name.
 
@@ -224,6 +226,14 @@ card; since batch 10.2 at 311 and 382. The groups leave that page, so it has no 
 | Green | `46d2a9b` | `npx playwright test e2e/features/template-review-dialogs.spec.ts --grep leaving`       | passes (8)                                                |
 | Red   | `cce743e` | `npx playwright test e2e/features/look-of-controls.spec.ts --grep step`                 | fails with: `viewport ratio`                              |
 | Green | `0da2b07` | `npx playwright test e2e/features/look-of-controls.spec.ts --grep step`                 | passes (4)                                                |
+| Red   | `164696d` | `npx playwright test e2e/features/template-review-dialogs.spec.ts --grep C18`           | fails with: `#reviewModal:modal`                          |
+| Red   | `164696d` | `npx playwright test e2e/features/account-page.spec.ts --grep "stays modal"`            | fails with: `#conflictModal:modal`                        |
+| Green | `feaa0da` | `npx playwright test e2e/features/template-review-dialogs.spec.ts --grep C18`           | passes (3)                                                |
+| Green | `feaa0da` | `npx playwright test e2e/features/account-page.spec.ts --grep "stays modal"`            | passes (1)                                                |
+| Red   | `8f333a5` | `npx playwright test e2e/features/template-review-dialogs.spec.ts --grep "its own"`     | fails with: `For Alpha only`                              |
+| Red   | `8f333a5` | `npx playwright test e2e/features/template-review-dialogs.spec.ts --grep "itself"`      | fails with: `element(s) not found`                        |
+| Red   | `8f333a5` | `npx playwright test e2e/features/template-review-dialogs.spec.ts --grep "one answer"`  | fails with: `Received: 2`                                 |
+| Green | `ceef2b6` | `npx playwright test e2e/features/template-review-dialogs.spec.ts --grep C19`           | passes (5)                                                |
 
 At `be3c5cc` 91 of the 92 cases failed. The log names two, because the CI job runs each Red again.
 
@@ -256,11 +266,12 @@ too. Now the space after the title gives way first; the button stands where it s
 
 - [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`, `test:unit`, `test:e2e` exit 0
       in CI.
-- [x] Coverage: every coverage item of C1 to C17 has a test, and every seeded fault fails at least one.
+- [x] Coverage: every coverage item of C1 to C19 has a test. Every seeded fault with an effect that she can see fails at least
+      one test; three faults have none (Fix round 2).
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
 - [x] Each real screen was compared with the demo at the three sizes.
-- [x] Counts: `test:unit` 3351, `test:e2e` 689, on this machine, after Part B of fix round 1.
+- [x] Counts: `test:unit` 3351, `test:e2e` 702, on this machine, after fix round 2.
 
 ## Confirmation and regression testing
 
@@ -358,7 +369,7 @@ skipped.
 **The real screens beside the demo,** with the same invented groups, at 375 × 667, 375 × 812 and 1280 × 720:
 
 - **Groups on a phone:** the first row starts at 206, and its **Copy message** ends at 326; with the start card 280 and 400;
-  after an import 296 and 416; after a refused save 380 and 500 (the demo: 376 and 496). The bar starts at 609, and at 754 on
+  after an import 296 and 416 (a backup file in which every group has its details); after a refused save 380 and 500 (the demo: 376 and 496). The bar starts at 609, and at 754 on
   the longer phone. So the first message needs no scroll in any of these states.
 - **Taps:** 3 for the first message and 2 for each next one.
 - **Done** in the lesson dates ends at 705, as in the demo: 96 pixels below the top of the bar at 375 × 667, and in view at
@@ -447,16 +458,24 @@ for two buttons, also with no **Enter details** in the list, so a name had 56 to
 - **The height of the rows at 768.** With two buttons a row is 112 high. It was 96 with a short name, and 101 to 128 with the long
   names of the picture. With one button it is 60, and was 80. At 768 × 1024, 6 whole groups are in view while every group needs
   details (7 before), and 13 when none does (9 before).
-- **Left as it is:** "Changed on another device" takes three lines at 640 and at 800, and the header is then 91 high. It was 112
-  or more. One word longer than its column still breaks, or the page would scroll sideways.
+- **"Changed on another device",** measured at every width from 636 to 910. The line has three lines at 640 to 653 and at 800 to
+  816, and the header is then 91 high. It was 152 at 640 and 112 at 800, where the line had two lines. At every other width from
+  640 on the header is 72. So from 864 to 890, outside the range above, it went from 112 to 72, and everything under it stands 40
+  pixels higher.
+- **One long word still breaks,** or the page would scroll sideways. "Internationalization", 20 letters, breaks at 640 to 750 and at
+  864 to 1006; before, from 640 to 1006. The widths depend on the letters: the second reader had a word that breaks up to about 1040.
+- **On phones, as before:** "Conversation" breaks inside the word up to 341 wide, and "Intermediate" up to 337, beside **Enter
+  details**.
 
 **2. The message step: "Fix both (Recommended)".**
 
 - **Cancel**, Escape and a tap beside the dialog dropped a changed text with no question. They now ask "Discard what you typed?",
   like every form, with the focus on **Keep editing**, and a press in the first half second answers nothing. With the text of the
   app they close at once. **Copy & Close** never asks, and a way out in the second after the copy does not ask either.
-- At 320 × 568 **Copy & Close** ended at 558 in a dialog that ends at 552. The field is 32 pixels lower there, and the button
-  ends at 531. The rule is for a screen narrower than 360 pixels and lower than 600. At 375 wide the button did not move.
+- At 320 × 568 **Copy & Close** ended at 558 in a dialog that ends at 552. The field is 32 pixels lower there, and with her own
+  text and a group name on one line the button ends at 531, in full view. With another text or a long name it does not: see Fix
+  round 2, F4. The rule is for every screen narrower than 360 pixels **and** lower than 600, not only for 320 × 568. At 375 wide
+  the button did not move.
 
 **3. Details that no card had named: "Accept them (Recommended)".** The owner accepted these eight:
 
@@ -504,6 +523,72 @@ passed, 12 skipped; `test:e2e` 689 passed, 11 skipped. The fingerprint of the co
 
 **The sizes of this batch now include 768.** `groups-tablet.png` is the new picture. The Linux one is from run
 53195022602 of the workflow Baselines, and was looked at beside the macOS one.
+
+## Fix round 2
+
+A second reader tested round 1 at `f818425` beside a build of `8178a2d`, 2027-01-01. No blocker. This is the last round.
+
+**F1. Escape many times took the message out of its modal state. Fixed.** Chromium lets a page refuse Escape only for a while
+without a click or a typed key. After that the `cancel` event cannot be refused, and the browser closes the `<dialog>` itself,
+while React still draws it: no dark ground, and the page behind in reach. Measured: the message at the fifth press, also with
+0.7 seconds between two presses. So it is the count and not the speed.
+
+- `Dialog` closes and opens itself again inside that event. The close of the browser is for the opening before, so nothing happens
+  to the new one. The focus and the text stay. It is not done on the later `close` event, because a question can be open by then,
+  and the message would cover it.
+- `<ReviewModal>` has a `key` of group and month, so another group never shows an old text.
+- **An older defect that this closes:** the conflict dialog and "Delete my account and data", while it works, have the same fault on
+  `main` (`05d94b9`). Both lost the modal state at the third press. No DEF row: it is fixed here. The conflict dialog has a test. The
+  other one has none of its own, because the fix is in the shell that both use; a script pressed Escape five times, and it stayed modal.
+- **Existing solutions:** [MDN on `cancel`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLDialogElement/cancel_event) and the
+  [Chromium announcement of close requests](https://groups.google.com/a/chromium.org/g/blink-dev/c/jM5au7yYzHM/m/5SWuXPMdAgAJ),
+  which says that a page cannot hold a user in a dialog. `closedby="none"` would also refuse a phone's back gesture, which then
+  would leave the page. Refusing the key alone misses that gesture, and a key pressed with the focus on nothing. Both were read and not tried.
+- Seen in Chromium and in Chrome. The back gesture of a real Android phone is not verified.
+
+**F2. Two questions, one over the other. Fixed.** **Cancel** or **Edit the text** asks, and then the browser's Back asked a second
+time. Now the question of the page takes the place of the one of the message, and one answer is enough.
+
+**F3. Skip on the last group** of the round, then Back, then "Discard it": the code was right, and no case had it. Now one does.
+
+**F4. The message step at two sizes.** Where **Copy & Close** ends, and how far the panel scrolls. The text of the app has one more
+line, the warning that the payment details are missing. The long name has 64 letters.
+
+| Screen    | Text, group name    | `main` (`05d94b9`) | `8178a2d`       | Now             |
+| --------- | ------------------- | ------------------ | --------------- | --------------- |
+| 320 × 568 | Her own, short name | 529, no scroll     | 558, scrolls 22 | 531, no scroll  |
+| 320 × 568 | Her own, long name  | 529, no scroll     | 606, scrolls 70 | 574, scrolls 38 |
+| 320 × 568 | The app's, short    | 684, scrolls 148   | 720, 184        | 688, 152        |
+| 375 × 667 | Her own, short name | 562, no scroll     | 580, no scroll  | 580, no scroll  |
+| 375 × 667 | The app's, short    | 631, no scroll     | 662, scrolls 27 | 662, scrolls 27 |
+| 375 × 667 | The app's, long     | 631, no scroll     | 686, scrolls 51 | 686, scrolls 51 |
+
+At 320 × 568 the scroll with the text of the app is old. **At 375 × 667 it is new in this batch:** the line with the group and the
+month is the cause. At 360 × 740 and 375 × 812 nothing scrolls in any of these cases.
+
+The owner was asked on a card, and answered on 2027-01-01 at about 22:20 UTC: **"Leave it, record it (Recommended)"**. No code
+changes. 33 of the 44 pixels of the button show, and it can be tapped. A user who has written her own text on Account does not meet
+it. It is DEF-092.
+
+**F5. The timer of a copy closed the next message. Fixed.** It is older than this batch. **Copy & Close**, Escape, and the next
+message within a second: the timer of the first one closed it, and a typed text was gone with no question. The timer now ends with
+its message. The same holds for a copy that ends only after its message was closed.
+
+**Also:** `flex: none` on the places had no effect and is gone. Every place has the same position and width with and without it, from
+320 to 1400 pixels, in three states of the header. The gap of the months between 640 and 863 has a test now.
+
+**Faults put in:** no `key`; the timer not ended; the own question only hidden; no second in which "Copied!" shows; the focus not
+given back; Skip that always goes on; no gap rule for the months. Each fails a test now. The
+last four had none at first. Opening again at **every** Escape fails no test, because nothing changes that she can see. Of the
+reader's 29 faults two more are of that kind.
+
+**Nothing approved moved.** The script of the real screens ran again over 19 states at three sizes. All 57 lines of measurements are
+the same as the approved ones, and in the pictures only the minutes of the saved line differ.
+
+**Checks on this machine, 2027-01-01:** `format:check`, `lint`, the three typechecks and `check:pii` exit 0; `test:unit` 3351
+passed, 12 skipped; `test:e2e` 702 passed, 11 skipped, and since then one more is skipped, for DEF-092. Then `main` with the
+design of the cancel rule came in (`978921f`, documents only). The fingerprint of the code is `@@FP@@…`, and the one of
+the pictures is still `e43330c9…`.
 
 ## Merge order and dependencies
 
