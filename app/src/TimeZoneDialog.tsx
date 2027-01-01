@@ -67,8 +67,8 @@ export const TimeZoneDialog = ({ timeZone, onSave, onClose }: Props) => {
             ))}
           </select>
         </div>
-        <div className={cx("dialog-actions", styles.actions)}>
-          <button type="button" onClick={onClose}>
+        <div className="dialog-actions">
+          <button type="button" className="quiet" onClick={onClose}>
             Cancel
           </button>
           <button type="submit" className="primary">

@@ -5,8 +5,9 @@ Decisions about code style tools. Referenced from [CLAUDE.md](../../CLAUDE.md).
 ## Decided
 
 - **Prettier** formats all code and markdown we author.
-  - `app/src/styles.css` is excluded while it is a verbatim copy of the deleted
-    page's `<style>` block (plan batches 2a.3e and 2b.7). Reason: formatting it
+  - `app/src/styles.css` was excluded while it was a verbatim copy of the deleted
+    page's `<style>` block (plan batches 2a.3e to 2b.7); it is formatted like every
+    other file since 2b.7. Reason at that time: formatting it
     makes it impossible to diff against its source. `index.html` carried the
     same exclusion, for the same reason plus the research reports' line
     references, until batch 2a.4 deleted it.

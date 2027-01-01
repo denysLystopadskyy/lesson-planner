@@ -34,14 +34,97 @@ import {
 
 const STYLES = readFileSync(path.join(__dirname, "styles.css"), "utf-8");
 
-/** Reads one `--name: value;` declaration out of the `:root` block. */
+/**
+ * Reads one token out of `styles.css`, down to its colour. Since batch 10.1
+ * there are two layers: a token by meaning (`--surface-page`) names a base
+ * value (`--paper-100`), so a `var()` is followed.
+ */
 const token = (name: string): string => {
   const match = new RegExp(`--${name}:\\s*([^;]+);`).exec(STYLES);
   if (match?.[1] === undefined) {
     throw new Error(`No --${name} token in styles.css`);
   }
-  return match[1].trim();
+  const value = match[1].trim();
+  const base = /^var\(--([\w-]+)\)$/.exec(value)?.[1];
+  return base === undefined ? value : token(base);
 };
+
+type Pair = {
+  what: string;
+  fg: string;
+  bg: string;
+  min: number;
+  /** The ratio that the design system records for this pair, if it has one. */
+  recorded?: number;
+};
+
+const { text, nonText } = WCAG_AA;
+
+/**
+ * The table "Contrast" of the design system, row by row
+ * (docs/superpowers/specs/2026-12-31-design-system.md).
+ */
+const SYSTEM: [string, string, string, number, number][] = [
+  ["Text on the page", "text-strong", "surface-page", 14.35, text],
+  ["Text on a panel", "text-strong", "surface-panel", 16.18, text],
+  ["Text on shaded paper", "text-strong", "surface-sunken", 12.99, text],
+  ["Muted text on the page", "text-muted", "surface-page", 6.16, text],
+  ["Muted text on a panel", "text-muted", "surface-panel", 6.95, text],
+  ["Muted text on shaded paper", "text-muted", "surface-sunken", 5.58, text],
+  ["Muted text on the weekend", "text-muted", "surface-weekend", 6.16, text],
+  ["Header text", "text-on-cover", "surface-cover", 9.96, text],
+  ["Main button", "text-on-accent", "accent", 11.23, text],
+  ["Main button, hover", "text-on-accent", "accent-hover", 8.07, text],
+  ["Main button, pressed", "text-on-accent", "accent-pressed", 14.61, text],
+  ["Quiet button on the page", "accent", "surface-page", 9.96, text],
+  ["Quiet button, hover", "accent", "accent-surface", 8.99, text],
+  ["Danger button", "danger", "surface-panel", 8.68, text],
+  ["Danger button, hover", "danger", "danger-surface", 6.98, text],
+  ["Danger, solid", "text-on-accent", "danger", 8.68, text],
+  ["Error text on the page", "danger", "surface-page", 7.69, text],
+  ["Warning message", "warn", "warn-surface", 6.43, text],
+  ["Information message", "info", "info-surface", 7.5, text],
+  ["Control edge on a panel", "border-control", "surface-panel", 4.18, nonText],
+  ["Control edge on the page", "border-control", "surface-page", 3.71, nonText],
+  ["Accent edge on the weekend", "accent", "surface-weekend", 9.96, nonText],
+  ["Focus ring on the page", "focus", "surface-page", 14.35, nonText],
+  ["Focus ring on a panel", "focus", "surface-panel", 16.18, nonText],
+  ["Focus ring on shaded paper", "focus", "surface-sunken", 12.99, nonText],
+  ["Focus ring gap, main button", "focus-gap", "accent", 11.23, nonText],
+  ["Focus ring, header", "focus-on-cover", "surface-cover", 11.23, nonText],
+  ["Chosen part of a switch", "surface-panel", "text-strong", 16.18, text],
+];
+
+/**
+ * The table "Group colours": the text on the colour, then the three ratios:
+ * text on it, the colour on a panel, the colour on the page and the weekend.
+ */
+const GROUPS: [string, string, number, number, number][] = [
+  ["group-sea", "paper-50", 6.43, 6.43, 5.7],
+  ["group-copper", "ink-900", 4.71, 3.44, 3.05],
+  ["group-aubergine", "paper-50", 13.22, 13.22, 11.73],
+  ["group-olive", "paper-50", 6.26, 6.26, 5.55],
+  ["group-lavender", "ink-900", 4.72, 3.43, 3.04],
+  ["group-teal", "ink-900", 4.72, 3.43, 3.04],
+  ["group-navy", "paper-50", 12.88, 12.88, 11.42],
+  ["group-rosewood", "paper-50", 5.09, 5.09, 4.52],
+];
+
+/** Pairs that today's screens show and the design system does not measure. */
+const SCREENS: [string, string, string, number][] = [
+  // DEF-024: a selected day in the calendar has the accent as its fill.
+  ["Selected day on shaded paper", "accent", "surface-sunken", nonText],
+  ["Muted text on a hovered month", "text-muted", "surface-sunken-hover", text],
+  ["Text on a pressed button", "text-strong", "surface-sunken-hover", text],
+  ["The word today, on a panel", "accent", "surface-panel", text],
+  // DEF-025, on the third ground that a control stands on.
+  ["Control edge on shaded paper", "border-control", "surface-sunken", nonText],
+  ["Error text on shaded paper", "danger", "surface-sunken", text],
+  ["Danger button, pressed", "danger-pressed", "danger-surface", text],
+  ["Danger, solid, pressed", "text-on-accent", "danger-pressed", text],
+  ["Warning text on the page", "warn", "surface-page", text],
+  ["Problem label on the header", "warn-surface", "surface-cover", nonText],
+];
 
 /**
  * Every pair that has to clear a threshold, and which one.
@@ -49,150 +132,53 @@ const token = (name: string): string => {
  * The list is the record. A pair that is not here is not checked, so adding a
  * coloured rule means adding a row — and the axe scan is the backstop for the
  * ones nobody thinks to add.
+ *
+ * A function, so that a token that is missing fails the test of its own pair
+ * and not the whole file.
  */
-const PAIRS: {
-  what: string;
-  fg: string;
-  bg: string;
-  min: number;
-  rule: string;
-}[] = [
-  // 1.4.3 — text.
-  {
-    what: "body text on the page",
-    fg: token("text-strong"),
-    bg: token("surface-page"),
-    min: WCAG_AA.text,
-    rule: "1.4.3",
-  },
-  {
-    what: "body text on a panel",
-    fg: token("text-strong"),
-    bg: token("surface-panel"),
-    min: WCAG_AA.text,
-    rule: "1.4.3",
-  },
-  {
-    what: "muted text on a panel",
-    fg: token("text-muted"),
-    bg: token("surface-panel"),
-    min: WCAG_AA.text,
-    rule: "1.4.3",
-  },
-  {
-    what: "secondary text on the sunken surface",
-    fg: token("text-secondary"),
-    bg: token("surface-sunken"),
-    min: WCAG_AA.text,
-    rule: "1.4.3",
-  },
-  {
-    what: "white on the accent (primary button, selected day) — DEF-024",
-    fg: "#ffffff",
-    bg: token("accent"),
-    min: WCAG_AA.text,
-    rule: "1.4.3",
-  },
-  {
-    what: "white on the accent, hovered",
-    fg: "#ffffff",
-    bg: token("accent-hover"),
-    min: WCAG_AA.text,
-    rule: "1.4.3",
-  },
-  {
-    what: "danger text on a panel",
-    fg: token("danger"),
-    bg: token("surface-panel"),
-    min: WCAG_AA.text,
-    rule: "1.4.3",
-  },
-  {
-    what: "danger text on the page",
-    fg: token("danger"),
-    bg: token("surface-page"),
-    min: WCAG_AA.text,
-    rule: "1.4.3",
-  },
-  {
-    what: "danger text on its own surface",
-    fg: token("danger"),
-    bg: token("danger-surface"),
-    min: WCAG_AA.text,
-    rule: "1.4.3",
-  },
-  {
-    what: "warning text on its own surface",
-    fg: token("warn"),
-    bg: token("warn-surface"),
-    min: WCAG_AA.text,
-    rule: "1.4.3",
-  },
-  {
-    what: "secondary text on a hovered row",
-    fg: token("text-secondary"),
-    bg: token("surface-sunken-hover"),
-    min: WCAG_AA.text,
-    rule: "1.4.3",
-  },
-  {
-    what: "secondary text on the weekend tint",
-    fg: token("text-secondary"),
-    bg: token("surface-weekend"),
-    min: WCAG_AA.text,
-    rule: "1.4.3",
-  },
-
-  // 1.4.11 — boundaries that carry meaning.
-  {
-    what: "control border on a panel — DEF-025",
-    fg: token("border-control"),
-    bg: token("surface-panel"),
-    min: WCAG_AA.nonText,
-    rule: "1.4.11",
-  },
-  {
-    what: "control border on the page — DEF-025",
-    fg: token("border-control"),
-    bg: token("surface-page"),
-    min: WCAG_AA.nonText,
-    rule: "1.4.11",
-  },
-  {
-    what: "the accent fill against the sunken surface",
-    fg: token("accent"),
-    bg: token("surface-sunken"),
-    min: WCAG_AA.nonText,
-    rule: "1.4.11",
-  },
-  {
-    what: "the focus ring on a panel",
-    fg: token("focus"),
-    bg: token("surface-panel"),
-    min: WCAG_AA.nonText,
-    rule: "1.4.11",
-  },
-  {
-    what: "the focus ring on the accent, where a primary button takes focus",
-    fg: token("focus"),
-    bg: token("accent"),
-    min: WCAG_AA.nonText,
-    rule: "1.4.11",
-  },
+const PAIRS: [string, () => Pair][] = [
+  ...SYSTEM.map(([what, fg, bg, recorded, min]): [string, () => Pair] => [
+    what,
+    () => ({ what, fg: token(fg), bg: token(bg), min, recorded }),
+  ]),
+  ...GROUPS.flatMap(([group, on, textRatio, panel, page]) =>
+    (
+      [
+        [`Text on ${group}`, on, group, textRatio, text],
+        [`${group} on a panel`, group, "surface-panel", panel, nonText],
+        [`${group} on the page`, group, "surface-page", page, nonText],
+      ] as const
+    ).map(([what, fg, bg, recorded, min]): [string, () => Pair] => [
+      what,
+      () => ({ what, fg: token(fg), bg: token(bg), min, recorded }),
+    ]),
+  ),
+  ...SCREENS.map(([what, fg, bg, min]): [string, () => Pair] => [
+    what,
+    () => ({ what, fg: token(fg), bg: token(bg), min }),
+  ]),
 ];
 
-describe("Colour tokens against WCAG 2.2 AA", () => {
-  for (const pair of PAIRS) {
-    it(`${pair.rule}: ${pair.what}`, () => {
-      const ratio = contrastOf(pair.fg, pair.bg);
-      // The message carries the numbers, because a bare "expected 2.8 to be at
-      // least 3" does not say which colours to change.
-      expect(
-        ratio,
-        `${pair.fg} on ${pair.bg} is ${formatRatio(ratio)}, and ${pair.rule} asks for ${String(pair.min)}:1`,
-      ).toBeGreaterThanOrEqual(pair.min);
-    });
-  }
+/** Every token that a pair above names. */
+const PAIRED = new Set([
+  ...SYSTEM.flatMap(([, fg, bg]) => [fg, bg]),
+  ...SCREENS.flatMap(([, fg, bg]) => [fg, bg]),
+  ...GROUPS.flatMap(([group, on]) => [group, on]),
+]);
+
+describe("Colour tokens against WCAG 2.2 AA — checklist-based testing", () => {
+  it.each(PAIRS)("%s", (_, pairOf) => {
+    const { fg, bg, min, recorded } = pairOf();
+    const ratio = contrastOf(fg, bg);
+    // The message carries the numbers, because a bare "expected 2.8 to be at
+    // least 3" does not say which colours to change.
+    expect(
+      ratio,
+      `${fg} on ${bg} is ${formatRatio(ratio)}, and WCAG 2.2 AA asks for ${String(min)}:1`,
+    ).toBeGreaterThanOrEqual(min);
+    // The value is the one that the owner approved, not only a legible one.
+    if (recorded !== undefined) expect(ratio).toBeCloseTo(recorded, 2);
+  });
 });
 
 /**
@@ -204,34 +190,58 @@ describe("Colour tokens against WCAG 2.2 AA", () => {
  * exemption rather than omitting the token is the point, because the next
  * reader needs to see that it was considered.
  */
-const EXEMPT: { value: string; token: string; why: string }[] = [
+const EXEMPT: { token: string; why: string }[] = [
   {
-    value: token("border-subtle"),
-    token: "--border-subtle",
+    token: "border-subtle",
     why: "a decorative divider between sections, not the edge of a control",
+  },
+  {
+    token: "cover-line",
+    why: "the brass line at the foot of the header, which is decoration only",
+  },
+  {
+    token: "scrim",
+    why: "half-clear ink between the page and a dialog; nothing is read on it",
   },
 ];
 
-describe("Colour tokens against WCAG 2.2 AA (continued)", () => {
-  it("Checks every colour token that names a surface or a line", () => {
+describe("Colour tokens: none is left out — checklist-based testing", () => {
+  it("Every colour token is in a pair or has a written exemption", () => {
     // The completeness guard testing.md asks a frozen list to carry: collect
     // what is in the stylesheet, and fail on anything the list above forgot.
     // Without it a new token could be added, used, and never checked.
+    //
+    // It compares names, not values. Since batch 10.1 a token by meaning has
+    // the value of a base colour, so a new one with an old value would look
+    // checked: `--text-hint: var(--paper-300)` passed until the review.
     const declared = [
-      ...STYLES.matchAll(/--([a-z-]+):\s*(#[0-9a-fA-F]{3,6});/g),
-    ]
-      .map((match) => match[2])
-      .filter((value): value is string => value !== undefined);
-    const covered = new Set([
-      ...PAIRS.flatMap((pair) => [pair.fg, pair.bg]),
-      ...EXEMPT.map((entry) => entry.value),
-    ]);
+      ...STYLES.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(
+        /^\s*--([\w-]+):\s*([^;]+);/gm,
+      ),
+    ].map((match) => ({ name: match[1] ?? "", value: match[2] ?? "" }));
+    const colours = declared.filter(({ name }) =>
+      /^(#[0-9a-f]{3,8}|(rgb|hsl|hwb|lab|lch|oklab|oklch|color)a?\(.*\))$/i.test(
+        token(name),
+      ),
+    );
+    // A filter that matches nothing would pass the check below.
+    expect(colours.length).toBeGreaterThan(40);
 
-    const unchecked = declared.filter((value) => !covered.has(value));
+    // A base value needs no pair of its own: it is checked through the tokens
+    // by meaning that name it. One that no token names is not.
+    const named = new Set(
+      declared.map(({ value }) => /^var\(--([\w-]+)\)$/.exec(value)?.[1]),
+    );
+    const exempt = new Set(EXEMPT.map((entry) => entry.token));
+    const unchecked = colours
+      .map(({ name }) => name)
+      .filter(
+        (name) => !PAIRED.has(name) && !exempt.has(name) && !named.has(name),
+      );
 
     expect(
       unchecked,
-      `these hex tokens are in no checked pair and no recorded exemption: ${unchecked.join(", ")}`,
+      `these colour tokens are in no checked pair and have no exemption: ${unchecked.join(", ")}`,
     ).toEqual([]);
   });
 

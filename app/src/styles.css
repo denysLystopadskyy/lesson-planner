@@ -1,348 +1,550 @@
 /*
- * The legacy stylesheet, copied verbatim from the `<style>` block in
- * `index.html` (batch 2a.3e).
+ * The global sheet: the fonts, the design tokens, and the look of the elements
+ * and shared classes. Everything that belongs to one component is in the CSS
+ * module beside it.
  *
- * Verbatim is the point. The cutover in
- * [2a.4](../../docs/plan/p2a-04-cutover.md) replaces the live page with this
- * build, and the teacher should not notice anything beyond the URL. A rewrite
- * here would put a visual change inside the batch that moves the app, which is
- * exactly what the port has avoided for every slice so far.
- *
- * Batch 2b.7 owns the real work: split these rules per component, introduce
- * colour tokens, fix the contrast failures the research catalogued, and delete
- * the dead rules.
- *
- * Everything above the "Added for the ported markup" marker at the foot of this
- * file is that copy, unchanged. The block below the marker is the only addition,
- * and it exists because one piece of the port's markup is deliberately not the
- * legacy shape.
+ * The values are from the design system that the owner approved:
+ * docs/superpowers/specs/2026-12-31-design-system.md (batch 10.1).
+ * `contrast.test.ts` and `design-tokens.test.ts` hold this file to it. A rule
+ * uses a token, never a colour of its own.
  */
 
 /* ---------------------------------------------------------------------------
- * Design tokens (plan batch 2b.7).
- *
- * Every colour in the app is named here, and the six that changed did so to
- * clear WCAG 2.2 AA. The ratios are computed, not recalled — the batch page
- * carries the arithmetic and the pair each one fixes.
- *
- * The palette still reads as itself: the greens are the same hue, darkened
- * until white text on them is legible.
+ * The fonts, served by the app itself. Files, versions and licences:
+ * .claude/context/react-migration.md. The browser loads a file only when the
+ * page has a letter of its range.
+ * ------------------------------------------------------------------------- */
+
+@font-face {
+  font-family: "EB Garamond";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/eb-garamond-latin-500-normal.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "EB Garamond";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/eb-garamond-latin-ext-500-normal.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "EB Garamond";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/eb-garamond-cyrillic-500-normal.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Source Sans 3";
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("./fonts/source-sans-3-latin-wght-normal.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Source Sans 3";
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("./fonts/source-sans-3-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Source Sans 3";
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("./fonts/source-sans-3-cyrillic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+/* ---------------------------------------------------------------------------
+ * Design tokens
  * ------------------------------------------------------------------------- */
 
 :root {
-  /* Surfaces */
-  --surface-page: #f8fafc;
-  --surface-panel: #fff;
-  --surface-sunken: #f8fafc;
-  --surface-sunken-hover: #f1f5f9;
-  /* A real tint, so the weekend column can be seen. It was #f8fafc on a
-   * #f8fafc container: 1.00:1, a rule that painted nothing (RP-08's A15). */
-  --surface-weekend: #e9edf3;
+  /* Base values: the colours. A rule never uses one of these names; it uses a
+   * token by meaning, below. A dark theme would give those other base values. */
+  --paper-50: #fffdf7;
+  --paper-100: #f5efe0;
+  --paper-200: #ece4d0;
+  --paper-300: #ddd2b6;
+  --stone-500: #857a5c;
+  --stone-700: #5f5846;
+  --ink-900: #211f1a;
+  --green-900: #142c22;
+  --green-700: #1f4032;
+  --green-600: #2d5744;
+  --green-100: #e3e6d2;
+  --brass-400: #c9a55a;
+  --red-900: #6b1411;
+  --red-700: #8f1f1b;
+  --red-100: #f7e0d8;
+  --amber-800: #74460a;
+  --amber-100: #f6e5bd;
+  --slate-700: #2f4a5c;
+  --slate-100: #e2e8e6;
 
-  /* Text. --text-secondary replaces #94a3b8 on the 11px labels, where it was
-   * 2.45:1. It is the value the icons already used, so the palette loses a
-   * colour rather than gaining one. */
-  --text-strong: #0f172a;
-  --text-muted: #64748b;
-  --text-secondary: #475569;
+  /* Surfaces */
+  --surface-page: var(--paper-100);
+  --surface-panel: var(--paper-50);
+  --surface-sunken: var(--paper-200);
+  --surface-sunken-hover: var(--paper-300);
+  --surface-weekend: var(--paper-100);
+  /* The header of the app, and the line at its foot. */
+  --surface-cover: var(--green-700);
+  --cover-line: var(--brass-400);
+
+  /* Text */
+  --text-strong: var(--ink-900);
+  --text-muted: var(--stone-700);
+  --text-on-cover: var(--paper-100);
+  --text-on-accent: var(--paper-50);
 
   /* Lines. `--border-subtle` divides blocks of content and is exempt from
-   * 1.4.11 on purpose: remove it and nothing becomes ambiguous, only plainer.
-   * `contrast.test.ts` records that exemption rather than omitting the token. */
-  --border-subtle: #e2e8f0;
-  /* DEF-025, closed in batch 3.6. `#ccc` was 1.61:1 on a panel and 1.53:1 on
-   * the page, where 1.4.11 asks 3:1 of a boundary that says where a control
-   * ends. `#868f9e` is 3.26:1 and 3.12:1 — the smallest step that clears both
-   * grounds, because this token outlines every button, input and select in the
-   * app and a darker line would redraw the whole interface. 2b.7 measured it
-   * and deferred it; the arithmetic is now a test, not a note. */
-  --border-control: #868f9e;
+   * WCAG 1.4.11 on purpose: remove it and nothing becomes ambiguous.
+   * `--border-control` is the edge of a control and has to clear 3:1. */
+  --border-subtle: var(--paper-300);
+  --border-control: var(--stone-500);
 
-  /* Accent. #4caf50 gave white text 2.78:1 on the primary button and on a
-   * selected day (DEF-024). #2e7d32 gives 5.13:1 and the fill still clears
-   * 3:1 against the sunken surface. */
-  --accent: #2e7d32;
-  /* An explicit hover colour instead of `filter: brightness(0.95)`. A filter
-   * scales the label with the fill, so the hover pair failed too. */
-  --accent-hover: #2b762f;
+  /* Bottle green: the main button, links, today and what is checked. Never a
+   * group and never the state of a lesson. */
+  --accent: var(--green-700);
+  --accent-hover: var(--green-600);
+  --accent-pressed: var(--green-900);
+  --accent-surface: var(--green-100);
 
-  /* Danger. #ef4444 was 3.08:1 on its own hover surface. */
-  --danger: #b91c1c;
-  --danger-surface: #fee2e2;
+  /* Dark red: deleting, and errors. */
+  --danger: var(--red-700);
+  --danger-pressed: var(--red-900);
+  --danger-surface: var(--red-100);
 
-  /* Warning, for the repaired-data notice (batch 3.1, DEF-021). Computed the
-   * same way as the pairs above: #92400e on #fef3c7 is 6.37:1, so the notice
-   * clears 1.4.3 at any size. */
-  --warn: #92400e;
-  --warn-surface: #fef3c7;
+  --warn: var(--amber-800);
+  --warn-surface: var(--amber-100);
+  --info: var(--slate-700);
+  --info-surface: var(--slate-100);
 
-  --focus: #0f172a;
-  --scrim: rgba(0, 0, 0, 0.4);
-  --shadow-card: rgba(0, 0, 0, 0.1);
+  /* The focus mark is two rings outside the control: paper, then ink. On the
+   * green header ink does not show, so the outer ring is paper there. */
+  --focus: var(--ink-900);
+  --focus-gap: var(--paper-50);
+  --focus-on-cover: var(--paper-50);
+
+  --scrim: #211f1a80;
+  --shadow-menu: 0 4px 12px rgba(33, 31, 26, 0.16);
+  --shadow-dialog: 0 12px 40px rgba(33, 31, 26, 0.28);
+
+  /* The colours of the groups, in the order in which new groups get them.
+   * No screen uses them before the calendar (batch 10.4). */
+  --group-sea: #175fa4;
+  --group-copper: #c87436;
+  --group-aubergine: #5b0745;
+  --group-olive: #566602;
+  --group-lavender: #897ed6;
+  --group-teal: #1c989c;
+  --group-navy: #1b2874;
+  --group-rosewood: #876371;
+
+  /* Type: weight, size, line and font of each step. The sizes are in rem, so
+   * text follows the text size of the browser. `font` resets the digits, so a
+   * rule that uses a step with digits in it sets them again. */
+  --font-serif: "EB Garamond", Georgia, "Times New Roman", serif;
+  --font-sans:
+    "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --type-title-page: 500 2.125rem/2.5rem var(--font-serif);
+  --type-title-section: 500 1.75rem/2.125rem var(--font-serif);
+  --type-title-card: 500 1.375rem/1.75rem var(--font-serif);
+  --type-money-total: 500 2.5rem/2.875rem var(--font-serif);
+  --type-money-figure: 500 1.75rem/2.125rem var(--font-serif);
+  --type-body: 400 1rem/1.5rem var(--font-sans);
+  --type-body-strong: 600 1rem/1.5rem var(--font-sans);
+  --type-caption: 400 0.875rem/1.25rem var(--font-sans);
+  --type-small: 600 0.8125rem/1rem var(--font-sans);
+  /* Digits of one width and full height, so that amounts and times line up. */
+  --digits: lining-nums tabular-nums;
+
+  /* Space between things */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-5: 16px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 48px;
+
+  /* Corners */
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-round: 999px;
+
+  /* Sizes. Compact is for a toolbar on a laptop, never for a phone. */
+  --control-height: 44px;
+  --control-height-compact: 32px;
+  --target-min: 24px;
+  --badge-height: 18px;
+  --dialog-width: 600px;
+
+  /* Time */
+  --duration-fast: 100ms;
+  --duration-normal: 200ms;
 }
+
+/* ---------------------------------------------------------------------------
+ * The page
+ * ------------------------------------------------------------------------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 body {
-  font-family:
-    system-ui,
-    -apple-system,
-    Segoe UI,
-    Roboto,
-    Arial,
-    sans-serif;
   margin: 0;
-  padding: 20px;
+  padding: var(--space-5);
   background: var(--surface-page);
+  color: var(--text-strong);
+  font: var(--type-body);
+  font-variant-numeric: var(--digits);
 }
+
+/* On a phone the title of the page has the smaller step, so that it stays on
+ * one line. */
 h1 {
-  font-size: 22px;
+  font: var(--type-title-section);
 }
+
+@media (min-width: 40rem) {
+  h1 {
+    font: var(--type-title-page);
+  }
+}
+
+h2 {
+  font: var(--type-title-section);
+}
+
+h3,
+h4 {
+  font: var(--type-title-card);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-variant-numeric: var(--digits);
+}
+
+a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* Two rings outside the control: paper, then ink. They never stand on the
+ * colour of the control itself. `outline` takes no place in the layout. */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--focus-gap);
+}
+
+/* ---------------------------------------------------------------------------
+ * Buttons: normal, main, quiet, danger, and solid danger
+ *
+ * Solid danger is only for the question that asks before something is deleted.
+ * ------------------------------------------------------------------------- */
+
 button {
-  cursor: pointer;
+  min-height: var(--control-height);
+  padding: var(--space-3) var(--space-5);
   border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
   background: var(--surface-panel);
-  border-radius: 6px;
-  padding: 6px 10px;
+  color: var(--text-strong);
+  font: var(--type-body-strong);
+  font-variant-numeric: var(--digits);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast),
+    border-color var(--duration-fast);
 }
-button.primary {
-  background: var(--accent);
-  color: #fff;
-  border-color: var(--accent);
-}
-button.primary:hover {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
-}
+
 button:hover {
+  background: var(--surface-sunken);
+}
+
+button:active {
   background: var(--surface-sunken-hover);
 }
-.danger {
+
+button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+
+button.primary:hover {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+
+button.primary:active {
+  border-color: var(--accent-pressed);
+  background: var(--accent-pressed);
+}
+
+button.quiet {
+  border-color: transparent;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+button.quiet:hover {
+  background: var(--accent-surface);
+}
+
+button.quiet:active {
+  background: var(--accent-surface);
+  text-decoration-thickness: 2px;
+}
+
+button.danger {
   border-color: var(--danger);
   color: var(--danger);
 }
-.danger:hover {
+
+button.danger:hover {
   background: var(--danger-surface);
 }
 
-/* Modals */
-.modal {
-  background: #fff;
-  padding: 20px;
-  border-radius: 8px;
-  max-width: 600px;
-  width: 90%;
-  max-height: 90vh;
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
+button.danger:active {
+  border-color: var(--danger-pressed);
+  background: var(--danger-surface);
+  color: var(--danger-pressed);
 }
-.modal h3 {
-  margin-top: 0;
+
+button.danger-solid {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--text-on-accent);
 }
+
+button.danger-solid:hover,
+button.danger-solid:active {
+  border-color: var(--danger-pressed);
+  background: var(--danger-pressed);
+}
+
+/* A dashed edge, so that colour is not the only sign. */
+button:disabled,
+button:disabled:hover,
+button:disabled:active {
+  border: 1px dashed var(--border-control);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+
+/* ---------------------------------------------------------------------------
+ * Fields. The text is 16 pixels: under that, an iPhone zooms in on focus.
+ * ------------------------------------------------------------------------- */
+
 .field {
-  margin-bottom: 10px;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  margin-bottom: var(--space-5);
 }
+
 .field label {
-  font-weight: 500;
-  margin-bottom: 4px;
+  margin-bottom: var(--space-2);
+  font: var(--type-body-strong);
 }
+
+input,
+select,
 textarea {
-  font-family: inherit;
-  padding: 8px;
-  resize: vertical;
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background-color: var(--surface-panel);
+  color: var(--text-strong);
+  font: var(--type-body);
+  font-variant-numeric: var(--digits);
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: var(--text-strong);
+}
+
+input[aria-invalid="true"],
+select[aria-invalid="true"],
+textarea[aria-invalid="true"] {
+  padding-inline: calc(var(--space-4) - 1px);
+  border: 2px solid var(--danger);
+}
+
+input:disabled,
+select:disabled,
+textarea:disabled {
+  border: 1px dashed var(--border-control);
+  background-color: var(--surface-sunken);
+  color: var(--text-muted);
+}
+
+/* The arrow is drawn here, so that a select looks like the fields beside it. */
+select {
+  padding-right: 36px;
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--text-strong) 50%),
+    linear-gradient(-45deg, transparent 50%, var(--text-strong) 50%);
+  background-position:
+    calc(100% - 19px) 55%,
+    calc(100% - 13px) 55%;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+}
+
+textarea {
   min-height: 200px;
-}
-#templateTextarea {
-  width: 100%;
-  flex-grow: 1;
-  box-sizing: border-box;
-  margin-top: 10px;
-  margin-bottom: 10px;
+  padding: var(--space-4);
+  resize: vertical;
 }
 
-/* Without this the today cue disappears the moment the day is selected: an
- * accent border on an accent fill. White on the darkened accent is 5.13:1. */
-/* The tint covers the column's heading as well as its cells, so the cue
- * includes its own header. It was #f8fafc on a #f8fafc container — 1.00:1,
- * a rule that painted nothing (RP-08's A15). */
-#calendar-summary {
-  text-align: center;
-  font-size: 12px;
-  /* Was a literal `#64748b`, which rendered at 4.4:1 on the sunken surface —
-   * just under the 4.5:1 that 1.4.3 asks, and invisible to `contrast.test.ts`
-   * because a hard-coded colour is in no token pair. `--text-secondary` is
-   * 7.24:1 there and is already the answer batch 2b.7 reached for the other
-   * small text on this surface. Found by the axe scan, batch 3.6. */
-  color: var(--text-secondary);
-  margin-top: 4px;
-  height: 1em;
-}
-
-/* Added: modal summary + dates list */
-
-/* ---------------------------------------------------------------------------
- * Added for the ported markup (plan batch 2a.3f). Nothing above this line is.
- *
- * The legacy page puts the five toolbar buttons *inside* the `<h1>` and lays
- * them out with `h1 { display: flex; justify-content: space-between }`. The
- * port keeps them in a sibling `<div class="toolbar">`, so the heading's
- * accessible name is the heading and not five button labels — and with only the
- * copied rules that left the toolbar stranded on its own row.
- *
- * These four rules move the flex container up one level, to the `<header>` the
- * port actually has. Batch 2b.7 folds them into the per-component styles.
- * ------------------------------------------------------------------------- */
-
-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin: 0 0 16px;
-}
-
-header h1 {
-  margin: 0;
-}
-
-/* The sign-in control, in the banner beside the toolbar rather than inside it.
- *
- * The toolbar is about the planner's data; this is about who is using it, so it
- * is a sibling. It is also the reason the header already wraps: on a narrow
- * screen this drops to its own row instead of squeezing the toolbar, which
- * 1.4.10 Reflow needs at 320px.
- *
- * When signed in the label is an e-mail address, which can be long and has no
- * spaces to break at, so it is allowed to wrap inside itself rather than push
- * the layout sideways. */
-.account-button {
-  max-width: 18rem;
-  overflow-wrap: anywhere;
-  text-align: left;
-  /* Pushed to the end of whatever line it lands on.
-   *
-   * The header is `space-between` with three children, and the toolbar is wide
-   * enough that this one wraps on a normal screen. Without this it starts the
-   * second line, sitting alone under the title and reading as something that
-   * fell off rather than a control — which is what the first Linux baseline
-   * showed, and is the baseline review doing its job. With it, the button lands
-   * under the toolbar's right edge instead, where the eye already is. */
-  margin-left: auto;
-}
-
-.toolbar {
+/* Checkbox and radio. No screen has one yet: batch 10.2 is the first that may.
+ * The label is `.choice`, and the whole row is the target. */
+.choice {
   display: flex;
   align-items: center;
-  gap: 6px;
-  /* 1.4.10 Reflow. Without this the seven buttons sit on one 539px row and the
-   * page scrolls sideways below about 560px, which fails at the 320px the
-   * criterion names — and makes the app unusable on a phone held upright. The
-   * `header` above already wraps; the toolbar did not, so wrapping stopped at
-   * the boundary between them. Found by measuring, batch 3.6. */
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.toolbar #addGroupBtn {
-  margin-right: 14px;
-}
-
-/* ---------------------------------------------------------------------------
- * Added for the keyboard-operable calendar (plan batch 2b.4). Fourth addition
- * below the verbatim copy.
- *
- * `.week` is a real row in the accessibility tree and no box in the layout:
- * `display: contents` makes its children participate in `#calendar`'s
- * seven-column grid directly, so every cell keeps the position it had when the
- * cells were siblings. Measured — no screenshot baseline moves.
- *
- * The focus ring is var(--focus) like the rest of the app: 17.06:1 on the container
- * and 6.42:1 on a selected day's green, so it clears WCAG 2.2 AA 1.4.11 on
- * either fill. `outline` never affects layout, and 1px of offset fits inside
- * the grid's 4px gap without touching a neighbour.
- *
- * `.sr-only` is the usual clip-out-of-view recipe rather than
- * `display: none`, which would take the text out of the accessibility tree —
- * the opposite of the point.
- * ------------------------------------------------------------------------- */
-
-#calendar-dow [role="columnheader"] {
+  gap: var(--space-3);
+  min-height: var(--control-height);
   cursor: pointer;
 }
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
+
+input[type="checkbox"],
+input[type="radio"] {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin: 0;
   padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+  border-radius: var(--radius-sm);
+  appearance: none;
+}
+
+input[type="radio"] {
+  border-radius: var(--radius-round);
+}
+
+input[type="checkbox"]:checked {
+  border-color: var(--accent);
+  background-color: var(--accent);
+}
+
+input[type="checkbox"]:checked::after {
+  width: 6px;
+  height: 11px;
+  margin-top: -3px;
+  border: solid var(--text-on-accent);
+  border-width: 0 2px 2px 0;
+  content: "";
+  transform: rotate(45deg);
+}
+
+input[type="radio"]:checked {
+  border: 2px solid var(--accent);
+}
+
+input[type="radio"]:checked::after {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-round);
+  background: var(--accent);
+  content: "";
 }
 
 /* ---------------------------------------------------------------------------
- * Added for the SVG icons (plan batch 2b.6). Fifth addition below the verbatim
- * copy.
+ * Dialogs. `.modal` is the panel; `Dialog.module.css` has the layer around it.
  *
- * The icons are `1em` squares that sit inline beside text. A replaced element
- * sits on the text baseline by default, which leaves it looking high against
- * lowercase letters, so it is nudged down by an eighth of the font size — the
- * usual correction. `flex-shrink: 0` keeps an icon from being squeezed inside
- * the flex containers the buttons live in.
- *
- * Nothing sets a colour: `fill="currentColor"` in the markup means an icon
- * inherits the text colour, including the grey of a disabled control and the
- * red of `.danger`.
+ * On every screen the panel leaves 16 pixels free on each side.
  * ------------------------------------------------------------------------- */
 
-.icon {
-  vertical-align: -0.125em;
-  flex-shrink: 0;
-}
-
-/* ---------------------------------------------------------------------------
- * Rules replacing the inline styles the port carried over (plan batch 2b.7).
- *
- * Each of these was a `style={{ ... }}` object in a component, copied from the
- * legacy page's inline attributes when the markup was ported. They are rules
- * now, so a colour can be a token and a reviewer can see the whole layout in
- * one file.
- *
- * `#monthlySection`'s `display` stays inline: it is state, not style — the
- * group dialog hides that section while the calendar is open, and that is a
- * behaviour the tests assert (DEF-017).
- * ------------------------------------------------------------------------- */
-
-#calendar-container {
-  margin-top: 10px;
-  background: var(--surface-sunken);
-  padding: 10px;
-  border-radius: 8px;
-}
-
-#price-setter-container {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border-subtle);
+.modal {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  width: calc(100% - 2 * var(--space-5));
+  max-width: var(--dialog-width);
+  max-height: calc(100% - 2 * var(--space-5));
+  overflow: auto;
+  padding: var(--space-5);
+  border-top: 6px solid var(--surface-cover);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  box-shadow: var(--shadow-dialog);
 }
 
-#selectedDatesPriceInput {
-  /* 2.5.8 Target size (minimum): 24x24 CSS px. It was 108x21. */
-  min-height: 24px;
-  width: 100px;
+@media (min-width: 40rem) {
+  .modal {
+    padding: var(--space-6);
+  }
 }
 
-/* The Cancel/Done row in the calendar editor, and the Cancel/Save rows in the
- * template and review dialogs: the same shape three times. */
+.modal h3 {
+  margin: 0 0 var(--space-5);
+  font: var(--type-title-section);
+  font-variant-numeric: var(--digits);
+}
+
+/* The panel is a flex column, where margins do not collapse. */
+:where(.modal) > p {
+  margin: 0 0 var(--space-4);
+}
+
 .dialog-actions {
-  text-align: right;
-  margin-top: 10px;
-  padding-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
   border-top: 1px solid var(--border-subtle);
 }
 
@@ -351,59 +553,99 @@ header h1 {
   padding-top: 0;
 }
 
+#templateTextarea {
+  flex-grow: 1;
+  width: 100%;
+}
+
 #reviewTextarea {
-  width: 95%;
+  width: 100%;
   min-height: 300px;
 }
 
-/* The file input behind "Load CSV". Hidden because the button is the control;
- * `display: none` also keeps it out of the tab order, so a keyboard user does
- * not meet a stop nobody else has. */
-.file-input {
-  display: none;
-}
-
 /* ---------------------------------------------------------------------------
- * Storage notices (plan batch 3.1).
+ * Messages, and the line under a refused field
  *
- * `.storage-error` existed in the markup from the cutover and was never given
- * a rule, so the DEF-001 banner rendered as unstyled body text at the top of
- * the page — easy to miss, which is most of what the banner is for.
- *
- * Both use the token pairs whose ratios are recorded above: danger 5.30:1 and
- * warning 6.37:1 on their own surfaces.
+ * A message has a full edge, a sign and a first sentence in bold. The sign is a
+ * mask over the colour of the text, so it needs no element and a screen reader
+ * does not read it.
  * ------------------------------------------------------------------------- */
 
 .storage-error,
-.storage-notice {
-  margin: 0 0 16px;
-  padding: 12px 16px;
-  border-radius: 8px;
-  border-left: 4px solid;
-  font-size: 14px;
-  line-height: 1.5;
+.storage-notice,
+.template-help,
+.info-notice {
+  position: relative;
+  margin: 0 0 var(--space-5);
+  padding: var(--space-4) var(--space-5) var(--space-4) 48px;
+  border: 1px solid;
+  border-radius: var(--radius-md);
 }
 
 .storage-error {
   background: var(--danger-surface);
-  border-left-color: var(--danger);
   color: var(--danger);
 }
 
-.storage-notice {
+.storage-notice,
+.template-help {
   background: var(--warn-surface);
-  border-left-color: var(--warn);
   color: var(--warn);
+}
+
+/* Information. No screen has one yet; it goes with `role="status"`. */
+.info-notice {
+  background: var(--info-surface);
+  color: var(--info);
+}
+
+.storage-error::before,
+.storage-notice::before,
+.template-help::before,
+.info-notice::before,
+.field-error::before {
+  position: absolute;
+  background: currentcolor;
+  content: "";
+  mask: url("./signs/warning.svg") center / contain no-repeat;
+}
+
+.storage-error::before,
+.storage-notice::before,
+.template-help::before,
+.info-notice::before {
+  top: 14px;
+  left: var(--space-5);
+  width: 20px;
+  height: 20px;
+}
+
+.storage-error::before,
+.field-error::before {
+  mask-image: url("./signs/error.svg");
+}
+
+.info-notice::before {
+  mask-image: url("./signs/info.svg");
 }
 
 .storage-error p,
 .storage-notice p {
-  margin: 0 0 4px;
+  margin: 0 0 var(--space-2);
+}
+
+.storage-error p:first-child:not(:last-child),
+.storage-notice p:first-child:not(:last-child) {
+  font-weight: 600;
 }
 
 .storage-error p:last-child,
 .storage-notice p:last-child {
   margin-bottom: 0;
+}
+
+.storage-error a {
+  color: inherit;
 }
 
 .storage-error code,
@@ -413,48 +655,235 @@ header h1 {
 }
 
 .storage-notice ul {
-  margin: 4px 0 8px;
+  margin: var(--space-2) 0 var(--space-3);
   padding-left: 20px;
-}
-
-/* The undo button sits inside a sentence, so it is a link-shaped button rather
- * than a second block of chrome in a notice that is already one. */
-#undoImportBtn {
-  background: none;
-  border: none;
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  font-weight: 700;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-/* A clipboard write that failed (plan batch 3.4a, DEF-011). Inside the dialog
- * rather than at the top of the page: the workaround it names — select the
- * text and copy it by hand — is right there. */
-.copy-error {
-  margin: 8px 0 0;
-  color: var(--danger);
-  font-size: 13px;
-  line-height: 1.4;
-}
-
-/* The unfilled-placeholder hint (plan batch 3.5). Amber rather than red: the
- * app is not broken and nothing has gone wrong yet — she simply has not
- * finished a one-off setup step. Same token pair as the repaired-data notice,
- * measured at 6.37:1. */
-.template-help {
-  margin: 0 0 10px;
-  padding: 8px 12px;
-  border-radius: 6px;
-  border-left: 3px solid var(--warn);
-  background: var(--warn-surface);
-  color: var(--warn);
-  font-size: 13px;
-  line-height: 1.5;
 }
 
 .template-help code {
   font-weight: 700;
+}
+
+/* Why a value was refused, or why a copy failed (DEF-011). */
+.field-error {
+  position: relative;
+  margin: var(--space-2) 0 0;
+  padding-left: 20px;
+  color: var(--danger);
+  font: var(--type-caption);
+  font-weight: 600;
+}
+
+.field-error::before {
+  top: 3px;
+  left: 0;
+  width: 14px;
+  height: 14px;
+}
+
+/* The undo button sits inside a sentence, so it looks like a link there. */
+#undoImportBtn {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* ---------------------------------------------------------------------------
+ * The header, and the toolbar in it
+ *
+ * The green band reaches the edges of the page, so it takes back the padding of
+ * the body. What stands in it keeps its place in the row.
+ * ------------------------------------------------------------------------- */
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  margin: calc(-1 * var(--space-5)) calc(-1 * var(--space-5)) var(--space-5);
+  padding: var(--space-4) var(--space-5) calc(var(--space-4) + 7px);
+  background: var(--surface-cover);
+  /* The brass line, 5 pixels above the foot. */
+  box-shadow:
+    inset 0 -5px 0 var(--surface-cover),
+    inset 0 -7px 0 var(--cover-line);
+  color: var(--text-on-cover);
+}
+
+header h1 {
+  margin: 0;
+}
+
+header h1 .icon {
+  margin-right: var(--space-3);
+}
+
+/* Ink does not show on green, so the outer ring is paper there. */
+header :focus-visible {
+  outline-color: var(--focus-on-cover);
+  box-shadow: 0 0 0 2px var(--surface-cover);
+}
+
+/* The main button has the colour of the header, so a light edge shows it. */
+header button.primary,
+header button.primary:hover,
+header button.primary:active {
+  border-color: var(--text-on-cover);
+}
+
+/* 32 pixels in the toolbar of a laptop. A phone and a tablet keep 44. */
+@media (min-width: 48rem) and (pointer: fine) {
+  header button {
+    min-height: var(--control-height-compact);
+    padding: var(--space-2) var(--space-4);
+    font: var(--type-caption);
+    font-weight: 600;
+  }
+}
+
+/* The label is an e-mail address: long, and with no place to break, so it may
+ * wrap inside itself. `margin-left: auto` keeps it at the right edge, also on a
+ * line of its own. */
+.account-button {
+  max-width: 18rem;
+  margin-left: auto;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+/* It wraps, or a phone scrolls sideways (WCAG 1.4.10 Reflow). */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.toolbar #addGroupBtn {
+  margin-right: var(--space-3);
+}
+
+/* On a phone the header gives its room to the groups below it: smaller words, a
+ * narrower edge inside a button, and one wrapping row for everything after the
+ * title. `contents` takes the box of the toolbar away and nothing else, so the
+ * controls keep their order and their 44 pixels. */
+@media (width < 40rem) {
+  header {
+    /* From the left, so that the Backup menu has room on the right of its
+     * button. */
+    justify-content: flex-start;
+    gap: var(--space-3);
+    padding-top: var(--space-3);
+    padding-bottom: calc(var(--space-3) + 7px);
+  }
+
+  header button {
+    padding: 0 var(--space-3);
+    font: var(--type-caption);
+    font-weight: 600;
+  }
+
+  .toolbar {
+    display: contents;
+  }
+
+  .toolbar #addGroupBtn {
+    margin-right: 0;
+  }
+
+  /* It takes the rest of the line. A long address wraps inside the button. */
+  .account-button {
+    flex: 1 1 8rem;
+    margin-left: 0;
+    text-align: center;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * The calendar editor. These rules have an id, and a CSS module cannot scope
+ * an id; the rest is in `CalendarEditor.module.css`.
+ * ------------------------------------------------------------------------- */
+
+/* Panel paper, so that the weekend is one step darker than the other days. */
+#calendar-container {
+  background: var(--surface-panel);
+}
+
+/* A phone has no width to give to a frame. */
+@media (min-width: 40rem) {
+  #calendar-container {
+    padding: var(--space-4);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+  }
+}
+
+#calendar-dow [role="columnheader"] {
+  cursor: pointer;
+}
+
+#calendar-summary {
+  min-height: 1.25rem;
+  margin-top: var(--space-2);
+  color: var(--text-muted);
+  font: var(--type-caption);
+  text-align: center;
+}
+
+#price-setter-container {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+
+#selectedDatesPriceInput {
+  width: 100px;
+}
+
+/* ---------------------------------------------------------------------------
+ * Helpers
+ * ------------------------------------------------------------------------- */
+
+/* Out of view and still read by a screen reader, which `display: none` is not. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+/* The icons are `1em` squares beside text, in the colour of the text. An
+ * eighth of the text size down sets them on the line of the letters. */
+.icon {
+  flex-shrink: 0;
+  vertical-align: -0.125em;
+}
+
+/* The file inputs behind "Load CSV" and "Load Backup". The button is the
+ * control, and this keeps the input out of the tab order. */
+.file-input {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
 }

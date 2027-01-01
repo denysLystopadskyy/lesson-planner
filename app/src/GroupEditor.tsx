@@ -226,7 +226,11 @@ export const GroupEditor = ({
       )}
 
       {formRefusal !== null && (
-        <p id="groupPriceError" role="alert" className={styles.refusal}>
+        <p
+          id="groupPriceError"
+          role="alert"
+          className={cx("field-error", styles.refusal)}
+        >
           {formRefusal}
         </p>
       )}
@@ -253,6 +257,7 @@ export const GroupEditor = ({
         <button
           id={other.id}
           type="button"
+          className="quiet"
           onClick={() => {
             if (isForThisForm()) other.onClick();
           }}

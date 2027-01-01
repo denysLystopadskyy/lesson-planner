@@ -182,7 +182,7 @@ export const GroupTimesFields = ({
         </div>
       )}
       {refusal !== null && (
-        <p id={reasonId} role="alert" className={styles.refusal}>
+        <p id={reasonId} role="alert" className="field-error">
           {refusal.text}
         </p>
       )}

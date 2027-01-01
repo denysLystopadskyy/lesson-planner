@@ -186,6 +186,13 @@ export const test = base.extend<TestOptions & Fixtures>({
         !root.textContent.includes("Loading your planner…")
       );
     });
+    // Then the fonts (batch 10.1). They load after the first layout, and text
+    // changes its width when they arrive, so a measured box or a picture taken
+    // before that would be of another page.
+    await page.evaluate(async () => {
+      document.body.getBoundingClientRect();
+      await document.fonts.ready;
+    });
     await use(page);
   },
   actor: async ({ page }, use) => {

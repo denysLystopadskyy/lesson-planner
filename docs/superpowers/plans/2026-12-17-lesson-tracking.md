@@ -405,6 +405,7 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 
 ### 10.1 — The new look in the code (#176)
 
+- **Status (2027-01-01):** in review. The owner saw the pictures and answered "Approve as shown". The [batch page](../../plan/p10-01-new-look.md) says for each of the eight approved calls where it lands. The 12 pixels of the letters are decided in 10.4, which builds the first badge.
 - **Needs:** the owner's yes to this plan. The owner sees the new pictures before the merge.
 - **What she sees after the merge:** the same screens in the new look.
 - **Delivers:** the tokens of the approved design system (`docs/superpowers/specs/2026-12-31-design-system.md`, in pull request 175) in `app/src/styles.css`, and the shared controls (buttons, fields, dialogs, cards) in that look. No layout and no flow changes. Parts that the redesign removes (the week section, the toolbar) get the tokens only.

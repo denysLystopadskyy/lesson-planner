@@ -155,13 +155,18 @@ export const EraseAccountDialog = ({
               </button>
               <button
                 type="button"
-                className="danger"
+                className="danger-solid"
                 disabled={busy}
                 onClick={erase}
               >
                 Yes, delete my account and data
               </button>
-              <button type="button" disabled={busy} onClick={onCancel}>
+              <button
+                type="button"
+                className="quiet"
+                disabled={busy}
+                onClick={onCancel}
+              >
                 Cancel
               </button>
             </div>
