@@ -1,12 +1,11 @@
 # Batch 10.2 — Account and the defaults
 
-Phase 10 · [Plan home](README.md) · Prev: 10.1
-([#176](https://github.com/denysLystopadskyy/lesson-planner/issues/176)) · Next: 10.3
+Phase 10 · [Plan home](README.md) · Prev: [10.1](p10-01-new-look.md) · Next: 10.3
 ([#178](https://github.com/denysLystopadskyy/lesson-planner/issues/178)) · Issue:
 [#177](https://github.com/denysLystopadskyy/lesson-planner/issues/177)
 
 **This page is written in two parts.** Part A is the data and the rules, with no screen. Part B is the
-screens. Part B waits until batch 10.1 is on `main`. Everything that waits is marked **Part B**.
+screens, built after batch 10.1 was on `main` (`93d9819`).
 
 ## Goal
 
@@ -52,6 +51,32 @@ payment message. A new group starts with them. Nothing else changes them by acci
 6. **Edit the text** opens Account at the text. **Back to the message** opens the same message again, with the new text.
 7. On this page, questions of the app replace the browser's OK and Cancel.
 
+### The second card: the real screens (2027-01-01)
+
+The owner got five pictures of the app beside the demo, the phone ones at 375 × 667 in full size, and one card with
+three questions.
+
+**Question 1, word for word:** "Batch 10.2 (Account) is built. Do you approve the real screens, which differ from your
+approved demo as listed here? PHONE, 375 px wide: (1) the first group starts HIGHER: at 378 px with the start card (live
+today 430) and at 308 without it (today 360), because the header lost one line. (2) In the header the words on "+ Add
+Group" and "Account" are 14 px, in the demo 16. That is your phone fix of batch 10.1. So both buttons are narrower, and
+still 44 px high. (3) In the review step "Copy & Close" ends at 561 px of 667 (live today 541), because of the new line
+with "Edit the text". No scroll is needed. PHONE AND LAPTOP: (4) after Save, the page says "Saving…" beside the button
+until the server answers, and only then "Defaults saved…" or "Text saved". (5) If she typed something and presses "+ Add
+Group", then "Discard it" opens the new group at once; in the demo it showed the planner. (6) A file that cannot be read
+still gives the browser's own message with OK; the demo did not show this case. (7) The last step of a new group keeps
+today's line "90 minutes" with "Change", with her default in it; the demo had a plain field. Nothing else moved. The
+pictures are in the chat above." **Answer:** "Approve as shown"
+
+**Question 2:** "A default lesson length of 60 minutes. Today a group that was never set up, and has 60 from the old app,
+is shown with 90 in its form (your rule of 2026-12-31). What should happen if the teacher sets her default length to 60?"
+The options were "Show 60 (Recommended)" and "Keep showing 90". The second one said: "Old groups that were never set up
+show 90, as today. But a new group would also show 90 in its last step, although her default is 60." **Answer:** "Keep
+showing 90"
+
+**Question 3:** "May I start the GitHub workflow "baselines.yml" on the branch of batch 10.2? …" **Answer:** "Yes, start
+it"
+
 ## Design of Part A
 
 **Two more fields in the settings document:** `defaultPriceMinor` (for each person, in the smallest unit of the
@@ -82,14 +107,41 @@ The type says that a field can be missing, so the compiler refuses code that for
 
 The owner can change each of them.
 
-1. **A length of 60.** Before batch 8.7 a conversion wrote 60 on every group, and nobody chose it. So the form of a group
-   that was never set up shows 90 instead (owner, 2026-12-31). If her default is 60, a **new** group would then show 90 in
-   its last step, and the demo shows her default there. So this rule now rests when her default is 60.
+1. **A length of 60: taken back.** Part A let the rule "60 on a group that was never set up is shown as 90" rest when her
+   default is 60. The owner decided against it on the second card: "Keep showing 90". So the rule of 2026-12-31 has no
+   exception. **What follows:** with a default of 60, a new group is made with 60, its last step shows 90, and Save there
+   writes 90, unless she changes it.
 2. **The conflict dialog** says "The setting for new groups was changed on another device." It said "The default
    currency", and now it can be any of the three.
 3. **The groups of a CSV file get 90 minutes, as today,** not her default. The file has no lengths, and the design does not
    say more.
 4. **The version of a backup file stays 2.** An older app reads a new file, because it allows fields that it does not know.
+
+## Design of Part B
+
+| Question                                 | Answer                                                                                                                                       | Where                         |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| What is an untouched form?               | `null`. It shows the stored value, so a load reaches it. Typed back to the stored value, it is untouched again                               | `account-state.ts`            |
+| When does a load wait?                   | While something is typed on Account, or a question is open. A dialog of the app does not stop the page, as `window.confirm` did              | `editing` in `App.tsx`        |
+| What does a conflict drop?               | What she typed on Account, an open question and the message under review, in the render that shows the loaded planner (DEF-064)              | `dropOldCopies`               |
+| How does she leave with something typed? | A button of the app asks first and then goes. After the browser's Back the page stays, with the question                                     | `leaveAccount`, `routeToShow` |
+| How does she get back to the message?    | The message is remembered as group and month, so **Back to the message** and the browser's Back both open it, made again with the saved text | `review` in `App.tsx`         |
+| When does the page say "saved"?          | Only after the server answered. Until then it says what the header says                                                                      | `savedWords`                  |
+| Was a backup older than this batch?      | Asked of the settings in the **file**. The stored settings of every account lack the two values too                                          | `isFromBeforeDefaults`        |
+| What if the session ends elsewhere?      | Account stays open, with the address the planner opened with. **Save Backup** was in the header, and it is what saves her work then          | `email` in `App.tsx`          |
+| What does `#/template` do?               | It opens Account at the text, as `#/account/text` does                                                                                       | `route.ts`                    |
+
+`Toolbar.tsx` and `TemplateModal.tsx` are gone. `useHashRoute.ts` did not change (DEF-068).
+
+### The builder's calls in Part B
+
+1. **A file that the app refuses** still gives the browser's message. Call 7 is about questions, and this is none. On the
+   second card.
+2. **Clear All Data also ends the offer to undo an earlier import.** The question says that there is no way back.
+3. **A CSV file keeps what she typed** on Account. A backup and Clear All Data replace the text and the defaults, as their
+   question says, so they drop it.
+4. **DEF-075 stays open.** The approved question before a CSV file names lesson times, states and the number of people, and
+   not the usual times and the usual length. Its two `test.fixme` cases read the new question.
 
 ## Product risks
 
@@ -100,6 +152,8 @@ The owner can change each of them.
 | Her own older backup is refused, or loads with a wrong value | 2          | 3      | 6 high     | C8, with a checksum that the test computes itself                               |
 | Every account shows an unsaved change at its first open      | 2          | 2      | 4 medium   | C11, and fault seeding                                                          |
 | Clear All Data removes more than its question says (Part B)  | 1          | 3      | 3 medium   | C10; the question in Part B                                                     |
+| A load or a conflict writes over what she types (Part B)     | 2          | 3      | 6 high     | C20; C29 and C12 of batch 8.6 moved to the new page; fault seeding              |
+| The first group stands lower on a phone (Part B)             | 2          | 2      | 4 medium   | C21: measured at 375 × 667, with lower limits than before                       |
 
 The numbers are the builder's; the owner has not rated them.
 
@@ -107,82 +161,107 @@ The numbers are the builder's; the owner has not rated them.
 
 - [x] Part A: batch 8.9a is merged (`ae06422`). The test basis is written down.
 - [x] The owner approved the demo before any screen code.
-- [ ] Part B: batch 10.1 is merged.
+- [x] Part B: batch 10.1 is merged (`93d9819`).
 - [x] This batch can pass its own exit criteria with only what it ships.
 
 ## Test conditions
 
-| ID  | Test condition                                                                                | Test level                    | Test type                              | Technique                                                            | Coverage items                                                                                                    | File                                                                  |
-| --- | --------------------------------------------------------------------------------------------- | ----------------------------- | -------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| C1  | The length that the server takes                                                              | Component testing             | Functional, black-box                  | Boundary value analysis, 3-value; equivalence partitioning           | 10: absent; 4, 5, 6, 1439, 1440, 1441; not whole; text; null. Each in a save and in a replacement: 20             | `api/planner-changes.test.ts`                                         |
-| C2  | The price that the server takes                                                               | Component testing             | Functional, black-box                  | Boundary value analysis, 3-value; equivalence partitioning           | 9: −1, 0, 1; 99,999,999, 100,000,000, 100,000,001; not whole; text; null. Each in both: 18                        | `api/planner-changes.test.ts`                                         |
-| C3  | What the fields refuse, and the words                                                         | Component testing             | Functional, black-box                  | Boundary value analysis, 3-value; equivalence partitioning           | 23: 12 lengths, 10 prices, both wrong at once                                                                     | `app/src/defaults.test.ts`                                            |
-| C4  | The fields and the stored settings                                                            | Component testing             | Functional, black-box                  | Equivalence partitioning                                             | 10: shown; absent values; stored 0 and 5; 6 prices to the smallest unit; there and back                           | `app/src/defaults.test.ts`                                            |
-| C5  | A new group takes the defaults, an existing one keeps its values                              | Component testing             | Functional, black-box                  | Decision table testing                                               | 9: new or existing × 4 kinds of settings; the other fields of a new group                                         | `app/src/defaults.test.ts`                                            |
-| C6  | Saving a group changes no default                                                             | Component testing             | Functional, black-box                  | Decision table testing                                               | 9: new or existing × the same or another currency; and 5 that the move out of `App.tsx` must keep                 | `app/src/defaults.test.ts`                                            |
-| C7  | The length that the form of a group shows                                                     | Component testing             | Functional, black-box                  | Decision table testing                                               | 8: 5 rules of 60; 3 defaults of a new group                                                                       | `app/src/times-draft.test.ts`                                         |
-| C8  | The defaults in a backup file                                                                 | Component testing             | Functional, black-box                  | Decision table testing                                               | 6: new file; new file of an account without the fields; older version 2; version 1; a wrong length; a wrong price | `app/src/planner-backup.test.ts`                                      |
-| C9  | A CSV import keeps her defaults                                                               | Component testing             | Functional, black-box                  | Equivalence partitioning                                             | 2: a good file, a refused one                                                                                     | `app/src/defaults.test.ts`                                            |
-| C10 | Clear All Data                                                                                | Component testing             | Functional, black-box                  | Equivalence partitioning                                             | 1                                                                                                                 | `app/src/defaults.test.ts`                                            |
-| C11 | Settings from before this batch are no change that waits                                      | Component testing             | Functional, black-box                  | Equivalence partitioning                                             | 2: no row; a row without the fields                                                                               | `app/src/planner-sync.test.ts`                                        |
-| C12 | The server saves the fields and gives them back                                               | Component integration testing | Functional, black-box                  | Equivalence partitioning                                             | 2: a save, a replacement                                                                                          | `api/planner-save.test.ts`                                            |
-| C13 | The conflict dialog names the settings                                                        | Component testing             | Functional, black-box                  | Equivalence partitioning                                             | 1                                                                                                                 | `app/src/conflict-lines.test.ts`                                      |
-| C14 | `App.tsx` uses the rules: a group in another currency, and a CSV file, keep the default       | System testing                | Functional, black-box                  | Decision table testing                                               | 2                                                                                                                 | `e2e/features/group-regressions.spec.ts`, `csv-import-export.spec.ts` |
-| C15 | **Part B.** Account shows and saves the three defaults; the note; both errors                 | System testing                | Functional, black-box                  | Boundary value analysis (4, 5, 1440, 1441); equivalence partitioning | _Written with the screens_                                                                                        |                                                                       |
-| C16 | **Part B.** A new group starts with the defaults on the screen; an old one does not change    | System testing                | Functional, black-box                  | Scenario-based testing                                               | _Written with the screens_                                                                                        |                                                                       |
-| C17 | **Part B.** The questions: Clear All Data, both files, sign out, typed text that is not saved | System testing                | Functional, black-box                  | State transition testing                                             | _Written with the screens_                                                                                        |                                                                       |
-| C18 | **Part B.** **Edit the text** and **Back to the message**                                     | System testing                | Functional, black-box                  | State transition testing                                             | _Written with the screens_                                                                                        |                                                                       |
-| C19 | **Part B.** **Copy message** in 3 taps for the first group; the golden messages stay          | System testing                | Functional, black-box                  | Scenario-based testing                                               | _Written with the screens_                                                                                        |                                                                       |
-| C20 | **Part B.** No load replaces what she types on Account                                        | System testing                | Functional, black-box                  | State transition testing                                             | _Written with the screens_                                                                                        |                                                                       |
-| C21 | **Part B.** The look of Account and of the shorter header, laptop and phone                   | System testing                | Non-functional (visual, accessibility) | Checklist-based testing                                              | _Written with the screens_                                                                                        |                                                                       |
+| ID  | Test condition                                                                                                                     | Test level                    | Test type                              | Technique                                                                                      | Coverage items                                                                                                    | File                                                                                              |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| C1  | The length that the server takes                                                                                                   | Component testing             | Functional, black-box                  | Boundary value analysis, 3-value; equivalence partitioning                                     | 10: absent; 4, 5, 6, 1439, 1440, 1441; not whole; text; null. Each in a save and in a replacement: 20             | `api/planner-changes.test.ts`                                                                     |
+| C2  | The price that the server takes                                                                                                    | Component testing             | Functional, black-box                  | Boundary value analysis, 3-value; equivalence partitioning                                     | 9: −1, 0, 1; 99,999,999, 100,000,000, 100,000,001; not whole; text; null. Each in both: 18                        | `api/planner-changes.test.ts`                                                                     |
+| C3  | What the fields refuse, and the words                                                                                              | Component testing             | Functional, black-box                  | Boundary value analysis, 3-value; equivalence partitioning                                     | 23: 12 lengths, 10 prices, both wrong at once                                                                     | `app/src/defaults.test.ts`                                                                        |
+| C4  | The fields and the stored settings                                                                                                 | Component testing             | Functional, black-box                  | Equivalence partitioning                                                                       | 10: shown; absent values; stored 0 and 5; 6 prices to the smallest unit; there and back                           | `app/src/defaults.test.ts`                                                                        |
+| C5  | A new group takes the defaults, an existing one keeps its values                                                                   | Component testing             | Functional, black-box                  | Decision table testing                                                                         | 9: new or existing × 4 kinds of settings; the other fields of a new group                                         | `app/src/defaults.test.ts`                                                                        |
+| C6  | Saving a group changes no default                                                                                                  | Component testing             | Functional, black-box                  | Decision table testing                                                                         | 9: new or existing × the same or another currency; and 5 that the move out of `App.tsx` must keep                 | `app/src/defaults.test.ts`                                                                        |
+| C7  | The length that the form of a group shows                                                                                          | Component testing             | Functional, black-box                  | Decision table testing                                                                         | 8: 5 rules of 60; 3 defaults of a new group                                                                       | `app/src/times-draft.test.ts`                                                                     |
+| C8  | The defaults in a backup file                                                                                                      | Component testing             | Functional, black-box                  | Decision table testing                                                                         | 6: new file; new file of an account without the fields; older version 2; version 1; a wrong length; a wrong price | `app/src/planner-backup.test.ts`                                                                  |
+| C9  | A CSV import keeps her defaults                                                                                                    | Component testing             | Functional, black-box                  | Equivalence partitioning                                                                       | 2: a good file, a refused one                                                                                     | `app/src/defaults.test.ts`                                                                        |
+| C10 | Clear All Data                                                                                                                     | Component testing             | Functional, black-box                  | Equivalence partitioning                                                                       | 1                                                                                                                 | `app/src/defaults.test.ts`                                                                        |
+| C11 | Settings from before this batch are no change that waits                                                                           | Component testing             | Functional, black-box                  | Equivalence partitioning                                                                       | 2: no row; a row without the fields                                                                               | `app/src/planner-sync.test.ts`                                                                    |
+| C12 | The server saves the fields and gives them back                                                                                    | Component integration testing | Functional, black-box                  | Equivalence partitioning                                                                       | 2: a save, a replacement                                                                                          | `api/planner-save.test.ts`                                                                        |
+| C13 | The conflict dialog names the settings                                                                                             | Component testing             | Functional, black-box                  | Equivalence partitioning                                                                       | 1                                                                                                                 | `app/src/conflict-lines.test.ts`                                                                  |
+| C14 | `App.tsx` uses the rules: a group in another currency, and a CSV file, keep the default                                            | System testing                | Functional, black-box                  | Decision table testing                                                                         | 2                                                                                                                 | `e2e/features/group-regressions.spec.ts`, `csv-import-export.spec.ts`                             |
+| C15 | The two forms: what they show, refuse, save, and say after it                                                                      | Component and system testing  | Functional, black-box                  | Boundary value analysis (4, 5, 1440, 1441); equivalence partitioning; state transition testing | 22: 10 rules, 12 on the screen                                                                                    | `app/src/account-state.test.ts`, `account-questions.test.ts`, `e2e/features/account-page.spec.ts` |
+| C16 | A new group starts with the defaults on the screen; an old one does not change; Cancel shows the planner                           | System testing                | Functional, black-box                  | Scenario-based testing                                                                         | 2                                                                                                                 | `account-page.spec.ts`                                                                            |
+| C17 | The questions: Clear All Data, both files, sign out, leaving with something typed (4 ways × 2 answers); the session ends elsewhere | Component and system testing  | Functional, black-box                  | Decision table testing; state transition testing; boundary value analysis                      | 38: 22 rules, 16 on the screen                                                                                    | the three files of C15                                                                            |
+| C18 | **Edit the text**, **Back to the message**, the addresses                                                                          | System testing                | Functional, black-box                  | State transition testing; equivalence partitioning                                             | 7                                                                                                                 | `account-page.spec.ts`                                                                            |
+| C19 | **Copy message** in 3 taps for the first group on a phone, each control in view before the tap                                     | System testing                | Functional, black-box                  | Scenario-based testing                                                                         | 1. The golden messages are unchanged                                                                              | `account-page.spec.ts`                                                                            |
+| C20 | No load replaces what she types or what a question is about; an untouched form follows the load                                    | Component and system testing  | Functional, black-box                  | State transition testing                                                                       | 13: 9 rules, 4 on the screen                                                                                      | the three files of C15                                                                            |
+| C21 | The look of Account and of the shorter header, laptop and phone                                                                    | System testing                | Non-functional (layout, accessibility) | Checklist-based testing; boundary value analysis; equivalence partitioning                     | 33: 12 screens, 2 places of the first group, 5 widths of the header, 1 save, 13 pictures                          | `look-of-controls.spec.ts`, `visual-layout.spec.ts`                                               |
 
-Part A has 113 coverage items.
+Part A has 113 coverage items, and Part B 116.
 
 ## Tasks
 
 - [x] Research, demo, approval.
 - [x] Part A. Red: the stubs and the tests. Green: the rules. `App.tsx` and `GroupModal.tsx` call them.
 - [x] Part A. Records: `storage-data-contract.md`, `data-modeling.md`, `state-management.md`.
-- [ ] Part B, after 10.1: take `main` in; Account, the header, the review step, the questions; the tests C15 to C21.
-- [ ] Part B: the pictures for macOS, and for Linux after the owner's yes.
-- [ ] Part B: the hub, the plan block, the pull request.
+- [x] Part B, after 10.1: `main` taken in with a merge; Account, the header, the review step, the questions; C15 to C21.
+- [x] Part B: the comparison with the demo at three sizes; the second card.
+- [x] Part B: the pictures for macOS.
+- [ ] Part B: the pictures for Linux.
+- [x] Part B: the hub, the plan block, the context files.
 
 ## TDD log
 
-| Step  | Commit    | Command                                                                                                                                                         | Result                                                                                                      |
-| ----- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Red   | `db80902` | `npx vitest run app/src/defaults.test.ts app/src/times-draft.test.ts app/src/planner-backup.test.ts app/src/conflict-lines.test.ts api/planner-changes.test.ts` | fails with: `not implemented` (84 failed; also 90 in place of her default, and values that the server took) |
-| Green | `188327f` | `npx vitest run app/src/defaults.test.ts app/src/times-draft.test.ts app/src/planner-backup.test.ts app/src/conflict-lines.test.ts api/planner-changes.test.ts` | passes                                                                                                      |
-| Test  | `d7e0155` | `npx vitest run app/src/planner-sync.test.ts api/planner-save.test.ts`                                                                                          | C11 and C12: characterization, passes at once. The same commit adds the two end-to-end cases of C14         |
+| Step  | Commit    | Command                                                                                                                                                         | Result                                                                                                                                                              |
+| ----- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Red   | `db80902` | `npx vitest run app/src/defaults.test.ts app/src/times-draft.test.ts app/src/planner-backup.test.ts app/src/conflict-lines.test.ts api/planner-changes.test.ts` | fails with: `not implemented` (84 failed; also 90 in place of her default, and values that the server took)                                                         |
+| Green | `188327f` | `npx vitest run app/src/defaults.test.ts app/src/times-draft.test.ts app/src/planner-backup.test.ts app/src/conflict-lines.test.ts api/planner-changes.test.ts` | passes                                                                                                                                                              |
+| Test  | `d7e0155` | `npx vitest run app/src/planner-sync.test.ts api/planner-save.test.ts`                                                                                          | C11 and C12: characterization, passes at once. The same commit adds the two end-to-end cases of C14                                                                 |
+| Red   | `934ef16` | `npx vitest run app/src/account-state.test.ts app/src/account-questions.test.ts app/src/route.test.ts`                                                          | fails with: `not implemented` (40 failed)                                                                                                                           |
+| Green | `a9bb226` | the same                                                                                                                                                        | passes                                                                                                                                                              |
+| Red   | `5ddebe4` | `npx playwright test e2e/features/account-page.spec.ts --grep "never saved them"`                                                                               | fails with: `element(s) not found`. The whole file: 41 of 42 failed. The one that passed is the three taps of C19: that must not change, so it is a regression test |
+| Green | `c1afd55` | `npx playwright test e2e/features/account-page.spec.ts`                                                                                                         | passes                                                                                                                                                              |
+| Test  | `3ea7bba` | `npx vitest run app/src/account-state.test.ts`                                                                                                                  | characterization, found by fault seeding: each field of the defaults alone counts as typed                                                                          |
+| Red   | `1c88e7d` | `npx vitest run app/src/times-draft.test.ts`                                                                                                                    | fails with: `expected '60' to be '90'` (1 failed)                                                                                                                   |
+| Green | `d4b3179` | `npx vitest run app/src/times-draft.test.ts`                                                                                                                    | passes                                                                                                                                                              |
 
 **C14 was written after Green,** because it needs the app and not a module. Both cases were run against the red commit in a
 copy of the repository, and both failed there: `defaultCurrency` was `PLN` where `UAH` was expected. They pass on the green commit.
+
+**Two changes of the tests in the Green commit `c1afd55`.** The locator of "Text saved" found two live regions, and the count of Tab
+presses in `a11y.spec.ts` was still that of the old header. **One check was added after the code:** no button of the header or
+of Account stands on two lines. Without the fix it failed with `Load Backup` and `Load CSV`.
 
 **Do not rebase this branch.** Take `main` in with a merge, or the commit names above change.
 
 ## Acceptance criteria
 
-- [ ] **Given** defaults of 450, PLN and 120 **When** she adds a group **Then** it starts with them, and her other groups
+- [x] **Given** defaults of 450, PLN and 120 **When** she adds a group **Then** it starts with them, and her other groups
       keep their values. (C5, C16)
-- [ ] **Given** a default of UAH **When** she saves a group in PLN **Then** the default is still UAH. (C6, C14)
-- [ ] **Given** the length field **When** she saves 4 or 1441 **Then** nothing is saved, and the field says what is allowed.
+- [x] **Given** a default of UAH **When** she saves a group in PLN **Then** the default is still UAH. (C6, C14)
+- [x] **Given** the length field **When** she saves 4 or 1441 **Then** nothing is saved, and the field says what is allowed.
       (C3, C15)
-- [ ] **Given** a backup from before this batch **When** she loads it **Then** the defaults are 0 and 90, and she is told.
+- [x] **Given** a backup from before this batch **When** she loads it **Then** the defaults are 0 and 90, and she is told.
       (C8, C17)
-- [ ] **Given** a CSV file **When** she loads it **Then** her defaults and her text stay. (C9, C14)
-- [ ] **Given** the review step **When** she chooses **Edit the text** **Then** she is at the text, and one button brings her
+- [x] **Given** a CSV file **When** she loads it **Then** her defaults and her text stay. (C9, C14)
+- [x] **Given** the review step **When** she chooses **Edit the text** **Then** she is at the text, and one button brings her
       back to the message. (C18)
-- [ ] **Given** the main page **When** she copies the first message **Then** it takes 3 taps, and the text is the same as
+- [x] **Given** the main page **When** she copies the first message **Then** it takes 3 taps, and the text is the same as
       before, byte for byte. (C19)
 
 ## Exit criteria
 
 - [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 in CI.
-- [ ] Coverage: Part A 113 / 113. Part B _N / N_.
-- [ ] The TDD log is complete.
-- [ ] Every new anomaly has a DEF row or an explanation on this page.
-- [ ] Counts: `test:unit` _N_, `test:e2e` _N_.
+- [x] Coverage: Part A 113 / 113. Part B 116 / 116.
+- [x] The TDD log is complete.
+- [x] Every new anomaly has a DEF row or an explanation on this page.
+- [x] Counts: `test:unit` 2750 passed, 12 skipped, `test:e2e` 458 passed, 11 skipped.
+
+## Specs that changed, and why
+
+| Spec                                                                                                                          | What changed                                                                                                                                                                                                                               |
+| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `backup-menu.spec.ts`                                                                                                         | Gone with the Backup menu (batch 6.4)                                                                                                                                                                                                      |
+| `template-editing.spec.ts`, and three cases of `template-review-dialogs.spec.ts`                                              | Gone with the dialog of the template. Save and discard of the text are C15 and C17                                                                                                                                                         |
+| `look-of-controls.spec.ts`                                                                                                    | The Backup menu cases are replaced by the two lines of the header at 5 widths. "Backup and Clear All Data keep their place" holds **+ Add Group** and **Account** now. The limits of the first group went **down**: 434 to 382, 363 to 311 |
+| `remote-import.spec.ts`, `two-tabs.spec.ts`                                                                                   | The cases of DEF-064 used the template dialog. Typed text on Account takes its place; where the editor must open over the conflict dialog, a group and the time zone do. The pin of DEF-068 uses a group                                   |
+| `backup-round-trip`, `csv-import-safety`, `csv-import-export`, `csv-round-trip`, `import-limits`, `data-reset`, `remote-save` | They answer the app's question, not the browser's, and go through Account. What they check in her account is the same                                                                                                                      |
+| `sign-in`, `sign-in-screen`, `local-sign-in`, `test-start`                                                                    | The header says **Account**, the address is on the page, and sign-out asks in the app. One check turned round: the button **stays** when the session ends elsewhere                                                                        |
+| `smoke`, `group-card-keyboard`, `a11y`, `routing`, `response-headers`, `payment-placeholders`, `visual-layout`                | Fewer buttons in the header; the new page, its refused fields and a question are scanned and have pictures; the new words of the placeholder warning                                                                                       |
 
 ## Confirmation and regression testing
 
@@ -194,10 +273,16 @@ rules that must not change are pinned in C6: a blank name, an empty price, and a
 ones. The generated `api/[...all].js` changed, because the server checks the settings. The full unit suite and the full
 end-to-end suite ran, with the golden payment messages and all pictures.
 
+**Impact analysis of Part B.** Everything that replaces the planner goes through new dialogs, so the import, undo, conflict and
+two-tab specs ran on the new path, and the golden payment messages ran unchanged. The change of the message text goes the
+same way to the server as before.
+
 **Removed with their tests:** `importedDefaultCurrency` (`limits.ts`) and the `defaultCurrency` that `deserializeCsv` returned.
 Both only served the old rule, that a CSV file sets the default currency.
 
 ## Fault seeding
+
+### Part A
 
 30 faults in Part A, each put in alone in a copy of the repository. A control with no fault passed (462 tests), and **all 30
 were caught**.
@@ -207,9 +292,23 @@ were caught**.
 | **The stored values, 6:** an absent price is not 0; an absent length is 60; the stored value loses to the first one; the price is not rounded; the price is shown in the smallest unit; only the first wrong field is named                                             | caught |
 | **New or existing group, 6:** a new group ignores the price, the currency or the length; an existing group takes the price, the currency or the length                                                                                                                  | caught |
 | **Edits, 9:** saving a group changes the default currency; a new price reaches no month; a CSV file sets the currency, resets the defaults or drops the text; Clear All Data keeps the defaults, keeps the text or resets the time zone; defaults are filled in at load | caught |
-| **The length of 60, 2:** still read as converted when her default is 60; her default proposed for a converted group                                                                                                                                                     | caught |
+| **The length of 60, 2:** (the first is the rule now, by the owner) still read as converted when her default is 60; her default proposed for a converted group                                                                                                           | caught |
 | **Backup, 2:** a new file without the absent values; the checksum made of the filled settings                                                                                                                                                                           | caught |
 | **Limits, 5:** the server checks no length, no price, or asks for a length; the length from 4; the length to 1441                                                                                                                                                       | caught |
+
+### Part B
+
+42 faults, each alone, in a copy of the repository. Two controls with no fault passed. **Two survived at first:** a form where
+only the currency, or only the length, was changed did not count as typed, and no test saw it, because every test changed the
+price. The commit `3ea7bba` adds the three fields one by one, and both faults are caught since.
+
+| Defects put in on purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Result |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| **The rules, 19:** a form keeps a copy when typed back (defaults, text); currency or length is not compared; typed defaults or typed text do not count; one save drops the other form; the words about a save stay while she types; a message stays; the time zone dialog is not on the page; the address wins over typed text; a question with nothing typed; an empty stored text shows the first text; one missing value makes a file "older"; an older file is not named; a file without a text says that it has one; now and file swapped; the old bookmark opens the planner | caught |
+| **Loads and conflicts, 3:** typed text or an open question lets a load in; a conflict keeps typed text                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | caught |
+| **After a yes, 6:** Clear All Data keeps the undo, or what she typed; the "older" message reads the stored settings; a CSV file drops what she typed; Undo keeps the "older" message; nothing scrolls to the top                                                                                                                                                                                                                                                                                                                                                                   | caught |
+| **The way, 8:** a button leaves without asking; **+ Add Group** from Account returns there; **Back to the planner** lands on the group; the message is forgotten on Account, or never; the text does not take the focus; a changed message is dropped without asking; the page goes with the session                                                                                                                                                                                                                                                                               | caught |
+| **The forms and the look, 6:** "saved" before the answer; the help line stays beside a refusal; a refused length is saved; the button that deletes has the focus; 12 pixels more in the header; the row that broke two buttons in two lines                                                                                                                                                                                                                                                                                                                                        | caught |
 
 ## Results
 
@@ -222,17 +321,39 @@ were caught**.
 
 ### Where the demo and the data do not fit together
 
-1. **A default of 60 minutes.** See the builder's call 1. One gap stays: she sets 60, adds a group and leaves it unfinished, then
-   changes the default to another value. The form of that group then shows 90, not 60. Nothing is saved until she saves.
-2. **The last step of a new group** has a text field for the length in the demo. The app shows "90 minutes" with **Change**. Part B
-   keeps the control of the app, with her default in it. The demo simplified that step.
-3. **The message about an older backup** can be shown only while the loaded settings have no price or no length. So Part B must read
-   the settings of the file itself, before `fullSettings`.
+1. **A default of 60 minutes.** Decided on the second card; see the builder's call 1 of Part A.
+2. **The last step of a new group** has a text field for the length in the demo. The app keeps "90 minutes" with **Change**, and
+   her default in it. On the second card.
+3. **The message about an older backup** is asked of the settings in the file, before `fullSettings`.
 
-### For Part B
+### Part B, 2027-01-01
 
-- The select of the default currency must also list a stored code that is not one of the two, as the form of a group does.
-- The note on `DEF-026` in the registry, the hub and the plan block wait, because batch 10.1 changes the same files.
+Measured with the same planner before (`7787016`, batch 10.1) and after. Top of the first group, in pixels:
+
+| Window            | With the start card: before | after   | Without it: before | after   | Header: before | after |
+| ----------------- | --------------------------- | ------- | ------------------ | ------- | -------------- | ----- |
+| 320 × 568         | 590                         | 486     | 488                | 384     | 213            | 109   |
+| 360 × 667         | 454                         | 402     | 384                | 332     | 161            | 109   |
+| **375 × 667**     | **430**                     | **378** | **360**            | **308** | 161            | 109   |
+| 393 and 412 × 812 | 430                         | 378     | 360                | 308     | 161            | 109   |
+| 540 × 800         | 368                         | 358     | 298                | 288     | 119            | 109   |
+| 768 × 900         | 419                         | 339     | 333                | 253     | 152            | 72    |
+| 1280 × 720        | 339                         | 339     | 253                | 253     | 72             | 72    |
+
+The foot of **Copy & Close**: 561 at 375 × 667 (541 before), 634 at 375 × 812 (614), 576 at 1280 × 720 (568). The dialog does not
+scroll at any of the three.
+
+- On this machine: `lint`, the three typechecks and `check:pii` exit 0; `test:unit` 2750 passed, 12 skipped; `test:e2e` 458 passed, 11 skipped.
+
+### Not verified
+
+- **The teacher has not seen it.** Nobody has tested it with her, and not on a real phone: the phone sizes are a window of Chromium.
+- **Only Chromium ran.** `button.link` uses the CSS unit `lh`, which Safari has since version 16.4. In an older browser the link keeps
+  its look, and only its touch area is smaller.
+- **A screen reader** was not used. The roles and names are checked by axe and by the accessibility tree.
+- **Closing the tab with something typed** on Account loses it with no question, as in the other forms of the app. The browser warns
+  only about an edit that is not saved yet.
+- **A backup of version 2 also brings its own time zone,** and the question does not say so. It was so before this batch.
 
 ## Merge order and dependencies
 
