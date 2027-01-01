@@ -84,6 +84,14 @@ px lower. The laptop does not change."
 
 **The owner's answer,** on 2027-01-01, word for word: **"3. The fix (Recommended)"**.
 
+**Three details the card had not named.** The review of the phone fix found them, and the orchestrating
+session asked the owner on 2027-01-01 at about 01:58 UTC: "The review of the phone fix in pull request
+185 found no blocker. Three visible details on a phone were not named on your card: (a) the four
+entries inside the Backup menu are 14 px now, before 16, and still 44 px high; (b) your e-mail address
+is centred in its button; (c) on the narrowest phones, up to 347 px wide, the header takes three lines
+and the week buttons two, and nothing is cut. Do I merge pull request 185 with these details?" The
+owner's answer, word for word: **"Merge with them (Recommended)"**. So nothing changed for them.
+
 ### The eight calls approved with the system
 
 | Call                                        | Lands in                                              | Why                                                                                                                                                                                       |
