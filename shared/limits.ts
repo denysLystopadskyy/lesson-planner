@@ -60,7 +60,7 @@ export const isLessonMinutes = (value: unknown): boolean =>
   isWholeFrom(value, 5, 1440);
 
 /** The colour of a group: its place in the design system, 1 to 8 (batch 10.4). */
-export const isGroupColor = (value: unknown): boolean =>
+export const isGroupColor = (value: unknown): value is number =>
   isWholeFrom(value, 1, GROUP_COLORS);
 
 /**

@@ -1,4 +1,4 @@
-import { GROUP_COLORS } from "../limits.ts";
+import { GROUP_COLORS, isGroupColor } from "../limits.ts";
 import type { GroupItem } from "./types.ts";
 
 /**
@@ -19,9 +19,13 @@ export type GroupSign = {
   letters: string;
 };
 
-/** A group from before this batch has no sign, or only a part of one. */
-export type GroupToSign = Pick<GroupItem, "id" | "name" | "position"> &
-  Partial<GroupSign>;
+/**
+ * A group from before this batch has no sign, or only a part of one. The
+ * database gives `null` for an empty column, and a saved item lacks the field.
+ */
+export type GroupToSign = Pick<GroupItem, "id" | "name" | "position"> & {
+  [Part in keyof GroupSign]?: GroupSign[Part] | null;
+};
 
 /**
  * The first letters of two words, or the first two letters of one. Accents that
@@ -61,7 +65,7 @@ const takeLetters = (name: string, taken: Set<string>): string => {
   const free = [plain, ...NEXT.map((next) => first + next)].find(
     (letters) => !taken.has(lookOf(letters)),
   );
-  // More than 30 groups with one first letter: two of them look the same.
+  // More than 34 groups with one first letter: two of them look the same.
   const letters = free ?? plain;
   taken.add(lookOf(letters));
   return letters;
@@ -79,7 +83,7 @@ const byPlace = (a: GroupToSign, b: GroupToSign): number =>
   a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 const hasSign = <T extends GroupToSign>(group: T): group is T & GroupSign =>
-  group.color !== undefined && group.letters !== undefined;
+  group.color != null && group.letters != null;
 
 /**
  * The groups, in the order given, each with a colour and letters. What a group
@@ -91,8 +95,8 @@ export const withSigns = <T extends GroupToSign>(
   const taken = new Set<string>();
   const uses = Array.from({ length: GROUP_COLORS }, () => 0);
   for (const { color, letters } of groups) {
-    if (color !== undefined) uses[color - 1] = (uses[color - 1] ?? 0) + 1;
-    if (letters !== undefined) taken.add(lookOf(letters));
+    if (isGroupColor(color)) uses[color - 1] = (uses[color - 1] ?? 0) + 1;
+    if (letters != null) taken.add(lookOf(letters));
   }
   const signed = new Array<T & GroupSign>(groups.length);
   const places = [...groups.entries()].sort(([, a], [, b]) => byPlace(a, b));
