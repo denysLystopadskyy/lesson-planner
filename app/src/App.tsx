@@ -337,7 +337,9 @@ export const App = () => {
     setReview(null);
     setAccount(NOTHING_TYPED);
     setQuestion(null);
-    if (editorOpen) setDroppedRoute(route);
+    // A group that the loaded planner does not have shows no dialog any more,
+    // and its address must go like that of an open editor.
+    if (editorOpen || route.view === "group") setDroppedRoute(route);
   };
   // The address of a dropped editor goes after that render: it is a change of
   // the browser's history, which a render must not make.
