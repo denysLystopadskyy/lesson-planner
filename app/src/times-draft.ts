@@ -33,7 +33,10 @@ export type TimesField = "participants" | "minutes" | Weekday;
 export type TimesRefusal = { field: TimesField; text: string };
 
 /** What the form of a new group starts with, besides its length. */
-const NEW_GROUP = { participants: null, usualTimes: {} } as const;
+const NEW_GROUP: Omit<GroupTimes, "id" | "usualMinutes"> = {
+  participants: null,
+  usualTimes: {},
+};
 
 /** What the conversion wrote on every group before batch 8.7. */
 const CONVERTED_MINUTES = 60;
@@ -44,15 +47,11 @@ const CONVERTED_MINUTES = 60;
  * 90 and her Save writes it (the owner, 2026-12-31). A form must therefore
  * show the length of every group that it saves.
  *
- * Not when her own default is 60 (batch 10.2): then a new group has it from
- * her. Another default of hers is not proposed here, because it is only for
- * groups that she adds later.
+ * **Also when her own default is 60** (the owner, 2027-01-01: "Keep showing
+ * 90"). So a new group shows 90 in its last step then, although it was made
+ * with her 60 a moment before.
  */
-const proposedMinutes = (
-  group: Omit<GroupTimes, "id">,
-  defaultMinutes: number,
-): number =>
-  defaultMinutes !== CONVERTED_MINUTES &&
+const proposedMinutes = (group: GroupTimes): number =>
   group.usualMinutes === CONVERTED_MINUTES &&
   group.participants === null &&
   Object.keys(group.usualTimes).length === 0
@@ -67,14 +66,10 @@ export const draftOfTimes = (
   group: GroupTimes | null,
   defaultMinutes: number,
 ): TimesDraft => {
-  const shown: Omit<GroupTimes, "id"> = group ?? {
-    ...NEW_GROUP,
-    usualMinutes: defaultMinutes,
-  };
-  const { participants, usualTimes } = shown;
+  const { participants, usualTimes } = group ?? NEW_GROUP;
   return {
     participants: participants === null ? "" : String(participants),
-    minutes: String(proposedMinutes(shown, defaultMinutes)),
+    minutes: String(group === null ? defaultMinutes : proposedMinutes(group)),
     times: Object.fromEntries(
       WEEKDAYS.map((day) => [day, usualTimes[day] ?? ""]),
     ) as Record<Weekday, string>,
