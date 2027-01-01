@@ -231,7 +231,7 @@ From issue #173, at component level. No screen shows them yet.
 
 ## Exit criteria
 
-- [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`, `test:unit`, `test:e2e` exit 0
+- [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`, `test:unit`, `test:e2e` exit 0
       in CI.
 - [x] Coverage: 301 / 301 coverage items.
 - [x] The TDD log is complete.
@@ -274,6 +274,8 @@ added (`f558034`), and all four are caught.
 
 ## Results
 
+- `checks` and `tdd-evidence` passed on head `0a2b524` (run 53150505474, 2027-01-01). `tdd-evidence` ran the red commit
+  again. Later commits change records only.
 - **Not verified:** nobody has seen the lists on a screen. Node ran the tests; no browser has run the module.
 
 ## What the screens of 8.8b must know
