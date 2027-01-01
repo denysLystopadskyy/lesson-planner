@@ -1,291 +1,430 @@
-# The teacher's late cancel and the free lesson — design
+# The cancel rule: owed lessons and the free lesson — design
 
-**Status:** draft of 2027-01-01, for the owner's approval. The **rule** is decided by the owner. **How the app stores it** is a proposal. Nothing is built. Three points at the end are open for the owner.
-**Changes:** the teacher's row in "Cancelling: who pays" of the [design of 2026-12-17](2026-12-17-lessons-and-week-view-design.md), and some words of the [redesign](2026-12-31-app-redesign-design.md).
+**Status:** draft of 2027-01-01, for the owner's approval. The **rule** is decided by the owner. **How the app stores and counts it** is a proposal. Nothing is built. One question at the end is open for the owner.
+**This text replaces the version of commit `e0ba87e`.** That version followed a rule of the same afternoon: a lesson cancelled in time was "skipped and not paid", and a cancel was not the same as a move. The owner then wrote a new rule and confirmed it at about 20:04 UTC. The approach is judged again below.
+**The picture of the rule:** [Cancel and reschedule rules](https://claude.ai/artifact/T2iymnbXB4CMm6E9iMXsVN), with eight cases and the states of one lesson. The owner confirmed it.
+**Changes:** "Cancelling: who pays", "The life of a lesson" and "The payment message" of the [design of 2026-12-17](2026-12-17-lessons-and-week-view-design.md), and some words of the [redesign](2026-12-31-app-redesign-design.md).
 **Batch:** 8.11 in the [plan](../plans/2026-12-17-lesson-tracking.md).
-**Words:** "she" is the teacher. "DM-n" is a rule in [data-modeling.md](../../../.claude/context/data-modeling.md). **(owner)** marks what the owner's words decide. **(approved)** marks what an approved design decides already. **(my call)** marks a choice of this design, with its reason. A **late cancel** in this page is a cancel by the teacher less than 24 hours before the lesson, unless it says "by the participants". The **lost lesson** is the lesson that she cancelled late. The **free lesson** is the compensation for it.
+
+**Words in this page**
+
+- "She" is the teacher. "DM-n" is a rule in [data-modeling.md](../../../.claude/context/data-modeling.md).
+- **(owner)** marks what the owner's words decide. **(approved)** marks what an earlier approved design decides. **(my call)** marks a choice of this design, with its reason.
+- **Called off** means: cancelled or moved. The two are one thing, so this page needs one word for them **(my call)**.
+- **Late** means less than 24 hours before the lesson starts. **In time** means 24 hours before, or earlier.
+- **Owed** means: the group still gets this lesson.
+- **The free lesson** is the extra lesson after a late cancel or a late move by the teacher.
 
 ## Intent and why
 
-When she cancels late, the participants get the lost lesson on another day, and one more lesson for free "as a compensation for the inconvenience". The app must remember both until she has given them, and no payment may change because of it.
+Lessons are paid in advance, for a whole month. So when a lesson does not take place on its day, the money stays and the lesson is still due. The app must remember which lessons each group still gets, until she has given them.
 
-Today the app cannot do this. Its rules postpone every lesson that the teacher cancels, at any time, and charge it once. No lesson can take place and cost nothing, except in a month whose price is 0. The teacher cannot cancel a lesson without a new day.
+Today the app works differently. Its rules take a lesson that the participants cancel in time out of the month, so the amount of a paid month goes down. They know no lesson that takes place and costs nothing. They do not store who called a lesson off, or when.
 
 No screen uses these rules yet, and no screen can write a cancelled, postponed or moved lesson ([8.8a page](../../plan/p8-08a-lesson-rules.md)). So this is the cheapest moment for the change.
 
-## The owner's words (2027-01-01)
+## The rule
 
-The rule, as the owner typed it:
+The owner confirmed this on 2027-01-01 at about 20:04 UTC: **"Yes, this is the rule"**. The example: a month has 10 lessons, paid in advance.
 
-> If the teacher cancels the lesson less than 24 hours before the class, the lesson is not conducted and the next lesson is conducted for free as a compensation for the inconvenience. In case a student cancels the lesson less than 24 hours before the class, the lesson is considered as conducted and is charged from the student's balance. All the classes that are canceled or rescheduled by both parties more than 24 hours in advance are not charged and none of the classes are considered as compensational ones.
+1. "Cancelled" and "rescheduled" are the same thing. "Rescheduled" means that the new day is chosen at once. "Cancelled" means that it is chosen later.
+2. No payment ever changes.
+3. The participants, less than 24 hours before: the lesson counts as completed, stays paid and is not given again.
+4. The teacher, less than 24 hours before, cancelled or moved: the lesson takes place on another day, and the group gets 1 free lesson. That is 11 lessons: 10 paid, 1 free.
+5. Anyone, 24 hours or more before: the lesson takes place on another day, in most cases. No free lesson. If it never gets a new day, it stays owed until she writes it off.
 
-Answers on cards, for a June with 8 lessons at UAH 500 and a July with 8 lessons at UAH 500:
+The owner's other words that decide something here, all of 2027-01-01:
 
-| Question                                        | Answer                                                                                                                                                                                                                                   |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| What each person pays for June                  | "Still 4000. lessons are paid in advance"                                                                                                                                                                                                |
-| What each person pays for July                  | "UAH 4,000", the option "Nothing comes off. The teacher gives the missing lessons on extra days instead, and adds those days herself."                                                                                                   |
-| How the next payment message shows what is owed | "Only show it to her", the option "The message stays as today. The group's month only shows her what is owed (for example "1 cancelled by me, 1 free"), and she changes the amount in the message by hand."                              |
-| The teacher cancels 24 hours or more before     | "Cancel or move (Recommended)", the option: "I cancelled" (the lesson is skipped and not paid; no new day is needed) and "Move to another day" (it takes place on the new day and is paid there, as a normal lesson). No lesson is free. |
+| Time (UTC)     | About                                                                       | The owner's words                                                                                                                                                                                                                                                        |
+| -------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| about 16:45    | The amount of a month in which a lesson was cancelled                       | "Still 4000. lessons are paid in advance"                                                                                                                                                                                                                                |
+| about 16:50    | The payment message                                                         | "Only show it to her". The option: "The message stays as today. The group's month only shows her what is owed …"                                                                                                                                                         |
+| about 17:58    | An owed lesson has a new day, and that day is cancelled in time             | "Yes, still owed (Recommended)"                                                                                                                                                                                                                                          |
+| about 17:58    | She moves a lesson late                                                     | "Like a late cancel (Recommended)". The option also says: if the move was agreed earlier and she only enters it late, she can say so, and then nothing is owed                                                                                                           |
+| about 17:58    | A group never takes its owed lessons                                        | "She can write it off (Recommended)". The option: a step "No longer owed", which she can undo; no payment changes                                                                                                                                                        |
+| about 18:05    | Must the app remember who cancelled in time?                                | "Yes, two counts"                                                                                                                                                                                                                                                        |
+| 19:52 to 19:55 | The teacher cancels late (a reply on the picture)                           | "lesson is rescheduled and done for free. It was 10 lessons, 1 rescheduled <24h, so basically for teacher would be 11 lessons - 10 paid, 1 free"                                                                                                                         |
+| 19:52 to 19:55 | A cancel in time by the participants (a reply on the picture)               | "In most cases it leads to rescheduling"                                                                                                                                                                                                                                 |
+| about 20:04    | The participants move a lesson late, and she holds it on the new day anyway | "She chooses each time (Recommended)". The option: "When the participants cancel or move late, the app asks her: "Count it as completed" (paid, not given again) or "Move it anyway" (held on the new day and paid once, as a favour). No new kind of lesson is needed." |
 
-The rule in one piece, which the owner confirmed with "Yes, this is the rule":
-
-1. The TEACHER cancels less than 24 hours before: the lesson is not held, and no payment changes, in any month. The group is then owed 2 lessons: the one that was not held, and 1 free lesson as compensation. The group's card shows "Owed: 2 lessons" until she has given them. She adds the days herself, and a lesson that is given as owed costs nothing.
-2. The teacher cancels 24 hours or more before: she chooses "I cancelled" (skipped and not paid) or "Move to another day" (held and paid there). No free lesson.
-3. The PARTICIPANTS cancel: as today. Less than 24 hours before it stays paid; earlier it is not paid.
-4. If the late cancel is the LAST lesson of June, the July message is NOT one lesson less; she adds an extra day in July that costs nothing.
-
-**What the confirmed rule replaced.** The first text says "the next lesson is conducted for free", and the cards drew it so: "the lesson of 25 June is the free one", and 7 lessons take place. This picture is history. In the confirmed rule, the lesson of 25 June is an ordinary, paid lesson, and the free lesson is an extra one.
+**What this replaced.** Two answers of the same day are no longer true: a cancel in time is not "skipped and not paid", and the next month's message is never one lesson less because of a free lesson.
 
 ## Goals, non-goals, anti-goals
 
-- **Goals:** she cancels late with one step; the app knows what each group is owed until she has given it; an owed lesson never adds to a payment message; every step can be taken back.
-- **Non-goals:** a record of payments or a balance for each person; a free lesson without a late cancel; a message to the participants; a limit in time for what is owed.
+- **Goals:** one step calls a lesson off, with the new day now or later; the app knows what each group is owed; no cancel, move or free lesson changes a payment message; every step can be taken back.
+- **Non-goals:** a record of payments, or a balance for each person; a free lesson for any other reason; a message to the participants; a time limit for what is owed.
 - **Anti-goals:**
-  - a payment message that changes because of a late cancel or an owed lesson;
-  - something owed that disappears without a step of hers;
+  - an amount of a month that changes because a lesson was called off;
+  - something owed that disappears without a step of hers, or without a word;
   - a lesson on her calendar on a day when there was none.
 
 ## Constraints
 
-- **The payment message** is the one thing that leaves the app. For a planner with no late cancel it stays the same, byte for byte.
-- **The merged rules** of batches 8.8a, 8.9a, 8.8b and 8.9b stay the base. Where they can stay as they are, they do.
+- **The payment message** is the one thing that leaves the app. For a planner in which nothing was called off, it stays the same, byte for byte.
+- **The app stores no payments.** It cannot know whether a month was paid, or whether its message was sent.
 - **The data rules:** every fact once (DM-4), links that the database checks (DM-8), a migration that only adds (DM-22), and a new optional field with one meaning for its absence (DM-42).
-- **Old files and old tabs.** The check of a lesson wants "none missing, none more". A field that is required would make every backup file of today "damaged", and every open tab of today would be refused.
-- **One teacher uses the app, about once a month.** So the app must show what is owed without being asked. She will not remember it, and a rare case may cost one more tap.
+- **Old files and old tabs.** The check of a lesson (`fieldProblem` in `changes.ts`) wants "none missing, none more". A new field that is required would make every backup file of today "damaged", and every open tab would be refused.
+- **Old history.** `row_history` holds lessons without the new columns for up to 90 days. The runbook that restores them must still work.
+- **One teacher uses the app, about once a month.** The app must show what is owed without being asked. A rare case may cost one more tap.
 
 ## Approaches
 
-| Way                                                                                             | How it stores what is owed                                                                                                                                             | For                                                                                                                                                                                                      | Against                                                                                                                                                                                                                                                                                                                                                                        |
-| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **A. A number on the group**                                                                    | `owed_lessons` goes up by 2, and down with each lesson given                                                                                                           | One column                                                                                                                                                                                               | It stores a total that the lessons already say (DM-4), so the two can differ. Undo cannot know which cancel it belongs to. **The extra lesson itself still needs a mark**, or the July message charges it: 9 lessons, UAH 4,500                                                                                                                                                |
-| **B. Each owed lesson is a lesson that waits for a day** (the orchestrating session's proposal) | The lost lesson is postponed, as today. A second lesson, marked free, is made with the cancel and waits too                                                            | One list of things that wait; the step "move" gives both a day                                                                                                                                           | The free lesson needs a day at once, because a lesson cannot be stored without one. It would take the day of the lost lesson, on which it never was. Every reader must then leave it out: the calendar, the counts ("waiting", then "rescheduled"), the question before a group is deleted, and later the students' calendar. Undo on it would plan a second lesson on 18 June |
-| **C. A mark on the lost lesson, and a link on the free one** (my recommendation)                | The lost lesson is postponed, as today, with the mark "a free lesson is owed for this". The free lesson is made when she gives it a day, and points to the lost lesson | Nothing invented is stored. A late cancel changes one lesson, and so does its undo. "She adds the days herself" is the step "add" that exists. If the free lesson is removed, it is owed again by itself | Two columns instead of one. The list "To reschedule" gets a second kind of line: a free lesson that has no lesson item yet                                                                                                                                                                                                                                                     |
+### What the existing states already do
 
-**I recommend C.** B and C are equal for the lost lesson. They differ only in the free lesson before it has a day, and there B must hide an invented lesson in at least five places. One forgotten place shows her a lesson that never was.
+Most of the new rule fits states that are merged:
 
-**A second point against the proposal.** It counts "owed" as the lessons that wait for a day. The owner's words are "until she has **given** them". So a lesson that has a day, but was not given yet, is still owed.
+| The rule                        | Stored today as                                                 | Is it charged today? |
+| ------------------------------- | --------------------------------------------------------------- | -------------------- |
+| Cancelled: the new day is later | `postponed`                                                     | Yes, in its month    |
+| Rescheduled: the new day is now | `moved`, and a new `planned` lesson with the same charged month | Yes, once            |
+| Counts as completed             | `cancelled` with `still_paid`                                   | Yes                  |
+| Moved anyway, as a favour       | `moved`, and a new `planned` lesson                             | Yes, once            |
 
-## The design
+So four facts are missing: **who** called it off and whether it was **late**; **the free lesson**, which costs nothing; and that a lesson was **written off**. Each approach must hold all four, and "written off" must work for a free lesson that never had a day.
 
-### Who cancels, when, and what follows
+### Three ways
 
-| Who                                | When                        | What happens                     | Is it paid?                                                         | What is owed                       |
-| ---------------------------------- | --------------------------- | -------------------------------- | ------------------------------------------------------------------- | ---------------------------------- |
-| The participants                   | Less than 24 hours before   | Skipped                          | Yes, it stays paid. It is in the message and in "Earned"            | Nothing                            |
-| The participants                   | 24 hours before, or earlier | Skipped                          | No. See "Paid in advance"                                           | Nothing (open point 1)             |
-| The teacher                        | Less than 24 hours before   | Not held. It waits for a new day | No payment changes, in any month. It is paid once, in its own month | 2 lessons: this one and 1 free one |
-| The teacher, "I cancelled"         | 24 hours before, or earlier | Skipped                          | No. See "Paid in advance"                                           | Nothing (open point 1)             |
-| The teacher, "Move to another day" | 24 hours before, or earlier | Held on the new day              | Once                                                                | Nothing                            |
+| Way                                                                        | How it works                                                                                                                                                                                                                                           | For                                                                                                                                                                                                                                                 | Against                                                                                                                                                                                                                                                                                                                                                                                               |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A. Two numbers on the group**                                            | `owed` and `owed_free` go up and down with each step                                                                                                                                                                                                   | Two columns. A write-off is "minus one"                                                                                                                                                                                                             | It stores a total that the lessons already say (DM-4), so the two can differ. Undo cannot know which lesson a number belongs to. Who and when have no place, so the two counts need columns on the lesson anyway. The free lesson still needs a mark, or its month charges it                                                                                                                         |
+| **B. The free lesson is a lesson from the start**                          | A late cancel or move by her also makes a second, free lesson that waits for a day                                                                                                                                                                     | Every owed lesson is a waiting lesson: one list, one step "give it a day", one step "No longer owed"                                                                                                                                                | A lesson cannot be stored without a day, so the free one would take a day on which it never was. The calendar, the counts of moves, the question before a group is deleted and the students' calendar must all hide it. One forgotten place shows her a lesson that never was. A late cancel then changes two lessons, and two devices can keep one half each (the kind of DEF-050, DEF-051, DEF-080) |
+| **C. Say on the lesson what happened, and link the free lesson (my pick)** | The lesson that leaves its day says who called it off and whether it was late. "The teacher, late" **is** the fact that a free lesson is due. The free lesson is stored when it gets a day, and points to that lesson. A new state means "written off" | Nothing invented is stored, and nothing twice. One column holds the four cases of the rule and serves the free lesson and the two counts. A late cancel without a day changes one lesson. If the free lesson is removed, it is owed again by itself | A free lesson that never had a day has no row, so its write-off needs one more mark on the lesson that she called off. The list of owed lessons has two kinds of lines                                                                                                                                                                                                                                |
 
-All five rows are **(owner)**. The sheet of the participants also has "The participants cancelled, no charge" for less than 24 hours **(owner)**. It does the same as the second row.
+**I choose C again, but not in its old form.** The old version had a mark `owes_free` on the lesson that she called off, and the link `free_for`. The mark is too little now: it cannot give the two counts, and there was no place for a write-off. The new column `called_off` replaces it and says more with one field. The link stays.
 
-**Move into another month.** The lesson stays charged in the month it was first planned for (DM-35) **(approved)**. "Paid there" in the rule then means: held on the new day, and paid once. The owner on 2027-01-01, on [issue #173](https://github.com/denysLystopadskyy/lesson-planner/issues/173#issuecomment-8284280519): "They pay once, always". A move of the charge to July would charge people who paid June in advance a second time.
+**What counts against C, said openly.** With the new rule, B became better than it was: "No longer owed" is one step there, and C needs it in two places. I still prefer C. Its extra mark is one yes-or-no value, checked by the database. The price of B is an invented day that every later screen must know about.
 
-### What "24 hours" compares, and who decides
+A fourth way, a table of its own for owed lessons, was not followed up. It needs a new kind of item in saving, conflicts, history and backups, and the lessons can already say it.
 
-- The start of the lesson, in its own time zone, with the time now. Exactly 24 hours before is not late. A lesson that has begun is late. This is `isLateCancel`, and it does not change **(approved)**.
-- **The app proposes, and her step counts** **(approved)**. The rules take her answer, as `stillPaid` does today. So a cancel that she enters one day later than it happened can still be entered as it was.
-- **A lesson with no start time:** she chooses **(approved)**. The approved sheet then shows the buttons of "less than 24 hours" if the lesson is today or tomorrow.
-- **The sheet needs a way to say "I cancelled, but earlier than 24 hours before"** when she enters it late. The participants have such a button ("no charge"), and the teacher's side has none yet. The demo of the screens decides its form **(my call: the rules allow both, so that the demo is free)**.
+## The states of one lesson
 
-### The states
+The picture's diagram, with what is stored:
 
-No new status is needed.
+| In the picture            | Stored status             | Other fields                                                       | In the message of its month | It ends there?         |
+| ------------------------- | ------------------------- | ------------------------------------------------------------------ | --------------------------- | ---------------------- |
+| Planned                   | `planned`                 | —                                                                  | Yes                         | No                     |
+| Owed, waits for a new day | `postponed`               | `called_off`                                                       | Yes                         | No                     |
+| (the old day of a move)   | `moved`                   | `called_off`, `moved_to`                                           | No: its new lesson is       | The new lesson goes on |
+| Planned on a new day      | `planned`                 | A moved lesson points to it, with the same `charged_month`         | Yes, in the first month     | No                     |
+| Given                     | `completed`               | The saved amount, as today                                         | Yes                         | Yes                    |
+| Counts as completed       | `cancelled`, `still_paid` | `called_off` = `participants-late`, and the saved amount, as today | Yes                         | Yes                    |
+| No longer owed            | `written_off` (**new**)   | `called_off`, and the saved amount (see the open question)         | Yes: it stays paid          | Yes                    |
+| 1 free lesson owed        | No lesson yet             | `called_off` = `teacher-late` on the lesson that she called off    | No                          | No                     |
+| The free lesson           | Any state above           | `free_for` points to the lesson that she called off                | **Never**                   | As any lesson          |
 
-| Step                                       | From      | To                                                               | Condition                                                                                                       |
-| ------------------------------------------ | --------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Cancel late: the teacher                   | planned   | postponed, with the mark "owes a free lesson"                    | None. The number of people is not needed, because nothing is earned yet                                         |
-| Cancel in time: the teacher, "I cancelled" | planned   | cancelled, not paid: the state of the participants' early cancel | As today                                                                                                        |
-| Move: the teacher, in time                 | planned   | moved, and a new planned lesson                                  | As today                                                                                                        |
-| Give the lost lesson a day                 | postponed | moved, and a new planned lesson                                  | As today. The mark stays on the lost lesson                                                                     |
-| Give the free lesson a day                 | —         | a new planned lesson that points to the lost lesson              | The lost lesson has the mark, and no free lesson for it is there yet. The day has no active lesson of the group |
-| Complete an owed lesson                    | planned   | completed                                                        | As today                                                                                                        |
+### Every step
 
-- **The early "I cancelled" is the state "cancelled, not paid" that exists** **(my call: both sides have the same effect; open point 3 asks whether the app should remember who it was)**.
-- **The step "postpone" goes.** She either knows the new day and moves the lesson, or she cancels it. "Later" of the design of 2026-12-17 had its place when she could not cancel **(my call, from "she chooses")**. The state "postponed" stays: a late cancel makes it, and so does a moved lesson whose new day is removed.
-- **A late cancel of an owed lesson follows the same rule.** That lesson waits again, and one more free lesson is owed **(my call: the rule says "the lesson" and names no exception)**.
-- **If the participants cancel an owed lesson late, it is used up.** The lesson counts as held: "considered as conducted". A free one is worth 0 **(owner, for a lesson in general; my call for an owed one)**.
-- **If an owed lesson that has a day is cancelled in time,** by either side, it waits for a day again and stays owed. This is open point 2.
+"Who" is who takes the decision. She enters every step.
 
-### What a group is owed
+| From                          | Step                                         | Who and when                       | To                                      | Condition                                                                                            |
+| ----------------------------- | -------------------------------------------- | ---------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| planned                       | Call it off, the new day later ("cancelled") | Anyone in time; the teacher late   | postponed                               | —                                                                                                    |
+| planned                       | Call it off, the new day now ("rescheduled") | Anyone in time; the teacher late   | moved, and a new planned lesson         | The new day has no active lesson of the group                                                        |
+| planned                       | Count it as completed                        | The participants, late             | cancelled, still paid                   | The group has a number of people, as today                                                           |
+| planned                       | Move it anyway                               | The participants, late; she agrees | moved, or postponed while it has no day | As the two rows above. No free lesson                                                                |
+| planned                       | It was given                                 | She                                | completed                               | As today                                                                                             |
+| postponed                     | Give it a day                                | She                                | moved, and a new planned lesson         | The new day is free, as today                                                                        |
+| postponed                     | No longer owed                               | She                                | written off                             | With option A of the open question: the group has a number of people                                 |
+| called off late by her        | Give the free lesson a day                   | She                                | a new planned lesson with `free_for`    | No lesson is there for it yet, it is not written off, and the day is free                            |
+| called off late by her        | The free lesson is no longer owed            | She                                | the same state, with `free_written_off` | No lesson is there for it yet                                                                        |
+| any state that ended or waits | Undo                                         | She                                | See "Undo"                              | See "Undo"                                                                                           |
+| planned                       | Remove, in **Lesson dates**                  | She                                | The lesson is gone                      | As today. If it was a new day, the lesson waits again. If it was the free lesson, that is owed again |
+
+- **Calling off is one step,** with three answers: who, late or in time, and the new day or "later". It replaces the steps "cancel", "postpone" and "move from planned" **(my call, from point 1 of the rule)**.
+- **So a move asks "who?" too, also in time and after a drag.** Late, the answer decides everything. In time, it only feeds the two counts. Without it, a lesson that the participants moved would be missing from their count, although it is the same thing as a cancel **(my call)**. It costs one tap for each move. The demos of 8.8b and 8.8c find the quickest form.
+- **A new start time on the same day is not calling off.** The rule speaks of another day. It stays the step "change the start time" **(my call)**.
+- **The rule has no exception for a lesson that was called off before, or for a free lesson.** If she calls it off late again, one more free lesson is owed **(my call: the rule says "the lesson")**. If the participants call it off late and she counts it as completed, it is used up.
+- **"Move it anyway" may have no day yet.** Point 1 makes the two the same **(my call)**.
+
+### Late or in time: who decides
+
+- The 24 hours compare the start of the lesson, in its own time zone, with the time now. Exactly 24 hours before is not late. A lesson that has begun is late. This is `isLateCancel`, and it does not change **(approved)**. For a move, the start is that of the **old** day.
+- **The app proposes, and her answer counts (owner for a move by the teacher; approved for a cancel).** So she can enter late what was agreed in time. It is then stored as in time, by whoever it was, and there is no free lesson.
+- **The same is true for the participants (my call).** They told her two days before, and she enters it today: that is in time, so the lesson is owed.
+- For a lesson with no start time the app proposes nothing, and she chooses **(approved)**.
+
+### The participants are late: she chooses each time
+
+The app asks, and nothing is chosen for her **(owner)**:
+
+- **Count it as completed.** The lesson is paid, is in "Earned", and is not given again.
+- **Move it anyway.** It is held on the new day and paid once. There is no free lesson, and it is in neither count of cancels in time. That is why "late" is stored here too.
+
+She can take back the first answer with Undo and then choose the second.
+
+## What a group is owed
 
 "Owed" is worked out when it is shown, and never stored (DM-4). For one group it is the number of:
 
-1. lessons that wait for a new day (postponed);
-2. planned lessons that are a free lesson, or the new day of a lost lesson, also after more than one move;
-3. lost lessons whose free lesson has no day yet.
+1. lessons that wait for a new day (`postponed`);
+2. planned lessons on a new day: a moved lesson points to them, or they have `free_for`;
+3. free lessons with no day: `called_off` is `teacher-late`, the free lesson is not written off, and no lesson has `free_for` to it.
 
-So "Owed: 2 lessons" stays 2 when she gives them days, and goes down when she gives the lessons **(owner: "until she has given them")**. The rule also returns how many of them have no day yet, so that a screen can ask for it **(my call)**.
+- The group's card shows **"Owed: 2 lessons"** until she has given them **(owner, about 16:55 UTC: "until she has given them"; the picture says the same)**.
+- **The rule gives two numbers: with no day, and with a day.** The card can then say "Owed: 2 lessons, 1 has a day" **(my call)**.
+- **A lesson that was moved in time is counted too, until it is given (my call).** Stored, it is the same as a lesson that was cancelled and then got a day, so the app cannot treat them differently. If the demo shows that this is too much on the card, the card can use the first number only. No rule changes for that.
 
-A postponed lesson with no late cancel is in point 1 too, because it is paid and was not held **(my call)**.
+An owed lesson ends in one of these ways:
 
-### Undo
+| What happens                                                      | Then                                                                              |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| She gives it                                                      | It is not owed any more                                                           |
+| The participants call it off late, and she counts it as completed | It is not owed any more                                                           |
+| She writes it off: **No longer owed**                             | It is not owed any more. No payment changes. Undo makes it owed again **(owner)** |
+| Its new day is called off in time, by anyone                      | It is **owed again (owner)**. No free lesson                                      |
+| Its new day is called off late by her                             | It is owed again, and 1 more free lesson                                          |
 
-| She undoes                       | What happens                                                                     | Refused when                                                                                     |
-| -------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| The late cancel                  | The lesson is planned again on its day. The mark goes, so it leaves nothing owed | There is a lesson item of its free lesson: she removes that first. Or the day is taken, as today |
-| A day for the lost lesson        | The new lesson goes, and the lost lesson **waits again**. It stays owed          | The new lesson is no longer planned, as today                                                    |
-| A day for the free lesson        | The free lesson is removed, so it is owed again. This is the step "remove"       | It is no longer planned                                                                          |
-| "It was given" on an owed lesson | It is planned again, and owed again                                              | As today                                                                                         |
-| "I cancelled", in time           | The lesson is planned again                                                      | The day is taken, as today                                                                       |
+Only a lesson with no day can be written off. If it has a day, she calls that day off first **(my call: one step means one thing)**.
 
-**The second row differs from the merged rule.** Undo of a move always gives a planned lesson today. For a lost lesson that would take back the late cancel too, and the free lesson with it, without a word.
+## The free lesson
 
-**One limit stays.** An owed lesson had a day, that day was cancelled in time, and she gave it another one. Undo of this last step gives a lesson that is planned on the cancelled day, as the merged rule does for every move. It stays owed.
+- **It is made** by a late cancel or a late move by the teacher, and only by that. Nobody enters it. "Called off by the teacher, late" says that it is due.
+- **It is stored only when she gives it a day.** Then it is a planned lesson with `free_for`. A move copies the link, so the free lesson stays free on every day.
+- **Giving it works as for any lesson,** so the group needs a number of people first, as today. The saved price is 0.
+- **It costs nothing (owner).** It is in no payment message, in any state. Its value is 0 in "Earned" and in "If every lesson is given", also when the group has no number of people.
+- **Its `charged_month`** cannot be empty, so it holds the charged month of the lesson that she called off. Only the counts read it: "1 free" stands beside "1 late by me" **(my call)**.
+- **If the late step is undone,** a free lesson with no day is not owed any more. The button must say so first. If the free lesson has a lesson item, in any state, the undo is **refused**: she takes that lesson back first. So nothing disappears without a word **(my call)**.
 
-### Lessons postponed under the old rule
+## Undo
 
-There should be none: no screen can postpone a lesson yet, and the move of her data made every lesson planned. This is from the records; production was not read for this design. So nothing stored has to change. A lesson that is postponed without the mark, for example in a file that somebody edited, waits for a day and brings no free lesson.
+| She undoes                    | Result                                                                        | Refused when                                                     |
+| ----------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| A cancel (it waits)           | Planned on its day. `called_off` and `free_written_off` are cleared           | The day is taken, as today. Or its free lesson has a lesson item |
+| A move                        | Planned on its **first** day, and the new lesson goes. The fields are cleared | The same, or the new lesson is no longer planned, as today       |
+| "Count it as completed"       | Planned on its day                                                            | The day is taken, as today                                       |
+| "No longer owed"              | It waits for a day again                                                      | —                                                                |
+| "No longer owed", free lesson | The free lesson is owed again                                                 | —                                                                |
+| "It was given"                | Planned, and owed again if it was owed                                        | As today                                                         |
 
-### The payment message and the amounts
+**One limit is there by design.** A lesson that was cancelled and then got a day looks the same as one that was moved at once. So Undo on the old lesson always takes back the whole thing: cancel and move. To take away only the new day, she removes the new lesson, and the old one waits again. The merged step "remove" does this already. The bar with **Undo**, right after she gave a day, uses that step **(my call: it needs no new field)**.
 
-- **The message does not change** **(owner)**. The lost lesson stays charged in its month, while it waits and on its new day, as the merged rule does.
-- **A free lesson is in no message, in any state.** This is new: the merged rule `isCharged` charges every planned lesson.
-- **"Earned" for the lost lesson:** nothing while it waits. When she gives it, its price × people, in the month of its new day **(approved: "A moved lesson counts in the week it moved to, when it is completed there")**. "Costs nothing" in the rule means that the participants pay nothing more for it.
-- **"Earned" for the free lesson: 0.** The same in "If every lesson is given" **(owner: "costs nothing")**. This is also true when the group has no number of people, so such a lesson does not make the app say that a figure is too low **(my call)**.
+## "No payment ever changes"
 
-### The counts of a month
+### What the app does
 
-- A lost lesson is in a new count, **cancelled by the teacher**, and no longer in "waiting" or "rescheduled". So each lesson stays in one count or in none (DM-40), and "1 cancelled by me" stays true after she has given the new day **(owner for the words "cancelled by me"; my call for the rest)**.
-- A free lesson is in a new count, **free**, once it is given, or cancelled late by the participants. It is in no other count **(my call)**.
-- Both belong to the month of the lost lesson. So June says all of it: "8 given, 1 cancelled by me, 1 free" **(my call)**.
-- The early "I cancelled" is in "cancelled, not paid" (open point 3).
-- The batch page of 8.9b tells a screen to get the number of planned lessons by a subtraction. That no longer works. The rule gives a count of the planned lessons instead **(my call)**.
+- **The message of a month counts the lessons that were planned for it.** A lesson that is called off stays in that number in every state: waiting, on a new day, given, counted as completed or written off. Exactly one lesson item is charged for each paid lesson.
+- **A new day in another month changes neither month.** The new lesson keeps the `charged_month` of the first one (DM-35). Example: a lesson of June is held in July. The June message still says 10 lessons, and the July message does not count it. The panel of that lesson can say "Paid in June".
+- **`amountsOf` goes by the day of the lesson (DM-39), and this stays.** So "Earned" for that lesson is in July. A lesson that waits is in no amount.
 
-### The example with every amount
+### Before or after the message was sent
 
-The prices are the owner's. The group of 4 people is invented. The late cancel is on 18 June. All ordinary lessons are given, the lesson of 25 June too. She gives both owed lessons on extra days in July. "Earned" is for the whole group, and the amount for one person is in brackets.
+The app stores no payments and does not know whether the message was sent. **So it does the same in both cases:** the month keeps its number, and the lesson is owed.
 
-|                               | Nothing cancelled    | After the cancel, at the end of June | At the end of July, the lost lesson given | And the free lesson given          |
-| ----------------------------- | -------------------- | ------------------------------------ | ----------------------------------------- | ---------------------------------- |
-| The group's card              | —                    | **Owed: 2 lessons**                  | **Owed: 1 lesson**                        | nothing owed                       |
-| June message, for each person | 8 lessons, UAH 4,000 | 8 lessons, UAH 4,000                 | 8 lessons, UAH 4,000                      | 8 lessons, UAH 4,000               |
-| July message, for each person | 8 lessons, UAH 4,000 | 8 lessons, UAH 4,000                 | 8 lessons, UAH 4,000                      | 8 lessons, UAH 4,000               |
-| Lessons held in June          | 8                    | 7                                    | 7                                         | 7                                  |
-| Lessons held in July          | 8                    | —                                    | 9                                         | 10                                 |
-| Earned in June                | UAH 16,000 (4,000)   | UAH 14,000 (3,500)                   | UAH 14,000 (3,500)                        | UAH 14,000 (3,500)                 |
-| Earned in July                | UAH 16,000 (4,000)   | UAH 0                                | UAH 18,000 (4,500)                        | UAH 18,000 (4,500)                 |
-| Counts of June                | 8 given              | 7 given, 1 cancelled by me           | 8 given, 1 cancelled by me                | 8 given, 1 cancelled by me, 1 free |
-| Counts of July                | 8 given              | —                                    | 8 given                                   | 8 given                            |
+- **After the message:** this is what the owner decided. The month is paid, and it stays as paid.
+- **Before the message:** the message that she copies later still says 10 lessons, UAH 5,000, and the group is owed 1.
+- **If she wants the month to have 9 lessons,** because nobody has paid yet, she does not call the lesson off. She takes its day out in **Lesson dates**. That is planning, and it lowers the month, as today. It leaves nothing owed.
 
-- **Over both months "Earned" is UAH 32,000 (8,000) in the first and the last column.** It is the sum of the two messages.
-- If she gives the free lesson first, "Owed" is 1 and "Earned" in July is UAH 16,000. It is UAH 18,000 after the lost one.
-- If she gives both on extra days in June, "Earned" in June is UAH 16,000.
-- **The last lesson of June** gives the same table: July stays at 8 lessons **(owner)**.
+**So only planning changes what a month costs:** days added or taken out, and the price. Calling off, a new day, a write-off and Undo never do **(my reading of "No payment ever changes": planning a month is not a cancel)**. The sheet can give a hint when the month of the lesson has not begun: "To plan June without this lesson, use Lesson dates" **(my call; the demo decides)**.
 
-### Paid in advance: a cancel that is "not paid"
+### What she sees instead of a changed amount
 
-The owner: "lessons are paid in advance". So when a lesson is cancelled in time, its month may be paid already. This is true for both sides.
+"Only show it to her" **(owner)**: the group's card says what is owed, and the month says what happened. The text of the message does not change, and she can still edit it by hand.
 
-**What the merged rules do.** The lesson leaves the message of its month. An example: everybody has paid June, UAH 4,000. On 10 June the lesson of 18 June is cancelled. From then on:
+## The counts of a month
 
-- the app shows 7 lessons and UAH 3,500 for June, and a June message that she copies again says the same;
-- the July message says 8 lessons and UAH 4,000;
-- nothing says that each person has paid UAH 500 more than June now costs.
+The merged rule puts each lesson in one count or in none, by its status (DM-40). That no longer works: a lesson that was cancelled in time changes its status when it gets a day, and would leave its count. So there are two groups of counts **(my call)**. Both go by the charged month, as today.
 
-**The owner's words do not decide what she should see.** "Not charged" says that the UAH 500 is not hers. "Only show it to her" was the answer about lessons that are owed after a late cancel. The app does not know whether June was paid, because it records no payments. This is open point 1.
+**Where the paid lessons are.** Each paid lesson is in exactly one, and the sum is the number in the payment message:
+
+- planned; given; counted as completed; waiting for a day; written off.
+
+**What happened.** Each time that a lesson is called off counts once, also when it got a day later, and also for a free lesson:
+
+- **in time, by the teacher**;
+- **in time, by the participants** **(owner: "Yes, two counts")**;
+- late, by the teacher;
+- late, by the participants, and moved anyway. (Those that count as completed are in the first group.)
+
+**Free** is a count of its own: free lessons that were given or used up.
+
+- A lesson that is called off twice counts twice, as "rescheduled" does today.
+- **The count "rescheduled" goes.** It named every move, and a move is now the same thing as a cancel. The four lines above say more.
+- A lesson from before this rule has no "who", so it is in none of the four lines.
+
+## Worked examples
+
+The group of 4 people and the price of UAH 500 are invented. June and July have 10 lessons each, paid in advance: each person pays **UAH 5,000** for each month. One lesson is worth UAH 2,000 for the group. The lesson that is called off is that of 18 June. All other lessons are given.
+
+### The teacher is late: 11 lessons, 10 paid and 1 free
+
+She gives the lesson on 30 June and the free lesson on 7 July.
+
+|                               | Nothing called off | After the late cancel, the other 9 given | 30 June: the lesson is given | End of July, the free lesson given |
+| ----------------------------- | ------------------ | ---------------------------------------- | ---------------------------- | ---------------------------------- |
+| The group's card              | —                  | **Owed: 2 lessons**                      | **Owed: 1 lesson**           | nothing owed                       |
+| June message, for each person | 10 lessons, 5,000  | 10 lessons, 5,000                        | 10 lessons, 5,000            | 10 lessons, 5,000                  |
+| July message, for each person | 10 lessons, 5,000  | 10 lessons, 5,000                        | 10 lessons, 5,000            | 10 lessons, 5,000                  |
+| Held for the June money       | 10                 | 9                                        | 10                           | **11**                             |
+| Earned in June, the group     | 20,000             | 18,000                                   | 20,000                       | 20,000                             |
+| Earned in July, the group     | 20,000             | —                                        | —                            | 20,000                             |
+| Counts of June                | 10 given           | 9 given, 1 waits; 1 late by me           | 10 given; 1 late by me       | 10 given; 1 late by me; 1 free     |
+
+**A late move is the same in one step.** On 18 June she moves the lesson to 30 June. The card says "Owed: 2 lessons, 1 has a day" at once. Every other number is as in the table.
+
+### The other cases, when everything is over
+
+| Case                                                      | June message | July message | Held in June  | Held in July | Earned in June                           | Earned in July | Counts of June                                     |
+| --------------------------------------------------------- | ------------ | ------------ | ------------- | ------------ | ---------------------------------------- | -------------- | -------------------------------------------------- |
+| **The participants are late**, counted as completed       | 10, 5,000    | 10, 5,000    | 9 (1 counted) | 10           | 20,000, of it 2,000 for the one not held | 20,000         | 9 given, 1 counted as completed                    |
+| The participants are late, she moves it to 30 June anyway | 10, 5,000    | 10, 5,000    | 10            | 10           | 20,000                                   | 20,000         | 10 given; 1 late by the participants, moved anyway |
+| **In time**, by the participants, new day 30 June         | 10, 5,000    | 10, 5,000    | 10            | 10           | 20,000                                   | 20,000         | 10 given; 1 in time by the participants            |
+| **In time**, by the teacher, **new day 2 July**           | 10, 5,000    | 10, 5,000    | 9             | **11**       | 18,000                                   | 22,000         | 10 given; 1 in time by me                          |
+| The teacher is late, both lessons given in July           | 10, 5,000    | 10, 5,000    | 9             | 12           | 18,000                                   | 22,000         | 10 given; 1 late by me; 1 free                     |
+| In time, never a new day, written off                     | 10, 5,000    | 10, 5,000    | 9             | 10           | 20,000 (open question: or 18,000)        | 20,000         | 9 given, 1 written off; 1 in time                  |
+
+- **With the new day in July,** both months together earn 40,000. That is the two messages for 4 people: (5,000 + 5,000) × 4.
+- "Held in July: 11" and "July message: 10" are both right. The eleventh is paid in June.
 
 ## Data
 
-Two new columns in `lessons`. No row changes. `planners`, `groups` and the settings do not change.
+Three new columns in `lessons` and one new status. `planners`, `groups` and the settings do not change.
 
-| Column      | Type                             | Meaning                                                                 | On which lesson                                            |
-| ----------- | -------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `owes_free` | `boolean not null default false` | The teacher cancelled it late, so a free lesson is owed for it          | The lost lesson, while it waits and after it has a new day |
-| `free_for`  | `uuid`, may be empty             | This is the free lesson for that lost lesson. Empty: an ordinary lesson | The free lesson, and its copy after a move                 |
+| Column             | Type                             | Meaning                                                                                                                                      | Empty or false means                                                                     |
+| ------------------ | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `called_off`       | `text`, may be empty             | Who called the lesson off its day, and when: `participants`, `participants-late`, `teacher` or `teacher-late`. The short ones mean "in time" | It was not called off. On a lesson that is no longer on its day: nobody knows who it was |
+| `free_for`         | `uuid`, may be empty             | This is the free lesson for that lesson                                                                                                      | An ordinary lesson                                                                       |
+| `free_written_off` | `boolean not null default false` | The free lesson for this one never got a day, and is no longer owed                                                                          | It is owed, given or not due: the other fields say which                                 |
+
+**One column for who and late (my call).** The rule has four cases, and the column has four values. Two columns would allow "late, by nobody".
 
 **The database checks** (names are the builder's):
 
-- `owes_free` is true only when the status is postponed or moved;
-- `free_for` points to a lesson of the same user (DM-8), has an index (DM-9), is `restrict` (DM-10), and is not the lesson itself;
-- a free lesson has a saved price of 0 or none.
+- `called_off` is empty or one of the four values. It is empty on a planned or completed lesson. On a cancelled one it is empty or `participants-late`, and then `still_paid` is true.
+- `free_written_off` is true only when `called_off` **is not distinct from** `teacher-late`. A plain `=` gives "unknown" for an empty value, and a check lets that pass.
+- `free_for` points to a lesson of the same user (DM-8), has an index (DM-9), is `restrict` like `moved_to` (DM-10), and is not the lesson itself.
+- A free lesson has a saved price of 0 or none.
+- The list of statuses gets `written_off`. The check on the saved amount asks for it there too, if the owner takes option A of the open question.
 
-**The server checks, for a whole set of lessons,** beside the checks for moves:
+**The server checks, for a whole set of lessons,** beside the checks for moves (`movesProblem`):
 
-- a free lesson points to a lesson of its own group that has the mark;
-- a lost lesson has at most one free lesson that is not "moved";
-- when a free lesson moves, its new lesson points to the same lost lesson.
+- a free lesson points to a lesson of its own group that is `teacher-late` and has no `free_written_off`;
+- a lesson has at most one free lesson that is not `moved`;
+- a moved lesson and its new lesson have the same `free_for`.
 
-A unique index cannot do the second check: for a moment, a save can hold the old and the new lesson of a move. DEF-046 was solved on the server too.
+A unique index cannot do the second check, because a save can hold both lessons of a move for a moment. DEF-046 was solved on the server too.
 
-**In the app,** a lesson gets two optional fields, `owesFree?: true` and `freeFor?: Id`. **A field is there only when it says something** **(my call)**. The server does not send an empty one and refuses a `false` or a `null`. So a planner without a late cancel looks exactly as today, in the answers, in a backup file and in its checksum.
+**In the app** a lesson gets three optional fields: `calledOff`, `freeFor` and `freeWrittenOff`. **A field is there only when it says something** **(my call)**. The server sends no empty one, and refuses `null` and `false`. So a planner in which nothing was called off looks exactly as today: in the answers, in a backup file and in its checksum.
 
-**The free lesson is charged in no month.** Its `charged_month` cannot be empty, so it holds the month of the lost lesson, and the counts use it.
+**Why a new status, and not a fourth mark (my call).** "Written off" is an end of its own in the picture. With a mark on `postponed`, every list of waiting lessons would have to remember to leave it out. With a new status, the compiler finds the `switch` statements that do not know it, such as `isCharged` and `countOf`.
 
-### Drafts of the data rules
+### The migration, and the lessons that are stored already
 
-Pull request 192 holds DM-45 and DM-46 and is not merged. **These numbers are checked again at the merge.**
+- It is migration `0004`, the next free number on `main`. It adds three columns, one link, one index and the checks. **It changes no row.**
+- **Two checks are replaced by wider ones:** the list of statuses, and with option A the check on the saved amount. Every row that passes the old check passes the new one. So this is still "only adds" in the sense of DM-22: the old code can run on the new tables.
 
-- **DM-47 (draft). A lesson that is given as compensation says so itself.** `free_for` points to the lesson that the teacher cancelled late. Such a lesson is worth 0 and is in no payment message, in any state. A move copies the link.
-- **DM-48 (draft). What a group is owed is worked out, never stored.** It is what waits for a day, what has a day but was not given yet, and the free lessons that have no lesson item yet.
-- **DM-49 (draft). A free lesson is stored only when it has a day.** Until then the mark `owes_free` on the lost lesson is the only record. Never store a lesson with an invented day.
+**What the rule means for a stored lesson.** The records say that no screen can write a cancelled, postponed or moved lesson yet. So there should be none. **This is from the records. Production was not read for this design.** The rule below holds if there is one, and for a backup file that somebody edited:
+
+| Stored under the old rules          | Under the new rules                                                                                                                                                                  |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Planned, completed                  | Nothing changes                                                                                                                                                                      |
+| Postponed                           | It is owed and stays charged, as before. No free lesson: nobody knows whether it was late. It is in no count of "what happened"                                                      |
+| Moved                               | The same. Its new lesson is owed until it is given                                                                                                                                   |
+| Cancelled, still paid               | It counts as completed. Nothing changes                                                                                                                                              |
+| **Cancelled, not paid** ("skipped") | **It stays as it is:** in no message, not owed, in no count. To make it owed would raise the amount of a month that may be paid. She can undo it, and then the month counts it again |
+
+No step makes "cancelled, not paid" any more. The database and the server still accept it, or an old backup file would be refused.
 
 ### Backup, CSV, runbooks and the way to production
 
-- **Backup:** version 2 stays. The file carries the two fields when they are there. A file of today loads as before. A tab from before the batch refuses a file that has one of them, and says that the file is damaged. A reload helps **(my call: version 3 would stop old tabs also for files with no late cancel)**.
-- **CSV:** the six columns stay. A CSV file holds planned and completed dates, so a free lesson comes back as an ordinary, charged lesson, and what is owed is lost. The question before an import should say so (my call).
-- **`db/runbooks/restore-planner.sql`** gets both columns, in part A and part B. An old version of a row has no `owes_free`, so the runbook must read that as `false`. Part A's list of checks by hand gets the free lessons.
-- **`db/runbooks/return-to-documents.sql`** does not change. It refuses a planner with a postponed or moved lesson, and a free lesson cannot be there without one.
-- **The migration needs the owner's yes.** The orchestrating session runs it: a trial on a temporary branch of Neon, then production. It comes **before** the code that reads the columns is deployed. It comes after the migration of pull request 192, `0003`.
-- **The way back:** until a screen writes the first mark, `git revert` is safe, and the columns can stay.
+- **Backup:** version 2 stays. The file carries the fields when they are there, and a file of today loads as before. A tab from before the batch refuses a file with a new field or the new status, and says that the file is damaged. A reload helps **(my call: version 3 would stop old tabs for every file)**.
+- **CSV** (the table file with one row for each group and month): its six columns stay. It holds the dates of planned and completed lessons only. So after an import nothing is owed, a free lesson comes back as an ordinary, charged one, and a lesson is charged in the month of its new day. The question before the import should say so **(my call)**.
+- **`db/runbooks/restore-planner.sql`:** parts A and B get the three columns. An old version of a row has none of them, so `free_written_off` needs `coalesce(…, false)`. The checks by hand after part A get the free lessons.
+- **`db/runbooks/return-to-documents.sql`** does not change. It refuses a planner with any lesson that is not planned, and a free lesson cannot be there without one.
+- **The migration needs the owner's yes.** The orchestrating session runs it: a trial on a temporary branch of Neon, then production. It comes **before** the code that reads the columns is deployed.
+- **The way back:** until a screen writes the first new value, `git revert` is safe, and the columns can stay.
 
-## Effects on the merged modules
+### Drafts of the data rules
 
-| Module                                            | What changes                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `shared/planner/types.ts`                         | Two optional fields on `LessonItem`. No new status                                                                                                                                                                                                                                                                                                                                                                               |
-| `shared/planner/lesson-life.ts`                   | "Postpone" is replaced by "the teacher cancels late", which sets the mark. "Add" can make the free lesson of a lost lesson. "Move" copies the link. "Complete" and the late cancel by the participants save the price 0 for a free lesson. "Undo" follows the table above. An early cancel of an owed lesson puts it back to waiting (open point 2). New refusals: no free lesson is owed here; the free lesson is there already |
-| `shared/planner/amounts.ts`                       | One line in `lessonValueOf` of pull request 192: a planned free lesson has the value 0, also with no number of people. `amountsOf` adds these values, so it stays. A given free lesson has the saved price 0 already                                                                                                                                                                                                             |
-| `shared/planner/lesson-lists.ts`                  | `lessonLists` also returns the lost lessons whose free lesson has no day. `stepsOf` gets the new steps and loses "postpone". `hasEnded`, `completeAll` and `lockedDays` do not change. A new rule gives what a group is owed; its file is the builder's choice                                                                                                                                                                   |
-| `shared/planner/counts.ts`                        | Three new counts: cancelled by the teacher, free, and planned. Lost lessons leave "waiting" and "rescheduled"                                                                                                                                                                                                                                                                                                                    |
-| `app/src/message.ts`                              | **`isCharged` gives "no" for a free lesson.** Without this line the July or the June message has one lesson too many                                                                                                                                                                                                                                                                                                             |
-| `shared/planner/changes.ts` and `server/planner/` | The check of a lesson allows the two optional fields and checks their rules. The set checks above are new. `store.ts` and `save.ts` read and write the columns, and the step that makes stored lessons neutral clears them too                                                                                                                                                                                                   |
-| `app/src/planner-sync.ts`                         | A free lesson and its lost lesson travel in one request when both changed                                                                                                                                                                                                                                                                                                                                                        |
-| The backup (`app/src/planner-backup.ts`)          | No change of its own: it uses the server's checks. Tests show that an old file still loads                                                                                                                                                                                                                                                                                                                                       |
+DM-45 and DM-46 are taken by batch 10.4. DM-47 and up were free on `main` at `05d94b9`. **Batch 8.11 checks the numbers again at its merge.**
 
-**Conflicts between two devices** ("Keep this screen", "Use the saved version") must treat the lost and the free lesson as one edit. Batch 8.8b already has a list of such repairs for moves, before its first button writes a state (DEF-050, DEF-051, DEF-080, DEF-081). This one joins that list.
+- **DM-47 (draft). A lesson that leaves its day says who called it off, and whether it was late.** A cancel and a move are one thing, so both store it in `called_off`. Empty on such a lesson means "not known", never "the teacher".
+- **DM-48 (draft). Only planning changes what a month costs.** Days added or removed in "Lesson dates", and the price. Calling a lesson off, giving it a day, a write-off and their undo never change a payment message.
+- **DM-49 (draft). A free lesson says so itself.** `free_for` points to the lesson that the teacher called off late. It is worth 0 and is in no payment message, in any state. A move copies the link.
+- **DM-50 (draft). What a group is owed is worked out, never stored.** A free lesson is stored only when it has a day. Never store a lesson with an invented day.
+
+## What changes in the merged work
+
+### Data rules
+
+| Rule                                | Change                                                                                                                                     |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| DM-35                               | Stays. One addition: a free lesson holds the charged month of the lesson it is for, and is charged in none                                 |
+| DM-38, DM-45                        | Stay. Two additions: a free lesson is worth 0, and a lesson that was written off is worth its saved amount (option A of the open question) |
+| DM-40                               | **Rewritten:** two groups of counts, no "rescheduled", and "in time" means in time. Today "in time" means "not charged"                    |
+| DM-41 to DM-44, DM-46, DM-37, DM-39 | No change                                                                                                                                  |
+
+### Modules
+
+| Module                                            | What changes                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shared/planner/types.ts`                         | Three optional fields and the status `written_off`                                                                                                                                                                                                                                                                                |
+| `shared/planner/lesson-life.ts`                   | One step "call off" replaces `cancel`, `postpone` and `move` from planned. New steps: count as completed, give it a day, give the free lesson a day, no longer owed (for both kinds). `undo` follows the table above. New refusals: no free lesson is due here; the free lesson has a lesson item. `isLateCancel` does not change |
+| `app/src/message.ts`                              | `isCharged` gives "no" for a free lesson in any state, and "yes" for a written-off one. **Without the first, a month has one lesson too many in its message**                                                                                                                                                                     |
+| `shared/planner/amounts.ts`                       | `lessonValueOf` gives 0 for a planned free lesson, also with no number of people. `givenNotHeldMinor` gets the written-off lessons (option A). `amountsOf` stays otherwise                                                                                                                                                        |
+| `shared/planner/counts.ts`                        | `MonthCounts` and `countOf` are replaced by the two groups of counts and "free"                                                                                                                                                                                                                                                   |
+| `shared/planner/lesson-lists.ts`                  | `lessonLists` also gives the free lessons that have no day. `stepsOf` gets the new steps. `groupDeletionOf` also says how many lessons are owed, so that the question can name them. A new rule gives what a group is owed. `hasEnded`, `completeAll` and `lockedDays` do not change                                              |
+| `shared/planner/changes.ts`, `server/planner/`    | The check of a lesson allows the three optional fields and the new status, and checks their rules. The set checks above are new, in `lessonSetProblem` and in `decide`. `store.ts` and `save.ts` read and write the columns. `neutralLessons` clears them, or its rows break a check                                              |
+| `app/src/planner-sync.ts`, `app/src/use-saved.ts` | A free lesson and the lesson it is for travel in one request when both changed. "Use the saved version" and "Keep this screen" treat them as one edit, as they do for a move                                                                                                                                                      |
+| `app/src/planner-backup.ts`                       | No change of its own: it uses the server's checks                                                                                                                                                                                                                                                                                 |
+
+Batch 8.8b has a list of conflict repairs to do before its first button writes a state (DEF-050, DEF-051, DEF-080, DEF-081). The pair of a free lesson and its lesson joins that list.
+
+### Tests that become wrong
+
+They are right for the old rule. Batch 8.11 changes them in its Red commit.
+
+| File                              | What is wrong then                                                                                                                                                                                                                                      |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/src/lesson-life.test.ts`     | C3, the table of 40 cells: other steps and one more state. C4 "cancel and postpone, who pays": "the participants, in time: not paid, nothing saved", and "the teacher: postponed" for any time. C4 "move": it has no "who"                              |
+| `app/src/message-charged.test.ts` | C8, "the participants cancel one late, and one in time": it expects 7 lessons and UAH 3,500 after a cancel in time. The new answer is 8 and UAH 4,000. The random steps of C8 use the old steps. They must now take in the new ones, the write-offs too |
+| `app/src/counts.test.ts`          | C1, C2, C5 and C6: the counts themselves change                                                                                                                                                                                                         |
+| `app/src/lesson-lists.test.ts`    | C1: one more state. C6: the list of steps                                                                                                                                                                                                               |
+| `api/planner-life.test.ts`        | C9 and C10: they send the old steps                                                                                                                                                                                                                     |
+
+Tests that stay right and get new rows: `amounts.test.ts`, `lesson-value.test.ts`, C7 of `message-charged.test.ts`, C3 of `api/planner-changes.test.ts`, C6 of `api/planner-schema.test.ts`, C23 and C24 of `api/planner-history.test.ts`. "Cancelled, not paid" stays in them as an old row. This list comes from reading the files. No test was run against new code.
+
+### Old behaviours that stop
+
+1. A cancel in time by the participants takes the lesson out of its month, and the amount goes down.
+2. Such a lesson is skipped, and nothing is owed.
+3. She "postpones" a lesson at any time, without saying when or why.
+4. A move asks nothing, and a late move by her brings nothing.
+5. "Still paid: yes or no" is her choice about the payment. Now it is a choice about the lesson: count it, or move it anyway.
+6. "Rescheduled" is a count of its own, and a cancel by the teacher is never counted as a cancel.
+
+**Approved words that are no longer true.** The demos of the screen batches must replace them:
+
+- "cancelled, not paid" as a count and as a word on a lesson (8.9b, and the approved calendar demo);
+- the button "The participants cancelled, no charge" on the cancel sheet. **Move it anyway** takes its place;
+- "One tap … the app asks nothing" when the participants cancel: this stays possible in time. Late, she chooses;
+- readings 1, 2 and 3 in "The demo and the rules of the counts" on the [10.4 page](../../plan/p10-04-calendar.md).
 
 ## Screens
 
 This design names the places. Each screen batch shows a demo first, and the owner approves it.
 
-| Place                                                   | What changes                                                                                                                      | Batch   |
-| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| The cancel sheet, less than 24 hours before             | "I cancelled" says that the lesson is not held, and that the group is owed this lesson and 1 free one. It needs no new day        | 8.8b    |
-| The cancel sheet, 24 hours or more before               | "I cancelled" says skipped and not paid. It said "The lesson moves to another day". "Move to another day" is the second choice    | 8.8b    |
-| The panel with "To reschedule"                          | A line for each owed lesson, the free ones too, with a way to choose a day                                                        | 8.8b    |
-| A free lesson in the calendar and in its panel          | A word that says that it is free. Its amount is 0                                                                                 | 8.8b    |
-| The group's card on **Groups**, and the page of a group | "Owed: 2 lessons", until they are given                                                                                           | 8.8b    |
-| The counts of a month                                   | "1 cancelled by me" and "1 free", beside "given", "cancelled, not paid", "cancelled, still paid" and "rescheduled"                | 8.9b    |
-| Dragging                                                | A planned owed lesson can be dragged like any other. Its link stays                                                               | 8.8c    |
-| The students' calendar                                  | A free lesson is "Lesson", like any other. The words for a lost lesson are decided there; the table has "Postponed: Lesson" today | Phase 9 |
+| Place                                                   | What it must show                                                                                                                             | Batch   |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| The sheet that calls a lesson off                       | Who; late or in time, proposed by the app; the new day, or later. Late by the participants: the two choices. Late by her: "and 1 free lesson" | 8.8b    |
+| The panel with "To reschedule"                          | A line for each lesson that waits and for each free lesson with no day. Each can get a day, or "No longer owed"                               | 8.8b    |
+| A lesson in the calendar and in its panel               | That it is free, or that it is paid in another month                                                                                          | 8.8b    |
+| The group's card on **Groups**, and the page of a group | "Owed: 2 lessons"                                                                                                                             | 8.8b    |
+| The question before a group is deleted                  | How many lessons the group is still owed                                                                                                      | 8.8b    |
+| The counts of a month                                   | The two groups of counts, and "free"                                                                                                          | 8.9b    |
+| Dragging                                                | A drop on another day calls the lesson off, with that day as the new one. So it asks who                                                      | 8.8c    |
+| The students' calendar                                  | The word for a lesson that waits is "Postponed: Lesson" in the redesign. A written-off lesson has no word yet                                 | Phase 9 |
 
 **A trap for the screens of 8.8b.** If she ticks an extra day in **Lesson dates**, or uses **Add lesson**, the app makes an ordinary lesson, and the message of that month charges it. An owed lesson must get its day from the line that says it is owed. The demo must show how she finds this.
 
 ## Left to the builder
 
-The names of types, steps, refusals and checks; the file of the rule for "Owed"; the exact words in B2 English, in the demo of each screen.
+The names of types, steps, refusals and checks; the file of the rule for "Owed"; the exact words in B2 English, in the demo of each screen; the form of the question "who?" after a move or a drag.
 
-## Open points for the owner
+## Open for the owner
 
-**1. A lesson is cancelled in time, and the month is paid already. What should the app show her?** Example: everybody has paid June, UAH 4,000. On 10 June the lesson of 18 June is cancelled and not paid.
+**1. She writes off a paid lesson that was never held. Does its money count in "Earned"?** Example: June has 10 paid lessons. One was cancelled in time and never got a new day. She presses **No longer owed**. The group has 4 people and the price is UAH 500, so the lesson is worth UAH 2,000. The payment message does not change in either case.
 
-| Option                                                    | June in the app, and a June message copied again | July message                                                | What tells her about the UAH 500                           |
-| --------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------- | ---------------------------------------------------------- |
-| A. As the merged rules                                    | 7 lessons, UAH 3,500                             | UAH 4,000                                                   | Only the count "1 cancelled, not paid"                     |
-| **B. The same, and the month names the amount (my pick)** | 7 lessons, UAH 3,500                             | UAH 4,000. She changes it to 3,500 by hand if June was paid | June says "1 cancelled, not paid: UAH 500 for each person" |
-| C. The app takes it off the next message                  | 7 lessons, UAH 3,500                             | UAH 3,500                                                   | The July message itself                                    |
-| D. The month stays as it was paid                         | 8 lessons, UAH 4,000                             | UAH 4,000                                                   | "Owed: 1 lesson": she gives it on another day              |
+- **A. Yes (my pick).** Earned in June is UAH 20,000, and the line for lessons that did not take place says UAH 2,000. The reason: the money stays with her. An approved rule already counts a late cancel by the participants "because it stays paid".
+- B. No. Earned in June stays at UAH 18,000. "Earned" then means lessons that were given, or counted as completed, and nothing else.
 
-Why B: it follows "Only show it to her", and it needs no new data. The app cannot know whether June was paid, so it names the amount, and she decides. C needs a record of payments. D does not fit "not charged". With B, batch 8.11 gives the amount, and the screen of 8.9b shows it.
-
-**2. An owed lesson has a new day, and that day is cancelled 24 hours or more before. Is the lesson still owed?** Example: the free lesson has the day 9 July, and the participants cancel it on 5 July.
-
-- **A. Yes, it waits for a day again (my pick).** "Owed" stays as it was, and no payment changes. It fits "until she has given them".
-- B. No, it is gone. Rule 3 says "earlier it is not paid", and a skipped lesson is not given again. If it is the lost lesson, its month then goes down by UAH 500.
-
-**3. Should the app remember that it was the teacher who cancelled in time?** The payment is the same for both sides. Only the count of a month differs.
-
-- **A. No: one count, "2 cancelled, not paid" (my pick).** No screen asks for more, and no column is needed.
-- B. Yes: "1 cancelled, not paid, 1 cancelled by me, not paid". This needs one more column in the same migration. It cannot be added later for lessons that are cancelled before then.
+The answer is needed before the migration, because it decides a check in the database. A written-off **free** lesson is worth 0 in both.
