@@ -66,6 +66,11 @@ describe("C9 the view that she used last — equivalence partitioning", () => {
     }).not.toThrow();
   });
 
+  // Another name forgets the view of every browser.
+  it("has the name that the storage contract records", () => {
+    expect(CALENDAR_VIEW_KEY).toBe("lessonCalendarView");
+  });
+
   it("is not one of the keys that held a planner", () => {
     // The specs of batch 7.5 find those keys by these first words.
     for (const old of ["groupLessonPlanner", "paymentTemplate"]) {

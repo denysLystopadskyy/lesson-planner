@@ -115,9 +115,50 @@ describe("C34 an empty value of the database is no sign — equivalence partitio
     ["both are empty", { color: null, letters: null }, "1 AB"],
     ["the letters are empty", { color: 3, letters: null }, "3 AB"],
     ["the colour is empty", { color: null, letters: "XX" }, "1 XX"],
+    ["there is only a colour", { color: 3 }, "3 AB"],
+    ["there are only letters", { letters: "XX" }, "1 XX"],
   ])("%s", (_what, stored, expected) => {
     const signed = withSigns([{ ...group, ...stored }]);
     expect(signsById(signed)).toEqual({ [group.id]: expected });
+  });
+
+  it("compares by the look also with letters that are saved already", () => {
+    const [saved, added] = groups("Вечір", "Anna B");
+    if (!saved || !added) throw new Error("two groups");
+    // Saved: Cyrillic А and В.
+    const signed = withSigns([{ ...saved, letters: "\u0410\u0412" }, added]);
+    expect(letters(signed)).toEqual(["\u0410\u0412", "A2"]);
+  });
+
+  // Each Cyrillic capital is written as its code, so that the table shows
+  // which of the two letters is which.
+  it.each([
+    ["\u0410", "A"],
+    ["\u0412", "B"],
+    ["\u0415", "E"],
+    ["\u0406", "I"],
+    ["\u041a", "K"],
+    ["\u041c", "M"],
+    ["\u041d", "H"],
+    ["\u041e", "O"],
+    ["\u0420", "P"],
+    ["\u0421", "C"],
+    ["\u0422", "T"],
+    ["\u0423", "Y"],
+    ["\u0425", "X"],
+  ])("the Cyrillic %s looks like the Latin %s", (cyrillic, latin) => {
+    const [saved, added] = groups("Saved", `${cyrillic} Q`);
+    if (!saved || !added) throw new Error("two groups");
+    const signed = withSigns([{ ...saved, letters: `${latin}Q` }, added]);
+    expect(letters(signed)).toEqual([`${latin}Q`, `${cyrillic}2`]);
+  });
+
+  // Accepted: the plain letters, 2 to 9 and A to Z are 34 signs for one letter.
+  it("gives 34 groups of the same letters 34 signs, and the next one the plain letters again", () => {
+    const names = Array.from({ length: 35 }, (_, n) => `Teens C${String(n)}`);
+    const signed = letters(withSigns(groups(...names)));
+    expect(new Set(signed.slice(0, 34)).size).toBe(34);
+    expect(signed[34]).toBe("TC");
   });
 });
 
