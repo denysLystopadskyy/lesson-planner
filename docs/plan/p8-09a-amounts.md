@@ -1,0 +1,159 @@
+# Batch 8.9a — The amounts of any period: rules, no screen
+
+Phase 8 · [Plan home](README.md) · Prev: [8.8a](p8-08a-lesson-rules.md) · Next: 10.4
+([#179](https://github.com/denysLystopadskyy/lesson-planner/issues/179)), the first screen that
+shows an amount; "Given" is shown from 8.9b
+([#180](https://github.com/denysLystopadskyy/lesson-planner/issues/180)) · Issue:
+[#127](https://github.com/denysLystopadskyy/lesson-planner/issues/127)
+
+## Goal
+
+Pure rules give the money of a day, a week or a month, for each currency: "Given" and "If every
+lesson is given". The teacher sees no difference, because nothing calls the rules yet.
+
+## Test basis
+
+- Issue #127, "Done when".
+- **The redesign:** [The planner around a calendar](../superpowers/specs/2026-12-31-app-redesign-design.md),
+  Part 2, "The money": the two figures, the two lines under them, and the days of another month.
+- **The rules of each lesson:** [Lessons and week view](../superpowers/specs/2026-12-17-lessons-and-week-view-design.md),
+  "The amounts" and "The life of a lesson". The redesign keeps them ("The rules for each lesson stay").
+- The [plan](../superpowers/plans/2026-12-17-lesson-tracking.md): section 8.9a and Review Focus 5.
+- [data-modeling.md](../../.claude/context/data-modeling.md): DM-4, DM-5, DM-13, DM-14, DM-15, DM-30 and
+  DM-35.
+
+The specs answer every question of this batch, so the owner was not asked.
+
+## Existing solutions
+
+- **Money as whole minor units in a plain `number`.** [Dinero.js](https://www.dinerojs.com/core-concepts/amount)
+  does the same, and advises `bigint` only for numbers
+  [beyond the limit of `number`](https://www.dinerojs.com/guides/precision-and-large-numbers). That limit is
+  [9,007,199,254,740,991](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number/MAX_SAFE_INTEGER).
+  The dearest lesson is 100,000,000 × 500 = 50,000,000,000 minor units, so a sum is exact up to about 180,000 such
+  lessons. No library and no `bigint` is needed.
+- **Reused from this repository:** `monthPriceMinor` (`shared/planner/lesson-life.ts`) for the price of a month, and
+  `todayIn` (`shared/planner/clock.ts`) for the date of the account.
+- **Not reused: `isCharged`** (`app/src/message.ts`). It answers another question. A postponed lesson is charged in
+  the payment message, but it counts 0 in both figures. Also, `shared/` cannot import from the app.
+- **Written again: the Monday of a week.** `mondayOf` and `addDays` are in `app/src/week.ts`, which this batch must not
+  change. A test compares both for every day of two years. Batch 10.4 replaces the week list and can remove the old ones.
+
+## Design
+
+`shared/planner/amounts.ts`:
+
+```ts
+type PeriodKind = "day" | "week" | "month";
+type Period = { first: DateKey; last: DateKey }; // both days belong to it
+type Amounts = {
+  givenMinor: number; // "Given"
+  givenNotHeldMinor: number; // the part of "Given" from lessons that did not take place
+  ifAllGivenMinor: number; // "If every lesson is given"; "Given" is in it
+};
+type PeriodAmounts = {
+  byCurrency: Record<string, Amounts>;
+  groupsWithoutNumber: Id[];
+};
+const periodOf: (kind: PeriodKind, on: DateKey) => Period;
+const amountsOf: (
+  planner: { groups; lessons },
+  period: Period,
+) => PeriodAmounts;
+```
+
+For the period of today, the caller writes `periodOf(kind, todayIn(now, planner.timeZone))`.
+
+| Rule                                                                                                                                       | Source                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| "Given" is every completed lesson, and every one that the participants cancelled late                                                      | The redesign, Part 2, the table of the two figures                                                                                        |
+| "If every lesson is given" is "Given" plus every planned lesson of the period, past or future                                              | The same table                                                                                                                            |
+| A lesson cancelled in time, postponed or moved counts 0. The new lesson of a move counts on its own date                                   | Design of 2026-12-17, "The amounts": the row "Not counted", and the line on a moved lesson                                                |
+| A given lesson is worth what was saved on it: price × people, in the saved currency                                                        | The same table ("saved at that time"), DM-5. `close` in `lesson-life.ts` saves it for both steps                                          |
+| A planned lesson is worth the price × the people of the group **now**, in the currency of the group now                                    | The same table, the row "To confirm"                                                                                                      |
+| Its price is the price of the month it is **charged** in, not of the month of its date                                                     | The same section: "The price is the price of the month the lesson is charged in". DM-35                                                   |
+| A group with no number of people gives no amount for its planned lessons, and is reported                                                  | The same section: "never read as 1". The redesign: the line stays "when it applies"                                                       |
+| A lesson belongs to a period by its own stored date. Nothing is converted                                                                  | The redesign: "A lesson belongs to the period by its own date", "A lesson is drawn at its own stored date and time; nothing is converted" |
+| The time zone of the account says which day is today, and so which period she sees first                                                   | The redesign: "All dates follow the time zone of the account"                                                                             |
+| Days of another month that the month view draws do not count                                                                               | The redesign, Part 2                                                                                                                      |
+| Amounts of two currencies are never added. After a change of currency the given lessons keep the old one, and the period shows both totals | DM-14; Review Focus 5 of the plan                                                                                                         |
+
+**What `earned` holds** (read in `lesson-life.ts`, `close`): after **It was given** and after a late cancellation the
+same three values, the price of the charged month, the people and the currency. A group with no number of people gets
+neither step (`no-participants`), so its lessons stay planned. The server and the database refuse a closed lesson without
+`earned` (`lessonRuleProblem` in `changes.ts`), and `earned` on any other lesson. So the rules read `earned` itself.
+
+### "End passed" changes no amount
+
+The plan lists the factor "end passed". It comes from the three amounts of 2026-12-17, where it parted "To confirm" from
+"Still planned". The redesign counts planned lessons "past or future". So `amountsOf` takes no moment at all. The factor
+stays in the decision table C1, with the clock of the machine one minute before and one minute after the end of the
+lesson: a rule that reads the clock would fail there.
+
+"Has this lesson ended?" is still needed for the line "1 lesson to confirm". That line has no amount, counts lessons
+outside the period too, and belongs to 8.8b.
+
+### The builder's calls
+
+The owner can change each of them.
+
+1. **`groupsWithoutNumber` names a group only when one of its planned lessons is in the period.** Only then is the figure
+   on screen too low. The specs say "when they apply" and no more. The screen can find every group with no number in
+   `groups`.
+2. **Only the lessons of the groups that are passed count.** So 10.4 hides a group by leaving it out of `groups`, and its
+   given lessons go too.
+3. **A currency is there when a lesson in it counts, also at price 0.** A period with no counted lesson has no currency.
+   The order of the currencies is not promised; the screen sorts them.
+4. **The names end in `Minor`,** as `priceMinor` does, because a screen must divide by 100.
+
+## UI research, demo and approval
+
+No UI change.
+
+## Product risks
+
+| Risk                                                                                  | Likelihood | Impact | Risk level | Effect on testing                                                                           |
+| ------------------------------------------------------------------------------------- | ---------- | ------ | ---------- | ------------------------------------------------------------------------------------------- |
+| R9 of the design of 2026-12-17: a total is wrong, or is not complete and says nothing | 2          | 3      | 6 high     | The full decision table, 3-value boundary values, fault seeding                             |
+| R12 of the same design: a lesson counts in the wrong period                           | 2          | 3      | 6 high     | Both ends of a day, a week and a month; the turn of the year; both clock changes; far zones |
+| R1: the payment message changes                                                       | 1          | 3      | 3 medium   | Nothing calls the new module; the golden messages stay as they are                          |
+
+The design proposes R9 and R12 as high. The numbers are the builder's; the owner has not rated them.
+
+## Entry criteria
+
+- [x] Batch 8.8a is merged (`efc6240`, #183).
+- [x] The test basis above is written down.
+- [x] This batch can pass its own exit criteria with only what it ships.
+
+## Test conditions
+
+All in `app/src/amounts.test.ts`: component testing, functional, black-box. The tests of `lesson-life.ts` stand in the
+same folder.
+
+| ID  | Test condition                                           | Technique                                    | Coverage items                                                                                      |
+| --- | -------------------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| C1  | Which lesson counts, and how                             | Decision table testing                       | 48: 6 states × end passed × in the period × number of people known                                  |
+| C2  | The value of one lesson                                  | Decision table testing                       | 5: 4 × 500 is 2,000; saved values; values of now; the charged month; price 0                        |
+| C3  | Currencies are never added                               | Decision table testing                       | 3: two groups, one currency; two currencies; one group that changed its currency (Review Focus 5)   |
+| C4  | Groups with no number of people are reported, never as 1 | Equivalence partitioning                     | 4: once; in the order of the groups; not when nothing is missing; beside a given lesson             |
+| C5  | Only the lessons of the groups that are passed           | Equivalence partitioning                     | 1                                                                                                   |
+| C6  | The ends of a day, a week and a month                    | Boundary value analysis, 3-value             | 32: 16 periods, 15 lessons at the ends, and the same weeks as `week.ts`                             |
+| C7  | The period of today in the time zone of the account      | Boundary value analysis                      | 18: 14 moments in Warsaw, Los Angeles and Kiritimati; 3 device zones; a lesson made in another zone |
+| C8  | The sums                                                 | Boundary value analysis, metamorphic testing | 2: above 2.1 billion minor units; the days of a month give the same total as the month              |
+
+113 coverage items. "Currency" is a factor of its own in C3, and not a fifth factor of C1, because it does not decide
+whether a lesson counts.
+
+## Tasks
+
+- [x] Red: the stub and the tests.
+- [ ] Green: the rules.
+- [ ] Fault seeding.
+- [ ] Records: the plan block, the hub, data-modeling.md.
+
+## TDD log
+
+| Step | Commit | Command | Result |
+| ---- | ------ | ------- | ------ |
+| Red  |        |         |        |
