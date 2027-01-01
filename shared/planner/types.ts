@@ -33,8 +33,16 @@ export type Group = {
   monthlyOverrides?: Record<MonthKey, MonthOverride>;
 };
 
+/**
+ * The settings document: what a new group starts with. The price and the
+ * length came with batch 10.2. **A document without them means 0 and 90**, and
+ * `fullSettings` (`app/src/settings.ts`) is the one place that reads it so.
+ */
 export type Settings = {
   defaultCurrency: string;
+  /** For each person, in the smallest unit of the currency (DM-13). */
+  defaultPriceMinor?: number;
+  defaultMinutes?: number;
 };
 
 export const DEFAULT_CURRENCY = "UAH";

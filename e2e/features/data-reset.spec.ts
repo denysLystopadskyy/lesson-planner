@@ -8,15 +8,22 @@ import {
 } from "../ui/support/server-state";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
-import { clearAllData } from "../ui/screenplay/tasks/data-reset-tasks";
+import {
+  answerQuestion,
+  backToPlanner,
+} from "../ui/screenplay/tasks/account-tasks";
+import {
+  askToClearAllData,
+  clearAllData,
+} from "../ui/screenplay/tasks/data-reset-tasks";
 import { emptyStateVisible } from "../ui/screenplay/assertions/planner-assertions";
 import { groupCardVisible } from "../ui/screenplay/assertions/group-assertions";
 
 /**
  * ISTQB technique: decision table.
  *
- * "Clear all data" has one input — the browser confirmation — and the table has
- * two rows: accept wipes the planner, dismiss changes nothing. A third case
+ * "Clear all data" has one input — her answer to the question — and the table has
+ * two rows: yes wipes the planner, no changes nothing. A third case
  * covers what the wipe is supposed to reach, which today it does not (DEF-013).
  */
 
@@ -32,14 +39,10 @@ const confirmResetTest = configureTest({
 confirmResetTest.describe("Clear all data — decision table", () => {
   confirmResetTest(
     "Accepting the confirmation wipes the planner",
-    async ({ actor, page, request, sessionToken }) => {
+    async ({ actor, request, sessionToken }) => {
       // Given a planner holding one group
       // When the user clears all data and accepts the confirmation
-      const dialogPromise = page.waitForEvent("dialog");
-      const clearPromise = actor.attemptsTo(clearAllData());
-      const dialog = await dialogPromise;
-      await dialog.accept();
-      await clearPromise;
+      await actor.attemptsTo(clearAllData());
 
       // Then the planner is empty, on screen and in her account.
       await actor.verifies(
@@ -67,11 +70,11 @@ cancelResetTest.describe("Cancel clear all data — decision table", () => {
     async ({ actor, page, request, sessionToken }) => {
       // Given a planner holding one group
       // When the user clears all data but dismisses the confirmation
-      const dialogPromise = page.waitForEvent("dialog");
-      const clearPromise = actor.attemptsTo(clearAllData());
-      const dialog = await dialogPromise;
-      await dialog.dismiss();
-      await clearPromise;
+      await actor.attemptsTo(
+        askToClearAllData(),
+        answerQuestion("Keep my data"),
+        backToPlanner(),
+      );
 
       // Then the group is still there: on screen, which is the oracle that
       // counts (the save is debounced, so a read of the server straight after
@@ -112,18 +115,14 @@ const clearTemplateTest = configureTest({
 clearTemplateTest.describe("Clear all data — decision table", () => {
   clearTemplateTest(
     "Clearing all data also removes the payment template",
-    async ({ actor, page, request, sessionToken }) => {
+    async ({ actor, request, sessionToken }) => {
       // Given a planner with a group and a saved template
       const token = tokenOf(sessionToken);
       const before = await serverTemplate(request, token);
       expect(before).toBe(seededTemplate);
 
       // When the user clears all data and accepts
-      const dialogPromise = page.waitForEvent("dialog");
-      const clearPromise = actor.attemptsTo(clearAllData());
-      const dialog = await dialogPromise;
-      await dialog.accept();
-      await clearPromise;
+      await actor.attemptsTo(clearAllData());
       await actor.verifies(
         emptyStateVisible("empty state should be visible after clearing"),
       );

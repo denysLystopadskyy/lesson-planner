@@ -8,6 +8,8 @@ export class ReviewModal {
   readonly copyButton: Locator;
   readonly placeholderWarning: Locator;
   readonly cancelButton: Locator;
+  /** The way to the text for all groups, on Account (batch 10.2). */
+  readonly editTextButton: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -17,6 +19,9 @@ export class ReviewModal {
     this.copyButton = page.locator("#copyAndCloseBtn");
     this.placeholderWarning = page.locator("#reviewPlaceholderWarning");
     this.cancelButton = page.locator("#cancelReviewBtn");
+    this.editTextButton = this.panel.getByRole("button", {
+      name: "Edit the text",
+    });
   }
 
   async messageValue() {

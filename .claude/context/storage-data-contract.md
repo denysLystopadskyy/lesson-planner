@@ -30,6 +30,35 @@ supersedes every rule below about local mode, the move and the clean-up.**
 - **The tables below stay** as the record of what an old browser may still
   hold, and of the shapes the account's documents keep (`api/` checks them).
 
+## Built in batch 10.2 (2027-01-01) — the defaults for new groups in `settings`
+
+Batch [10.2](../../docs/plan/p10-02-account.md). The design is Part 4 of
+[The planner around a calendar](../../docs/superpowers/specs/2026-12-31-app-redesign-design.md).
+
+- **The `settings` document has two more fields**, both optional:
+  `defaultPriceMinor`, a whole number from 0 to 100,000,000 in the smallest unit
+  of the currency, and `defaultMinutes`, a whole number from 5 to 1440. It stays
+  a document (DM-2), and no table changes.
+- **A document without them means 0 and 90.** One function reads it so:
+  `fullSettings` in `app/src/settings.ts`. **The app does not fill them in when it
+  loads.** A filled copy would differ from the saved one, so every account would
+  show an unsaved change at its first open. They are written when she saves the
+  defaults.
+- **The planner routes refuse a wrong value of either field**, and accept a
+  document without them (`settingsProblem` in `shared/planner/changes.ts`). So a tab
+  from before this batch can still save. When it saves the settings, the two
+  values are lost and mean 0 and 90 again. The old `/api/documents` routes do not check
+  them: they answer `410` for a moved account.
+- **A backup file keeps version 2.** A new file always holds all three defaults. An
+  older file is checked against its checksum as it is, and then reads as 0 and 90.
+- **A CSV import changes no default.** Until this batch the currency of the first
+  group in the file became the default.
+- **Only the form of the defaults, a backup and Clear All Data change the default
+  currency.** Saving a group does not. Until this batch it did, when the currency of
+  the group changed (DEF-026 was one case).
+- **Clear All Data** writes UAH, 0 and 90, and `null` for the text. The time zone stays
+  (the owner approved it with the demo, 2027-01-01).
+
 ## Decided on 2026-11-15 — server-first (batch 6.0) — read this first
 
 Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. The full plan is
@@ -119,7 +148,7 @@ through the app's loaders.
   string. `monthlyOverrides` is optional; each key is `YYYY-MM`, each value
   has a finite `price` and `dates` as above. `null` is not a `data` body.
 - **`settings`:** an object with a non-empty `defaultCurrency` string. `null`
-  is not a `settings` body.
+  is not a `settings` body. Two more fields since batch 10.2, above.
 - **`template`:** a string, or `null`, which means "use the default
   template", as an absent key does.
 - **Properties the contract does not name are allowed**, so that nothing the

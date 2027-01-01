@@ -53,7 +53,7 @@ const subject = (items: PlannerItems, conflict: Conflict): string => {
           : (conflict.current?.value as LessonItem | undefined),
       );
     case "settings":
-      return "the default currency";
+      return "the setting for new groups";
     case "template":
       return "the payment template";
     case "timeZone":

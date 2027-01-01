@@ -7,7 +7,7 @@ import {
 } from "react";
 import { cx } from "./cx";
 import styles from "./GroupModal.module.css";
-import { SUPPORTED_CURRENCIES } from "./format";
+import { currencyChoices } from "./format";
 import { currencyRefusal, priceRefusal } from "./limits";
 import {
   focusField,
@@ -126,14 +126,6 @@ export const GroupEditor = ({
     else focusField(TIMES_ID, "participants");
   }, []);
 
-  // A stored currency that is not one of the two stays in the list, so that the
-  // select shows what she holds and lets her change it.
-  const currencyOptions: readonly string[] = (
-    SUPPORTED_CURRENCIES as readonly string[]
-  ).includes(draft.currency)
-    ? SUPPORTED_CURRENCIES
-    : [draft.currency, ...SUPPORTED_CURRENCIES];
-
   const save = () => {
     if (!isForThisForm()) return;
     const name = draft.name.trim() || stored?.name || "Untitled Group";
@@ -214,7 +206,7 @@ export const GroupEditor = ({
                   setDraft({ ...draft, currency: event.target.value });
                 }}
               >
-                {currencyOptions.map((code) => (
+                {currencyChoices(draft.currency).map((code) => (
                   <option key={code} value={code}>
                     {code}
                   </option>

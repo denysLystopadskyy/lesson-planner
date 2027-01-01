@@ -97,10 +97,10 @@ non-functional: accessibility").
     written exemption; the guard compares names, because a token by meaning has
     the value of a base colour. Since batch 10.1 it also compares each ratio with the one
     that the design system records;
-  - the look of the controls: `look-of-controls.spec.ts` measures 11 screens at
+  - the look of the controls: `look-of-controls.spec.ts` measures 12 screens at
     375 and at 1280 pixels (buttons and fields of 44 pixels, no text under 13,
-    nothing sideways) and reads the states of a button and a field. On
-    a phone it also holds the place of the first group and the Backup menu. It does not
+    nothing sideways, no button of the header or of Account on two lines) and reads the states of a button and a field. On
+    a phone it also holds the place of the first group and the two lines of the header. It does not
     measure the days of the calendar, which are no buttons, and not the sign-in
     screen, the conflict dialog and the dialog that deletes the account. `design-tokens.test.ts` lets a
     stylesheet use only names that exist and no colour of its own.
@@ -643,6 +643,10 @@ by accident.
   - `setFixedTime`, not `install` or `pauseAt`. It freezes what `Date.now()`
     reports but leaves timers running. The app has focus `setTimeout`s that
     `pauseAt` would stop.
+  - **One exception: a spec whose stimulus is a time.** `question-second-press.spec.ts`
+    (batch 10.2) stops the clock with `pauseAt` after the page is open and moves it
+    with `runFor`. So a press comes exactly 499 or 500 ms after a question, on a slow
+    machine too.
 - **Node:** `faker.setDefaultRefDate(FIXED_NOW)` at module scope in
   `test-data.ts`. `pickMonthContext()` runs while specs are collected and reads
   the Node clock through `faker.date.soon()`, which `page.clock` cannot reach.

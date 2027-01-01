@@ -115,16 +115,6 @@ export const importRefusal = (
 };
 
 /**
- * The default currency after a CSV import. A CSV has none of its own: it is
- * the first group's. A stored code that is not one stays with its group, and
- * is not copied into the default, which would be a new break.
- */
-export const importedDefaultCurrency = (
-  derived: string,
-  current: string,
-): string => (isCurrencyCode(derived) ? derived : current);
-
-/**
  * Why no payment message is written for a group, or null (DEF-045). Only a
  * code the amount cannot be formatted with is refused. A stored `pln` breaks a
  * limit and still gives a correct message, so it must not stop her.
@@ -170,6 +160,18 @@ export const participantsRefusal = (
   return text.trim() === "" || isParticipants(wholeNumber(text))
     ? null
     : `“${name}”: ${text} participants is not allowed. ${PARTICIPANTS_HELP}`;
+};
+
+/**
+ * What the form of the defaults says about the lesson length (batch 10.2), or
+ * null. It names no group, because there is none.
+ */
+export const defaultMinutesRefusal = (text: string): string | null => {
+  const typed = text.trim();
+  if (typed === "") return `The length is missing. ${MINUTES_HELP}`;
+  return isLessonMinutes(wholeNumber(typed))
+    ? null
+    : `${typed} is not allowed. ${MINUTES_HELP}`;
 };
 
 /** What a form says about a length in minutes (batch 8.7), or null. */

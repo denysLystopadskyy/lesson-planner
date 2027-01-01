@@ -15,6 +15,7 @@ import {
   serializePlannerBackup,
 } from "./planner-backup";
 import type { PlannerItems } from "./planner-sync";
+import { fullSettings } from "./settings";
 
 /**
  * Backup files of version 2, and of version 1 through the conversion of the
@@ -61,7 +62,11 @@ const ITEMS: PlannerItems = {
   timeZone: "Europe/Warsaw",
   groups: [GROUP],
   lessons: [LESSON],
-  settings: { defaultCurrency: "UAH" },
+  settings: {
+    defaultCurrency: "UAH",
+    defaultPriceMinor: 30000,
+    defaultMinutes: 120,
+  },
   template: "Pay {{total}} for {{lessons}} lessons in {{month}}.",
 };
 
@@ -275,5 +280,77 @@ describe("a stored zone that this browser does not know — equivalence partitio
       paymentTemplate: null,
     });
     expect(answerTo(text)).not.toContain("damaged");
+  });
+});
+
+describe("10.2 C8 the defaults in a backup file — decision table testing", () => {
+  type File = { data: Record<string, unknown>; fingerprint: string };
+  const readFile = (text: string): File => JSON.parse(text) as File;
+  /** The checksum of version 2, written here so that the oracle is its own. */
+  const checksum = (data: unknown): string => {
+    let hash = 0x811c9dc5;
+    for (const char of JSON.stringify(data)) {
+      hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193);
+    }
+    return `fnv1a32:${(hash >>> 0).toString(16).padStart(8, "0")}`;
+  };
+  /** A file of version 2 as the app wrote it before batch 10.2. */
+  const fileBefore102 = (settings: unknown): string => {
+    const file = readFile(fileOf());
+    const data = { ...file.data, settings };
+    return JSON.stringify({ ...file, data, fingerprint: checksum(data) });
+  };
+
+  it("a new file holds the price and the length, and gives them back", () => {
+    expect(readFile(fileOf()).data["settings"]).toEqual(ITEMS.settings);
+    expect(parsePlannerBackup(fileOf(), ACCOUNT).settings).toEqual(
+      ITEMS.settings,
+    );
+  });
+
+  it("a new file holds 0 and 90 when the account has no price and no length yet", () => {
+    const text = fileOf({ ...ITEMS, settings: { defaultCurrency: "PLN" } });
+    expect(readFile(text).data["settings"]).toEqual({
+      defaultCurrency: "PLN",
+      defaultPriceMinor: 0,
+      defaultMinutes: 90,
+    });
+  });
+
+  it("an older file of version 2, with its own checksum, loads with 0 and 90", () => {
+    const loaded = parsePlannerBackup(
+      fileBefore102({ defaultCurrency: "PLN" }),
+      ACCOUNT,
+    );
+    expect(fullSettings(loaded.settings)).toEqual({
+      defaultCurrency: "PLN",
+      defaultPriceMinor: 0,
+      defaultMinutes: 90,
+    });
+  });
+
+  it("a file of version 1 loads with 0 and 90", () => {
+    const loaded = parsePlannerBackup(
+      oldFileOf({
+        groupLessonPlannerData: [],
+        groupLessonPlannerSettings: { defaultCurrency: "PLN" },
+        paymentTemplate: null,
+      }),
+      ACCOUNT,
+    );
+    expect(fullSettings(loaded.settings)).toEqual({
+      defaultCurrency: "PLN",
+      defaultPriceMinor: 0,
+      defaultMinutes: 90,
+    });
+  });
+
+  it.each([
+    ["a length of 4", { defaultCurrency: "UAH", defaultMinutes: 4 }],
+    ["a price below 0", { defaultCurrency: "UAH", defaultPriceMinor: -1 }],
+  ])("a file with %s is refused, and nothing changes", (_title, settings) => {
+    expect(() => parsePlannerBackup(fileBefore102(settings), ACCOUNT)).toThrow(
+      /^That backup file is damaged: .*Nothing has been changed\.$/,
+    );
   });
 });

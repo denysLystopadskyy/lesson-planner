@@ -96,12 +96,20 @@ approved the full system on a question card: "Approve it as shown".
   (owner, 2027-01-01, "Approve as shown"): a main button on the green header has a light
   edge; a problem in the saved line stands on the ground of a warning message there;
   the title of the page is 28 pixels on a phone and 34 from 640 pixels on.
+- **Parts that batch [10.2](../../docs/plan/p10-02-account.md) added,** from its approved
+  demo: a question of the app (`QuestionDialog`: its buttons say what they do, and the
+  safe one has the focus; on a phone each has a line of its own, the main one on top);
+  the reason of a refused value in the place of the help line (`.field-help`,
+  `.field-error`); "saved" beside the button that saved (`.saved-line`); and a button
+  that looks like a link inside a sentence (`button.link`, 44 pixels high to the touch).
 - **New UI uses it.** A demo in Claude design starts from these tokens and parts.
 - **On a phone of 375 × 667 or larger the first group is in view without a scroll** (owner, 2027-01-01, "Fix the phone first",
   then "3. The fix (Recommended)"). Under 640 pixels the words on the header and week buttons are 14
   pixels, and every control after the title shares one wrapping row; all stay 44 pixels high.
-  `look-of-controls.spec.ts` holds the place of the first group at 375 × 667. On a smaller phone it can
-  stand lower: at 320 × 568 it starts at 590, so it needs a scroll there, as before batch 10.1 (567). Do not raise its limit without
+  `look-of-controls.spec.ts` holds the place of the first group at 375 × 667: 382 with the start card
+  and 311 without it, since batch 10.2 took a line out of the header (434 and 363 before). On a smaller
+  phone it can stand lower: at 320 × 568 it starts at 486, and its foot is at 576, so 8 pixels are
+  below the edge there. Do not raise its limit without
   the owner.
 - **An approval card names everything that moves, in words,** and the pictures of a phone are
   at full size. In batch 10.1 a small picture hid a move of 190 pixels from the owner.
