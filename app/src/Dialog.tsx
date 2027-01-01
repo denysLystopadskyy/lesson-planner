@@ -40,6 +40,8 @@ type Props = {
   label: string;
   /** The id of text that describes the dialog, announced after its name. */
   describedBy?: string;
+  /** For a question that she must answer before she goes on (batch 10.2). */
+  role?: "alertdialog";
   /** Escape, or a click on the backdrop. */
   onClose: () => void;
   /**
@@ -54,6 +56,7 @@ export const Dialog = ({
   id,
   label,
   describedBy,
+  role,
   onClose,
   escapeCloses = true,
   children,
@@ -85,6 +88,7 @@ export const Dialog = ({
     <dialog
       id={id}
       ref={dialog}
+      role={role}
       className={styles.overlay}
       aria-label={label}
       aria-describedby={describedBy}

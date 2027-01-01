@@ -320,12 +320,10 @@ keyboard.describe("Accessibility", () => {
       await page.keyboard.press("Tab");
       await expect(planner.addGroupButton).toBeFocused();
 
-      // Then on through the toolbar, the banner's sign-in button and the three
-      // week buttons, to the first card. Between the banner and the week stands
-      // "Start" of the setup card. Twelve presses since batch 8.7, eleven
-      // before it, eight before batch 8.1,
-      // seven before batch 5.3a.
-      for (let press = 0; press < 12; press += 1) {
+      // Then on through Account, "Start" of the setup card and the three week
+      // buttons, past the lesson in the list, to the first card. Nine presses
+      // since batch 10.2, which took three buttons out of the header.
+      for (let press = 0; press < 9; press += 1) {
         await page.keyboard.press("Tab");
       }
       await page.keyboard.press("Enter");

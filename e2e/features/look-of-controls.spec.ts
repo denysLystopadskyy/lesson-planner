@@ -169,6 +169,23 @@ const measure = (page: Page) =>
         )
         .map(named),
       controls: controls.length,
+      // A header or a row that squeezes its buttons breaks their words.
+      twoLines: boxes
+        .filter(
+          (element) =>
+            element.matches("button:not(.link)") &&
+            element.closest("header, [aria-labelledby='account-heading']") !==
+              null,
+        )
+        .filter((element) => {
+          const words = document.createRange();
+          words.selectNodeContents(element);
+          const { lineHeight } = getComputedStyle(element);
+          return (
+            words.getBoundingClientRect().height > 1.5 * parseFloat(lineHeight)
+          );
+        })
+        .map(named),
       under24: under(24, controls),
       under44: under(
         44,
@@ -208,6 +225,7 @@ screens.describe("Sizes on every screen — checklist-based testing", () => {
       expect(phone.controls).toBeGreaterThan(0);
       expect(phone.sideways).toEqual([]);
       expect(phone.cut).toEqual([]);
+      expect(phone.twoLines).toEqual([]);
       expect(phone.smallText).toEqual([]);
       expect(phone.under44).toEqual([]);
       expect(phone.under24).toEqual([]);
@@ -217,6 +235,7 @@ screens.describe("Sizes on every screen — checklist-based testing", () => {
       const laptop = await measure(page);
       expect(laptop.sideways).toEqual([]);
       expect(laptop.cut).toEqual([]);
+      expect(laptop.twoLines).toEqual([]);
       expect(laptop.smallText).toEqual([]);
       expect(laptop.under44OutsideAToolbar).toEqual([]);
       expect(laptop.under32).toEqual([]);

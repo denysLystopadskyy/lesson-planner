@@ -1,6 +1,33 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  ClearDataQuestion,
+  DiscardQuestion,
+  LoadFileQuestion,
+  SignOutQuestion,
+} from "./AccountQuestions";
 import { AccountView } from "./AccountView";
+import {
+  backupQuestion,
+  csvQuestion,
+  defaultsSavedText,
+  groupsAndLessons,
+  isFromBeforeDefaults,
+} from "./account-questions";
+import {
+  NOTHING_TYPED,
+  afterDefaultsSaved,
+  afterTextSaved,
+  hasTyped,
+  isOnAccount,
+  routeToShow,
+  shownDefaults,
+  shownText,
+  withTypedDefaults,
+  withTypedText,
+} from "./account-state";
 import { ConflictDialog } from "./ConflictDialog";
+import { DefaultsForm } from "./DefaultsForm";
+import { settingsOfDraft } from "./defaults-draft";
 import { EraseAccountDialog } from "./EraseAccountDialog";
 import { withToken } from "./documents-api";
 import { eraseAccount } from "./erase-account";
@@ -16,13 +43,12 @@ import { GroupSetup } from "./GroupSetup";
 import { GroupModal } from "./GroupModal";
 import type { GroupDraft } from "./GroupEditor";
 import { LessonDialog } from "./LessonDialog";
+import { MessageTextForm } from "./MessageTextForm";
 import { ImportUndo } from "./StorageError";
-import { SyncIndicator, SyncNotice } from "./SyncIndicator";
-import { Toolbar } from "./Toolbar";
+import { SyncIndicator, SyncNotice, syncText } from "./SyncIndicator";
 import { clearedItems, itemsOfCsv, withSavedGroup } from "./planner-edits";
 import { ReviewModal } from "./ReviewModal";
 import { SetupCard } from "./SetupCard";
-import { TemplateModal } from "./TemplateModal";
 import { countsLine, type BackupData } from "./backup";
 import { deletePlanner } from "./planner-api";
 import {
@@ -66,7 +92,7 @@ import { groupsToSetUp, timesOfDraft, type TimesDraft } from "./times-draft";
 import { TimeZoneDialog } from "./TimeZoneDialog";
 import { canChangeTime, mondayOf } from "./week";
 import { MAIN, type Route } from "./route";
-import { type DateKey, type MonthKey } from "./types";
+import { type DateKey, type Group, type MonthKey } from "./types";
 
 /** A new id for a group or a lesson: a lower-case UUID (DM-7). */
 const newId = (): string => crypto.randomUUID();
@@ -78,11 +104,20 @@ const backupDataOf = (items: PlannerItems): BackupData => ({
   paymentTemplate: items.template,
 });
 
+/** What the page Account asks before it does it (batch 10.2). */
+type Question =
+  | { kind: "clear"; backupSaved: boolean }
+  | { kind: "backup"; file: PlannerItems }
+  | { kind: "csv"; file: Group[] }
+  | { kind: "sign out" }
+  /** She leaves with something typed; `then` is where she was going. */
+  | { kind: "discard"; then: () => void };
+
 /**
  * The application shell: the state, the handlers, and the three dialogs.
  *
  * Batch 2b.2 moved the pieces that only draw things into their own files —
- * `Toolbar`, `GroupList` with `GroupCard`, and `StorageError`. Batch 2b.10 then
+ * `GroupList` with `GroupCard`, and `StorageError`. Batch 2b.10 then
  * moved the state out into `store.ts`, so what is left here is the handlers:
  * each one reads the current data through a hook and dispatches one action.
  * The `<header>` stays here because the banner landmark is the page's, not the
@@ -121,15 +156,24 @@ export const App = () => {
   const [undoMemory, setUndoMemory] = useState<{
     items: PlannerItems;
     elsewhere: number;
+    from: "backup" | "csv";
   } | null>(null);
-  const undoItems =
+  const undo =
     undoMemory !== null && undoMemory.elsewhere === elsewhere
-      ? undoMemory.items
+      ? undoMemory
       : null;
+  // The page Account (batch 10.2): what she typed there, its open question,
+  // and how often the whole planner was replaced from it.
+  const [account, setAccount] = useState(NOTHING_TYPED);
+  const [question, setQuestion] = useState<Question | null>(null);
+  const [replacements, setReplacements] = useState(0);
   // Which dialog is open is a route now, so a view has a URL and the Back
   // button closes what it opened — see `route.ts` for why the routes are in
   // the hash and what the index-based group link cannot promise.
-  const { route, go, replace, close } = useHashRoute();
+  const { route: address, go, replace, close } = useHashRoute();
+  // With something typed on Account the page stays when the address leaves it,
+  // and the app asks (`routeToShow`).
+  const { route, asksToDiscard } = routeToShow(address, hasTyped(account));
   // The clock, read again whenever the page becomes visible: a tab left open
   // overnight must show the new day, not the day it was opened. Today is the
   // date in the zone of the **account** (batch 8.7), worked out in the render,
@@ -166,20 +210,41 @@ export const App = () => {
   // mode, from `RemoteGate`. The rule is in
   // .claude/context/state-management.md.
   const session = useSession();
-  /** Non-null while the review dialog is open, holding the generated message. */
-  const [reviewMessage, setReviewMessage] = useState<string | null>(null);
+  // Her address as the planner opened with it. The session can end somewhere
+  // else while the planner stays open (`RemoteGate`), and Account must still
+  // open then: the backup is there, and it is what saves her unsaved work.
+  const [email, setEmail] = useState(session.email);
+  if (session.email !== null && session.email !== email) {
+    setEmail(session.email);
+  }
+  /**
+   * The payment message under review, by its group and month. The dialog shows
+   * over that group only, and **Edit the text** leaves it set: back at the
+   * group, by the button or the browser's Back, the message is made again with
+   * the new text (batch 10.2).
+   */
+  const [review, setReview] = useState<{
+    groupId: string;
+    monthKey: MonthKey;
+  } | null>(null);
   // The unload warning is the store's (batch 6.2): it warns while the screen
   // holds anything the server has not taken. The warning that the local
   // planner bound here went with that planner (batch 7.5).
 
-  // Signed out, `#/account` is not a place: the planner renders instead, the
-  // way every other unrecognised hash does. `route.ts` already falls through to
-  // the main screen for anything it cannot read; this is the same rule one
-  // level up, where the route is real but the session is not.
-  const showAccount =
-    (route.view === "account" || route.view === "timeZone") &&
-    session.isSignedIn &&
-    session.email !== null;
+  // `RemoteGate` shows the planner only after a sign-in, so there is always an
+  // account here. The page keeps its own state only while she is on it.
+  const showAccount = isOnAccount(route);
+  if (!showAccount && (account !== NOTHING_TYPED || question !== null)) {
+    setAccount(NOTHING_TYPED);
+    setQuestion(null);
+  }
+  if (
+    review !== null &&
+    !showAccount &&
+    !(route.view === "group" && route.id === review.groupId)
+  ) {
+    setReview(null);
+  }
 
   // The route of an editor that was closed because its copy got old
   // (`dropOldCopies`). `close` is the browser's Back, which changes the route
@@ -221,12 +286,13 @@ export const App = () => {
             ),
         )
       : undefined;
-  const editing =
-    dialogOpen ||
-    openLesson !== undefined ||
-    editorRoute.view === "accountText" ||
-    changingTimeZone ||
-    settingUp;
+  /** A dialog with an address of its own. */
+  const editorOpen =
+    dialogOpen || openLesson !== undefined || changingTimeZone || settingUp;
+  // What she typed on Account is a copy too, and a question is about the
+  // planner on screen. The browser's own question stopped the page, so nothing
+  // could be drawn under it; this one does not.
+  const editing = editorOpen || hasTyped(account) || question !== null;
   // A layout effect runs before any answer of the network can: a passive
   // one left a few milliseconds in which a load could still reach the
   // screen under the editor that had just opened (scoped review 2,
@@ -252,13 +318,16 @@ export const App = () => {
   /**
    * Closes everything that was made from the values on screen, when the
    * conflict dialog replaces them (DEF-064): an editor, whose Save would
-   * write its old copy on the new versions, and a payment message with the
-   * old prices. In the same render as the new values, so there is no moment
+   * write its old copy on the new versions, a payment message with the old
+   * prices, and on Account what she typed and an open question. In the same
+   * render as the new values, so there is no moment
    * in which an old copy stands uncovered.
    */
   const dropOldCopies = () => {
-    setReviewMessage(null);
-    if (editing) setDroppedRoute(route);
+    setReview(null);
+    setAccount(NOTHING_TYPED);
+    setQuestion(null);
+    if (editorOpen) setDroppedRoute(route);
   };
   // The address of a dropped editor goes after that render: it is a change of
   // the browser's history, which a render must not make.
@@ -371,136 +440,137 @@ export const App = () => {
     );
   };
 
-  /** The both-sides preview from RP-07 §3 step 5.2, as one confirm. */
-  const importPreview = (current: BackupData, incoming: BackupData): string => {
-    const here = countsLine(current);
-    const there = countsLine(incoming);
-    return [
-      "Replace everything in this planner with the backup file?",
-      "",
-      `Now:  ${here}`,
-      `File: ${there}`,
-      "",
-      "This replaces the planner in your account: all groups, settings and the payment template.",
-      "You can undo it straight afterwards, until you close this page. Save a backup first if you may want it back later.",
-    ].join("\n");
-  };
-
-  const importBackup = (file: File, input: HTMLInputElement) => {
+  /**
+   * Reads a chosen file and opens its question. A file that the app refuses
+   * has no question: she is told why, and nothing was touched.
+   */
+  const askAboutFile = (
+    file: File,
+    questionOf: (text: string) => Question,
+    refusal: (reason: string) => string,
+  ) => {
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const text = typeof reader.result === "string" ? reader.result : "";
-        const now = latest.current;
-        const current = backupDataOf(now.items);
-        const restored = parsePlannerBackup(text, {
-          timeZone: now.items.timeZone,
-          newId,
-        });
-        const incoming = backupDataOf(restored);
-        const refused = importRefusal(
-          {
-            groups: current.groupLessonPlannerData,
-            settings: now.items.settings,
-          },
-          {
-            groups: incoming.groupLessonPlannerData,
-            settings: incoming.groupLessonPlannerSettings,
-          },
+        setQuestion(
+          questionOf(typeof reader.result === "string" ? reader.result : ""),
         );
-        if (refused !== null) throw new Error(refused);
-        // The dry run: nothing has been written at this point, and saying no
-        // leaves the planner exactly as it was.
-        if (!window.confirm(importPreview(current, incoming))) return;
-        // The undo is the previous state, in memory.
-        setUndoMemory(now);
-        replaceItems(restored);
-        close();
       } catch (error) {
-        window.alert(error instanceof Error ? error.message : String(error));
-      } finally {
-        input.value = "";
+        window.alert(
+          refusal(error instanceof Error ? error.message : String(error)),
+        );
       }
     };
     reader.readAsText(file);
+  };
+
+  const askAboutBackup = (file: File) => {
+    askAboutFile(
+      file,
+      (text) => {
+        const { items: now } = latest.current;
+        const restored = parsePlannerBackup(text, {
+          timeZone: now.timeZone,
+          newId,
+        });
+        const refused = importRefusal(
+          { groups: screenGroupsOf(now), settings: now.settings },
+          { groups: screenGroupsOf(restored), settings: restored.settings },
+        );
+        if (refused !== null) throw new Error(refused);
+        return { kind: "backup", file: restored };
+      },
+      (reason) => reason,
+    );
+  };
+
+  const askAboutCsv = (file: File) => {
+    askAboutFile(
+      file,
+      (text) => {
+        const { items: now } = latest.current;
+        const parsed = deserializeCsv(text);
+        const refused = importRefusal(
+          { groups: screenGroupsOf(now), settings: now.settings },
+          { groups: parsed.groups, settings: now.settings },
+        );
+        if (refused !== null) throw new Error(refused);
+        // The dry run: what the tables cannot hold is refused here, and not
+        // after her yes.
+        itemsOfCsv(now, parsed.groups, newId);
+        return { kind: "csv", file: parsed.groups };
+      },
+      (reason) => `Unable to load CSV: ${reason}`,
+    );
+  };
+
+  /** What she answered yes to: the whole planner is another one now. */
+  const replaceFromAccount = (next: PlannerItems) => {
+    replaceItems(next);
+    setQuestion(null);
+    setReplacements((count) => count + 1);
+  };
+
+  // The undo is the planner that the question was about, in memory.
+  const loadBackup = (file: PlannerItems) => {
+    setUndoMemory({ items, elsewhere, from: "backup" });
+    // The file has its own defaults and its own text.
+    setAccount({
+      ...NOTHING_TYPED,
+      notice: isFromBeforeDefaults(file.settings) ? "older backup" : null,
+    });
+    replaceFromAccount(file);
+  };
+
+  const loadCsv = (file: Group[]) => {
+    setUndoMemory({ items, elsewhere, from: "csv" });
+    // Hers stay, and so does what she typed.
+    setAccount({ ...account, notice: null });
+    replaceFromAccount(itemsOfCsv(items, file, newId));
   };
 
   const undoImport = () => {
-    if (undoItems === null) return;
-    replaceItems(undoItems);
+    if (undo === null) return;
+    replaceItems(undo.items);
     setUndoMemory(null);
+    setAccount({ ...account, notice: null });
   };
 
-  const importCsv = (file: File, input: HTMLInputElement) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const text = typeof reader.result === "string" ? reader.result : "";
-        const now = latest.current;
-        const current = backupDataOf(now.items);
-        const parsed = deserializeCsv(text);
-        const { settings: kept } = now.items;
-        const refused = importRefusal(
-          { groups: current.groupLessonPlannerData, settings: kept },
-          { groups: parsed.groups, settings: kept },
-        );
-        if (refused !== null) throw new Error(refused);
-        const imported = itemsOfCsv(now.items, parsed.groups, newId);
-        // DEF-004. The file picker used to be the only step between a mis-click
-        // and losing every group. The same three steps the backup import uses —
-        // preview both sides, ask, snapshot — apply here, because the
-        // consequence is identical: import replaces everything.
-        //
-        // The CSV carries no template, so the preview says so rather than
-        // letting a restore look complete when it is not (DEF-005's shape).
-        if (
-          !window.confirm(
-            [
-              "Replace everything in this planner with the CSV file?",
-              "",
-              `Now:  ${countsLine(current)}`,
-              `File: ${countsLine({
-                groupLessonPlannerData: parsed.groups,
-                groupLessonPlannerSettings: kept,
-                paymentTemplate: null,
-              })}`,
-              "",
-              "A CSV never carries the payment template, so yours is kept.",
-              "A CSV holds no lesson times, statuses or participants: they will be lost.",
-              "This replaces the planner in your account. You can undo it straight afterwards, until you close this page.",
-            ].join("\n"),
-          )
-        ) {
-          return;
-        }
-        setUndoMemory(now);
-        replaceItems(imported);
-        close();
-      } catch (error) {
-        window.alert(
-          `Unable to load CSV: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      } finally {
-        // Reset, so re-choosing the same file fires `change` again.
-        input.value = "";
-      }
-    };
-    reader.readAsText(file);
-  };
-
+  // DEF-013: the question names everything that goes, the text and the
+  // defaults too. It says that there is no way back, so an offer to undo an
+  // earlier import goes with it.
   const clearAllData = () => {
-    // DEF-013: "and says so". Clearing removes the payment template as well as
-    // the groups, and the template is the one thing here she typed by hand and
-    // cannot reconstruct from memory. A warning that lists less than it deletes
-    // is how someone loses their bank details believing they kept them.
-    if (
-      !window.confirm(
-        "Clear all groups, schedules and the payment template? This cannot be undone.",
-      )
-    )
+    setUndoMemory(null);
+    setAccount({ ...NOTHING_TYPED, notice: "cleared" });
+    replaceFromAccount(clearedItems(items));
+  };
+
+  /**
+   * A way off Account that the app itself offers: with something typed it asks
+   * first, and goes only then, so that "Keep editing" changes no history.
+   */
+  const leaveAccount = (then: () => void) => {
+    if (hasTyped(account)) setQuestion({ kind: "discard", then });
+    else then();
+  };
+
+  const backToPlanner = () => {
+    // From a payment message the entry before this one is the group's dialog,
+    // and she asked for the planner.
+    if (review === null) close();
+    else replace(MAIN);
+  };
+
+  const addGroup = () => {
+    if (!showAccount) {
+      go({ view: "newGroup" });
       return;
-    replaceItems(clearedItems(items));
-    close();
+    }
+    leaveAccount(() => {
+      // Closing the new group shows the planner, where the group is.
+      replace(MAIN);
+      go({ view: "newGroup" });
+    });
   };
 
   const copyMessageFor = (monthKey: MonthKey) => {
@@ -515,37 +585,25 @@ export const App = () => {
       window.alert(refused);
       return;
     }
-    setReviewMessage(
-      generateMonthlyPaymentMessage(
-        template ?? DEFAULT_TEMPLATE,
-        overridesOf(openGroup),
-        monthKey,
-        currencyOf(openGroup, settings),
-      ),
-    );
+    setReview({ groupId: openGroup.id, monthKey });
   };
 
   /**
-   * Signing out, with the confirmation RP-07 §4 asks for.
+   * Signing out, after her yes (RP-07 §4).
    *
    * The cost of the accidental version is real: on a borrowed or shared machine
    * she is locked out of her own planner until she can reach her Google account
-   * again. The wording says what is *not* lost, because the honest fear on
-   * seeing a sign-out prompt is that the data goes with it — and it does not:
-   * signed in, the planner is saved in her account (batch 6.2).
+   * again. The question says what is *not* lost, because the honest fear on
+   * seeing it is that the data goes with it — and it does not: signed in, the
+   * planner is saved in her account (batch 6.2).
    *
    * The page then loads again, without the hash: that is the one way back to
    * the sign-in screen (`RemoteGate` keeps her planner open otherwise, so a
    * session that ends elsewhere cannot drop her unsaved edits). An unsaved
    * edit makes the browser warn first.
    */
-  const signOutWithConfirmation = () => {
-    if (
-      !window.confirm(
-        "Sign out of this planner? Your planner stays saved in your account.",
-      )
-    )
-      return;
+  const signOutNow = () => {
+    setQuestion(null);
     void signOut().then(
       () => {
         window.location.replace(
@@ -566,6 +624,19 @@ export const App = () => {
     close();
   };
 
+  const reviewed =
+    review !== null && openGroup?.id === review.groupId ? review : null;
+  const stored = { settings, template };
+  // Beside the button that she pressed: how the save stands, and "saved" only
+  // after the server took it.
+  const savedWords = (pressed: boolean, words: string): string | null => {
+    if (!pressed) return null;
+    return unsaved ? syncText(sync, unsaved) : words;
+  };
+  const closeQuestion = () => {
+    setQuestion(null);
+  };
+
   return (
     <>
       <header>
@@ -575,62 +646,163 @@ export const App = () => {
           <CalendarIcon size="1.1em" />
           <span>Group Lesson Planner</span>
         </h1>
-        <Toolbar
-          onAddGroup={() => {
-            go({ view: "newGroup" });
+        {/* First after the title. It is not an alert: nothing is waiting on
+            her, so a screen reader reaches it by reading. */}
+        <SyncIndicator sync={sync} unsaved={unsaved} />
+        <button
+          id="addGroupBtn"
+          type="button"
+          className="primary"
+          onClick={addGroup}
+        >
+          + Add Group
+        </button>
+        <button
+          type="button"
+          className="account-button"
+          data-testid="account-link"
+          aria-current={showAccount ? "page" : undefined}
+          onClick={() => {
+            if (!showAccount) go({ view: "account" });
           }}
-          onEditTemplate={() => {
-            go({ view: "accountText" });
-          }}
-          onExportCsv={exportCsv}
-          onImportCsv={importCsv}
-          onExportBackup={exportBackup}
-          onImportBackup={importBackup}
-          onClearAll={clearAllData}
-          syncIndicator={<SyncIndicator sync={sync} unsaved={unsaved} />}
-        />
-        {/* The account lives in the banner, beside the toolbar rather than in
-            it: the toolbar is about the planner's data, and this is about who
-            is using it. The planner opens only with a session (batch 7.5), so
-            the button always has her address. The header's "Sign in with
-            Google" went with the planner that worked signed out. */}
-        {session.email !== null && (
-          <button
-            type="button"
-            className="account-button"
-            data-testid="account-link"
-            onClick={() => {
-              go({ view: "account" });
-            }}
-          >
-            {session.email}
-          </button>
-        )}
+        >
+          Account
+        </button>
       </header>
 
-      {undoItems !== null && <ImportUndo onUndo={undoImport} />}
+      {undo !== null && <ImportUndo from={undo.from} onUndo={undoImport} />}
       <SyncNotice sync={sync} />
 
-      {/* The account view replaces the list rather than floating over it: it is
-          a place she goes, not an interruption.
-
-          `showAccount` is one value used by both branches on purpose. Written
-          as two separate conditions it was possible for neither to be true —
-          signed out at `#/account` rendered no account view *and* no planner,
-          which is a blank page reachable from a stale bookmark. One value
-          cannot disagree with itself. */}
+      {/* The page replaces the list rather than floating over it: it is a
+          place she goes, not an interruption. */}
       {showAccount && (
         <AccountView
-          email={session.email ?? ""}
+          email={email ?? ""}
           timeZone={items.timeZone}
+          defaultsForm={
+            <DefaultsForm
+              draft={shownDefaults(account, stored)}
+              saved={savedWords(
+                account.defaultsSaved,
+                defaultsSavedText(groups.length),
+              )}
+              onChange={(next) => {
+                setAccount(withTypedDefaults(account, next, stored));
+              }}
+              onSave={() => {
+                dispatch({
+                  type: "items/edit",
+                  items: {
+                    ...items,
+                    settings: settingsOfDraft(shownDefaults(account, stored)),
+                  },
+                });
+                setAccount(afterDefaultsSaved(account));
+              }}
+            />
+          }
+          messageTextForm={
+            <MessageTextForm
+              text={shownText(account, stored)}
+              saved={savedWords(account.textSaved, "Text saved")}
+              startHere={route.view === "accountText"}
+              onChange={(next) => {
+                setAccount(withTypedText(account, next, stored));
+              }}
+              onSave={() => {
+                dispatch({
+                  type: "items/edit",
+                  items: { ...items, template: shownText(account, stored) },
+                });
+                setAccount(afterTextSaved(account));
+              }}
+              onBackToMessage={
+                review === null
+                  ? null
+                  : () => {
+                      leaveAccount(close);
+                    }
+              }
+            />
+          }
+          cleared={account.notice === "cleared"}
+          olderBackup={account.notice === "older backup"}
+          replacements={replacements}
+          onBackToPlanner={() => {
+            leaveAccount(backToPlanner);
+          }}
           onChangeTimeZone={() => {
             go({ view: "timeZone" });
           }}
-          onSignOut={signOutWithConfirmation}
+          onSaveBackup={exportBackup}
+          onLoadBackup={askAboutBackup}
+          onSaveCsv={exportCsv}
+          onLoadCsv={askAboutCsv}
+          onSignOut={() => {
+            leaveAccount(() => {
+              setQuestion({ kind: "sign out" });
+            });
+          }}
+          onClearAll={() => {
+            setQuestion({ kind: "clear", backupSaved: false });
+          }}
           onDeleteAccount={() => {
             setErasing(true);
           }}
-          onClose={close}
+        />
+      )}
+      {question?.kind === "clear" && (
+        <ClearDataQuestion
+          counts={groupsAndLessons(items)}
+          backupSaved={question.backupSaved}
+          onBackup={() => {
+            exportBackup();
+            setQuestion({ kind: "clear", backupSaved: true });
+          }}
+          onClear={clearAllData}
+          onClose={closeQuestion}
+        />
+      )}
+      {question?.kind === "backup" && (
+        <LoadFileQuestion
+          question={backupQuestion(items, question.file)}
+          onReplace={() => {
+            loadBackup(question.file);
+          }}
+          onClose={closeQuestion}
+        />
+      )}
+      {question?.kind === "csv" && (
+        <LoadFileQuestion
+          question={csvQuestion(items, question.file)}
+          onReplace={() => {
+            loadCsv(question.file);
+          }}
+          onClose={closeQuestion}
+        />
+      )}
+      {question?.kind === "sign out" && (
+        <SignOutQuestion onSignOut={signOutNow} onClose={closeQuestion} />
+      )}
+      {question?.kind === "discard" && (
+        <DiscardQuestion
+          onDiscard={() => {
+            setAccount(NOTHING_TYPED);
+            setQuestion(null);
+            question.then();
+          }}
+          onKeep={closeQuestion}
+        />
+      )}
+      {/* The browser's Back, or another address, has left the page already. */}
+      {asksToDiscard && question === null && (
+        <DiscardQuestion
+          onDiscard={() => {
+            setAccount(NOTHING_TYPED);
+          }}
+          onKeep={() => {
+            go({ view: "account" });
+          }}
         />
       )}
       {changingTimeZone && (
@@ -759,21 +931,7 @@ export const App = () => {
             );
           }}
           onCopyMessage={copyMessageFor}
-          escapeCloses={reviewMessage === null}
-        />
-      )}
-
-      {editorRoute.view === "accountText" && (
-        <TemplateModal
-          template={template ?? DEFAULT_TEMPLATE}
-          onSave={(next) => {
-            dispatch({
-              type: "items/edit",
-              items: { ...items, template: next },
-            });
-            close();
-          }}
-          onClose={close}
+          escapeCloses={reviewed === null}
         />
       )}
 
@@ -797,11 +955,19 @@ export const App = () => {
         />
       )}
 
-      {reviewMessage !== null && (
+      {reviewed !== null && openGroup !== null && (
         <ReviewModal
-          message={reviewMessage}
+          message={generateMonthlyPaymentMessage(
+            template ?? DEFAULT_TEMPLATE,
+            overridesOf(openGroup),
+            reviewed.monthKey,
+            currencyOf(openGroup, settings),
+          )}
+          onEditText={() => {
+            go({ view: "accountText" });
+          }}
           onClose={() => {
-            setReviewMessage(null);
+            setReview(null);
           }}
         />
       )}

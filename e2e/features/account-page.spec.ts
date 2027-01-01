@@ -290,7 +290,8 @@ teacher.describe(
           saveMessageText("New text, {{total}}"),
         );
 
-        await expect(accountPage.message.getByRole("status")).toHaveText(
+        // The card has two live regions: the hint above, and the saved line.
+        await expect(accountPage.message.getByRole("status").last()).toHaveText(
           "Text saved",
         );
         await expect(indicator(page)).toHaveText(SAVED);
