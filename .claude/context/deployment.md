@@ -6,6 +6,44 @@ for the GitHub Pages era; the
 [RP-10 hosting page](../../docs/research/rp10-service-evaluation/hosting.md)
 for the move to Vercel.
 
+## Decided on 2027-01-01 — a pull request gets no automatic preview (DEF-035b)
+
+Owner decisions, on a question card, 2027-01-01: "No automatic previews
+(Recommended)" and "Two settings, no key". Page:
+[DEF-035b](../../docs/plan/def-035-no-automatic-previews.md).
+
+- **Vercel makes no deployment for a branch named `claude/…`**
+  (`git.deploymentEnabled` in `vercel.json`). Without a deployment Neon gets no
+  signal, so it does not copy production. Shown on the batch's own branch: no
+  deployment and no Neon branch.
+- **Name every pull request branch `claude/…`.** A branch with another name gets
+  a preview, and that preview copies her data.
+- **`main` always deploys.** `scripts/preview-deployments.test.mjs` fails when a
+  pattern also matches `main`.
+- **A preview is made only on request,** for a change that only Vercel can check
+  (how the API is packaged, a build setting). Ask the owner first. Then push the
+  same commit to a branch named `with-preview/…`. It makes one copy of her data.
+  Delete that copy when the check is done, with the owner's yes in the chat.
+- **Two settings remove a forgotten copy, without a key:** Neon's "Automatically
+  delete obsolete Neon branches" and GitHub's "Automatically delete head
+  branches". **Neon's clean-up runs only when the next preview is made,** so it
+  can be late by weeks. It is a second line and does not replace the delete by
+  hand. Both are the owner's steps (O1 and O2 on the page), not confirmed when
+  this was written.
+- **With GitHub's setting on, a merge deletes the pull request's branch.** So a
+  pull request never targets another pull request's branch (lesson 25).
+- **After a merge, read the Neon branch list** when a preview was made on
+  request, or when a branch without this change was merged. It must hold only
+  `production` and copies that somebody still uses.
+- **The status "Vercel Deployments – Lesson Planner" can stay "pending"** on a
+  commit that has no deployment. It is not a required check. Merge on `checks`,
+  and read `tdd-evidence`, as before.
+- **Our integration is the Neon-Managed one** (Neon: the organization is managed
+  by `console`; Vercel: installation type `external`). Read its
+  [page](https://neon.com/docs/guides/neon-managed-vercel-integration), not the
+  page of the Vercel-Managed one.
+- **The way back:** revert the pull request.
+
 ## Added on 2027-01-01: after each merge, check that Vercel deployed it
 
 - **What happened:** the records merge `c79dd9f` (pull request #184, documents
@@ -291,8 +329,9 @@ Owner decision, in chat, 2026-12-09.
   request that changes the app still gets a preview with a copy of her data,
   and the Neon integration makes the branch even for a skipped build (observed
   on #99, 2026-12-09).
-- **After every merge, delete the pull request's preview Neon branch**
-  (`preview/<git branch>`), because it holds a copy of her data (owner,
+- **Superseded on 2027-01-01 (DEF-035b, above)** for every branch that has
+  that change; still in force for a branch without it. **After every merge,
+  delete the pull request's preview Neon branch** (`preview/<git branch>`), because it holds a copy of her data (owner,
   2026-12-10). Use the Neon MCP server (`delete_branch`, with the owner's yes in the chat,
   as for every MCP write) or the Neon console. Check that the branch list
   holds only `production` and branches of open pull requests.
@@ -327,8 +366,8 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
 
 - **Hosting moves to Vercel** on the Hobby plan: one project linked to this
   repository through Vercel for GitHub. Functions run in region `fra1`
-  (Frankfurt) on Node 24. Every pull request gets a preview deployment; `main`
-  deploys to production. Why Vercel and not Cloudflare, Netlify or staying on
+  (Frankfurt) on Node 24. ~~Every pull request gets a preview deployment;~~
+  (superseded on 2027-01-01 by DEF-035b, above) `main` deploys to production. Why Vercel and not Cloudflare, Netlify or staying on
   Pages: the RP-10 hosting page. The evaluation is dated 2026-09-09, and the
   re-check it asks for before batch 4.3 was done on 2026-10-17 — see
   **Re-checked on 2026-10-17** above.

@@ -24,10 +24,11 @@ built with Vite, in `app/`.
   compared with her old `data` document, which is untouched.
 - **GitHub Pages is retired** (batch 4.4): disabled on 2026-12-10. The old site
   had no sign-in and kept data only in `localStorage`.
-- **Every preview copies her data.** A Vercel preview gets a Neon branch, and a
-  Neon branch copies production (DEF-035, high). A pull request that cannot
-  change the deployment builds no preview (batch DEF-035a), but Neon still
-  makes its branch.
+- **A preview copies her data, so a pull request gets none.** A Vercel preview
+  makes Neon copy production (DEF-035). Since batch DEF-035b (2027-01-01) a
+  branch named `claude/…` gets no deployment. **Name every branch `claude/…`.**
+  A preview is made only on request
+  ([deployment.md](.claude/context/deployment.md)).
 
 ## How we test and build — read before any work
 
