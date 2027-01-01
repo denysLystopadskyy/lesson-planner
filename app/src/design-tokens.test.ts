@@ -74,6 +74,36 @@ describe("Size tokens of the design system — checklist-based testing", () => {
   });
 });
 
+/** The named colours of CSS Color Module Level 4. */
+const NAMED = `aliceblue antiquewhite aqua aquamarine azure beige bisque black
+  blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate
+  coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod
+  darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange
+  darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray
+  darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey
+  dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold
+  goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory
+  khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral
+  lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink
+  lightsalmon lightseagreen lightskyblue lightslategray lightslategrey
+  lightsteelblue lightyellow lime limegreen linen magenta maroon
+  mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen
+  mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue
+  mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange
+  orangered orchid palegoldenrod palegreen paleturquoise palevioletred
+  papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red
+  rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna
+  silver skyblue slateblue slategray slategrey snow springgreen steelblue tan
+  teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen`
+  .split(/\s+/)
+  .join("|");
+
+/** A colour written out: a hex value, a colour function or a named colour. */
+const OWN_COLOUR = new RegExp(
+  `#[0-9a-f]{3,8}\\b|\\b(rgb|hsl|hwb|lab|lch|oklab|oklch|color|color-mix)a?\\(|(?<![\\w-])(${NAMED})(?![\\w-])`,
+  "i",
+);
+
 describe("What a stylesheet may use — equivalence partitioning", () => {
   it("Finds the stylesheets", () => {
     // A guard for the two tests below: no file, no finding.
@@ -94,16 +124,30 @@ describe("What a stylesheet may use — equivalence partitioning", () => {
     expect([...new Set(unknown)]).toEqual([]);
   });
 
+  it("No token is a named colour", () => {
+    // `contrast.test.ts` reads hex values and colour functions, so a token
+    // written as `navy` would be in no pair and nobody would know.
+    const named = [...TOKENS].filter(([, value]) =>
+      new RegExp(`(?<![\\w-])(${NAMED})(?![\\w-])`, "i").test(
+        value.replace(/var\([^)]*\)/g, ""),
+      ),
+    );
+
+    expect(named).toEqual([]);
+  });
+
   it("No rule has a colour of its own", () => {
     const own = SHEETS.flatMap((file) =>
-      read(file)
-        // The tokens are the one place for a value.
-        .replace(/^\s*--[\w-]+:[^;]+;/gm, "")
-        .split("\n")
-        .filter((line) =>
-          /:.*(#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|\b(white|black)\b)/i.test(line),
+      [...read(file).matchAll(/([\w-]+)\s*:\s*([^;{}]+)[;}]/g)]
+        // The tokens of the global sheet are the one place for a value.
+        .filter(
+          ([, name = ""]) => !(file === "styles.css" && name.startsWith("--")),
         )
-        .map((line) => `${file}: ${line.trim()}`),
+        // A name inside `var()` or an address is no colour.
+        .filter(([, , value = ""]) =>
+          OWN_COLOUR.test(value.replace(/(var|url)\([^)]*\)/g, "")),
+        )
+        .map(([declaration]) => `${file}: ${declaration}`),
     );
 
     expect(own).toEqual([]);

@@ -159,6 +159,13 @@ const PAIRS: [string, () => Pair][] = [
   ]),
 ];
 
+/** Every token that a pair above names. */
+const PAIRED = new Set([
+  ...SYSTEM.flatMap(([, fg, bg]) => [fg, bg]),
+  ...SCREENS.flatMap(([, fg, bg]) => [fg, bg]),
+  ...GROUPS.flatMap(([group, on]) => [group, on]),
+]);
+
 describe("Colour tokens against WCAG 2.2 AA — checklist-based testing", () => {
   it.each(PAIRS)("%s", (_, pairOf) => {
     const { fg, bg, min, recorded } = pairOf();
@@ -192,32 +199,49 @@ const EXEMPT: { token: string; why: string }[] = [
     token: "cover-line",
     why: "the brass line at the foot of the header, which is decoration only",
   },
+  {
+    token: "scrim",
+    why: "half-clear ink between the page and a dialog; nothing is read on it",
+  },
 ];
 
 describe("Colour tokens: none is left out — checklist-based testing", () => {
-  it("Checks every colour token that names a surface or a line", () => {
+  it("Every colour token is in a pair or has a written exemption", () => {
     // The completeness guard testing.md asks a frozen list to carry: collect
     // what is in the stylesheet, and fail on anything the list above forgot.
     // Without it a new token could be added, used, and never checked.
-    // Since batch 10.1 the values stand in the base layer, so this reads every
-    // name with a colour of its own.
+    //
+    // It compares names, not values. Since batch 10.1 a token by meaning has
+    // the value of a base colour, so a new one with an old value would look
+    // checked: `--text-hint: var(--paper-300)` passed until the review.
     const declared = [
-      ...STYLES.matchAll(/--([\w-]+):\s*(#[0-9a-f]{3,6});/gi),
+      ...STYLES.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(
+        /^\s*--([\w-]+):\s*([^;]+);/gm,
+      ),
     ].map((match) => ({ name: match[1] ?? "", value: match[2] ?? "" }));
-    // A regex that matches nothing would pass every check below.
-    expect(declared.length).toBeGreaterThan(20);
-    const covered = new Set([
-      ...PAIRS.flatMap(([, pairOf]) => [pairOf().fg, pairOf().bg]),
-      ...EXEMPT.map((entry) => token(entry.token)),
-    ]);
+    const colours = declared.filter(({ name }) =>
+      /^(#[0-9a-f]{3,8}|(rgb|hsl|hwb|lab|lch|oklab|oklch|color)a?\(.*\))$/i.test(
+        token(name),
+      ),
+    );
+    // A filter that matches nothing would pass the check below.
+    expect(colours.length).toBeGreaterThan(40);
 
-    const unchecked = declared
-      .filter(({ value }) => !covered.has(value))
-      .map(({ name }) => name);
+    // A base value needs no pair of its own: it is checked through the tokens
+    // by meaning that name it. One that no token names is not.
+    const named = new Set(
+      declared.map(({ value }) => /^var\(--([\w-]+)\)$/.exec(value)?.[1]),
+    );
+    const exempt = new Set(EXEMPT.map((entry) => entry.token));
+    const unchecked = colours
+      .map(({ name }) => name)
+      .filter(
+        (name) => !PAIRED.has(name) && !exempt.has(name) && !named.has(name),
+      );
 
     expect(
       unchecked,
-      `these hex tokens are in no checked pair and no recorded exemption: ${unchecked.join(", ")}`,
+      `these colour tokens are in no checked pair and have no exemption: ${unchecked.join(", ")}`,
     ).toEqual([]);
   });
 
