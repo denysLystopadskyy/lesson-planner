@@ -56,6 +56,14 @@ export const isParticipants = (value: unknown): boolean =>
 export const isLessonMinutes = (value: unknown): boolean =>
   isWholeFrom(value, 5, 1440);
 
+export const isGroupColor = (_value: unknown): boolean => {
+  throw new Error("not implemented");
+};
+
+export const isGroupLetters = (_value: unknown): boolean => {
+  throw new Error("not implemented");
+};
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
