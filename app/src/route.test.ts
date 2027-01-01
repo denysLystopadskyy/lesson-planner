@@ -159,3 +159,57 @@ describe("formatRoute — equivalence partitioning", () => {
     expect(formatRoute(MAIN)).toBe("#/");
   });
 });
+
+/**
+ * Batch 10.3, C4: Groups is a place, and the pages that change a group have
+ * addresses of their own.
+ */
+const GROUP_ID = "aaaaaaaa-0000-4000-8000-aaaaaaaaaaa1";
+describe("10.3 C4 the addresses of Groups — equivalence partitioning", () => {
+  it.each<[string, Route]>([
+    ["#/groups", { view: "groups" }],
+    [`#/group/${GROUP_ID}`, { view: "group", id: GROUP_ID }],
+    [`#/group/${GROUP_ID}/edit`, { view: "groupEdit", id: GROUP_ID }],
+    [`#/group/${GROUP_ID}/details`, { view: "groupDetails", id: GROUP_ID }],
+    [
+      `#/group/${GROUP_ID}/dates`,
+      { view: "groupDates", id: GROUP_ID, month: null },
+    ],
+    [
+      `#/group/${GROUP_ID}/dates/2026-07`,
+      { view: "groupDates", id: GROUP_ID, month: "2026-07" },
+    ],
+  ])("%s is read, and written back the same", (hash, route) => {
+    expect(parseRoute(hash)).toEqual(route);
+    expect(formatRoute(route)).toBe(hash);
+  });
+
+  it.each([
+    "#/groups/",
+    "#/group/3/edit",
+    `#/group/${GROUP_ID}/`,
+    `#/group/${GROUP_ID}/delete`,
+    `#/group/${GROUP_ID}/edit/2026-07`,
+    `#/group/${GROUP_ID}/dates/`,
+    `#/group/${GROUP_ID}/dates/2026-7`,
+  ])("%s is the main page", (hash) => {
+    expect(parseRoute(hash)).toEqual(MAIN);
+  });
+});
+
+describe("10.3 C4 the month in the address of the dates — boundary value analysis", () => {
+  it.each([
+    ["1999-12", false],
+    ["2000-01", true],
+    ["2026-00", false],
+    ["2026-01", true],
+    ["2026-12", true],
+    ["2026-13", false],
+    ["2100-12", true],
+    ["2101-01", false],
+  ])("%s is a month: %s", (month, valid) => {
+    expect(parseRoute(`#/group/${GROUP_ID}/dates/${month}`)).toEqual(
+      valid ? { view: "groupDates", id: GROUP_ID, month } : MAIN,
+    );
+  });
+});

@@ -17,11 +17,20 @@
  */
 
 import { isRealDate, mondayOf } from "./week";
-import type { DateKey } from "./types";
+import type { DateKey, MonthKey } from "./types";
 
 export type Route =
   | { view: "main" }
+  /** The list of groups, with a payment message in each row (batch 10.3). */
+  | { view: "groups" }
   | { view: "group"; id: string }
+  /** The pages that change a group (batch 10.3). Each has an address, so that
+   * the browser's Back leads to the page before it. */
+  | { view: "groupEdit"; id: string }
+  /** People and times alone: **Enter details** on Groups. */
+  | { view: "groupDetails"; id: string }
+  /** The lesson dates, at a month or at the current one. */
+  | { view: "groupDates"; id: string; month: MonthKey | null }
   | { view: "newGroup" }
   | { view: "account" }
   /** Account, at the text of the payment message (batch 10.2). */
@@ -82,6 +91,11 @@ export const formatRoute = (route: Route): string => {
   switch (route.view) {
     case "group":
       return `#/group/${route.id}`;
+    case "groups":
+    case "groupEdit":
+    case "groupDetails":
+    case "groupDates":
+      throw new Error("not implemented");
     case "lesson":
       return `#/lesson/${route.id}`;
     case "newGroup":
