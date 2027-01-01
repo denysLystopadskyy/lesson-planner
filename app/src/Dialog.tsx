@@ -103,6 +103,7 @@ export const Dialog = ({
       // For the tests: a press before this is gone is ignored on purpose.
       data-too-early={guard.tooEarly || undefined}
       onPointerDownCapture={guard.onPointerDownCapture}
+      onMouseDownCapture={guard.onMouseDownCapture}
       onClickCapture={guard.onClickCapture}
       onKeyDown={(event) => {
         // Only in a time field. Preventing the key ends the browser's own

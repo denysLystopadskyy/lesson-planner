@@ -49,6 +49,13 @@ export const useEarlyPressGuard = (on: boolean) => {
       beganTooEarly.current = tooEarly;
       if (tooEarly) setIgnored((count) => count + 1);
     },
+    // A browser gives the focus to what is under a `mousedown`, and the next
+    // Enter would answer for it. So the safe answer keeps the focus. A touch
+    // sends its `mousedown` when the finger leaves, so the beginning counts
+    // here too.
+    onMouseDownCapture: (event: MouseEvent) => {
+      if (beganTooEarly.current) event.preventDefault();
+    },
     // Before any button of the dialog, and before the click beside it.
     onClickCapture: (event: MouseEvent) => {
       const ofEarlyPress = beganTooEarly.current && event.detail !== 0;
