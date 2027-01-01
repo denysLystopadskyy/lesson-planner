@@ -343,6 +343,20 @@ describe("C2 whether a lesson has ended — boundary value analysis, 3-value", (
     );
   });
 
+  it("keeps a lesson with no time out of the list until its own day ends", () => {
+    // 05:00 UTC: 12 January in Los Angeles, and already the 13th in Warsaw.
+    const now = at("2027-01-13T05:00:00.000Z");
+    const entry = lesson(10, "2027-01-12", {
+      startTime: null,
+      timeZone: "America/Los_Angeles",
+    });
+    expect(lessonLists(planner([entry]), "2027-01-11", now)).toEqual({
+      toConfirm: [],
+      earlier: [],
+      toReschedule: [],
+    });
+  });
+
   it("puts a lesson in the list by its own zone, not the zone of the account", () => {
     // 18:00 to 19:00 in New York is 00:00 to 01:00 of the 13th in Warsaw.
     const entry = lesson(10, "2027-01-12", {
@@ -400,6 +414,17 @@ describe("C3 the start of confirming — boundary value analysis, 3-value", () =
     expect(startOfConfirming("2026-06-08", FAR, "Europe/Warsaw")).toBe(
       "2026-06-08",
     );
+  });
+
+  it("uses a saved start as it is, also in the middle of a week", () => {
+    // 10 June 2026 is a Wednesday, and the server accepts any real date.
+    expect(startOfConfirming("2026-06-10", FAR, "Europe/Warsaw")).toBe(
+      "2026-06-10",
+    );
+    const entries = [lesson(10, "2026-06-09"), lesson(11, "2026-06-10")];
+    const lists = lessonLists(planner(entries), "2026-06-10", FAR);
+    expect(ids(lists.earlier)).toEqual([id(10)]);
+    expect(ids(lists.toConfirm)).toEqual([id(11)]);
   });
 
   it.each([
