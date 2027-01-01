@@ -878,5 +878,20 @@ been blocked.`
   A clipboard copy or a file download needs the owner's own browser, or is
   recorded as not verified.
 
+### 47. The right documentation page was for the wrong product
+
+- **What:** Neon has two integrations for Vercel. The issues #106 and #144 took
+  the clean-up rules from the page of the Vercel-Managed one, because our Neon
+  branches have the creation source `vercel`. Both integrations make such
+  branches. Ours is the Neon-Managed one, and it cleans up by another rule
+  ([DEF-035b](def-035-no-automatic-previews.md)).
+- **Why it matters:** the conclusion "Neon does not do this for us" was wrong.
+  For two weeks the only plan was a workflow with a standing key.
+- **Cost:** copies deleted by hand, one question to the owner for each merge.
+- **How to apply:** when a product has variants, first read from the account
+  which one you have (here: `managed_by` of the Neon organization and the
+  installation type in Vercel). Write that read into the issue, then read the
+  page.
+
 When a batch teaches something that changes how later batches are run, add an
 entry here in the same PR, and promote it to a context file if it is a rule.

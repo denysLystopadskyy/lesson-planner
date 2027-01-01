@@ -23,6 +23,8 @@ describe("isBuildRelevant — equivalence partitioning", () => {
     "server/app.ts",
     "server/documents/routes.ts",
     "shared/documents.ts",
+    // Batch DEF-035b: Vercel's build command (`build:app`) runs this script.
+    "scripts/build-api.mjs",
     "package.json",
     "package-lock.json",
     "vercel.json",
@@ -42,6 +44,7 @@ describe("isBuildRelevant — equivalence partitioning", () => {
     "e2e/features/sign-in.spec.ts",
     "scripts/check-tdd-evidence.mjs",
     "scripts/should-build-preview.mjs",
+    "scripts/build-api.test.mjs",
     "playwright.config.ts",
     "appendix/app/notes.md",
     "vercel.json.bak",

@@ -59,9 +59,10 @@ account.
   - Neon keeps a short history of its database for recovery. A deleted row stays
     in that history for up to 6 hours on Neon's Free plan, which this project
     uses. A copy of the database made earlier (a branch or a snapshot) holds
-    your data until it is deleted. Each pull request to this repository may make
-    such a copy for its preview. The maintainer's rule is to delete it after the
-    merge ([DEF-035](docs/plan/def-registry.md)).
+    your data until it is deleted. Since 2027-01-01 a pull request to this
+    repository normally makes no such copy. A preview that the maintainer asks
+    for still makes one, and the maintainer's rule is to delete it after the
+    check ([DEF-035](docs/plan/def-registry.md)).
   - Deleting does not clear this browser. A second tab that is still open can
     save your planner into the account again. A sign-in token stays valid for up
     to 15 minutes. Close other tabs before you delete.

@@ -6,6 +6,66 @@ for the GitHub Pages era; the
 [RP-10 hosting page](../../docs/research/rp10-service-evaluation/hosting.md)
 for the move to Vercel.
 
+## Decided on 2027-01-01 — a pull request gets no automatic preview (DEF-035b)
+
+Owner decisions, on a question card, 2027-01-01: "No automatic previews
+(Recommended)", "Two settings, no key" and, for other branch names, "Also
+revert-… (Recommended)". Page:
+[DEF-035b](../../docs/plan/def-035-no-automatic-previews.md).
+
+- **Vercel makes no deployment for a branch named `claude/…` or `revert-…`**
+  (`git.deploymentEnabled` in `vercel.json`). Without a deployment Neon gets no
+  signal, so it does not copy production. Shown on the batch's own branch: no
+  deployment and no Neon branch.
+- **Name every pull request branch `claude/…`.** GitHub's Revert button makes
+  `revert-…`, which is covered too. **A branch with any other name still gets a
+  preview, and that preview copies her data.**
+- **No pattern names `main`, so a merge is meant to deploy.**
+  `scripts/preview-deployments.test.mjs` fails when a pattern also matches
+  `main`. This is no promise: the merge of #184 got no deployment (the section
+  below). The 3-minute check after each merge decides.
+- **What is lost: Vercel no longer builds a pull request before its merge.** The
+  first build of a change on Vercel is the production deployment. So the
+  3-minute check after each merge is the only test of that build.
+- **A preview is made only on request,** for a change that only Vercel can check
+  (how the API is packaged, a build setting). Ask the owner first. Then push the
+  same commit to a branch named `with-preview/…`. It makes one copy of her data.
+  Delete that copy and that git branch when the check is done, with the owner's
+  yes in the chat.
+- **Before you push `with-preview/…`, read whether the guard will build it.**
+  The copy is made in any case, and a skipped build shows nothing. The guard
+  (`scripts/should-build-preview.mjs`) builds when a changed file is in its
+  list. Since DEF-035b the list has `scripts/build-api.mjs`, which Vercel's
+  build command runs. Other files under `scripts/` are not in it.
+- **Two settings remove the copy of a merged pull request, without a key:**
+  Neon's "Automatically delete obsolete Neon branches" and GitHub's
+  "Automatically delete head branches". Both are the owner's steps (O1 and O2 on
+  the page), not confirmed when this was written. They are a second line and do
+  not replace the delete by hand:
+  - **Neon's clean-up runs only when the next preview is made,** so it can be
+    late by weeks.
+  - **A pull request that is closed without a merge keeps its git branch, and so
+    its copy.** Delete both by hand, with the owner's yes. It happened with #194
+    on 2027-01-01.
+- **With GitHub's setting on, a merge deletes the pull request's branch.** So a
+  pull request never targets another pull request's branch (lesson 25).
+- **After a merge, or after a pull request is closed without one, read the Neon
+  branch list** when a preview was made on request, or when the branch did not
+  have this change. It must hold only
+  `production` and copies that somebody still uses.
+- **The status "Vercel Deployments – Lesson Planner" stays "pending"** on a
+  commit that has no deployment (seen on #195). It is not a required check, but
+  it changes what a merge reads; see "How to read the checks before a merge"
+  under "The `checks` job is a required check on `main`".
+- **Our integration is the Neon-Managed one** (Neon: the organization is managed
+  by `console`; Vercel: installation type `external`). Read its
+  [page](https://neon.com/docs/guides/neon-managed-vercel-integration), not the
+  page of the Vercel-Managed one.
+- **The way back:** a pull request that reverts #195. Its branch no longer has the
+  setting, so it should make one preview and one copy itself (an inference: no
+  such branch was pushed). After its merge, previews and their copies come back,
+  and the delete after every merge too.
+
 ## Added on 2027-01-01: after each merge, check that Vercel deployed it
 
 - **What happened:** the records merge `c79dd9f` (pull request #184, documents
@@ -282,7 +342,7 @@ Owner decision, in chat, 2026-12-09.
   (`ignoreCommand` in `vercel.json`). It compares the commit's tree with the
   tip of `main`. It lets the build run when a changed path is under `app/`,
   `api/`, `db/`, `server/` or `shared/` (the last two since batch 7.4), or is `package.json`, `package-lock.json`, `vercel.json`,
-  `.vercelignore`, `.npmrc` or `neon.ts`. Otherwise it cancels the build.
+  `.vercelignore`, `.npmrc` or `neon.ts`, or `scripts/build-api.mjs` (since DEF-035b, 2027-01-01). Otherwise it cancels the build.
 - **Production always builds.** So does a preview whose change set cannot be
   read (fail safe).
 - **Why:** every preview gets a Neon branch, a Neon branch copies production,
@@ -291,8 +351,9 @@ Owner decision, in chat, 2026-12-09.
   request that changes the app still gets a preview with a copy of her data,
   and the Neon integration makes the branch even for a skipped build (observed
   on #99, 2026-12-09).
-- **After every merge, delete the pull request's preview Neon branch**
-  (`preview/<git branch>`), because it holds a copy of her data (owner,
+- **Superseded on 2027-01-01 (DEF-035b, above)** for every branch that has
+  that change; still in force for a branch without it, also when its pull request
+  is closed without a merge. **After every merge, delete the pull request's preview Neon branch** (`preview/<git branch>`), because it holds a copy of her data (owner,
   2026-12-10). Use the Neon MCP server (`delete_branch`, with the owner's yes in the chat,
   as for every MCP write) or the Neon console. Check that the branch list
   holds only `production` and branches of open pull requests.
@@ -327,8 +388,8 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
 
 - **Hosting moves to Vercel** on the Hobby plan: one project linked to this
   repository through Vercel for GitHub. Functions run in region `fra1`
-  (Frankfurt) on Node 24. Every pull request gets a preview deployment; `main`
-  deploys to production. Why Vercel and not Cloudflare, Netlify or staying on
+  (Frankfurt) on Node 24. ~~Every pull request gets a preview deployment;~~
+  (superseded on 2027-01-01 by DEF-035b, above) `main` deploys to production. Why Vercel and not Cloudflare, Netlify or staying on
   Pages: the RP-10 hosting page. The evaluation is dated 2026-09-09, and the
   re-check it asks for before batch 4.3 was done on 2026-10-17 — see
   **Re-checked on 2026-10-17** above.
@@ -481,6 +542,14 @@ Owner decisions, confirmed in chat on 2026-11-15 and 2026-11-16. Plan:
     job is green. If the job `checks` is renamed or split, change the required
     check with it (see testing.md). If CI itself is broken, the owner can
     switch the rule off in Settings → Branches.
+  - **How to read the checks before a merge** (since 2027-01-01, DEF-035b). One
+    Vercel status stays "pending" on every pull request without a deployment. So
+    GitHub calls each one "unstable", and that word no longer shows a red
+    `tdd-evidence`. `gh pr checks <n>` exits with 8. Use
+    `gh pr checks <n> --required` (it exits with 0 when `checks` is green, run on
+    #195), and read `tdd-evidence` by its name. Step O4 on the
+    [DEF-035b page](../../docs/plan/def-035-no-automatic-previews.md) should take
+    the pending status away.
   - **`tdd-evidence` is not required.** It was required from 16:12 to 16:37
     UTC. It still runs on every pull request, and the planning session reads
     its result before every merge. **Why:** the way back after a bad release

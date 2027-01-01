@@ -441,6 +441,9 @@ The results, by what they change in this record:
   2026-12-10 (owner, in chat): accept this, and delete each preview Neon branch
   after its pull request merges.** Previews stay as they are; the copy of her
   data lives only while the pull request is open. The fix itself stays `TBD`.
+  **Superseded on 2027-01-01 (owner): "No automatic previews (Recommended)".** A
+  pull request gets no preview and so no copy
+  ([DEF-035b](../../docs/plan/def-035-no-automatic-previews.md)).
 
 ## Decided in batch 8.6d (2026-12-19) — the Neon API key in GitHub Actions
 
@@ -822,7 +825,12 @@ frame-ancestors 'none'; base-uri 'none'; object-src 'none'`. RP-10 called a
   (1) The repository holds a GitHub Actions secret, `NEON_API_KEY`, that **no
   workflow uses** and that was never named here first, which this file requires.
   (Still open on 2026-12-21: Neon's GitHub integration made it on 2026-09-17;
-  see "Decided in batch 8.6d".)
+  see "Decided in batch 8.6d".) **Decided on 2027-01-01 (owner, on a question
+  card): "Remove it (Recommended)".** The owner disconnects Neon's **GitHub**
+  integration (not the Vercel one, which the live site needs), which removes the key, the secret and the variable
+  `NEON_PROJECT_ID` (step O3 on the
+  [DEF-035b](../../docs/plan/def-035-no-automatic-previews.md) page). Not done
+  yet when this was written. No workflow reads either name.
   (2) The review found that `main` had **no branch protection**, so a red
   suite could merge and deploy, and the CI gate deployment.md chose was not in
   force. **The rule was set on 2026-12-21:** at first with `checks` and
@@ -931,8 +939,13 @@ only where the records already set one (batch 6.6 rule, 2026-12-08).
   preview needs three branch-scoped variables and the branch's webhook off, as
   in batch 6.6. **Re-assessed on 2026-12-09 (owner): high**, because
   production now holds her data. Partly mitigated by DEF-035a (no preview for a
-  pull request that cannot change the deployment). The fix itself is still
-  `TBD`.
+  pull request that cannot change the deployment). **Decided on 2027-01-01
+  (owner, on a question card): "No automatic previews (Recommended)"**
+  ([DEF-035b](../../docs/plan/def-035-no-automatic-previews.md); the rule is in
+  [deployment.md](deployment.md)). A pull request gets no preview, so Neon
+  makes no copy. **What stays open:** a preview made on request still copies
+  her rows, carries production's database password and verifies production's
+  tokens. The manual Neon snapshot is a copy of production too.
 - The findings D1 to D5 of batch 6.6 are decided; see "Decided on 2026-12-08"
   above. What is still owed from them is in that section.
 - Resolved on 2026-09-09: "everything database-related is Phase 4
