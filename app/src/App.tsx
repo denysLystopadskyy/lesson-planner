@@ -224,7 +224,7 @@ export const App = () => {
   const editing =
     dialogOpen ||
     openLesson !== undefined ||
-    editorRoute.view === "template" ||
+    editorRoute.view === "accountText" ||
     changingTimeZone ||
     settingUp;
   // A layout effect runs before any answer of the network can: a passive
@@ -580,7 +580,7 @@ export const App = () => {
             go({ view: "newGroup" });
           }}
           onEditTemplate={() => {
-            go({ view: "template" });
+            go({ view: "accountText" });
           }}
           onExportCsv={exportCsv}
           onImportCsv={importCsv}
@@ -763,7 +763,7 @@ export const App = () => {
         />
       )}
 
-      {editorRoute.view === "template" && (
+      {editorRoute.view === "accountText" && (
         <TemplateModal
           template={template ?? DEFAULT_TEMPLATE}
           onSave={(next) => {
