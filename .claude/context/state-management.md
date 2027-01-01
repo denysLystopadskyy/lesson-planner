@@ -88,8 +88,17 @@ Batch [10.3](../../docs/plan/p10-03-three-places.md).
   focus from the browser, and the page behind it did not move. A new page starts at its
   top with the focus on its title or its first field; Groups starts at the row that she
   left it by.
-- **No `window.confirm` is left** for a group. `window.alert` still says why a file or a
-  currency is refused.
+- **"Undo the import" is a load too.** It replaces the whole planner, so it is not offered
+  over a page that edits (`isPageThatEdits`), and it is back when she leaves. While a
+  form was a dialog nobody could press it. What is drawn on every page and changes the
+  planner needs the same rule.
+- **A page is held only while the address is another one.** Forward leads to the held page
+  again, and then nothing holds it. A question of a button is told when Back has left the
+  page since (`left`), so that it does not go back once more.
+- **No `window.confirm` is left.** Four `window.alert` stay, because each only tells her
+  something and asks nothing: a file is refused, a currency cannot be used in a message,
+  there are no groups to export, and signing out failed. Nothing is under them that a load
+  could replace: the browser stops the page while one is open.
 
 ## Built in batch 10.2 (2027-01-01) — whole edits as pure functions
 
@@ -154,10 +163,11 @@ Batch [8.7](../../docs/plan/p8-07-lesson-times.md).
 - **One dialog, one editor, three uses** (approved by the owner on 2026-12-31,
   [design](../../docs/superpowers/specs/2026-12-31-group-editor-design.md)).
   `GroupEditor` is the only form that sets participants, usual times and
-  length. Which step of the group dialog follows which is a table in
-  `group-steps.ts`, a pure function. The round of the setup lives in the state
-  of `GroupSetup` and not in the history, so Back closes it at every group, and
-  the dialog stays open between two groups, so the guard covers the whole round.
+  length. Since batch 10.3 its four uses are pages (`GroupFormPage`), and the
+  step after a page is an address; the table of steps of the group dialog is
+  gone with it. The round of the setup lives in the state of `GroupSetup` and not
+  in the history, so Back closes it at every group, and the page stays open
+  between two groups, so the guard covers the whole round.
 - **A form that opens fresh for the next item gets a `key`, not an effect.**
   The key is on the form and not on `Dialog`: a new `Dialog` would close the
   native one and send the focus to the page.

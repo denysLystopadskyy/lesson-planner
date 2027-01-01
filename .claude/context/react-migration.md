@@ -44,7 +44,8 @@ because it pairs with Vitest for unit tests.
   work offline.
 - **CSS Modules landed for six components and stopped there** (plan batch
   2b.7): `CalendarEditor`, `GroupModal`, `MonthlyOverrides`, `GroupCard`,
-  `GroupList`, `Dialog`. The other five keep the global sheet, because a module
+  `GroupList`, `Dialog`. (Batch 10.3 took out `GroupModal`, `GroupCard`, `GroupList` and the
+  module of `MonthlyOverrides`. The new pages have modules of their own.) The other five keep the global sheet, because a module
   would hold two rules, or would break an id rule, or the component has no rules
   at all. A module scopes classes and cannot scope an id, and this app is
   unusually id-keyed because batch 1.2 froze ids as the test contract — eight id

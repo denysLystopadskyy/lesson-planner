@@ -168,8 +168,8 @@ The five pages that edit are: the form of a group, its lesson dates, its details
 | C4  | What an address means                                                | Component testing | Functional, black-box          | Equivalence partitioning; boundary value analysis for the month  | Every address of the table in RP-17 and the seven new ones, there and back; an id that is missing; a number in place of an id; nonsense. The month of an address: 00, 01, 12, 13 and the years 1999 to 2101                                                                          | `app/src/route.test.ts`, `places.test.ts`                       |
 | C5  | The three places, with a tap and with Back                           | System testing    | Functional, black-box          | State transition testing, 0-switch and round trips               | 12: the 6 ways between two places with Back; a tap on Groups from the page of a group; a second tap on the same place; from a group to its row, with Back and with **All groups**; the week that she looked at; the scroll of a long list                                            | `e2e/features/places.spec.ts`, `app/src/places.test.ts`         |
 | C6  | Old links as the first page of a visit                               | System testing    | Functional, black-box          | Equivalence partitioning                                         | 12: a week, a group, its form, its dates, its details, Groups, three addresses of a group that is gone, a number, the round with and without something to do, Account                                                                                                                | `e2e/features/places.spec.ts`, `app/src/places.test.ts`         |
-| C7  | What she typed is not lost                                           | System testing    | Functional, black-box          | Decision table testing                                           | 29: 5 pages that edit × (another place, Back, **Cancel**) × (**Keep editing**, **Discard**), and each with nothing typed; Back twice; a time typed only in part; after **Save**; Account                                                                                             | `e2e/features/places.spec.ts`, `app/src/places.test.ts`         |
-| C8  | No load replaces a page that edits                                   | System testing    | Functional, black-box          | State transition testing                                         | 8: a load during each of the 5 pages that edit waits; the page of a group draws it; a load that deletes the group; a message under review                                                                                                                                            | `e2e/features/places.spec.ts`, `app/src/places.test.ts`         |
+| C7  | What she typed is not lost                                           | System testing    | Functional, black-box          | Decision table testing                                           | 42: 5 pages that edit × (another place, Back, **Cancel**) × (**Keep editing**, **Discard**), and each with nothing typed; Back then Forward (6); Back while a button asks (6); a price alone; Back twice; a time typed only in part; after **Save**; Account                         | `e2e/features/places.spec.ts`, `app/src/places.test.ts`         |
+| C8  | No load replaces a page that edits                                   | System testing    | Functional, black-box          | State transition testing                                         | 14: a load during each of the 5 pages that edit waits; the page of a group draws it; a load that deletes the group; a message under review; the undo of an import on each of the 5 pages, and after them                                                                             | `e2e/features/places.spec.ts`, `app/src/places.test.ts`         |
 | C9  | **Copy message** from Groups; the message stays byte for byte        | System testing    | Functional, black-box          | Scenario-based testing                                           | 7: 3 taps and 2; the golden message, byte for byte; another month; **Cancel**; a copy that fails; **Edit the text** and back; the month stays or starts again                                                                                                                        | `e2e/features/groups-page.spec.ts`, `app/src/places.test.ts`    |
 | C10 | What a row shows                                                     | System testing    | Functional, black-box          | Decision table testing                                           | Details complete, or one or both missing × lessons or none; the price of the month; a third currency; one lesson and one person; the order of the list; what the page of a group says                                                                                                | `app/src/group-row.test.ts`, `e2e/features/groups-page.spec.ts` |
 | C11 | The start card, **Enter details** and the round on Groups            | System testing    | Functional, black-box          | State transition testing                                         | **Enter details** and back, the card counts one less; the round of batch 8.7, now on a page                                                                                                                                                                                          | `e2e/features/groups-page.spec.ts`, `group-setup.spec.ts`       |
@@ -210,6 +210,12 @@ card; since batch 10.2 at 311 and 382. The groups leave that page, so it has no 
 | Green | `0a3296a` | `npx playwright test e2e/features/look-of-controls.spec.ts --grep chosen`               | passes (1)                                                |
 | Red   | `baf6d2a` | `npx playwright test e2e/features/look-of-controls.spec.ts --grep twelve`               | fails with: `Expected: <= 280`                            |
 | Green | `4d0fe26` | `npx playwright test e2e/features/look-of-controls.spec.ts --grep twelve`               | passes (1)                                                |
+| Red   | `d08b556` | `npx playwright test e2e/features/places.spec.ts --grep newer`                          | fails with: `locator('#undoImportBtn')`                   |
+| Green | `450992c` | `npx playwright test e2e/features/places.spec.ts --grep newer`                          | passes (1)                                                |
+| Red   | `d08b556` | `npx playwright test e2e/features/places.spec.ts --grep Forward`                        | fails with: `locator('#calendar-container')`              |
+| Green | `4318361` | `npx playwright test e2e/features/places.spec.ts --grep Forward`                        | passes (6)                                                |
+| Red   | `b9546c1` | `npx playwright test e2e/features/groups-page.spec.ts --grep pressed`                   | fails with: `toBeFocused`                                 |
+| Green | `1a389e5` | `npx playwright test e2e/features/groups-page.spec.ts --grep pressed`                   | passes (1)                                                |
 
 At `be3c5cc` 91 of the 92 cases failed. The log names two, because the CI job runs each Red again.
 
@@ -246,7 +252,7 @@ too. Now the space after the title gives way first; the button stands where it s
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
 - [x] Each real screen was compared with the demo at the three sizes.
-- [x] Counts: `test:unit` 3124, `test:e2e` 647, on this machine.
+- [x] Counts: `test:unit` 3351, `test:e2e` 668, on this machine, after Part A of fix round 1.
 
 ## Confirmation and regression testing
 
@@ -374,6 +380,38 @@ After the merge, on production, with the owner's account. Scenario-based testing
 | R5   | Tap a name, **Edit**, change the name, tap **Calendar**, then **Keep editing**, then **Cancel** and **Discard it** | It asks both times; the typed name is there after **Keep editing**; nothing is saved     |
 | R6   | Open an old link of a group, if there is one                                                                       | The page of that group                                                                   |
 | R7   | The same on a laptop                                                                                               | The three places are in the header, and Groups is a table                                |
+
+## Fix round 1
+
+Two independent reviews of `8178a2d`, 2027-01-01: one read the rules, the routes and the tests, and one used Chromium on the
+built app beside a build of `main`. No blocker. The round has two parts: this one, and the points that wait for the owner.
+
+**Fixed, each seen in the browser before the fix:**
+
+- **"Undo the import" over a page that edits.** The offer is drawn on every page. With the lesson dates open, Undo brought a
+  lesson back and **Done** deleted it again, with no question and no conflict. During the round, after a CSV file, Undo left an
+  empty page, and what she had typed was gone. The offer is now hidden while one of the five pages that edit is open, and it is
+  back when she leaves the page. In the time of one lesson and in the time zone it is behind the dialog, where nobody can press it,
+  so it stays drawn there.
+- **A page stayed held after Back and Forward.** Back holds the page with something typed, and Forward leads to it again; only an
+  answer ended the hold. So a tap on a place asked twice, **Next** in Add Group led to a form whose buttons did nothing, and "Use
+  the saved version" left the old copy open. Now the hold ends when the address is the page again.
+- **A question of a button, then Back, then the answer.** "Discard it" went one page too far. Two more effects were found while the
+  cases were written: **Skip** in the round asked again with the next group, and **Keep editing** had to be pressed twice.
+- **Enter details, then Cancel:** the focus is on **Enter details** of that row, and not on **Copy message**.
+
+**Not done as proposed:** `go` and `replace` do not clear the hold. Once Forward ends it, a page is held only while the question is
+open over it, and every answer ends the hold itself, so no such call can meet one.
+
+**Tests made stronger (`Test:`, no Red, §1.5: tests for existing behaviour).** Three cases of the setup pressed Groups before
+they checked that Groups was shown, so Calendar passed too. New cases: a price alone in the lesson dates is asked about; two
+addresses with something behind them show Calendar, like every address that the app does not know; "0 lessons"; Calendar ends the
+month of Groups, also with a message remembered. Seven faults were
+put in, one for each case, and each was found.
+
+**Known defects, each pinned:** DEF-089 (a double tap on **Copy message** of the third row copies at once), DEF-090 (the button of
+a row that moved is under the bar after Back), DEF-091 (Back with a message open leads to the page before). DEF-068 names one more
+place, **All groups**.
 
 ## Merge order and dependencies
 
