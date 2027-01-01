@@ -227,12 +227,12 @@ card; since batch 10.2 at 311 and 382. The groups leave that page, so it has no 
 | Red   | `cce743e` | `npx playwright test e2e/features/look-of-controls.spec.ts --grep step`                 | fails with: `viewport ratio`                              |
 | Green | `0da2b07` | `npx playwright test e2e/features/look-of-controls.spec.ts --grep step`                 | passes (4)                                                |
 | Red   | `164696d` | `npx playwright test e2e/features/template-review-dialogs.spec.ts --grep C18`           | fails with: `#reviewModal:modal`                          |
-| Red   | `164696d` | `npx playwright test e2e/features/account-page.spec.ts --grep "stays modal"`            | fails with: `#conflictModal:modal`                        |
+| Red   | `164696d` | `npx playwright test e2e/features/account-page.spec.ts --grep modal`                    | fails with: `#conflictModal:modal`                        |
 | Green | `feaa0da` | `npx playwright test e2e/features/template-review-dialogs.spec.ts --grep C18`           | passes (3)                                                |
-| Green | `feaa0da` | `npx playwright test e2e/features/account-page.spec.ts --grep "stays modal"`            | passes (1)                                                |
-| Red   | `8f333a5` | `npx playwright test e2e/features/template-review-dialogs.spec.ts --grep "its own"`     | fails with: `For Alpha only`                              |
-| Red   | `8f333a5` | `npx playwright test e2e/features/template-review-dialogs.spec.ts --grep "itself"`      | fails with: `element(s) not found`                        |
-| Red   | `8f333a5` | `npx playwright test e2e/features/template-review-dialogs.spec.ts --grep "one answer"`  | fails with: `Received: 2`                                 |
+| Green | `feaa0da` | `npx playwright test e2e/features/account-page.spec.ts --grep modal`                    | passes (1)                                                |
+| Red   | `8f333a5` | `npx playwright test e2e/features/template-review-dialogs.spec.ts --grep opened`        | fails with: `For Alpha only`                              |
+| Red   | `8f333a5` | `npx playwright test e2e/features/template-review-dialogs.spec.ts --grep itself`        | fails with: `element(s) not found`                        |
+| Red   | `8f333a5` | `npx playwright test e2e/features/template-review-dialogs.spec.ts --grep enough`        | fails with: `Received: 2`                                 |
 | Green | `ceef2b6` | `npx playwright test e2e/features/template-review-dialogs.spec.ts --grep C19`           | passes (5)                                                |
 
 At `be3c5cc` 91 of the 92 cases failed. The log names two, because the CI job runs each Red again.
