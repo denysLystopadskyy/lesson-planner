@@ -258,19 +258,28 @@ const applyAction: (
 // the answer the app proposes to "less than 24 hours before?"; null: she chooses
 const isLateCancel: (lesson: LessonItem, now: Date) => boolean | null;
 
-// shared/planner/amounts.ts — batch 8.9a. Out of date: the redesign asks for two
-// money figures for any period; 8.9a decides. (Added after the approval.)
+// shared/planner/amounts.ts — batch 8.9a. Built. (Rewritten on 2027-01-01: two
+// figures for any period, by the redesign; it was four amounts for a week.)
+type PeriodKind = "day" | "week" | "month";
+type Period = { first: DateKey; last: DateKey }; // both days belong to it
+// whole minor units, as `priceMinor`
 type Amounts = {
-  earned: number;
-  earnedNotHeld: number;
-  toConfirm: number;
-  planned: number;
+  givenMinor: number; // "Given"
+  givenNotHeldMinor: number; // the part of "Given" from lessons that did not take place
+  ifAllGivenMinor: number; // "If every lesson is given"; "Given" is in it
 };
-const weekAmounts: (
+type PeriodAmounts = {
+  byCurrency: Record<string, Amounts>;
+  // the groups with no number of people that have a planned lesson in the period
+  groupsWithoutNumber: Id[];
+};
+// the period that holds a date; for today: todayIn(now, planner.timeZone)
+const periodOf: (kind: PeriodKind, on: DateKey) => Period;
+// only the lessons of `groups` count: leave a hidden group out
+const amountsOf: (
   planner: { groups: GroupItem[]; lessons: LessonItem[] },
-  monday: DateKey,
-  now: Date,
-) => { byCurrency: Record<string, Amounts>; groupsWithoutNumber: Id[] };
+  period: Period,
+) => PeriodAmounts;
 ```
 
 ## Phase 7 — Ground work
@@ -426,10 +435,12 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 
 ### 8.9a — Amounts for any period, rules only (#127, proposal C)
 
+- **Status (2027-01-01):** in review. The [batch page](../../plan/p8-09a-amounts.md) names the source of each rule.
 - **Needs:** 8.8a.
 - **What she sees after the merge:** nothing new.
 - **Delivers:** the rules that give "Given" and "If every lesson is given" for a day, a week or a month, for each currency. No screen.
 - **Test focus:** decision table: state × end passed × in the period × currency × number of people known; boundary values at the ends of a day, a week and a month in the account's time zone; an amount above 2.1 billion minor units.
+- **"End passed" changes no amount** (settled on the batch page): the redesign counts planned lessons "past or future". The rules take no moment, and a test shows it.
 
 ### 10.4 — The calendar and the money (#179)
 
