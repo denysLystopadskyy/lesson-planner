@@ -261,6 +261,34 @@ firstGroup.describe(
   },
 );
 
+/**
+ * On a phone the Backup button moves with the width of the window, and its menu
+ * is wider than the button. Each width puts the button in another place.
+ */
+const backupMenu = configureTest({ serverState: planner() });
+
+backupMenu.describe(
+  "The Backup menu on a phone — equivalence partitioning",
+  () => {
+    for (const width of [320, 360, 375, 430, 540]) {
+      backupMenu(
+        `at ${String(width)} pixels all of it is on the screen`,
+        async ({ actor, page }) => {
+          await page.setViewportSize({ width, height: 667 });
+          await actor.attemptsTo(openBackupMenu());
+
+          const menu = await page.locator("#backupMenu").boundingBox();
+          expect(menu?.x).toBeGreaterThanOrEqual(0);
+          expect((menu?.x ?? 0) + (menu?.width ?? 0)).toBeLessThanOrEqual(
+            width,
+          );
+          expect((await measure(page)).sideways).toEqual([]);
+        },
+      );
+    }
+  },
+);
+
 /** The colour of a token on this page, in the form that a style reports. */
 const colourOf = (page: Page, token: string): Promise<string> =>
   page.evaluate((name) => {
