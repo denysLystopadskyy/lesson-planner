@@ -393,6 +393,27 @@ describe("C3 the start of confirming — boundary value analysis, 3-value", () =
     expect(ids(lists.toConfirm)).toEqual([id(11)]);
   });
 
+  it("takes that Monday in the zone of the account, not another", () => {
+    // Monday 11 January in Auckland, still Sunday the 10th in Warsaw.
+    const now = at("2027-01-10T12:00:00.000Z");
+    const entry = lesson(10, "2027-01-08");
+    const there = planner([entry], [group], "Pacific/Auckland");
+    expect(lessonLists(there, null, now).earlier).toEqual([entry]);
+    expect(lessonLists(planner([entry]), null, now).toConfirm).toEqual([entry]);
+  });
+
+  it("goes by the moment that it is given", () => {
+    const ahead = planner([lesson(10, "2098-03-05")]);
+    expect(ids(lessonLists(ahead, null, FAR).earlier)).toEqual([id(10)]);
+    const behind = planner([lesson(10, "2001-03-05")]);
+    const before = at("2001-03-01T12:00:00.000Z");
+    expect(lessonLists(behind, null, before)).toEqual({
+      toConfirm: [],
+      earlier: [],
+      toReschedule: [],
+    });
+  });
+
   it("splits by the saved date, not by this week", () => {
     const entries = [lesson(10, "2026-06-07"), lesson(11, "2026-06-08")];
     const lists = lessonLists(planner(entries), "2026-06-08", FAR);
@@ -411,8 +432,8 @@ describe("C4 the order of a list — equivalence partitioning of the ties", () =
   const groups = [
     named(1, "Group 10", 0),
     named(2, "Group 2", 1),
-    named(3, "group 3", 2),
-    named(4, "Group 3", 3),
+    named(3, "group 3", 3),
+    named(4, "Group 3", 2),
     named(5, "Twin", 4),
     named(6, "Twin", 4),
   ];
@@ -437,7 +458,16 @@ describe("C4 the order of a list — equivalence partitioning of the ties", () =
       on(21, 2, "2027-01-04", "17:00"),
     ],
     ["numbers in names", on(20, 2, "2027-01-04"), on(21, 1, "2027-01-04")],
-    ["the position", on(21, 3, "2027-01-04"), on(20, 4, "2027-01-04")],
+    [
+      "the position, whatever the case",
+      on(21, 4, "2027-01-04"),
+      on(20, 3, "2027-01-04"),
+    ],
+    [
+      "the day before the time",
+      on(21, 2, "2027-01-04", "19:00"),
+      on(20, 1, "2027-01-05", "08:00"),
+    ],
     ["the id at last", on(20, 6, "2027-01-04"), on(21, 5, "2027-01-04")],
   ];
 
@@ -629,6 +659,7 @@ describe("C6 the steps of one lesson — decision table testing", () => {
     name: string;
     lessons: LessonItem[];
     groups?: GroupItem[];
+    now?: Date;
     steps: Steps;
   };
   const cases: Case[] = [
@@ -721,6 +752,22 @@ describe("C6 the steps of one lesson — decision table testing", () => {
       steps: PLANNED,
     },
     {
+      name: "planned, with a lesson on 1 January 2000",
+      lessons: [mine(), lesson(11, "2000-01-01")],
+      steps: PLANNED,
+    },
+    {
+      name: "planned in 2098, asked in 2099",
+      lessons: [lesson(10, "2098-03-05")],
+      now: FAR,
+      steps: PLANNED,
+    },
+    {
+      name: "planned in 2099, asked in 2027",
+      lessons: [lesson(10, "2099-03-05")],
+      steps: { ...PLANNED, complete: "after-today" },
+    },
+    {
       name: "no such lesson",
       lessons: [other],
       steps: every("unknown-lesson"),
@@ -732,8 +779,8 @@ describe("C6 the steps of one lesson — decision table testing", () => {
     },
   ];
 
-  it.each(cases)("$name", ({ lessons, groups = [group], steps }) => {
-    expect(stepsOf(planner(lessons, groups), L, NOW)).toEqual(steps);
+  it.each(cases)("$name", ({ lessons, groups = [group], now = NOW, steps }) => {
+    expect(stepsOf(planner(lessons, groups), L, now)).toEqual(steps);
   });
 
   /** A real step of each kind, as a screen would send it. */
@@ -759,11 +806,11 @@ describe("C6 the steps of one lesson — decision table testing", () => {
 
   it.each(cases)(
     "agrees with the step itself — $name",
-    ({ lessons, groups = [group] }) => {
+    ({ lessons, groups = [group], now = NOW }) => {
       const given = planner(lessons, groups);
-      const steps = stepsOf(given, L, NOW);
+      const steps = stepsOf(given, L, now);
       for (const step of STEPS) {
-        const result = applyAction(given, L, real(step), NOW);
+        const result = applyAction(given, L, real(step), now);
         expect([step, result.ok ? null : result.reason]).toEqual([
           step,
           steps[step],
