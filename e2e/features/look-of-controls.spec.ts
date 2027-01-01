@@ -775,6 +775,44 @@ messageOnPhone.describe(
   },
 );
 
+const messageOfTheApp = configureTest({
+  serverState: plannerState({
+    groups: [
+      buildTaughtGroup({
+        name: GROUP,
+        price: 250,
+        currency: "UAH",
+        dates: ["2026-06-15"],
+      }),
+    ],
+  }),
+});
+messageOfTheApp.describe(
+  "10.3 C14 the message step with the text of the app — boundary value analysis",
+  () => {
+    // DEF-092: the warning line and the line with the group and the month.
+    messageOfTheApp.fixme(
+      "at 375 × 667 with the text of the app Copy & Close is in full view too",
+      async ({ actor, page }) => {
+        const { groupsPage, reviewModal } = actor.abilityTo(BrowseTheWeb);
+        await page.setViewportSize({ width: 375, height: 667 });
+        await actor.attemptsTo(openGroups());
+        await groupsPage.copyButton(GROUP).click();
+        await expect(reviewModal.placeholderWarning).toBeVisible();
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+        });
+        expect(
+          await reviewModal.panel.evaluate(
+            (panel) => panel.scrollHeight - panel.clientHeight,
+          ),
+        ).toBe(0);
+        await expect(reviewModal.copyButton).toBeInViewport({ ratio: 1 });
+      },
+    );
+  },
+);
+
 /** The colour of a token on this page, in the form that a style reports. */
 const colourOf = (page: Page, token: string): Promise<string> =>
   page.evaluate((name) => {
