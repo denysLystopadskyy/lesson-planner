@@ -1,7 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
-import { giveUsualTimes, tokenOf } from "../ui/support/server-state";
+import {
+  editServer,
+  giveUsualTimes,
+  tokenOf,
+} from "../ui/support/server-state";
 import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import type { Task } from "../ui/screenplay/actor";
@@ -202,6 +206,60 @@ screens.describe("Sizes on every screen — checklist-based testing", () => {
     });
   }
 });
+
+/**
+ * The owner's decision of 2027-01-01 ("Fix the phone first"): on a phone the
+ * first group is not lower than before the new look. The limits are its places
+ * before batch 10.1, measured on `ae06422` with the same cards. A change that
+ * pushes the groups down again fails here; do not raise a limit without the
+ * owner.
+ */
+const firstGroup = configureTest({ serverState: planner() });
+
+firstGroup.describe(
+  "The first group on a phone — boundary value analysis",
+  () => {
+    for (const [state, setUp, limit] of [
+      ["with the start card", false, 434],
+      ["without the start card", true, 363],
+    ] as const) {
+      firstGroup(
+        `${state}, it is in view without a scroll`,
+        async ({ page, request, sessionToken }) => {
+          // Given groups that still need their details, or that have them
+          if (setUp) {
+            await editServer(request, tokenOf(sessionToken), (items) => ({
+              ...items,
+              groups: items.groups.map((group) => ({
+                ...group,
+                participants: 4,
+                usualTimes: { "1": "17:00" },
+              })),
+            }));
+            await page.reload();
+          }
+          const card = page.locator("[data-group-name]").first();
+          await expect(card).toBeVisible();
+          await expect(
+            page.getByRole("heading", { name: "Set up your groups" }),
+          ).toHaveCount(setUp ? 0 : 1);
+          await expect(page.locator("#syncIndicator")).toHaveText(/^Saved /);
+
+          // When she opens the app on a small phone
+          await page.setViewportSize({ width: 375, height: 667 });
+          await page.evaluate(async () => {
+            await document.fonts.ready;
+          });
+
+          // Then the first group is as high as before, and all of it shows
+          const box = await card.boundingBox();
+          expect(box?.y).toBeLessThanOrEqual(limit);
+          expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(667);
+        },
+      );
+    }
+  },
+);
 
 /** The colour of a token on this page, in the form that a style reports. */
 const colourOf = (page: Page, token: string): Promise<string> =>
