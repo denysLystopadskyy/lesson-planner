@@ -9,6 +9,7 @@ import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import type { Actor } from "../ui/screenplay/actor";
 import { answerQuestion } from "../ui/screenplay/tasks/account-tasks";
 import { openGroup } from "../ui/screenplay/tasks/group-tasks";
+import { openGroups } from "../ui/screenplay/tasks/place-tasks";
 
 /**
  * The review dialog, on the same footing as the group dialog. (Until batch
@@ -284,6 +285,137 @@ leaving.describe(
         await expect(reviewModal.textarea).toHaveValue("For one parent only");
       },
     );
+  },
+);
+
+/* ---------- One message after another (batch 10.3, fix round 2) ---------- */
+
+const series = configureTest({
+  serverState: plannerState({
+    groups: [["Alpha", 250] as const, ["Beta", 300] as const].map(
+      ([name, price]) =>
+        buildGroup({
+          name,
+          price,
+          currency: "UAH",
+          monthlyOverrides: { [MONTH]: { price, dates: DATES } },
+        }),
+    ),
+    template: TEMPLATE,
+  }),
+  clipboard: "working",
+});
+
+const textOfBeta = `Lessons for June: ${String(DATES.length)} at ${formatCurrency(300 * DATES.length, "UAH")}.`;
+
+series.describe(
+  "10.3 C19 one message after another — state transition testing",
+  () => {
+    // No hand can do this: the page behind a message is out of reach. A script
+    // can, and then the text must still be the one of the group in the heading.
+    series(
+      "Another group's message is opened over a changed one: the text is its own",
+      async ({ actor }) => {
+        const { groupsPage, reviewModal } = actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(openGroups());
+        await groupsPage.copyButton("Alpha").click();
+        await reviewModal.textarea.fill("For Alpha only");
+
+        await groupsPage.copyButton("Beta").evaluate((button: HTMLElement) => {
+          button.click();
+        });
+
+        await expect(reviewModal.panel).toContainText("Beta, June 2026");
+        await expect(reviewModal.textarea).toHaveValue(textOfBeta);
+      },
+    );
+
+    series(
+      "Copied, closed with Escape, and the next message is open: it does not close by itself",
+      async ({ actor, page }) => {
+        const { groupsPage, reviewModal } = actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(openGroups());
+        await page.clock.pauseAt(new Date(FIXED_NOW.getTime() + 60_000));
+        await groupsPage.copyButton("Alpha").click();
+        await reviewModal.copyAndClose();
+        await expect(reviewModal.copyButton).toHaveText("Copied!");
+        await page.keyboard.press("Escape");
+        await expect(reviewModal.modal).toHaveCount(0);
+
+        await groupsPage.copyButton("Beta").click();
+        await reviewModal.textarea.fill("For Beta only");
+        // The first message would have closed a second after its copy.
+        await page.clock.runFor(3_000);
+
+        await expect(reviewModal.textarea).toHaveValue("For Beta only");
+      },
+    );
+
+    series(
+      "A copy that ends after its message was closed does not close the next one",
+      async ({ actor, page }) => {
+        const { groupsPage, reviewModal } = actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(openGroups());
+        await page.evaluate(() => {
+          navigator.clipboard.writeText = () =>
+            new Promise((resolve) => {
+              window.addEventListener("copy-ends", () => {
+                resolve();
+              });
+            });
+        });
+        await page.clock.pauseAt(new Date(FIXED_NOW.getTime() + 60_000));
+        await groupsPage.copyButton("Alpha").click();
+        await reviewModal.copyAndClose();
+        await page.keyboard.press("Escape");
+        await expect(reviewModal.modal).toHaveCount(0);
+
+        await groupsPage.copyButton("Beta").click();
+        await reviewModal.textarea.fill("For Beta only");
+        await page.evaluate(() => {
+          window.dispatchEvent(new Event("copy-ends"));
+        });
+        await page.clock.runFor(3_000);
+
+        await expect(reviewModal.textarea).toHaveValue("For Beta only");
+        await expect(reviewModal.copyButton).toHaveText("Copy & Close");
+      },
+    );
+
+    for (const button of ["Cancel", "Edit the text"]) {
+      series(
+        `${button} asks, and then the browser's Back: one question, and one answer is enough`,
+        async ({ actor, page }) => {
+          const { accountPage, groupsPage, reviewModal } =
+            actor.abilityTo(BrowseTheWeb);
+          const ask = async () => {
+            await reviewModal.panel
+              .getByRole("button", { name: button })
+              .click();
+            await expect(accountPage.question).toHaveCount(1);
+            await page.goBack();
+            await expect(page).not.toHaveURL(/#\/groups$/);
+            await expect(accountPage.question).toHaveCount(1);
+          };
+          await actor.attemptsTo(openGroups());
+          await groupsPage.copyButton("Alpha").click();
+          await reviewModal.textarea.fill("For Alpha only");
+
+          await ask();
+          await actor.attemptsTo(answerQuestion("Keep editing"));
+          await expect(accountPage.question).toHaveCount(0);
+          await expect(page).toHaveURL(/#\/groups$/);
+          await expect(reviewModal.textarea).toHaveValue("For Alpha only");
+
+          // Back was her last wish, so Calendar is where she lands.
+          await ask();
+          await actor.attemptsTo(answerQuestion("Discard it"));
+          await expect(accountPage.question).toHaveCount(0);
+          await expect(reviewModal.modal).toHaveCount(0);
+          await expect(groupsPage.section).toHaveCount(0);
+        },
+      );
+    }
   },
 );
 
