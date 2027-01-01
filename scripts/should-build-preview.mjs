@@ -9,6 +9,10 @@
  * as a docs-only pull request, must not build a preview and so must not copy
  * her data.
  *
+ * Since batch DEF-035b a pull request branch makes no deployment at all
+ * (`git.deploymentEnabled` in vercel.json). So this guard decides only for a
+ * preview that somebody asked for, and for a branch with another name.
+ *
  * It fails safe: whenever the change set cannot be read, the preview builds.
  * A wasted preview is a cost; a skipped one hides a broken deployment.
  */
@@ -20,7 +24,7 @@ import { pathToFileURL } from "node:url";
 // them, and the app's build reads `shared/`.
 const BUILD_FOLDERS = ["app/", "api/", "db/", "server/", "shared/"];
 
-/** Root files that change how Vercel installs, builds or serves. */
+/** Single files that change how Vercel installs, builds or serves. */
 const BUILD_FILES = new Set([
   "package.json",
   "package-lock.json",
@@ -28,6 +32,8 @@ const BUILD_FILES = new Set([
   ".vercelignore",
   ".npmrc",
   "neon.ts",
+  // `build:app`, Vercel's build command, runs it with `--check`.
+  "scripts/build-api.mjs",
 ]);
 
 /** The production branch. Its tip is what a preview is compared with. */
