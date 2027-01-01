@@ -86,7 +86,9 @@ Batch [10.2](../../docs/plan/p10-02-account.md).
 - **A question takes no press in its first 500 ms** (`ignoresEarlyPress` of `Dialog`,
   `use-early-press-guard.ts`; fix round 1 of batch 10.2). Its answer can open right
   over the button that she pressed, and a double tap then gave the answer before she
-  could read the question. A new dialog with an answer that loses something uses it. A
+  could read the question. A press counts by its **beginning**, so a long one is ignored
+  too, and an ignored press does not move the focus from the safe answer. A new dialog
+  with an answer that loses something uses it. A
   spec waits for it with `questionTakesAnswers()`, and never with a fixed delay.
 - **The address of a group or a lesson that is not there shows the page behind it.** It
   never opens an empty form: that one saved a new "Untitled Group" (batch 10.2).
