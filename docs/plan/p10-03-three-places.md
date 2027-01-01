@@ -587,7 +587,7 @@ the same as the approved ones, and in the pictures only the minutes of the saved
 
 **Checks on this machine, 2027-01-01:** `format:check`, `lint`, the three typechecks and `check:pii` exit 0; `test:unit` 3351
 passed, 12 skipped; `test:e2e` 702 passed, 11 skipped, and since then one more is skipped, for DEF-092. Then `main` with the
-design of the cancel rule came in (`978921f`, documents only). The fingerprint of the code is `@@FP@@…`, and the one of
+design of the cancel rule came in (`978921f`, documents only). The fingerprint of the code is `724f631c…`, and the one of
 the pictures is still `e43330c9…`.
 
 ## Merge order and dependencies
