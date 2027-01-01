@@ -34,7 +34,7 @@ const EMPTY_WEEK = {
 
 describe("8.7 C11 a group in the form and back — equivalence partitioning", () => {
   it("a group with every value", () => {
-    const draft = draftOfTimes(full);
+    const draft = draftOfTimes(full, 90);
     expect(draft).toEqual({
       participants: "4",
       minutes: "90",
@@ -50,7 +50,7 @@ describe("8.7 C11 a group in the form and back — equivalence partitioning", ()
       usualTimes: {},
       usualMinutes: 45,
     };
-    const draft = draftOfTimes(none);
+    const draft = draftOfTimes(none, 90);
     expect(draft).toEqual({
       participants: "",
       minutes: "45",
@@ -60,7 +60,7 @@ describe("8.7 C11 a group in the form and back — equivalence partitioning", ()
   });
 
   it("a new group starts with no number, no times and 90 minutes (owner, 2026-12-31)", () => {
-    expect(draftOfTimes(null)).toEqual({
+    expect(draftOfTimes(null, 90)).toEqual({
       participants: "",
       minutes: "90",
       times: EMPTY_WEEK,
@@ -88,12 +88,37 @@ describe("8.7 C23 the length a form proposes — decision table testing", () => 
     ["59, never set up", { ...none, usualMinutes: 59 }, "59"],
     ["61, never set up", { ...none, usualMinutes: 61 }, "61"],
   ])("%s", (_title, over, minutes) => {
-    expect(draftOfTimes({ ...full, ...over }).minutes).toBe(minutes);
+    expect(draftOfTimes({ ...full, ...over }, 90).minutes).toBe(minutes);
+  });
+});
+
+describe("10.2 C7 the length a form proposes with a default of her own — decision table testing", () => {
+  // 60 on a group that was never set up came from the conversion (8.7 C23). The
+  // owner on 2027-01-01, for a default of 60 too: "Keep showing 90".
+  const none = { participants: null, usualTimes: {} };
+  it.each<[string, Partial<GroupTimes>, number, string]>([
+    ["60, never set up, default 60", { ...none, usualMinutes: 60 }, 60, "90"],
+    ["60, never set up, default 90", { ...none, usualMinutes: 60 }, 90, "90"],
+    // Her default is for groups that she adds later, so it is not proposed.
+    ["60, never set up, default 120", { ...none, usualMinutes: 60 }, 120, "90"],
+    [
+      "120, never set up, default 60",
+      { ...none, usualMinutes: 120 },
+      60,
+      "120",
+    ],
+    ["60, set up, default 120", { usualMinutes: 60 }, 120, "60"],
+  ])("%s", (_title, over, usual, minutes) => {
+    expect(draftOfTimes({ ...full, ...over }, usual).minutes).toBe(minutes);
+  });
+
+  it.each([5, 60, 120])("a new group starts with a default of %i", (usual) => {
+    expect(draftOfTimes(null, usual).minutes).toBe(String(usual));
   });
 });
 
 describe("8.7 C11 the first refused field of a group — equivalence partitioning", () => {
-  const typed = () => draftOfTimes(full);
+  const typed = () => draftOfTimes(full, 90);
 
   it("nothing to refuse", () => {
     expect(timesRefusal("Kunze", typed(), null)).toBeNull();

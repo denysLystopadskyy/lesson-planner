@@ -9,13 +9,22 @@ import {
   pickMonthContext,
   randomDatesInMonth,
 } from "../ui/support/test-data";
-import { exportCsv, importCsv } from "../ui/screenplay/tasks/csv-tasks";
+import {
+  chooseCsv,
+  exportCsv,
+  importCsv,
+} from "../ui/screenplay/tasks/csv-tasks";
 import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
 import {
   monthRowLessonCount,
   monthRowPerLessonText,
   monthRowTotalText,
 } from "../ui/screenplay/questions/monthly-questions";
+import {
+  readServer,
+  serverGroupNames,
+  tokenOf,
+} from "../ui/support/server-state";
 
 /**
  * These specs are about the CSV file and the planner in her account. The
@@ -115,16 +124,12 @@ const importValidTest = configureTest({
 importValidTest.describe("CSV import — decision table", () => {
   importValidTest(
     "A valid file restores the group, its month and its prices",
-    async ({ actor, page }, testInfo) => {
+    async ({ actor }, testInfo) => {
       const csvPath = testInfo.outputPath("import.csv");
       await fs.writeFile(csvPath, importCsvContent, "utf-8");
 
-      // Batch 3.4b asks before replacing (DEF-004). This spec is about what a
-      // valid file produces, so it says yes; whether the question is asked at
-      // all is `csv-import-safety.spec.ts`'s subject.
-      page.on("dialog", (dialog) => {
-        void dialog.accept();
-      });
+      // The app asks before replacing (DEF-004), and `importCsv` says yes. The
+      // question itself is `csv-import-safety.spec.ts`'s subject.
       await actor.attemptsTo(importCsv(csvPath));
       await actor.attemptsTo(openGroupCard(importGroupName));
 
@@ -182,7 +187,7 @@ importInvalidTest.describe("CSV import — decision table", () => {
       await fs.writeFile(csvPath, invalidCsvContent, "utf-8");
 
       const dialogPromise = page.waitForEvent("dialog");
-      const importPromise = actor.attemptsTo(importCsv(csvPath));
+      const importPromise = actor.attemptsTo(chooseCsv(csvPath));
       const dialog = await dialogPromise;
       expect(dialog.message()).toContain("Unable to load CSV:");
       await dialog.accept();
@@ -190,3 +195,46 @@ importInvalidTest.describe("CSV import — decision table", () => {
     },
   );
 });
+
+const keepsDefaultsTest = configureTest({
+  serverState: plannerState({
+    groups: [buildGroup({ name: "Before", currency: "UAH" })],
+    defaultCurrency: "UAH",
+    template: ACCOUNT_TEMPLATE,
+  }),
+});
+
+keepsDefaultsTest.describe(
+  "10.2 C14 a CSV import and the defaults — decision table testing",
+  () => {
+    keepsDefaultsTest(
+      "A file in another currency keeps the default currency",
+      async ({ actor, request, sessionToken }, testInfo) => {
+        const token = tokenOf(sessionToken);
+        const csvPath = testInfo.outputPath("zloty.csv");
+        await fs.writeFile(
+          csvPath,
+          buildCsv([
+            [
+              "Name",
+              "Default Price",
+              "Currency",
+              "Month",
+              "Month Price",
+              "Dates",
+            ],
+            ["From the file", 50, "PLN", "", "", ""],
+          ]),
+          "utf-8",
+        );
+        await actor.attemptsTo(importCsv(csvPath));
+        await expect
+          .poll(() => serverGroupNames(request, token))
+          .toEqual(["From the file"]);
+
+        const server = await readServer(request, token);
+        expect(server.settings?.body).toEqual({ defaultCurrency: "UAH" });
+      },
+    );
+  },
+);

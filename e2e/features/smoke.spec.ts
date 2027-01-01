@@ -1,7 +1,6 @@
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
-import { E2E_EMAIL } from "../ui/support/sign-in";
 import {
   addGroup,
   closeModalWithEscape,
@@ -22,18 +21,13 @@ import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 /**
  * The controls a user can reach when no dialog is open.
  *
- * Save/Load Backup joined in batch 3.3. Batch 6.4 moved them, with the CSV
- * buttons, under "Backup ▾": the menu is closed here, so they are not reachable. The list is exhaustive on purpose, so
+ * Batch 10.2 moved the text, the files and Clear All Data to the page Account,
+ * so one button is left. The list is exhaustive on purpose, so
  * a control appearing that nobody meant to add fails here with a readable diff
  * — which is what happened when the backup buttons landed, and is the check
  * working rather than the check being in the way.
  */
-const TOOLBAR_BUTTONS = [
-  "+ Add Group",
-  "Edit Template",
-  "Backup ▾",
-  "Clear All Data",
-];
+const TOOLBAR_BUTTONS = ["+ Add Group"];
 
 /**
  * Everything reachable on the main screen with one group on it.
@@ -48,11 +42,10 @@ const TOOLBAR_BUTTONS = [
  * the toolbar is about the planner's data and this is about who is using it —
  * so it is listed separately and sits after the toolbar in the tab order.
  *
- * Since batch 7.5 the planner opens only signed in, so this control is the
- * account button, named by her address. (It was "Sign in with Google" while
- * the planner also worked signed out.)
+ * Since batch 10.2 it says where it leads. It was her address from batch 7.5
+ * on, and "Sign in with Google" while the planner also worked signed out.
  */
-const ACCOUNT_BUTTON = E2E_EMAIL;
+const ACCOUNT_BUTTON = "Account";
 
 const WEEK_BUTTONS = ["Previous week", "This week", "Next week"];
 
@@ -109,7 +102,7 @@ const oneGroup = configureTest({
 oneGroup(
   "Closed modals stay out of the tab order and the accessibility tree",
   async ({ actor }) => {
-    const { page, planner, groupModal, templateModal, reviewModal } =
+    const { page, planner, groupModal, reviewModal } =
       actor.abilityTo(BrowseTheWeb);
 
     // Given the planner with every dialog closed
@@ -120,11 +113,7 @@ oneGroup(
       "no dialog control should be reachable while every dialog is closed",
     ).toHaveText(REACHABLE_WITH_ONE_GROUP);
 
-    for (const modal of [
-      groupModal.modal,
-      templateModal.modal,
-      reviewModal.modal,
-    ]) {
+    for (const modal of [groupModal.modal, reviewModal.modal]) {
       await expect(modal).toBeHidden();
     }
 

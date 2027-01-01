@@ -3,7 +3,6 @@ import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import { expectAriaSnapshot } from "../ui/support/aria-snapshot";
-import { E2E_EMAIL } from "../ui/support/sign-in";
 import { serverGroupNames, tokenOf } from "../ui/support/server-state";
 
 /**
@@ -46,22 +45,15 @@ tabOrder.describe(
         // The list is exhaustive on purpose: it pins that the two hidden file
         // inputs stay out of the tab order, and that a control added to the
         // toolbar fails here with a readable diff rather than an off-by-one.
-        // Batch 6.4 put the four backup and CSV buttons under one "Backup ▾"
-        // button; they are not rendered, so not tabbable, while it is closed.
-        // Save/Load Backup joined in batch 3.3, and the second file input came
-        // with them — this is where a `display: none` slipping would show up.
+        // Batch 10.2 moved the text, the files with their two inputs and Clear
+        // All Data to the page Account.
         //
         // The account button is in the banner and not in the toolbar — the
         // toolbar is about her data, this is about who is using it — so it
-        // comes after the toolbar's last button and before the first card. It
-        // names the signed-in address; before batch 7.5 this spec ran signed
-        // out and the stop was "Sign in with Google" (batch 5.3a).
+        // comes after the toolbar's last button and before the first card.
         expect(await planner.tabOrderNames()).toEqual([
           "+ Add Group",
-          "Edit Template",
-          "Backup ▾",
-          "Clear All Data",
-          E2E_EMAIL,
+          "Account",
           // Batch 8.7: the setup card, while a group needs details.
           "Start",
           // The week section (batch 8.1) sits above the cards.

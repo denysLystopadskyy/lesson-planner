@@ -6,10 +6,16 @@ import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import type { Actor } from "../ui/screenplay/actor";
 import {
+  answerQuestion,
+  backToPlanner,
+} from "../ui/screenplay/tasks/account-tasks";
+import {
+  chooseBackup,
   exportBackup,
   importBackup,
   undoImport,
 } from "../ui/screenplay/tasks/csv-tasks";
+import { clearAllData } from "../ui/screenplay/tasks/data-reset-tasks";
 import { expectAccountKeeps } from "../ui/support/account-oracle";
 import {
   serverGroupNames,
@@ -66,25 +72,6 @@ const exportedText = async (
   await download.saveAs(outputPath);
   return fs.readFile(outputPath, "utf-8");
 };
-
-/**
- * Answers every confirm, and reports what each one asked.
- *
- * Every message, not just the first: the round trip below answers two — "Clear
- * all data" and then the import preview — and a handler that kept only the
- * first would assert against the wrong question and pass for the wrong reason.
- */
-const answerConfirms = (page: Page, accept: boolean) => {
-  const asked: string[] = [];
-  page.on("dialog", (dialog) => {
-    asked.push(dialog.message());
-    void (accept ? dialog.accept() : dialog.dismiss());
-  });
-  return () => asked;
-};
-
-/** The last thing the app asked, or "" when it asked nothing. */
-const lastAsked = (asked: () => string[]): string => asked().at(-1) ?? "";
 
 /* ---------------------------------------------------------------------------
  * What the file contains.
@@ -150,7 +137,6 @@ roundTrip.describe("Backup — state transition testing", () => {
   roundTrip(
     "Export, clear everything, import: the planner comes back whole",
     async ({ actor, page, request, sessionToken }, testInfo) => {
-      const { planner: plannerPage } = actor.abilityTo(BrowseTheWeb);
       const token = tokenOf(sessionToken);
       const file = testInfo.outputPath("backup.json");
 
@@ -161,8 +147,7 @@ roundTrip.describe("Backup — state transition testing", () => {
       // When everything is cleared, and her account is empty (the save is
       // debounced: without this wait the account would never be seen empty, and
       // the checks below would pass on the copy that was never replaced),
-      const asked = answerConfirms(page, true);
-      await plannerPage.clearAllData();
+      await actor.attemptsTo(clearAllData());
       await expect.poll(() => serverGroupNames(request, token)).toEqual([]);
       await expect.poll(() => serverTemplate(request, token)).toBeNull();
 
@@ -176,13 +161,12 @@ roundTrip.describe("Backup — state transition testing", () => {
         .toBe(2);
       expect(await serverGroups(request, token)).toEqual(before);
       await expect.poll(() => serverTemplate(request, token)).toBe(TEMPLATE);
-      expect(lastAsked(asked)).toContain("Replace everything");
     },
   );
 
   roundTrip(
     "The question before a version 1 backup names what that file does not hold",
-    async ({ actor, page }, testInfo) => {
+    async ({ actor }, testInfo) => {
       roundTrip.fixme(
         true,
         "DEF-075: nothing says that people and times will be lost",
@@ -201,14 +185,11 @@ roundTrip.describe("Backup — state transition testing", () => {
         }),
         "utf-8",
       );
-      const asked = answerConfirms(page, false);
-      await Promise.all([
-        page.waitForEvent("dialog"),
-        actor.attemptsTo(importBackup(file)),
-      ]);
-      expect(lastAsked(asked)).toContain("participants");
-      expect(lastAsked(asked)).toContain("usual times");
-      expect(lastAsked(asked)).toContain("usual length");
+      await actor.attemptsTo(chooseBackup(file));
+      const { question } = actor.abilityTo(BrowseTheWeb).accountPage;
+      await expect(question).toContainText("number of people");
+      await expect(question).toContainText("usual times");
+      await expect(question).toContainText("usual length");
     },
   );
 
@@ -221,16 +202,17 @@ roundTrip.describe("Backup — state transition testing", () => {
       const file = testInfo.outputPath("backup.json");
       await exportedText(actor, page, file);
 
-      const asked = answerConfirms(page, false);
-      await Promise.all([
-        page.waitForEvent("dialog"),
-        actor.attemptsTo(importBackup(file)),
+      await actor.attemptsTo(chooseBackup(file));
+      const { question } = actor.abilityTo(BrowseTheWeb).accountPage;
+      await expect(question.getByRole("term")).toHaveText(["Now", "File"]);
+      await expect(question.getByRole("definition")).toHaveText([
+        "2 groups, 2 lessons",
+        "2 groups, 2 lessons, a message text",
       ]);
-
-      const message = lastAsked(asked);
-      expect(message).toContain("Now:");
-      expect(message).toContain("File:");
-      expect(message).toContain("2 groups");
+      await actor.attemptsTo(
+        answerQuestion("Keep my planner"),
+        backToPlanner(),
+      );
 
       // And saying no changes nothing at all: the cards on screen are the
       // oracle that counts (a save is debounced), and her account agrees.
@@ -251,8 +233,8 @@ const undoable = configureTest({ serverState: planner() });
 undoable.describe("Backup — state transition testing", () => {
   undoable(
     "An import can be undone, and the planner returns to what it was",
-    async ({ actor, page, request, sessionToken }, testInfo) => {
-      // The confirm covers the mis-click. This covers the case it cannot:
+    async ({ actor, request, sessionToken }, testInfo) => {
+      // The question covers the mis-click. This covers the case it cannot:
       // choosing the wrong file, and only seeing it once the screen redraws.
       const { planner: plannerPage } = actor.abilityTo(BrowseTheWeb);
       const token = tokenOf(sessionToken);
@@ -273,7 +255,6 @@ undoable.describe("Backup — state transition testing", () => {
         "utf-8",
       );
 
-      answerConfirms(page, true);
       await actor.attemptsTo(importBackup(file));
       await expect
         .poll(() => serverGroupNames(request, token))
@@ -332,20 +313,23 @@ for (const bad of REFUSED) {
         // Each of these is refused whole, and the planner is untouched.
         const file = testInfo.outputPath("bad.json");
         await fs.writeFile(file, bad.contents, "utf-8");
-        const asked = answerConfirms(page, true);
-
-        // The dialog is the signal, not a sleep: a refused file alerts, and an
-        // accepted one confirms, so either way one arrives. Waiting on elapsed
-        // time here is what testing.md forbids, and CI caught the same shape of
-        // race in this batch's sibling spec.
-        await Promise.all([
-          page.waitForEvent("dialog"),
-          actor.attemptsTo(importBackup(file)),
-        ]);
+        // The browser's message is the signal, not a sleep. A refused file
+        // still has it (batch 10.2 replaced the questions, not this).
+        const told = page.waitForEvent("dialog");
+        const chosen = actor.attemptsTo(chooseBackup(file));
+        const alert = await told;
 
         // The refusal reaches the user: a file the app will not read must say
-        // so, not fail quietly and leave her wondering whether it worked.
-        expect(lastAsked(asked)).not.toBe("");
+        // so, not fail quietly and leave her wondering whether it worked. And
+        // it asks nothing.
+        expect(alert.type()).toBe("alert");
+        expect(alert.message()).not.toBe("");
+        await alert.accept();
+        await chosen;
+        await expect(
+          actor.abilityTo(BrowseTheWeb).accountPage.question,
+        ).toHaveCount(0);
+        await actor.attemptsTo(backToPlanner());
         // The cards on screen are the oracle that counts (a save is
         // debounced), and her account, template included, agrees.
         const token = tokenOf(sessionToken);

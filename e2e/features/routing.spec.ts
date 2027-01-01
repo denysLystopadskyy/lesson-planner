@@ -116,16 +116,16 @@ const deepLinkTemplate = configureTest({
 
 deepLinkTemplate.describe("Routes — state transition testing", () => {
   deepLinkTemplate(
-    "A link to the template editor opens it",
+    "An old link to the template editor opens Account at the text",
     async ({ page, basePath, resolvedBaseURL, actor }) => {
-      const { templateModal } = actor.abilityTo(BrowseTheWeb);
+      const { accountPage } = actor.abilityTo(BrowseTheWeb);
 
       await page.goto(
         new URL(`${basePath}#/template`, resolvedBaseURL).toString(),
       );
 
-      await expect(templateModal.modal).toBeVisible();
-      await expect(templateModal.textarea).toBeFocused();
+      await expect(accountPage.section).toBeVisible();
+      await expect(accountPage.textInput).toBeFocused();
     },
   );
 });
@@ -149,6 +149,23 @@ unknownRoute.describe("Routes — equivalence partitioning", () => {
         await expect(planner.groupCard("Monday Beginners")).toBeVisible();
         await expect(groupModal.modal).toBeHidden();
       }
+    },
+  );
+
+  // It opened "Add Group" for an "Untitled Group", and Save made a real one
+  // (batch 10.2, C23). The address of a lesson that is gone did this already.
+  unknownRoute(
+    "The address of a group that is not there shows the planner",
+    async ({ page, basePath, resolvedBaseURL, actor }) => {
+      const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+      await page.goto(
+        new URL(
+          `${basePath}#/group/aaaaaaaa-0000-4000-8000-aaaaaaaaaaa1`,
+          resolvedBaseURL,
+        ).toString(),
+      );
+      await expect(planner.groupCard("Monday Beginners")).toBeVisible();
+      await expect(groupModal.modal).toBeHidden();
     },
   );
 });

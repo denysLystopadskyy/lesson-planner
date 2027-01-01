@@ -4,7 +4,7 @@ import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
-import { openTemplateEditor } from "../ui/screenplay/tasks/template-tasks";
+import { openAccount } from "../ui/screenplay/tasks/account-tasks";
 
 /**
  * The two placeholders only the teacher can fill — plan batch 3.5, DEF-015.
@@ -44,12 +44,12 @@ const shipped = configureTest({ serverState: freshPlanner() });
 
 shipped.describe("Payment placeholders — state transition testing", () => {
   shipped("The editor says which ones to fill", async ({ actor }) => {
-    const { templateModal } = actor.abilityTo(BrowseTheWeb);
-    await actor.attemptsTo(openTemplateEditor());
+    const { accountPage } = actor.abilityTo(BrowseTheWeb);
+    await actor.attemptsTo(openAccount());
 
-    await expect(templateModal.placeholderHelp).toBeVisible();
-    await expect(templateModal.placeholderHelp).toContainText("<recipient>");
-    await expect(templateModal.placeholderHelp).toContainText("<account>");
+    await expect(accountPage.placeholderHelp).toBeVisible();
+    await expect(accountPage.placeholderHelp).toContainText("<recipient>");
+    await expect(accountPage.placeholderHelp).toContainText("<account>");
   });
 
   shipped(
@@ -57,17 +57,17 @@ shipped.describe("Payment placeholders — state transition testing", () => {
     async ({ actor }) => {
       // It follows the text rather than the save, so the answer arrives while
       // she is still looking at the question.
-      const { templateModal } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openTemplateEditor());
+      const { accountPage } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openAccount());
 
-      await templateModal.setTemplate("Pay me at <account>, thanks.");
-      await expect(templateModal.placeholderHelp).toContainText("<account>");
-      await expect(templateModal.placeholderHelp).not.toContainText(
+      await accountPage.textInput.fill("Pay me at <account>, thanks.");
+      await expect(accountPage.placeholderHelp).toContainText("<account>");
+      await expect(accountPage.placeholderHelp).not.toContainText(
         "<recipient>",
       );
 
-      await templateModal.setTemplate("Pay me at the usual place, thanks.");
-      await expect(templateModal.placeholderHelp).toBeHidden();
+      await accountPage.textInput.fill("Pay me at the usual place, thanks.");
+      await expect(accountPage.placeholderHelp).toBeHidden();
     },
   );
 
@@ -83,7 +83,9 @@ shipped.describe("Payment placeholders — state transition testing", () => {
       );
 
       await expect(reviewModal.placeholderWarning).toBeVisible();
-      await expect(reviewModal.placeholderWarning).toContainText("<account>");
+      await expect(reviewModal.placeholderWarning).toContainText(
+        "This message still has <recipient> and <account> in it. Put in your payment details once with “Edit the text”.",
+      );
     },
   );
 });
@@ -123,11 +125,11 @@ filledIn.describe("Payment placeholders — state transition testing", () => {
   });
 
   filledIn("Her own template carries no hint", async ({ actor }) => {
-    const { templateModal } = actor.abilityTo(BrowseTheWeb);
+    const { accountPage } = actor.abilityTo(BrowseTheWeb);
 
-    await actor.attemptsTo(openTemplateEditor());
+    await actor.attemptsTo(openAccount());
 
-    await expect(templateModal.modal).toBeVisible();
-    await expect(templateModal.placeholderHelp).toBeHidden();
+    await expect(accountPage.textInput).toBeVisible();
+    await expect(accountPage.placeholderHelp).toBeHidden();
   });
 });

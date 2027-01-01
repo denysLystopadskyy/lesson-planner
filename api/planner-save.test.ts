@@ -1723,3 +1723,32 @@ describe("C25 a move points to one lesson of the same group (DEF-046) — equiva
     expect(response.status).toBe(400);
   });
 });
+
+describe("10.2 C12 the defaults for new groups on the server — equivalence partitioning", () => {
+  const defaults = {
+    defaultCurrency: "PLN",
+    defaultPriceMinor: 4550,
+    defaultMinutes: 120,
+  };
+
+  it("a save keeps the price and the length, and the next open gives them back", async () => {
+    const { token } = await newUser();
+    await saved(token, [put("settings", defaults, null)]);
+    expect((await readOpen(token)).settings?.value).toEqual(defaults);
+  });
+
+  it("a replacement keeps them too", async () => {
+    const { token } = await newUser();
+    const { revision } = await readOpen(token);
+    const response = await replace(token, {
+      revision,
+      timeZone: "Europe/Warsaw",
+      groups: [],
+      lessons: [],
+      settings: defaults,
+      template: null,
+    });
+    expect(response.status).toBe(200);
+    expect((await readOpen(token)).settings?.value).toEqual(defaults);
+  });
+});

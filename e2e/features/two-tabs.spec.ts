@@ -5,11 +5,13 @@ import { plannerState } from "../ui/support/planner-state";
 import { nextSaveAnswer } from "../ui/support/save-signal";
 import {
   giveUsualTimes,
+  openServer,
   readServer,
   tokenOf,
 } from "../ui/support/server-state";
 import { stubSession } from "../ui/support/sign-in";
 import { buildGroup } from "../ui/support/test-data";
+import { AccountPage } from "../ui/pages/account-page";
 import { Actor } from "../ui/screenplay/actor";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import {
@@ -24,6 +26,10 @@ import {
   typeTimes,
 } from "../ui/screenplay/tasks/group-setup-tasks";
 import { openLessonTime } from "../ui/screenplay/tasks/week-tasks";
+import {
+  openAccount,
+  typeMessageText,
+} from "../ui/screenplay/tasks/account-tasks";
 import { importBackup } from "../ui/screenplay/tasks/csv-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
 import {
@@ -684,11 +690,6 @@ const writeBackup = async (path: string): Promise<void> => {
 type Tab = { page: Page; actor: Actor };
 type Watched = Window & { uncovered?: boolean };
 
-const openTemplateEditor = async (page: Page) => {
-  await page.getByRole("button", { name: "Edit Template" }).click();
-  await expect(page.locator("#templateModal")).toBeVisible();
-};
-
 /**
  * This tab loads a backup file, and the other tab's rename, made on the old
  * planner, is refused. `meanwhile` is what she does in the other tab before
@@ -706,11 +707,10 @@ const replacedUnder = async (
     token: string;
     file: string;
   },
-  { page, other }: { page: Page; other: Tab },
+  other: Tab,
   meanwhile: () => Promise<void>,
 ) => {
   await writeBackup(file);
-  page.on("dialog", (dialog) => void dialog.accept());
   await actor.attemptsTo(importBackup(file));
   await expect
     .poll(async () => (await readServer(request, token)).template?.body)
@@ -767,7 +767,6 @@ signedIn.describe(
         // Given the first tab loads a backup file, and it is saved,
         const file = testInfo.outputPath("backup.json");
         await writeBackup(file);
-        page.on("dialog", (dialog) => void dialog.accept());
         await actor.attemptsTo(importBackup(file));
         await expect
           .poll(async () => (await readServer(request, token)).template?.body)
@@ -820,30 +819,33 @@ signedIn.describe(
     // `remote-import.spec.ts`). The states here: refused, loading, then
     // loaded or failed.
     signedIn(
-      "An editor opened before the answer stays while Reload loads, and goes with the planner it was made from",
+      "Text typed before the answer stays while Reload loads, and goes with the planner it was made from",
       async ({ actor, page, context, request, sessionToken }, testInfo) => {
         const token = tokenOf(sessionToken);
         const other = await secondTab(context, page.url(), token);
-        const editor = other.page.locator("#templateModal");
-        // Given the template editor, which copies the old template, was open
-        // when the answer came: the planner was replaced,
+        const text = other.page.locator("#messageText");
+        // Given the text of the old planner, changed and not saved, was on the
+        // screen when the answer came: the planner was replaced,
         const dialog = await replacedUnder(
           { actor, request, token, file: testInfo.outputPath("backup.json") },
-          { page, other },
-          () => openTemplateEditor(other.page),
+          other,
+          () =>
+            other.actor.attemptsTo(
+              openAccount(),
+              typeMessageText("Typed by her"),
+            ),
         );
 
         // when she clicks Reload,
         const { answer } = await reloadOnItsWay(other.page, dialog);
-        // then nothing is replaced yet, so the editor is still there,
-        await expect(editor).toHaveCount(1);
+        // then nothing is replaced yet, so what she typed is still there,
+        await expect(text).toHaveValue("Typed by her");
         await expect(dialog).toBeVisible();
 
-        // and when the load answers, it goes, and the file's template stays.
+        // and when the load answers, it goes, and the file's text stays.
         answer();
         await expect(dialog).toHaveCount(0);
-        await expect(editor).toHaveCount(0);
-        await expect(other.page).not.toHaveURL(/#\/template/);
+        await expect(text).toHaveValue("From the file");
         await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
         expect((await readServer(request, token)).template?.body).toBe(
           "From the file",
@@ -856,25 +858,27 @@ signedIn.describe(
       async ({ actor, page, context, request, sessionToken }, testInfo) => {
         const token = tokenOf(sessionToken);
         const other = await secondTab(context, page.url(), token);
+        const account = new AccountPage(other.page);
         const dialog = await replacedUnder(
           { actor, request, token, file: testInfo.outputPath("backup.json") },
-          { page, other },
+          other,
           () => Promise.resolve(),
         );
+        const zone = (await openServer(request, token)).timeZone.value;
 
         // Given her Reload is on its way, and an editor is opened from its
         // address,
         const { answer } = await reloadOnItsWay(other.page, dialog);
         await other.page.evaluate(() => {
-          window.location.hash = "#/template";
+          window.location.hash = "#/account/time-zone";
         });
-        await expect(other.page.locator("#templateModal")).toBeVisible();
+        await account.timeZoneSelect.selectOption("Asia/Tokyo");
         await other.page.evaluate(() => {
           (window as Watched).uncovered = false;
           new MutationObserver(() => {
             if (
               document.querySelector("#conflictModal") === null &&
-              document.querySelector("#templateModal") !== null
+              document.querySelector("#timeZoneModal") !== null
             ) {
               (window as Watched).uncovered = true;
             }
@@ -885,34 +889,35 @@ signedIn.describe(
         answer();
         await expect(dialog).toHaveCount(0);
         await other.page.evaluate(() => {
-          document.querySelector<HTMLElement>("#saveTemplateBtn")?.click();
+          document
+            .querySelector<HTMLElement>("#timeZoneModal [type=submit]")
+            ?.click();
         });
 
         // then the editor went with the dialog, and nothing was written.
         expect(
           await other.page.evaluate(() => (window as Watched).uncovered),
         ).toBe(false);
-        await expect(other.page.locator("#templateModal")).toHaveCount(0);
+        await expect(account.timeZoneDialog).toHaveCount(0);
         await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
-        expect((await readServer(request, token)).template?.body).toBe(
-          "From the file",
-        );
+        expect((await openServer(request, token)).timeZone.value).toBe(zone);
       },
     );
 
     signedIn(
-      "A Reload that fails replaces nothing, so the open editor keeps what she typed until a load is drawn",
+      "A Reload that fails replaces nothing, so the page keeps what she typed until a load is drawn",
       async ({ actor, page, context, request, sessionToken }, testInfo) => {
         const token = tokenOf(sessionToken);
         const other = await secondTab(context, page.url(), token);
-        const text = other.page.locator("#templateTextarea");
+        const text = other.page.locator("#messageText");
         const dialog = await replacedUnder(
           { actor, request, token, file: testInfo.outputPath("backup.json") },
-          { page, other },
-          async () => {
-            await openTemplateEditor(other.page);
-            await text.fill("Typed by her");
-          },
+          other,
+          () =>
+            other.actor.attemptsTo(
+              openAccount(),
+              typeMessageText("Typed by her"),
+            ),
         );
 
         // When her first Reload gets no answer,
@@ -932,7 +937,7 @@ signedIn.describe(
         // and it goes with the load that replaces the planner.
         await dialog.getByRole("button", { name: "Reload" }).click();
         await expect(dialog).toHaveCount(0);
-        await expect(other.page.locator("#templateModal")).toHaveCount(0);
+        await expect(text).toHaveValue("From the file");
       },
     );
   },

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { DiscardQuestion } from "./AccountQuestions";
 import { Dialog } from "./Dialog";
 import { unfilledPlaceholders } from "./message";
 
@@ -19,17 +20,23 @@ import { unfilledPlaceholders } from "./message";
  */
 
 type Props = {
+  /** The message as the app made it. A later value does not replace hers. */
   message: string;
+  /** To the text for all groups, on Account (batch 10.2). */
+  onEditText: () => void;
   onClose: () => void;
 };
 
 const COPY_LABEL = "Copy & Close";
 
-export const ReviewModal = ({ message, onClose }: Props) => {
+export const ReviewModal = ({ message, onEditText, onClose }: Props) => {
+  const [first] = useState(message);
   const [draft, setDraft] = useState(message);
+  /** "Discard what you typed?" is open. */
+  const [asking, setAsking] = useState(false);
   const [label, setLabel] = useState(COPY_LABEL);
   const [copyError, setCopyError] = useState<string | null>(null);
-  // The template editor asks her to fill these in; this is the last place that
+  // The page Account asks her to fill these in; this is the last place that
   // can notice she has not — plan batch 3.5. A message still carrying
   // `<account>` looks finished, copies cleanly, and reaches a parent who cannot
   // pay it.
@@ -63,55 +70,85 @@ export const ReviewModal = ({ message, onClose }: Props) => {
   }, []);
 
   return (
-    <Dialog id="reviewModal" label="Review Payment Message" onClose={onClose}>
-      <div className="modal">
-        <h3>Review Payment Message</h3>
-        <textarea
-          id="reviewTextarea"
-          // Same as the template editor: a heading above a control is not that control's name.
-          aria-label="Payment message"
-          ref={textarea}
-          value={draft}
-          onChange={(event) => {
-            setDraft(event.target.value);
+    <>
+      <Dialog
+        id="reviewModal"
+        label="Review Payment Message"
+        onClose={onClose}
+        escapeCloses={!asking}
+      >
+        <div className="modal">
+          <h3>Review Payment Message</h3>
+          <textarea
+            id="reviewTextarea"
+            // Same as the template editor: a heading above a control is not that control's name.
+            aria-label="Payment message"
+            ref={textarea}
+            value={draft}
+            onChange={(event) => {
+              setDraft(event.target.value);
+            }}
+          />
+          {unfilled.length > 0 && (
+            <p
+              id="reviewPlaceholderWarning"
+              role="status"
+              className="template-help"
+            >
+              <strong>
+                This message still has {unfilled.join(" and ")} in it.
+              </strong>{" "}
+              Put in your payment details once with “Edit the text”.
+            </p>
+          )}
+          <p className="review-note">
+            A change here is for this message only. For all groups:{" "}
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                if (draft === first) onEditText();
+                else setAsking(true);
+              }}
+            >
+              Edit the text
+            </button>
+          </p>
+          {copyError !== null && (
+            <p id="copyError" role="alert" className="field-error">
+              {copyError}
+            </p>
+          )}
+          <div className="dialog-actions no-rule">
+            <button
+              id="cancelReviewBtn"
+              type="button"
+              className="quiet"
+              onClick={onClose}
+            >
+              Cancel
+            </button>
+            <button
+              id="copyAndCloseBtn"
+              type="button"
+              className="primary"
+              onClick={() => {
+                void copyAndClose();
+              }}
+            >
+              {label}
+            </button>
+          </div>
+        </div>
+      </Dialog>
+      {asking && (
+        <DiscardQuestion
+          onDiscard={onEditText}
+          onKeep={() => {
+            setAsking(false);
           }}
         />
-        {unfilled.length > 0 && (
-          <p
-            id="reviewPlaceholderWarning"
-            role="status"
-            className="template-help"
-          >
-            This message still contains {unfilled.join(" and ")}. Edit it here,
-            or set your payment details once in Edit Template.
-          </p>
-        )}
-        {copyError !== null && (
-          <p id="copyError" role="alert" className="field-error">
-            {copyError}
-          </p>
-        )}
-        <div className="dialog-actions no-rule">
-          <button
-            id="cancelReviewBtn"
-            type="button"
-            className="quiet"
-            onClick={onClose}
-          >
-            Cancel
-          </button>
-          <button
-            id="copyAndCloseBtn"
-            type="button"
-            className="primary"
-            onClick={() => {
-              void copyAndClose();
-            }}
-          >
-            {label}
-          </button>
-        </div>
-      </div>
-    </Dialog>
+      )}
+    </>
   );
 };
