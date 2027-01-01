@@ -1,7 +1,7 @@
 import { fromDocument, refusalsOf } from "../../shared/planner/convert.ts";
 import type { DateKey, Id } from "../../shared/planner/types";
 import type { GroupDraft } from "./GroupEditor";
-import { withGroupTimes } from "./lesson-times";
+import { withGroupTimes, withTimeZone } from "./lesson-times";
 import { screenGroupsOf, withScreenGroups } from "./planner-screen";
 import type { PlannerItems } from "./planner-sync";
 import { cascadeDefaultPrice, monthKeyOf, overridesOf } from "./schedule";
@@ -10,7 +10,7 @@ import { timesOfDraft } from "./times-draft";
 import type { Group } from "./types";
 
 /**
- * Three edits of the whole planner as pure functions (batch 10.2). Until then
+ * Four edits of the whole planner as pure functions (batch 10.2). Until then
  * they were handlers in `App.tsx`, where only an end-to-end test could reach
  * them. **Each of them says what happens to her defaults**: a saved group and
  * a CSV file change none, and Clear All Data puts them back to the start.
@@ -90,12 +90,30 @@ export const itemsOfCsv = (
   return { ...items, groups: converted.groups, lessons: converted.lessons };
 };
 
+/**
+ * The items after Undo the import. A backup replaced everything, so everything
+ * goes back. A CSV file replaced the groups and the lessons only, so what she
+ * saved since in the defaults, the text and the time zone stays; the lessons
+ * come back into the zone of now.
+ */
 export const undoneImport = (
   now: PlannerItems,
   before: PlannerItems,
   from: "backup" | "csv",
   at: Date,
-): PlannerItems => (from === "csv" && at > new Date(0) ? before : now);
+): PlannerItems =>
+  from === "backup"
+    ? before
+    : withTimeZone(
+        {
+          ...now,
+          timeZone: before.timeZone,
+          groups: before.groups,
+          lessons: before.lessons,
+        },
+        now.timeZone,
+        at,
+      );
 
 /** The items after Clear All Data. Only the time zone stays. */
 export const clearedItems = (items: PlannerItems): PlannerItems => ({

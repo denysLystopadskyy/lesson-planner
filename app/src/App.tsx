@@ -8,6 +8,7 @@ import {
 import { AccountView } from "./AccountView";
 import {
   backupQuestion,
+  clearWords,
   csvQuestion,
   defaultsSavedText,
   groupsAndLessons,
@@ -17,11 +18,13 @@ import {
   NOTHING_TYPED,
   afterDefaultsSaved,
   afterTextSaved,
+  afterUndo,
   hasTyped,
   isOnAccount,
   routeToShow,
   shownDefaults,
   shownText,
+  withClearAnswered,
   withTypedDefaults,
   withTypedText,
 } from "./account-state";
@@ -46,7 +49,12 @@ import { LessonDialog } from "./LessonDialog";
 import { MessageTextForm } from "./MessageTextForm";
 import { ImportUndo } from "./StorageError";
 import { SyncIndicator, SyncNotice, syncText } from "./SyncIndicator";
-import { clearedItems, itemsOfCsv, withSavedGroup } from "./planner-edits";
+import {
+  clearedItems,
+  itemsOfCsv,
+  undoneImport,
+  withSavedGroup,
+} from "./planner-edits";
 import { ReviewModal } from "./ReviewModal";
 import type { SaveWords } from "./SavedLine";
 import { SetupCard } from "./SetupCard";
@@ -246,6 +254,8 @@ export const App = () => {
   ) {
     setReview(null);
   }
+  const answered = withClearAnswered(account, unsaved);
+  if (answered !== account) setAccount(answered);
 
   // The route of an editor that was closed because its copy got old
   // (`dropOldCopies`). `close` is the browser's Back, which changes the route
@@ -254,7 +264,13 @@ export const App = () => {
   const [droppedRoute, setDroppedRoute] = useState<Route | null>(null);
   const editorRoute = route === droppedRoute ? MAIN : route;
   const isAdding = editorRoute.view === "newGroup";
-  const openId = editorRoute.view === "group" ? editorRoute.id : null;
+  // The address of a group that is not there (deleted on another device, or
+  // replaced by a file) shows the page behind it, as that of a lesson does.
+  const openGroup =
+    editorRoute.view === "group"
+      ? (groups.find((group) => group.id === editorRoute.id) ?? null)
+      : null;
+  const openId = openGroup?.id ?? null;
   const dialogOpen = isAdding || openId !== null;
   // An open editor holds a copy of what it edits, so no load may replace the
   // screen under it (final review of 8.6b, finding 1): its Done is sent on
@@ -301,13 +317,6 @@ export const App = () => {
   useLayoutEffect(() => {
     remote?.setEditing(editing);
   }, [remote, editing]);
-  // A link to a group that is not there (deleted on another device, say)
-  // opens the dialog with no group, as an out-of-range index did before.
-  const openGroup =
-    openId !== null
-      ? (groups.find((group) => group.id === openId) ?? null)
-      : null;
-
   // What is on screen now, for the callbacks that run later than the render
   // that made them: a file is read in a task of its own, and a load can be
   // drawn before it ends. They must import into the planner she sees.
@@ -509,6 +518,8 @@ export const App = () => {
   const replaceFromAccount = (next: PlannerItems) => {
     replaceItems(next);
     setQuestion(null);
+    // A message under review was made from the groups that went.
+    setReview(null);
     setReplacements((count) => count + 1);
   };
 
@@ -532,9 +543,10 @@ export const App = () => {
 
   const undoImport = () => {
     if (undo === null) return;
-    replaceItems(undo.items);
+    replaceItems(undoneImport(items, undo.items, undo.from, new Date()));
     setUndoMemory(null);
-    setAccount({ ...account, notice: null });
+    setAccount(afterUndo(account, undo.from));
+    setReview(null);
   };
 
   // DEF-013: the question names everything that goes, the text and the
@@ -542,7 +554,7 @@ export const App = () => {
   // earlier import goes with it.
   const clearAllData = () => {
     setUndoMemory(null);
-    setAccount({ ...NOTHING_TYPED, notice: "cleared" });
+    setAccount({ ...NOTHING_TYPED, notice: "clearing" });
     replaceFromAccount(clearedItems(items));
   };
 
@@ -557,8 +569,8 @@ export const App = () => {
 
   const backToPlanner = () => {
     // From a payment message the entry before this one is the group's dialog,
-    // and she asked for the planner.
-    if (review === null) close();
+    // also when the message is over, and she asked for the planner.
+    if (review === null && route.view !== "accountText") close();
     else replace(MAIN);
   };
 
@@ -728,7 +740,11 @@ export const App = () => {
               }
             />
           }
-          cleared={account.notice === "cleared"}
+          clear={
+            account.notice === "clearing" || account.notice === "cleared"
+              ? clearWords(account.notice === "cleared", sync)
+              : null
+          }
           olderBackup={account.notice === "older backup"}
           replacements={replacements}
           onBackToPlanner={() => {

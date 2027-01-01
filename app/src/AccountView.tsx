@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import type { NoticeWords } from "./account-questions";
 import styles from "./AccountView.module.css";
 import { cx } from "./cx";
 import { unknownZoneNote } from "./lesson-times";
@@ -22,8 +23,8 @@ type Props = {
   /** `DefaultsForm` and `MessageTextForm`, with the state of `App`. */
   defaultsForm: ReactNode;
   messageTextForm: ReactNode;
-  /** Everything was cleared. */
-  cleared: boolean;
+  /** How Clear All Data stands, after she said yes to it. */
+  clear: NoticeWords | null;
   /** The backup that was loaded had no default price and no length. */
   olderBackup: boolean;
   /**
@@ -48,7 +49,7 @@ export const AccountView = ({
   timeZone,
   defaultsForm,
   messageTextForm,
-  cleared,
+  clear,
   olderBackup,
   replacements,
   onBackToPlanner,
@@ -83,10 +84,9 @@ export const AccountView = ({
         </button>
       </div>
 
-      {cleared && (
+      {clear !== null && (
         <p role="status" className="info-notice">
-          <strong>All groups and lessons are deleted.</strong> The message text
-          and the defaults are back to the start.
+          <strong>{clear.strong}</strong> {clear.rest}
         </p>
       )}
 

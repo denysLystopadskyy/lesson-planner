@@ -63,15 +63,35 @@ export const csvQuestion = (
   ],
 });
 
+/** A message of the page: what happened, and a line about it or "". */
 export type NoticeWords = { strong: string; rest: string };
 
+/**
+ * How Clear All Data stands. "Deleted" only after the server took it: offline
+ * the screen is empty at once, and her account still has everything.
+ */
 export const clearWords = (
   done: boolean,
-  sync: Pick<SyncState, "problem" | "conflict">,
-): NoticeWords => ({
-  strong: done || sync.problem === null ? "" : "",
-  rest: "",
-});
+  { problem, conflict }: Pick<SyncState, "problem" | "conflict">,
+): NoticeWords => {
+  if (done) {
+    return {
+      strong: "All groups and lessons are deleted.",
+      rest: "The message text and the defaults are back to the start.",
+    };
+  }
+  // `SyncNotice` and the conflict dialog say why.
+  if (conflict !== null || problem?.kind === "refused") {
+    return { strong: "Nothing is deleted in your account.", rest: "" };
+  }
+  if (problem !== null) {
+    return {
+      strong: "Not deleted yet.",
+      rest: "The app cannot save in your account now, and it keeps trying. Keep this page open until the top says “Saved”.",
+    };
+  }
+  return { strong: "Deleting all groups and lessons…", rest: "" };
+};
 
 export const defaultsSavedText = (groups: number): string => {
   if (groups === 0) return "Defaults saved";

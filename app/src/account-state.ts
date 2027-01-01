@@ -21,7 +21,10 @@ export type AccountState = {
   /** The last thing she did in this form was to save it. */
   defaultsSaved: boolean;
   textSaved: boolean;
-  /** The message at the top of the page, or above the defaults. */
+  /**
+   * The message at the top of the page, or above the defaults. "clearing"
+   * until the server has answered Clear All Data, and "cleared" after it.
+   */
   notice: "clearing" | "cleared" | "older backup" | null;
 };
 
@@ -80,18 +83,33 @@ export const afterTextSaved = (state: AccountState): AccountState => ({
   ...state,
   text: null,
   textSaved: true,
-  notice: state.notice === "cleared" ? null : state.notice,
+  notice: state.notice === "older backup" ? state.notice : null,
 });
 
+/**
+ * Clear All Data is done when the server has taken it, and then it stays done:
+ * an edit that she makes later can be unsaved without taking it back.
+ */
 export const withClearAnswered = (
   state: AccountState,
   unsaved: boolean,
-): AccountState => (unsaved ? state : state);
+): AccountState =>
+  state.notice === "clearing" && !unsaved
+    ? { ...state, notice: "cleared" }
+    : state;
 
+/**
+ * After Undo the import. What she typed stays. The undo of a backup also takes
+ * back what she saved since, so nothing beside the two buttons says "saved".
+ */
 export const afterUndo = (
   state: AccountState,
   from: "backup" | "csv",
-): AccountState => (from === "csv" ? state : state);
+): AccountState => ({
+  ...state,
+  notice: null,
+  ...(from === "backup" ? { defaultsSaved: false, textSaved: false } : {}),
+});
 
 export const hasTyped = (state: AccountState): boolean =>
   state.defaults !== null || state.text !== null;

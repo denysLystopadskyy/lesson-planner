@@ -33,11 +33,22 @@ export const defaultsRefusal = (draft: DefaultsDraft): DefaultsRefusal => {
   };
 };
 
+/**
+ * The refusals to show: of what she **tried** to save, and only while the field
+ * still holds it. So a reason goes when she types, and also when the planner
+ * under the form is replaced and the field shows another value.
+ */
 export const shownRefusal = (
   tried: DefaultsDraft | null,
   draft: DefaultsDraft,
-): DefaultsRefusal =>
-  tried === null ? { price: null, minutes: null } : defaultsRefusal(draft);
+): DefaultsRefusal => {
+  if (tried === null) return { price: null, minutes: null };
+  const refusal = defaultsRefusal(tried);
+  return {
+    price: tried.price === draft.price ? refusal.price : null,
+    minutes: tried.minutes === draft.minutes ? refusal.minutes : null,
+  };
+};
 
 /**
  * What the form saves. Call it only after `defaultsRefusal` refused nothing.

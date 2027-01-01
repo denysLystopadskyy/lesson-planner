@@ -3,8 +3,8 @@ import styles from "./AccountView.module.css";
 import { cx } from "./cx";
 import {
   defaultsRefusal,
+  shownRefusal,
   type DefaultsDraft,
-  type DefaultsRefusal,
 } from "./defaults-draft";
 import { currencyChoices } from "./format";
 import { SavedLine, type SaveWords } from "./SavedLine";
@@ -17,8 +17,6 @@ import { SavedLine, type SaveWords } from "./SavedLine";
  * line was. Nothing is saved while one of the two is refused.
  */
 
-const NOT_REFUSED: DefaultsRefusal = { price: null, minutes: null };
-
 type Props = {
   draft: DefaultsDraft;
   /** The words beside the button after a save, or null. */
@@ -28,13 +26,15 @@ type Props = {
 };
 
 export const DefaultsForm = ({ draft, saved, onChange, onSave }: Props) => {
-  const [refusal, setRefusal] = useState(NOT_REFUSED);
+  /** What she last tried to save. */
+  const [tried, setTried] = useState<DefaultsDraft | null>(null);
+  const refusal = shownRefusal(tried, draft);
   const priceInput = useRef<HTMLInputElement>(null);
   const minutesInput = useRef<HTMLInputElement>(null);
 
   const save = () => {
     const refused = defaultsRefusal(draft);
-    setRefusal(refused);
+    setTried(draft);
     if (refused.price !== null) priceInput.current?.focus();
     else if (refused.minutes !== null) minutesInput.current?.focus();
     else onSave();
@@ -64,7 +64,6 @@ export const DefaultsForm = ({ draft, saved, onChange, onSave }: Props) => {
             aria-invalid={refusal.price !== null}
             aria-describedby="defaultPriceHelp"
             onChange={(event) => {
-              setRefusal({ ...refusal, price: null });
               onChange({ ...draft, price: event.target.value });
             }}
           />
@@ -100,7 +99,6 @@ export const DefaultsForm = ({ draft, saved, onChange, onSave }: Props) => {
             aria-invalid={refusal.minutes !== null}
             aria-describedby="defaultMinutesHelp"
             onChange={(event) => {
-              setRefusal({ ...refusal, minutes: null });
               onChange({ ...draft, minutes: event.target.value });
             }}
           />
