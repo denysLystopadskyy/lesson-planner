@@ -180,8 +180,102 @@ for (const [name, question] of Object.entries(QUESTIONS)) {
   );
 }
 
+/** A finger or the mouse, pressed and released at a point of the window. */
+type Pointer = { down: () => Promise<void>; up: () => Promise<void> };
+
+const mouseAt = (page: Page, at: { x: number; y: number }): Pointer => ({
+  down: async () => {
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+  },
+  up: () => page.mouse.up(),
+});
+
+const touchOf = async (page: Page) => {
+  const browser = await page.context().newCDPSession(page);
+  await browser.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  return (type: "touchStart" | "touchEnd" | "touchCancel", at?: object) =>
+    browser.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: at === undefined ? [] : [at as { x: number; y: number }],
+    });
+};
+
+const fingerAt = async (
+  page: Page,
+  at: { x: number; y: number },
+): Promise<Pointer> => {
+  const touch = await touchOf(page);
+  return {
+    down: async () => {
+      await touch("touchStart", at);
+    },
+    up: async () => {
+      await touch("touchEnd");
+    },
+  };
+};
+
+/**
+ * The second press begins too early, and its release comes after the time. It
+ * starts the time again, so a press that is held longer than that was an
+ * answer when it ended (fix round 2).
+ */
+for (const name of ["Clear All Data", "Sign out"]) {
+  const question = QUESTIONS[name];
+  const size = question?.sizes[0];
+  if (question === undefined || size === undefined) {
+    throw new Error("the question is not listed");
+  }
+  teacher.describe(
+    `10.2 C22 a long second press on “${name}” — boundary value analysis`,
+    () => {
+      for (const [kind, startsAt] of [
+        ["mouse", 300],
+        ["finger", 100],
+      ] as const) {
+        for (const held of [100, 499, 500, 700, 900, 1200]) {
+          teacher(
+            `The ${kind}, pressed ${String(startsAt)} ms after the question and held ${String(held)} ms, answers nothing; the next press does`,
+            async ({ page, request, sessionToken }) => {
+              await page.setViewportSize(size);
+              await openAccount(page);
+              const at = await pointOnBoth(page, question);
+              const pointer =
+                kind === "mouse" ? mouseAt(page, at) : await fingerAt(page, at);
+              await page.mouse.click(at.x, at.y);
+              const yes = question
+                .dialog(page)
+                .getByRole("button", { name: question.yes, exact: true });
+              await expect(yes).toBeVisible();
+
+              await page.clock.runFor(startsAt);
+              await pointer.down();
+              await page.clock.runFor(held);
+              await pointer.up();
+
+              await page.clock.runFor(5_000);
+              await expect(yes).toBeEnabled();
+              await expect(question.done(page)).toHaveCount(0);
+              expect(
+                await serverGroupNames(request, tokenOf(sessionToken)),
+              ).toEqual(GROUPS);
+
+              // It was that one press: a later one is hers.
+              await pointer.down();
+              await pointer.up();
+              await page.clock.resume();
+              await expect(question.done(page)).toBeVisible();
+            },
+          );
+        }
+      }
+    },
+  );
+}
+
 teacher.describe(
-  "10.2 C22 more presses, and the other ways out — state transition testing",
+  "10.2 C22 more presses, the keyboard, and the other ways out — state transition testing",
   () => {
     const clear = QUESTIONS["Clear All Data"];
     if (clear === undefined) throw new Error("the question is not listed");
@@ -209,24 +303,6 @@ teacher.describe(
     );
 
     teacher(
-      "A press that begins before the time and ends after it answers nothing",
-      async ({ page }) => {
-        await page.setViewportSize({ width: 375, height: 667 });
-        await openAccount(page);
-        const { x, y } = await pointOnBoth(page, clear);
-
-        await page.mouse.click(x, y);
-        await expect(clear.dialog(page)).toBeVisible();
-        await page.clock.runFor(WAIT_MS - 50);
-        await page.mouse.down();
-        await page.clock.runFor(100);
-        await page.mouse.up();
-
-        await expect(clear.dialog(page)).toBeVisible();
-      },
-    );
-
-    teacher(
       "A second press beside the question does not close it before she sees it",
       async ({ page }) => {
         await openAccount(page);
@@ -242,6 +318,73 @@ teacher.describe(
         await expect(clear.dialog(page)).toHaveCount(0);
       },
     );
+
+    const backupSaved = (page: Page) =>
+      clear.dialog(page).getByText("Backup saved in your downloads");
+
+    teacher(
+      "Enter does nothing in the first half second, and after it Enter is an answer",
+      async ({ page }) => {
+        await openAccount(page);
+        await clear.opener(page).click();
+        const safe = clear
+          .dialog(page)
+          .getByRole("button", { name: "Save a backup first" });
+        await expect(safe).toBeFocused();
+
+        await page.clock.runFor(WAIT_MS - 1);
+        await page.keyboard.press("Enter");
+        await page.clock.runFor(1);
+        await expect(clear.dialog(page)).not.toHaveAttribute("data-too-early");
+        await expect(backupSaved(page)).toHaveCount(0);
+
+        await page.keyboard.press("Enter");
+        await expect(backupSaved(page)).toBeVisible();
+      },
+    );
+
+    // An early press can end without a click: the finger slides away, or the
+    // phone takes the touch. Nothing that she does later may pay for it.
+    for (const [later, act] of [
+      [
+        "one Enter",
+        async (page: Page) => {
+          await page.keyboard.press("Enter");
+        },
+      ],
+      [
+        "one press",
+        async (page: Page) => {
+          await clear
+            .dialog(page)
+            .getByRole("button", { name: "Save a backup first" })
+            .click();
+        },
+      ],
+    ] as const) {
+      teacher(
+        `An early touch that ends without a click does not swallow ${later} later`,
+        async ({ page }) => {
+          await page.setViewportSize({ width: 375, height: 667 });
+          await openAccount(page);
+          const at = await pointOnBoth(page, clear);
+          const touch = await touchOf(page);
+          await page.mouse.click(at.x, at.y);
+          await expect(clear.dialog(page)).toBeVisible();
+
+          await page.clock.runFor(100);
+          await touch("touchStart", at);
+          await touch("touchCancel");
+          await page.clock.runFor(WAIT_MS);
+          await expect(clear.dialog(page)).not.toHaveAttribute(
+            "data-too-early",
+          );
+
+          await act(page);
+          await expect(backupSaved(page)).toBeVisible();
+        },
+      );
+    }
 
     teacher("Escape is safe, so it works at once", async ({ page }) => {
       await openAccount(page);
