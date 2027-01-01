@@ -1,6 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["fra1"],
+  "git": {
+    "deploymentEnabled": {
+      "claude/**": false
+    }
+  },
   "ignoreCommand": "node scripts/should-build-preview.mjs",
   "rewrites": [
     {
