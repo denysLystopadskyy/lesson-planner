@@ -763,7 +763,11 @@ export const App = () => {
         <PlacesBar current={place} onOpen={openPlace} />
       </header>
 
-      {undo !== null && <ImportUndo from={undo.from} onUndo={undoImport} />}
+      {/* Not over a page that edits: its copy is of the imported planner, and
+          its Save would write it over the one that Undo brings back. */}
+      {undo !== null && !isPageThatEdits(shown) && (
+        <ImportUndo from={undo.from} onUndo={undoImport} />
+      )}
       <SyncNotice sync={sync} />
 
       <main ref={main}>
