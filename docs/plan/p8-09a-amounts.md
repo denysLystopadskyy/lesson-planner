@@ -173,14 +173,14 @@ The four lines of issue #127. No screen shows them yet, so they are met here at 
 
 ## Exit criteria
 
-- [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`, `test:unit`, `test:e2e` exit 0
+- [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`, `test:unit`, `test:e2e` exit 0
       in CI.
 - [x] Coverage: 113 / 113 coverage items.
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page. None was found.
-- [ ] The whole suite passes with no other change, and the payment message stays the same byte for byte: nothing imports
+- [x] The whole suite passes with no other change, and the payment message stays the same byte for byte: nothing imports
       the new module.
-- [ ] Counts: `test:unit` 2501 passed, 12 skipped (114 new; local run). `test:e2e` runs in CI; no spec was added.
+- [x] Counts: `test:unit` 2501 passed, 12 skipped (114 new). `test:e2e` 398 passed, 12 skipped, as before.
 
 ## Confirmation and regression testing
 
@@ -200,7 +200,8 @@ built API entry are the same as before. The full suites run as regression testin
 
 ## Results
 
-- The commands of the exit criteria passed locally, except `test:e2e`, which runs in CI.
+- `checks` and `tdd-evidence` passed on head `4410285` (run 53062841284, 2027-01-01). The commit after it changes
+  this page only.
 - **Not verified:** nobody has seen these figures on a screen. That comes with 10.4 and 8.9b. Node ran the tests; no
   browser has run the module.
 
