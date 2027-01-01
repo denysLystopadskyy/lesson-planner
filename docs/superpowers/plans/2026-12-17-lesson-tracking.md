@@ -67,7 +67,7 @@ Cases the spec implies and a person will meet. Each has a test in the batch name
 | 10.3  | Three places and the Groups page                            | #178             | 10.2; demo approved        | —     |
 | 8.9a  | Amounts for any period, rules                               | #127             | 8.8a                       | —     |
 | 10.4  | The calendar and the money                                  | #179             | 10.3, 8.9a; two demo gates | —     |
-| 8.11  | The cancel rule, owed lessons, free lesson: rules and data  | to be opened     | design OK; owner: DB       | local |
+| 8.11  | The cancel rule, owed lessons, free lesson: rules and data  | to be opened     | owner: DB change           | local |
 | 8.8b  | The actions on a lesson                                     | #173             | 8.11, 8.9a, 10.4; demo OK  | local |
 | 8.9b  | Two figures and the counts                                  | #180             | 8.8b, 8.11; demo approved  | —     |
 | 8.8c  | Dragging a planned lesson on a wide screen                  | #181             | 8.8b; demo approved        | —     |
@@ -526,14 +526,14 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 
 ### 8.11 — The cancel rule, owed lessons and the free lesson: rules and data (issue to be opened)
 
-Added on 2027-01-01, after the approval of this plan, because the owner gave a new rule. Rewritten the same evening to the rule that the owner confirmed at about 20:04 UTC. The design is [The cancel rule: owed lessons and the free lesson](../specs/2027-01-01-teacher-cancel-rule-design.md). **The owner has confirmed the rule, and has not approved the design yet.**
+Added on 2027-01-01, after the approval of this plan, because the owner gave a new rule. Rewritten the same evening to the rule that the owner confirmed at about 20:04 UTC. The design is [The cancel rule: owed lessons and the free lesson](../specs/2027-01-01-teacher-cancel-rule-design.md). **The owner approved the design on 2027-01-01 at about 22:00 UTC** ("Approve the design (Recommended)") and answered its two questions: a written-off lesson counts in "Earned", and a move always asks who wanted it.
 
 - **Why this number, and why here:** 8.11 is the first free number of Phase 8, and the number of a batch is its name, not its place. A letter of 8.8 would hide that it also changes the amounts, the counts and the database. It comes before the screens of 8.8b, because they are the first to write a cancelled or moved lesson.
 - **Goal:** one step calls a lesson off, with who, late or in time, and the new day now or later. The tables hold it, the free lesson and the write-off. No payment message changes because of it. The app can say what a group is owed.
 - **What she sees after the merge:** nothing new.
-- **Needs, before the work starts:** the owner's approval of the design and the answers to its two open questions. The first decides a check in the database, the second decides the step and the counts. The rules of 8.8a, 8.9a, 8.8b, 8.9b and 10.4 are merged.
-- **Needs, before the merge:** the owner's yes to the database change. The orchestrating session runs it: a trial on a temporary branch of Neon, then production.
-- **Files:** `shared/planner/types.ts`, `lesson-life.ts`, `amounts.ts`, `lesson-lists.ts`, `counts.ts`, `changes.ts`; `app/src/message.ts`; `server/planner/store.ts`, `save.ts`; the built entry `api/[...all].js`; `db/schema.ts` with one migration (`0004`, the next free number on 2027-01-01); `db/runbooks/restore-planner.sql`; `data-modeling.md`, where the `TBD` is replaced, DM-35, DM-38 and DM-40 are changed, and the new rule numbers are checked; the block "Names that several batches share" above. The design lists the merged tests that become wrong.
+- **Needs, before the work starts:** nothing is open. The design is approved, and the rules of 8.8a, 8.9a, 8.8b, 8.9b and 10.4 are merged.
+- **Needs, before the merge:** the owner's yes to the database change, migration `0004`. The approval of the design does not give it. The orchestrating session runs it: a trial on a temporary branch of Neon, then production.
+- **Files:** `shared/planner/types.ts`, `lesson-life.ts`, `amounts.ts`, `lesson-lists.ts`, `counts.ts`, `changes.ts`; `app/src/message.ts`; `server/planner/store.ts`, `save.ts`; the built entry `api/[...all].js`; `db/schema.ts` with one migration (`0004`, the next free number on 2027-01-01); `db/runbooks/restore-planner.sql`; `data-modeling.md`, where the drafts DM-47 to DM-50 become rules, DM-35, DM-38 and DM-40 are changed, and the new rule numbers are checked; the block "Names that several batches share" above. The design lists the merged tests that become wrong.
 - **Test focus, with ISTQB techniques** (component testing; the server, the migration and the runbook on PGlite are component integration testing):
   - decision table testing: who × late or in time × the new day now or later × an ordinary or a free lesson, with the payment, "Earned", "Owed" and the counts as results;
   - state transition testing: every step from every state, with each refused one, and the round trips "call off and undo", "give a day and take it away", "no longer owed and undo"; the undo that is refused while the free lesson has a lesson item;
@@ -544,7 +544,7 @@ Added on 2027-01-01, after the approval of this plan, because the owner gave a n
   - error guessing: the three cases of two devices in the design, each pinned with a DEF row and a `test.fixme`. The server answers `400`, and the repair is for 8.8b;
   - regression testing: for a planner in which nothing was called off, the messages, the answers of the server and the backup file are the same, byte for byte.
 - **Exit criteria:** the tests above pass; the migration runs on PGlite (the test database) and changes no row; the runbook restores a lesson that was called off and a free lesson on PGlite, also from a version of a row that is older than the columns; no screen offers a new step; the data rules are recorded with their final numbers. All of this can be met with what the batch ships. The change on production is a condition for the merge, not an exit criterion.
-- **Which screen batches take the new words:** 8.8b takes the sheet that calls a lesson off, the owed lessons in the panel with a way to choose a day and "No longer owed", the word on a free lesson, and "Owed: N lessons" on the group's card. 8.9b takes the counts. 8.8c takes the question "who?" after a drop, as the owner answers open question 2. 8.8b also takes the questions before a CSV import and before a group is deleted. Each shows them in its demo.
+- **Which screen batches take the new words:** 8.8b takes the sheet that calls a lesson off, the owed lessons in the panel with a way to choose a day and "No longer owed", the word on a free lesson, and "Owed: N lessons" on the group's card. 8.9b takes the counts. 8.8c takes the question "who?" after a drop. 8.8b also takes the questions before a CSV import and before a group is deleted. Each shows them in its demo.
 
 ### 8.8b — The actions on a lesson (#173)
 
@@ -572,7 +572,7 @@ Added on 2027-01-01, after the approval of this plan, because the owner gave a n
 ### 8.8c — Dragging (#181)
 
 - **Needs:** 8.8b; the demo approved.
-- **Changed on 2027-01-01:** a drop on another day is a move. Late, it asks who called the lesson off. In time, the owner decides (open question 2 of the [design](../specs/2027-01-01-teacher-cancel-rule-design.md)). The demo finds the quickest form.
+- **Changed on 2027-01-01:** a drop on another day is a move. It always asks who called the lesson off, in time and late (the owner: "Ask always"; [design](../specs/2027-01-01-teacher-cancel-rule-design.md)). The demo finds the quickest form.
 - **What she sees after the merge:** she can drag a lesson to another day or time.
 - **Delivers:** the line on dragging in Part 2 of the note. Wide screens only. The panel can do the same without dragging.
 - **Test focus:** a drop is a move or a new time by the rules of 8.8a; a drop on a day that cannot take the lesson goes back; a given or cancelled lesson cannot be dragged.
