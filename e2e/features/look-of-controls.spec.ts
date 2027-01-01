@@ -139,6 +139,14 @@ const measure = (page: Page) =>
           (element) => parseFloat(getComputedStyle(element).fontSize) < 13,
         )
         .map(named),
+      // A control that is squeezed hides a part of its own text or value.
+      cut: controls
+        .filter(
+          (element) =>
+            !element.matches("textarea") &&
+            element.scrollWidth > element.clientWidth + 1,
+        )
+        .map(named),
       controls: controls.length,
       under24: under(24, controls),
       under44: under(
@@ -178,6 +186,7 @@ screens.describe("Sizes on every screen — checklist-based testing", () => {
       const phone = await measure(page);
       expect(phone.controls).toBeGreaterThan(0);
       expect(phone.sideways).toEqual([]);
+      expect(phone.cut).toEqual([]);
       expect(phone.smallText).toEqual([]);
       expect(phone.under44).toEqual([]);
       expect(phone.under24).toEqual([]);
@@ -186,6 +195,7 @@ screens.describe("Sizes on every screen — checklist-based testing", () => {
       await page.setViewportSize(LAPTOP);
       const laptop = await measure(page);
       expect(laptop.sideways).toEqual([]);
+      expect(laptop.cut).toEqual([]);
       expect(laptop.smallText).toEqual([]);
       expect(laptop.under44OutsideAToolbar).toEqual([]);
       expect(laptop.under32).toEqual([]);
