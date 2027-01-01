@@ -25,6 +25,8 @@ export type Route =
   | { view: "newGroup" }
   | { view: "template" }
   | { view: "account" }
+  /** Account, at the text of the payment message (batch 10.2). */
+  | { view: "accountText" }
   /** The time zone dialog, over the account page (batch 8.7). */
   | { view: "timeZone" }
   /** The groups that still need details, one after another (batch 8.7). */
@@ -85,6 +87,8 @@ export const formatRoute = (route: Route): string => {
       return "#/template";
     case "account":
       return "#/account";
+    case "accountText":
+      return "#/account/text";
     case "timeZone":
       return "#/account/time-zone";
     case "setup":
