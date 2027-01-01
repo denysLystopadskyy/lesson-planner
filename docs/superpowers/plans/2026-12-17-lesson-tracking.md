@@ -296,6 +296,58 @@ const countsOf: (
   groupId: Id,
   month: MonthKey,
 ) => MonthCounts;
+
+// shared/planner/lesson-lists.ts — batch 8.8b, the rules. Built.
+// `planner` is the input of `applyAction`: timeZone, groups, lessons
+// the saved confirm_from, or this week's Monday in the account's zone
+const startOfConfirming: (
+  confirmFrom: DateKey | null,
+  now: Date,
+  timeZone: string,
+) => DateKey;
+// in the zone of the LESSON; with no start time, when its day ends
+const hasEnded: (lesson: LessonItem, now: Date) => boolean;
+const lessonLists: (
+  planner: LifePlanner,
+  confirmFrom: DateKey | null,
+  now: Date,
+) => {
+  toConfirm: LessonItem[];
+  earlier: LessonItem[]; // the line "N earlier lessons"
+  toReschedule: LessonItem[]; // postponed
+};
+// for the question, and again on "yes" with the same ids
+const completeAll: (
+  planner: LifePlanner,
+  lessonIds: readonly Id[],
+  now: Date,
+) => {
+  lessons: LessonItem[];
+  completed: Id[];
+  refused: { lessonId: Id; reason: Refusal }[];
+  sums: Record<string, number>; // minor units, by currency
+};
+// null: allowed. "cancel" is not paid; "cancelStillPaid" is the late one
+const stepsOf: (
+  planner: LifePlanner,
+  lessonId: Id,
+  now: Date,
+) => Record<LessonStep, Refusal | null>;
+// the days with a completed lesson
+const lockedDays: (
+  lessons: readonly LessonItem[],
+  groupId: Id,
+  month: MonthKey,
+) => DateKey[];
+const groupDeletionOf: (
+  planner: { groups: GroupItem[]; lessons: LessonItem[] },
+  groupId: Id,
+) => {
+  lessons: number; // every lesson item of the group
+  given: number; // completed
+  cancelledStillPaid: number;
+  lostByCurrency: Record<string, number>;
+};
 ```
 
 ## Phase 7 — Ground work
@@ -470,6 +522,7 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 
 ### 8.8b — The actions on a lesson (#173)
 
+- **Split on 2027-01-01,** so that more work runs at the same time, as the owner asked. **The rules of the lists** are a pull request of their own: [batch page](../../plan/p8-08b-lists.md), in review, she sees nothing new. The lines below are for **the screens**, which stay in issue #173.
 - **Needs:** 8.8a, 8.9a, 10.4; the demo approved.
 - **What she sees after the merge:** she can confirm, cancel and move lessons.
 - **Delivers:** the buttons **It was given**, **Cancel**, **Move** and **Undo**; the panel of a lesson with the actions that the rules of 8.8a allow; the cancel question (who and when); the bar with **Undo**; the line "1 lesson to confirm" with its lists and **Mark all as completed**; locked days in "Lesson dates"; the question before a group with given lessons is deleted.
