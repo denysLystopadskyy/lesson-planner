@@ -7,7 +7,7 @@ import {
   type DefaultsRefusal,
 } from "./defaults-draft";
 import { currencyChoices } from "./format";
-import { SavedLine } from "./SavedLine";
+import { SavedLine, type SaveWords } from "./SavedLine";
 
 /**
  * What a new group starts with: the price for each person, the currency and
@@ -22,7 +22,7 @@ const NOT_REFUSED: DefaultsRefusal = { price: null, minutes: null };
 type Props = {
   draft: DefaultsDraft;
   /** The words beside the button after a save, or null. */
-  saved: string | null;
+  saved: SaveWords | null;
   onChange: (next: DefaultsDraft) => void;
   onSave: () => void;
 };
@@ -113,7 +113,7 @@ export const DefaultsForm = ({ draft, saved, onChange, onSave }: Props) => {
         <button type="submit" className="primary">
           Save defaults
         </button>
-        <SavedLine>{saved}</SavedLine>
+        <SavedLine saved={saved?.done ?? false}>{saved?.words}</SavedLine>
       </div>
     </form>
   );

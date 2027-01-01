@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import styles from "./AccountView.module.css";
 import { cx } from "./cx";
 import { unfilledPlaceholders } from "./message";
-import { SavedLine } from "./SavedLine";
+import { SavedLine, type SaveWords } from "./SavedLine";
 
 /**
  * The text of the payment message, for all groups (plan batch 10.2; a dialog
@@ -10,7 +10,7 @@ import { SavedLine } from "./SavedLine";
  */
 type Props = {
   text: string;
-  saved: string | null;
+  saved: SaveWords | null;
   /** She came for the text: it has the focus, at the top of the screen. */
   startHere: boolean;
   onChange: (next: string) => void;
@@ -83,7 +83,7 @@ export const MessageTextForm = ({
               Back to the message
             </button>
           )}
-          <SavedLine>{saved}</SavedLine>
+          <SavedLine saved={saved?.done ?? false}>{saved?.words}</SavedLine>
         </div>
       </form>
     </>

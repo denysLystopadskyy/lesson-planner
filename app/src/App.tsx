@@ -48,6 +48,7 @@ import { ImportUndo } from "./StorageError";
 import { SyncIndicator, SyncNotice, syncText } from "./SyncIndicator";
 import { clearedItems, itemsOfCsv, withSavedGroup } from "./planner-edits";
 import { ReviewModal } from "./ReviewModal";
+import type { SaveWords } from "./SavedLine";
 import { SetupCard } from "./SetupCard";
 import { countsLine, type BackupData } from "./backup";
 import { deletePlanner } from "./planner-api";
@@ -629,9 +630,11 @@ export const App = () => {
   const stored = { settings, template };
   // Beside the button that she pressed: how the save stands, and "saved" only
   // after the server took it.
-  const savedWords = (pressed: boolean, words: string): string | null => {
+  const savedWords = (pressed: boolean, words: string): SaveWords | null => {
     if (!pressed) return null;
-    return unsaved ? syncText(sync, unsaved) : words;
+    return unsaved
+      ? { words: syncText(sync, unsaved), done: false }
+      : { words, done: true };
   };
   const closeQuestion = () => {
     setQuestion(null);
@@ -739,9 +742,7 @@ export const App = () => {
           onSaveCsv={exportCsv}
           onLoadCsv={askAboutCsv}
           onSignOut={() => {
-            leaveAccount(() => {
-              setQuestion({ kind: "sign out" });
-            });
+            setQuestion({ kind: "sign out" });
           }}
           onClearAll={() => {
             setQuestion({ kind: "clear", backupSaved: false });
@@ -782,7 +783,13 @@ export const App = () => {
         />
       )}
       {question?.kind === "sign out" && (
-        <SignOutQuestion onSignOut={signOutNow} onClose={closeQuestion} />
+        <SignOutQuestion
+          onSignOut={() => {
+            // After her yes, so that staying signed in loses nothing.
+            leaveAccount(signOutNow);
+          }}
+          onClose={closeQuestion}
+        />
       )}
       {question?.kind === "discard" && (
         <DiscardQuestion
