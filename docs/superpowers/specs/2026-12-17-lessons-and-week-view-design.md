@@ -88,6 +88,15 @@ are calculated when the page shows them and never stored (DM-4).
 
 ## Cancelling: who pays
 
+> **Replaced by the owner on 2027-01-01.** "Cancelled" and "rescheduled" are the same thing, and
+> no payment ever changes. In time, by anyone: the lesson is owed on another day, and the month
+> stays as paid. Late, by the participants: it counts as completed, or she moves it anyway. Late,
+> by the teacher: it is owed, and the group gets 1 free lesson. So all three rows below change,
+> and with them the cancel and move rows in "The life of a lesson", and the line in "The payment
+> message" that says that the amount of the month goes down. The rule and the examples
+> are in the approved design [The cancel rule: owed lessons and the free lesson](2027-01-01-teacher-cancel-rule-design.md).
+> Nothing of it is built yet. The old text is kept.
+
 The owner's two rules: if the participants cancel less than 24 hours before, the lesson
 stays paid although it does not take place. If the teacher cancels, the lesson gets a
 new date for free **(owner, approval)**. The other details were proposed and approved with the plan.

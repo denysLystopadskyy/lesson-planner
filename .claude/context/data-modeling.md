@@ -30,6 +30,35 @@ Owner decision, in chat, 2026-12-17, after reading RP-12.
   batch replaces two decisions of 2026-11-15 there: "no group ids" and "one row
   per key, not a normalised schema".
 
+## Decided on 2027-01-01 — the cancel rule, owed lessons and the free lesson
+
+The **rule** is decided by the owner, in chat, 2027-01-01, about 20:04 UTC ("Yes, this is the
+rule"). It replaces the rule of the same afternoon. **How it is stored** is decided too: the
+owner approved the
+[design](../../docs/superpowers/specs/2027-01-01-teacher-cancel-rule-design.md) the same day,
+about 22:00 UTC ("Approve the design (Recommended)"). Nothing is built yet; batch 8.11 builds
+it. Until then DM-35, DM-38 and DM-40 say what runs.
+
+- **"Cancelled" and "rescheduled" are the same thing.** "Rescheduled" means that the new day is
+  chosen at once, "cancelled" means that it is chosen later.
+- **No payment ever changes.**
+- **The participants, less than 24 hours before:** the lesson counts as completed, stays paid
+  and is not given again. She chooses each time: she can also move it anyway, as a favour. Then
+  it is held on the new day and paid once.
+- **The teacher, less than 24 hours before, cancelled or moved:** the lesson takes place on
+  another day, and the group gets 1 free lesson. 10 paid lessons become 11: 10 paid, 1 free.
+- **Anyone, 24 hours or more before:** the lesson takes place on another day, in most cases. No
+  free lesson. If it never gets a new day, it stays owed until she writes it off.
+- **The app remembers who cancelled in time:** two counts.
+- **A move always asks who wanted it,** in time and late ("Ask always (Recommended)").
+- **A paid lesson that she writes off counts in "Earned"** ("Yes, it counts (Recommended)").
+- **How it is stored:** the lesson that leaves its day says who called it off and whether it was
+  late (`called_off`); a free lesson points to that lesson (`free_for`); a free lesson that never
+  got a day and is no longer owed is a mark on that lesson (`free_written_off`); a new status
+  `written_off`.
+- **DM-47 to DM-50 are drafts in the design,** with the changes of DM-35, DM-38 and DM-40. Batch
+  8.11 makes them rules here, and checks the numbers at its merge.
+
 ## Choosing the shape
 
 - **DM-1. Start from the questions the app asks.** Write down the screens and
