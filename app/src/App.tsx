@@ -911,7 +911,7 @@ export const App = () => {
               goFromRow({ view: "groupDates", id, month }, "action");
             }}
             onEnterDetails={(id) => {
-              goFromRow({ view: "groupDetails", id }, "action");
+              goFromRow({ view: "groupDetails", id }, "details");
             }}
           >
             {toSetUp > 0 && (

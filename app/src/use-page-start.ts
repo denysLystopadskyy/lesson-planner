@@ -4,14 +4,22 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 export type ReturnPoint = {
   scroll: number;
   groupId: string;
-  /** The name of the group, or the button at the end of its row. */
-  part: "name" | "action";
+  /**
+   * The name of the group, **Enter details**, or the button at the end of its
+   * row.
+   */
+  part: "name" | "details" | "action";
 };
 
-const partOf = (main: HTMLElement | null, at: ReturnPoint) =>
-  main?.querySelector<HTMLElement>(
-    `[data-row-id="${at.groupId}"] [data-part="${at.part}"]`,
-  ) ?? null;
+const partOf = (main: HTMLElement | null, at: ReturnPoint) => {
+  const row = main?.querySelector(`[data-row-id="${at.groupId}"]`);
+  return (
+    row?.querySelector<HTMLElement>(`[data-part="${at.part}"]`) ??
+    // With the details saved, **Enter details** is gone from the row.
+    row?.querySelector<HTMLElement>('[data-part="action"]') ??
+    null
+  );
+};
 
 /**
  * Where a page starts (batch 10.3). A dialog brought this with it: the browser

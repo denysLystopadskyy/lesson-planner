@@ -165,6 +165,7 @@ export const GroupsPage = ({
                   <button
                     type="button"
                     className={cx(rows.details)}
+                    data-part="details"
                     aria-label={`Enter details: ${name}`}
                     onClick={() => {
                       onEnterDetails(id);
