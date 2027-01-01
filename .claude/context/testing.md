@@ -778,6 +778,13 @@ is not coverage. GitHub Actions is the container runtime.
   tested. Go to Groups first (`openGroups`).
 - **Before a picture the mouse leaves the page** (batch 10.3), or the button of
   the last click has its hover look in the baseline.
+- **A small difference keeps the old picture.** `--update-snapshots` writes a file
+  only when the comparison fails, and a few pixels do not fail it. To make the
+  macOS set again use `--update-snapshots=all`, and look at every picture (batch
+  10.3: two kept an old hover look).
+- **Compare the macOS and the Linux picture of a screen by eye.** A line that just
+  fits on one of them breaks on the other, and then on a real phone too (batch
+  10.3: the start card had 0.4 pixels to spare).
 - **A picture waits for the fonts** (batch 10.1). The `page` fixture waits once
   after the first layout, and the visual spec waits again before each picture.
 - Emoji icons were a source of pixel changes. Batch
