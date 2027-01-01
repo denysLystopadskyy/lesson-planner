@@ -72,7 +72,7 @@ For the period of today, the caller writes `periodOf(kind, todayIn(now, planner.
 | A given lesson is worth what was saved on it: price × people, in the saved currency                                                        | The same table ("saved at that time"), DM-5. `close` in `lesson-life.ts` saves it for both steps                                          |
 | A planned lesson is worth the price × the people of the group **now**, in the currency of the group now                                    | The same table, the row "To confirm"                                                                                                      |
 | Its price is the price of the month it is **charged** in, not of the month of its date                                                     | The same section: "The price is the price of the month the lesson is charged in". DM-35                                                   |
-| A group with no number of people gives no amount for its planned lessons, and is reported                                                  | The same section: "never read as 1". The redesign: the line stays "when it applies"                                                       |
+| A group with no number of people gives no amount for its planned lessons, and is reported                                                  | The same section: "never read as 1". The redesign: the two lines "stay when they apply"                                                   |
 | A lesson belongs to a period by its own stored date. Nothing is converted                                                                  | The redesign: "A lesson belongs to the period by its own date", "A lesson is drawn at its own stored date and time; nothing is converted" |
 | The time zone of the account says which day is today, and so which period she sees first                                                   | The redesign: "All dates follow the time zone of the account"                                                                             |
 | Days of another month that the month view draws do not count                                                                               | The redesign, Part 2                                                                                                                      |
@@ -148,12 +148,72 @@ whether a lesson counts.
 ## Tasks
 
 - [x] Red: the stub and the tests.
-- [ ] Green: the rules.
-- [ ] Fault seeding.
-- [ ] Records: the plan block, the hub, data-modeling.md.
+- [x] Green: the rules.
+- [x] Fault seeding.
+- [x] Records: the plan block, the hub, data-modeling.md.
 
 ## TDD log
 
-| Step | Commit | Command | Result |
-| ---- | ------ | ------- | ------ |
-| Red  |        |         |        |
+| Step  | Commit    | Command                                  | Result                                                                                        |
+| ----- | --------- | ---------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Red   | `1c29ac0` | `npx vitest run app/src/amounts.test.ts` | fails with: `not implemented` (113 failed; the one that passes counts the cells of the table) |
+| Green | `d9d5262` | `npx vitest run app/src/amounts.test.ts` | passes (114)                                                                                  |
+
+## Acceptance criteria
+
+The four lines of issue #127. No screen shows them yet, so they are met here at component level.
+
+- [x] **Given** a group of four people at 500 **When** one lesson is completed **Then** "Given" is 2,000. (C2)
+- [x] **Given** a group with no number of people **When** it has a planned lesson in the period **Then** the group is
+      reported, and the lesson is in no amount. (C1, C4)
+- [x] **Given** a lesson that the participants cancelled late **When** the period is added up **Then** it is in "Given",
+      and in the part that did not take place. (C1)
+- [x] **Given** lessons at both ends of a day, a week and a month **When** the period is added up **Then** only those
+      whose own date is in it count, in the time zone of the account. (C6, C7)
+- [x] **Given** lessons in two currencies **When** the period is added up **Then** each currency has its own amounts. (C3)
+
+## Exit criteria
+
+- [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`, `test:unit`, `test:e2e` exit 0
+      in CI.
+- [x] Coverage: 113 / 113 coverage items.
+- [x] The TDD log is complete.
+- [x] Every new anomaly has a DEF row or an explanation on this page. None was found.
+- [x] The whole suite passes with no other change, and the payment message stays the same byte for byte: nothing imports
+      the new module.
+- [x] Counts: `test:unit` 2501 passed, 12 skipped (114 new). `test:e2e` is unchanged: no spec was added.
+
+## Confirmation and regression testing
+
+No defect is fixed here. **Impact analysis:** only the test imports `shared/planner/amounts.ts`, so the app and the
+built API entry are the same as before. The full suites run as regression testing, with the golden payment messages.
+
+## Fault seeding
+
+29 faults, each put in alone. All were caught.
+
+| Defects put in on purpose                                                                                                                                                                                                                                                                                   | Caught by    |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| **The period, 9 faults:** the first day left out; the last day left out; the charged month decides; the week starts on Sunday; the week has six days; every month has 31 days; the dates in the zone of the device; the weekday in the zone of the device; given lessons of a group that is not there count | C2, C5 to C7 |
+| **The value, 7 faults:** the price of the month of the date; the price of the group and not of the month; a given lesson at the price and people of now; a given lesson in the currency of now; one total for all currencies; 32 bits for given and for planned lessons                                     | C2, C3, C8   |
+| **Which lesson counts, 9 faults:** late cancelled not in "Given"; completed counted as not held; the late part not named; "Given" missing in the second figure; postponed, moved or cancelled in time counted as planned; only planned lessons that have ended; only those that have not                    | C1           |
+| **No number of people, 4 faults:** counted as 1; not reported; every such group reported; the order of the lessons                                                                                                                                                                                          | C1, C4       |
+
+## Results
+
+- The commands of the exit criteria passed locally, except `test:e2e`, which runs in CI.
+- **Not verified:** nobody has seen these figures on a screen. That comes with 10.4 and 8.9b. Node ran the tests; no
+  browser has run the module.
+
+## Still open
+
+- **10.4:** leave a hidden group out of `groups`. Remove `mondayOf` and `addDays` from `app/src/week.ts` when the week
+  list goes, with the test that compares them.
+- **8.8b:** "Has this lesson ended?" for the line "1 lesson to confirm".
+- **Two comments name the old batch.** `shared/planner/types.ts` (`OpenRequest`) and `db/schema.ts` say that 8.9 sets the
+  start of confirming. The plan moved that to 8.8b, which can correct both.
+
+## Merge order and dependencies
+
+Depends on 8.8a. Deployable: yes. The live app does not load the new module. **The way back:** `git revert`; nothing is
+stored.

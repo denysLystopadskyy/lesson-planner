@@ -96,6 +96,7 @@ Owner decision, in chat, 2026-12-17, after reading RP-12.
   December 23:00 UTC on a machine in Central European Time. **(ours)**
 - **DM-30. Multiply money as `bigint`.** `integer * integer` stays an `integer`
   and fails above about 2.1 billion. **(ours**; checked on 2026-12-17**)**
+  This is about Postgres. For JavaScript see DM-37.
 
 - **DM-31. A limit refuses only what a save adds** (batch 8.2, 2026-12-18). A
   value that was stored before the limit existed stays, and never blocks a
@@ -185,10 +186,34 @@ Owner decision, in chat, 2026-12-17, after reading RP-12.
     is the first one, and a missing one is as much later as the clocks jumped
     (what `Temporal` calls "compatible"). It uses `Intl`: on 2026-12-31 stable
     Safari and Node 24 have no `Temporal`, and a polyfill is about 20 kB for one
-    question. Batch 8.9 uses the same function for "has this lesson ended?".
+    question. Batch 8.8b uses the same function for "has this lesson ended?"
+    (the line "1 lesson to confirm"); the amounts of 8.9a do not ask it.
     Replace it by `Temporal` when both have it. **(ours)**
   - **The steps of a lesson are checked in the app only** (the owner):
     [backend.md](backend.md).
+
+- **Built in batch 8.9a (2027-01-01).** The money of a day, a week or a month,
+  in `shared/planner/amounts.ts`
+  ([8.9a page](../../docs/plan/p8-09a-amounts.md), with the source of each rule).
+  No table changed, and nothing of it is stored (DM-4).
+  - **DM-37. In JavaScript, money is a whole number of minor units in a plain
+    `number`, and a screen divides by 100 at the very end.** A sum is exact up to
+    9,007,199,254,740,991, which is about 180,000 of the dearest lessons
+    (1,000,000.00 × 500 people). So no `bigint` and no library. Never use a
+    32-bit operation such as `| 0` on an amount. **(ours)**
+  - **DM-38. A given lesson is worth what was saved on it, a planned one what
+    its group says now.** Given is completed, or cancelled late: price, people
+    and currency come from `earned`, never from the group. Planned: the price
+    of its **charged** month × the people of the group, in the group's currency.
+    After a change of currency a period can show both. **(the design of
+    2026-12-17)**
+  - **DM-39. A lesson belongs to a day, a week or a month by its own stored
+    date.** Nothing is converted between time zones. The zone of the account
+    says only which day is today. So the money of a month is not the sum of its
+    payment messages, which count by the charged month (DM-35). **(the design
+    of 2026-12-31)**
+  - **An unknown number of people is never read as 1.** The planned lessons of
+    such a group give no amount, and `groupsWithoutNumber` names the group.
 
 ## Changes and history
 
