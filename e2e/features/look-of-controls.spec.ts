@@ -506,6 +506,27 @@ manyGroups.describe(
   },
 );
 
+/**
+ * The line of the start card had 0.4 pixels to spare on one machine, and broke
+ * in two on another: 32 pixels that the first group stood lower.
+ */
+manyGroups.describe(
+  "10.3 C13 the first group on a phone — boundary value analysis",
+  () => {
+    manyGroups(
+      "with twelve groups to set up, the start card is one line, and it is at 280",
+      async ({ actor, page }) => {
+        const { groupsPage, groupSetup } = actor.abilityTo(BrowseTheWeb);
+        await page.setViewportSize({ width: 375, height: 667 });
+        await actor.attemptsTo(openGroups());
+        await expect(groupSetup.card).toContainText("12 to go");
+        const row = await groupsPage.row("Group 1").boundingBox();
+        expect(Math.round(row?.y ?? NaN)).toBeLessThanOrEqual(280);
+      },
+    );
+  },
+);
+
 const calendarOnPhone = configureTest({ serverState: planner() });
 
 calendarOnPhone.describe(
