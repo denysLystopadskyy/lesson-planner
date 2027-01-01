@@ -1,5 +1,5 @@
 import { type LifePlanner, monthPriceMinor } from "./lesson-life.ts";
-import type { DateKey, Id } from "./types.ts";
+import type { DateKey, GroupItem, Id, LessonItem } from "./types.ts";
 
 /**
  * The money of a day, a week or a month (batch 8.9a): "Given" and "If every
@@ -71,6 +71,26 @@ export const periodOf = (kind: PeriodKind, on: DateKey): Period => {
         last: dateKey(year, month + 1, 0),
       };
   }
+};
+
+/** What one lesson is worth, and what the amount is made of. */
+export type LessonValue = {
+  priceMinor: number;
+  currency: string;
+  /** `null`: the number of people of the group is not known. */
+  participants: number | null;
+  /** The price × the people; `null` when the number is not known. */
+  valueMinor: number | null;
+};
+
+export const lessonValueOf = (
+  _group: Pick<
+    GroupItem,
+    "currency" | "months" | "participants" | "priceMinor"
+  >,
+  _lesson: Pick<LessonItem, "chargedMonth" | "earned" | "status">,
+): LessonValue | null => {
+  throw new Error("not implemented");
 };
 
 /**
