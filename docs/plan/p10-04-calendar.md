@@ -180,6 +180,9 @@ The whole record, with every answer in its order, is on the issues:
 - Else the price, the currency, the people and the value. `participants` and `valueMinor` are `null` when the number of
   people is not known. So the panel can say "No number of people" and never multiplies.
 - `amountsOf` adds these values. Fault V6 shows it: one fault in the function fails the tests of both.
+- **One output differs from before, for a lesson that cannot be stored:** a planned lesson with `earned`. It was in "given",
+  and now it is only in "if every lesson is given". `lessonProblem` and the database refuse such a lesson. The review compared
+  the old and the new `amountsOf` on 3,000 random planners and found no difference.
 
 ### The colour and the letters of a group
 
@@ -213,6 +216,8 @@ colour 1. So the sign must be saved before the list of groups can change.
 - **Part B fills it at her first edit:** every edit of the planner takes the groups through `withSigns` first and saves
   them with the edit. Before that edit nothing can have changed, so the signs on the screen are already the ones it saves.
 - **An import** fills the signs in the same way, for a backup file from before this batch.
+- **`null` and a missing field mean the same:** not given yet. The database gives `null`, and a saved item lacks the field.
+- **34 groups with one first letter get 34 signs.** The next one gets the plain letters again. This is accepted.
 - **The limit:** a group that an old tab adds, deletes or moves in between. The next edit of the new version then gives the
   missing signs as they are at that time.
 
@@ -229,7 +234,10 @@ plain one.
 money does not use it.** It is for the check that the library and `periodOf` show the same days.
 
 `calendar-range.recorded.json` holds 54 ranges that FullCalendar 7.2.0 gave in Chromium on 2027-01-01. They are recorded,
-not written by hand. The 5,976 cases of stage 1 ran in the trial and are **not** part of this suite.
+not written by hand. **How:** the page of the trial in RP-18 went to each date in each view, once for each time zone of an
+account, and a script saved `currentStart` and `currentEnd` of the view. The three time zones of the browser gave the same file.
+The script is not in the repository. **The file is fixed, so it cannot notice a new version of the library.** The live check is
+C16, in Part B. The 5,976 cases of stage 1 ran in the trial and are **not** part of this suite.
 
 ### The view that she used last
 
@@ -253,9 +261,19 @@ merge without them.
      every edit loses them.
    - After a revert of the code, a tab of this version is refused by the old server ("not a field the planner holds"),
      until she reloads. Batch 8.6c had the same limit.
-2. **The screens:** everything in the test conditions C14 to C31.
-3. **The dependency:** `@fullcalendar/react` 7.2.0 and `temporal-polyfill` 1.0.9.
-4. **Clean up:** `mondayOf` and `addDays` of `app/src/week.ts` go with the old week list. One test of `amounts.test.ts`
+2. **Notes of the review of Part A, for the builder of Part B:**
+   - **Check an imported sign before `withSigns`.** A stored colour that is not 1 to 8 does not disturb the other groups, but
+     `withSigns` leaves it as it is, and the database refuses it.
+   - **`isGroupLetters` looks only at the length and at spaces.** It accepts U+0000 and half of a surrogate pair. The check of
+     a group must also call `isStorableText`, as it does for the name.
+   - **The same letters twice, for life:** group "TC" is deleted, a new group takes "TC", and then the old one comes back, by
+     Undo, by an import or by the restore file. **To decide:** do both keep "TC", or does one get new letters?
+   - **For the owner's card with the real screens:** the numbers can mislead. "Group 1", "Group 10" and "Group 2" give G1, G2
+     and G3. "B1 Monday", "B1 Morning" and "B2 Evening" give BM, B2 and BE, so a B1 group shows "B2". "Anna B" and "Анна В"
+     give AB and А2. These pairs look alike and are not caught: Ё and Ë, Ї and Ï, and the letters "ТЗ" beside "T3".
+3. **The screens:** everything in the test conditions C14 to C32.
+4. **The dependency:** `@fullcalendar/react` 7.2.0 and `temporal-polyfill` 1.0.9.
+5. **Clean up:** `mondayOf` and `addDays` of `app/src/week.ts` go with the old week list. One test of `amounts.test.ts`
    uses them.
 
 ## Product risks
@@ -288,22 +306,23 @@ so they count as medium. The numbers of the other rows are the builder's.
 `app/src/calendar-range.test.ts`, `W` `app/src/calendar-view.test.ts`, `S` `api/planner-schema.test.ts` and `H`
 `api/planner-history.test.ts`.
 
-| ID  | Test condition                                   | Test level                    | Test type             | Technique                        | Coverage items                                                                                                            | File |
-| --- | ------------------------------------------------ | ----------------------------- | --------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---- |
-| C1  | The value of one lesson                          | Component testing             | Functional, black-box | Decision table testing           | 15: 6 states × number of people known or not; another charged month; a free lesson; the dearest lesson                    | V    |
-| C2  | The value is the lesson's part of the period     | Component testing             | Functional, black-box | Metamorphic testing              | 4: planned, charged in another month, completed, cancelled and still paid                                                 | V    |
-| C3  | The letters that a name gives                    | Component testing             | Functional, black-box | Equivalence partitioning         | 20: words, digits, spaces, signs, Cyrillic, letters in two parts, ß, emoji, letters above 65,536                          | G    |
-| C4  | Two groups never get the same letters            | Component testing             | Functional, black-box | Equivalence partitioning         | 7: the second, the third, the order, the same position, letters of her own, look-alike letters, 20 groups                 | G    |
-| C5  | The colour of a group                            | Component testing             | Functional, black-box | Boundary value analysis, 3-value | 9: 0, 1, 7, 8, 9 and 17 groups; groups 1 and 9; a free colour; the colour with the fewest groups                          | G    |
-| C6  | A group keeps its sign for life                  | Component testing             | Functional, black-box | Metamorphic testing              | 15: nine groups, each one deleted; another order; new names; a new first group; the same object; nothing given is changed | G    |
-| C7  | The limits of a colour and of the letters        | Component testing             | Functional, black-box | Boundary value analysis, 3-value | 22: 9 colours, 13 letters                                                                                                 | G    |
-| C8  | The days that the library shows are `periodOf`'s | Component testing             | Functional, black-box | Boundary value analysis          | 57: 3 zones × 3 views × 6 dates, recorded; 2 device zones; one week worked out by hand                                    | R    |
-| C9  | The view that she used last                      | Component testing             | Functional, black-box | Equivalence partitioning         | 14: 3 views; the first time; only the last one; 6 wrong values; a refused read and write; the name of the key             | W    |
-| C10 | The checks of the two columns, and the app's     | Component integration testing | Functional, black-box | Boundary value analysis, 3-value | 18: 7 colours and 11 letters, in the database and in `limits.ts`                                                          | S    |
-| C11 | The code of before works with the columns        | Component integration testing | Functional, black-box | Equivalence partitioning         | 5: an old row, today's insert and update, a saved group keeps its sign, a replaced planner has none                       | S, H |
-| C12 | The restore file brings the sign back            | Component integration testing | Functional, black-box | State transition testing         | 8: part A and part B × a history with and without the columns; in part B a group unchanged, changed and deleted           | H    |
+| ID  | Test condition                                   | Test level                    | Test type             | Technique                        | Coverage items                                                                                                                                                                          | File |
+| --- | ------------------------------------------------ | ----------------------------- | --------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| C1  | The value of one lesson                          | Component testing             | Functional, black-box | Decision table testing           | 15: 6 states × number of people known or not; another charged month; a free lesson; the dearest lesson                                                                                  | V    |
+| C2  | The value is the lesson's part of the period     | Component testing             | Functional, black-box | Metamorphic testing              | 4: planned, charged in another month, completed, cancelled and still paid                                                                                                               | V    |
+| C3  | The letters that a name gives                    | Component testing             | Functional, black-box | Equivalence partitioning         | 20: words, digits, spaces, signs, Cyrillic, letters in two parts, ß, emoji, letters above 65,536                                                                                        | G    |
+| C4  | Two groups never get the same letters            | Component testing             | Functional, black-box | Equivalence partitioning         | 22: the second, the third, the order, the same position, letters of her own, look-alike letters, 20 groups; saved look-alike letters; each of the 13 look-alike pairs; 34 and 35 groups | G    |
+| C5  | The colour of a group                            | Component testing             | Functional, black-box | Boundary value analysis, 3-value | 13: 0, 1, 7, 8, 9 and 17 groups; groups 1 and 9; a free colour; the colour with the fewest groups; beside a stored 0, 9, 10 and 1.5                                                     | G    |
+| C6  | A group keeps its sign for life                  | Component testing             | Functional, black-box | Metamorphic testing              | 15: nine groups, each one deleted; another order; new names; a new first group; the same object; nothing given is changed                                                               | G    |
+| C7  | The limits of a colour and of the letters        | Component testing             | Functional, black-box | Boundary value analysis, 3-value | 22: 9 colours, 13 letters                                                                                                                                                               | G    |
+| C8  | The days that the library shows are `periodOf`'s | Component testing             | Functional, black-box | Boundary value analysis          | 57: 3 zones × 3 views × 6 dates, recorded; 2 device zones; one week worked out by hand                                                                                                  | R    |
+| C9  | The view that she used last                      | Component testing             | Functional, black-box | Equivalence partitioning         | 15: 3 views; the first time; only the last one; 6 wrong values; a refused read and write; the name of the key, and that it is no old key                                                | W    |
+| C10 | The checks of the two columns, and the app's     | Component integration testing | Functional, black-box | Boundary value analysis, 3-value | 18: 7 colours and 11 letters, in the database and in `limits.ts`                                                                                                                        | S    |
+| C11 | The code of before works with the columns        | Component integration testing | Functional, black-box | Equivalence partitioning         | 5: an old row, today's insert and update, a saved group keeps its sign, a replaced planner has none                                                                                     | S, H |
+| C12 | The restore file brings the sign back            | Component integration testing | Functional, black-box | State transition testing         | 8: part A and part B × a history with and without the columns; in part B a group unchanged, changed and deleted                                                                         | H    |
+| C34 | An empty value of the database is no sign        | Component testing             | Functional, black-box | Equivalence partitioning         | 5: both empty; only the letters empty; only the colour empty; only a colour; only letters                                                                                               | G    |
 
-**194 coverage items, all covered.**
+**219 coverage items, all covered.** C34 came with the review.
 
 **Part B. None is covered yet.** The items are counted when the tests are written.
 
@@ -356,12 +375,17 @@ so they count as medium. The numbers of the other rows are the builder's.
 | Red   | `3e1d813` | `npx vitest run api/planner-history.test.ts`                                  | fails with: `column "color" of relation "groups" does not exist` (4 failed)                              |
 | Green | `c62b0ef` | `npx vitest run api/planner-schema.test.ts`                                   | passes (97)                                                                                              |
 | Green | `c574620` | `npx vitest run api/planner-history.test.ts`                                  | passes (24)                                                                                              |
+| Red   | `fb648e4` | `npx vitest run app/src/group-signs.test.ts`                                  | fails with: `Cannot read properties of null (reading 'replace')` (4 failed, 76 passed)                   |
+| Green | `04163f0` | `npx vitest run app/src/group-signs.test.ts`                                  | passes (80)                                                                                              |
+| Test  | `bd99ada` | `npx vitest run app/src/group-signs.test.ts app/src/calendar-view.test.ts`    | Characterization from the review. Passes at once (112); each test fails on its own fault, N1 to N7       |
 | Test  | `8d6f9b6` | `npx vitest run api/planner-history.test.ts`                                  | Characterization (C11). Passes at once (26). One test fails on fault S1, the other on the default colour |
 
 - **Red `6407c77`, `541648e` and `b7b56fe`:** new modules and functions as stubs. In the last one two tests pass: one counts
   the recorded cases, and one reads the name of the key.
 - **Red `3e1d813`:** 20 tests of the schema and 4 of the history fail, each because a column or the migration is missing.
-- **`main` was merged twice** into the branch, and nothing was rebased, so every commit above keeps its name.
+- **Red `fb648e4`:** the three empty values of C34, and a stored colour 10. The other three wrong colours (0, 9 and 1.5) pass
+  there already.
+- **`main` was merged three times** into the branch, and nothing was rebased, so every commit above keeps its name.
 - **The columns alone, `c62b0ef`:** the whole unit suite ran there. 2,877 tests passed and 3 failed: the three tests of the
   restore file that the next commit makes pass. So today's server works with the columns. The fourth new test of the
   restore file, "a version from before the columns leaves the group its colour and letters", passes there already: the
@@ -451,12 +475,12 @@ error and changes nothing.
 
 ## Texts for the context files
 
-Part A records its own decisions: DM-45 and DM-46 in `data-modeling.md`, and the columns in `backend.md`. These texts go in
+Part A records its own decisions: DM-45 and DM-46 in `data-modeling.md`, the columns in `backend.md`, and the key of the last
+view in `storage-data-contract.md`, as prepared. These texts go in
 with Part B, because nothing of them is true before:
 
 - **data-modeling.md:** _A save that does not name a new field keeps what is stored. Only a value replaces a value._
-- **storage-data-contract.md:** _`lessonCalendarView` in `localStorage` holds `day`, `week` or `month`: the view used last in
-  this browser. It is the only key that the app writes itself, and it holds nothing of the planner._
+- **storage-data-contract.md:** the key `lessonCalendarView` is then in use.
 - **backend.md:** the two limits about old tabs above.
 - **react-migration.md or the file that the owner names for dependencies:** FullCalendar 7.2.0, with a link to RP-18.
 - **The plan:** the two fields of `GroupItem` in "Names that several batches share".
@@ -467,11 +491,11 @@ with Part B, because nothing of them is true before:
 
 - [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`, `test:unit`, `test:e2e` exit 0
       in CI.
-- [x] Coverage: 194 / 194 coverage items (C1 to C12).
+- [x] Coverage: 219 / 219 coverage items (C1 to C12 and C34).
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page. None was found.
 - [x] No code that runs on production names the two columns, and the pull request adds no dependency.
-- [x] Counts: `test:unit` 3,195 passed, 12 skipped (189 new). `test:e2e` 545 passed, 11 skipped; no spec changed.
+- [x] Counts: `test:unit` 3,220 passed, 12 skipped (214 new). `test:e2e` 545 passed, 11 skipped; no spec changed.
 
 **Part B:** the same commands, C13 to C33, the release steps for the columns, and the card that compares the real screens
 with the demo. Not started.
@@ -488,30 +512,35 @@ No defect is fixed here. **Impact analysis of Part A:**
 
 ## Fault seeding
 
-49 faults, each put in alone on 2027-01-01. All are caught.
+59 faults, each put in alone on 2027-01-01. All are caught. After the review, the 21 faults of the signs ran again with the 10
+new ones.
 
-| Defects put in on purpose                                                                                                                                                                                                                                                                                                                                           | Caught by |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| **V, 7 in `lessonValueOf`:** the price of the group and not of the month; an unknown number is 1; a given lesson takes today's values; a cancelled one that is not paid counts; 32 bits; 1 too much; the currency of the group for a given lesson. **Each one fails `lesson-value.test.ts` and `amounts.test.ts`**                                                  | C1, C2    |
-| **G, 17 in `group-signs.ts`:** saved colours or letters not counted; look-alike letters not seen; the order of the list; no order by id; letters in two parts; units of UTF-16; small letters; the hyphen; the comma; always colour 1; the last free colour; only 2 to 9; a saved colour or saved letters made again; always a new object; new letters not reserved | C3 to C6  |
-| **L, 4 in `limits.ts`:** nine colours; three letters; UTF-16; a space                                                                                                                                                                                                                                                                                               | C5, C7    |
-| **R, 4 in `calendar-range.ts`:** the end belongs to the range; the end less 24 hours; the first day in UTC; the zone of the device                                                                                                                                                                                                                                  | C8        |
-| **W, 5 in `calendar-view.ts`:** another first view; any stored value; another key; a refused write or read stops her                                                                                                                                                                                                                                                | C9        |
-| **D, 6 in the migration:** colour 0; colour 9; bytes; spaces; colour 1 as a default; letters that must be there                                                                                                                                                                                                                                                     | C10, C11  |
-| **B, 5 in the restore file:** part A forgets the colour, empties the colour, empties the letters; part B keeps the colour of now, empties the letters                                                                                                                                                                                                               | C12       |
-| **S1 in `save.ts`:** a save empties the colour. It proves "a changed group keeps its sign" of `8d6f9b6`. The colour 1 as a default, above, proves the other test of that commit, "a replacement … leaves its groups without one"                                                                                                                                    | C11       |
+| Defects put in on purpose                                                                                                                                                                                                                                                                                                                                           | Caught by       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| **V, 7 in `lessonValueOf`:** the price of the group and not of the month; an unknown number is 1; a given lesson takes today's values; a cancelled one that is not paid counts; 32 bits; 1 too much; the currency of the group for a given lesson. **Each one fails `lesson-value.test.ts` and `amounts.test.ts`**                                                  | C1, C2          |
+| **G, 17 in `group-signs.ts`:** saved colours or letters not counted; look-alike letters not seen; the order of the list; no order by id; letters in two parts; units of UTF-16; small letters; the hyphen; the comma; always colour 1; the last free colour; only 2 to 9; a saved colour or saved letters made again; always a new object; new letters not reserved | C3 to C6        |
+| **L, 4 in `limits.ts`:** nine colours; three letters; UTF-16; a space                                                                                                                                                                                                                                                                                               | C5, C7          |
+| **R, 4 in `calendar-range.ts`:** the end belongs to the range; the end less 24 hours; the first day in UTC; the zone of the device                                                                                                                                                                                                                                  | C8              |
+| **W, 5 in `calendar-view.ts`:** another first view; any stored value; another key; a refused write or read stops her                                                                                                                                                                                                                                                | C9              |
+| **D, 6 in the migration:** colour 0; colour 9; bytes; spaces; colour 1 as a default; letters that must be there                                                                                                                                                                                                                                                     | C10, C11        |
+| **B, 5 in the restore file:** part A forgets the colour, empties the colour, empties the letters; part B keeps the colour of now, empties the letters                                                                                                                                                                                                               | C12             |
+| **N, 10 after the review:** half a sign is a whole one (N1); saved letters compared as text (N2); the pair X missing (N3); Н paired with N (N4); two pairs changed (N5); another name of the key (N6); "??" when nothing is free (N7); `null` is a saved colour (N8); `null` is saved letters (N9); a wrong colour is counted (N10)                                 | C4, C5, C9, C34 |
+| **S1 in `save.ts`:** a save empties the colour. It proves "a changed group keeps its sign" of `8d6f9b6`. The colour 1 as a default, above, proves the other test of that commit, "a replacement … leaves its groups without one"                                                                                                                                    | C11             |
 
 ## Results
 
-Part A, on 2027-01-01, on the branch with `main` at `89c073c` merged in:
+Part A, on 2027-01-01, on the branch with `main` at `5bf7c9d` merged in, after the fix round:
 
-- `test:unit`: 3,195 passed, 12 skipped. 189 tests are new.
+- `test:unit`: 3,220 passed, 12 skipped. 214 tests are new.
 - `test:e2e`: 545 passed, 11 skipped. No spec changed.
 - `format:check`, `lint`, the three type checks and `check:pii` exit 0.
-- `scripts/check-tdd-evidence.mjs` ran locally at `8951f59`: each of the five Red rows fails at its commit with the stated message and
+- `scripts/check-tdd-evidence.mjs` ran locally: each of the six Red rows fails at its commit with the stated message and
   passes at the head.
 - `api/[...all].js` is unchanged after `npm run build:api`.
 - No dependency is added, and nothing ran on Neon.
+- **Review of #192** at `faaf271`, by an independent reader who seeded 72 faults and reran every Red and Green: no blocker.
+  It confirmed that no deployed code touches the two columns. The fix round made `null` mean "no sign", kept a wrong stored
+  colour from disturbing the next group, and added 25 tests.
 
 - **Not verified:** the columns on Neon; the live library beside `periodOf` (C16); a real phone; a real screen reader;
   dragging on a laptop with a touch screen; text at 200 %.

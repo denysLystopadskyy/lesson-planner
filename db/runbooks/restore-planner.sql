@@ -45,6 +45,9 @@
 -- version that holds none, such as one from before those columns, leaves the
 -- group the ones it has now: a group keeps its sign for life. If the group is
 -- gone, they stay empty and the app gives new ones.
+-- A restored group can come back with the letters that a newer group took in
+-- the meantime. Then both show the same letters until she changes one in Edit:
+-- look at `select name, letters from groups where user_id = '{{SUB}}'`.
 -- A history id of another user matches no row: every statement of PART A
 -- changes nothing ("INSERT 0 0", "UPDATE 0").
 

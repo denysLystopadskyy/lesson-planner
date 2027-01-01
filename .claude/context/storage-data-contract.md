@@ -11,6 +11,17 @@ and for the database decision of 2026-09-09 the
 > move from the `data` document into tables, and groups will get ids. See
 > [data-modeling.md](data-modeling.md).
 
+## Prepared in batch 10.4, rules (2027-01-01) — the view used last, not used yet
+
+- **`lessonCalendarView` in `localStorage`** will hold one of three words: `day`,
+  `week` or `month`. It is the view of the calendar that was used last in this
+  browser. Any other value, or a browser that blocks its storage, means the week.
+- **It holds nothing of the planner,** so it is no planner key. Its name starts
+  like none of the keys below, and the checks of batch 7.5 stay true.
+- **No code writes it yet.** `app/src/calendar-view.ts` has the rule, and the
+  screens of batch [10.4](../../docs/plan/p10-04-calendar.md) will call it. Then it
+  is the only key that the app itself writes.
+
 ## Built in batch 7.5 (2026-12-18) — the app reads and writes no planner key
 
 Owner decision of 2026-12-17 (issue #104, option B), built in batch

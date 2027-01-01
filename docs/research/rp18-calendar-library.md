@@ -72,7 +72,7 @@ Compressed (`gzip -9`), against a page with React only, built the same way [trie
 - **The right mapping:** `first = todayIn(currentStart, zone)` and `last = todayIn(currentEnd − 1 ms, zone)`. It fits `periodOf` in all **5,976** cases that we tried: day, week and month over 800 days, four account zones and two browser zones, with the clock changes in them [tried].
 - **The easy mapping is wrong:** one day less than the end, read in UTC, was wrong in 4,482 of the same cases.
 - In month view, `startStr` and `endStr` name the whole grid (28 December to 31 January), not the month.
-- **So the app does not read the range at all** [ours]. It keeps `{ view, date }` and calls `periodOf(view, date)` for the title, the money and the phone list. Previous and next change the date; the library follows. One test compares the library's range with `periodOf`, so that they cannot drift apart.
+- **So the app does not read the range at all** [ours]. It keeps `{ view, date }` and calls `periodOf(view, date)` for the title, the money and the phone list. Previous and next change the date; the library follows. A test compares `periodOf` with ranges that were recorded from version 7.2.0 (`app/src/calendar-range.recorded.json`). **That file is fixed, so it cannot notice a new version of the library.** A test with the live library must come with the screens of batch 10.4 (test condition C16).
 
 ## Time
 
