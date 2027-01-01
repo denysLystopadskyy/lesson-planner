@@ -256,8 +256,10 @@ stored data or about the payment message changed.
 
 **Confirmation testing:** DEF-067 (C8, the message under review), DEF-072 (C7, the browser's Back),
 DEF-073 (`group-setup.spec.ts`, which was `test.fixme`), DEF-083 and DEF-084 (C14). DEF-074 and DEF-085 have no test object
-any more: there is no group dialog, and no group on the main page. DEF-088 is a
-defect of a test; the case now asks the account until it has the values.
+any more: there is no group dialog, and no group on the main page. DEF-088 stays
+open: this batch moved its case to the pages and kept the way it waits and reads. A poll was tried (`40d4669`) and taken out
+again, because the cause is not proven and a poll would hide a save that comes late. Its title is now "The card and the round
+leave the old group out, and it keeps its page and its form".
 
 **Assertions that changed, and why:**
 
@@ -321,7 +323,8 @@ renders of the files of the demo. Nobody looked at the canvas itself: the browse
 **Part B, 2027-01-01, on this machine at `c82416c`:** `format:check`, `lint`, the three typechecks and `check:pii` exit 0;
 `test:unit` 3124 passed, 12 skipped; `test:e2e` 647 passed, 8 skipped. After `main` with the rules of 10.4 came in
 (`868b19f`): 3338 and 647. Before this batch, on the merged `main`: 545 passed, 11
-skipped. The case of DEF-088 passed 60 times in a row.
+skipped. With the poll the case of DEF-088 passed 60 times in a row, and
+60 times without it, on this machine.
 
 **The real screens beside the demo,** with the same invented groups, at 375 × 667, 375 × 812 and 1280 × 720:
 
