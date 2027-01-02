@@ -622,7 +622,7 @@ with no blocker and CI is green on `cc68291`. The card named the visible moves t
 times), F2 (two discard questions) and F5 (the copy timer) hold. Eight faults were seeded: six turned the right test red, and
 two passed.
 
-**What it found.** The owner got it on a card, asked on 2027-01-01 and answered on 2027-01-02: **"Merge, record them
+**What it found,** on 2027-01-01 (its report came at about 23:50 UTC). The owner got it on a card, asked on 2027-01-01 and answered on 2027-01-02: **"Merge, record them
 (Recommended)"**. The four are known, not fixed and of low priority, for a later batch that has no number yet. Each has a row
 in the [DEF registry](def-registry.md) and a case marked `test.fixme`:
 
@@ -630,7 +630,23 @@ in the [DEF registry](def-registry.md) and a case marked `test.fixme`:
   round 2, that opening again at every Escape changes nothing that she can see, is therefore too wide.
 - **DEF-096:** after **Keep editing** chosen with the mouse, the caret is at the start of the text.
 - **DEF-097:** Back within about a second after **Copy & Close** on a changed message asks "Discard what you typed?".
-- **DEF-098:** Escape many times with no pause on the time zone dialog can go back one page too far.
+- **DEF-098:** Escape many times with no pause on the time zone dialog can go back too far. The trial below shows how far.
+
+**How far DEF-098 goes back.** Tried on 2027-01-02 in the test browser only (the Chromium 153 of Playwright), not on a
+phone and not in another browser. The way in each time: Groups, Account, the time zone dialog. The right end is Account.
+
+| Escape                                                  | Tries | Where the browser ended                        |
+| ------------------------------------------------------- | ----- | ---------------------------------------------- |
+| Held down: 10 repeats, about 30 ms apart, then released | 10    | Account 10                                     |
+| Held down: 40 repeats, about 30 ms apart, then released | 10    | Account 10                                     |
+| Eight presses at once                                   | 10    | Outside the app (`about:blank`) 10             |
+| Eight presses in turn, with no wait between them        | 10    | Groups 6, Calendar (further back) 3, Account 1 |
+| Two presses at once (the case of the pin)               | 10    | Groups 10                                      |
+
+So it was **not reproduced with a held key** (20 tries), and no second case was added. An earlier single try of eight presses
+at once also ended outside the app. The related defect is [DEF-068](def-registry.md): a second Back can take her out of the
+app, and its row names two Escapes before the first Back lands. Severity and priority of DEF-098 did not change with this
+trial.
 
 **A test gap, with no DEF number.** No case notices if `openAgain` ran at every `cancel`. A check that a refusable Escape sends
 no `close` event would catch it. The other fault that passed is `escapeCloses` without `!isAskedByPage`; no visible effect of
