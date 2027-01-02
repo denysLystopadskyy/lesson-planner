@@ -612,6 +612,19 @@ describe("10.4 C35 only a sign is new here, and another device changed the group
     });
   });
 
+  it("she typed letters of her own for it, and they deleted it: the question stays", async () => {
+    const h = await meets([deleted], (items) => ({
+      ...items,
+      groups: items.groups.map((group) =>
+        group.id === G1 ? { ...group, color: 1, letters: "ZQ" } : group,
+      ),
+    }));
+    expect(h.screen.sync.conflict).toEqual({
+      kind: "items",
+      conflicts: [deleted],
+    });
+  });
+
   it("she gives it another name while the answer is on its way: her name and their price both stay", async () => {
     const theirs = { ...alpha, priceMinor: 99900, color: 1, letters: "MO" };
     const h = await meets([newer(theirs)], undefined, (items) => ({

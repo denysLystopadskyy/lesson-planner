@@ -144,6 +144,28 @@ signedIn.describe(
     );
 
     signedIn(
+      "The month on a phone: Today chooses today again",
+      async ({ page, request, sessionToken }) => {
+        const calendar = await openWith(boardGroups(), {
+          page,
+          request,
+          sessionToken,
+          size: PHONE,
+        });
+        await calendar.showView("Month");
+        await calendar.monthGrid
+          .getByRole("button", { name: /^Wed 24 June/ })
+          .click();
+        const list = (day: string) =>
+          calendar.section.locator(`section[data-date="${day}"]`);
+        await expect(list("2026-06-24")).toBeVisible();
+        await calendar.section.getByRole("button", { name: "Today" }).click();
+        await expect(list("2026-06-15")).toBeVisible();
+        await expect(list("2026-06-24")).toHaveCount(0);
+      },
+    );
+
+    signedIn(
       "She comes back from Groups: the page is at its top, and the focus does not jump to the lesson of before",
       async ({ page, request, sessionToken }) => {
         const calendar = await openWith(boardGroups(), {
@@ -316,6 +338,35 @@ signedIn.describe(
         await expect(calendar.panel(/^Beginners A/)).toBeHidden();
         await page.goBack();
         await expect(page.locator("#groupsPage")).toBeVisible();
+      },
+    );
+
+    signedIn(
+      "July, a lesson, Back, Week, Forward, Month: July stands there again",
+      async ({ page, request, sessionToken }) => {
+        signedIn.fixme(
+          true,
+          "DEF-107: an entry remembers an address that is gone",
+        );
+        const calendar = await openWith(boardGroups(), {
+          page,
+          request,
+          sessionToken,
+        });
+        await calendar.showView("Month");
+        await calendar.nextButton.click();
+        await expect(calendar.title).toHaveText("July 2026");
+        await calendar.lessonOn("Evening Talk", "2026-07-02").click();
+        await expect(calendar.panel(/^Evening Talk/)).toBeVisible();
+        await page.goBack();
+        await expect(calendar.panel(/^Evening Talk/)).toBeHidden();
+        await calendar.showView("Week");
+        await page.goForward();
+        await expect(calendar.panel(/^Evening Talk/)).toBeVisible();
+
+        await calendar.showView("Month");
+
+        await expect(calendar.title).toHaveText("July 2026");
       },
     );
 
