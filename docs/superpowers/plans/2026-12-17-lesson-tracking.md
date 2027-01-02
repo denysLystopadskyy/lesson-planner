@@ -619,14 +619,15 @@ Added on 2027-01-01, after the approval of this plan, because the owner gave a n
 
 Added on 2027-01-02, after the approval of this plan. The [design](../specs/2027-01-02-calendar-like-lessons-design.md) is **approved by the owner** ("Approve the design (Recommended)"), and so is the place of the batches: **"Before Phase 9 (Recommended)"**. The research is [RP-19](../../research/rp19-calendar-like-lessons.md). The pictures are [in Claude design](https://claude.ai/artifact/ErVmwhzVdM3g4JVGcjsGfb) (private to the owner). They are a base and not the approval of a screen: 8.13 to 8.16 each show a clickable demo first.
 
-- **The order:** 8.12 can start now, because 8.11 is merged (#197, 2027-01-02). 8.13 comes after 8.8c. 8.14 comes before 8.15 and 8.16, and those two do not need each other. 8.10 and 7.7 can run beside all of them.
+- **The order:** 8.12 is merged (#205, 2027-01-02), after 8.11 (#197). 8.13 comes after 8.8c. 8.14 comes before 8.15 and 8.16, and those two do not need each other. 8.10 and 7.7 can run beside all of them.
 - **No batch changes the production database.**
-- **The issues are open** (2027-01-02): 8.12 is #199, 8.13 is #200, 8.14 is #201, 8.15 is #202 and 8.16 is #203.
+- **The issues** (2027-01-02): 8.12 was #199, done with #205. Open are 8.13 (#200), 8.14 (#201), 8.15 (#202) and 8.16 (#203).
 - **Six choices of the design were on no card of the owner.** The demo cards of 8.13, 8.15 and 8.16 must name them in words (**The demo card must name** in each entry), and the owner can still change them there.
 - **For every batch:** the payment message stays byte for byte in a planner in which nobody used the new step; **Copy message** stays at 3 taps; the draft rules DM-51 to DM-53 get their numbers at the merge.
 
 #### 8.12 — This and all later lessons: the rules (no screen)
 
+- **Status (2027-01-02):** merged and closed (#205, `af72363`) and live, with no screen. The [batch page](../../plan/p8-12-later-lessons.md) has the tests, the owner's answers and what 8.13 must know.
 - **Goal:** one function for each of three steps gives the lessons and the usual times after it, and the list that the sheet shows.
 - **Needs:** 8.11, merged.
 - **Files:** new `shared/planner/later-lessons.ts` and `app/src/later-lessons.test.ts`; `app/src/use-saved.ts` and `app/src/planner-sync.ts` for two devices; `data-modeling.md` (DM-51, DM-52, the addition to DM-48).
