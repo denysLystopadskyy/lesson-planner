@@ -1,5 +1,6 @@
 import { configureTest, expect } from "../ui/fixtures/test";
 import {
+  demoGroups,
   LAPTOP,
   openWith,
   PHONE,
@@ -575,6 +576,46 @@ signedIn.describe(
         );
       },
     );
+  },
+);
+
+signedIn.describe(
+  "10.4 C23 the bar with Undo hides nothing for good — checklist-based testing",
+  () => {
+    for (const [name, size] of SIZES) {
+      signedIn(
+        `${name}: at the end of the page the whole calendar stands above the bar`,
+        async ({ page, request, sessionToken }) => {
+          const calendar = await openWith(demoGroups(), {
+            page,
+            request,
+            sessionToken,
+            size,
+          });
+          await calendar.addLessonButton.click();
+          await calendar.fillNewLesson({
+            group: "Beginners A",
+            day: "2026-06-16",
+          });
+          await calendar
+            .panel("Add lesson")
+            .getByRole("button", { name: "Add lesson" })
+            .click();
+          await expect(calendar.undoBar).toBeVisible();
+          await page.evaluate(() => {
+            window.scrollTo(0, document.documentElement.scrollHeight);
+          });
+          const days = name === "phone" ? calendar.weekList : calendar.grid;
+          await expect
+            .poll(async () => {
+              const end = await days.boundingBox();
+              const bar = await calendar.undoBar.boundingBox();
+              return (end?.y ?? NaN) + (end?.height ?? NaN) <= (bar?.y ?? NaN);
+            })
+            .toBe(true);
+        },
+      );
+    }
   },
 );
 
