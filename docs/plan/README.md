@@ -240,6 +240,7 @@ in the full hub at `39106ad`.
 | [10.1](p10-01-new-look.md)                                        | The new look in the code                                                                             | Merged 2027-01-01, #185         |
 | [10.2](p10-02-account.md)                                         | Account and the defaults                                                                             | Merged 2027-01-01, #189         |
 | [10.3](p10-03-three-places.md)                                    | Three places and the Groups page: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Merged 2027-01-02, #193         |
+| [DEF-102](def-102-copy-and-close.md)                              | The payment message closes after half a second, and its way out is always in view                    | Pull request open               |
 | [8.9a](p8-09a-amounts.md)                                         | Amounts for any period, rules (no screen)                                                            | Merged 2027-01-01, #186         |
 | [8.9b, rules](p8-09b-counts.md)                                   | The counts of a month (no screen)                                                                    | Merged 2027-01-01, #188         |
 | [10.4, rules](p10-04-calendar.md)                                 | The value of a lesson, the signs of groups, two columns as a file (no screen)                        | Merged 2027-01-01, #192         |

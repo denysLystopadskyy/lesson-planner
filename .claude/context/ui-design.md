@@ -75,6 +75,21 @@ reference for the look, the icons or the fonts: the planner is a web page, not a
 Apple app. [Apple's guidelines, applied](../../docs/research/rp15-app-redesign/apple-guidelines.md)
 has the rules with their sources, and the rules that we do not follow.
 
+## A dialog shows its way out (decided 2027-01-02)
+
+The owner could not see how to close the payment message on a phone
+([DEF-102](../../docs/plan/def-102-copy-and-close.md)). Decided on cards:
+
+- **The buttons of a dialog that can scroll stay in view.** Done for the payment
+  message. A message that appears beside them, such as the red line of a refused
+  copy, must scroll into view.
+- **A close icon at the top left corner, in every dialog** (the owner: "Every
+  dialog"). Done for the payment message only. The others are a change of their own,
+  with their own pictures and approval. The icon does what **Cancel** does, also the
+  question before typed text is lost. "Changed on another device" gets none, because
+  she must choose there, and "Delete my account" gets none while it works.
+- **A confirmation that holds the screen is short:** 500 ms for "Copied!".
+
 ## The design system (decided 2026-12-31)
 
 The owner chose "Old money notebook", then "D1. Bottle green (Recommended)", and
