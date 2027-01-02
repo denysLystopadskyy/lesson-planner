@@ -45,6 +45,13 @@ type Props = {
 
 const COPY_LABEL = "Copy & Close";
 
+/**
+ * How long "Copied!" stays before the message closes, in milliseconds. Long
+ * enough to read one word. With a full second the message looked stuck, and it
+ * was closed by hand before it closed itself (DEF-102).
+ */
+const COPIED_PAUSE = 500;
+
 export const ReviewModal = ({
   ref,
   about,
@@ -102,13 +109,13 @@ export const ReviewModal = ({
     setIsCopied(true);
   };
 
-  // The message closes a second after its copy. An effect, so that the timer
-  // goes with this message: when she has closed it herself, the next one that
-  // she opens within the second must stay.
+  // The message closes soon after its copy. An effect, so that the timer goes
+  // with this message: when she has closed it herself, the next one that she
+  // opens within the pause must stay.
   const closeCopied = useEffectEvent(onClose);
   useEffect(() => {
     if (!isCopied) return;
-    const timer = setTimeout(closeCopied, 1000);
+    const timer = setTimeout(closeCopied, COPIED_PAUSE);
     return () => {
       clearTimeout(timer);
     };
