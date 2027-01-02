@@ -589,9 +589,15 @@ signedIn.describe("10.4 C28 the keyboard — checklist-based testing", () => {
           sessionToken,
           size,
         });
-        for (const view of ["Day", "Week", "Month"] as const) {
+        // A phone shows the lessons of one day of the month, today at first.
+        for (const [view, count] of [
+          ["Day", 1],
+          ["Week", 3],
+          ["Month", name === "phone" ? 1 : 3],
+        ] as const) {
           await calendar.showView(view);
           await expect(calendar.view(view)).toBeChecked();
+          await expect(calendar.lessons).toHaveCount(count);
           const names = (await calendar.drawn()).map(([, text]) => text);
           await calendar.addLessonButton.focus();
           const reached: string[] = [];

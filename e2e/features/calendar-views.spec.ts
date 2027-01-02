@@ -230,6 +230,11 @@ signedIn.describe(
         await calendar.nextButton.click();
         await calendar.showView("Day");
         await expect(calendar.title).toHaveText("Mon 22 Jun 2026");
+        // One step back is the page before the arrow, in the view of now.
+        await page.goBack();
+        await expect(calendar.title).toHaveText("Mon 15 Jun 2026");
+        await page.goForward();
+        await expect(calendar.title).toHaveText("Mon 22 Jun 2026");
         await calendar.showView("Month");
         // June has today in it, so this is the calendar of today again.
         await expect(calendar.title).toHaveText("June 2026");

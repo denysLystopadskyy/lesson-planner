@@ -319,6 +319,13 @@ headerStructure.describe("Visual layout — state transition testing", () => {
     - button "Account"
 - main:
   - region "15–21 Jun 2026":
+    - button "Previous week"
+    - heading "15–21 Jun 2026" [level=2]
+    - button "Next week"
+    - button "Today"
+    - radiogroup "View"
+    - button "Add lesson"
+    - region "Money, 15–21 Jun"
 `,
       );
     },

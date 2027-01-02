@@ -566,7 +566,7 @@ between.describe(
           });
           const sizes: string[] = [];
           for (const width of [640, 700, 719, 720, 768, 799, 800, 1024, 1280]) {
-            await page.setViewportSize({ width, height: 1024 });
+            await resizeTo(page, { width, height: 1024 });
             const header = await page.locator("header").boundingBox();
             const title = await screen.pageTitle.boundingBox();
             const lines =

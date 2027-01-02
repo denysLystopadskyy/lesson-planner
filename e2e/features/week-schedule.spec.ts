@@ -263,12 +263,15 @@ longNameState.describe(
         await expect
           .poll(() => actor.asks(weekLessons()))
           .toEqual([`Tue 16 Jun no time ${longName}`]);
-        const overflow = await page.evaluate(
-          () =>
-            document.documentElement.scrollWidth -
-            document.documentElement.clientWidth,
-        );
-        expect(overflow).toBeLessThanOrEqual(0);
+        await expect
+          .poll(() =>
+            page.evaluate(
+              () =>
+                document.documentElement.scrollWidth -
+                document.documentElement.clientWidth,
+            ),
+          )
+          .toBeLessThanOrEqual(0);
       },
     );
   },
