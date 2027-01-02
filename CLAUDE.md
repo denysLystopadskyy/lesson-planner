@@ -84,17 +84,27 @@ The phases, the merge order and every batch page are in the
 - **The next work is the rest of Phase 8 and Phase 10, then Phase 9** (lesson
   tracking, approved 2026-12-17; the redesign batch plan, approved 2026-12-31):
   the [plan](docs/superpowers/plans/2026-12-17-lesson-tracking.md) has every
-  batch. Merged: 8.1 to 8.8a, 8.9a, 10.1, 10.2, and the rules of 8.8b and
-  8.9b. **Batch 8.8a is closed and live** (2026-12-31, `efc6240`): the owner
+  batch. Merged: 8.1 to 8.8a, 8.9a, 8.11, 8.12, 10.1, 10.2, 10.3, and the rules
+  of 8.8b and 8.9b. **Batch 8.8a is closed and live** (2026-12-31, `efc6240`): the owner
   checked it in release steps R1 to R3, and R4 is not verified. The teacher's
   first open of the 8.8a version is not verified. **8.9a** (money rules, no
   screen) and **10.1** (the new look) are merged and live (2027-01-01,
   `ae06422` and `93d9819`); the owner's release steps of 10.1 are not done yet.
   **10.2** (Account, `fd944b4`) and the rules of 8.9b and 8.8b (no screen) are
   merged and live (2027-01-01); two release steps of 10.2 are not verified by
-  hand. **In review: 10.3**
-  ([#178](https://github.com/denysLystopadskyy/lesson-planner/issues/178), three places and Groups).
-  After it: 10.4, the screens of 8.8b and 8.9b, 8.8c and 8.10, then 7.7 with
+  hand. **10.3**
+  ([#178](https://github.com/denysLystopadskyy/lesson-planner/issues/178), three
+  places and Groups) is merged and live (2027-01-02, `a52ba4c`); the owner's
+  release steps of 10.3 are not done yet. **8.11** (the rules of the cancel
+  rule, no screen) is merged and live (2027-01-02, `cebb25c`), with migration
+  `0004` on production. The design "lessons like a calendar" is approved
+  (2027-01-02), with batches 8.12 to 8.16 before Phase 9 (issues
+  [#199](https://github.com/denysLystopadskyy/lesson-planner/issues/199) to
+  [#203](https://github.com/denysLystopadskyy/lesson-planner/issues/203)).
+  **8.12** (the rules for "this and all later lessons", no screen) is merged and
+  live (2027-01-02, `af72363`). Next are the screens of 10.4
+  ([#179](https://github.com/denysLystopadskyy/lesson-planner/issues/179)), then
+  the screens of 8.8b and 8.9b, 8.8c, 8.13 to 8.16, 8.10, then 7.7 with
   issue 102, and then Phase 9; 10.1 to 10.4 are the redesign (the
   [plan](docs/superpowers/plans/2026-12-17-lesson-tracking.md) has each batch).
   An account that has saved a value of 8.7 has no way back to the old document.
