@@ -65,6 +65,9 @@ test-driven development (TDD). The strategy is
 6. **UI work starts with research and a demo.** Before you add or change a UI
    element, follow [ui-design.md](.claude/context/ui-design.md): research, a
    demo in Claude design, and the owner's approval before any screen code.
+   Load the project skill `applying-ui-rules` first: it checks the design
+   against the numbered rules, `UI-1` and up. Load it for an audit of a screen
+   too.
 
 ## Where the project stands
 

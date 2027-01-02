@@ -27,6 +27,14 @@ docs/research/**/*.pdf
 !.claude/settings.json
 !.claude/hooks/
 
+# One project skill is tracked, and only that one (2027-01-02,
+# .claude/context/agentic-setup.md). Git cannot bring back a file of an ignored
+# folder, so the folder comes back first and then all its other content is
+# ignored again: the Neon skills stay on each machine.
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/applying-ui-rules/
+
 # Neon CLI local tooling (plan batch 5.0). `.neon` pins this checkout's linked
 # org, project and branch; `skills-lock.json` pins the agent skills, whose
 # content lives in the ignored `.claude/skills/` above. Both are per-machine
