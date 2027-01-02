@@ -169,6 +169,25 @@ signedIn.describe(
 signedIn.describe(
   "10.4 C38 the focus on a laptop after a step — state transition testing",
   () => {
+    signedIn(
+      "The bar with Undo closed by the keyboard: the focus goes to the title of the period",
+      async ({ page, request, sessionToken }) => {
+        const calendar = await openWith(boardGroups(), {
+          page,
+          request,
+          sessionToken,
+        });
+        await changeTime(
+          calendar,
+          calendar.lessonOn("Evening Talk", "2026-06-18"),
+        );
+        await calendar.undoBar.getByRole("button", { name: "Close" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(calendar.undoBar).toHaveCount(0);
+        await expect(calendar.title).toBeFocused();
+      },
+    );
+
     for (const view of ["Week", "Month"] as const) {
       signedIn(
         `${view}: it goes to the new lesson`,

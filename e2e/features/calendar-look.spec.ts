@@ -330,6 +330,87 @@ signedIn.describe(
           .toBeGreaterThanOrEqual(0);
       },
     );
+
+    signedIn(
+      "From 320 to 430 pixels the toolbar has two lines, and Add lesson is beside Today",
+      async ({ page, request, sessionToken }) => {
+        const calendar = await openWith(boardGroups(), {
+          page,
+          request,
+          sessionToken,
+          size: PHONE,
+        });
+        for (const width of [320, 359, 360, 361, 362, 375, 390, 412, 430]) {
+          await page.setViewportSize({ width, height: 740 });
+          const today = calendar.section.getByRole("button", { name: "Today" });
+          expect(
+            (await boxOf(calendar.addLessonButton)).top,
+            String(width),
+          ).toBe((await boxOf(today)).top);
+        }
+      },
+    );
+
+    signedIn(
+      "With text at 200 % the amounts stay in the money card, and nothing goes sideways",
+      async ({ page, request, sessionToken }) => {
+        const calendar = await openWith(boardGroups(), {
+          page,
+          request,
+          sessionToken,
+          size: PHONE,
+        });
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = "200%";
+        });
+        for (const width of [375, 360]) {
+          await page.setViewportSize({ width, height: 667 });
+          for (const view of ["Week", "Month"] as const) {
+            await calendar.showView(view);
+            const card = await boxOf(calendar.money);
+            for (const amount of await calendar.amounts.all()) {
+              expect(
+                (await boxOf(amount)).right,
+                `${view}, ${String(width)}`,
+              ).toBeLessThanOrEqual(card.right);
+            }
+            expect(
+              await page.evaluate(() => document.documentElement.scrollWidth),
+              `${view}, ${String(width)}`,
+            ).toBe(width);
+          }
+        }
+      },
+    );
+
+    signedIn(
+      "The day: a lesson of an hour is 44 pixels high, and both lessons of an evening are in view at 375 × 667",
+      async ({ page, request, sessionToken }) => {
+        const calendar = await openWith(
+          [
+            ...boardGroups(),
+            {
+              name: "Short One",
+              lessons: [["2026-06-23", "17:00", { minutes: 60 }]],
+            },
+          ],
+          { page, request, sessionToken, size: PHONE },
+        );
+        await calendar.showView("Day");
+        await page.goto("/#/day/2026-06-16");
+        const bar = (await boxOf(placesOf(page))).top;
+        await expect(calendar.lessons).toHaveCount(2);
+        for (const lesson of await calendar.lessons.all()) {
+          expect((await boxOf(lesson)).bottom).toBeLessThanOrEqual(bar);
+        }
+        await page.goto("/#/day/2026-06-23");
+        expect(
+          Math.round(
+            (await boxOf(calendar.lessonOn("Short One", "2026-06-23"))).height,
+          ),
+        ).toBeGreaterThanOrEqual(44);
+      },
+    );
   },
 );
 
