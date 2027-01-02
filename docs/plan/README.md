@@ -91,12 +91,16 @@ record that holds the detail.
   (owner, 2027-01-02: "Every dialog" and "Top right everywhere (Recommended)"). Only the payment message has it. It
   needs pictures and the owner's approval, and it starts after the screens of 10.4, which change the shared
   dialog. The issue is [#212](https://github.com/denysLystopadskyy/lesson-planner/issues/212).
-- **From the audit of 2027-01-02** ([RP-21](../research/rp21-ui-rules-audit/rp21-ui-rules-audit.md)):
-  [#212](https://github.com/denysLystopadskyy/lesson-planner/issues/212),
+- **From the audit of 2027-01-02** ([RP-21](../research/rp21-ui-rules-audit/rp21-ui-rules-audit.md)): DEF-110 to
+  DEF-118 and the tickets [#212](https://github.com/denysLystopadskyy/lesson-planner/issues/212),
   [#213](https://github.com/denysLystopadskyy/lesson-planner/issues/213),
-  [#214](https://github.com/denysLystopadskyy/lesson-planner/issues/214),
-  [#215](https://github.com/denysLystopadskyy/lesson-planner/issues/215), with DEF-110 to DEF-118. The owner
-  has not decided their order yet.
+  [#214](https://github.com/denysLystopadskyy/lesson-planner/issues/214) and
+  [#215](https://github.com/denysLystopadskyy/lesson-planner/issues/215). The
+  [design](../superpowers/specs/2027-01-02-ui-repairs-design.md) is approved, with a
+  [plan](../superpowers/plans/2027-01-02-ui-repairs.md) for the batches
+  [10.5](https://github.com/denysLystopadskyy/lesson-planner/issues/217) and
+  [10.6](https://github.com/denysLystopadskyy/lesson-planner/issues/218), before 8.8b, and
+  [10.7](https://github.com/denysLystopadskyy/lesson-planner/issues/219), after it.
 - **From batch 7.3:** [#147](https://github.com/denysLystopadskyy/lesson-planner/issues/147) (does a browser stay signed in after 7.3; the
   owner tests it). Why an older browser of the owner was signed out is not
   proven; see "Open" on the [7.3 page](p7-03-vite-and-neon-auth.md).

@@ -1,6 +1,6 @@
 # UI repairs after the audit — design
 
-**Status:** the demo is approved; this page waits for the owner's yes.
+**Status:** **approved by the owner** on 2027-01-02, on a question card ("Approve the design (Recommended)"). The plan is [UI repairs after the audit](../plans/2027-01-02-ui-repairs.md), with the issues #217 (10.5), #218 (10.6) and #219 (10.7).
 **Basis:** [RP-21](../../research/rp21-ui-rules-audit/rp21-ui-rules-audit.md), the audit against the numbered rules, with the tickets #212 to #215.
 **Demo:** [Lesson Planner: ways out of a dialog, and small repairs](https://claude.ai/artifact/VG6N4TVVPVtttqeyNSZVTC), 16 boards with invented data, private to the owner.
 
@@ -14,15 +14,17 @@ The owner could not see how to close a message on a phone, and asked for an audi
 
 On question cards on 2027-01-02. Each answer is the chosen option, word for word.
 
-| About                  | The answer                                                              | What the option said                                                                                                                |
-| ---------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| How to repair          | "Three small batches (Recommended)"                                     | 1: repairs that change no look. 2: every dialog. 3: group forms, Lesson dates and Account. Pictures for 2 and 3                     |
-| When                   | "1 and 2 before 8.8b (Recommended)"                                     | The new questions of 8.8b get the icon from the start. Batch 3 comes after 8.8b                                                     |
-| Met in real use        | "Hard to leave a dialog, Save did nothing, "Untitled Group" in the way" | Three of three                                                                                                                      |
-| The dialogs            | "Approve as shown (Recommended)"                                        | The moves are in the table "What moves" of batch 10.6                                                                               |
-| A chosen time zone     | "No question (Recommended)"                                             | One choice in one list is made again in a second. The exception is written into the rule                                            |
-| Forms and pages        | "Approve as shown (Recommended)"                                        | The moves are in the table of batch 10.7                                                                                            |
-| Five older differences | "Change 2 and 5 (Recommended)"                                          | The main button goes last on a laptop; a refused save is also told at the button. The other three stay and are recorded as approved |
+| About                         | The answer                                                              | What the option said                                                                                                                |
+| ----------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| How to repair                 | "Three small batches (Recommended)"                                     | 1: repairs that change no look. 2: every dialog. 3: group forms, Lesson dates and Account. Pictures for 2 and 3                     |
+| When                          | "1 and 2 before 8.8b (Recommended)"                                     | The new questions of 8.8b get the icon from the start. Batch 3 comes after 8.8b                                                     |
+| Met in real use               | "Hard to leave a dialog, Save did nothing, "Untitled Group" in the way" | Three of three                                                                                                                      |
+| The dialogs                   | "Approve as shown (Recommended)"                                        | The moves are in the table "What moves" of batch 10.6                                                                               |
+| A chosen time zone            | "No question (Recommended)"                                             | One choice in one list is made again in a second. The exception is written into the rule                                            |
+| Forms and pages               | "Approve as shown (Recommended)"                                        | The moves are in the table of batch 10.7                                                                                            |
+| Five older differences        | "Change 2 and 5 (Recommended)"                                          | The main button goes last on a laptop; a refused save is also told at the button. The other three stay and are recorded as approved |
+| Three corrections of the demo | "Yes, all three (Recommended)"                                          | The icon for the word "Close" in the panels of the calendar; the order on a laptop; **Keep the group** stays plain                  |
+| This design                   | "Approve the design (Recommended)"                                      | With seven of my calls, named on the card                                                                                           |
 
 ## Goals, non-goals, anti-goals
 
@@ -60,7 +62,7 @@ Right after 10.4. No demo, because nothing moves (ui-design.md, "Outside this ru
 | DEF-114: Safari                                      | A dialog remembers the button that was pressed, also when the browser did not focus it                                                                                                                                                                                                                                                    |
 | DEF-115, F-9: a refused price                        | The price takes the focus, and the browser brings it into view                                                                                                                                                                                                                                                                            |
 | DEF-116, F-15: a refused price in Lesson dates       | `aria-invalid`, `aria-describedby`, and the focus goes to the price. The red edge comes from the shared style                                                                                                                                                                                                                             |
-| DEF-117, F-10: the keyboard                          | `inputMode` on the five fields. **They stay `type="number"` (my call):** a number field reads "250,50" in the way of her phone, and a text field would refuse the comma. The design system says "a text input", so it gets this exception in writing                                                                                      |
+| DEF-117, F-10: the keyboard                          | `inputMode` on the five fields. **They stay `type="number"` (my call):** a number field is meant to read "250,50" in the way of her phone, and a text field refuses the comma. This was not tried on a phone, so it is one of the tries below. The design system says "a text input", so it gets this exception in writing                |
 | DEF-118, F-22: two messages                          | The offer to undo an import is not drawn while "Changed on another device" is open                                                                                                                                                                                                                                                        |
 | F-11: "Untitled Group"                               | The name starts empty, with the example "For example B2 Adults". Saved empty, it is still "Untitled Group" **(owner)**. **In this batch and not in 10.7 (my call):** the owner has met it, and it is one line                                                                                                                             |
 | F-20: a look for the mouse                           | The two rules get `@media (hover: hover)`                                                                                                                                                                                                                                                                                                 |
@@ -125,7 +127,7 @@ After 8.8b **(owner)**.
 
 ## For a real phone
 
-F-13 (the main button with the keyboard open) and F-14 (an empty time in Safari) are not repaired before somebody has tried them. Batch 10.5 gives the owner the two tries as test cases. If a try shows a defect, it gets a DEF row, and 10.7 takes it.
+F-13 (the main button with the keyboard open) and F-14 (an empty time in Safari) are not repaired before somebody has tried them. Batch 10.5 gives the owner these tries as test cases, and a third one: a price with a comma. If a try shows a defect, it gets a DEF row, and 10.7 takes it.
 
 ## Decisions that change a record
 

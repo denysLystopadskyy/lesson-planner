@@ -104,9 +104,9 @@ rules now. The research is
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **UI-1** | **A way out is always in view:** the close icon, or a button that leaves. And every dialog has a close icon at its top right corner (the owner, 2027-01-02: "Every dialog", "Top right everywhere (Recommended)") | Every dialog. Not "Changed on another device", because she must choose there. The payment message has both since [DEF-102](../../docs/plan/def-102-copy-and-close.md): its buttons stay in view, and its icon scrolls with the title. The others are a change of their own ([below](#a-close-icon-in-every-dialog-decided-2027-01-02)) | Open it at 375 × 300 and at the five sizes, and scroll to the end. At each moment one way out is whole in the window, 44 × 44. The icon is there at the top of the dialog |
 | **UI-2** | The word says what happens to the work: **Cancel** keeps nothing, **Close** has nothing to lose, **Back** goes one step back. A main button never stands alone                                                    | Every dialog with a main button                                                                                                                                                                                                                                                                                                        | Count: 1 way out beside each main button. Press it, and compare the data before and after: no change                                                                      |
-| **UI-3** | What she typed is never lost without a question, whichever way she leaves                                                                                                                                         | Dialogs and pages with a field                                                                                                                                                                                                                                                                                                         | Type one letter, then leave in each way: the button, a tap beside, Escape, the browser's Back. Each way asks. With nothing typed, none asks                               |
+| **UI-3** | What she typed is never lost without a question, whichever way she leaves. One choice in one list, such as the time zone, may go without a question (the owner, 2027-01-02)                                       | Dialogs and pages with a field                                                                                                                                                                                                                                                                                                         | Type one letter, then leave in each way: the button, a tap beside, Escape, the browser's Back. Each way asks. With nothing typed, none asks                               |
 | **UI-4** | One dialog at a time. Only a question may stand on top of it                                                                                                                                                      | Everywhere                                                                                                                                                                                                                                                                                                                             | Count the open dialogs in each state: 2 at most, and the second one is a question                                                                                         |
-| **UI-5** | A question has a title that says what happens, at most three answers, and a verb in each answer. Never only "OK", "Yes" or "No"                                                                                   | `QuestionDialog`, and any new question                                                                                                                                                                                                                                                                                                 | Read the answers without the title: each still makes sense. The title has 2 lines at most at 375                                                                          |
+| **UI-5** | A question has a title that says what happens, at most three answers, and a verb in each answer. Never only "OK", "Yes" or "No"                                                                                   | `QuestionDialog`, and any new question                                                                                                                                                                                                                                                                                                 | Read the answers without the title: each still makes sense. The title has 2 lines at most at 375. A long name in it may make it longer                                    |
 | **UI-6** | The main answer is at the end of a row, and on top of a stack. The safe answer has the focus                                                                                                                      | Questions                                                                                                                                                                                                                                                                                                                              | Look at 375 and at 1280. Press Enter at once: nothing is lost                                                                                                             |
 | **UI-7** | The kind fits the task. A question or one small task is a dialog. Several steps or long forms are a page. A question does not scroll                                                                              | Every new layer                                                                                                                                                                                                                                                                                                                        | A question at 375 × 667: the height of its content is not larger than its panel                                                                                           |
 
@@ -201,19 +201,33 @@ word: **"Keep all seven (Recommended)"**.
 | A swipe down closes a sheet                               | A button closes it                                                                 | The browser gives no such gesture to a page, and our own one would meet the scroll. The button is there (UI-1, UI-30)                        |
 | Light and dark                                            | Light only                                                                         | Approved in the design system. See "Not decided yet" for Safari's own dark mode                                                              |
 
-### Found after the card: not asked
+Three more differ from a numbered rule and stay as they are. The owner decided on 2027-01-02, on a card about five
+such things: **"Change 2 and 5 (Recommended)"**. The other two of the five are work of the repair batches, below.
 
-These stand in the app of 2027-01-02, in screens that the owner approved, and differ from a rule. They were found
-after the card about the seven differences, so that answer does not cover them. **They stay as they are until the
-owner decides.** `TBD`. Owner: owner. Raised 2027-01-02. No due date recorded.
-
-| Rule  | What stands in the app                                                                                                                                                        |
+| Rule  | What stays                                                                                                                                                                    |
 | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | UI-2  | "Changed on another device" can have one button only, **Reload**, with no way out beside it                                                                                   |
-| UI-6  | "Clear all data?" has the main answer, **Save a backup first**, at the start of the row. "Changed on another device" has **Keep this screen** there                           |
 | UI-17 | Account has two main buttons, **Save defaults** and **Save text**, one for each card. Groups has two while the card "Set up your groups" shows: **Start** and **+ Add Group** |
 | UI-19 | "Sign out of this planner?" asks, although she can sign in again                                                                                                              |
-| UI-21 | A save that the server refuses is told at the top of the page, and not at the button                                                                                          |
+
+### Found after the card: decided 2027-01-02
+
+Five things in screens that the owner approved differed from a rule, and the card about the seven differences did not
+name them. The owner has now decided all five: three stay (the table above), and two change:
+
+- **UI-6:** on a laptop the main answer goes last in "Clear all data?" and "Changed on another device": batch 10.6
+  ([#218](https://github.com/denysLystopadskyy/lesson-planner/issues/218)).
+- **UI-21:** a refused save is also told at the button: batch 10.7
+  ([#219](https://github.com/denysLystopadskyy/lesson-planner/issues/219)). The message at the top stays.
+
+Until those batches are merged, an audit does not report the two as new.
+
+## The repairs after the audit (decided 2027-01-02)
+
+[RP-21](../../docs/research/rp21-ui-rules-audit/rp21-ui-rules-audit.md) compared every screen with the numbered rules.
+The [design of the repairs](../../docs/superpowers/specs/2027-01-02-ui-repairs-design.md) is approved, word for word:
+"Approve the design (Recommended)". Its [plan](../../docs/superpowers/plans/2027-01-02-ui-repairs.md) has three batches:
+10.5 (no new look) and 10.6 (every dialog) before batch 8.8b, and 10.7 (forms and pages) after it.
 
 ## A close icon in every dialog (decided 2027-01-02)
 
@@ -227,10 +241,11 @@ The owner could not see how to close the payment message on a phone
 - **For the payment message only:** the buttons stay in view while the message
   scrolls ("Approve as shown"), and "Copied!" stays for half a second.
 
-**Proposed, and not decided,** for the change of the other dialogs: the buttons stay
-in view in every dialog that can scroll; a message that appears near them scrolls into
-view; the icon does what **Cancel** does, also the question before typed text is lost;
-and "Delete my account" shows no icon while it works.
+**Decided on 2027-01-02 for the other dialogs** ("Approve as shown (Recommended)", and "Yes, all three (Recommended)"
+for three corrections), built in batch 10.6: the buttons stay in view in every dialog that can scroll; the icon does what
+**Cancel** or the safe answer does, also the question before typed text is lost; "Delete my account" shows no icon while
+it works; and the panel of a lesson, a day, **Add lesson** and **Payment messages** get the icon in the place of the word
+"Close".
 
 **The place was corrected the same day.** The owner first said "top left corner", and after trying it on an
 iPhone: "I misplcaed - right top corner. In general everything works". Then, on the question where the icon should
@@ -245,7 +260,7 @@ the place of the icon. With the correction the panel closes at the right place a
 the icon.
 
 UI-1 holds the icon as decided here. That one way out is always in view is our reading
-of Apple ("obvious") and of W3C ("visible"). How each of the other dialogs does it is not decided. What is only proposed is in no rule as decided.
+of Apple ("obvious") and of W3C ("visible"). How each of the other dialogs does it is in the design of the repairs.
 
 ## The design system (decided 2026-12-31)
 
