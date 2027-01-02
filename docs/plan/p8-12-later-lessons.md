@@ -9,7 +9,7 @@ Phase 8 · [Plan home](README.md) · Prev: [8.11](p8-11-cancel-rule.md) · Next:
 ## Goal
 
 The app knows how one change reaches a lesson and all later ones of the same group and weekday: a new weekday, a new time, or a
-removal. No schedule change alters a payment message. Two devices lose no lesson by it. The teacher sees no difference: no screen
+removal. No schedule change alters a payment message. Two devices lose no lesson that keeps its id. The teacher sees no difference: no screen
 uses the new rules.
 
 ## Test basis
@@ -33,8 +33,8 @@ No UI change. The screens are batch 8.13, with a demo first.
 
 ## Questions that the design left open
 
-Each has the safest reading: no payment changes, and no lesson is lost. **The first one needs an answer before 8.8b or 8.13 writes a
-move.**
+Questions 2 to 7 have the safest reading: no payment changes, and no lesson is lost. **Question 1 is not repaired, only pinned. It needs an
+answer before 8.8b or 8.13 writes a move.**
 
 1. **"Keep this screen" when the new day of a move is taken (DEF-099).** A move makes a new lesson. The approved design of 2026-12-17
    says that the other device's lesson takes the values of a new lesson. That is right when both devices added the same lesson. After a
@@ -49,7 +49,6 @@ move.**
 5. **A new time on a weekday that is no usual day.** The weekday stays none, as for a new weekday. The design says it only there.
 6. **"Use the saved version" when the conflict names one lesson of the change.** The design says "must take back the whole edit" and
    gives the example of the group. So the whole change goes here too, with the usual times.
-
 7. **"Keep this screen", and the lesson on the taken day is one that I know.** The phone moved the lesson of 29 June to 1 July, and the
    laptop added a lesson on 1 July. The design names only a lesson that the phone **added**. Here it is one item that changed on both
    devices, and for that the design of 2026-12-17 says "My version replaces it". So the laptop's screen stays as it is: the old lesson on
@@ -136,8 +135,7 @@ No `.tsx` file, CSS, route, migration, `db/` or `server/` file changed. The buil
 
 - **The buttons run `resolve` today:** "Keep this screen" and "Use the saved version" in "Changed on another device".
 - **The new branches need a saved lesson that got another day, or that was called off,** on one of the two devices. No live screen can make
-  either.
-  `api/planner-screen.test.ts` (C20 of 8.6b, C9 of 8.7) holds this for the edits of the screens. "Lesson dates" deletes the lesson of a
+  either. `api/planner-screen.test.ts` (C20 of 8.6b, C9 of 8.7) holds this for the edits of the screens. "Lesson dates" deletes the lesson of a
   day and adds a new one with a new id.
 - **It was also tried.** The old and the new `resolve` ran on the real server's answers to random edits of today: dates, names, prices,
   usual times, lengths, lesson times, the time zone, deleted groups. 2,500 runs gave 1,662 conflict answers with every reason of a `409`.
@@ -217,7 +215,7 @@ For the rules, by component tests:
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row: DEF-099 and DEF-100.
 - [x] No screen calls the functions: no file of the app imports `later-lessons.ts`, except tests.
-- [x] Both cases of two devices are repaired, and no lesson is lost.
+- [x] Both cases of two devices that the plan names are repaired, and no lesson is lost in them. Two others have a DEF row.
 - [x] Counts: see "Results".
 
 ## Confirmation and regression testing
