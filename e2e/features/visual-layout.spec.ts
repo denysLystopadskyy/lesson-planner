@@ -609,8 +609,8 @@ reviewModal.describe("Visual layout — state transition testing", () => {
     await expectAriaSnapshot(
       modal.panel,
       `
-- button "Close"
 - heading "Payment message" [level=3]
+- button "Close"
 - paragraph: Monday Beginners, June 2026
 - textbox
 - paragraph:
