@@ -370,6 +370,10 @@ page to the template (batches T.4 to T.9) is **superseded** by this rule.
 - every coverage item on the page is covered by a passing test;
 - the TDD log is complete: a red commit, or a named exception;
 - every new anomaly has a DEF row or a written explanation on the page;
+- for a UI element that the batch adds or changes, the page names the UI rules that apply
+  (`UI-1` and up) and the result of each check, at the sizes of
+  [ui-design.md](ui-design.md#the-numbered-rules-2027-01-02) and in the low window of 375 × 300
+  (from 2027-01-02);
 - the acceptance criteria hold.
 
 **Acceptance criteria and exit criteria are different things.** Acceptance
