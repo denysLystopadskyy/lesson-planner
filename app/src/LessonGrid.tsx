@@ -49,6 +49,8 @@ const MONTH_ROW = 80;
 /** What a lesson needs for its time, and the column of the hours. */
 const LESSON_WIDTH = 44;
 const HOURS_WIDTH = 60;
+/** Ten hours fit a laptop of 1280 × 720 with two currencies in the money. */
+const HOUR_HEIGHT = 38;
 
 /** At most three (call 6 of the approved demo), and fewer in a narrow column. */
 const sideBySideIn = (width: number, kind: Shown["kind"]): number => {
@@ -152,7 +154,7 @@ export const LessonGrid = ({
       slotMinTime={`${pad(hours.from)}:00`}
       slotMaxTime={`${pad(hours.to)}:00`}
       slotDuration="01:00"
-      slotMinHeight={40}
+      slotMinHeight={HOUR_HEIGHT}
       slotEventOverlap={false}
       eventMaxStack={sideBySideIn(width, shown.kind)}
       eventMinHeight={24}

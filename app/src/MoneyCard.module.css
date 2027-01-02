@@ -6,7 +6,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3) var(--space-6);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-3);
   padding: var(--space-3) var(--space-5);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
@@ -130,7 +130,6 @@
 @media (width < 40rem) {
   .card {
     flex-wrap: nowrap;
-    margin-bottom: var(--space-3);
     gap: var(--space-4);
     padding: 6px var(--space-4);
   }

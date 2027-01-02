@@ -385,7 +385,7 @@ clockChange(
       .getByText("02:00", { exact: true })
       .boundingBox();
     const lesson = await calendar.lessons.boundingBox();
-    // Half an hour is half of the 40 pixels of an hour.
+    // Half an hour is half of the 38 pixels of an hour.
     const below = (lesson?.y ?? NaN) - (two?.y ?? NaN);
     expect(below).toBeGreaterThan(10);
     expect(below).toBeLessThan(30);
