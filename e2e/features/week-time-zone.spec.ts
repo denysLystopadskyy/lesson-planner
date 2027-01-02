@@ -43,11 +43,11 @@ const MIDNIGHTS = [
     monday: "2026-06-21T22:00:00.000Z", // Mon 00:00
     dates: ["2026-06-21", "2026-06-22"],
     before: {
-      title: "Week 15–21 Jun 2026",
+      title: "15–21 Jun 2026",
       row: "Sun 21 Jun no time Alpha today",
     },
     after: {
-      title: "Week 22–28 Jun 2026",
+      title: "22–28 Jun 2026",
       row: "Mon 22 Jun no time Alpha today",
     },
   },
@@ -57,11 +57,11 @@ const MIDNIGHTS = [
     monday: "2026-03-29T22:00:00.000Z", // Mon 00:00
     dates: ["2026-03-29", "2026-03-30"],
     before: {
-      title: "Week 23–29 Mar 2026",
+      title: "23–29 Mar 2026",
       row: "Sun 29 Mar no time Alpha today",
     },
     after: {
-      title: "Week 30 Mar – 5 Apr 2026",
+      title: "30 Mar – 5 Apr 2026",
       row: "Mon 30 Mar no time Alpha today",
     },
   },
@@ -71,11 +71,11 @@ const MIDNIGHTS = [
     monday: "2026-10-25T23:00:00.000Z", // Mon 00:00
     dates: ["2026-10-25", "2026-10-26"],
     before: {
-      title: "Week 19–25 Oct 2026",
+      title: "19–25 Oct 2026",
       row: "Sun 25 Oct no time Alpha today",
     },
     after: {
-      title: "Week 26 Oct – 1 Nov 2026",
+      title: "26 Oct – 1 Nov 2026",
       row: "Mon 26 Oct no time Alpha today",
     },
   },
@@ -94,9 +94,9 @@ for (const midnight of MIDNIGHTS) {
           await expect(await actor.asks(weekTitle())).toHaveText(
             midnight.before.title,
           );
-          await expect(await actor.asks(weekLessons())).toHaveText([
-            midnight.before.row,
-          ]);
+          await expect
+            .poll(() => actor.asks(weekLessons()))
+            .toEqual([midnight.before.row]);
 
           // When she comes back to it at 00:00 on Monday,
           await actor.attemptsTo(returnToThePageAt(new Date(midnight.monday)));
@@ -105,9 +105,9 @@ for (const midnight of MIDNIGHTS) {
           await expect(await actor.asks(weekTitle())).toHaveText(
             midnight.after.title,
           );
-          await expect(await actor.asks(weekLessons())).toHaveText([
-            midnight.after.row,
-          ]);
+          await expect
+            .poll(() => actor.asks(weekLessons()))
+            .toEqual([midnight.after.row]);
         },
       );
     },
@@ -123,14 +123,13 @@ newYear.describe("C4 A week across two years — boundary value analysis", () =>
   newYear(
     "31 December and 1 January stand in one week, and today moves at midnight",
     async ({ actor }) => {
-      const title = "Week 28 Dec 2026 – 3 Jan 2027";
+      const title = "28 Dec 2026 – 3 Jan 2027";
 
       // Given it is 23:59 on 31 December in Warsaw,
       await expect(await actor.asks(weekTitle())).toHaveText(title);
-      await expect(await actor.asks(weekLessons())).toHaveText([
-        "Thu 31 Dec no time Alpha today",
-        "Fri 1 Jan no time Alpha",
-      ]);
+      await expect
+        .poll(() => actor.asks(weekLessons()))
+        .toEqual(["Thu 31 Dec no time Alpha today", "Fri 1 Jan no time Alpha"]);
 
       // When the new year starts,
       await actor.attemptsTo(
@@ -139,23 +138,18 @@ newYear.describe("C4 A week across two years — boundary value analysis", () =>
 
       // Then the week stays, and 1 January is today.
       await expect(await actor.asks(weekTitle())).toHaveText(title);
-      await expect(await actor.asks(weekLessons())).toHaveText([
-        "Thu 31 Dec no time Alpha",
-        "Fri 1 Jan no time Alpha today",
-      ]);
+      await expect
+        .poll(() => actor.asks(weekLessons()))
+        .toEqual(["Thu 31 Dec no time Alpha", "Fri 1 Jan no time Alpha today"]);
 
       // And the weeks on both sides are in the right years.
       await actor.attemptsTo(showNextWeek());
-      await expect(await actor.asks(weekTitle())).toHaveText(
-        "Week 4–10 Jan 2027",
-      );
+      await expect(await actor.asks(weekTitle())).toHaveText("4–10 Jan 2027");
       await actor.attemptsTo(showPreviousWeek(), showPreviousWeek());
-      await expect(await actor.asks(weekTitle())).toHaveText(
-        "Week 21–27 Dec 2026",
-      );
-      await expect(await actor.asks(weekLessons())).toHaveText([
-        "Thu 24 Dec no time Alpha",
-      ]);
+      await expect(await actor.asks(weekTitle())).toHaveText("21–27 Dec 2026");
+      await expect
+        .poll(() => actor.asks(weekLessons()))
+        .toEqual(["Thu 24 Dec no time Alpha"]);
     },
   );
 });
@@ -176,21 +170,20 @@ afterSpringChange.describe(
       "Previous week lands on the week that lost an hour, and Next week returns",
       async ({ actor }) => {
         await expect(await actor.asks(weekTitle())).toHaveText(
-          "Week 30 Mar – 5 Apr 2026",
+          "30 Mar – 5 Apr 2026",
         );
 
         await actor.attemptsTo(showPreviousWeek());
         await expect(await actor.asks(weekTitle())).toHaveText(
-          "Week 23–29 Mar 2026",
+          "23–29 Mar 2026",
         );
-        await expect(await actor.asks(weekLessons())).toHaveText([
-          "Mon 23 Mar no time Alpha",
-          "Sun 29 Mar no time Alpha",
-        ]);
+        await expect
+          .poll(() => actor.asks(weekLessons()))
+          .toEqual(["Mon 23 Mar no time Alpha", "Sun 29 Mar no time Alpha"]);
 
         await actor.attemptsTo(showNextWeek());
         await expect(await actor.asks(weekTitle())).toHaveText(
-          "Week 30 Mar – 5 Apr 2026",
+          "30 Mar – 5 Apr 2026",
         );
       },
     );
@@ -209,20 +202,22 @@ beforeAutumnChange.describe(
       "Next week leaves the week that gained an hour",
       async ({ actor }) => {
         await expect(await actor.asks(weekTitle())).toHaveText(
-          "Week 19–25 Oct 2026",
+          "19–25 Oct 2026",
         );
-        await expect(await actor.asks(weekLessons())).toHaveText([
-          "Mon 19 Oct no time Alpha today",
-          "Sun 25 Oct no time Alpha",
-        ]);
+        await expect
+          .poll(() => actor.asks(weekLessons()))
+          .toEqual([
+            "Mon 19 Oct no time Alpha today",
+            "Sun 25 Oct no time Alpha",
+          ]);
 
         await actor.attemptsTo(showNextWeek());
         await expect(await actor.asks(weekTitle())).toHaveText(
-          "Week 26 Oct – 1 Nov 2026",
+          "26 Oct – 1 Nov 2026",
         );
-        await expect(await actor.asks(weekLessons())).toHaveText([
-          "Mon 26 Oct no time Alpha",
-        ]);
+        await expect
+          .poll(() => actor.asks(weekLessons()))
+          .toEqual(["Mon 26 Oct no time Alpha"]);
       },
     );
   },

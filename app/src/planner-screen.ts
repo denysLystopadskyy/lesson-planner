@@ -82,11 +82,14 @@ const groupItemOf = (
       toMinor(row.price),
     ]),
   ),
+  ...(was?.color === undefined ? {} : { color: was.color }),
+  ...(was?.letters === undefined ? {} : { letters: was.letters }),
 });
 
 /**
  * The items after an edit of the screen. Groups take the screen's values and
- * order; what the screen does not show (participants, usual times) stays.
+ * order; what the screen does not show (participants, usual times, the sign)
+ * stays.
  * Lessons are matched by group and day, as the file comment says; a lesson
  * the old document cannot show (cancelled, postponed, moved) is kept as it
  * is. An item that did not change stays the same object, and an unchanged
@@ -177,7 +180,9 @@ const sameGroup = (a: GroupItem, b: GroupItem): boolean =>
   sameRecord(a.usualTimes, b.usualTimes) &&
   a.usualMinutes === b.usualMinutes &&
   a.position === b.position &&
-  sameRecord(a.months, b.months);
+  sameRecord(a.months, b.months) &&
+  a.color === b.color &&
+  a.letters === b.letters;
 
 /** The same objects, in any order. */
 const sameItems = <T>(was: readonly T[], next: readonly T[]): boolean => {

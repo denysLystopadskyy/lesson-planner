@@ -1,0 +1,76 @@
+/* What she did, and the way back (batch 10.4): a dark strip at the foot of the
+ * window, on a phone on the three places. The global sheet gives the end of the
+ * page its room, so nothing stays under it (`html:has(#undoBar)`). */
+
+.bar {
+  position: fixed;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: 48px;
+  padding: 2px var(--page-right) 2px var(--page-left);
+  background: var(--text-strong);
+  color: var(--surface-panel);
+}
+
+.bar p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-variant-numeric: var(--digits);
+  line-height: 1.5rem;
+  overflow-wrap: break-word;
+}
+
+.bar button,
+.bar button:hover,
+.bar button:active {
+  flex: none;
+  border-color: transparent;
+  background: none;
+  color: inherit;
+}
+
+.bar :focus-visible {
+  outline-color: var(--focus-on-cover);
+  outline-offset: -4px;
+  box-shadow: none;
+}
+
+.undo {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.bar .undo:hover {
+  text-decoration-thickness: 2px;
+}
+
+.close.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  margin-right: calc(-1 * var(--space-4));
+  padding: 0;
+}
+
+@media (width < 40rem) {
+  .bar {
+    bottom: var(--places-height);
+    min-height: 52px;
+  }
+}
+
+/* The smallest phone: three lines at the most. */
+@media (width < 22.5rem) {
+  .bar p {
+    font: var(--type-caption);
+    font-variant-numeric: var(--digits);
+  }
+}

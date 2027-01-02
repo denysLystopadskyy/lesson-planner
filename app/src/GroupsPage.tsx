@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
+import type { GroupSign } from "../../shared/planner/group-signs.ts";
 import type { Id } from "../../shared/planner/types";
 import { cx } from "./cx";
+import { GroupBadge } from "./GroupBadge";
 import { groupRow } from "./group-row";
 import { inListOrder } from "./group-order";
 import {
@@ -34,6 +36,10 @@ import type { DateKey, MonthKey, Settings } from "./types";
 type Props = {
   groups: readonly ScreenGroup[];
   timesOf: (id: Id) => GroupTimes | null;
+  /** Its colour and its letters on the calendar (batch 10.4). */
+  signOf: (id: Id) => GroupSign | null;
+  /** How many lessons the payment message of the month counts. */
+  chargedIn: (id: Id, month: MonthKey) => number;
   /** The start card counts it, so its row offers **Enter details**. */
   needsDetails: (id: Id) => boolean;
   settings: Settings;
@@ -52,6 +58,8 @@ type Props = {
 export const GroupsPage = ({
   groups,
   timesOf,
+  signOf,
+  chargedIn,
   needsDetails,
   settings,
   month,
@@ -138,7 +146,14 @@ export const GroupsPage = ({
             groups.map((group, index) => ({ name: group.name, group, index })),
           ).map(({ group, index }) => {
             const { id, name } = group;
-            const row = groupRow(group, timesOf(id), settings, month);
+            const sign = signOf(id);
+            const row = groupRow(
+              group,
+              timesOf(id),
+              settings,
+              month,
+              chargedIn(id, month),
+            );
             const needs = needsDetails(id);
             return (
               <li
@@ -150,17 +165,20 @@ export const GroupsPage = ({
                 data-row-id={id}
                 data-currency={currencyOf(group, settings)}
               >
-                <h3 className={cx(rows.name)} data-testid="group-card-name">
-                  <button
-                    type="button"
-                    data-part="name"
-                    onClick={() => {
-                      onOpen(id);
-                    }}
-                  >
-                    {name}
-                  </button>
-                </h3>
+                <div className={cx(rows.name)}>
+                  {sign !== null && <GroupBadge {...sign} />}
+                  <h3 data-testid="group-card-name">
+                    <button
+                      type="button"
+                      data-part="name"
+                      onClick={() => {
+                        onOpen(id);
+                      }}
+                    >
+                      {name}
+                    </button>
+                  </h3>
+                </div>
                 {needs && (
                   <button
                     type="button"

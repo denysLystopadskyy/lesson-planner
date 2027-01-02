@@ -152,8 +152,7 @@
   --shadow-menu: 0 4px 12px rgba(33, 31, 26, 0.16);
   --shadow-dialog: 0 12px 40px rgba(33, 31, 26, 0.28);
 
-  /* The colours of the groups, in the order in which new groups get them.
-   * No screen uses them before the calendar (batch 10.4). */
+  /* The colours of the groups, in the order in which new groups get them. */
   --group-sea: #175fa4;
   --group-copper: #c87436;
   --group-aubergine: #5b0745;
@@ -243,6 +242,27 @@ body {
 
   body {
     padding-bottom: calc(var(--places-height) + var(--space-5));
+  }
+}
+
+/* The bar with Undo (batch 10.4) stays at the foot of the window while the page
+ * scrolls. The page ends above it, and a control that gets the focus is scrolled
+ * above it too. */
+html:has(#undoBar) {
+  scroll-padding-bottom: 80px;
+
+  & body {
+    padding-bottom: calc(48px + var(--space-5));
+  }
+}
+
+@media (width < 40rem) {
+  html:has(#undoBar) {
+    scroll-padding-bottom: calc(var(--places-height) + 80px);
+
+    & body {
+      padding-bottom: calc(var(--places-height) + 72px + var(--space-5));
+    }
   }
 }
 
@@ -937,6 +957,62 @@ header :focus-visible {
 
 #selectedDatesPriceInput {
   width: 100px;
+}
+
+/* ---------------------------------------------------------------------------
+ * The colour of a group (batch 10.4): the place in the list of the design
+ * system, and the text that can be read on it. A badge and a lesson use the two
+ * names, and nothing else has a group colour.
+ * ------------------------------------------------------------------------- */
+
+/* What a state of a lesson, or a hidden group, changes of the two. `initial` is
+ * "not set": then the fallback of `var()` counts. */
+:root {
+  --lesson-ground: initial;
+  --lesson-text: initial;
+  --badge-ground: initial;
+  --badge-text: initial;
+  --badge-edge: initial;
+}
+
+.group-color-1 {
+  --group: var(--group-sea);
+  --on-group: var(--text-on-accent);
+}
+
+.group-color-2 {
+  --group: var(--group-copper);
+  --on-group: var(--text-strong);
+}
+
+.group-color-3 {
+  --group: var(--group-aubergine);
+  --on-group: var(--text-on-accent);
+}
+
+.group-color-4 {
+  --group: var(--group-olive);
+  --on-group: var(--text-on-accent);
+}
+
+.group-color-5 {
+  --group: var(--group-lavender);
+  --on-group: var(--text-strong);
+}
+
+.group-color-6 {
+  --group: var(--group-teal);
+  --on-group: var(--text-strong);
+}
+
+.group-color-7 {
+  --group: var(--group-navy);
+  --on-group: var(--text-on-accent);
+}
+
+.group-color-8 {
+  --group: var(--group-rosewood);
+  --on-group: var(--text-on-accent);
 }
 
 /* ---------------------------------------------------------------------------

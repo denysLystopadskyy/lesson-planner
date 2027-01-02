@@ -1,8 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Change, Conflict } from "../../shared/planner/changes.ts";
 import { CLOSED } from "../../shared/planner/messages.ts";
-import type { GroupItem, Planner } from "../../shared/planner/types";
+import type {
+  GroupItem,
+  LessonItem,
+  Planner,
+} from "../../shared/planner/types";
 import { createPlannerSync } from "./planner-save-loop";
+import type { PlannerItems } from "./planner-sync";
 import {
   initialState,
   isUnsaved,
@@ -35,6 +40,7 @@ const T1 = "2026-06-15T09:00:01.000Z";
 const T2 = "2026-06-15T09:00:02.000Z";
 const G1 = "aaaaaaaa-0000-4000-8000-aaaaaaaaaaa1";
 
+/** It has its sign (batch 10.4), so an edit of something else leaves it alone. */
 const groupOf = (priceMinor: number): GroupItem => ({
   id: G1,
   name: "Monday",
@@ -45,6 +51,8 @@ const groupOf = (priceMinor: number): GroupItem => ({
   usualMinutes: 60,
   position: 0,
   months: {},
+  color: 1,
+  letters: "MO",
 });
 
 const plannerOf = (
@@ -376,6 +384,281 @@ describe("C21 a conflict — decision table of her choice", () => {
     expect(sent.slice(1).map((sent) => sent.path)).toEqual([
       "/api/planner/open",
     ]);
+  });
+});
+
+describe("10.4 C13 another device only gave the group its sign — state transition testing", () => {
+  it("nothing is asked: her edit goes again on the new version, and then the planner is loaded", async () => {
+    const planner = plannerOf();
+    const { color, letters, ...unsigned } = groupOf(10000);
+    planner.groups = [{ value: unsigned, updatedAt: T0 }];
+    const h = startLoop(planner);
+    h.setPrice(11000);
+    await advance(1000);
+    request(0).answer(409, {
+      revision: 2,
+      conflicts: [
+        {
+          kind: "group",
+          id: G1,
+          reason: "newer",
+          current: { value: { ...unsigned, color, letters }, updatedAt: T2 },
+        },
+      ],
+    });
+    await settle();
+    h.render();
+
+    expect(h.screen.sync.conflict).toBeNull();
+    expect(changesOf(1)).toEqual([
+      { kind: "group", id: G1, base: T2, value: groupOf(11000) },
+    ]);
+    request(1).answer(200, savedAnswer(1, 3, T2));
+    await settle();
+    h.render();
+    expect(request(2).path).toBe("/api/planner/open");
+  });
+});
+
+describe("10.4 C13 this tab worked out another sign than the one that is stored — decision table testing", () => {
+  const unsigned = groupOf(10000);
+  delete unsigned.color;
+  delete unsigned.letters;
+  /** Her edit goes out, and the server holds a first sign of another device. */
+  const meets = async (edit: GroupItem) => {
+    const planner = plannerOf();
+    planner.groups = [{ value: unsigned, updatedAt: T0 }];
+    const h = startLoop(planner);
+    h.edit({ ...h.screen.items, groups: [edit] });
+    await advance(1000);
+    request(0).answer(409, {
+      revision: 2,
+      conflicts: [
+        {
+          kind: "group",
+          id: G1,
+          reason: "newer",
+          current: {
+            value: { ...unsigned, color: 5, letters: "M2" },
+            updatedAt: T2,
+          },
+        },
+      ],
+    });
+    await settle();
+    h.render();
+    return h;
+  };
+
+  it("the stored sign stays, on the server and on her screen (DM-46)", async () => {
+    const h = await meets({ ...unsigned, priceMinor: 11000 });
+    const kept = { ...unsigned, priceMinor: 11000, color: 5, letters: "M2" };
+    expect(changesOf(1)).toEqual([
+      { kind: "group", id: G1, base: T2, value: kept },
+    ]);
+    expect(h.screen.items.groups).toEqual([kept]);
+  });
+
+  it("letters that she typed in this edit are hers, and the stored colour stays", async () => {
+    const h = await meets({ ...unsigned, letters: "MG" });
+    const kept = { ...unsigned, color: 5, letters: "MG" };
+    expect(changesOf(1)).toEqual([
+      { kind: "group", id: G1, base: T2, value: kept },
+    ]);
+    expect(h.screen.items.groups).toEqual([kept]);
+  });
+});
+
+/**
+ * The first edit gives every group its sign, also the groups that she did not
+ * touch. Such a group goes out with the edit, and it must not stand against a
+ * real change of another device (review 1 of the screens, finding F1).
+ */
+describe("10.4 C35 only a sign is new here, and another device changed the group — decision table testing", () => {
+  const G2 = "aaaaaaaa-0000-4000-8000-aaaaaaaaaaa2";
+  const noSign = (value: GroupItem): GroupItem => {
+    const bare = { ...value };
+    delete bare.color;
+    delete bare.letters;
+    return bare;
+  };
+  const alpha = noSign(groupOf(10000));
+  const beta = noSign({ ...groupOf(20000), id: G2, name: "Bet", position: 1 });
+  const signedBeta = { ...beta, priceMinor: 21000, color: 2, letters: "BE" };
+  const lessonOf = (groupId: string, localDate: string): LessonItem => ({
+    id: `bbbbbbbb-0000-4000-8000-0000${localDate.replaceAll("-", "")}`,
+    groupId,
+    localDate,
+    startTime: null,
+    minutes: 60,
+    timeZone: "Europe/Warsaw",
+    status: "planned",
+    movedTo: null,
+    chargedMonth: localDate.slice(0, 7),
+    stillPaid: false,
+    closedAt: null,
+    earned: null,
+  });
+  const alphasLesson = lessonOf(G1, "2026-06-15");
+  const newer = (value: GroupItem): Conflict => ({
+    kind: "group",
+    id: value.id,
+    reason: "newer",
+    current: { value, updatedAt: T2 },
+  });
+  const deleted: Conflict = {
+    kind: "group",
+    id: G1,
+    reason: "deleted",
+    current: null,
+  };
+
+  /** She changes the price of Beta; `more` is what else she does. */
+  const meets = async (
+    conflicts: Conflict[],
+    more: (items: PlannerItems) => PlannerItems = (items) => items,
+    meanwhile: (items: PlannerItems) => PlannerItems | null = () => null,
+  ) => {
+    const planner = plannerOf();
+    planner.groups = [alpha, beta].map((value) => ({ value, updatedAt: T0 }));
+    planner.lessons = [{ value: alphasLesson, updatedAt: T0 }];
+    const h = startLoop(planner);
+    h.edit(
+      more({
+        ...h.screen.items,
+        groups: [alpha, { ...beta, priceMinor: 21000 }],
+      }),
+    );
+    await advance(1000);
+    const next = meanwhile(h.screen.items);
+    if (next !== null) h.reduce({ type: "items/edit", items: next });
+    request(0).answer(409, { revision: 2, conflicts });
+    await settle();
+    h.render();
+    return h;
+  };
+
+  it.each([
+    [
+      "a new price, and its sign",
+      { ...alpha, priceMinor: 99900, color: 1, letters: "MO" },
+      [] as Change[],
+    ],
+    [
+      "a new price, from a tab that knows no signs",
+      { ...alpha, priceMinor: 99900 },
+      [
+        {
+          kind: "group",
+          id: G1,
+          base: T2,
+          value: { ...alpha, priceMinor: 99900, color: 1, letters: "MO" },
+        },
+      ] as Change[],
+    ],
+  ])(
+    "%s: no question, their change stays, and hers goes out",
+    async (_, theirs, alsoSent) => {
+      const h = await meets([newer(theirs)]);
+      expect(h.screen.sync.conflict).toBeNull();
+      expect(h.screen.items.groups).toEqual([
+        { ...theirs, color: 1, letters: "MO" },
+        signedBeta,
+      ]);
+      expect(changesOf(1)).toEqual([
+        ...alsoSent,
+        { kind: "group", id: G2, base: T0, value: signedBeta },
+      ]);
+    },
+  );
+
+  it("they deleted it: no question, it goes from her screen with its lessons, and hers goes out", async () => {
+    const h = await meets([deleted]);
+    expect(h.screen.sync.conflict).toBeNull();
+    expect(h.screen.items.groups).toEqual([signedBeta]);
+    expect(h.screen.items.lessons).toEqual([]);
+    expect(changesOf(1)).toEqual([
+      { kind: "group", id: G2, base: T0, value: signedBeta },
+    ]);
+  });
+
+  it("they deleted it, and she added a lesson to it here: the question stays", async () => {
+    const h = await meets([deleted], (items) => ({
+      ...items,
+      lessons: [...items.lessons, lessonOf(G1, "2026-06-22")],
+    }));
+    expect(h.screen.sync.conflict).toEqual({
+      kind: "items",
+      conflicts: [deleted],
+    });
+  });
+
+  it("she changed it too: the question stays", async () => {
+    const real = newer({
+      ...alpha,
+      priceMinor: 99900,
+      color: 1,
+      letters: "MO",
+    });
+    const h = await meets([real], (items) => ({
+      ...items,
+      groups: items.groups.map((group) =>
+        group.id === G1 ? { ...group, priceMinor: 5000 } : group,
+      ),
+    }));
+    expect(h.screen.sync.conflict).toEqual({
+      kind: "items",
+      conflicts: [real],
+    });
+  });
+
+  it("she typed letters of her own for it, and they deleted it: the question stays", async () => {
+    const h = await meets([deleted], (items) => ({
+      ...items,
+      groups: items.groups.map((group) =>
+        group.id === G1 ? { ...group, color: 1, letters: "ZQ" } : group,
+      ),
+    }));
+    expect(h.screen.sync.conflict).toEqual({
+      kind: "items",
+      conflicts: [deleted],
+    });
+  });
+
+  it("she gives it another name while the answer is on its way: her name and their price both stay", async () => {
+    const theirs = { ...alpha, priceMinor: 99900, color: 1, letters: "MO" };
+    const h = await meets([newer(theirs)], undefined, (items) => ({
+      ...items,
+      groups: items.groups.map((group) =>
+        group.id === G1 ? { ...group, name: "Mondays" } : group,
+      ),
+    }));
+    expect(h.screen.sync.conflict).toBeNull();
+    expect(h.screen.items.groups[0]).toEqual({ ...theirs, name: "Mondays" });
+  });
+
+  it("she deletes a group, and they gave it one more lesson: the question stays, and nothing is sent again", async () => {
+    const real: Conflict = {
+      kind: "group",
+      id: G1,
+      reason: "lessons-changed",
+      current: {
+        value: { ...alpha, color: 1, letters: "MO" },
+        updatedAt: T2,
+      },
+      lessons: [{ value: lessonOf(G1, "2026-06-22"), updatedAt: T2 }],
+    };
+    const h = await meets([real], (items) => ({
+      ...items,
+      groups: items.groups.filter(({ id }) => id !== G1),
+      lessons: [],
+    }));
+    expect(h.screen.sync.conflict).toEqual({
+      kind: "items",
+      conflicts: [real],
+    });
+    await advance(60_000);
+    expect(sent).toHaveLength(1);
   });
 });
 

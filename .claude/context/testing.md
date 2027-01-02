@@ -584,8 +584,10 @@ How the tests are built and run. Each rule names the batch that decided it.
   `monthKey`, `weekday`, `date`, `day`.
 - **Added since the freeze:** `sign-in-screen` (batch 6.3), the sign-in screen
   shown when she is signed out, sign-in is available and this browser holds no
-  planner data; `week-title` (the week section's heading) and `week-lesson`
-  (one row for each lesson in the week on show), both from batch 8.1.
+  planner data; `period-title` (the title of the calendar), `calendar-lesson` (each
+  lesson on it) and `money-amount` (one for each currency), from batch
+  [10.4](../../docs/plan/p10-04-calendar.md). The first two took the place of
+  `week-title` and `week-lesson` of batch 8.1, which went with the week list.
   `testid-contract.spec.ts` asserts each where it renders.
 - **`e2e/features/testid-contract.spec.ts` enforces the list** (from batch 1.3).
   It fails if a name is missing, renamed or — since batch 3.7 — removed. Change

@@ -59,6 +59,11 @@
   transition: opacity var(--duration-normal) ease;
 }
 
+/* The sheet of the calendar (batch 10.4). */
+.fromBelow {
+  align-items: flex-end;
+}
+
 @starting-style {
   .overlay[open] {
     opacity: 0;

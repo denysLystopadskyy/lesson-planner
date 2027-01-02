@@ -2,6 +2,7 @@ import { fromDocument, refusalsOf } from "../../shared/planner/convert.ts";
 import type { DateKey, Id } from "../../shared/planner/types";
 import type { GroupDraft } from "./GroupEditor";
 import { withGroupTimes, withTimeZone } from "./lesson-times";
+import { typedLetters } from "./letters";
 import { screenGroupsOf, withScreenGroups } from "./planner-screen";
 import type { PlannerItems } from "./planner-sync";
 import { cascadeDefaultPrice, monthKeyOf, overridesOf } from "./schedule";
@@ -15,6 +16,25 @@ import type { Group } from "./types";
  * them. **Each of them says what happens to her defaults**: a saved group and
  * a CSV file change none, and Clear All Data puts them back to the start.
  */
+
+/** The items with her letters for a group; `null` changes nothing (10.4). */
+const withLetters = (
+  items: PlannerItems,
+  id: Id,
+  typed: string | null,
+): PlannerItems => {
+  if (typed === null) return items;
+  const letters = typedLetters(typed);
+  const group = items.groups.find((entry) => entry.id === id);
+  return group === undefined || group.letters === letters
+    ? items
+    : {
+        ...items,
+        groups: items.groups.map((entry) =>
+          entry === group ? { ...group, letters } : entry,
+        ),
+      };
+};
 
 /**
  * The items after the form of a group was saved. An `id` that the planner does
@@ -64,10 +84,14 @@ export const withSavedGroup = (
                 ),
               },
         );
-  return withGroupTimes(
-    withScreenGroups(items, next, newId),
-    [timesOfDraft(id, draft.times)],
-    today,
+  return withLetters(
+    withGroupTimes(
+      withScreenGroups(items, next, newId),
+      [timesOfDraft(id, draft.times)],
+      today,
+    ),
+    id,
+    draft.letters,
   );
 };
 

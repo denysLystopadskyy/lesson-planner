@@ -18,6 +18,8 @@ export const placeOf = (route: Route): Place => {
   switch (route.view) {
     case "main":
     case "week":
+    case "day":
+    case "month":
     case "lesson":
       return "calendar";
     case "groups":
@@ -108,13 +110,20 @@ export const routeToShow = (
 export type Review = {
   groupId: Id;
   monthKey: MonthKey;
-  from: "groups" | "group";
+  /** `calendar`: **Payment messages** of a month (batch 10.4). */
+  from: "groups" | "group" | "calendar";
 };
 
-export const showsReview = (route: Route, review: Review): boolean =>
-  review.from === "groups"
-    ? route.view === "groups"
-    : route.view === "group" && route.id === review.groupId;
+export const showsReview = (route: Route, review: Review): boolean => {
+  switch (review.from) {
+    case "groups":
+      return route.view === "groups";
+    case "group":
+      return route.view === "group" && route.id === review.groupId;
+    case "calendar":
+      return placeOf(route) === "calendar" && route.view !== "lesson";
+  }
+};
 
 /** **Edit the text** leads to Account, and the way back shows the message again. */
 export const keepsReview = (route: Route, review: Review): boolean =>

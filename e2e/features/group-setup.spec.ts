@@ -125,11 +125,13 @@ twoGroups.describe(
         await expect(groupPage.section).toBeHidden();
         await expect(groupSetup.card).toHaveCount(0);
         await actor.attemptsTo(openCalendar());
-        await expect(await actor.asks(weekLessons())).toHaveText([
-          "Mon 15 Jun 17:00 Alpha today",
-          "Wed 17 Jun 18:30 Alpha",
-          "Thu 18 Jun 09:15 Beta",
-        ]);
+        await expect
+          .poll(() => actor.asks(weekLessons()))
+          .toEqual([
+            "Mon 15 Jun 17:00 Alpha today",
+            "Wed 17 Jun 18:30 Alpha",
+            "Thu 18 Jun 09:15 Beta",
+          ]);
 
         // The server holds it: last Monday has no time and its old length.
         expect(await savedGroups(request, token)).toEqual([
@@ -348,12 +350,14 @@ fourGroups.describe(
           await actor.attemptsTo(openGroups());
           await expect(groupSetup.card).toContainText("2 to go");
           await actor.attemptsTo(openCalendar());
-          await expect(await actor.asks(weekLessons())).toHaveText([
-            "Mon 15 Jun 17:00 Group 1 today",
-            "Tue 16 Jun no time Group 2",
-            "Tue 16 Jun no time Group 10",
-            "Wed 17 Jun no time Complete",
-          ]);
+          await expect
+            .poll(() => actor.asks(weekLessons()))
+            .toEqual([
+              "Mon 15 Jun 17:00 Group 1 today",
+              "Tue 16 Jun no time Group 2",
+              "Tue 16 Jun no time Group 10",
+              "Wed 17 Jun no time Complete",
+            ]);
         },
       );
     }
@@ -999,12 +1003,14 @@ twoGroups.describe("C24 Use 3, a new group — scenario-based testing", () => {
       await expect(page).toHaveURL(/#\/groups$/);
       await expect(groupSetup.card).toContainText("2 to go");
       await actor.attemptsTo(openCalendar());
-      await expect(await actor.asks(weekLessons())).toHaveText([
-        "Mon 15 Jun no time Alpha today",
-        "Tue 16 Jun 10:00 Gamma",
-        "Wed 17 Jun no time Alpha",
-        "Thu 18 Jun no time Beta",
-      ]);
+      await expect
+        .poll(() => actor.asks(weekLessons()))
+        .toEqual([
+          "Mon 15 Jun no time Alpha today",
+          "Tue 16 Jun 10:00 Gamma",
+          "Wed 17 Jun no time Alpha",
+          "Thu 18 Jun no time Beta",
+        ]);
       await expect
         .poll(() => savedGroups(request, token))
         .toContainEqual(["Gamma", 3, { "2": "10:00", "5": "11:00" }, 90]);

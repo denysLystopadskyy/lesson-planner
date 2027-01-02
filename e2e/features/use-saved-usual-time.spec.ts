@@ -56,10 +56,9 @@ oneGroup.describe(
         const other = Actor.named("Second window").whoCan(
           BrowseTheWeb.using(second),
         );
-        await expect(await other.asks(weekLessons())).toHaveText([
-          "Mon 15 Jun 17:00 Alpha today",
-          "Wed 17 Jun 17:00 Alpha",
-        ]);
+        await expect
+          .poll(() => other.asks(weekLessons()))
+          .toEqual(["Mon 15 Jun 17:00 Alpha today", "Wed 17 Jun 17:00 Alpha"]);
 
         // and the first window renames the group and saves it.
         await actor.attemptsTo(
@@ -90,10 +89,12 @@ oneGroup.describe(
 
         // Then the group and its lessons have the old time again,
         await other.attemptsTo(openCalendar());
-        await expect(await other.asks(weekLessons())).toHaveText([
-          "Mon 15 Jun 17:00 Renamed today",
-          "Wed 17 Jun 17:00 Renamed",
-        ]);
+        await expect
+          .poll(() => other.asks(weekLessons()))
+          .toEqual([
+            "Mon 15 Jun 17:00 Renamed today",
+            "Wed 17 Jun 17:00 Renamed",
+          ]);
         await expect(second.locator("#syncIndicator")).toHaveText(
           /^Saved \d\d:\d\d$/,
         );

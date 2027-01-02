@@ -1,0 +1,154 @@
+/* The period, the view and **Add lesson** (batch 10.4). On a phone two lines. */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.toolbar h2 {
+  min-width: 0;
+  margin: 0 auto 0 var(--space-3);
+  font: var(--type-title-card);
+  font-variant-numeric: var(--digits);
+}
+
+.arrow.arrow {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  padding: 0;
+}
+
+.toolbar .add {
+  white-space: nowrap;
+}
+
+/* The view switch: the chosen part is ink, so that it does not look like the
+ * main button. */
+.views {
+  display: flex;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+}
+
+.view {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(var(--control-height) - 2px);
+  padding: 0 var(--space-4);
+  font: var(--type-body-strong);
+  cursor: pointer;
+}
+
+.view + .view {
+  border-left: 1px solid var(--border-control);
+}
+
+/* As high as the whole switch, with its edge. */
+.view input[type="radio"] {
+  position: absolute;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.view:has(input:checked) {
+  background: var(--text-strong);
+  color: var(--surface-panel);
+}
+
+.view:has(input:focus-visible) {
+  z-index: 1;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--focus-gap);
+}
+
+@media (hover: hover) {
+  .view:hover:not(:has(input:checked)) {
+    background: var(--surface-sunken);
+  }
+}
+
+@media (width >= 80rem) {
+  .toolbar h2 {
+    font: var(--type-title-section);
+    font-variant-numeric: var(--digits);
+    line-height: 2rem;
+  }
+}
+
+/* A toolbar of a calendar: 32 pixels on a laptop, 44 on a phone. */
+@media (min-width: 48rem) and (pointer: fine) {
+  .toolbar button,
+  .arrow.arrow {
+    min-height: var(--control-height-compact);
+    padding: var(--space-2) var(--space-4);
+    font: var(--type-caption);
+    font-weight: 600;
+  }
+
+  .arrow.arrow {
+    width: 36px;
+    padding: 0;
+  }
+
+  .view {
+    min-height: calc(var(--control-height-compact) - 2px);
+    font: var(--type-caption);
+    font-weight: 600;
+  }
+}
+
+@media (width < 40rem) {
+  /* The arrows have 44 pixels each, with a gap of 8, and the title the rest. */
+  .toolbar h2 {
+    flex: 1 0 calc(100% - 104px);
+    margin: 0;
+    line-height: 1.375rem;
+    text-align: center;
+  }
+
+  .view,
+  .toolbar button {
+    padding-inline: 10px;
+    font: var(--type-caption);
+    font-weight: 600;
+  }
+
+  .arrow.arrow {
+    padding: 0;
+  }
+
+  .toolbar .add {
+    flex: 1;
+  }
+}
+
+/* A small phone: at 320 the three controls of the second line have 288 pixels,
+ * and up to 361 they do not fit with their usual room. */
+@media (width < 23rem) {
+  .view,
+  .toolbar button {
+    padding-inline: 6px;
+  }
+
+  .add > span {
+    display: none;
+  }
+}

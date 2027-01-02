@@ -1,0 +1,205 @@
+/* The money of the period, and which groups are shown (batch 10.4). */
+
+.card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3) var(--space-7);
+  padding: var(--space-3) var(--space-5) 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+}
+
+.head {
+  flex: none;
+  max-width: 200px;
+}
+
+.card h3 {
+  margin: 0;
+  font: var(--type-body-strong);
+  font-variant-numeric: var(--digits);
+}
+
+.label {
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--type-caption);
+}
+
+/* 22 pixels, and one line for each currency (call 8 of the approved demo). */
+.amount {
+  margin: 0;
+  font: var(--type-title-card);
+  font-variant-numeric: var(--digits);
+  line-height: 1.625rem;
+}
+
+/* A long name with no space must wrap, or the page scrolls sideways. */
+.missing {
+  flex: 1 1 200px;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--type-caption);
+  overflow-wrap: anywhere;
+}
+
+.payments {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.payments svg {
+  margin-right: var(--space-2);
+}
+
+/* ---- **Show** on a wide screen: a button for each group. */
+
+.show {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--space-3);
+}
+
+.show > span {
+  margin-right: var(--space-2);
+  color: var(--text-muted);
+  font: var(--type-caption);
+}
+
+/* A group as a filter. A hidden one has no tick, and its name is struck through. */
+.chip.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 220px;
+  min-height: var(--control-height-compact);
+  padding: 3px 10px 3px var(--space-3);
+  font: var(--type-caption);
+}
+
+.chipName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.box {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+
+/* The sign has no ground of its own, so that its letters can be read. */
+.chip[aria-pressed="false"] {
+  --badge-ground: transparent;
+  --badge-text: var(--text-muted);
+  --badge-edge: var(--border-control);
+
+  background: none;
+  color: var(--text-muted);
+}
+
+.chip[aria-pressed="false"] .chipName {
+  text-decoration: line-through;
+}
+
+.chip[aria-pressed="false"] .box {
+  border-color: var(--border-control);
+  background: var(--surface-panel);
+}
+
+/* A toolbar of a calendar: 32 pixels on a laptop, 44 on a phone. */
+@media (min-width: 48rem) and (pointer: fine) {
+  .card .payments {
+    min-height: var(--control-height-compact);
+    padding: var(--space-2) var(--space-4);
+    font: var(--type-caption);
+    font-weight: 600;
+  }
+}
+
+@media (pointer: coarse) {
+  .chip.chip {
+    min-height: var(--control-height);
+  }
+}
+
+@media (width < 40rem) {
+  .card {
+    display: block;
+    padding: 0 var(--space-4) var(--space-3);
+  }
+
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    max-width: none;
+    min-height: var(--control-height);
+  }
+
+  .card h3 {
+    font: var(--type-caption);
+    font-weight: 600;
+    font-variant-numeric: var(--digits);
+  }
+
+  /* The words end at the edge of the card, and the press area goes beyond it. */
+  .head .showLink {
+    flex: none;
+    margin-right: calc(-1 * var(--space-4));
+    padding-inline: var(--space-4);
+    font: var(--type-caption);
+    font-weight: 600;
+  }
+
+  /* With large text the amounts go under the label, still at the right. */
+  .figure {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 var(--space-3);
+  }
+
+  .figure > div {
+    margin-left: auto;
+  }
+
+  /* It takes two lines before the amounts go under it. */
+  .label {
+    flex: 1 1 6rem;
+    padding-top: var(--space-2);
+  }
+
+  .amount {
+    text-align: right;
+  }
+
+  .missing {
+    margin-top: var(--space-2);
+  }
+
+  /* 44 high as every control, but more of it above the line than under it, so
+   * that **Payment messages** has 8 pixels of room. */
+  .card .missing button {
+    margin-block: -20px -4px;
+    padding-block: 20px 4px;
+  }
+
+  .card .payments {
+    width: 100%;
+    margin: 12px 0 0;
+  }
+}

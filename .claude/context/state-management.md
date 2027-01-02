@@ -56,6 +56,30 @@ reducers written now port into `createSlice` almost verbatim. The migration
 is mechanical, not a rewrite. Record the trigger and the date here when it
 happens.
 
+## Built in batch 10.4 (2027-01-02) — the calendar, the signs and Undo
+
+Batch [10.4](../../docs/plan/p10-04-calendar.md).
+
+- **Every edit gives the groups their missing signs, in the reducer** (`items/edit` and
+  `items/replace` in `store.ts`). So no page can forget it. The signs are worked out from the
+  groups **before** the edit, which are the ones on her screen.
+- **The state of the calendar is in `App`, not in the page:** the view and the date (from the
+  address), the hidden groups, the open panel and the step that Undo can take back. The page
+  itself has no state, because Calendar leaves the screen when she goes to another place.
+- **The day that she chose in the month on a phone is in `App` too.** The list under the
+  month, **Add lesson** and Undo all read it, so a new lesson is always in the list.
+- **An entry of the history knows the address before it** (`from` in `history.state`,
+  `useHashRoute.ts`). `swap` goes back when the next address is that one. Two entries with
+  one address would make a press of Back do nothing (DEF-038).
+- **The focus after a step is asked for once.** The library draws a new lesson some frames
+  later, so the page tries until the lesson has the focus, and then scrolls it into view.
+- **An open panel counts as editing,** so no load replaces the planner under it, and
+  `dropOldCopies` closes it.
+- **The offer of Undo ends** with any other edit, with a replacement, and with a load that
+  brings a change from elsewhere (the lesson of DEF-062). It waits while she is on another place.
+- **Undo is one more edit, of that one lesson,** not the planner of before (`undoneStep` in
+  `lesson-steps.ts`). So the signs that the first edit gave stay.
+
 ## Built in batch 8.12 (2027-01-02) — a schedule change and the answers to a conflict
 
 Batch [8.12](../../docs/plan/p8-12-later-lessons.md). A schedule change is the first

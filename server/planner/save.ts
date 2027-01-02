@@ -227,7 +227,10 @@ const keepLessons = async (
   );
 };
 
-/** Inserts or updates groups and replaces their month prices. */
+/**
+ * Inserts or updates groups and replaces their month prices. A group that does
+ * not name its colour or its letters keeps the stored ones (batch 10.4).
+ */
 const writeGroups = async (
   tx: DbExecutor,
   userId: string,
@@ -245,25 +248,30 @@ const writeGroups = async (
       usual_times: group.usualTimes,
       usual_minutes: group.usualMinutes,
       position: group.position,
+      color: group.color ?? null,
+      letters: group.letters ?? null,
     })),
   );
   const written = rowsOf<{ id: string; updated_at: string }>(
     await tx.execute(
       sql`insert into groups as g (user_id, id, name, price_minor, currency,
-            participants, usual_times, usual_minutes, position,
+            participants, usual_times, usual_minutes, position, color, letters,
             created_at, updated_at)
           select ${userId}, r.id, r.name, r.price_minor, r.currency,
             r.participants, r.usual_times, r.usual_minutes, r.position,
-            ${NOW}, ${NOW}
+            r.color, r.letters, ${NOW}, ${NOW}
           from jsonb_to_recordset(${groupJson}::jsonb) as r(id uuid, name text,
             price_minor integer, currency text, participants integer,
-            usual_times jsonb, usual_minutes integer, position integer)
+            usual_times jsonb, usual_minutes integer, position integer,
+            color integer, letters text)
           on conflict (user_id, id) do update set
             name = excluded.name, price_minor = excluded.price_minor,
             currency = excluded.currency, participants = excluded.participants,
             usual_times = excluded.usual_times,
             usual_minutes = excluded.usual_minutes,
             position = excluded.position,
+            color = coalesce(excluded.color, g.color),
+            letters = coalesce(excluded.letters, g.letters),
             updated_at = greatest(${NOW}, g.updated_at + interval '1 millisecond')
           returning g.id, ${iso("g.updated_at")} as updated_at`,
     ),
@@ -506,11 +514,29 @@ const isActive = (lesson: LessonItem): boolean => ACTIVE.has(lesson.status);
 
 type Current = Versioned<unknown> | null;
 
+/**
+ * A group as it will be stored: with the stored colour and letters where the
+ * sender names none (batch 10.4).
+ */
+const withStoredSign = (
+  sent: GroupItem,
+  stored: GroupItem | undefined,
+): GroupItem => ({
+  ...(stored?.color === undefined ? {} : { color: stored.color }),
+  ...(stored?.letters === undefined ? {} : { letters: stored.letters }),
+  ...sent,
+});
+
 /** Is this change already on the server exactly as sent? */
-const alreadySaved = (change: Change, current: Current): boolean =>
-  "deleted" in change
-    ? current === null
-    : current !== null && sameValue(current.value, change.value);
+const alreadySaved = (change: Change, current: Current): boolean => {
+  if ("deleted" in change) return current === null;
+  if (current === null) return false;
+  const sent =
+    change.kind === "group"
+      ? withStoredSign(change.value as GroupItem, current.value as GroupItem)
+      : change.value;
+  return sameValue(current.value, sent);
+};
 
 /** The version conflict of one change, or `null` when it can be written. */
 const versionConflict = (
@@ -1019,7 +1045,15 @@ export const replacePlanner = async (
       await deleteLessons(tx, userId, [], groupIds);
       await deleteMonths(tx, userId, groupIds);
       await deleteGroups(tx, userId, groupIds);
-      await writeGroups(tx, userId, request.groups);
+      // The rows are gone, so the stored signs go in with the new ones.
+      const was = new Map(
+        current.groups.map(({ value }) => [value.id, value] as const),
+      );
+      await writeGroups(
+        tx,
+        userId,
+        request.groups.map((group) => withStoredSign(group, was.get(group.id))),
+      );
       // One statement: the user has no lesson left, so no day is taken on
       // the way, and `moved_to` is checked at its end.
       await writeLessons(tx, userId, request.lessons, new Map());

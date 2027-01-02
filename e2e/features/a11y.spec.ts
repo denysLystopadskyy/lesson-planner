@@ -241,13 +241,13 @@ main.describe("Accessibility", () => {
     "The time of one lesson has no axe violations",
     { tag: "@a11y" },
     async ({ actor, page, request, sessionToken }) => {
-      const { weekView } = actor.abilityTo(BrowseTheWeb);
+      const { calendarPage } = actor.abilityTo(BrowseTheWeb);
       await giveUsualTimes(request, tokenOf(sessionToken), "Monday Beginners", {
         "2": "17:00",
       });
       await page.reload();
-      await actor.attemptsTo(openLessonTime("Monday Beginners", "Tue 16 Jun"));
-      await expect(weekView.timeDialog).toBeVisible();
+      await actor.attemptsTo(openLessonTime("Monday Beginners", "2026-06-16"));
+      await expect(calendarPage.timeForm).toBeVisible();
 
       const violations = await violationsOn(page);
 

@@ -1,0 +1,173 @@
+/*
+ * One lesson (batch 10.4). **Colour says which group. Shape and words say which
+ * state** (the design system, "Lesson"). `.group-color-N` gives the colour.
+ *
+ * `.edge` and the states are on the block of the library, on a row of a list, and
+ * on the small sign in the month of a phone.
+ */
+
+.edge {
+  --lesson-ground: var(--surface-panel);
+  --lesson-text: var(--text-strong);
+
+  border: 2px solid var(--group);
+  border-radius: var(--radius-sm);
+  background: var(--lesson-ground);
+  color: var(--lesson-text);
+}
+
+/* An outline fills in when the lesson is given. */
+.completed {
+  --lesson-ground: var(--group);
+  --lesson-text: var(--on-group);
+  --badge-ground: var(--surface-panel);
+  --badge-text: var(--text-strong);
+}
+
+/* A dashed edge always means cancelled, and the darker paper: still paid. */
+.cancelled,
+.paid {
+  border-style: dashed;
+  border-color: var(--border-control);
+}
+
+.paid {
+  --lesson-ground: var(--surface-sunken);
+}
+
+.postponed {
+  border-style: dotted;
+}
+
+.moved {
+  border-color: var(--border-subtle);
+}
+
+.cancelled .struck,
+.paid .struck {
+  text-decoration: line-through;
+}
+
+.block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  gap: 0 var(--space-2);
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  padding: 1px 3px;
+  font: var(--type-caption);
+  font-variant-numeric: var(--digits);
+  line-height: 18px;
+}
+
+.time {
+  font: var(--type-small);
+  font-variant-numeric: var(--digits);
+  line-height: 18px;
+}
+
+/* A word that is too long for the lesson ends in dots and is not broken. */
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.state {
+  font: var(--type-small);
+}
+
+/* In the week and the day the name follows the time, and the state has a line of
+ * its own. Two lines fit a lesson of an hour. */
+.tall {
+  padding-block: 0;
+}
+
+.tall,
+.tall .time {
+  line-height: 17px;
+}
+
+.tall .visual > :first-child {
+  margin-block: -1px;
+}
+
+.tall .state {
+  width: 100%;
+}
+
+/* With a state the name stays on the first line, also when it is long. */
+.tall:has(.state) .name {
+  flex: 1 1 0;
+  white-space: nowrap;
+}
+
+/* In the month and in the row "No time" a lesson is one line. */
+.small {
+  flex-wrap: nowrap;
+  height: auto;
+}
+
+.small .name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A narrow lesson leaves out its name first, then the words of its state. */
+.narrow .name,
+.narrow .state {
+  display: none;
+}
+
+/* ---- A row: the lists on a phone and in a panel. The whole row is the target.
+ * The sign and the time stand beside the name, and the state under it. */
+
+.row.row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  gap: 0 var(--space-3);
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 2px var(--space-3);
+  background: var(--lesson-ground);
+  color: var(--lesson-text);
+  font: var(--type-body);
+  font-variant-numeric: var(--digits);
+  line-height: 1.25rem;
+  text-align: left;
+}
+
+.row.row:active {
+  box-shadow: 0 0 0 1px var(--group);
+}
+
+@media (hover: hover) {
+  .row.row:hover {
+    box-shadow: 0 0 0 1px var(--group);
+  }
+}
+
+.row .time {
+  font: var(--type-caption);
+  font-weight: 600;
+  font-variant-numeric: var(--digits);
+}
+
+.row .name {
+  overflow-wrap: break-word;
+}
+
+.row .state {
+  grid-column: 3;
+}
+
+.visual {
+  display: contents;
+}

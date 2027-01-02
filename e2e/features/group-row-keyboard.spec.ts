@@ -229,7 +229,7 @@ keyboardJourney.describe(
         await page.keyboard.press("ControlOrMeta+a");
         await page.keyboard.type("Monday Improvers");
 
-        // Tab to Save. The order through the form is name, price, currency,
+        // Tab to Save. The order through the form is name, letters, price, currency,
         // people and times (batch 8.7), Cancel, Save — asserted as a list rather than counted, so a field
         // added between them fails with a readable diff instead of landing the
         // Enter on Cancel and discarding the edit. Which is the failure this
@@ -247,6 +247,7 @@ keyboardJourney.describe(
           if (id === "saveGroupBtn") break;
         }
         expect(stops).toEqual([
+          "groupLettersInput",
           "groupPriceInput",
           "groupCurrencyInput",
           "group-times-participants",
