@@ -472,7 +472,7 @@ const brokenWords = (part: Locator): Promise<string[]> =>
 between.describe(
   "10.3 C13 between a phone and a laptop — boundary value analysis",
   () => {
-    for (const width of [640, 700, 768, 800, 863, 864]) {
+    for (const width of [640, 735, 736, 768, 863, 864, 959, 960]) {
       between(
         `rows: at ${String(width)} a name breaks only between words, and the amount fits its column`,
         async ({ actor, page, request, sessionToken }) => {

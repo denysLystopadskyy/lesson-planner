@@ -115,6 +115,18 @@
   }
 }
 
+/* Too narrow for two columns: what stood at the right is a line of its own. */
+@media (40rem <= width < 64rem) {
+  .side {
+    flex: 1 1 100%;
+    align-items: flex-start;
+  }
+
+  .show {
+    justify-content: flex-start;
+  }
+}
+
 @media (width < 40rem) {
   .card {
     flex-wrap: nowrap;
