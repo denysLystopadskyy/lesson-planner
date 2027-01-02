@@ -87,6 +87,14 @@ export type GroupItem = {
   position: number;
   /** The price of each month that has its own, in minor units. */
   months: Record<MonthKey, number>;
+  /*
+   * The sign on the calendar (batch 10.4, DM-45): its place among the eight
+   * colours, and one or two letters. Each is missing, never `null`, on a group
+   * that has none yet. **In a save, a missing one means "keep what is stored"**:
+   * a tab from before this batch does not know them.
+   */
+  color?: number;
+  letters?: string;
 };
 
 export type LessonItem = {

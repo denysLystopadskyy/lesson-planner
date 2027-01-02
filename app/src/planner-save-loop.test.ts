@@ -35,6 +35,7 @@ const T1 = "2026-06-15T09:00:01.000Z";
 const T2 = "2026-06-15T09:00:02.000Z";
 const G1 = "aaaaaaaa-0000-4000-8000-aaaaaaaaaaa1";
 
+/** It has its sign (batch 10.4), so an edit of something else leaves it alone. */
 const groupOf = (priceMinor: number): GroupItem => ({
   id: G1,
   name: "Monday",
@@ -45,6 +46,8 @@ const groupOf = (priceMinor: number): GroupItem => ({
   usualMinutes: 60,
   position: 0,
   months: {},
+  color: 1,
+  letters: "MO",
 });
 
 const plannerOf = (

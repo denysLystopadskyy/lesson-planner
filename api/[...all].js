@@ -153,6 +153,8 @@ var isCurrencyCode = (value) => typeof value === "string" && /^[A-Z]{3}$/.test(v
 var isWholeFrom = (value, min, max) => typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
 var isParticipants = (value) => isWholeFrom(value, 1, 500);
 var isLessonMinutes = (value) => isWholeFrom(value, 5, 1440);
+var isGroupColor = (value) => isWholeFrom(value, 1, 8);
+var isGroupLetters = (value) => typeof value === "string" && /^\S{1,2}$/u.test(value);
 var isRecord$2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var repeatedDates = (dates) => {
 	if (!Array.isArray(dates)) return [];
@@ -486,6 +488,7 @@ var GROUP_FIELDS = [
 	"position",
 	"months"
 ];
+var OPTIONAL_GROUP_FIELDS = ["color", "letters"];
 var usualTimesProblem = (value) => {
 	if (!isRecord$1(value)) return "usualTimes must be an object";
 	for (const [day, time] of Object.entries(value)) {
@@ -505,7 +508,7 @@ var monthsProblem = (value) => {
 var groupProblem = (value) => {
 	if (!isRecord$1(value)) return "a group must be an object";
 	if (holdsUnstorableText$1(value)) return "a group holds text the database cannot store, or is nested too deeply";
-	const fields = fieldProblem(value, GROUP_FIELDS);
+	const fields = fieldProblem(value, GROUP_FIELDS, OPTIONAL_GROUP_FIELDS);
 	if (fields !== null) return fields;
 	const { id, name, priceMinor, currency, participants } = value;
 	if (typeof id !== "string" || !UUID.test(id)) return "a group id must be a UUID in lower case";
@@ -515,6 +518,8 @@ var groupProblem = (value) => {
 	if (participants !== null && !isParticipants(participants)) return "participants must be empty or 1 to 500";
 	if (!isLessonMinutes(value["usualMinutes"])) return "usualMinutes must be 5 to 1440";
 	if (!isWhole(value["position"], 0, INT_MAX)) return "position must be 0 to 2,147,483,647";
+	if ("color" in value && !isGroupColor(value["color"])) return "color must be 1 to 8";
+	if ("letters" in value && !isGroupLetters(value["letters"])) return "letters must be one or two characters with no space";
 	return usualTimesProblem(value["usualTimes"]) ?? monthsProblem(value["months"]);
 };
 var LESSON_FIELDS = [
@@ -1037,7 +1042,7 @@ healthRoutes.get("/health", async (c) => {
 var isoText = (column) => `to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 var iso = (column) => sql.raw(isoText(column));
 var GROUP_COLUMNS = sql.raw(`id, name, price_minor, currency, participants,
-   usual_times::text as usual_times, usual_minutes, position,
+   usual_times::text as usual_times, usual_minutes, position, color, letters,
    ${isoText("updated_at")} as updated_at`);
 var LESSON_COLUMNS = sql.raw(`id, group_id, local_date::text as local_date, start_time,
    minutes, time_zone, status, moved_to, charged_month, still_paid,
@@ -1079,7 +1084,9 @@ var groupOf = (row, months) => ({
 		usualTimes: JSON.parse(row.usual_times),
 		usualMinutes: row.usual_minutes,
 		position: row.position,
-		months: Object.fromEntries(months.filter((month) => month.group_id === row.id).map((month) => [month.month, month.price_minor]))
+		months: Object.fromEntries(months.filter((month) => month.group_id === row.id).map((month) => [month.month, month.price_minor])),
+		...row.color === null ? {} : { color: row.color },
+		...row.letters === null ? {} : { letters: row.letters }
 	},
 	updatedAt: row.updated_at
 });
@@ -1345,23 +1352,28 @@ var writeGroups = async (tx, userId, groups) => {
 		participants: group.participants,
 		usual_times: group.usualTimes,
 		usual_minutes: group.usualMinutes,
-		position: group.position
+		position: group.position,
+		color: group.color ?? null,
+		letters: group.letters ?? null
 	})));
 	const written = rowsOf(await tx.execute(sql`insert into groups as g (user_id, id, name, price_minor, currency,
-            participants, usual_times, usual_minutes, position,
+            participants, usual_times, usual_minutes, position, color, letters,
             created_at, updated_at)
           select ${userId}, r.id, r.name, r.price_minor, r.currency,
             r.participants, r.usual_times, r.usual_minutes, r.position,
-            ${NOW}, ${NOW}
+            r.color, r.letters, ${NOW}, ${NOW}
           from jsonb_to_recordset(${groupJson}::jsonb) as r(id uuid, name text,
             price_minor integer, currency text, participants integer,
-            usual_times jsonb, usual_minutes integer, position integer)
+            usual_times jsonb, usual_minutes integer, position integer,
+            color integer, letters text)
           on conflict (user_id, id) do update set
             name = excluded.name, price_minor = excluded.price_minor,
             currency = excluded.currency, participants = excluded.participants,
             usual_times = excluded.usual_times,
             usual_minutes = excluded.usual_minutes,
             position = excluded.position,
+            color = coalesce(excluded.color, g.color),
+            letters = coalesce(excluded.letters, g.letters),
             updated_at = greatest(${NOW}, g.updated_at + interval '1 millisecond')
           returning g.id, ${iso("g.updated_at")} as updated_at`));
 	for (const row of written) versions.set(row.id, row.updated_at);
@@ -1496,7 +1508,17 @@ var writeDocument = async (tx, userId, key, value, base) => {
 };
 var ACTIVE = new Set(["planned", "completed"]);
 var isActive = (lesson) => ACTIVE.has(lesson.status);
-var alreadySaved = (change, current) => "deleted" in change ? current === null : current !== null && sameValue(current.value, change.value);
+var withStoredSign = (sent, stored) => ({
+	...stored?.color === void 0 ? {} : { color: stored.color },
+	...stored?.letters === void 0 ? {} : { letters: stored.letters },
+	...sent
+});
+var alreadySaved = (change, current) => {
+	if ("deleted" in change) return current === null;
+	if (current === null) return false;
+	const sent = change.kind === "group" ? withStoredSign(change.value, current.value) : change.value;
+	return sameValue(current.value, sent);
+};
 var versionConflict = (change, current) => {
 	if (change.base !== null && current === null) return "deleted";
 	if (current !== null && change.base !== current.updatedAt) return "newer";
@@ -1789,7 +1811,8 @@ var replacePlanner = async (db, userId, request, now) => {
 			await deleteLessons(tx, userId, [], groupIds);
 			await deleteMonths(tx, userId, groupIds);
 			await deleteGroups(tx, userId, groupIds);
-			await writeGroups(tx, userId, request.groups);
+			const was = new Map(current.groups.map(({ value }) => [value.id, value]));
+			await writeGroups(tx, userId, request.groups.map((group) => withStoredSign(group, was.get(group.id))));
 			await writeLessons(tx, userId, request.lessons, new Map());
 			if (!sameValue(current.settings?.value, request.settings)) await writeDocument(tx, userId, "settings", request.settings, current.settings?.updatedAt ?? null);
 			if (current.template === null || !sameValue(current.template.value, request.template)) await writeDocument(tx, userId, "template", request.template, current.template?.updatedAt ?? null);
