@@ -25,7 +25,7 @@ Sources: [Modality](https://developer.apple.com/design/human-interface-guideline
 - **A swipe down closes a sheet** (same page). A web page does not get this from the browser. See "What we do not follow" in the rules.
 - **Every gesture has a button that does the same** ([Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)).
 
-- **In our app,** the owner decided on 2027-01-02: a close icon at the top left of every dialog, and the buttons stay at the foot. That is the place where Apple puts Cancel.
+- **In our app,** the owner decided on 2027-01-02: a close icon at the top right of every dialog, and the buttons stay at the foot. The place is the owner's own choice: Apple has Cancel at the top left.
 
 ## Text that is not saved
 

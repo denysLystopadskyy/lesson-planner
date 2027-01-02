@@ -7,7 +7,7 @@ The owner asked for it on 2027-01-02, word for word: "In subsessions lean and su
 ## Short answer
 
 1. **The direction stays.** The approved design already follows most of what Apple asks.
-2. **The biggest gap is the way out of a dialog.** Apple asks for an obvious one, always. We read that as: in view, also after a scroll. In our dialogs it was the last thing of a part that scrolls, and on an iPhone the keyboard can cover it. The owner decided on 2027-01-02: a close icon at the top left of every dialog. The payment message has it.
+2. **The biggest gap is the way out of a dialog.** Apple asks for an obvious one, always. We read that as: in view, also after a scroll. In our dialogs it was the last thing of a part that scrolls, and on an iPhone the keyboard can cover it. The owner decided on 2027-01-02: a close icon at the top right of every dialog. The payment message has it.
 3. **The keyboard of an iPhone does not make the page smaller.** It covers it. No tool of CSS alone reaches every iPhone. So the way out must not depend on the free height.
 4. **Safari has limits of its own** that no guideline names: a copy must start inside the tap and can still be refused, the picker of a date ignores its limits, and a light page can be made dark since December 2026.
 5. **Apple and WCAG do not always agree.** We take the stricter one.
