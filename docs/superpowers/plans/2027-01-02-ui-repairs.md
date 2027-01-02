@@ -144,7 +144,7 @@ Closes DEF-112, DEF-103 and #212. **Merged before 8.8b.**
 
 - [ ] **Step 1:** For the deletion, a file question and the time zone at 320 × 568 and at 375 × 300: `"One way out is whole in the window, before and after a scroll to the end"`. For the time zone also: the focused field is whole in the window and not under the buttons.
 - [ ] **Step 2:** Run. Expected: FAIL for the deletion at 320 × 568 after the scroll to the top, and for the time zone at 375 × 300.
-- [ ] **Step 3:** Make the sticky foot of `#reviewModal` the style of every `.modal` that holds `.dialog-answers` or `.dialog-actions`. The style must work in the side panel of the calendar too (`Panel`, an `aside` and no `.modal`): 8.8b and 8.13 put long lists with a main button there. Where nothing scrolls, nothing moves.
+- [ ] **Step 3:** Make the sticky foot of `#reviewModal` the style of the two classes `dialog-answers` and `dialog-actions`, in whatever scrolls around them, and not of `.modal` only. Where nothing scrolls, nothing moves. **The panel of the calendar does not change here:** its buttons have the class `actions` of `Panel.module.css`. Batch 8.8b is the first that puts a long list with a main button there, so it uses `dialog-answers` in the sheet and in the side panel, with its own test (#173).
 - [ ] **Step 4:** Run the whole suite. New pixel pictures: only those of dialogs. Commit.
 
 ### Task 11: Pictures, the owner's card, and the records of 10.6
