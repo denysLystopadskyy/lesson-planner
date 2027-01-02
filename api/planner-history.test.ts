@@ -296,7 +296,7 @@ describe("C11 a save that knows no colour and no letters — equivalence partiti
     expect(await signsOf(sub)).toEqual({ After: [3, "BE"] });
   });
 
-  it("a replacement of the whole planner leaves its groups without one", async () => {
+  it("a replacement of the whole planner leaves the same group its sign", async () => {
     const { token, sub } = await newUser();
     const item = group({ name: "Before" });
     await saved(token, [put("group", item)]);
@@ -314,7 +314,7 @@ describe("C11 a save that knows no colour and no letters — equivalence partiti
     });
 
     expect(response.status).toBe(200);
-    expect(await signsOf(sub)).toEqual({ Before: [null, null] });
+    expect(await signsOf(sub)).toEqual({ Before: [3, "BE"] });
   });
 });
 
