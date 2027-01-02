@@ -360,6 +360,7 @@ clockChange(
           name: "Night",
           lessons: [
             ["2026-10-25", "02:30"],
+            ["2027-03-14", "02:30"],
             ["2027-03-28", "02:30"],
           ],
         },
@@ -375,6 +376,19 @@ clockChange(
     await expect
       .poll(() => calendar.drawn())
       .toEqual([["2027-03-28", "Night, 02:30, planned"]]);
+
+    // On this night the clock of the device has no 02:30, and hers has one.
+    await goTo(page, "#/week/2027-03-14");
+    await expect(calendar.title).toHaveText("8–14 Mar 2027");
+    await expect(calendar.lessons).toHaveCount(1);
+    const two = await calendar.grid
+      .getByText("02:00", { exact: true })
+      .boundingBox();
+    const lesson = await calendar.lessons.boundingBox();
+    // Half an hour is half of the 40 pixels of an hour.
+    const below = (lesson?.y ?? NaN) - (two?.y ?? NaN);
+    expect(below).toBeGreaterThan(10);
+    expect(below).toBeLessThan(30);
   },
 );
 
@@ -428,6 +442,10 @@ signedIn.describe(
           await expect(
             day.getByRole("button", { name: /^Group \d, 17:00/ }),
           ).toHaveCount(count);
+          // And only ours opens, not the list that the library has of its own.
+          await expect(
+            page.getByRole("button", { name: /^Group \d, 17:00/ }),
+          ).toHaveCount(side + count);
         },
       );
     }
