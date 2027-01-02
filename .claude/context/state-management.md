@@ -61,18 +61,32 @@ happens.
 Batch [8.12](../../docs/plan/p8-12-later-lessons.md). A schedule change is the first
 action that gives a **saved** lesson another day (DM-51). No screen makes one yet.
 
-- **"Keep this screen" on a taken day deletes no saved lesson.** Her lesson goes back to
-  its saved version, and the other device's lesson keeps the day. The rest of her change
-  stays. If the other device **moved** a lesson there that is on her screen too, her
-  screen stays as it is: one item changed on both, and hers replaces it. Only a lesson
-  that was **never saved** still gives its values to a lesson that she does not know.
-  This changes the rule of batches 8.5 and 8.8a, "Keep this screen answers item by item",
-  in this one case. The new lesson of a **move** is never saved, so it still merges
-  (DEF-099, open).
+- **"Keep this screen" on a taken day deletes no saved lesson of hers.** Her lesson goes back
+  to its saved version, and the other device's lesson keeps the day (approved by the owner).
+  The rest of her change stays. This changes the rule of batches 8.5 and 8.8a, "Keep this
+  screen answers item by item", in this one case.
+- **A lesson of hers that was never saved has no old day.** It still gives its values to the
+  lesson on the day, as before. One exception: that lesson is on her screen on **another**
+  day, or called off there, because the other device moved it. Then her screen stays as it
+  is. **This exception is the builder's reading, and the owner is being asked about it**
+  (question 7 on the page). Only that one lesson goes back: the rest of the other device's
+  change stays.
+- **The new lesson of a move is never saved, so it still merges,** and a paid lesson is lost
+  (DEF-099, open). The same with the day of a free lesson.
+- **A live screen reaches this code.** A date that is unticked and ticked again while its save
+  is out puts both lessons on one day of her screen after the first answer. The next answer
+  must merge them, as before 8.12. The first version kept her screen there and asked for
+  ever. So **a rule for a conflict must be tried with two answers in a row,** and compared
+  with the code of `main` on the edits of today.
 - **"Use the saved version" takes back the whole schedule change:** the other lessons of it
   and the usual times of its weekdays, also when the conflict names one lesson only.
   `scheduleChangeOf` in `app/src/use-saved.ts` finds the parts from the state. Two parts
   leave no trace (DEF-100).
+  Other unsaved changes of the same group can go with it: a second schedule change, or a new
+  usual time of the same weekdays.
+- **Known limits.** A save of more than 500 items is split, and what was saved before the
+  conflict stays. When the group is in conflict and the lessons moved on a weekday that is no
+  usual day, they stay moved: her change did not touch the group.
 - **A new action that gives a saved lesson another day is part of this rule.** If it is not
   a schedule change, `scheduleChangeOf` must learn to tell the two apart.
 - **Trigger 4 did not fire.** A schedule change is groups and lessons, in one edit.

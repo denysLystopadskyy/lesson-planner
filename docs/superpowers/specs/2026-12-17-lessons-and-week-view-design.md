@@ -323,10 +323,17 @@ conflict with what the server holds:
 | It added or changed a lesson of a group that I delete | The group is deleted with all its lessons, also the ones I had not seen | My delete is dropped: the group stays, with its lessons as saved                   |
 | It replaced the whole planner (an import or an undo)  | Not offered                                                             | Reload: the saved planner is shown, and my unsaved changes on this device are lost |
 
-The third row: **changed on 2027-01-02** by
-[Managing lessons like a calendar](2027-01-02-calendar-like-lessons-design.md), which the
-owner approved. "Keep mine" holds only for a lesson that was never saved. A saved lesson
-that got a new day goes back to its old one, so no lesson is lost (batch 8.12).
+The third row is true for a lesson that was never saved. Batch
+[8.12](../../plan/p8-12-later-lessons.md) (2027-01-02) added what it does not cover:
+
+- **A saved lesson that got a new day, and the day is taken:** mine goes back to its old
+  day, and both stay. Approved by the owner with
+  [Managing lessons like a calendar](2027-01-02-calendar-like-lessons-design.md).
+- **A new lesson, and the other device moved a lesson of my screen to its day:** my screen
+  stays, and that move goes back. **This is the builder's reading, and the owner is being
+  asked about it.**
+- **The new lesson of a move:** the row holds as it is written, and a paid lesson is lost
+  by it. This is open (DEF-099).
 
 The sixth row: **Decided by the owner on 2026-12-21, in chat: "Add the column"** (batch
 8.6c, DEF-059): the planner remembers its last replacement

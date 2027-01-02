@@ -650,7 +650,7 @@ Added on 2027-01-02, after the approval of this plan. The [design](../specs/2027
 
 - **Needs:** 8.12, 8.8b, 8.8c; the demo approved.
 - **What she sees after the merge:** a move, a drop and a new time ask "Only this lesson" or "This and all later Tuesday lessons". A planned lesson has **Remove…**.
-- **Owed from 8.12:** the conflict dialog says that with "Keep this screen" her lesson stays on its old day when the new day was taken. DEF-099 (a **move** onto a taken day loses a paid lesson) must be decided before a button writes a move, in 8.8b or here.
+- **Owed from 8.12:** the conflict dialog says that with "Keep this screen" her lesson stays on its old day when the new day was taken. DEF-099 (a **move** onto a taken day loses a paid lesson) must be decided before a button writes a move, in 8.8b or here. So must question 7 of the [page](../../plan/p8-12-later-lessons.md): a new lesson on a day to which the other device moved a lesson that she knows. The rules do not check that `startTime` is a real time; the server does.
 - **Delivers:** the question before "who"; the list of old and new days with its warnings; the question about a late lesson with four answers; the sheet for **Remove…** with the months before and after; the words in the bar with **Undo**.
 - **The warning about another group at the same time** comes in this list with 8.15, or here if 8.15 is merged first.
 - **For the demo to solve:** the height of the sheet on a phone of 375 × 667; a list of 12 or more lessons; "which", "who" and "which day" as one flow with **Back**.
@@ -658,6 +658,10 @@ Added on 2027-01-02, after the approval of this plan. The [design](../specs/2027
   - the second choice is offered also when no later lesson is planned yet, if the weekday is a usual day of the group. It then changes this lesson and the usual day;
   - "All later" always has a time, or keeps what is there. She can take the time away from one lesson only;
   - the third choice of **Remove…**, all later lessons of the group, is there only when it removes more than the second.
+  - from 8.12: "all later" with a new time does not reach extra lessons on a weekday that is no usual day. Wednesdays 16, 23 and 30 June were added by hand at 17:00; she picks the 16th and sets 18:30, and only the 16th changes;
+  - from 8.12: **Remove…** on the only usual weekday leaves the group with no usual time. Then the group needs details again, and the time of an earlier lesson can no longer be changed;
+  - from 8.12: she cannot give the own time of the picked lesson to the later ones without changing it; a new time that is already over today is accepted; a later lesson whose new day is taken also keeps its old time;
+  - from 8.12: "Use the saved version" takes back other changes of the same group too: a second schedule change, an edit in the group form, a separate call-off. With "Keep this screen" her own new, unsaved lesson on the old day goes, and the dialog must say it.
 - **Test focus** (system testing): scenario-based testing of each way in (drag, panel, new time, remove); decision table testing of when the second choice is there, and its reason when it is not; a drop that she takes back with **Back** changes nothing; the keyboard can do all that a drag can; 44 pixels on a phone.
 - **Exit criteria:** every step of 8.12 can be reached from the screen; **Undo** brings back the lessons and the usual times.
 
