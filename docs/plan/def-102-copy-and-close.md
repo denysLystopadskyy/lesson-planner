@@ -78,6 +78,16 @@ the owner's own choice. A screen reader now reads the title before the icon.
       an iPhone, asked what is in view: "In general everything works", with the
       correction above.
 
+The orchestrating session asked for both at once, "Does the payment message now close
+and show a way out on your iPhone?" The owner, 2027-01-02: "Yes, both work".
+
+## Exit criteria
+
+- [x] #209 in CI, on its head `5cbc956`: `checks` and `tdd-evidence` green; `test:unit`
+      4,173 passed and 19 skipped; `test:e2e` 710 passed, 16 skipped, none failed.
+- [x] Confirmation testing: C1 for DEF-102 and C3 for DEF-092 run and pass there.
+- [ ] The follow-up: the same checks on its own head.
+
 ## Not verified
 
 - Whether the keyboard of an iPhone opens by itself and covers the buttons. The card
