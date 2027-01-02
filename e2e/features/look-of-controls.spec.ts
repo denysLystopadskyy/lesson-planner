@@ -889,6 +889,29 @@ refusedCopy.describe(
   },
 );
 
+/** DEF-103, found while the ways out of every dialog were measured. */
+const erasing = configureTest({ serverState: planner() });
+erasing.describe(
+  "DEF-103 the way out of Delete my account — boundary value analysis",
+  () => {
+    erasing("at 375 × 667 Cancel is in full view", async ({ actor, page }) => {
+      erasing.fixme(true, "DEF-103: 13 of the 44 pixels of Cancel show");
+      const { accountPage } = actor.abilityTo(BrowseTheWeb);
+      await page.setViewportSize({ width: 375, height: 667 });
+      await accountPage.open();
+      await accountPage.section
+        .getByRole("button", { name: /^Delete my account/ })
+        .click();
+      const dialog = page.getByRole("dialog", {
+        name: "Delete your account and data?",
+      });
+      await expect(
+        dialog.getByRole("button", { name: "Cancel" }),
+      ).toBeInViewport({ ratio: 1 });
+    });
+  },
+);
+
 /** The colour of a token on this page, in the form that a style reports. */
 const colourOf = (page: Page, token: string): Promise<string> =>
   page.evaluate((name) => {
