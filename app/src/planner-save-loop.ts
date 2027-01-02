@@ -327,7 +327,11 @@ export const createPlannerSync = ({
             );
           }
           step({ type: "conflicted", revision: result.answer.revision });
-          const left = withoutNewSigns(view, result.answer.conflicts);
+          const left = withoutNewSigns(
+            view,
+            result.answer.conflicts,
+            state.items,
+          );
           if (left.view !== view) {
             // Over what is on the screen now: she can have gone on meanwhile.
             dispatch({ type: "remote/signs", before: view, after: left.view });

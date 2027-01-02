@@ -788,8 +788,14 @@ describe("10.4 C13 another device only gave a group its sign — decision table 
     current: at(value, V2),
   });
 
+  /** Her screen: she changed the price of each group, so each goes out. */
+  const edited = (from: SavedView): PlannerItems =>
+    itemsFrom(from, {
+      groups: from.groups.map(({ value }) => ({ ...value, priceMinor: 32000 })),
+    });
+
   it("only the sign is new: no conflict is left, and the next save goes on the new version", () => {
-    const left = withoutNewSigns(view, [newer(signed)]);
+    const left = withoutNewSigns(view, [newer(signed)], edited(view));
     expect(left.conflicts).toEqual([]);
     expect(left.view.groups).toEqual([at(signed, V2)]);
     const items = itemsFrom(view, {
@@ -821,7 +827,7 @@ describe("10.4 C13 another device only gave a group its sign — decision table 
   ])("%s: the conflict stays", (_, mine, theirs) => {
     const before = viewWith([mine]);
     const conflicts = [newer(theirs)];
-    expect(withoutNewSigns(before, conflicts)).toEqual({
+    expect(withoutNewSigns(before, conflicts, edited(before))).toEqual({
       view: before,
       conflicts,
     });
@@ -838,14 +844,17 @@ describe("10.4 C13 another device only gave a group its sign — decision table 
         current: at({ defaultCurrency: "PLN" }, V2),
       },
     ];
-    expect(withoutNewSigns(view, conflicts)).toEqual({ view, conflicts });
+    expect(withoutNewSigns(view, conflicts, edited(view))).toEqual({
+      view,
+      conflicts,
+    });
   });
 
   it("one of each: only the real conflict is left", () => {
     const other = group();
     const both = viewWith([was, other]);
     const real = newer({ ...other, name: "Renamed" });
-    const left = withoutNewSigns(both, [newer(signed), real]);
+    const left = withoutNewSigns(both, [newer(signed), real], edited(both));
     expect(left.conflicts).toEqual([real]);
     expect(left.view.groups).toEqual([at(signed, V2), at(other)]);
   });
