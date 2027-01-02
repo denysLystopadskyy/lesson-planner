@@ -82,9 +82,10 @@ const leaving = configureTest({
   clipboard: "working",
 });
 
-/** Three ways out that lose what she typed. Copy & Close is the fourth. */
+/** Four ways out that lose what she typed. Copy & Close is the fifth. */
 const WAYS_OUT: Record<string, (page: Page) => Promise<void>> = {
   Cancel: (page) => new ReviewModal(page).cancel(),
+  "The close icon": (page) => new ReviewModal(page).closeButton.click(),
   Escape: (page) => page.keyboard.press("Escape"),
   "A tap beside the dialog": (page) => page.mouse.click(4, 4),
 };
@@ -252,8 +253,7 @@ leaving.describe(
   () => {
     const BEFORE: Record<string, (page: Page) => Promise<void>> = {
       "the focus in the text": () => Promise.resolve(),
-      "the focus on nothing": (page) =>
-        page.getByRole("heading", { name: "Review Payment Message" }).click(),
+      "the focus on nothing": (page) => new ReviewModal(page).title.click(),
     };
     for (const [where, prepare] of Object.entries(BEFORE)) {
       leaving(

@@ -78,7 +78,8 @@ generateMessageTest.describe(
         await expectAriaSnapshot(
           web.reviewModal.panel,
           `
-- heading "Review Payment Message" [level=3]
+- button "Close"
+- heading "Payment message" [level=3]
 - textbox
 - button "Cancel"
 - button "Copy & Close"

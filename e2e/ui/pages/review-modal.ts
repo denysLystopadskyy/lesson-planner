@@ -8,6 +8,11 @@ export class ReviewModal {
   readonly copyButton: Locator;
   readonly placeholderWarning: Locator;
   readonly cancelButton: Locator;
+  /** The cross beside the title: the same way out as Cancel (DEF-102). */
+  readonly closeButton: Locator;
+  readonly title: Locator;
+  /** Says that the copy failed, and why. */
+  readonly copyError: Locator;
   /** The way to the text for all groups, on Account (batch 10.2). */
   readonly editTextButton: Locator;
 
@@ -19,6 +24,12 @@ export class ReviewModal {
     this.copyButton = page.locator("#copyAndCloseBtn");
     this.placeholderWarning = page.locator("#reviewPlaceholderWarning");
     this.cancelButton = page.locator("#cancelReviewBtn");
+    this.closeButton = this.panel.getByRole("button", {
+      name: "Close",
+      exact: true,
+    });
+    this.title = this.panel.getByRole("heading", { name: "Payment message" });
+    this.copyError = page.locator("#copyError");
     this.editTextButton = this.panel.getByRole("button", {
       name: "Edit the text",
     });
