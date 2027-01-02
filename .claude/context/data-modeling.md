@@ -313,8 +313,8 @@ the rules of a schedule change, with no screen; the batches 8.13 to 8.16 build t
   sign of a group ([page](../../docs/plan/p10-04-calendar.md)). `groups` has two
   new columns, `color` and `letters`. **They are on production since 2027-01-01,
   about 17:49 UTC** (the record is on
-  [#179](https://github.com/denysLystopadskyy/lesson-planner/issues/179)). No code
-  reads them yet.
+  [#179](https://github.com/denysLystopadskyy/lesson-planner/issues/179)). The screens
+  of the same batch read and save them since 2027-01-02.
   - **DM-45. The value of one lesson comes from one function**, `lessonValueOf` in
     `shared/planner/amounts.ts`, and the amounts of a period add it. So the panel
     of a lesson and the money cannot differ. A screen never multiplies a price by
@@ -327,6 +327,10 @@ the rules of a schedule change, with no screen; the batches 8.13 to 8.16 build t
     fewest groups have; the same letters get a number (TC, T2), and a Latin and a
     Cyrillic pair that look the same count as the same. **(the design system of
     2026-12-31; the owner on 2027-01-01: "Accept all three")**
+  - **DM-54. A save that does not name a new field keeps what is stored.** Only a
+    value replaces a value. So an open tab of an older version cannot empty a field
+    that it does not know. It is so for `color` and `letters`, in a change and in a
+    replacement of the whole planner. **(ours)**
 
 - **Built in batch 8.11 (2027-01-01).** The cancel rule
   ([page](../../docs/plan/p8-11-cancel-rule.md),
