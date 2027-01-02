@@ -159,6 +159,9 @@ type GroupItem = {
   usualMinutes: number;
   position: number;
   months: Record<MonthKey, number>; // price in minor units
+  // batch 10.4: the sign. Missing means "not given yet" or, in a save, "keep it"
+  color?: number; // 1 to 8
+  letters?: string; // one or two characters
 };
 
 type LessonItem = {

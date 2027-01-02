@@ -215,3 +215,25 @@ describe("10.3 C4 the month in the address of the dates — boundary value analy
     );
   });
 });
+
+describe("10.4 The day route and the month route — equivalence partitioning", () => {
+  it.each([
+    ["#/day/2026-06-17", { view: "day", date: "2026-06-17" }],
+    ["#/month/2026-06", { view: "month", month: "2026-06" }],
+  ])("reads %s, and writes it back", (hash, route) => {
+    expect(parseRoute(hash)).toEqual(route);
+    expect(formatRoute(route as Route)).toBe(hash);
+  });
+
+  it.each([
+    "#/day/2026-02-30",
+    "#/day/1999-12-31",
+    "#/day/",
+    "#/month/2026-13",
+    "#/month/2026-06-15",
+    "#/month/1999-12",
+    "#/year/2026",
+  ])("%s is the main page", (hash) => {
+    expect(parseRoute(hash)).toEqual({ view: "main" });
+  });
+});

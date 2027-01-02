@@ -15,7 +15,7 @@ import {
 import { todayIn } from "../../shared/planner/clock.ts";
 import { applyAction } from "../../shared/planner/lesson-life.ts";
 import type { GroupItem, LessonItem } from "../../shared/planner/types";
-import { addDays, mondayOf } from "./week";
+import { addDays, weekdayOn } from "../../shared/planner/clock.ts";
 
 /**
  * The money of a day, a week or a month (batch 8.9a, C1 to C8). The test basis
@@ -507,7 +507,7 @@ describe("C6 the ends of a period — boundary value analysis, 3-value", () => {
     },
   );
 
-  it("gives the same weeks as the week on the main page, for every day of 2027 and 2028", () => {
+  it("starts on the Monday of each day of 2027 and 2028", () => {
     // A fixed number of steps: if `addDays` ever stood still, a loop that waits
     // for the last day would never end.
     const days = Array.from({ length: 731 }, (_, n) =>
@@ -516,7 +516,7 @@ describe("C6 the ends of a period — boundary value analysis, 3-value", () => {
     expect(days.at(-1)).toBe("2028-12-31");
     expect(new Set(days).size).toBe(731);
     for (const day of days) {
-      const first = mondayOf(day);
+      const first = addDays(day, 1 - Number(weekdayOn(day)));
       expect(periodOf("week", day)).toEqual({ first, last: addDays(first, 6) });
     }
   });

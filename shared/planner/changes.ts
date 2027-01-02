@@ -1,4 +1,10 @@
-import { isCurrencyCode, isLessonMinutes, isParticipants } from "../limits.ts";
+import {
+  isCurrencyCode,
+  isGroupColor,
+  isGroupLetters,
+  isLessonMinutes,
+  isParticipants,
+} from "../limits.ts";
 import { isRealDate } from "./convert.ts";
 import type {
   CalledOff,
@@ -236,6 +242,8 @@ const GROUP_FIELDS = [
   "position",
   "months",
 ] as const;
+/** Batch 10.4: a missing one means "keep what is stored". */
+const OPTIONAL_GROUP_FIELDS = ["color", "letters"] as const;
 
 const usualTimesProblem = (value: unknown): string | null => {
   if (!isRecord(value)) return "usualTimes must be an object";
@@ -265,7 +273,7 @@ export const groupProblem = (value: unknown): string | null => {
   if (holdsUnstorableText(value)) {
     return "a group holds text the database cannot store, or is nested too deeply";
   }
-  const fields = fieldProblem(value, GROUP_FIELDS);
+  const fields = fieldProblem(value, GROUP_FIELDS, OPTIONAL_GROUP_FIELDS);
   if (fields !== null) return fields;
   const { id, name, priceMinor, currency, participants } = value;
   if (typeof id !== "string" || !UUID.test(id)) {
@@ -290,6 +298,12 @@ export const groupProblem = (value: unknown): string | null => {
   }
   if (!isWhole(value["position"], 0, INT_MAX)) {
     return "position must be 0 to 2,147,483,647";
+  }
+  if ("color" in value && !isGroupColor(value["color"])) {
+    return "color must be 1 to 8";
+  }
+  if ("letters" in value && !isGroupLetters(value["letters"])) {
+    return "letters must be one or two characters with no space";
   }
   return (
     usualTimesProblem(value["usualTimes"]) ?? monthsProblem(value["months"])

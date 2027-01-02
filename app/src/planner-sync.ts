@@ -1,3 +1,4 @@
+import { withSigns, type GroupSign } from "../../shared/planner/group-signs.ts";
 import {
   CHANGES_MAX_BYTES,
   CHANGES_MAX_ITEMS,
@@ -428,6 +429,148 @@ const withoutItem = (
  */
 export const needsDialog = (answer: ConflictAnswer): boolean =>
   answer.conflicts.length > 0;
+
+/** A group without its sign. */
+const unsigned = (group: GroupItem): GroupItem => {
+  const bare = { ...group };
+  delete bare.color;
+  delete bare.letters;
+  return bare;
+};
+
+/** The signs that a screen works out for the groups of a view (batch 10.4). */
+const signsOf = (view: SavedView): Map<string, GroupSign> =>
+  new Map(
+    withSigns(view.groups.map(({ value }) => value)).map((group) => [
+      group.id,
+      group,
+    ]),
+  );
+
+/** Is the sign that the app gave the only thing that is new in this group? */
+const isOnlySigned = (
+  mine: GroupItem | undefined,
+  was: GroupItem,
+  given: GroupSign | undefined,
+): boolean =>
+  mine !== undefined &&
+  sameValue(unsigned(mine), unsigned(was)) &&
+  (mine.letters === was.letters || mine.letters === given?.letters);
+
+/** Does a lesson of this group on the screen differ from the saved ones? */
+const hasOwnLessons = (
+  items: PlannerItems,
+  view: SavedView,
+  groupId: string,
+): boolean => {
+  const saved = savedLessons(view);
+  return items.lessons.some(
+    (lesson) =>
+      lesson.groupId === groupId &&
+      !sameValue(lesson, saved.get(lesson.id) ?? null),
+  );
+};
+
+/**
+ * The conflicts that need her choice, and the view without the others. The first
+ * edit gives every group its colour and letters (batch 10.4), so a group can
+ * stand against another device with nothing to choose:
+ *
+ * - **there only the sign is new.** Her change goes on, on the new version;
+ * - **here only the sign is new.** Their change stays, also when they deleted the
+ *   group. Without this rule she was asked about a group that she did not touch.
+ *
+ * `withStoredSigns` makes the screen that fits.
+ */
+export const withoutNewSigns = (
+  view: SavedView,
+  conflicts: Conflict[],
+  items: PlannerItems,
+): { view: SavedView; conflicts: Conflict[] } => {
+  const known = byId(view.groups);
+  const given = signsOf(view);
+  const needsNoChoice = (conflict: Conflict): boolean => {
+    if (conflict.kind !== "group") return false;
+    const was = known.get(conflict.id)?.value;
+    if (was === undefined) return false;
+    const isMineOnlySigned = isOnlySigned(
+      items.groups.find(({ id }) => id === conflict.id),
+      was,
+      given.get(conflict.id),
+    );
+    if (conflict.reason === "deleted") {
+      return isMineOnlySigned && !hasOwnLessons(items, view, conflict.id);
+    }
+    if (conflict.reason !== "newer" || conflict.current === null) return false;
+    const now = conflict.current.value as GroupItem;
+    const { color = now.color, letters = now.letters } = was;
+    return isMineOnlySigned || sameValue({ ...was, color, letters }, now);
+  };
+  return {
+    view: conflicts
+      .filter(needsNoChoice)
+      .reduce(
+        (next, conflict) =>
+          conflict.reason === "newer" && conflict.current !== null
+            ? withItem(next, conflict.kind, conflict.current)
+            : withoutItem(next, conflict.kind, conflict.id),
+        view,
+      ),
+    conflicts: conflicts.filter((conflict) => !needsNoChoice(conflict)),
+  };
+};
+
+/**
+ * The screen after `withoutNewSigns`. What she changed stays, field by field, and
+ * everything else is the stored value: she can have gone on while the answer was
+ * on its way. A group keeps its sign for life (DM-46), so the stored one stays,
+ * and not the one that this tab worked out; letters that she typed are her edit.
+ */
+export const withStoredSigns = (
+  items: PlannerItems,
+  before: SavedView,
+  after: SavedView,
+): PlannerItems => {
+  const was = byId(before.groups);
+  const stored = byId(after.groups);
+  const given = signsOf(before);
+  const isGone = (group: GroupItem): boolean => {
+    const old = was.get(group.id)?.value;
+    return (
+      old !== undefined &&
+      !stored.has(group.id) &&
+      isOnlySigned(group, old, given.get(group.id)) &&
+      !hasOwnLessons(items, before, group.id)
+    );
+  };
+  return items.groups
+    .filter(isGone)
+    .reduce((next, { id }) => hidden(next, id), {
+      ...items,
+      groups: items.groups.map((group) => {
+        const old = was.get(group.id)?.value;
+        const now = stored.get(group.id)?.value;
+        if (old === undefined || now === undefined || now === old) return group;
+        const hers = Object.fromEntries(
+          Object.entries(unsigned(group)).filter(
+            ([field, value]) =>
+              !sameValue(value, old[field as keyof GroupItem]),
+          ),
+        );
+        const typed =
+          group.letters !== old.letters &&
+          group.letters !== given.get(group.id)?.letters;
+        const color = now.color ?? group.color;
+        const letters = typed ? group.letters : (now.letters ?? group.letters);
+        return {
+          ...unsigned(now),
+          ...hers,
+          ...(color === undefined ? {} : { color }),
+          ...(letters === undefined ? {} : { letters }),
+        };
+      }),
+    });
+};
 
 // --- Keep mine or use the saved one -----------------------------------------
 

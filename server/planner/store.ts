@@ -35,7 +35,7 @@ export const iso = (column: string): SQL => sql.raw(isoText(column));
 /** The columns of a group, read as `GroupRow` (DM-17). */
 export const GROUP_COLUMNS = sql.raw(
   `id, name, price_minor, currency, participants,
-   usual_times::text as usual_times, usual_minutes, position,
+   usual_times::text as usual_times, usual_minutes, position, color, letters,
    ${isoText("updated_at")} as updated_at`,
 );
 
@@ -97,6 +97,8 @@ export type GroupRow = {
   usual_times: string;
   usual_minutes: number;
   position: number;
+  color: number | null;
+  letters: string | null;
   updated_at: string;
 };
 export type MonthRow = { group_id: string; month: string; price_minor: number };
@@ -142,6 +144,8 @@ export const groupOf = (
         .filter((month) => month.group_id === row.id)
         .map((month) => [month.month, month.price_minor]),
     ),
+    ...(row.color === null ? {} : { color: row.color }),
+    ...(row.letters === null ? {} : { letters: row.letters }),
   },
   updatedAt: row.updated_at,
 });

@@ -1,10 +1,12 @@
 import type { Conflict } from "../../shared/planner/changes.ts";
+import { withSignsOfBefore } from "../../shared/planner/group-signs.ts";
 import type { Planner } from "../../shared/planner/types";
 import { screenGroupsOf, type ScreenGroup } from "./planner-screen";
 import {
   hasUnsaved,
   itemsOf,
   viewOf,
+  withStoredSigns,
   type PlannerItems,
   type SavedView,
 } from "./planner-sync";
@@ -148,6 +150,8 @@ export type Action =
   | { type: "remote/idle" }
   | { type: "remote/failed"; problem: SyncProblem }
   | { type: "remote/conflict"; conflict: SyncConflict }
+  /** Another device gave groups their first sign: the stored ones stay. */
+  | { type: "remote/signs"; before: SavedView; after: SavedView }
   /** Her choice: what the screen shows and what the server holds. */
   | { type: "remote/resolved"; items: PlannerItems; view: SavedView };
 
@@ -174,6 +178,19 @@ export const newestOf = (view: SavedView): string | null =>
 export const isUnsaved = (state: PlannerState): boolean =>
   state.replace.wanted !== state.replace.saved ||
   hasUnsaved(state.items, state.view);
+
+/**
+ * The items of an edit, with a colour and letters on every group (batch 10.4).
+ * Here and not in each page that edits, so that no edit can forget it. An edit
+ * that changes nothing gives back the same items and stays no edit.
+ */
+const signed = (state: PlannerState, items: PlannerItems): PlannerItems =>
+  items === state.items
+    ? items
+    : {
+        ...items,
+        groups: withSignsOfBefore(state.items.groups, items.groups),
+      };
 
 /** The state with new items, and the screen's groups made from them. */
 const withItems = (state: PlannerState, items: PlannerItems): PlannerState =>
@@ -216,6 +233,8 @@ const syncReducer = (sync: SyncState, action: Action): SyncState => {
       return sync.status === "saving"
         ? { ...sync, status: "conflict", conflict: action.conflict }
         : sync;
+    case "remote/signs":
+      return sync;
     case "remote/resolved":
       return sync.status === "conflict"
         ? { ...sync, status: "saved", conflict: null }
@@ -249,10 +268,10 @@ export const plannerReducer = (
   const next = sync === state.sync ? state : { ...state, sync };
   switch (action.type) {
     case "items/edit":
-      return withItems(next, action.items);
+      return withItems(next, signed(state, action.items));
     case "items/replace":
       return {
-        ...withItems(next, action.items),
+        ...withItems(next, signed(state, action.items)),
         replace: { ...state.replace, wanted: state.replace.wanted + 1 },
       };
     case "remote/saved":
@@ -278,6 +297,14 @@ export const plannerReducer = (
       };
     case "remote/resolved":
       return { ...withItems(next, action.items), view: action.view };
+    case "remote/signs":
+      return {
+        ...withItems(
+          next,
+          withStoredSigns(state.items, action.before, action.after),
+        ),
+        view: action.after,
+      };
     case "remote/saving":
     case "remote/idle":
     case "remote/failed":

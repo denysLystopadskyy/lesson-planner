@@ -212,7 +212,7 @@ describe("10.2 C5 a new group takes the defaults, an existing one keeps its valu
     ["a changed currency", { ...MINE, defaultCurrency: "EUR" }],
     ["a changed length", { ...OLD, defaultMinutes: 120 }],
   ])("an existing group, %s", (_title, settings) => {
-    expect(valuesOf(draftFromGroup(shown, settings, group))).toEqual([
+    expect(valuesOf(draftFromGroup(shown, settings, group, null))).toEqual([
       "250",
       "UAH",
       "75",
@@ -233,6 +233,7 @@ describe("10.2 C6 saving a group changes no default — decision table testing",
     name: "Teens",
     price: "300",
     currency: "PLN",
+    letters: null,
     times: {
       participants: "",
       minutes: "120",

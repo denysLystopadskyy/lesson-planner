@@ -127,7 +127,22 @@ Batch [10.4](../../docs/plan/p10-04-calendar.md), DM-46.
 - **The code of that day works with the columns:** the whole unit suite passed with
   them alone. A save leaves a stored sign as it is, and a replacement of the whole
   planner empties it.
-- **No shipped code reads or writes them yet.**
+- **The app and the server read and save them since 2027-01-02** (the screens of the
+  batch). Both fields are optional, and a missing one keeps what is stored (DM-54),
+  also in a replacement: there the group is found by its id. `alreadySaved` compares
+  with the stored sign filled in, so a repeated save of an old tab is no conflict.
+- **The first edit gives every group its sign, so every group gets a new version.** An
+  open tab on another device then meets a `409` at its next change of anything, because
+  that change carries the signs of all groups too. The app asks nothing when only the sign
+  is new, there or here (`withoutNewSigns` in `app/src/planner-sync.ts`): a real change of
+  one device stays, field by field (`withStoredSigns`), and a group that the other device
+  deleted goes. The stored sign stays, also when the two devices worked out different ones
+  (DM-46); only letters that she typed herself go over it.
+- **Three limits with tabs of another version:** a tab from before this batch does not
+  know that rule, so it can ask once "Changed on another device"; a group that such a tab
+  adds gets its sign at the next edit in the new version; and after a revert of the code, the
+  old server refuses a tab of this version ("not a field the planner holds") until she
+  reloads it.
 - **`db/runbooks/restore-planner.sql` needs the columns.** Its head says what to
   do on a database without them.
 

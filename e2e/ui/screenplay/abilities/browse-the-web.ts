@@ -6,9 +6,9 @@ import { GroupPage } from "../../pages/group-page";
 import { GroupsPage } from "../../pages/groups-page";
 import { PlacesBar } from "../../pages/places-bar";
 import { CalendarEditor } from "../../pages/calendar-editor";
+import { CalendarPage } from "../../pages/calendar-page";
 import { MonthlyOverrides } from "../../pages/monthly-overrides";
 import { ReviewModal } from "../../pages/review-modal";
-import { WeekView } from "../../pages/week-view";
 
 export class BrowseTheWeb {
   readonly page: Page;
@@ -19,7 +19,7 @@ export class BrowseTheWeb {
   readonly calendarEditor: CalendarEditor;
   readonly monthlyOverrides: MonthlyOverrides;
   readonly reviewModal: ReviewModal;
-  readonly weekView: WeekView;
+  readonly calendarPage: CalendarPage;
   readonly accountPage: AccountPage;
   readonly groupSetup: GroupSetup;
 
@@ -32,7 +32,7 @@ export class BrowseTheWeb {
     this.calendarEditor = new CalendarEditor(page);
     this.monthlyOverrides = new MonthlyOverrides(page);
     this.reviewModal = new ReviewModal(page);
-    this.weekView = new WeekView(page);
+    this.calendarPage = new CalendarPage(page);
     this.accountPage = new AccountPage(page);
     this.groupSetup = new GroupSetup(page);
   }

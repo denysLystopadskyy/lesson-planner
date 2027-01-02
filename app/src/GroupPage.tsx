@@ -1,4 +1,6 @@
+import type { GroupSign } from "../../shared/planner/group-signs.ts";
 import { cx } from "./cx";
+import { GroupBadge } from "./GroupBadge";
 import { showCurrency } from "./format";
 import { ChevronLeftIcon, PencilIcon } from "./icons";
 import type { GroupTimes } from "./lesson-times";
@@ -19,6 +21,10 @@ import { DEFAULT_USUAL_MINUTES } from "../../shared/planner/types";
 type Props = {
   group: Group;
   times: GroupTimes | null;
+  /** Its colour and its letters on the calendar (batch 10.4). */
+  sign: GroupSign | null;
+  /** How many lessons the payment message of a month counts. */
+  chargedIn: (month: MonthKey) => number;
   settings: Settings;
   today: DateKey;
   onAllGroups: () => void;
@@ -32,6 +38,8 @@ type Props = {
 export const GroupPage = ({
   group,
   times,
+  sign,
+  chargedIn,
   settings,
   today,
   onAllGroups,
@@ -52,9 +60,12 @@ export const GroupPage = ({
         <span>All groups</span>
       </button>
       <div className={cx(styles.head)}>
-        <h2 id="groupPageTitle" tabIndex={-1}>
-          {group.name}
-        </h2>
+        <div className={cx(styles.title)}>
+          {sign !== null && <GroupBadge {...sign} />}
+          <h2 id="groupPageTitle" tabIndex={-1}>
+            {group.name}
+          </h2>
+        </div>
         <button
           id="editGroupInfoBtn"
           type="button"
@@ -102,6 +113,7 @@ export const GroupPage = ({
         </div>
         <MonthlyOverrides
           overrides={overridesOf(group)}
+          chargedIn={chargedIn}
           currentMonthKey={monthKeyOf(today)}
           groupPrice={group.price}
           currency={currency}

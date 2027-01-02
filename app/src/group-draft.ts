@@ -17,6 +17,7 @@ export const emptyDraft = (settings: Settings): GroupDraft => {
     name: "Untitled Group",
     price: String(defaultPriceMinor / 100),
     currency: defaultCurrency,
+    letters: null,
     times: draftOfTimes(null, defaultMinutes),
   };
 };
@@ -25,9 +26,11 @@ export const draftFromGroup = (
   group: Group,
   settings: Settings,
   times: GroupTimes | null,
+  letters: string | null,
 ): GroupDraft => ({
   name: group.name,
   price: String(group.price),
   currency: currencyOf(group, settings),
+  letters,
   times: draftOfTimes(times, fullSettings(settings).defaultMinutes),
 });

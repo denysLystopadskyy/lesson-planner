@@ -1,5 +1,6 @@
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
+import { demoGroups, openWith } from "../ui/support/calendar-data";
 import { buildGroup } from "../ui/support/test-data";
 import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 import { openGroups } from "../ui/screenplay/tasks/place-tasks";
@@ -42,11 +43,17 @@ const FROZEN_DATASET_HOOKS = [
 /**
  * Testids added after the freeze (testing.md §2.2: "New testids may be added
  * when a test case needs one"). Each is asserted present where it renders.
- * `week-title` and `week-lesson` arrived in batch 8.1, with the week section.
+ * `period-title`, `calendar-lesson` and `money-amount` arrived in batch 10.4, with
+ * the calendar. The first two took the place of `week-title` and `week-lesson`.
  * `sign-in-screen` arrived in batch 6.3, the one place the page shows no
  * planner at all.
  */
-const ADDED_TESTIDS = ["sign-in-screen", "week-title", "week-lesson"] as const;
+const ADDED_TESTIDS = [
+  "sign-in-screen",
+  "period-title",
+  "calendar-lesson",
+  "money-amount",
+] as const;
 
 /**
  * A month far enough from today that the app's "always show the current month"
@@ -238,19 +245,17 @@ emptyBrowser(
 );
 
 /**
- * The week section's two hooks (batch 8.1). The clock is fixed at Monday
+ * The three hooks of the calendar (batch 10.4). The clock is fixed at Monday
  * 15 June 2026, so a lesson on that day is in the week on show.
  */
-const weekSection = configureTest({
-  serverState: plannerState({
-    groups: [buildGroup({ name: "Week Group", dates: ["2026-06-15"] })],
-  }),
-});
+const calendar = configureTest({ serverState: plannerState() });
 
-weekSection(
-  `${ADDED_TESTIDS[1]} and ${ADDED_TESTIDS[2]} mark the week section`,
-  async ({ page }) => {
-    await expect(page.getByTestId(ADDED_TESTIDS[1])).toBeVisible();
-    await expect(page.getByTestId(ADDED_TESTIDS[2])).toHaveCount(1);
+calendar(
+  `${ADDED_TESTIDS.slice(1).join(", ")} mark the calendar`,
+  async ({ page, request, sessionToken }) => {
+    await openWith(demoGroups(), { page, request, sessionToken });
+    await expect(page.getByTestId(ADDED_TESTIDS[1])).toHaveCount(1);
+    await expect(page.getByTestId(ADDED_TESTIDS[2]).first()).toBeVisible();
+    await expect(page.getByTestId(ADDED_TESTIDS[3]).first()).toBeVisible();
   },
 );

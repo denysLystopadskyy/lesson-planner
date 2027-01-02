@@ -26,6 +26,14 @@ import {
   withTypedDefaults,
   withTypedText,
 } from "./account-state";
+import { nowIn } from "./calendar-lessons";
+import {
+  CalendarPage,
+  type CalendarPanel,
+  type FocusPoint,
+} from "./CalendarPage";
+import { routeOfShown, shownOf } from "./calendar-route";
+import { keepView, lastView } from "./calendar-view";
 import { ConflictDialog } from "./ConflictDialog";
 import { DefaultsForm } from "./DefaultsForm";
 import { settingsOfDraft } from "./defaults-draft";
@@ -46,8 +54,14 @@ import { GroupPage } from "./GroupPage";
 import { DeleteGroupQuestion } from "./GroupQuestions";
 import { GroupSetup } from "./GroupSetup";
 import { GroupsPage } from "./GroupsPage";
+import {
+  addedLesson,
+  changedTime,
+  stepText,
+  undoneStep,
+  type LessonStep,
+} from "./lesson-steps";
 import type { GroupDraft } from "./GroupEditor";
-import { LessonDialog } from "./LessonDialog";
 import { openingMonth } from "./message-month";
 import { MessageTextForm } from "./MessageTextForm";
 import { NoGroups } from "./NoGroups";
@@ -91,15 +105,15 @@ import type { PlannerItems } from "./planner-sync";
 import { deserializeCsv, serializeCsv } from "./csv";
 import { importRefusal, messageRefusal } from "./limits";
 import { backupFilename, downloadFile } from "./download";
-import { DEFAULT_TEMPLATE, generateMonthlyPaymentMessage } from "./message";
+import { chargedLessons, DEFAULT_TEMPLATE, paymentMessageOf } from "./message";
+import { holds, inView, type Shown } from "./period";
 import {
   todayIn,
   withGroupTimes,
-  withLessonTime,
   withTimeZone,
   type GroupTimes,
 } from "./lesson-times";
-import { monthLabel, overridesOf } from "./schedule";
+import { monthLabel } from "./schedule";
 import { currencyOf } from "./storage";
 import {
   useGroups,
@@ -113,7 +127,6 @@ import {
   useUnsaved,
 } from "./StoreProvider";
 import { useHashRoute } from "./useHashRoute";
-import { WeekView } from "./WeekView";
 import {
   groupsToSetUp,
   needsDetails,
@@ -122,9 +135,11 @@ import {
 } from "./times-draft";
 import { usePageStart, type ReturnPoint } from "./use-page-start";
 import { TimeZoneDialog } from "./TimeZoneDialog";
-import { canChangeTime, mondayOf } from "./week";
 import { MAIN, formatRoute, type Route } from "./route";
 import { type DateKey, type Group, type MonthKey } from "./types";
+import { periodOf, type PeriodKind } from "../../shared/planner/amounts.ts";
+import { withSigns } from "../../shared/planner/group-signs.ts";
+import type { Id, TimeKey } from "../../shared/planner/types";
 
 /** A new id for a group or a lesson: a lower-case UUID (DM-7). */
 const newId = (): string => crypto.randomUUID();
@@ -217,6 +232,8 @@ export const App = () => {
     go,
     replace,
     close,
+    closeTo,
+    swap,
   } = useHashRoute(() => {
     setHeld(editor.current?.hasTyped() === true ? route : null);
   });
@@ -242,24 +259,53 @@ export const App = () => {
       }
     };
     document.addEventListener("visibilitychange", refresh);
+    // A window that stays visible all night is never hidden (DEF-037).
+    window.addEventListener("focus", refresh);
     return () => {
       document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
     };
   }, []);
-  // The Monday of the last week route she was on. While a dialog is open the
-  // route is the dialog's, and the page behind it must stay on that week. It is
-  // set during render, from the route, as React advises for state that follows
-  // props; the main route clears it, so the main page shows this week.
-  const [rememberedMonday, setRememberedMonday] = useState<DateKey | null>(
-    null,
+  // The calendar (batch 10.4). The address says the period, and `#/` is the
+  // view that she used last, on today (`calendar-route.ts`).
+  const [view, setView] = useState<PeriodKind>(() =>
+    lastView(() => window.localStorage),
   );
-  const routeMonday = route.view === "week" ? route.monday : null;
-  if (route.view === "main" && rememberedMonday !== null) {
-    setRememberedMonday(null);
-  } else if (routeMonday !== null && routeMonday !== rememberedMonday) {
-    setRememberedMonday(routeMonday);
-  }
-  const shownMonday = routeMonday ?? rememberedMonday ?? mondayOf(today);
+  // The last period that she looked at, when it is not the one of today. While
+  // a lesson is open or she is on another place, the address is that page's.
+  // It is set during render, from the route, as React advises for state that
+  // follows props; the main route clears it.
+  const [remembered, setRemembered] = useState<Route | null>(null);
+  const isPeriod = shownOf(route, view, today) !== null;
+  if (route.view === "main") {
+    if (remembered !== null) setRemembered(null);
+  } else if (isPeriod && route !== remembered) setRemembered(route);
+  /** The groups that **Show** hides. They come back when the page loads again. */
+  const [hidden, setHidden] = useState<ReadonlySet<Id>>(new Set());
+  /** What is open beside the calendar, for the address that it was opened on. */
+  const [openPanel, setOpenPanel] = useState<{
+    panel: CalendarPanel;
+    on: string;
+  } | null>(null);
+  const isPanelHere = openPanel?.on === formatRoute(route);
+  if (openPanel !== null && !isPanelHere) setOpenPanel(null);
+  const panel = isPanelHere ? openPanel.panel : null;
+  /** The day that she chose in the month on a phone, or that her step was about. */
+  const [chosenDay, setChosenDay] = useState<DateKey | null>(null);
+  /**
+   * The step that the bar takes back. It ends with the next edit, and with a
+   * load from another device, as the undo of an import does (DEF-062).
+   */
+  const [stepMemory, setStepMemory] = useState<{
+    step: LessonStep;
+    elsewhere: number;
+  } | null>(null);
+  const [focusAfterStep, setFocusAfterStep] = useState<FocusPoint | null>(null);
+  /** **Enter it**: the groups after this one, and how many there are in all. */
+  const [numbersToEnter, setNumbersToEnter] = useState<{
+    rest: readonly Id[];
+    total: number;
+  } | null>(null);
   // Sign-in is not in the store. The session is a cookie read through the auth
   // client's own hook, and the store only learns whether to run in remote
   // mode, from `RemoteGate`. The rule is in
@@ -346,31 +392,40 @@ export const App = () => {
     review !== null && showsReview(shown, review) ? review : null;
   const reviewedGroup =
     groups.find((group) => group.id === reviewed?.groupId) ?? null;
-  // The address of a lesson that is not there, or whose time the week does not
-  // let her change, shows the page behind it.
+  const reviewedItem = items.groups.find(
+    (group) => group.id === reviewed?.groupId,
+  );
+  // The address of a lesson that is not there shows the calendar.
   const openLesson =
     shown.view === "lesson"
-      ? items.lessons.find(
-          (lesson) =>
-            lesson.id === shown.id &&
-            canChangeTime(
-              lesson,
-              items.groups.find((group) => group.id === lesson.groupId),
-            ),
-        )
-      : undefined;
+      ? (items.lessons.find((lesson) => lesson.id === shown.id) ?? null)
+      : null;
+  /** The period on the calendar. A lesson that is open is always in it. */
+  const shownPeriod = ((): Shown => {
+    const last = shownOf(isPeriod ? route : (remembered ?? MAIN), view, today);
+    const period = last ?? { kind: view, date: today };
+    return openLesson === null ||
+      holds(periodOf(period.kind, period.date), openLesson.localDate)
+      ? period
+      : { kind: period.kind, date: openLesson.localDate };
+  })();
+  const undoText =
+    stepMemory !== null && stepMemory.elsewhere === elsewhere
+      ? stepText(items, stepMemory.step)
+      : null;
   // An open editor holds a copy of what it edits, so no load may replace the
   // screen under it (final review of 8.6b, finding 1): its Done is sent on
   // the versions it was opened on, and a change made on another device
   // meanwhile comes back as a conflict, never as a silent overwrite.
   const editorOpen =
-    isPageThatEdits(shown) || openLesson !== undefined || changingTimeZone;
+    isPageThatEdits(shown) || openLesson !== null || changingTimeZone;
   // What she typed on Account is a copy too, and so is a payment message under
   // review (DEF-067). A question is about the planner on screen. The browser's
   // own question stopped the page, so nothing could be drawn under it; this one
   // does not.
   const editing =
     editorOpen ||
+    panel !== null ||
     hasTyped(account) ||
     question !== null ||
     reviewedGroup !== null;
@@ -403,6 +458,8 @@ export const App = () => {
     setReview(null);
     setAccount(NOTHING_TYPED);
     setQuestion(null);
+    setOpenPanel(null);
+    setStepMemory(null);
     // When the browser's Back has left the editor already, the address is where
     // she was going, and nothing has to be closed.
     if (held !== null) setHeld(null);
@@ -431,6 +488,15 @@ export const App = () => {
   }
 
   /**
+   * Every edit goes through here. `step` is what the bar with **Undo** can take
+   * back; any other edit ends the offer.
+   */
+  const edit = (next: PlannerItems, step: LessonStep | null = null) => {
+    dispatch({ type: "items/edit", items: next });
+    setStepMemory(step === null ? null : { step, elsewhere });
+  };
+
+  /**
    * An edit of the groups on screen, as the items to save (batch 8.6b): a
    * lesson is matched by its group and day, so a kept day keeps its lesson
    * (`withScreenGroups`). `times` are the participants and
@@ -438,19 +504,19 @@ export const App = () => {
    * today on follow them.
    */
   const commitGroups = (next: ScreenGroup[], times: GroupTimes[] = []) => {
-    dispatch({
-      type: "items/edit",
-      items: withGroupTimes(
+    edit(
+      withGroupTimes(
         withScreenGroups(items, next, newId),
         times,
         todayIn(new Date(), items.timeZone),
       ),
-    });
+    );
   };
 
   /** A replacement of the whole planner: sent with `PUT /api/planner`. */
   const replaceItems = (next: PlannerItems) => {
     dispatch({ type: "items/replace", items: next });
+    setStepMemory(null);
   };
 
   /**
@@ -459,15 +525,14 @@ export const App = () => {
    * group became the default (DEF-026 was one case of it).
    */
   const saveDraft = (id: string, draft: GroupDraft) => {
-    dispatch({
-      type: "items/edit",
-      items: withSavedGroup(
+    edit(
+      withSavedGroup(
         items,
         { id, draft },
         todayIn(new Date(), items.timeZone),
         newId,
       ),
-    });
+    );
   };
 
   /** People and times alone, from the setup and the last step of Add Group. */
@@ -672,11 +737,108 @@ export const App = () => {
     leave(() => {
       if (next === "groups") go(GROUPS);
       else if (next === "account") go(ACCOUNT);
-      // The week that she looked at, when it is not this one.
-      else if (rememberedMonday === null) go(MAIN);
-      else go({ view: "week", monday: rememberedMonday });
+      // The period that she looked at, when it is not the one of today.
+      else go(remembered ?? MAIN);
     });
   };
+
+  /** Runs at once, or after her yes when something is typed. */
+  const guarded = (then: () => void) => {
+    leave((left) => {
+      if (left) setOpenPanel(null);
+      then();
+    });
+  };
+
+  /**
+   * Another period, or the same one in another view. The address of a period
+   * without today is its own; with today it is `#/`, and then the view is state.
+   */
+  const showPeriod = (next: Shown, how: typeof go) => {
+    setOpenPanel(null);
+    setChosenDay(null);
+    setView(next.kind);
+    const target = routeOfShown(next, today);
+    if (formatRoute(target) !== formatRoute(route)) how(target);
+  };
+
+  const openLessonPanel = (id: Id) => {
+    guarded(() => {
+      const target: Route = { view: "lesson", id };
+      // One panel after another is one entry of the history.
+      if (route.view === "lesson") replace(target);
+      else go(target);
+    });
+  };
+
+  const closeCalendarPanel = () => {
+    if (openLesson === null) setOpenPanel(null);
+    else {
+      setChosenDay(openLesson.localDate);
+      closeTo(routeOfShown(shownPeriod, today));
+    }
+  };
+
+  /** Adds a lesson, or says why not. */
+  const addLesson = (groupId: Id, date: DateKey): string | null => {
+    const id = newId();
+    const result = addedLesson(items, { groupId, date, id }, new Date());
+    if ("refused" in result) return result.refused;
+    edit(result.items, result.step);
+    // She must see it, also when **Show** hides its group.
+    if (hidden.has(groupId)) {
+      setHidden(new Set([...hidden].filter((other) => other !== groupId)));
+    }
+    showPeriod({ kind: shownPeriod.kind, date }, go);
+    setChosenDay(date);
+    setFocusAfterStep({ kind: "lesson", id });
+    return null;
+  };
+
+  const saveLessonTime = (id: Id, to: TimeKey | null) => {
+    const result = changedTime(items, id, to);
+    if (result !== null) edit(result.items, result.step);
+    setFocusAfterStep({ kind: "lesson", id });
+    closeCalendarPanel();
+  };
+
+  const undoLastStep = () => {
+    if (stepMemory === null) return;
+    const { step } = stepMemory;
+    const lesson = items.lessons.find(({ id }) => id === step.lessonId);
+    const before = undoneStep(items, step, new Date());
+    if (lesson === undefined || before === null) {
+      setStepMemory(null);
+      return;
+    }
+    edit(before);
+    // Where it happened, so that she sees what went or came back.
+    const date = lesson.localDate;
+    showPeriod(
+      holds(periodOf(shownPeriod.kind, shownPeriod.date), date)
+        ? shownPeriod
+        : { kind: shownPeriod.kind, date },
+      // The address of its lesson goes: the lesson can be gone.
+      openLesson === null ? go : swap,
+    );
+    setChosenDay(date);
+    setFocusAfterStep(
+      step.kind === "time"
+        ? { kind: "lesson", id: lesson.id }
+        : { kind: "add" },
+    );
+  };
+
+  /** **Enter it**: one group after another, and then back to the calendar. */
+  const enterNumbers = (ids: readonly Id[]) => {
+    const [first, ...rest] = ids;
+    if (first === undefined) return;
+    setNumbersToEnter({ rest, total: ids.length });
+    go({ view: "groupDetails", id: first });
+  };
+  if (numbersToEnter !== null && shown.view !== "groupDetails") {
+    setNumbersToEnter(null);
+  }
 
   /** From the head of a page: the way back leads to its top. */
   const goFromHead = (next: Route) => {
@@ -756,6 +918,12 @@ export const App = () => {
     shown.view === "groups" ? returnTo : null,
   );
 
+  /** How many lessons the payment message of a month counts (batch 10.4). */
+  const chargedIn = (groupId: Id, month: MonthKey): number =>
+    chargedLessons(items.lessons, groupId, month).length;
+  const signs = withSigns(items.groups);
+  const signOf = (id: Id) => signs.find((group) => group.id === id) ?? null;
+
   const stored = { settings, template };
   // Beside the button that she pressed: how the save stands, and "saved" only
   // after the server took it.
@@ -786,9 +954,10 @@ export const App = () => {
 
       {/* Not over a page that edits: its copy is of the imported planner, and
           its Save would write it over the one that Undo brings back. */}
-      {undo !== null && !isPageThatEdits(shown) && (
-        <ImportUndo from={undo.from} onUndo={undoImport} />
-      )}
+      {undo !== null &&
+        !isPageThatEdits(shown) &&
+        openLesson === null &&
+        panel === null && <ImportUndo from={undo.from} onUndo={undoImport} />}
       <SyncNotice sync={sync} />
 
       <main ref={main}>
@@ -807,12 +976,9 @@ export const App = () => {
                   setAccount(withTypedDefaults(account, next, stored));
                 }}
                 onSave={() => {
-                  dispatch({
-                    type: "items/edit",
-                    items: {
-                      ...items,
-                      settings: settingsOfDraft(shownDefaults(account, stored)),
-                    },
+                  edit({
+                    ...items,
+                    settings: settingsOfDraft(shownDefaults(account, stored)),
                   });
                   setAccount(afterDefaultsSaved(account));
                 }}
@@ -827,10 +993,7 @@ export const App = () => {
                   setAccount(withTypedText(account, next, stored));
                 }}
                 onSave={() => {
-                  dispatch({
-                    type: "items/edit",
-                    items: { ...items, template: shownText(account, stored) },
-                  });
+                  edit({ ...items, template: shownText(account, stored) });
                   setAccount(afterTextSaved(account));
                 }}
                 onBackToMessage={review === null ? null : leaveBack}
@@ -863,19 +1026,77 @@ export const App = () => {
         )}
         {place === "calendar" &&
           (groups.length > 0 ? (
-            <WeekView
+            <CalendarPage
+              ref={editor}
               items={items}
-              monday={shownMonday}
+              shown={shownPeriod}
               today={today}
-              onShowWeek={(monday) => {
-                go({ view: "week", monday });
+              getNow={() => nowIn(new Date(), items.timeZone)}
+              hidden={hidden}
+              panel={panel}
+              openLesson={openLesson}
+              isUnderQuestion={question !== null || asksToDiscard}
+              undoText={undoText}
+              focusAfterStep={focusAfterStep}
+              onFocused={() => {
+                setFocusAfterStep(null);
               }}
-              onShowThisWeek={() => {
-                go(MAIN);
+              chosenDay={chosenDay}
+              onChooseDay={setChosenDay}
+              onShow={(next) => {
+                guarded(() => {
+                  showPeriod(next, go);
+                });
               }}
-              onChangeTime={(id) => {
-                go({ view: "lesson", id });
+              onToday={() => {
+                guarded(() => {
+                  showPeriod({ kind: shownPeriod.kind, date: today }, go);
+                });
               }}
+              onView={(kind) => {
+                guarded(() => {
+                  keepView(() => window.localStorage, kind);
+                  showPeriod(inView(kind, shownPeriod, today), swap);
+                });
+              }}
+              onHidden={setHidden}
+              onOpenLesson={openLessonPanel}
+              onOpenPanel={(next) => {
+                guarded(() => {
+                  if (openLesson === null) {
+                    setOpenPanel({ panel: next, on: formatRoute(route) });
+                    return;
+                  }
+                  // A lesson has an address of its own, and the panel belongs
+                  // to the one of the period.
+                  const on = routeOfShown(shownPeriod, today);
+                  swap(on);
+                  setOpenPanel({ panel: next, on: formatRoute(on) });
+                });
+              }}
+              onClose={() => {
+                guarded(closeCalendarPanel);
+              }}
+              onAdd={addLesson}
+              onSaveTime={saveLessonTime}
+              onOpenGroup={(id) => {
+                go({ view: "group", id });
+              }}
+              onEnterNumbers={(ids) => {
+                guarded(() => {
+                  enterNumbers(ids);
+                });
+              }}
+              onCopyMessage={(groupId, monthKey) => {
+                copyMessageFor({ groupId, monthKey, from: "calendar" });
+              }}
+              onUndo={() => {
+                guarded(undoLastStep);
+              }}
+              onCloseUndo={() => {
+                setStepMemory(null);
+              }}
+              leave={guarded}
             />
           ) : (
             <NoGroups onAdd={addGroup}>
@@ -886,6 +1107,8 @@ export const App = () => {
           <GroupsPage
             groups={groups}
             timesOf={timesOf}
+            signOf={signOf}
+            chargedIn={chargedIn}
             needsDetails={(id) =>
               setupGroups.some(
                 (group) => group.id === id && needsDetails(group, today),
@@ -928,6 +1151,8 @@ export const App = () => {
           <GroupPage
             group={openGroup}
             times={timesOf(openGroup.id)}
+            sign={signOf(openGroup.id)}
+            chargedIn={(month) => chargedIn(openGroup.id, month)}
             settings={settings}
             today={today}
             onAllGroups={close}
@@ -980,10 +1205,26 @@ export const App = () => {
               settings={settings}
               timeZone={items.timeZone}
               today={today}
+              signs={signs}
+              {...(numbersToEnter !== null &&
+                numbersToEnter.total > 1 && {
+                  progress: {
+                    position: numbersToEnter.total - numbersToEnter.rest.length,
+                    total: numbersToEnter.total,
+                  },
+                })}
               onSave={(draft) => {
                 if (shown.view === "groupEdit") saveDraft(openGroup.id, draft);
                 else saveTimes(openGroup.id, draft.times);
-                close();
+                const [next, ...rest] = numbersToEnter?.rest ?? [];
+                if (next === undefined) close();
+                else {
+                  setNumbersToEnter({
+                    rest,
+                    total: numbersToEnter?.total ?? 1,
+                  });
+                  replace({ view: "groupDetails", id: next });
+                }
               }}
               onLeave={leaveBack}
             />
@@ -1099,6 +1340,7 @@ export const App = () => {
           about={shown.view === "groupDates" ? "dates" : "text"}
           onDiscard={() => {
             setAccount(NOTHING_TYPED);
+            setOpenPanel(null);
             setHeld(null);
           }}
           onKeep={keepEditing}
@@ -1110,10 +1352,7 @@ export const App = () => {
           onSave={(timeZone) => {
             const at = new Date();
             setNow(at);
-            dispatch({
-              type: "items/edit",
-              items: withTimeZone(items, timeZone, at),
-            });
+            edit(withTimeZone(items, timeZone, at));
             close();
           }}
           onClose={close}
@@ -1141,24 +1380,6 @@ export const App = () => {
         />
       )}
 
-      {openLesson !== undefined && (
-        <LessonDialog
-          lesson={openLesson}
-          groupName={
-            items.groups.find((group) => group.id === openLesson.groupId)
-              ?.name ?? ""
-          }
-          onSave={(startTime) => {
-            dispatch({
-              type: "items/edit",
-              items: withLessonTime(items, openLesson.id, startTime),
-            });
-            close();
-          }}
-          onClose={close}
-        />
-      )}
-
       {remote !== null && sync.conflict !== null && (
         <ConflictDialog
           conflict={sync.conflict}
@@ -1174,32 +1395,35 @@ export const App = () => {
           }}
           onReload={() => {
             setUndoMemory(null);
+            setStepMemory(null);
             return remote.reload();
           }}
         />
       )}
 
-      {reviewed !== null && reviewedGroup !== null && (
-        <ReviewModal
-          // It keeps its text for itself: another message is another one.
-          key={`${reviewed.groupId} ${reviewed.monthKey}`}
-          ref={editor}
-          about={`${reviewedGroup.name}, ${monthLabel(reviewed.monthKey)}`}
-          message={generateMonthlyPaymentMessage(
-            template ?? DEFAULT_TEMPLATE,
-            overridesOf(reviewedGroup),
-            reviewed.monthKey,
-            currencyOf(reviewedGroup, settings),
-          )}
-          isAskedByPage={asksToDiscard}
-          onEditText={() => {
-            go({ view: "accountText" });
-          }}
-          onClose={() => {
-            setReview(null);
-          }}
-        />
-      )}
+      {reviewed !== null &&
+        reviewedGroup !== null &&
+        reviewedItem !== undefined && (
+          <ReviewModal
+            // It keeps its text for itself: another message is another one.
+            key={`${reviewed.groupId} ${reviewed.monthKey}`}
+            ref={editor}
+            about={`${reviewedGroup.name}, ${monthLabel(reviewed.monthKey)}`}
+            message={paymentMessageOf(
+              template ?? DEFAULT_TEMPLATE,
+              reviewedItem,
+              items.lessons,
+              reviewed.monthKey,
+            )}
+            isAskedByPage={asksToDiscard}
+            onEditText={() => {
+              go({ view: "accountText" });
+            }}
+            onClose={() => {
+              setReview(null);
+            }}
+          />
+        )}
     </>
   );
 };
