@@ -87,9 +87,10 @@ record that holds the detail.
   [#110](https://github.com/denysLystopadskyy/lesson-planner/issues/110) (the Neon MCP and skills setup items).
 - **Small defects:** [#133](https://github.com/denysLystopadskyy/lesson-planner/issues/133) (DEF-027, DEF-032, Clear All without undo). DEF-041 (a `401` from the
   sign-in server) is in the [registry](def-registry.md) and has no issue yet.
-- **From DEF-102** ([page](def-102-copy-and-close.md)): a close icon in every dialog (owner, 2027-01-02:
-  "Every dialog"). Only the payment message has it. It needs pictures and the owner's approval, and it
-  starts after the screens of 10.4, which change the shared dialog. No issue yet.
+- **From DEF-102** ([page](def-102-copy-and-close.md)): a close icon in every dialog, at the top right
+  (owner, 2027-01-02: "Every dialog" and "Top right everywhere (Recommended)"). Only the payment message has it. It
+  needs pictures and the owner's approval, and it starts after the screens of 10.4, which change the shared
+  dialog. No issue yet.
 - **From batch 7.3:** [#147](https://github.com/denysLystopadskyy/lesson-planner/issues/147) (does a browser stay signed in after 7.3; the
   owner tests it). Why an older browser of the owner was signed out is not
   proven; see "Open" on the [7.3 page](p7-03-vite-and-neon-auth.md).
@@ -243,7 +244,8 @@ in the full hub at `39106ad`.
 | [10.1](p10-01-new-look.md)                                        | The new look in the code                                                                             | Merged 2027-01-01, #185         |
 | [10.2](p10-02-account.md)                                         | Account and the defaults                                                                             | Merged 2027-01-01, #189         |
 | [10.3](p10-03-three-places.md)                                    | Three places and the Groups page: see the [plan](../superpowers/plans/2026-12-17-lesson-tracking.md) | Merged 2027-01-02, #193         |
-| [DEF-102](def-102-copy-and-close.md)                              | The payment message closes after half a second, and its way out is always in view                    | Pull request open               |
+| [DEF-102](def-102-copy-and-close.md)                              | The payment message closes after half a second, and its way out is always in view                    | Merged 2027-01-02, #209         |
+| [DEF-102, follow-up](def-102-copy-and-close.md)                   | Its close icon goes to the top right                                                                 | Pull request open               |
 | [8.9a](p8-09a-amounts.md)                                         | Amounts for any period, rules (no screen)                                                            | Merged 2027-01-01, #186         |
 | [8.9b, rules](p8-09b-counts.md)                                   | The counts of a month (no screen)                                                                    | Merged 2027-01-01, #188         |
 | [10.4, rules](p10-04-calendar.md)                                 | The value of a lesson, the signs of groups, two columns as a file (no screen)                        | Merged 2027-01-01, #192         |
