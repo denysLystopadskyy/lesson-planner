@@ -1,7 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { cx } from "./cx";
 import { Dialog } from "./Dialog";
-import { CrossIcon } from "./icons";
 import styles from "./Panel.module.css";
 
 /**
@@ -45,11 +44,10 @@ export const Panel = ({
         <h3>{title}</h3>
         <button
           type="button"
-          className={cx(styles.close)}
-          aria-label="Close"
+          className={cx("quiet", styles.close)}
           onClick={onClose}
         >
-          <CrossIcon size="18px" />
+          Close
         </button>
       </div>
       {children}

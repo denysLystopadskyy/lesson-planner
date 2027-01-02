@@ -183,8 +183,15 @@
     margin-top: var(--space-2);
   }
 
+  /* 44 high as every control, but more of it above the line than under it, so
+   * that **Payment messages** has 8 pixels of room. */
+  .card .missing button {
+    margin-block: -20px -4px;
+    padding-block: 20px 4px;
+  }
+
   .card .payments {
     width: 100%;
-    margin: var(--space-3) 0 0;
+    margin: 12px 0 0;
   }
 }

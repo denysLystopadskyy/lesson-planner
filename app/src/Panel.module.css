@@ -4,6 +4,12 @@
  * calendar; narrower, a sheet from below (`Dialog`, `.sheet`).
  */
 
+.panel,
+.sheet.sheet {
+  /* A field that gets the focus must not stop behind the head, which stays. */
+  scroll-padding-top: 72px;
+}
+
 .panel {
   position: sticky;
   top: var(--space-3);
@@ -33,7 +39,7 @@
   }
 }
 
-/* The title and the cross stay while a long list scrolls under them. */
+/* The title and **Close** stay while a long list scrolls under them. */
 .head {
   position: sticky;
   z-index: 1;
@@ -54,20 +60,11 @@
   overflow-wrap: anywhere;
 }
 
+/* The word ends at the edge of the text, and the press area goes beyond it. */
 .close.close {
-  display: inline-flex;
   flex: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--control-height);
   margin: -4px -12px 0 0;
-  padding: 0;
-  border-color: transparent;
-  background: none;
-}
-
-.close.close:hover {
-  background: var(--surface-sunken);
+  padding-inline: 12px;
 }
 
 .facts {
