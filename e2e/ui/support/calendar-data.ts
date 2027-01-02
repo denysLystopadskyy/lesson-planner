@@ -124,6 +124,55 @@ export const demoGroups = (
   },
 ];
 
+const inJune = (days: readonly number[], time: string | null): SeedLesson[] =>
+  days.map((day) => [`2026-06-${String(day).padStart(2, "0")}`, time]);
+
+/**
+ * The planner of the approved boards: five groups, and two of them have no number
+ * of people and no usual time. So the money has one line more than with
+ * `demoGroups`, and the places that the owner approved are measured with it.
+ */
+export const boardGroups = (): SeedGroup[] => [
+  {
+    name: "Beginners A",
+    lessons: inJune([8, 15, 22, 29], "17:00"),
+  },
+  {
+    name: "Evening Talk",
+    priceMinor: 6_000,
+    currency: "PLN",
+    participants: 3,
+    usualTimes: { "4": "19:00" },
+    usualMinutes: 60,
+    lessons: [
+      ...inJune([11, 18, 25], "19:00"),
+      ["2026-06-16", "18:00"],
+      ["2026-07-02", "19:00"],
+    ],
+  },
+  {
+    name: "Teens Club",
+    priceMinor: 30_000,
+    participants: 6,
+    usualTimes: { "2": "18:30", "5": "18:30" },
+    lessons: inJune([12, 16, 19, 23, 26, 30], "18:30"),
+  },
+  {
+    name: "Exam Course",
+    priceMinor: 40_000,
+    participants: null,
+    usualTimes: {},
+    lessons: inJune([17, 24], null),
+  },
+  {
+    name: "Saturday Starters",
+    priceMinor: 20_000,
+    participants: null,
+    usualTimes: {},
+    lessons: inJune([20, 27], null),
+  },
+];
+
 export const LAPTOP = { width: 1280, height: 720 };
 export const PHONE = { width: 375, height: 667 };
 
