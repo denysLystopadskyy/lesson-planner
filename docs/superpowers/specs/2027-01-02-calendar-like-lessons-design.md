@@ -1,6 +1,6 @@
 # Managing lessons like a calendar — design
 
-**Status:** **approved by the owner** on 2027-01-02, on a question card ("Approve the design (Recommended)"). Batch 8.12 builds the rules of Part 1, with no screen ([page](../../plan/p8-12-later-lessons.md)); it lists the questions that it met.
+**Status:** **approved by the owner** on 2027-01-02, on a question card ("Approve the design (Recommended)"). Batch 8.12 built the rules of Part 1, with no screen ([page](../../plan/p8-12-later-lessons.md)); it lists the questions that it met.
 **Research:** [RP-19](../../research/rp19-calendar-like-lessons.md).
 **Pictures:** [Lesson Planner: manage lessons like a calendar](https://claude.ai/artifact/ErVmwhzVdM3g4JVGcjsGfb), 16 boards with invented data, private to the owner. The owner said "Right direction (Recommended)". They are the base of this design, and not the approval of a screen: each batch still shows a clickable demo. **Two boards changed after that answer,** because the check of the design found a gap: the late question has a fourth answer, and in **Plan July** a group with planned lessons starts with nothing chosen.
 **Builds on:** [The cancel rule](2027-01-01-teacher-cancel-rule-design.md) (batch 8.11) and [The planner around a calendar](2026-12-31-app-redesign-design.md). **One rule of the cancel design gets an exception (owner):** a move asks who wanted it, but a schedule change asks only about a late lesson. Nothing else of the two designs changes.
@@ -359,7 +359,7 @@ Every batch is one pull request, and can go to production alone. The [plan](../p
 | 8.15  | Find a time, and the warning about an overlap                           | 8.14, 8.8b; demo       |
 | 8.16  | Plan a month                                                            | 8.14, 10.3, 10.4; demo |
 
-**Their place (owner: "Before Phase 9 (Recommended)"):** after 8.8c and before Phase 9. 8.10 and 7.7 can run beside them. The rules of 8.12 can start now: 8.11 is merged, and they have no screen.
+**Their place (owner: "Before Phase 9 (Recommended)"):** after 8.8c and before Phase 9. 8.10 and 7.7 can run beside them. The rules of 8.12 are merged (#205, 2027-01-02); they have no screen.
 
 ### What changes for the batches that are planned already
 
