@@ -73,7 +73,7 @@ keyboard.
 | Sign out                            | Stay signed in, Sign out                 | 44        | 44        | 44        | 44        | 44        |
 
 "Delete my account" scrolls to its focused button, so its **Cancel** is cut off at
-375 × 667 only: [DEF-103](def-registry.md). Four more were read in the code and
+375 × 667 only: [DEF-103](def-registry.md), with a skipped test. Four more were read in the code and
 not measured: the time of a lesson (Cancel, Save), Clear all data (Keep my data),
 the question before a file is loaded (Keep my planner), and "Changed on another
 device", which has no way out on purpose.
@@ -178,7 +178,7 @@ Both wait for the owner's own phone after the merge.
 - [x] Coverage: 10 of 10 coverage items.
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
-- [x] Counts: `test:unit` 4,173 passed and 19 skipped; `test:e2e` 708 passed, 15 skipped
+- [ ] Counts: `test:unit` 4,173 passed and 19 skipped; `test:e2e` 708 passed, 16 skipped (one is the new pin of DEF-103)
       and 2 failed, locally on port 4199, because port 4173 was in use. The two failed
       tests of `sign-in-screen.spec.ts` have port 4173 written in them. CI runs them on it
 
@@ -204,6 +204,10 @@ Measured on 2027-01-02 on macOS, Chrome 159 and WebKit (Playwright 1.58.2): the
 positions are the same in both at the four approved sizes. **At 375 × 300 they
 differ:** WebKit scrolls the field with the focus, so the title and the close icon
 start out of view there. **Cancel** and **Copy & Close** stay in view.
+
+**DEF-089 is a little wider** (a double tap on **Copy message** copies at once): the
+button now stands where a row can be when the page is scrolled. Its row has the
+numbers.
 
 **Not verified:**
 

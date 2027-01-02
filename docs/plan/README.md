@@ -87,6 +87,9 @@ record that holds the detail.
   [#110](https://github.com/denysLystopadskyy/lesson-planner/issues/110) (the Neon MCP and skills setup items).
 - **Small defects:** [#133](https://github.com/denysLystopadskyy/lesson-planner/issues/133) (DEF-027, DEF-032, Clear All without undo). DEF-041 (a `401` from the
   sign-in server) is in the [registry](def-registry.md) and has no issue yet.
+- **From DEF-102** ([page](def-102-copy-and-close.md)): a close icon in every dialog (owner, 2027-01-02:
+  "Every dialog"). Only the payment message has it. It needs pictures and the owner's approval, and it
+  starts after the screens of 10.4, which change the shared dialog. No issue yet.
 - **From batch 7.3:** [#147](https://github.com/denysLystopadskyy/lesson-planner/issues/147) (does a browser stay signed in after 7.3; the
   owner tests it). Why an older browser of the owner was signed out is not
   proven; see "Open" on the [7.3 page](p7-03-vite-and-neon-auth.md).
