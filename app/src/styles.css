@@ -642,6 +642,51 @@ input[type="radio"]:checked::after {
   margin-top: var(--space-4);
 }
 
+/* The close icon beside the title. It takes a tap of 44 pixels, and its margins
+ * keep the title and everything under it where they are without an icon. */
+.review-head {
+  display: flex;
+  margin-bottom: var(--space-5);
+}
+
+.review-head h3 {
+  margin: 0;
+}
+
+.review-head button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  margin: -5px 0 -5px -14px;
+  padding: 0;
+  color: inherit;
+}
+
+/* Cancel and Copy & Close stay at the foot of the panel while the message
+ * scrolls behind them (DEF-092). The row reaches the edges of the panel, or the
+ * frame of the field would show beside it. Where nothing scrolls, nothing moves. */
+#reviewModal .modal {
+  --inset: var(--space-5);
+
+  scroll-padding-bottom: 80px;
+}
+
+@media (min-width: 40rem) {
+  #reviewModal .modal {
+    --inset: var(--space-6);
+  }
+}
+
+#reviewModal .dialog-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--inset));
+  margin: var(--space-2) calc(-1 * var(--inset)) calc(-1 * var(--inset));
+  padding: var(--space-4) var(--inset) var(--inset);
+  background: var(--surface-panel);
+}
+
 /* Whose message it is, and where a change of it goes (batches 10.3 and 10.2). */
 .review-about,
 .review-note {

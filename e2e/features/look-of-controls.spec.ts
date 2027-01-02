@@ -9,7 +9,7 @@ import {
 } from "../ui/support/server-state";
 import { buildGroup, buildTaughtGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
-import type { Task } from "../ui/screenplay/actor";
+import type { Actor, Task } from "../ui/screenplay/actor";
 import {
   answerQuestion,
   openAccount,
@@ -761,41 +761,140 @@ messageOnPhone.describe(
   },
 );
 
-const messageOfTheApp = configureTest({
-  serverState: plannerState({
-    groups: [
-      buildTaughtGroup({
-        name: GROUP,
-        price: 250,
-        currency: "UAH",
-        dates: ["2026-06-15"],
-      }),
-    ],
-  }),
-});
+/**
+ * The message with the text of the app has a warning line, so the panel scrolls
+ * on a small phone. Her way out must be in view all the same (DEF-092).
+ */
+const messageWith = (clipboard: "working" | "failing") =>
+  configureTest({
+    serverState: plannerState({
+      groups: [
+        buildTaughtGroup({
+          name: GROUP,
+          price: 250,
+          currency: "UAH",
+          dates: ["2026-06-15"],
+        }),
+      ],
+    }),
+    clipboard,
+  });
+
+const openTheMessage = async (
+  actor: Actor,
+  page: Page,
+  [width, height]: readonly [number, number],
+) => {
+  const { groupsPage, reviewModal } = actor.abilityTo(BrowseTheWeb);
+  await page.setViewportSize({ width, height });
+  await actor.attemptsTo(openGroups());
+  await groupsPage.copyButton(GROUP).click();
+  await expect(reviewModal.placeholderWarning).toBeAttached();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  return reviewModal;
+};
+
+const bottomOf = async (locator: Locator): Promise<number> => {
+  const box = await locator.boundingBox();
+  return box === null ? NaN : box.y + box.height;
+};
+
+const messageOfTheApp = messageWith("working");
 messageOfTheApp.describe(
-  "10.3 C14 the message step with the text of the app — boundary value analysis",
+  "DEF-102 C3 the ways out of a message that scrolls — boundary value analysis",
   () => {
-    // DEF-092: the warning line and the line with the group and the month.
-    messageOfTheApp.fixme(
-      "at 375 × 667 with the text of the app Copy & Close is in full view too",
+    // The last one is as low as a phone with its keyboard. It is no keyboard.
+    for (const size of [
+      [320, 568],
+      [375, 667],
+      [375, 300],
+    ] as const) {
+      messageOfTheApp(
+        `at ${size.join(" × ")} the close icon, Cancel and Copy & Close are in full view, and the last two stay`,
+        async ({ actor, page }) => {
+          const message = await openTheMessage(actor, page, size);
+          const scroll = () =>
+            message.panel.evaluate((panel) => {
+              panel.scrollTop = panel.scrollHeight;
+              return panel.scrollTop;
+            });
+
+          await expect(message.cancelButton).toBeInViewport({ ratio: 1 });
+          await expect(message.copyButton).toBeInViewport({ ratio: 1 });
+          await expect(message.closeButton).toBeInViewport({ ratio: 1 });
+          const cross = await message.closeButton.boundingBox();
+          expect([cross?.width, cross?.height]).toEqual([44, 44]);
+          // One line: with two, everything under it moves down.
+          expect((await message.title.boundingBox())?.height).toBe(34);
+
+          expect(await scroll()).toBeGreaterThan(0);
+          await expect(message.cancelButton).toBeInViewport({ ratio: 1 });
+          await expect(message.copyButton).toBeInViewport({ ratio: 1 });
+        },
+      );
+    }
+
+    messageOfTheApp(
+      "Reached with Tab, “Edit the text” is above the buttons and not behind them",
       async ({ actor, page }) => {
-        const { groupsPage, reviewModal } = actor.abilityTo(BrowseTheWeb);
-        await page.setViewportSize({ width: 375, height: 667 });
-        await actor.attemptsTo(openGroups());
-        await groupsPage.copyButton(GROUP).click();
-        await expect(reviewModal.placeholderWarning).toBeVisible();
-        await page.evaluate(async () => {
-          await document.fonts.ready;
-        });
-        expect(
-          await reviewModal.panel.evaluate(
-            (panel) => panel.scrollHeight - panel.clientHeight,
-          ),
-        ).toBe(0);
-        await expect(reviewModal.copyButton).toBeInViewport({ ratio: 1 });
+        const message = await openTheMessage(actor, page, [375, 667]);
+        await expect(message.textarea).toBeFocused();
+        await page.keyboard.press("Tab");
+        await expect(message.editTextButton).toBeFocused();
+        expect(await bottomOf(message.editTextButton)).toBeLessThanOrEqual(
+          (await message.copyButton.boundingBox())?.y ?? NaN,
+        );
       },
     );
+  },
+);
+
+const refusedCopy = messageWith("failing");
+refusedCopy.describe(
+  "DEF-102 C4 a refused copy of a message that scrolls — error guessing",
+  () => {
+    // The buttons are in view with no scroll, so the line must come to her.
+    for (const size of [
+      [320, 568],
+      [375, 667],
+    ] as const) {
+      refusedCopy(
+        `at ${size.join(" × ")} the red line is in full view, above the buttons`,
+        async ({ actor, page }) => {
+          const message = await openTheMessage(actor, page, size);
+          await message.copyAndClose();
+          await expect(message.copyError).toBeInViewport({ ratio: 1 });
+          expect(await bottomOf(message.copyError)).toBeLessThanOrEqual(
+            (await message.copyButton.boundingBox())?.y ?? NaN,
+          );
+        },
+      );
+    }
+  },
+);
+
+/** DEF-103, found while the ways out of every dialog were measured. */
+const erasing = configureTest({ serverState: planner() });
+erasing.describe(
+  "DEF-103 the way out of Delete my account — boundary value analysis",
+  () => {
+    erasing("at 375 × 667 Cancel is in full view", async ({ actor, page }) => {
+      erasing.fixme(true, "DEF-103: 13 of the 44 pixels of Cancel show");
+      const { accountPage } = actor.abilityTo(BrowseTheWeb);
+      await page.setViewportSize({ width: 375, height: 667 });
+      await accountPage.open();
+      await accountPage.section
+        .getByRole("button", { name: /^Delete my account/ })
+        .click();
+      const dialog = page.getByRole("dialog", {
+        name: "Delete your account and data?",
+      });
+      await expect(
+        dialog.getByRole("button", { name: "Cancel" }),
+      ).toBeInViewport({ ratio: 1 });
+    });
   },
 );
 

@@ -122,6 +122,23 @@ owner, and a demo holds invented data only. When to use it:
   so it is the owner's action. `TBD` — the date it is done (owner: owner; raised
   2026-10-17; no due date recorded).
 
+### The project skill `applying-ui-rules` (decided 2027-01-02)
+
+- **The repository tracks one skill:** [`.claude/skills/applying-ui-rules/`](../skills/applying-ui-rules/SKILL.md).
+  The owner asked for it on 2027-01-02: "update rules in repo, do /superpowers:writing-skills".
+- **Load it** before you add or change a UI element, and before you audit a screen.
+- **It holds steps, not rules.** The rules are the numbered ones in
+  [ui-design.md](ui-design.md#the-numbered-rules-2027-01-02), and the reasons are in
+  [RP-20](../../docs/research/rp20-apple-guidelines/rp20-apple-guidelines.md). A changed rule is changed
+  in `ui-design.md` only.
+- **Why a project skill and not one of the machine:** every worktree and every cloud session gets it
+  with the code.
+- **`.gitignore` brings back only this folder.** Everything else in `.claude/skills/` stays ignored, so
+  the Neon skills are still not tracked. Another tracked skill needs a decision here and a line there.
+- **A change of the skill is tested first** with `superpowers:writing-skills`: agents without the change,
+  then with it. The first results are on
+  [RP-20, how the skill was tested](../../docs/research/rp20-apple-guidelines/skill-tests.md).
+
 ### Hooks
 
 - **The project's only hook is the SessionStart reminder** (batch T.2). In
@@ -172,8 +189,9 @@ rely on one of them.
   therefore reads and changes issues and pull requests through the built-in
   tools or `gh api`, never through `gh issue` or `gh pr`.
 - **What carries over from the repository to a cloud session.** `CLAUDE.md`, the
-  hooks in `.claude/settings.json` and the skills in `.claude/skills/` do. This
-  repository has no `.claude/skills/` folder today.
+  hooks in `.claude/settings.json` and the skills in `.claude/skills/` do. Since
+  2027-01-02 that is one skill, `applying-ui-rules` (read again that day in the
+  [documentation on skills](https://code.claude.com/docs/en/skills.md); not tried in a cloud session).
 - **A plugin does not.** A plugin must be added to the claude.ai account.
   `enabledPlugins` in `.claude/settings.json` does not install it there. So a
   cloud session has no plugin skill until the owner adds the plugin to the

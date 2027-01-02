@@ -69,11 +69,183 @@ The owner's words, word for word:
 > "Analyze Apple UI UX rules / advice / instruction s and us enin project"
 
 **What it means here.** Apple's Human Interface Guidelines are the reference for
-**flow, words and sizes**: for example Undo instead of a question, buttons that
-say what they do, and controls of 44 pixels on touch screens. They are **not** the
-reference for the look, the icons or the fonts: the planner is a web page, not an
-Apple app. [Apple's guidelines, applied](../../docs/research/rp15-app-redesign/apple-guidelines.md)
-has the rules with their sources, and the rules that we do not follow.
+**flow, words and sizes**. They are **not** the reference for the look, the icons or
+the fonts: the planner is a web page, not an Apple app.
+[Apple's guidelines, applied](../../docs/research/rp15-app-redesign/apple-guidelines.md)
+is what the redesign took from them.
+
+On 2027-01-02 the owner asked for more: "update rules in repo". So they are numbered
+rules now. The research is
+[RP-20](../../docs/research/rp20-apple-guidelines/rp20-apple-guidelines.md).
+
+## The numbered rules (2027-01-02)
+
+- **This is the one place of the rules.** RP-20 has the reasons and the sources. The project skill
+  [applying-ui-rules](../skills/applying-ui-rules/SKILL.md) has the steps: how to design with the
+  rules, and how to audit a screen. Neither repeats a rule.
+- **A number is for life.** A new rule gets the next free one. A rule that goes keeps its number, with
+  the word "withdrawn" and the reason.
+- **Who decided them.** The rules come from Apple, WCAG and Safari, and a session wrote them. The owner was
+  asked about the points that differ from something approved, not about each rule.
+- **What the owner approved is stronger than a rule.** Where the two differ, ask the owner. The
+  differences known today are [below](#rules-that-we-do-not-follow-and-why).
+- **The five sizes** of a check: 320 × 568, 375 × 667, 375 × 812, 768 × 1024, 1280 × 800.
+  **The low window** is 375 × 300. It stands for a phone with its keyboard open. It is **not** a real
+  keyboard: the window makes the layout smaller, and the keyboard only covers it. So it can find a
+  defect, and it cannot prove that there is none.
+- **Pixels** are CSS pixels. "Phone" is a window under 640 pixels.
+
+### Dialogs
+
+"Dialog" means every layer over the page: a dialog, a sheet, a panel, a question. Why:
+[RP-20, dialogs](../../docs/research/rp20-apple-guidelines/dialogs.md).
+
+| Id       | Rule                                                                                                                                                                                                              | Where                                                                                                                                                                                                                                                                                                                                  | How to check                                                                                                                                                              |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **UI-1** | **A way out is always in view:** the close icon, or a button that leaves. And every dialog has a close icon at its top right corner (the owner, 2027-01-02: "Every dialog", "Top right everywhere (Recommended)") | Every dialog. Not "Changed on another device", because she must choose there. The payment message has both since [DEF-102](../../docs/plan/def-102-copy-and-close.md): its buttons stay in view, and its icon scrolls with the title. The others are a change of their own ([below](#a-close-icon-in-every-dialog-decided-2027-01-02)) | Open it at 375 × 300 and at the five sizes, and scroll to the end. At each moment one way out is whole in the window, 44 × 44. The icon is there at the top of the dialog |
+| **UI-2** | The word says what happens to the work: **Cancel** keeps nothing, **Close** has nothing to lose, **Back** goes one step back. A main button never stands alone                                                    | Every dialog with a main button                                                                                                                                                                                                                                                                                                        | Count: 1 way out beside each main button. Press it, and compare the data before and after: no change                                                                      |
+| **UI-3** | What she typed is never lost without a question, whichever way she leaves                                                                                                                                         | Dialogs and pages with a field                                                                                                                                                                                                                                                                                                         | Type one letter, then leave in each way: the button, a tap beside, Escape, the browser's Back. Each way asks. With nothing typed, none asks                               |
+| **UI-4** | One dialog at a time. Only a question may stand on top of it                                                                                                                                                      | Everywhere                                                                                                                                                                                                                                                                                                                             | Count the open dialogs in each state: 2 at most, and the second one is a question                                                                                         |
+| **UI-5** | A question has a title that says what happens, at most three answers, and a verb in each answer. Never only "OK", "Yes" or "No"                                                                                   | `QuestionDialog`, and any new question                                                                                                                                                                                                                                                                                                 | Read the answers without the title: each still makes sense. The title has 2 lines at most at 375                                                                          |
+| **UI-6** | The main answer is at the end of a row, and on top of a stack. The safe answer has the focus                                                                                                                      | Questions                                                                                                                                                                                                                                                                                                                              | Look at 375 and at 1280. Press Enter at once: nothing is lost                                                                                                             |
+| **UI-7** | The kind fits the task. A question or one small task is a dialog. Several steps or long forms are a page. A question does not scroll                                                                              | Every new layer                                                                                                                                                                                                                                                                                                                        | A question at 375 × 667: the height of its content is not larger than its panel                                                                                           |
+
+### The keyboard and the edges of a phone
+
+Why: [RP-20, the keyboard and Safari](../../docs/research/rp20-apple-guidelines/keyboard-safari.md).
+
+| Id        | Rule                                                                                                                              | Where                                  | How to check                                                                                          |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **UI-8**  | With the keyboard open, she sees the field she types in and the way out. The main button is in view or one scroll away            | Every dialog and page with a field     | At 375 × 300 with the focus in the field: measure the three. Then once on a real phone, by hand       |
+| **UI-9**  | No layout depends on one tool alone. `dvh` does not follow the keyboard, and `interactive-widget` works in Safari only since 27.3 | Fixed layers, bars at the foot         | Read the style: what happens on an iPhone with an older Safari? Write the answer on the batch page    |
+| **UI-10** | The text in a field is 16 pixels or larger. The page never forbids zoom                                                           | Every `input`, `textarea` and `select` | Computed `font-size` is 16 or more. The viewport tag has no `maximum-scale` and no `user-scalable`    |
+| **UI-11** | A field asks for the keyboard that fits: `inputmode="decimal"` for a price, `numeric` for a whole number                          | Every field that is not plain text     | List the fields with `type`, `inputmode` and `autocomplete`                                           |
+| **UI-12** | Nothing stands under the round corners or the home line: a bar or a page at an edge adds `env(safe-area-inset-*)`                 | Fixed bars, full pages                 | Each rule with `position: fixed` at an edge has the inset. Once on a real phone, upright and sideways |
+
+### Layout and sizes
+
+Why: [RP-20, layout and navigation](../../docs/research/rp20-apple-guidelines/layout-navigation.md).
+
+| Id        | Rule                                                                                                                                                                  | Where                                                                                                                                                                                         | How to check                                                                                                        |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **UI-13** | On a touch screen every control is 44 × 44 pixels, also on a tablet. With a mouse at least 24, and 32 in a toolbar of the calendar                                    | Every control. A link in a sentence counts with its touch area. A mark in the month on a phone is not a control: the day is. At 320 the seven days share the width, so a day is about 41 wide | Measure each box at 375, and at 768 with a coarse pointer. Number of controls under 44: 0                           |
+| **UI-14** | Two controls beside each other have at least 8 pixels between them                                                                                                    | Rows of buttons                                                                                                                                                                               | The gap between the two boxes is 8 or more. Parts of one switch may touch                                           |
+| **UI-15** | The width decides the layout, not the device. Every function is there at every size. Nothing scrolls sideways                                                         | Every page                                                                                                                                                                                    | `scrollWidth` is not larger than `clientWidth` at the five sizes. The list of controls is the same                  |
+| **UI-16** | The bar of the three places leads to places, holds no action, and is always there. Only a dialog covers it                                                            | Every page                                                                                                                                                                                    | On each page: 3 places, 1 of them with `aria-current`. No control ends under the bar                                |
+| **UI-17** | The most important thing is at the top. A view has one main button. Two buttons beside each other have the same height, and the style shows which one is the main one | Every view                                                                                                                                                                                    | Count the buttons with the look `primary`: 1, or 0                                                                  |
+| **UI-18** | Text grows with her setting. Nothing is smaller than 13 pixels. A long name wraps and is not cut                                                                      | All text. The two letters on a badge may have 12                                                                                                                                              | Set the page to 200 percent at 1280 × 800: no text is lost and no control is out of reach. Try a name of 40 letters |
+
+### Feedback and words
+
+Why: [RP-20, feedback and words](../../docs/research/rp20-apple-guidelines/feedback-words.md).
+
+| Id        | Rule                                                                                                                                        | Where                          | How to check                                                                                                                         |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **UI-19** | Undo in place of a question. A question is right only before a loss that cannot be undone, or when the app needs an answer                  | Every action that changes data | List the questions. For each: can it be undone? If yes, the approval of the question is named                                        |
+| **UI-20** | Undo names what it takes back, shows the result, and does not go away by a timer                                                            | The bar with Undo              | Do the action and wait 60 seconds: the bar is there. Undo brings the thing into view                                                 |
+| **UI-21** | A failure is always told, in view, near the button that she pressed. A success is quiet                                                     | Saving, copying, loading       | Make it fail, at 375 × 667 and at 375 × 300. The message is in the window without a scroll                                           |
+| **UI-22** | Every press gets an answer that she can see: a pressed look, and a new word when it takes time. A second press does not do the action twice | Every button                   | Slow the network down. Something changes at the button. Press twice: one request. "Copied!" on the payment message goes after 500 ms |
+| **UI-23** | A button starts with a verb and says what happens. One thing has one name everywhere. No "click"                                            | All words                      | Write down every button of the flow. Look for two names of one thing                                                                 |
+| **UI-24** | An error stands at its field, blames nobody, and says how to correct it                                                                     | Every field                    | The text names a value that works. The line belongs to the field (`aria-describedby`) and is in view                                 |
+| **UI-25** | An empty page says what is missing and has one button for the next step. The app opens where she left it                                    | Lists, the calendar            | Open it with no data: 1 sentence, 1 button. Reload: the same place                                                                   |
+
+### Accessibility
+
+Apple and WCAG (Web Content Accessibility Guidelines) 2.2, level AA. We take the stricter one. Why:
+[RP-20, accessibility](../../docs/research/rp20-apple-guidelines/accessibility.md).
+
+| Id        | Rule                                                                                                           | Where                           | How to check                                                                                 |
+| --------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------- |
+| **UI-26** | Every control has a name, and the name begins with the words on it                                             | Every control, each icon button | Read the accessibility tree: 0 controls without a name                                       |
+| **UI-27** | The focus is always visible and never under a bar. It goes into a dialog and back to the button that opened it | Everything that takes the focus | Go through with Tab, never with a script. In Safari on a Mac, write down the setting for Tab |
+| **UI-28** | A message that appears is announced and does not take the focus: `status` for news, `alert` for a problem      | Messages, the saved line        | Look for the role in the page at the moment of the message                                   |
+| **UI-29** | Text has a contrast of 4.5 : 1, and large text and edges 3 : 1. Colour is never the only sign                  | Everything                      | `contrast.test.ts` has the pair. Look at the screen in grey: is the meaning still there?     |
+| **UI-30** | Every gesture has a button that does the same. With "reduce motion" nothing moves                              | Swipe, drag, hold               | For each gesture, name the button. Switch `prefers-reduced-motion` on and do it again        |
+
+### Entering data and the calendar
+
+Why: [RP-20, entering data](../../docs/research/rp20-apple-guidelines/entering-data.md).
+
+| Id        | Rule                                                                                                                       | Where                   | How to check                                                                                                                          |
+| --------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **UI-31** | Do not ask for what the app knows. Fill in a default, and offer a choice before typing                                     | Forms, **+ Add lesson** | Count the fields that she must fill for the usual case. Each one has a reason                                                         |
+| **UI-32** | The app checks a limit itself and says it in words. The picker of an iPhone ignores `min`, `max` and `step`                | Dates, times            | Give a value outside of the limit by typing. The app refuses it with the limit in the text                                            |
+| **UI-33** | The calendar behaves like the one on her phone: a tap opens the details, a plus adds, a day of the month shows its lessons | Calendar                | Do the five tasks: add, open, change, move, go to today. Each starts where Apple's Calendar starts it, or the batch page says why not |
+| **UI-34** | While she drags, only a day that can take the lesson is marked. A wrong drop goes back, and a drop can be undone           | Batch 8.8c              | Drop on a wrong day: nothing changed. Drop on a right one: Undo is there                                                              |
+
+### Safari and the Home Screen
+
+Why: [RP-20, sites](../../docs/research/rp20-apple-guidelines/sites.md).
+
+| Id        | Rule                                                                                                                                                           | Where                        | How to check                                                                                                                                                                |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **UI-35** | A copy starts inside the tap, with nothing to wait for before it. The app says "Copied" only when it is true. After a refusal the text can be selected by hand | **Copy & Close**, every copy | Make the clipboard refuse: the reason is in view (UI-21), and the text is still there                                                                                       |
+| **UI-36** | Every page has its own way back. No gesture of ours begins at the left or right edge of the screen                                                             | Pages below the three places | Use the page without the browser's own Back: 1 way back on each page                                                                                                        |
+| **UI-37** | Nothing that she needs is only on the device. Safari can delete it after seven days without a visit                                                            | `localStorage`               | Empty the storage and reload: only comfort is lost, for example the last view                                                                                               |
+| **UI-38** | A look for the mouse is only for a mouse, and nothing appears only under the mouse                                                                             | Hover                        | `@media (hover: hover)` around it. On a touch screen every control is visible. Known exception: the general `button:hover` ([below](#the-design-system-decided-2026-12-31)) |
+
+### Rules that we do not follow, and why
+
+The four of [RP-15](../../docs/research/rp15-app-redesign/apple-guidelines.md#rules-that-we-do-not-follow-and-why) stay. **No audit
+reports a line of this list as broken.** The seven new ones were on a question card on 2027-01-02: "May these
+seven approved things stay, although Apple's guidelines say something else?" The owner's answer, word for
+word: **"Keep all seven (Recommended)"**.
+
+| Apple                                                     | What we do                                                                         | Why                                                                                                                                          |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| A button that cancels is always called "Cancel"           | The safe answer of a question says what stays: "Keep the group", "Keep editing"    | Approved in the design system and with the demo of batch 10.2. It is clearer than "Cancel" beside "Delete"                                   |
+| Cancel is not the default button                          | The safe answer has the focus (UI-6)                                               | Approved with batch 10.2. An Enter pressed too early loses nothing                                                                           |
+| The warning style only for a loss that she did not choose | The answer that deletes is dark red, also when she pressed **Delete**              | Approved in the design system                                                                                                                |
+| On a phone, Cancel and Done stand in the bar at the top   | The close icon is at the top right. The buttons with words stay at the foot (UI-1) | The foot is approved in the design system. The icon and its place are the owner's own choice of 2027-01-02: Apple has Cancel at the top left |
+| Text of 17 points, 12 points between controls             | Text of 16 pixels, 8 pixels between controls                                       | Approved in the design system. 16 is above Apple's smallest text, 11, and the controls have an edge                                          |
+| A swipe down closes a sheet                               | A button closes it                                                                 | The browser gives no such gesture to a page, and our own one would meet the scroll. The button is there (UI-1, UI-30)                        |
+| Light and dark                                            | Light only                                                                         | Approved in the design system. See "Not decided yet" for Safari's own dark mode                                                              |
+
+### Found after the card: not asked
+
+These stand in the app of 2027-01-02, in screens that the owner approved, and differ from a rule. They were found
+after the card about the seven differences, so that answer does not cover them. **They stay as they are until the
+owner decides.** `TBD`. Owner: owner. Raised 2027-01-02. No due date recorded.
+
+| Rule  | What stands in the app                                                                                                                                                        |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UI-2  | "Changed on another device" can have one button only, **Reload**, with no way out beside it                                                                                   |
+| UI-6  | "Clear all data?" has the main answer, **Save a backup first**, at the start of the row. "Changed on another device" has **Keep this screen** there                           |
+| UI-17 | Account has two main buttons, **Save defaults** and **Save text**, one for each card. Groups has two while the card "Set up your groups" shows: **Start** and **+ Add Group** |
+| UI-19 | "Sign out of this planner?" asks, although she can sign in again                                                                                                              |
+| UI-21 | A save that the server refuses is told at the top of the page, and not at the button                                                                                          |
+
+## A close icon in every dialog (decided 2027-01-02)
+
+The owner could not see how to close the payment message on a phone
+([DEF-102](../../docs/plan/def-102-copy-and-close.md)). The owner's answers on cards:
+
+- **Where the close icon should be: "Every dialog".** It stands at the top right
+  corner. Done for the payment message only. The others are a change of their own,
+  with their own pictures and approval. The card said that "Changed on another
+  device" cannot have one, because she must choose there.
+- **For the payment message only:** the buttons stay in view while the message
+  scrolls ("Approve as shown"), and "Copied!" stays for half a second.
+
+**Proposed, and not decided,** for the change of the other dialogs: the buttons stay
+in view in every dialog that can scroll; a message that appears near them scrolls into
+view; the icon does what **Cancel** does, also the question before typed text is lost;
+and "Delete my account" shows no icon while it works.
+
+**The place was corrected the same day.** The owner first said "top left corner", and after trying it on an
+iPhone: "I misplcaed - right top corner. In general everything works". Then, on the question where the icon should
+be in the other dialogs: "Top right everywhere (Recommended)". It is the owner's own choice. Apple puts Cancel at
+the top left and Done at the top right.
+
+**The panel of a lesson** (the owner, 2027-01-02). The approved panel of batch 10.4 has the word "Close" at the top
+right. On a question card the owner was asked: "What should the panel of a lesson have?" The answer, word for
+word: **"Icon later, with others (Recommended)"**. So batch 10.4 goes out as approved, and the panel gets the icon
+in the same change as the other dialogs, with pictures for the owner's yes. The card still named the top left as
+the place of the icon. With the correction the panel closes at the right place already, and only the word becomes
+the icon.
+
+UI-1 holds the icon as decided here. That one way out is always in view is our reading
+of Apple ("obvious") and of W3C ("visible"). How each of the other dialogs does it is not decided. What is only proposed is in no rule as decided.
 
 ## The design system (decided 2026-12-31)
 
@@ -158,5 +330,8 @@ approved the full system on a question card: "Approve it as shown".
 
 ## Not decided yet
 
+- **Safari's Adaptive Dark Mode** (since 27.3, December 2026) can make our light page dark, and our colours then are not the
+  approved ones ([RP-20](../../docs/research/rp20-apple-guidelines/sites.md#dark-colours-that-the-app-does-not-choose)).
+  Leave it to her, or say `light only`: `TBD`. Owner: owner. Raised 2027-01-02. No due date recorded.
 - **The look of a lesson while she drags it.** `TBD`. Batch 8.8c builds it. (The bar
   with Undo and the panel of a lesson are decided: the demo of batch 10.4.) Owner: owner. Raised 2026-12-31. No due date recorded.
