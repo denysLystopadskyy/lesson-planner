@@ -1379,6 +1379,28 @@ describe("C7 keep mine or use the saved one, for each reason — decision table 
         ]);
       });
 
+      it("the phone undid its call-off on that day: my screen stays, and both lessons are paid", () => {
+        const waits: LessonItem = {
+          ...wednesday,
+          status: "postponed",
+          calledOff: "teacher",
+        };
+        const added = lesson(g.id, { localDate: wednesday.localDate });
+        const { lessons } = keep(
+          [waits, added],
+          [
+            {
+              kind: "lesson",
+              id: added.id,
+              reason: "day-taken",
+              current: at(wednesday, V2),
+            },
+          ],
+          viewWith([g], [waits]),
+        );
+        expect(lessons).toEqual([waits, added]);
+      });
+
       // The owner approved this result: "Hers stays on its old day".
       it("mine is saved and got that day too: mine is on its old day, and the phone's move stands", () => {
         const { lessons, sent } = keep(
