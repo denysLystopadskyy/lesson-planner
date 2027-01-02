@@ -1,12 +1,12 @@
-import type { APIRequestContext, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
-import { CalendarPage } from "../ui/pages/calendar-page";
 import {
   demoGroups,
-  seedCalendar,
+  LAPTOP,
+  openWith,
+  PHONE,
   type SeedGroup,
 } from "../ui/support/calendar-data";
-import { tokenOf } from "../ui/support/server-state";
 
 /**
  * The calendar in day, week and month, and the money of the period — plan batch
@@ -16,41 +16,12 @@ import { tokenOf } from "../ui/support/server-state";
  * dates are invented.
  */
 
-const LAPTOP = { width: 1280, height: 720 };
-const PHONE = { width: 375, height: 667 };
 const SIZES = [
   ["laptop", LAPTOP],
   ["phone", PHONE],
 ] as const;
 
 const signedIn = configureTest();
-
-/** The page Calendar of an account that holds these groups. */
-const openWith = async (
-  groups: readonly SeedGroup[],
-  {
-    page,
-    request,
-    sessionToken,
-    size = LAPTOP,
-    hash = "#/",
-  }: {
-    page: Page;
-    request: APIRequestContext;
-    sessionToken: string | null;
-    size?: { width: number; height: number };
-    hash?: string;
-  },
-): Promise<CalendarPage> => {
-  await seedCalendar(request, tokenOf(sessionToken), groups);
-  await page.setViewportSize(size);
-  await page.goto(`/${hash}`);
-  await page.reload();
-  const calendar = new CalendarPage(page);
-  await expect(calendar.title).toBeVisible();
-  return calendar;
-};
-
 const goTo = async (page: Page, hash: string) => {
   await page.evaluate((next) => {
     window.location.hash = next;
@@ -447,7 +418,7 @@ signedIn.describe(
           if (more === null) return;
           await expect(button).toHaveAccessibleName(new RegExp(more));
           await button.click();
-          const day = page.getByRole("region", { name: "Wed 17 Jun" });
+          const day = calendar.panel("Wed 17 Jun");
           await expect(
             day.getByRole("button", { name: /^Group \d, 17:00/ }),
           ).toHaveCount(count);

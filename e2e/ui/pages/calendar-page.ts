@@ -81,6 +81,32 @@ export class CalendarPage {
   }
 
   /**
+   * What opens from the calendar: a panel at the side of a wide screen, and a
+   * sheet from below on a phone.
+   */
+  panel(name: string | RegExp): Locator {
+    return this.page
+      .getByRole("dialog", { name })
+      .or(this.section.getByRole("complementary", { name }));
+  }
+
+  /** The bar with **Undo**: what she did, and the way back. */
+  get undoBar(): Locator {
+    return this.page.locator("#undoBar");
+  }
+
+  get undoButton(): Locator {
+    return this.undoBar.getByRole("button", { name: "Undo", exact: true });
+  }
+
+  /** Opens **Add lesson** and fills it. An empty text leaves a field alone. */
+  async fillNewLesson({ group = "", day = "" }) {
+    const panel = this.panel("Add lesson");
+    if (group !== "") await panel.getByLabel("Group").selectOption(group);
+    if (day !== "") await panel.getByLabel("Day").fill(day);
+  }
+
+  /**
    * Every lesson with the day that it stands on, read from the page and not
    * from the app's own data: the cell of the library, or the day of our lists.
    */

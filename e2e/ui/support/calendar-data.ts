@@ -1,6 +1,7 @@
-import type { APIRequestContext } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import type { GroupItem, LessonItem } from "../../../shared/planner/types";
-import { editServer } from "./server-state";
+import { CalendarPage } from "../pages/calendar-page";
+import { editServer, tokenOf } from "./server-state";
 
 /**
  * A planner for the calendar page (batch 10.4): groups with people, usual times
@@ -122,3 +123,32 @@ export const demoGroups = (
     ],
   },
 ];
+
+export const LAPTOP = { width: 1280, height: 720 };
+export const PHONE = { width: 375, height: 667 };
+
+/** The page Calendar of an account that holds these groups. */
+export const openWith = async (
+  groups: readonly SeedGroup[],
+  {
+    page,
+    request,
+    sessionToken,
+    size = LAPTOP,
+    hash = "#/",
+  }: {
+    page: Page;
+    request: APIRequestContext;
+    sessionToken: string | null;
+    size?: { width: number; height: number };
+    hash?: string;
+  },
+): Promise<CalendarPage> => {
+  await seedCalendar(request, tokenOf(sessionToken), groups);
+  await page.setViewportSize(size);
+  await page.goto(`/${hash}`);
+  await page.reload();
+  const calendar = new CalendarPage(page);
+  await expect(calendar.title).toBeVisible();
+  return calendar;
+};
