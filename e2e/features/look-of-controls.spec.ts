@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
+import { brokenWords } from "../ui/support/broken-words";
 import { plannerState } from "../ui/support/planner-state";
 import {
   giveDetails,
@@ -446,28 +447,6 @@ const between = configureTest({
     ),
   }),
 });
-
-/** The words inside `part` that stand on more than one line. */
-const brokenWords = (part: Locator): Promise<string[]> =>
-  part.evaluateAll((parts) =>
-    parts.flatMap((element) => {
-      const broken: string[] = [];
-      const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-      while (texts.nextNode() !== null) {
-        const text = texts.currentNode;
-        for (const word of (text.textContent ?? "").matchAll(/\S+/g)) {
-          const range = document.createRange();
-          range.setStart(text, word.index);
-          range.setEnd(text, word.index + word[0].length);
-          const lines = new Set(
-            [...range.getClientRects()].map((box) => Math.round(box.top)),
-          );
-          if (lines.size > 1) broken.push(word[0]);
-        }
-      }
-      return broken;
-    }),
-  );
 
 between.describe(
   "10.3 C13 between a phone and a laptop — boundary value analysis",

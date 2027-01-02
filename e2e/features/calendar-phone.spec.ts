@@ -6,6 +6,7 @@ import {
   openWith,
   PHONE,
 } from "../ui/support/calendar-data";
+import { brokenWords } from "../ui/support/broken-words";
 import type { CalendarPage } from "../ui/pages/calendar-page";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import type { Actor } from "../ui/screenplay/actor";
@@ -166,7 +167,7 @@ signedIn.describe("10.4 C30 the first screen — checklist-based testing", () =>
   );
 
   signedIn(
-    "320 × 568: nothing goes sideways in any view, and a lesson opens as a sheet inside the screen",
+    "320 × 568: nothing goes sideways in any view, a name breaks only between words, and a lesson opens as a sheet inside the screen",
     async ({ page, request, sessionToken }) => {
       const calendar = await openWith(demoGroups(), {
         page,
@@ -182,6 +183,7 @@ signedIn.describe("10.4 C30 the first screen — checklist-based testing", () =>
           view,
         ).toBe(320);
       }
+      expect(await brokenWords(calendar.lessons)).toEqual([]);
       await calendar.lessons.first().click();
       const sheet = page.getByRole("dialog", { name: /^Beginners A/ });
       await expect(sheet).toBeVisible();
