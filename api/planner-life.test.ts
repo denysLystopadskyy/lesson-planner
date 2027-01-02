@@ -26,6 +26,8 @@ import {
 } from "../app/src/planner-sync.ts";
 import { setDb } from "../server/index.ts";
 import type { Conflict } from "../shared/planner/changes.ts";
+import { addDays } from "../shared/planner/clock.ts";
+import { changeSchedule } from "../shared/planner/later-lessons.ts";
 import {
   applyAction,
   type LessonAction,
@@ -446,5 +448,127 @@ describe("C10 two devices with random steps, use the saved version — random te
     // The cases reached what this test is about.
     expect(answeredTwice).toBeGreaterThan(60);
     expect(taken).toBeGreaterThan(50);
+  }, 60_000);
+});
+
+/**
+ * Batch 8.12, C12. Each device changes the schedule, adds lessons, sets a time or
+ * renames the group, and she answers every conflict with any button. No lesson
+ * is removed or called off here, so every lesson must still be there, and every
+ * old one must still be paid in January. Late lessons are left out: their move
+ * onto a taken day is DEF-099.
+ */
+describe("8.12 C12 schedule changes on two devices, with both buttons — random testing", () => {
+  const MONDAYS = ["2027-01-18", "2027-01-25", "2027-02-01"];
+  const stepArb = fc.record({
+    what: fc.constantFrom("change", "change", "add", "time", "rename"),
+    at: fc.nat({ max: 9 }),
+    days: fc.integer({ min: -4, max: 6 }),
+    time: fc.constantFrom(null, null, "18:30"),
+  });
+  type Step = typeof stepArb extends fc.Arbitrary<infer T> ? T : never;
+
+  const act = (items: PlannerItems, step: Step): PlannerItems => {
+    const [g] = items.groups;
+    const target = items.lessons[step.at % items.lessons.length];
+    if (g === undefined || target === undefined) return items;
+    const on = addDays(target.localDate, step.days);
+    const newId = nextId();
+    if (step.what === "rename") {
+      return { ...items, groups: [{ ...g, name: `Name ${String(step.at)}` }] };
+    }
+    if (step.what === "change") {
+      const startTime = step.time ?? target.startTime;
+      const change = { to: on, startTime, late: null, newId };
+      const result = changeSchedule(items, target.id, change, NOW);
+      if (!result.ok) return items;
+      return { ...items, groups: result.groups, lessons: result.lessons };
+    }
+    const result =
+      step.what === "add"
+        ? applyAction(
+            items,
+            newId,
+            { type: "add", groupId: g.id, on, startTime: null },
+            NOW,
+          )
+        : applyAction(
+            items,
+            target.id,
+            { type: "changeTime", startTime: "12:00" },
+            NOW,
+          );
+    return result.ok ? { ...items, lessons: result.lessons } : items;
+  };
+
+  it("no save is refused, no question comes back for ever, and no paid lesson is lost", async () => {
+    let answered = 0;
+    let taken = 0;
+    await fc.assert(
+      fc.asyncProperty(
+        stepArb,
+        fc.array(stepArb, { maxLength: 2 }),
+        fc.constantFrom("change", "add"),
+        fc.array(stepArb, { maxLength: 2 }),
+        fc.array(fc.constantFrom("mine", "saved"), {
+          minLength: 5,
+          maxLength: 5,
+        }),
+        async (first, onPhone, what, onLaptop, choices) => {
+          const { token, device: start } = await newAccount((groupId) =>
+            MONDAYS.map((localDate) =>
+              lesson(groupId, {
+                id: nextId(),
+                localDate,
+                chargedMonth: "2027-01",
+                startTime: "17:00",
+                minutes: 90,
+              }),
+            ),
+          );
+          // Both devices reach for the same day, which random steps rarely do.
+          const phone = [first, ...onPhone].reduce(act, start.items);
+          const mine = [{ ...first, what } as Step, ...onLaptop];
+          await saved(token, { ...start, items: phone });
+
+          // A 400 throws, here and below: no device may be stuck.
+          let answer = await send(token, {
+            ...start,
+            items: mine.reduce(act, start.items),
+          });
+          for (let round = 0; answer.conflicts.length > 0; round += 1) {
+            const choice = choices[round];
+            if (choice === undefined) throw new Error("it asks for ever");
+            answered += 1;
+            taken += answer.conflicts.filter(
+              ({ reason }) => reason === "day-taken",
+            ).length;
+            const { items, view } = answer.device;
+            answer = await send(
+              token,
+              resolve(items, view, answer.conflicts, choice),
+            );
+          }
+
+          const { lessons } = (await opened(token)).items;
+          const old = lessons.filter((entry) =>
+            start.items.lessons.some(({ id }) => id === entry.id),
+          );
+          expect(old).toHaveLength(MONDAYS.length);
+          expect(new Set(old.map((entry) => entry.chargedMonth))).toEqual(
+            new Set(["2027-01"]),
+          );
+          expect(lessons.map(({ id }) => id)).toEqual(
+            expect.arrayContaining(phone.lessons.map(({ id }) => id)),
+          );
+          const days = lessons.map(({ localDate }) => localDate);
+          expect(new Set(days).size).toBe(days.length);
+        },
+      ),
+      { seed: 812, numRuns: 200 },
+    );
+    // The random steps reached what this test is about.
+    expect(answered).toBeGreaterThan(60);
+    expect(taken).toBeGreaterThan(20);
   }, 60_000);
 });
