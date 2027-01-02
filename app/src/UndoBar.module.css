@@ -1,0 +1,44 @@
+/* What she did, and the way back (batch 10.4). It stands at the foot of the
+ * window, above the three places on a phone, and takes its own room at the end
+ * of the page, so nothing stays under it. */
+
+.bar {
+  position: sticky;
+  z-index: 2;
+  bottom: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  box-shadow: var(--shadow-menu);
+}
+
+.bar p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-variant-numeric: var(--digits);
+  overflow-wrap: break-word;
+}
+
+.close.close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  padding: 0;
+  border-color: transparent;
+  background: none;
+}
+
+@media (width < 40rem) {
+  .bar {
+    bottom: calc(var(--places-height) + var(--space-3));
+    line-height: 1.25rem;
+  }
+}

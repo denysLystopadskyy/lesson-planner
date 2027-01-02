@@ -3,6 +3,26 @@ import { periodOf } from "../../shared/planner/amounts.ts";
 import { beside, daysOf, inView, periodName, periodTitle } from "./period";
 
 /**
+ * Runs `run` with the machine's time zone changed, then puts it back.
+ * The guard fails loudly if the zone did not take effect (see monthNameIn in
+ * message.test.ts).
+ */
+const inTimeZone = <T>(timeZone: string, run: () => T): T => {
+  const original = process.env.TZ;
+  process.env.TZ = timeZone;
+  try {
+    expect(
+      Intl.DateTimeFormat().resolvedOptions().timeZone,
+      "process.env.TZ did not take effect — is Vitest running in a worker thread?",
+    ).toBe(timeZone);
+    return run();
+  } finally {
+    if (original === undefined) delete process.env.TZ;
+    else process.env.TZ = original;
+  }
+};
+
+/**
  * The period that the calendar shows, in words and in steps — plan batch 10.4,
  * test conditions C15 and C17. The days themselves are `periodOf`'s (batch
  * 8.9a); the tests of `mondayOf` and `weekTitle` of batch 8.1 live on here.
@@ -76,4 +96,28 @@ describe("C15 the days of a period — boundary value analysis", () => {
     expect([days[0], days.at(-1)]).toEqual([first, last]);
     expect(new Set(days).size).toBe(count);
   });
+});
+
+// From `week.test.ts`: the tests of `mondayOf` and `addDays` of batch 8.1, whose
+// work `periodOf` and `beside` do now.
+describe("C15 a week across a clock change, on a device in that zone — boundary value analysis", () => {
+  it.each([
+    ["Europe/Warsaw", "2027-03-28", "2027-03-22", "2027-03-29"],
+    ["America/Los_Angeles", "2027-03-14", "2027-03-08", "2027-03-15"],
+    ["Europe/Warsaw", "2027-10-31", "2027-10-25", "2027-11-01"],
+    ["America/Los_Angeles", "2027-11-07", "2027-11-01", "2027-11-08"],
+  ])(
+    "in %s the change Sunday %s belongs to the week of %s, and the next day is %s",
+    (zone, sunday, monday, nextDay) => {
+      inTimeZone(zone, () => {
+        expect(periodOf("week", sunday)).toEqual({
+          first: monday,
+          last: sunday,
+        });
+        expect(beside({ kind: "day", date: sunday }, 1).date).toBe(nextDay);
+        expect(beside({ kind: "week", date: sunday }, 1).date).toBe(nextDay);
+        expect(beside({ kind: "week", date: nextDay }, -1).date).toBe(monday);
+      });
+    },
+  );
 });

@@ -87,7 +87,7 @@ const SCREENS: [string, Task[]][] = [
   ["The setup of a group", [openWholeSetup()]],
   ["The lesson dates", [openGroup(GROUP), openScheduleEditor()]],
   ["The review dialog", [openGroup(GROUP), openPaymentMessageForMonth(MONTH)]],
-  ["The time of a lesson", [openLessonTime(GROUP, "Mon 15 Jun")]],
+  ["The time of a lesson", [openLessonTime(GROUP, "2026-06-15")]],
   ["The account page", [openAccount()]],
   [
     "The account page with two refused fields",
@@ -120,12 +120,11 @@ const measure = (page: Page) =>
     const boxes = controls;
     const inAToolbar = (element: Element): boolean =>
       element.closest("header") !== null ||
-      element.closest('[aria-labelledby="week-heading"]') !== null ||
+      // The line over the calendar, and the filter beside the money.
+      (element.closest("#calendarPage") !== null &&
+        element.closest("aside, form, dialog") === null) ||
       // The line above the days in the calendar editor.
       element.parentElement?.querySelector("#monthSelect") != null;
-    // The week list goes with the redesign, so its rows keep their height.
-    const inTheWeekList = (element: Element): boolean =>
-      element.closest('[data-testid="week-lesson"]') !== null;
     const under = (limit: number, elements: Element[]): string[] =>
       elements
         .map((element) => ({
@@ -191,20 +190,28 @@ const measure = (page: Page) =>
         })
         .map(named),
       under24: under(24, controls),
-      under44: under(
-        44,
-        boxes.filter((element) => !inTheWeekList(element)),
-      ),
+      under44: under(44, boxes),
       under44OutsideAToolbar: under(
         44,
         boxes.filter((element) => !inAToolbar(element)),
       ),
-      under32: under(
-        32,
-        boxes.filter((element) => !inTheWeekList(element)),
-      ),
+      under32: under(32, boxes),
     };
   });
+
+/** Another size, and the frame in which the calendar draws itself for it. */
+const resizeTo = async (
+  page: Page,
+  size: { width: number; height: number },
+): Promise<void> => {
+  await page.setViewportSize(size);
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      }),
+  );
+};
 
 const screens = configureTest({ serverState: planner() });
 
@@ -216,10 +223,10 @@ screens.describe("Sizes on every screen — checklist-based testing", () => {
         "1": "17:00",
       });
       await page.reload();
-      await expect(page.getByTestId("week-lesson")).toHaveCount(1);
+      await expect(page.getByTestId("calendar-lesson")).toHaveCount(1);
 
       // When she opens the screen on a phone
-      await page.setViewportSize(PHONE);
+      await resizeTo(page, PHONE);
       await actor.attemptsTo(...tasks);
 
       // Then every control is easy to touch, and nothing goes sideways
@@ -233,7 +240,7 @@ screens.describe("Sizes on every screen — checklist-based testing", () => {
       expect(phone.under24).toEqual([]);
 
       // And on a laptop only the three toolbars are lower
-      await page.setViewportSize(LAPTOP);
+      await resizeTo(page, LAPTOP);
       const laptop = await measure(page);
       expect(laptop.sideways).toEqual([]);
       expect(laptop.cut).toEqual([]);
@@ -910,7 +917,7 @@ states.describe("States of a control — state transition testing", () => {
     "The focus mark is two rings, and the header has a light one",
     async ({ actor, page }) => {
       const { places: bar } = actor.abilityTo(BrowseTheWeb);
-      const start = page.getByRole("button", { name: "Previous week" });
+      const start = page.getByRole("button", { name: "Today" });
 
       // Focus arrives by Tab, or Chromium shows no ring.
       await page.keyboard.press("Tab");
@@ -919,8 +926,8 @@ states.describe("States of a control — state transition testing", () => {
         await colourOf(page, "focus-on-cover"),
       );
 
-      // Three more: Groups, Account, Previous week.
-      for (let press = 0; press < 3; press += 1) {
+      // Five more: Groups, Account, the two arrows, Today.
+      for (let press = 0; press < 5; press += 1) {
         await page.keyboard.press("Tab");
       }
       await expect(start).toBeFocused();
@@ -1006,12 +1013,15 @@ letters.describe(
           if (request.resourceType() === "font") asked.push(request.url());
         });
         await page.reload();
-        await expect(page.getByTestId("week-lesson")).toHaveCount(1);
+        await expect(page.getByTestId("calendar-lesson")).toHaveCount(1);
 
         // Then text is drawn by the sans, and the name of a group by the serif
-        expect(await fontsOf(page, '[data-testid="week-lesson"]')).toEqual([
-          expect.stringMatching(/^Source Sans 3[^(]*$/),
-        ]);
+        expect(
+          await fontsOf(
+            page,
+            '[data-testid="calendar-lesson"] [aria-hidden] > span:last-of-type',
+          ),
+        ).toEqual([expect.stringMatching(/^Source Sans 3[^(]*$/)]);
         await actor.attemptsTo(openGroups());
         const title = '[data-testid="group-card-name"] button';
         expect(await fontsOf(page, title)).toEqual([

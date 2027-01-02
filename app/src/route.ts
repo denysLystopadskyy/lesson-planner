@@ -2,7 +2,8 @@
  * The hash routes, as pure functions.
  *
  * A week is `#/week/<date>`: any day of a week opens that week, and a date
- * that cannot be shows the main screen.
+ * that cannot be shows the main screen. Since batch 10.4 a day is `#/day/<date>`
+ * and a month is `#/month/<YYYY-MM>`.
  *
  * Hash routing and not the History API. It was chosen for the GitHub Pages
  * site, which had no server to rewrite paths (retired in batch 4.4). It stays,
@@ -16,7 +17,8 @@
  * devices. An old link with a number opens the main page.
  */
 
-import { isRealDate, mondayOf } from "./week";
+import { periodOf } from "../../shared/planner/amounts.ts";
+import { isRealDate } from "./week";
 import type { DateKey, MonthKey } from "./types";
 
 export type Route =
@@ -41,7 +43,9 @@ export type Route =
   | { view: "setup" }
   /** The start time of one lesson (batch 8.7). */
   | { view: "lesson"; id: string }
-  | { view: "week"; monday: DateKey };
+  | { view: "week"; monday: DateKey }
+  | { view: "day"; date: DateKey }
+  | { view: "month"; month: MonthKey };
 
 export const MAIN: Route = { view: "main" };
 
@@ -65,10 +69,15 @@ export const parseRoute = (hash: string): Route => {
   if (path === "/setup") return { view: "setup" };
   if (path === "/group/new") return { view: "newGroup" };
 
-  const week = /^\/week\/(.+)$/.exec(path);
-  const date = week?.[1];
-  if (date !== undefined && isRealDate(date)) {
-    return { view: "week", monday: mondayOf(date) };
+  const period = /^\/(day|week|month)\/(.+)$/.exec(path);
+  const at = period?.[2] ?? "";
+  if (period?.[1] === "week" && isRealDate(at)) {
+    return { view: "week", monday: periodOf("week", at).first };
+  }
+  if (period?.[1] === "day" && isRealDate(at)) return { view: "day", date: at };
+  // Any day of the month will do: a month is real when its first day is.
+  if (period?.[1] === "month" && isRealDate(`${at}-01`)) {
+    return { view: "month", month: at };
   }
 
   // A lower-case UUID, as the app makes them (DM-7). Whether the group or the
@@ -90,7 +99,6 @@ export const parseRoute = (hash: string): Route => {
   if (page === "details") return { view: "groupDetails", id };
   if (page === "dates") return { view: "groupDates", id, month: null };
   const month = /^dates\/(\d{4}-\d{2})$/.exec(page)?.[1];
-  // Any day of the month will do: a month is real when its first day is.
   if (month !== undefined && isRealDate(`${month}-01`)) {
     return { view: "groupDates", id, month };
   }
@@ -125,6 +133,10 @@ export const formatRoute = (route: Route): string => {
       return "#/setup";
     case "week":
       return `#/week/${route.monday}`;
+    case "day":
+      return `#/day/${route.date}`;
+    case "month":
+      return `#/month/${route.month}`;
     case "main":
       return "#/";
   }

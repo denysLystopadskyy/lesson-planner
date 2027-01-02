@@ -18,7 +18,7 @@
 
 .columns {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr) minmax(0, 1fr) 328px;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr) 328px;
   gap: 0 var(--space-6);
   padding: var(--space-3) var(--space-5);
   border-bottom: 1px solid var(--border-subtle);
@@ -31,7 +31,7 @@
 .row {
   display: grid;
   grid-template-columns:
-    minmax(0, 1.1fr) minmax(0, 1.3fr) minmax(0, 1fr)
+    minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr)
     148px 156px;
   align-items: center;
   gap: 0 var(--space-6);
@@ -49,6 +49,20 @@
 
 .row .name {
   grid-column: 1;
+  margin: 0;
+}
+
+/* On Groups the sign of the group stands before its name (batch 10.4). */
+div.name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.name h3 {
+  flex: 1;
+  min-width: 0;
   margin: 0;
 }
 
@@ -143,7 +157,7 @@
   .columns,
   .row {
     grid-template-columns:
-      minmax(0, 1.2fr) minmax(0, 1.1fr) minmax(0, 1fr)
+      minmax(0, 1.6fr) minmax(0, 1.05fr) minmax(0, 1fr)
       156px;
     gap: var(--space-3) var(--space-5);
   }

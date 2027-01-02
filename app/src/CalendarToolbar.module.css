@@ -1,0 +1,147 @@
+/* The period, the view and **Add lesson** (batch 10.4). On a phone two lines. */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.period {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.period h2 {
+  margin: 0;
+  font: var(--type-title-card);
+  font-variant-numeric: var(--digits);
+}
+
+.arrow.arrow {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  padding: 0;
+}
+
+.toolbar .add {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* The view switch: the chosen part is ink, so that it does not look like the
+ * main button. */
+.views {
+  display: flex;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+}
+
+.view {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(var(--control-height) - 2px);
+  padding: 0 var(--space-4);
+  font: var(--type-body-strong);
+  cursor: pointer;
+}
+
+.view + .view {
+  border-left: 1px solid var(--border-control);
+}
+
+/* As high as the whole switch, with its edge. */
+.view input[type="radio"] {
+  position: absolute;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.view:has(input:checked) {
+  background: var(--text-strong);
+  color: var(--surface-panel);
+}
+
+.view:has(input:focus-visible) {
+  z-index: 1;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--focus-gap);
+}
+
+@media (hover: hover) {
+  .view:hover:not(:has(input:checked)) {
+    background: var(--surface-sunken);
+  }
+}
+
+/* The title keeps its width, so the arrows stand still from week to week. */
+@media (width >= 40rem) {
+  .period h2 {
+    min-width: 168px;
+    text-align: center;
+  }
+}
+
+/* A toolbar of a calendar: 32 pixels on a laptop, 44 on a phone. */
+@media (min-width: 48rem) and (pointer: fine) {
+  .toolbar button,
+  .arrow.arrow {
+    min-height: var(--control-height-compact);
+    padding-block: var(--space-2);
+    font: var(--type-caption);
+    font-weight: 600;
+  }
+
+  .arrow.arrow {
+    width: var(--control-height-compact);
+  }
+
+  .view {
+    min-height: calc(var(--control-height-compact) - 2px);
+    font: var(--type-caption);
+    font-weight: 600;
+  }
+}
+
+@media (width < 40rem) {
+  .period {
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .period h2 {
+    flex: 1;
+    line-height: 1.5rem;
+    text-align: center;
+  }
+
+  .view,
+  .toolbar button {
+    padding-inline: var(--space-4);
+    font: var(--type-caption);
+    font-weight: 600;
+  }
+
+  .arrow.arrow {
+    padding: 0;
+  }
+}

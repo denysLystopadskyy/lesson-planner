@@ -31,20 +31,22 @@ const missingOf = (times: GroupTimes | null): string | null => {
 };
 
 /**
- * **The lessons and the price are read as the payment message reads them**
- * (`generateMonthlyPaymentMessage`): from the month rows of the group. So the
- * total beside **Copy message** is the total in the message.
+ * **The lessons and the price are those of the payment message**
+ * (`paymentMessageOf`): the lessons that are charged in the month, and the price
+ * of the month or else of the group. So the total beside **Copy message** is the
+ * total in the message.
  */
 export const groupRow = (
   group: Group,
   times: GroupTimes | null,
   settings: Settings,
   month: MonthKey,
+  /** How many lessons are charged in the month (`chargedLessons`). */
+  lessons: number,
 ): GroupRow => {
   const overrides = overridesOf(group);
   const currency = currencyOf(group, settings);
   const price = priceForMonth(overrides, month, group.price);
-  const lessons = overrides[month]?.dates.length ?? 0;
   const missing = missingOf(times);
   const complete = missing === null ? times : null;
   const monthName = MONTH_NAMES[monthOf(`${month}-01`).monthIndex] ?? "";

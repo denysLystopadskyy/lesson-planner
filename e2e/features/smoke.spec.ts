@@ -25,10 +25,12 @@ const PLACES = ["Calendar", "Groups", "Account"];
  */
 const REACHABLE_ON_CALENDAR = [
   ...PLACES,
-  // The week section (batch 8.1) shows for any group, even one without dates.
-  "Previous week",
-  "This week",
-  "Next week",
+  // The calendar (batch 10.4) shows for any group, even one without dates.
+  "", // Previous week
+  "", // Next week
+  "Today",
+  "+ Add lesson",
+  "RGReachability Group", // The filter: its letters, then its name
 ];
 
 /** The same for Groups, with one group that needs details and has no lesson. */

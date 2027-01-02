@@ -1,0 +1,153 @@
+/*
+ * One lesson (batch 10.4). **Colour says which group. Shape and words say which
+ * state** (the design system, "Lesson"). `.group-color-N` gives the colour.
+ *
+ * `.planned` and the other states are on the edge: the block of the library, or
+ * the mark at the start of a row on a phone.
+ */
+
+.edge {
+  border: 2px solid var(--group);
+  border-radius: var(--radius-sm);
+  background: var(--surface-panel);
+  color: var(--text-strong);
+}
+
+/* An outline fills in when the lesson is given. */
+.completed {
+  background: var(--group);
+  color: var(--on-group);
+}
+
+/* A dashed edge always means cancelled, and the darker paper: still paid. */
+.cancelled,
+.paid {
+  border-style: dashed;
+  border-color: var(--border-control);
+}
+
+.paid {
+  background: var(--surface-sunken);
+}
+
+.postponed {
+  border-style: dotted;
+}
+
+.moved {
+  border: 1px solid var(--border-subtle);
+}
+
+.cancelled .struck,
+.paid .struck {
+  text-decoration: line-through;
+}
+
+.block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  gap: 0 var(--space-2);
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  padding: 1px 3px;
+  font: var(--type-caption);
+  font-variant-numeric: var(--digits);
+  line-height: 18px;
+}
+
+.time {
+  font: var(--type-small);
+  font-variant-numeric: var(--digits);
+  line-height: 18px;
+}
+
+/* A word that is too long for the lesson ends in dots and is not broken. */
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.state {
+  font: var(--type-small);
+}
+
+/* In the week and the day the name has a line of its own. */
+.tall .name,
+.tall .state {
+  width: 100%;
+}
+
+/* In the month and in the row "No time" a lesson is one line. */
+.small {
+  flex-wrap: nowrap;
+  height: auto;
+}
+
+.small .name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A narrow lesson leaves out its name first, then the words of its state. */
+.narrow .name,
+.narrow .state {
+  display: none;
+}
+
+/* ---- A row: the lists on a phone and in a panel. The whole row is the target. */
+
+.row.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 0;
+  background: none;
+  font: var(--type-body);
+  font-variant-numeric: var(--digits);
+  text-align: left;
+}
+
+.row.row:active {
+  background: var(--surface-sunken);
+}
+
+@media (hover: hover) {
+  .row.row:hover {
+    background: var(--surface-sunken);
+  }
+}
+
+/* A time and "no time" have one width, so the names stand in a column. */
+.row .time {
+  flex: none;
+  width: 52px;
+  font: var(--type-body);
+  font-variant-numeric: var(--digits);
+}
+
+.row .name {
+  flex: 1;
+  overflow-wrap: break-word;
+}
+
+.row .edge {
+  flex: none;
+  padding: 1px;
+}
+
+.row .state {
+  color: var(--text-muted);
+}
+
+.visual {
+  display: contents;
+}

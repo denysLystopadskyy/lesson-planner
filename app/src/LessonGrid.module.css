@@ -1,0 +1,139 @@
+/*
+ * The look of the calendar library (batch 10.4). It has no theme of its own:
+ * `skeleton.css` places the parts, and these classes give them our colours
+ * (docs/research/rp18-calendar-library.md, "The look").
+ */
+
+.grid {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+}
+
+.line {
+  border: 1px solid var(--border-subtle);
+}
+
+.divider {
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.axisDivider {
+  border-right: 1px solid var(--border-subtle);
+}
+
+.weekend {
+  background: var(--surface-weekend);
+}
+
+/* The date of a day, over its column. Today is a filled label. */
+.dayHead {
+  padding: var(--space-2) var(--space-1);
+  font: var(--type-caption);
+  font-weight: 600;
+  font-variant-numeric: var(--digits);
+}
+
+.dayHead > span {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+}
+
+.today {
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+
+.hour,
+.noTime {
+  padding: 0 var(--space-3);
+  color: var(--text-muted);
+  font: var(--type-small);
+  font-variant-numeric: var(--digits);
+}
+
+.noTime {
+  padding-block: var(--space-2);
+}
+
+/* Two pixels of paper between lessons that stand side by side. */
+.timed {
+  border-right-width: 2px;
+  box-shadow: 0 0 0 1px var(--surface-panel);
+}
+
+/* The lessons leave the line between two days free. */
+.lane {
+  margin: 0 2px;
+}
+
+.lesson {
+  cursor: pointer;
+}
+
+.lesson:focus-visible {
+  z-index: 5;
+}
+
+.inRow {
+  min-height: var(--target-min);
+  margin: 1px 2px;
+}
+
+.more {
+  cursor: pointer;
+}
+
+.moreInner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-panel);
+  color: var(--text-strong);
+  font: var(--type-small);
+}
+
+.cellTop {
+  padding: var(--space-1) var(--space-2);
+  font: var(--type-small);
+  font-variant-numeric: var(--digits);
+  text-align: right;
+}
+
+.cellDate {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 4px;
+  border-radius: var(--radius-sm);
+  text-align: center;
+}
+
+.otherMonth {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.cellFoot {
+  min-height: var(--space-3);
+}
+
+.nowLine {
+  margin-top: -1px;
+  border-top: 2px solid var(--text-strong);
+}
+
+.nowDot {
+  width: 0;
+  height: 0;
+  margin: -5px;
+  border: 5px solid var(--text-strong);
+  border-radius: var(--radius-round);
+}

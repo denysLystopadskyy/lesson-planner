@@ -1,5 +1,11 @@
 import type { Page } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
+import {
+  demoGroups,
+  LAPTOP,
+  openWith,
+  PHONE,
+} from "../ui/support/calendar-data";
 import { plannerState } from "../ui/support/planner-state";
 import {
   giveDetails,
@@ -125,7 +131,7 @@ mainScreen.describe("Visual layout — state transition testing", () => {
     const calendarPlace = await places.calendarButton.boundingBox();
     const account = await places.accountButton.boundingBox();
     const saved = await page.locator("#syncIndicator").boundingBox();
-    const week = await page.getByTestId("week-title").boundingBox();
+    const week = await page.getByTestId("period-title").boundingBox();
     const viewport = page.viewportSize();
     expect(title).not.toBeNull();
     expect(calendarPlace).not.toBeNull();
@@ -162,6 +168,56 @@ mainScreen.describe("Visual layout — state transition testing", () => {
     await pinSavedTime(page);
     await expect(page).toHaveScreenshot("main-screen.png");
   });
+});
+
+/**
+ * Batch 10.4: the calendar with the planner of the approved demo in shape, on a
+ * laptop, on a phone, and at the width between them that batch 10.3 missed.
+ */
+const calendarPictures = configureTest({ serverState: plannerState() });
+
+calendarPictures.describe("Visual layout — state transition testing", () => {
+  const TABLET = { width: 768, height: 1024 };
+  for (const [name, size, view, picture] of [
+    ["A week on a laptop", LAPTOP, "Week", "calendar-week.png"],
+    ["A month on a laptop", LAPTOP, "Month", "calendar-month.png"],
+    ["A week at 768 pixels", TABLET, "Week", "calendar-week-tablet.png"],
+    ["A day on a phone", PHONE, "Day", "calendar-day-phone.png"],
+    ["A week on a phone", PHONE, "Week", "calendar-week-phone.png"],
+    ["A month on a phone", PHONE, "Month", "calendar-month-phone.png"],
+  ] as const) {
+    calendarPictures(name, async ({ page, request, sessionToken }) => {
+      const calendar = await openWith(demoGroups(), {
+        page,
+        request,
+        sessionToken,
+        size,
+      });
+      await calendar.showView(view);
+      await expect(calendar.view(view)).toBeChecked();
+      await pinSavedTime(page);
+      await expect(page).toHaveScreenshot(picture);
+    });
+  }
+
+  for (const [name, size, picture] of [
+    ["A lesson beside the calendar", LAPTOP, "lesson-panel.png"],
+    ["A lesson on a phone", PHONE, "lesson-sheet.png"],
+  ] as const) {
+    calendarPictures(name, async ({ page, request, sessionToken }) => {
+      const calendar = await openWith(demoGroups(), {
+        page,
+        request,
+        sessionToken,
+        size,
+      });
+      await calendar.lessonOn("Beginners A", "2026-06-17").click();
+      await expect(calendar.panel("Beginners A, Wed 17 Jun")).toBeVisible();
+      await calendar.settled();
+      await pinSavedTime(page);
+      await expect(page).toHaveScreenshot(picture);
+    });
+  }
 });
 
 /**
@@ -262,13 +318,7 @@ headerStructure.describe("Visual layout — state transition testing", () => {
     - button "Groups"
     - button "Account"
 - main:
-  - region "Week 15–21 Jun 2026":
-    - heading "Week 15–21 Jun 2026" [level=2]
-    - button "Previous week"
-    - button "This week"
-    - button "Next week"
-    - list:
-      - listitem: Mon 15 Jun no time Monday Beginners today
+  - region "15–21 Jun 2026":
 `,
       );
     },
@@ -448,13 +498,13 @@ lessonTime.describe("Visual layout — state transition testing", () => {
   lessonTime(
     "The time of one lesson",
     async ({ actor, page, request, sessionToken }) => {
-      const { weekView } = actor.abilityTo(BrowseTheWeb);
+      const { calendarPage } = actor.abilityTo(BrowseTheWeb);
       await giveUsualTimes(request, tokenOf(sessionToken), "Monday Beginners", {
         "1": "17:00",
       });
       await page.reload();
-      await actor.attemptsTo(openLessonTime("Monday Beginners", "Mon 15 Jun"));
-      await expect(weekView.timeInput).toBeVisible();
+      await actor.attemptsTo(openLessonTime("Monday Beginners", "2026-06-15"));
+      await expect(calendarPage.timeInput).toBeVisible();
 
       await pinSavedTime(page);
       await expect(page).toHaveScreenshot("lesson-time.png");

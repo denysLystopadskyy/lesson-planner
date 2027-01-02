@@ -1,0 +1,98 @@
+/* The month on a phone (batch 10.4): each day is one button, with a mark for
+ * each lesson. The lessons of the chosen day stand under it. */
+
+.month {
+  width: 100%;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.month th {
+  padding: var(--space-2) 0;
+  color: var(--text-muted);
+  font: var(--type-small);
+}
+
+.month td {
+  padding: 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.weekend {
+  background: var(--surface-weekend);
+}
+
+.day.day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  min-height: 48px;
+  padding: 3px 0;
+  border: 2px solid transparent;
+  background: none;
+  font: var(--type-body);
+  font-variant-numeric: var(--digits);
+}
+
+.day.day[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-surface);
+  font-weight: 700;
+}
+
+.number {
+  min-width: 26px;
+  border-radius: var(--radius-sm);
+  text-align: center;
+}
+
+.today {
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+
+.marks {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 10px;
+  font: var(--type-small);
+  line-height: 10px;
+}
+
+.mark {
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-sm);
+  background: var(--group);
+}
+
+.chosen {
+  margin-top: var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+}
+
+.chosen h3 {
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-2);
+}
+
+.chosen ul {
+  margin: 0;
+  padding: 0 0 var(--space-3);
+  list-style: none;
+}
+
+.chosen p {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-4);
+  color: var(--text-muted);
+}

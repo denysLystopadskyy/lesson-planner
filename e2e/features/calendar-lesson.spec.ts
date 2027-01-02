@@ -173,6 +173,7 @@ signedIn.describe(
           await expect(panel).toContainText(
             "UAH\u00a0250.00 × 4 people = UAH\u00a01,000.00",
           );
+          await calendar.settled();
           const answer = nextSaveAnswer(page);
           await panel
             .getByRole("button", { name: "Change the start time" })
@@ -327,6 +328,8 @@ signedIn.describe(
           const question = page.getByRole("alertdialog");
           const openForm = async () => {
             await calendar.lesson("Alpha, 19:15").click();
+            await expect(panel).toBeVisible();
+            await calendar.settled();
             await panel
               .getByRole("button", { name: "Change the start time" })
               .click();
@@ -353,9 +356,12 @@ signedIn.describe(
           await field.fill("18:30");
           await leave();
           await expect(question).toBeVisible();
+          await calendar.settled();
           await question.getByRole("button", { name: "Keep editing" }).click();
           await expect(field).toHaveValue("18:30");
           await leave();
+          await expect(question).toBeVisible();
+          await calendar.settled();
           await question.getByRole("button", { name: "Discard it" }).click();
           await expect(field).toBeHidden();
           await expect(calendar.lesson("Alpha, 19:15")).toHaveCount(1);
@@ -382,11 +388,15 @@ signedIn.describe(
           page.getByRole("button", { name: "Groups", exact: true }),
         ]) {
           await press.click();
+          await expect(question).toBeVisible();
+          await calendar.settled();
           await question.getByRole("button", { name: "Keep editing" }).click();
           await expect(panel.getByLabel("Day")).toHaveValue("2026-06-20");
         }
         await expect(calendar.title).toHaveText("15–21 Jun 2026");
         await calendar.nextButton.click();
+        await expect(question).toBeVisible();
+        await calendar.settled();
         await question.getByRole("button", { name: "Discard it" }).click();
         await expect(calendar.title).toHaveText("22–28 Jun 2026");
         await expect(panel).toBeHidden();
@@ -488,7 +498,7 @@ signedIn.describe(
         await page.getByLabel("Group Name").fill("Alpha 2");
         await page.getByRole("button", { name: "Save", exact: true }).click();
         await go("Calendar");
-        await expect(calendar.lesson("Alpha 2, 17:00")).toHaveCount(2);
+        await expect(calendar.lesson("Alpha 2, ")).toHaveCount(3);
         await expect(calendar.undoBar).toHaveCount(0);
       },
     );

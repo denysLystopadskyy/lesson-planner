@@ -45,6 +45,7 @@ signedIn.describe(
             .click();
           const panel = calendar.panel("Payment messages, June");
           await expect(panel.getByRole("listitem")).toHaveCount(4);
+          await calendar.settled();
           const row = panel
             .getByRole("listitem")
             .filter({ hasText: "Beginners A" });
@@ -151,6 +152,8 @@ signedIn.describe(
               .getByRole("button", { name: /^Show/ })
               .click();
             const sheet = calendar.panel("Show groups");
+            await expect(sheet).toBeVisible();
+            await calendar.settled();
             await sheet.getByRole("checkbox", { name: group }).click();
             await sheet.getByRole("button", { name: "Done" }).click();
             await expect(sheet).toBeHidden();
@@ -229,7 +232,9 @@ signedIn.describe(
         await page.getByRole("button", { name: "Groups", exact: true }).click();
         const row = page.locator('[data-group-name="Beginners A"]');
         await expect(row).toContainText("BA");
-        await row.getByRole("button", { name: "Beginners A" }).click();
+        await row
+          .getByRole("button", { name: "Beginners A", exact: true })
+          .click();
         await page.getByRole("button", { name: "Edit group details" }).click();
         const letters = page.getByLabel("Letters");
         const save = page.getByRole("button", { name: "Save", exact: true });
@@ -287,14 +292,14 @@ signedIn.describe(
   "10.4 C27 the security policy holds with the library — checklist-based testing",
   () => {
     signedIn(
-      "No violation in any view, with a panel, with “2 more” and on a phone; a planted one is found",
+      "No violation by the calendar in any view, with a panel, with “2 more” and on a phone; a planted one is found",
       async ({ page, request, sessionToken }) => {
         // Before any picture: in WebKit a screenshot itself breaks the policy.
         await page.addInitScript(() => {
           const seen: string[] = [];
           Object.assign(window, { policyBreaks: seen });
           document.addEventListener("securitypolicyviolation", (event) => {
-            seen.push(event.violatedDirective);
+            seen.push(`${event.violatedDirective} ${event.blockedURI}`);
           });
         });
         const breaks = () =>
@@ -322,14 +327,18 @@ signedIn.describe(
           .getByRole("button", { name: /more lessons/ })
           .click();
         await expect(calendar.panel("Wed 17 Jun")).toBeVisible();
-        expect(await breaks()).toEqual([]);
+        // The one report is older than the calendar: zod, inside the sign-in
+        // client, asks once for each load whether `Function("")` is allowed,
+        // and goes on without it. The calendar library must add none.
+        const KNOWN = ["script-src eval"];
+        expect(await breaks()).toEqual(KNOWN);
 
         await page.evaluate(() => {
           const style = document.createElement("style");
           style.textContent = "body { color: red }";
           document.head.append(style);
         });
-        await expect.poll(breaks).not.toEqual([]);
+        await expect.poll(async () => (await breaks()).length).toBe(2);
       },
     );
   },
@@ -363,15 +372,19 @@ signedIn.describe(
           await calendar.section
             .getByRole("button", { name: "Payment messages" })
             .click();
+          // After the fade of the sheet, which makes its text pale.
+          await calendar.settled();
           expect(await findings(), "Payment messages").toEqual([]);
           await page.keyboard.press("Escape");
           await calendar.showView("Week");
           await calendar.addLessonButton.click();
           await expect(calendar.panel("Add lesson")).toBeVisible();
+          await calendar.settled();
           expect(await findings(), "Add lesson").toEqual([]);
           await page.keyboard.press("Escape");
-          await calendar.lessons.first().click();
+          await calendar.lesson("Beginners A, 17:00").first().click();
           await expect(calendar.panel("Beginners A, Mon 15 Jun")).toBeVisible();
+          await calendar.settled();
           expect(await findings(), "a lesson").toEqual([]);
         },
       );

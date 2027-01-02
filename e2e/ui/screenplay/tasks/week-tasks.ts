@@ -4,22 +4,22 @@ import { step } from "../../support/steps";
 
 export const showNextWeek = (): Task => async (actor) => {
   await step("Show next week", async () => {
-    const { weekView } = actor.abilityTo(BrowseTheWeb);
-    await weekView.nextButton.click();
+    const { calendarPage } = actor.abilityTo(BrowseTheWeb);
+    await calendarPage.nextButton.click();
   });
 };
 
 export const showPreviousWeek = (): Task => async (actor) => {
   await step("Show previous week", async () => {
-    const { weekView } = actor.abilityTo(BrowseTheWeb);
-    await weekView.previousButton.click();
+    const { calendarPage } = actor.abilityTo(BrowseTheWeb);
+    await calendarPage.previousButton.click();
   });
 };
 
-export const showThisWeek = (): Task => async (actor) => {
-  await step("Show this week", async () => {
-    const { weekView } = actor.abilityTo(BrowseTheWeb);
-    await weekView.thisWeekButton.click();
+export const showToday = (): Task => async (actor) => {
+  await step("Show the week of today", async () => {
+    const { calendarPage } = actor.abilityTo(BrowseTheWeb);
+    await calendarPage.todayButton.click();
   });
 };
 
@@ -70,23 +70,25 @@ export const returnToTheWindowAt =
     });
   };
 
-/** Opens the time of one lesson, by its group and day ("Wed 17 Jun"). */
+/** Opens the start time of one lesson, by its group and day ("2026-06-17"). */
 export const openLessonTime =
-  (group: string, day: string): Task =>
+  (group: string, date: string): Task =>
   async (actor) => {
-    await step(`Open the time of “${group}”, ${day}`, async () => {
-      const { weekView } = actor.abilityTo(BrowseTheWeb);
-      await weekView.changeTimeButton(group, day).click();
+    await step(`Open the time of “${group}”, ${date}`, async () => {
+      const { calendarPage } = actor.abilityTo(BrowseTheWeb);
+      await calendarPage.lessonOn(group, date).click();
+      await calendarPage.settled();
+      await calendarPage.changeTimeButton.click();
     });
   };
 
-/** Types a start time ("" is no time) and saves the dialog. */
+/** Types a start time ("" is no time) and saves it. */
 export const saveLessonTime =
   (time: string): Task =>
   async (actor) => {
     await step(`Save the time “${time}”`, async () => {
-      const { weekView } = actor.abilityTo(BrowseTheWeb);
-      await weekView.timeInput.fill(time);
-      await weekView.saveTimeButton.click();
+      const { calendarPage } = actor.abilityTo(BrowseTheWeb);
+      await calendarPage.timeInput.fill(time);
+      await calendarPage.saveTimeButton.click();
     });
   };

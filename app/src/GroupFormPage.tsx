@@ -1,10 +1,12 @@
 import type { Ref } from "react";
+import type { Id } from "../../shared/planner/types";
 import { cx } from "./cx";
 import type { EditorHandle } from "./editor-handle";
 import { draftFromGroup, emptyDraft } from "./group-draft";
 import { GroupEditor, type GroupDraft } from "./GroupEditor";
 import styles from "./GroupPage.module.css";
 import type { GroupTimes } from "./lesson-times";
+import { lettersRefusal } from "./letters";
 import { daysToShow } from "./times-draft";
 import type { DateKey, Group, Settings } from "./types";
 
@@ -27,6 +29,8 @@ type Props = {
   settings: Settings;
   timeZone: string;
   today: DateKey;
+  /** All groups with their signs, for the letters in `edit` (batch 10.4). */
+  signs?: readonly { id: Id; name: string; letters: string }[];
   /** "1 of 12", in the round. */
   progress?: { position: number; total: number };
   onSave: (draft: GroupDraft) => void;
@@ -42,6 +46,7 @@ export const GroupFormPage = ({
   settings,
   timeZone,
   today,
+  signs = [],
   progress,
   onSave,
   onLeave,
@@ -70,9 +75,22 @@ export const GroupFormPage = ({
         initial={
           group === null
             ? emptyDraft(settings)
-            : draftFromGroup(group, settings, times)
+            : draftFromGroup(
+                group,
+                settings,
+                times,
+                use === "edit"
+                  ? (signs.find(({ id }) => id === times?.id)?.letters ?? null)
+                  : null,
+              )
         }
         stored={group}
+        lettersRefusal={(letters) =>
+          lettersRefusal(
+            letters,
+            signs.filter(({ id }) => id !== times?.id),
+          )
+        }
         shows={{
           details: use === "edit" || use === "new",
           times: use !== "new",

@@ -1,4 +1,5 @@
 import type { PeriodKind } from "../../shared/planner/amounts.ts";
+import { isTimeZone } from "../../shared/planner/changes.ts";
 import { withSigns } from "../../shared/planner/group-signs.ts";
 import type { Id, LessonItem, TimeKey } from "../../shared/planner/types";
 import type { PlannerItems } from "./planner-sync";
@@ -146,3 +147,17 @@ export const hoursToDraw = (
   const to = Math.min(24, Math.max(last, from + least));
   return { from: Math.min(from, Math.max(0, to - least)), to };
 };
+
+/**
+ * The date and the time in the zone of the account, "2026-06-15T14:20:00", for
+ * the line of "now". A zone that this browser does not know gives the time of
+ * the device, as `todayIn` does.
+ */
+export const nowIn = (now: Date, timeZone: string): string =>
+  new Intl.DateTimeFormat("sv-SE", {
+    ...(isTimeZone(timeZone) && { timeZone }),
+    dateStyle: "short",
+    timeStyle: "medium",
+  })
+    .format(now)
+    .replace(" ", "T");

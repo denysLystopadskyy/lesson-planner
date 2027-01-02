@@ -29,6 +29,8 @@ type Navigation = {
   go: (next: Route) => void;
   replace: (next: Route) => void;
   close: () => void;
+  /** The same, with the page to show when nothing of ours is behind (10.4). */
+  closeTo: (above: Route) => void;
 };
 
 const PUSHED = { pushedByApp: true };
@@ -71,7 +73,7 @@ export const useHashRoute = (
     setRoute(next);
   }, []);
 
-  const close = useCallback(() => {
+  const closeTo = useCallback((above: Route) => {
     const state: unknown = window.history.state;
     const pushedByApp =
       typeof state === "object" &&
@@ -85,10 +87,13 @@ export const useHashRoute = (
     }
     // The page was the entry point, so there is nothing of ours to go back to.
     // Replace rather than push, or Back would open it again.
-    const above = parentOf(parseRoute(window.location.hash));
     window.history.replaceState(null, "", formatRoute(above));
     setRoute(above);
   }, []);
 
-  return { route, go, replace, close };
+  const close = useCallback(() => {
+    closeTo(parentOf(parseRoute(window.location.hash)));
+  }, [closeTo]);
+
+  return { route, go, replace, close, closeTo };
 };

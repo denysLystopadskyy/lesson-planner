@@ -12,7 +12,7 @@ import {
 } from "./lesson-times";
 import { minutesRefusal, participantsRefusal } from "./limits";
 import { DAY_NAMES, FULL_DAY_NAMES } from "./schedule";
-import { addDays } from "./week";
+import { addDays } from "../../shared/planner/clock.ts";
 
 /**
  * What the forms hold while she types a group's participants, usual times and

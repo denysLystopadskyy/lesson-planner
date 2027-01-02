@@ -43,6 +43,8 @@ export type GroupDraft = {
   name: string;
   price: string;
   currency: string;
+  /** Her letters on the calendar; `null` where the form has no such field. */
+  letters: string | null;
   /** Participants, usual times and usual length (batch 8.7). */
   times: TimesDraft;
 };
@@ -54,6 +56,8 @@ type Props = {
   /** The stored group, or null for a new one. */
   stored: { name: string; price: number; currency?: string } | null;
   shows: { details: boolean; times: boolean };
+  /** Why these letters cannot be saved, or `null` (batch 10.4). */
+  lettersRefusal: (letters: string) => string | null;
   /** The form of another group stood here a moment ago (`PRESS_PAUSE_MS`). */
   takesOver: boolean;
   /** The weekdays that apply to this group. */
@@ -82,6 +86,7 @@ export const GroupEditor = ({
   initial,
   stored,
   shows,
+  lettersRefusal,
   takesOver,
   days,
   timeZone,
@@ -93,6 +98,8 @@ export const GroupEditor = ({
   const [draft, setDraft] = useState(initial);
   const nameInput = useRef<HTMLInputElement>(null);
   const priceInput = useRef<HTMLInputElement>(null);
+  const lettersInput = useRef<HTMLInputElement>(null);
+  const [lettersRefused, setLettersRefused] = useState<string | null>(null);
   /** Why the form refused the last Save, or null. */
   const [formRefusal, setFormRefusal] = useState<string | null>(null);
   /** Which of participants, length and times it refused, or null. */
@@ -134,6 +141,15 @@ export const GroupEditor = ({
   const save = () => {
     if (!isForThisForm()) return;
     const name = draft.name.trim() || stored?.name || "Untitled Group";
+    const refusedLetters =
+      draft.letters === null || draft.letters === first.letters
+        ? null
+        : lettersRefusal(draft.letters);
+    setLettersRefused(refusedLetters);
+    if (refusedLetters !== null) {
+      lettersInput.current?.focus();
+      return;
+    }
     const refused = shows.details
       ? (priceRefusal(
           name,
@@ -173,18 +189,50 @@ export const GroupEditor = ({
     >
       {shows.details && (
         <>
-          <div className={cx("field", styles.nameField)}>
-            <label htmlFor="groupNameInput">Group Name</label>
-            <input
-              id="groupNameInput"
-              ref={nameInput}
-              type="text"
-              value={draft.name}
-              onChange={(event) => {
-                setDraft({ ...draft, name: event.target.value });
-              }}
-            />
+          <div className={cx(styles.nameAndLetters)}>
+            <div className="field">
+              <label htmlFor="groupNameInput">Group Name</label>
+              <input
+                id="groupNameInput"
+                ref={nameInput}
+                type="text"
+                value={draft.name}
+                onChange={(event) => {
+                  setDraft({ ...draft, name: event.target.value });
+                }}
+              />
+            </div>
+            {draft.letters !== null && (
+              <div className={cx("field", styles.lettersField)}>
+                <label htmlFor="groupLettersInput">Letters</label>
+                <input
+                  id="groupLettersInput"
+                  ref={lettersInput}
+                  type="text"
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  value={draft.letters}
+                  aria-invalid={lettersRefused !== null}
+                  aria-describedby={
+                    lettersRefused === null ? undefined : "groupLettersError"
+                  }
+                  onChange={(event) => {
+                    setLettersRefused(null);
+                    setDraft({ ...draft, letters: event.target.value });
+                  }}
+                />
+              </div>
+            )}
           </div>
+          {lettersRefused !== null && (
+            <p
+              id="groupLettersError"
+              role="alert"
+              className={cx("field-error", styles.refusal)}
+            >
+              {lettersRefused}
+            </p>
+          )}
           <div className={styles.priceDetails}>
             <div className="field">
               <label htmlFor="groupPriceInput">Default Price</label>

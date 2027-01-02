@@ -1,0 +1,21 @@
+/* The page Calendar (batch 10.4). */
+
+.body {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-5);
+}
+
+.calendar {
+  flex: 1;
+  min-width: 0;
+}
+
+/* On a phone **Payment messages** stands between the money and the month. */
+.payments {
+  margin-bottom: var(--space-3);
+}
+
+.payments button {
+  width: 100%;
+}

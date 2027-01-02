@@ -588,19 +588,19 @@ withLessons.describe(
         });
         await page.reload();
         const other = await secondTab(context, page.url(), token);
-        const { weekView } = other.actor.abilityTo(BrowseTheWeb);
+        const { calendarPage } = other.actor.abilityTo(BrowseTheWeb);
         const { release } = await renameOnItsWay({ page, actor }, other);
         await other.actor.attemptsTo(
           openCalendar(),
-          openLessonTime("Renamed", "Mon 15 Jun"),
+          openLessonTime("Renamed", "2026-06-15"),
         );
-        await weekView.timeInput.fill("10:00");
+        await calendarPage.timeInput.fill("10:00");
 
         release();
         await useSaved(other.page).click();
 
         await expect(other.page.locator("#conflictModal")).toHaveCount(0);
-        await expect(weekView.timeDialog).toHaveCount(0);
+        await expect(calendarPage.timeForm).toHaveCount(0);
         await expect(other.page.locator("#syncIndicator")).toHaveText(SAVED);
         expect(await theGroups(request, token)).toEqual([FIRST_TAB_SAVED]);
       },

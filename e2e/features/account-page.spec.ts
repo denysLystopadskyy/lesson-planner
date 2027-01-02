@@ -424,7 +424,14 @@ teacher.describe(
         const after = (await openServer(request, token)).groups.map(
           ({ value }) => value,
         );
-        expect(after.slice(0, 2)).toEqual(before.map(({ value }) => value));
+        // The first edit gives them their colour and letters too (batch 10.4).
+        expect(after.slice(0, 2)).toEqual(
+          before.map(({ value }, at) => ({
+            ...value,
+            color: at + 1,
+            letters: ["MB", "WA"][at],
+          })),
+        );
         expect(after[2]).toMatchObject({
           name: "Friday Juniors",
           priceMinor: 45000,
@@ -755,7 +762,7 @@ const WAYS = [
     "Calendar",
     (actor: Actor) =>
       actor.abilityTo(BrowseTheWeb).places.calendarButton.click(),
-    (page: Page) => page.getByRole("region", { name: /^Week / }),
+    (page: Page) => page.locator("#calendarPage"),
   ],
   [
     "Groups",
@@ -765,7 +772,7 @@ const WAYS = [
   [
     "the browser's Back",
     (actor: Actor) => actor.abilityTo(BrowseTheWeb).page.goBack(),
-    (page: Page) => page.getByRole("region", { name: /^Week / }),
+    (page: Page) => page.locator("#calendarPage"),
   ],
   [
     "a yes to Sign out",

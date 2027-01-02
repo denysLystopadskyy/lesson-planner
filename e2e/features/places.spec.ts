@@ -79,9 +79,10 @@ const goTo = (actor: Actor, place: PlaceName) => {
 
 /** What only that place shows. */
 const signOf = (actor: Actor, place: PlaceName) => {
-  const { weekView, groupsPage, accountPage } = actor.abilityTo(BrowseTheWeb);
+  const { calendarPage, groupsPage, accountPage } =
+    actor.abilityTo(BrowseTheWeb);
   return {
-    Calendar: weekView.section,
+    Calendar: calendarPage.section,
     Groups: groupsPage.section,
     Account: accountPage.section,
   }[place];
@@ -157,11 +158,11 @@ teacher.describe("10.3 C5 three places — state transition testing", () => {
   }
 
   teacher("Calendar shows the week that she looked at", async ({ actor }) => {
-    const { weekView } = actor.abilityTo(BrowseTheWeb);
+    const { calendarPage } = actor.abilityTo(BrowseTheWeb);
     await actor.attemptsTo(showNextWeek());
-    await expect(weekView.title).toHaveText("Week 22–28 Jun 2026");
+    await expect(calendarPage.title).toHaveText("22–28 Jun 2026");
     await actor.attemptsTo(openGroups(), openCalendar());
-    await expect(weekView.title).toHaveText("Week 22–28 Jun 2026");
+    await expect(calendarPage.title).toHaveText("22–28 Jun 2026");
   });
 });
 
@@ -311,9 +312,9 @@ teacher.describe(
     };
 
     teacher("A week", async ({ actor, page }) => {
-      const { weekView, places } = actor.abilityTo(BrowseTheWeb);
+      const { calendarPage, places } = actor.abilityTo(BrowseTheWeb);
       await openLink(page, "#/week/2026-06-24");
-      await expect(weekView.title).toHaveText("Week 22–28 Jun 2026");
+      await expect(calendarPage.title).toHaveText("22–28 Jun 2026");
       await expect(places.current).toHaveText("Calendar");
     });
 
@@ -367,9 +368,9 @@ teacher.describe(
     teacher(
       "A number in place of an id shows Calendar",
       async ({ actor, page }) => {
-        const { weekView } = actor.abilityTo(BrowseTheWeb);
+        const { calendarPage } = actor.abilityTo(BrowseTheWeb);
         await openLink(page, "#/group/1");
-        await expect(weekView.section).toBeVisible();
+        await expect(calendarPage.section).toBeVisible();
       },
     );
 
@@ -522,7 +523,7 @@ teacher.describe("10.3 C7 what she typed — decision table testing", () => {
       teacher(
         `${name}, with something typed, and ${way}: it asks, and Keep editing keeps it all`,
         async ({ actor }) => {
-          const { accountPage, weekView, groupsPage, groupPage } =
+          const { accountPage, calendarPage, groupsPage, groupPage } =
             actor.abilityTo(BrowseTheWeb);
           await actor.attemptsTo(...editor.open, ...editor.type, leave);
           await expect(accountPage.question).toContainText(editor.asks);
@@ -537,7 +538,7 @@ teacher.describe("10.3 C7 what she typed — decision table testing", () => {
           await expect(accountPage.question).toHaveCount(0);
           await expect(
             leave === pressCalendar
-              ? weekView.section
+              ? calendarPage.section
               : editor.before === "groups"
                 ? groupsPage.heading
                 : groupPage.editInfoButton,
@@ -548,12 +549,12 @@ teacher.describe("10.3 C7 what she typed — decision table testing", () => {
       teacher(
         `${name}, with nothing typed, and ${way}: no question`,
         async ({ actor }) => {
-          const { accountPage, weekView, groupsPage, groupPage } =
+          const { accountPage, calendarPage, groupsPage, groupPage } =
             actor.abilityTo(BrowseTheWeb);
           await actor.attemptsTo(...editor.open, leave);
           await expect(
             leave === pressCalendar
-              ? weekView.section
+              ? calendarPage.section
               : editor.before === "groups"
                 ? groupsPage.heading
                 : groupPage.editInfoButton,
@@ -606,7 +607,7 @@ teacher.describe("10.3 C7 what she typed — decision table testing", () => {
     teacher(
       `${name}: Back, then Forward, and a tap on Calendar asks once`,
       async ({ actor, page }) => {
-        const { accountPage, weekView } = actor.abilityTo(BrowseTheWeb);
+        const { accountPage, calendarPage } = actor.abilityTo(BrowseTheWeb);
         await actor.attemptsTo(...editor.open, ...editor.type);
         await page.goBack();
         await expect(accountPage.question).toBeVisible();
@@ -615,7 +616,7 @@ teacher.describe("10.3 C7 what she typed — decision table testing", () => {
         await editor.isThere(actor);
 
         await actor.attemptsTo(pressCalendar, answerQuestion(editor.discard));
-        await expect(weekView.section).toBeVisible();
+        await expect(calendarPage.section).toBeVisible();
         await expect(accountPage.question).toHaveCount(0);
       },
     );

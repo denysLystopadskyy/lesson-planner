@@ -203,6 +203,14 @@ const EXEMPT: { token: string; why: string }[] = [
     token: "scrim",
     why: "half-clear ink between the page and a dialog; nothing is read on it",
   },
+  {
+    token: "group",
+    why: "the colour of one group: each class below names a measured one (GROUPS)",
+  },
+  {
+    token: "on-group",
+    why: "the text on that colour: the next test holds it to the measured pair",
+  },
 ];
 
 describe("Colour tokens: none is left out — checklist-based testing", () => {
@@ -254,6 +262,20 @@ describe("Colour tokens: none is left out — checklist-based testing", () => {
       );
     }
   });
+});
+
+describe("10.4 The class of each group colour — checklist-based testing", () => {
+  it.each(GROUPS.map(([name, text], at) => [at + 1, name, text] as const))(
+    "group-color-%i has %s and the text that was measured on it, %s",
+    (place, name, text) => {
+      const rule = new RegExp(
+        `\\.group-color-${String(place)} \\{([^}]*)\\}`,
+      ).exec(STYLES)?.[1];
+      expect(rule).toContain(`--group: var(--${name});`);
+      const onIt = /--on-group: var\(--([\w-]+)\);/.exec(rule ?? "")?.[1];
+      expect(token(onIt ?? "")).toBe(token(text));
+    },
+  );
 });
 
 /**

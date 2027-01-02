@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /** One lesson as it is drawn: the date it stands on, and its name. */
 export type DrawnLesson = [date: string, name: string];
@@ -29,6 +29,13 @@ export class CalendarPage {
   readonly monthGrid: Locator;
   /** The days, weeks and months that the calendar library draws. */
   readonly grid: Locator;
+  /** The start time of one lesson, in the panel of that lesson. */
+  readonly timeForm: Locator;
+  readonly timeInput: Locator;
+  readonly timeRefusal: Locator;
+  readonly saveTimeButton: Locator;
+  readonly cancelTimeButton: Locator;
+  readonly changeTimeButton: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -60,6 +67,16 @@ export class CalendarPage {
     this.grid = this.section
       .getByRole("table")
       .filter({ has: page.getByRole("columnheader") });
+    this.timeInput = page.getByLabel("Start time", { exact: true });
+    this.timeForm = page.locator("form").filter({ has: this.timeInput });
+    this.timeRefusal = this.timeForm.getByRole("alert");
+    this.saveTimeButton = this.timeForm.getByRole("button", { name: "Save" });
+    this.cancelTimeButton = this.timeForm.getByRole("button", {
+      name: "Cancel",
+    });
+    this.changeTimeButton = page.getByRole("button", {
+      name: "Change the start time",
+    });
   }
 
   /** Day, Week or Month: a radio of the view switch. */
@@ -80,6 +97,15 @@ export class CalendarPage {
     return this.lessons.filter({ hasText: name });
   }
 
+  /** The lesson of a group on a day: "Alpha", "2026-06-17". */
+  lessonOn(group: string, date: string): Locator {
+    return this.section
+      .locator(`[data-date="${date}"]`)
+      .getByRole("button")
+      .filter({ has: this.page.getByTestId("calendar-lesson") })
+      .filter({ hasText: `${group}, ` });
+  }
+
   /**
    * What opens from the calendar: a panel at the side of a wide screen, and a
    * sheet from below on a phone.
@@ -88,6 +114,11 @@ export class CalendarPage {
     return this.page
       .getByRole("dialog", { name })
       .or(this.section.getByRole("complementary", { name }));
+  }
+
+  /** A sheet takes no press in its first half second (batch 10.4). */
+  async settled() {
+    await expect(this.page.locator("[data-too-early]")).toHaveCount(0);
   }
 
   /** The bar with **Undo**: what she did, and the way back. */
@@ -102,6 +133,8 @@ export class CalendarPage {
   /** Opens **Add lesson** and fills it. An empty text leaves a field alone. */
   async fillNewLesson({ group = "", day = "" }) {
     const panel = this.panel("Add lesson");
+    await expect(panel).toBeVisible();
+    await this.settled();
     if (group !== "") await panel.getByLabel("Group").selectOption(group);
     if (day !== "") await panel.getByLabel("Day").fill(day);
   }
@@ -116,6 +149,15 @@ export class CalendarPage {
         lesson.closest<HTMLElement>("[data-date]")?.dataset["date"] ?? "",
         lesson.querySelector(".sr-only")?.textContent ?? "",
       ]),
+    );
+  }
+
+  /** The day that the calendar marks as today, or "" when it is not shown. */
+  async today(): Promise<string> {
+    return this.section.evaluate(
+      (section) =>
+        section.querySelector<HTMLElement>('[data-date][aria-current="date"]')
+          ?.dataset["date"] ?? "",
     );
   }
 

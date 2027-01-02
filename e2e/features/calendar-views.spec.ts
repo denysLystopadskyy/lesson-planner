@@ -129,7 +129,7 @@ signedIn.describe(
         await expect(
           page.getByRole("heading", { name: "Exam Prep" }),
         ).toBeVisible();
-        await page.getByLabel("Participants").fill("2");
+        await page.getByLabel("How many people?").fill("2");
         await page.getByRole("button", { name: "Save", exact: true }).click();
         await expect(calendar.amounts).toHaveText([
           uah("5,800.00"),
@@ -405,7 +405,8 @@ signedIn.describe(
             }),
           );
           boxes.slice(1).forEach((box, at) => {
-            expect(box.left).toBeGreaterThanOrEqual(boxes[at]?.right ?? 0);
+            // Side by side and not over each other; a browser rounds to 1/64.
+            expect(box.left).toBeGreaterThan((boxes[at]?.right ?? 0) - 0.1);
             expect(box.top).toBe(boxes[0]?.top);
           });
           const button = calendar.grid.getByRole("button", {

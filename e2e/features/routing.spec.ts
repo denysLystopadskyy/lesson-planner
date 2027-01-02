@@ -99,13 +99,13 @@ deepLink.describe("Routes — state transition testing", () => {
   deepLink(
     "An old link with a number opens the main page",
     async ({ page, basePath, resolvedBaseURL, actor }) => {
-      const { weekView, groupPage } = actor.abilityTo(BrowseTheWeb);
+      const { calendarPage, groupPage } = actor.abilityTo(BrowseTheWeb);
 
       await page.goto(
         new URL(`${basePath}#/group/0`, resolvedBaseURL).toString(),
       );
 
-      await expect(weekView.section).toBeVisible();
+      await expect(calendarPage.section).toBeVisible();
       await expect(groupPage.section).toBeHidden();
     },
   );
@@ -139,7 +139,7 @@ unknownRoute.describe("Routes — equivalence partitioning", () => {
   unknownRoute(
     "A route nobody wrote shows the planner",
     async ({ page, basePath, resolvedBaseURL, actor }) => {
-      const { weekView, groupPage } = actor.abilityTo(BrowseTheWeb);
+      const { calendarPage, groupPage } = actor.abilityTo(BrowseTheWeb);
 
       // A stale bookmark, a truncated link, a hand-edited URL. Each should show
       // the planner rather than a blank page or an error.
@@ -147,7 +147,7 @@ unknownRoute.describe("Routes — equivalence partitioning", () => {
         await page.goto(
           new URL(`${basePath}${hash}`, resolvedBaseURL).toString(),
         );
-        await expect(weekView.section).toBeVisible();
+        await expect(calendarPage.section).toBeVisible();
         await expect(groupPage.section).toBeHidden();
       }
     },

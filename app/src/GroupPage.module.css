@@ -1,5 +1,13 @@
 /* The page of a group, and the head of each page that changes one (batch 10.3). */
 
+/* The sign of the group beside its name (batch 10.4). */
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
 /* The words stand at the edge of the page, and the press area goes beyond it. */
 .back {
   display: inline-flex;
