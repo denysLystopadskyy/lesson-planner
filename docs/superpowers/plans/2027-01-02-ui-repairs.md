@@ -55,10 +55,10 @@ Closes DEF-110, 111, 114 (of #212), DEF-115, 117 (of #213), DEF-116 (of #214), D
 
 **Files:** Create `app/src/pressed-button.ts`. Modify `app/src/main.tsx`, `app/src/Dialog.tsx`. Test: `e2e/features/ui-rules-audit.spec.ts`.
 
-**Interfaces:** Produces: `watchPresses(page: Document): void`, called once in `main.tsx`; `pressedButton(): HTMLElement | null`, the last `button` or `a` that took a press of a pointer, or `null` after a key press.
+**Interfaces:** Produces: `watchPresses(page: Document): void`, called once in `main.tsx`; `pressedButton(): HTMLElement | null`, the last `button` or `a` that took a press of a pointer, or `null` after a key press **or after a press on anything else**. Without the last part a tap on a free place of the calendar would bring the focus to an older button, in every browser (found by the review of the calendar code, 2027-01-02).
 
-- [ ] **Step 1:** Take `fixme` from the DEF-114 test. Add `"Opened with the keyboard after a press elsewhere, the focus goes back to the button of the keyboard"`: click **Save defaults**, Tab to **Change time zone**, Enter, Escape; **Change time zone** is focused.
-- [ ] **Step 2:** Run it. Expected: the first FAILS with "Received: inactive"; the second passes today and guards the change.
+- [ ] **Step 1:** Take `fixme` from the DEF-114 test. Add `"Opened with the keyboard after a press elsewhere, the focus goes back to the button of the keyboard"`: click **Save defaults**, Tab to **Change time zone**, Enter, Escape; **Change time zone** is focused. And `"Opened with a tap beside every button, the focus does not go to an older button"`, at 375 × 667 in the day view: **Next day**, a tap on a free place of the grid, close **Add lesson**; **+ Add lesson** is focused, as today.
+- [ ] **Step 2:** Run it. Expected: the first FAILS with "Received: inactive"; the other two should pass today (the calendar one was only read in the code) and guard the change.
 - [ ] **Step 3:** In `Dialog`, the opener is `document.activeElement` when that is not the body, else `pressedButton()`.
 - [ ] **Step 4:** Run `ui-rules-audit`, `question-second-press`, `account-page` and `places`. Expected: PASS. Commit.
 
@@ -115,7 +115,7 @@ Closes DEF-112, DEF-103 and #212. **Merged before 8.8b.**
 - [ ] **Step 1:** One test for each row of a decision table, at 375 × 667: the seven questions ("Clear all data?", both files, "Sign out…", "Delete …?", both discards). `"The close icon of <question> does what <safe answer> does"`: the icon is 44 × 44, its right edge is within 16 of the panel's edge, in the viewport; after it the question is gone and the server holds the same data; for a discard, what she typed is still in the field. And `"A question opens with the focus on its safe answer, not on the icon"`. And for the early press: a double click on **Sign out** at the place of the icon leaves the question open.
 - [ ] **Step 2:** Run. Expected: FAIL, no button "Close".
 - [ ] **Step 3:** Build `DialogHead` with the sizes of `.review-head`, and use it in the questions and in `ReviewModal`. The pictures of the payment message do not change.
-- [ ] **Step 4:** The panel and the sheet: the icon takes the place of the word "Close". It counts for a lesson, a day, **Add lesson** and **Payment messages**. Their head stays sticky. The tests of 10.4 find the button by its name "Close", so they still pass.
+- [ ] **Step 4:** The panel and the sheet: the icon takes the place of the word "Close". It counts for all five: a lesson, a day, **Add lesson**, **Payment messages** and **Show groups** (the last one opens on a phone from "Show: all"; the owner's card did not name it, so the card of Task 11 does). Their head stays sticky. The tests of 10.4 find the button by its name "Close", so they still pass.
 - [ ] **Step 5:** Run with `question-second-press`, `template-review-dialogs`, `calendar-lesson`, `look-of-controls`. Expected: PASS. Commit.
 
 ### Task 8: The time zone and "Changed on another device" (DEF-112, F-7)
@@ -144,13 +144,13 @@ Closes DEF-112, DEF-103 and #212. **Merged before 8.8b.**
 
 - [ ] **Step 1:** For the deletion, a file question and the time zone at 320 × 568 and at 375 × 300: `"One way out is whole in the window, before and after a scroll to the end"`. For the time zone also: the focused field is whole in the window and not under the buttons.
 - [ ] **Step 2:** Run. Expected: FAIL for the deletion at 320 × 568 after the scroll to the top, and for the time zone at 375 × 300.
-- [ ] **Step 3:** Make the sticky foot of `#reviewModal` the style of every `.modal` that holds `.dialog-answers` or `.dialog-actions`. Where nothing scrolls, nothing moves.
+- [ ] **Step 3:** Make the sticky foot of `#reviewModal` the style of every `.modal` that holds `.dialog-answers` or `.dialog-actions`. The style must work in the side panel of the calendar too (`Panel`, an `aside` and no `.modal`): 8.8b and 8.13 put long lists with a main button there. Where nothing scrolls, nothing moves.
 - [ ] **Step 4:** Run the whole suite. New pixel pictures: only those of dialogs. Commit.
 
 ### Task 11: Pictures, the owner's card, and the records of 10.6
 
 - [ ] **Step 1:** Linux pictures with `baselines.yml`; look at each.
-- [ ] **Step 2:** The card for the owner: each visible move with its numbers at 375, also what a review found after the demo.
+- [ ] **Step 2:** The card for the owner: each visible move with its numbers at 375, also what a review found after the demo, and the icon in **Show groups**.
 - [ ] **Step 3:** `ui-design.md`: the section "A close icon in every dialog" says that it is built, and so does UI-1; the rows of DEF-103 and DEF-112 are closed.
 
 ---

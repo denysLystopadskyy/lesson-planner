@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_TEMPLATE,
   generateMonthlyPaymentMessage,
+  paymentMessageOf,
 } from "../app/src/message.ts";
 import {
   withGroupTimes,
@@ -20,6 +21,7 @@ import type { PlannerItems } from "../app/src/planner-sync.ts";
 import {
   cascadeDefaultPrice,
   commitSelection,
+  overridesOf,
   toggleWeekday,
 } from "../app/src/schedule.ts";
 import {
@@ -28,6 +30,7 @@ import {
   toDocument,
   withCurrencies,
 } from "../shared/planner/convert.ts";
+import { applyAction } from "../shared/planner/lesson-life.ts";
 import type { Group, LessonItem } from "../shared/planner/types.ts";
 
 import { normal, plannerArb } from "./planner-arbitraries.ts";
@@ -838,5 +841,42 @@ describe("8.7 C22 the length of a new group — equivalence partitioning", () =>
     );
     expect(next.groups[0]?.usualMinutes).toBe(90);
     expect(next.lessons[0]?.minutes).toBe(90);
+  });
+});
+
+describe("Done in Lesson dates and a month whose lessons stand on no day — scenario-based testing", () => {
+  // The review of the calendar designs, 2027-01-02. June has a price of its
+  // own, and its only lesson was called off and waits for a day.
+  it.skip("DEF-119: Done without a change keeps the price of a month that is still charged", () => {
+    const planned = movedItems([
+      {
+        name: "Beginners A",
+        price: 300,
+        currency: "UAH",
+        dates: ["2027-06-29"],
+        monthlyOverrides: { "2027-06": { price: 250, dates: ["2027-06-29"] } },
+      },
+    ]);
+    const calledOff = applyAction(
+      planned,
+      planned.lessons[0]?.id ?? "",
+      { type: "callOff", who: "teacher", late: false, newDay: null },
+      new Date("2027-06-10T10:00:00.000Z"),
+    );
+    if (!calledOff.ok) throw new Error(calledOff.reason);
+    const before = { ...planned, lessons: calledOff.lessons };
+    const after = withScreenGroups(
+      before,
+      screenGroupsOf(before).map((group) => ({
+        ...group,
+        ...commitSelection(group, new Set(group.dates), overridesOf(group)),
+      })),
+      counter(500),
+    );
+    const juneOf = (items: PlannerItems) =>
+      items.groups.map((group) =>
+        paymentMessageOf("{{total}}", group, items.lessons, "2027-06"),
+      );
+    expect(juneOf(after)).toEqual(juneOf(before));
   });
 });
