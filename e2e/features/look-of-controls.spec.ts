@@ -841,7 +841,17 @@ messageOfTheApp.describe(
           const cross = await message.closeButton.boundingBox();
           expect([cross?.width, cross?.height]).toEqual([44, 44]);
           // One line: with two, everything under it moves down.
-          expect((await message.title.boundingBox())?.height).toBe(34);
+          const title = await message.title.boundingBox();
+          expect(title?.height).toBe(34);
+          // The title is in line with the text, and the icon is at the right.
+          const text = await message.textarea.boundingBox();
+          const panel = await message.panel.boundingBox();
+          expect(title?.x).toBe(text?.x);
+          const toTheEdge =
+            (panel?.x ?? NaN) +
+            (panel?.width ?? NaN) -
+            ((cross?.x ?? NaN) + (cross?.width ?? NaN));
+          expect(toTheEdge).toBe(2);
 
           expect(await scroll()).toBeGreaterThan(0);
           await expect(message.cancelButton).toBeInViewport({ ratio: 1 });
