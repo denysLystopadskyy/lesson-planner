@@ -799,7 +799,7 @@ On 2027-01-02, after the two fix rounds, on the branch with `main` at `de15c17` 
 - **WebKit, the engine of Safari** (build 2359, by hand, not in CI): the six calendar specs ran there. 112 tests passed and 2
   failed, and neither is a defect of the app. Tab does not stop at every control, which is a setting of the Mac. And the test
   tool cannot empty a half typed time there; with real keys it works.
-- **The Linux pictures** come from the run 53331643645 of `baselines.yml`, and all 12 changed ones were looked at.
+- **The Linux pictures** come from the runs 53331643645 and 53339394434 of `baselines.yml`. All 12 changed ones were looked at.
 - **One report of the security policy is older than this batch:** `zod`, inside the sign-in client, asks once for each load
   whether `Function("")` is allowed, and goes on without it. A build of `main`
   gives the same report. The test of C27 expects exactly that one.
