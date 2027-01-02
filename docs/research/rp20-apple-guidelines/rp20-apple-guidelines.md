@@ -40,6 +40,17 @@ The owner asked for it on 2027-01-02, word for word: "In subsessions lean and su
 - **98 sources, every one opened on 2027-01-02.** A question without a source is listed as "Not found" on its page.
 - A bug report is the word of its author. The pages say "open report".
 
+## Checked again on 2027-01-02, in the evening
+
+The owner asked whether these are Apple's latest pages. The session of the audit ([RP-21](../rp21-ui-rules-audit/rp21-ui-rules-audit.md)) fetched all 172 pages of the Human Interface Guidelines again and read the change log of each one.
+
+- **The newest change on Apple's side is of 28 October 2026,** before this research was written. So nothing has changed since.
+- **The pages that our rules lean on, with their last change:** Layout 9 September 2026, Sheets 24 March 2026, Buttons 16 December 2025, Accessibility and Virtual keyboards 9 June 2025, Alerts 2 February 2024, Modality 5 December 2023. Apple still says: 44 × 44 points for a button; Cancel at the start and Done at the end of the top of a sheet; the button that people are most likely to choose at the end of a row or at the top of a stack; three buttons at most in an alert; and no alert that scrolls, if it can be avoided.
+- **The newest released Safari in Apple's release notes is 27.3,** with 27.4 as a beta, as on the page [Sites](sites.md).
+- **Two additions of autumn 2026 were not named in this research:**
+  - **[Designing for iPhone Duo](https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo)** (new, 9 September 2026): two displays and a fold, so no fixed width and the same functions at each size. That is our UI-15. The app was measured at its two sizes, upright and sideways (466 × 678 and 669 × 951, from the simulator of Xcode, with about 120 to 140 pixels less for the bars of Safari, which is an estimate), in the WebKit of Playwright: 284 pictures, nothing scrolls sideways, and no control stays covered. Only the deletion dialog has a button out of view, which is DEF-103. The fold itself was not tried.
+  - **Touch on a Mac** ([Gestures](https://developer.apple.com/design/human-interface-guidelines/gestures), 28 October 2026): the size of the controls stays the same when a Mac has a touch display, because touch is the second way there. So UI-13 stays as it is: 24 and 32 pixels with a mouse. Our styles ask for the main way to point (`pointer: coarse`), not for any touch.
+
 ## Not verified
 
 - **Nothing was tried on a real iPhone or iPad,** and not with VoiceOver.

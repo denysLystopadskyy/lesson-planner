@@ -326,7 +326,7 @@ A label, one control, and one line under it.
 - The help line is short. **An error replaces the help line**, so it must repeat the rule: "Enter a time from 00:00 to 23:59".
 - An error has three signs: a thicker red edge, an icon and words. Set `aria-invalid` and `aria-describedby`.
 - Text in a control is 16 px. Smaller text makes an iPhone zoom in on focus (seen by many developers; Apple does not document it).
-- Whole numbers: a text input with `inputmode="numeric"`. Prices: `inputmode="decimal"`. Times: the browser's own time input; test it on a phone.
+- Whole numbers: a text input with `inputmode="numeric"`. Prices: `inputmode="decimal"`. Times: the browser's own time input; test it on a phone. **Changed on 2027-01-02:** a field that is `type="number"` already may stay one, with its `inputmode`. A number field is meant to read a comma in the way of her phone, and a text field refuses it. Not yet tried on a phone: batch 10.5 does it.
 
 ### Checkbox, radio, switch
 

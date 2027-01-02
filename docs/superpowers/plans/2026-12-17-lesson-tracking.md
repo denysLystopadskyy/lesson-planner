@@ -44,43 +44,47 @@ Cases the spec implies and a person will meet. Each has a test in the batch name
 
 ## The batches
 
-| Batch | What it delivers                                            | Issue            | Needs                      | Where |
-| ----- | ----------------------------------------------------------- | ---------------- | -------------------------- | ----- |
-| 8.1   | The week schedule, read only. **Goes first**                | #119             | —                          | local |
-| 7.1   | The TDD evidence tests pass on every machine                | #115             | —                          | cloud |
-| 7.2   | Correct README, agent setup record, issues as the task list | #108, #109, #110 | —                          | cloud |
-| 7.3   | Vite and the Neon sign-in package are up to date            | #114             | —                          | local |
-| 7.4   | Server code in several files, shared code in one place      | #111             | —                          | local |
-| 7.5   | The signed-out planner goes; a local test sign-in           | #104             | 7.3                        | local |
-| 7.6   | Browser tests start signed in and can choose a time zone    | #112, #113       | 7.5                        | cloud |
-| —     | CI is a required check (a GitHub setting)                   | #101             | owner                      | owner |
-| 8.2   | Limits for prices, currencies and repeated dates            | #120             | 7.5                        | cloud |
-| 8.3   | Tables, history, the conversion, and `open`                 | #121             | 7.4, 8.2                   | cloud |
-| 8.4   | Saving routes: `changes`, replace, delete, conflicts        | #122             | 8.3                        | cloud |
-| 8.5   | The browser side of saving, not yet switched on             | #123             | 8.4                        | cloud |
-| 8.6a  | The server is ready for the move, not switched on           | #124             | 8.5                        | local |
-| 8.6b  | **The switch:** her data moves                              | #124             | 8.6a, 7.6, #101            | local |
-| 8.7   | Participants, usual times, lesson times, time zone          | #125             | 8.6b                       | local |
-| 8.8a  | The rules to confirm, cancel, postpone, move and undo       | #126             | 8.7                        | local |
-| 10.1  | The new look in the code                                    | #176             | owner sees the pictures    | —     |
-| 10.2  | Account and the defaults                                    | #177             | 10.1; demo approved        | —     |
-| 10.3  | Three places and the Groups page                            | #178             | 10.2; demo approved        | —     |
-| 8.9a  | Amounts for any period, rules                               | #127             | 8.8a                       | —     |
-| 10.4  | The calendar and the money                                  | #179             | 10.3, 8.9a; two demo gates | —     |
-| 8.11  | The cancel rule, owed lessons, free lesson: rules and data  | #196             | owner: DB change           | local |
-| 8.8b  | The actions on a lesson                                     | #173             | 8.11, 8.9a, 10.4; demo OK  | local |
-| 8.9b  | Two figures and the counts                                  | #180             | 8.8b, 8.11; demo approved  | —     |
-| 8.8c  | Dragging a planned lesson on a wide screen                  | #181             | 8.8b; demo approved        | —     |
-| 8.12  | This and all later lessons: rules, no screen                | #199             | 8.11                       | local |
-| 8.13  | This and all later lessons: screens                         | #200             | 8.12, 8.8b, 8.8c; demo OK  | local |
-| 8.14  | Teaching hours and holidays                                 | #201             | 10.4; demo OK              | local |
-| 8.15  | Find a time, and a warning about an overlap                 | #202             | 8.14, 8.8b; demo OK        | local |
-| 8.16  | Plan a month for all groups                                 | #203             | 8.14, 10.3, 10.4; demo OK  | local |
-| 8.10  | Neutral words for other activities                          | #128             | 8.9b                       | cloud |
-| 7.7   | Backups that reach back at least one day: **a post step**   | #103, #102       | 8.10; owner: backup choice | local |
-| Ph. 9 | Students' calendars: one public Google calendar per group   | #136             | #102, trial, privacy page  | —     |
+| Batch | What it delivers                                            | Issue            | Needs                           | Where |
+| ----- | ----------------------------------------------------------- | ---------------- | ------------------------------- | ----- |
+| 8.1   | The week schedule, read only. **Goes first**                | #119             | —                               | local |
+| 7.1   | The TDD evidence tests pass on every machine                | #115             | —                               | cloud |
+| 7.2   | Correct README, agent setup record, issues as the task list | #108, #109, #110 | —                               | cloud |
+| 7.3   | Vite and the Neon sign-in package are up to date            | #114             | —                               | local |
+| 7.4   | Server code in several files, shared code in one place      | #111             | —                               | local |
+| 7.5   | The signed-out planner goes; a local test sign-in           | #104             | 7.3                             | local |
+| 7.6   | Browser tests start signed in and can choose a time zone    | #112, #113       | 7.5                             | cloud |
+| —     | CI is a required check (a GitHub setting)                   | #101             | owner                           | owner |
+| 8.2   | Limits for prices, currencies and repeated dates            | #120             | 7.5                             | cloud |
+| 8.3   | Tables, history, the conversion, and `open`                 | #121             | 7.4, 8.2                        | cloud |
+| 8.4   | Saving routes: `changes`, replace, delete, conflicts        | #122             | 8.3                             | cloud |
+| 8.5   | The browser side of saving, not yet switched on             | #123             | 8.4                             | cloud |
+| 8.6a  | The server is ready for the move, not switched on           | #124             | 8.5                             | local |
+| 8.6b  | **The switch:** her data moves                              | #124             | 8.6a, 7.6, #101                 | local |
+| 8.7   | Participants, usual times, lesson times, time zone          | #125             | 8.6b                            | local |
+| 8.8a  | The rules to confirm, cancel, postpone, move and undo       | #126             | 8.7                             | local |
+| 10.1  | The new look in the code                                    | #176             | owner sees the pictures         | —     |
+| 10.2  | Account and the defaults                                    | #177             | 10.1; demo approved             | —     |
+| 10.3  | Three places and the Groups page                            | #178             | 10.2; demo approved             | —     |
+| 8.9a  | Amounts for any period, rules                               | #127             | 8.8a                            | —     |
+| 10.4  | The calendar and the money                                  | #179             | 10.3, 8.9a; two demo gates      | —     |
+| 8.11  | The cancel rule, owed lessons, free lesson: rules and data  | #196             | owner: DB change                | local |
+| 10.5  | UI repairs with no new look                                 | #217             | 10.4                            | local |
+| 10.6  | Every dialog: a close icon, a way out in view               | #218             | 10.5; demo approved             | local |
+| 8.8b  | The actions on a lesson                                     | #173             | 8.11, 8.9a, 10.4, 10.6; demo OK | local |
+| 10.7  | Forms and pages: the rest of the audit                      | #219             | 10.6, 8.8b; demo approved       | local |
+| 8.9b  | Two figures and the counts                                  | #180             | 8.8b, 8.11; demo approved       | —     |
+| 8.8c  | Dragging a planned lesson on a wide screen                  | #181             | 8.8b; demo approved             | —     |
+| 8.12  | This and all later lessons: rules, no screen                | #199             | 8.11                            | local |
+| 8.13  | This and all later lessons: screens                         | #200             | 8.12, 8.8b, 8.8c; demo OK       | local |
+| 8.14  | Teaching hours and holidays                                 | #201             | 10.4; demo OK                   | local |
+| 8.15  | Find a time, and a warning about an overlap                 | #202             | 8.14, 8.8b; demo OK             | local |
+| 8.16  | Plan a month for all groups                                 | #203             | 8.14, 10.3, 10.4; demo OK       | local |
+| 8.10  | Neutral words for other activities                          | #128             | 8.9b                            | cloud |
+| 7.7   | Backups that reach back at least one day: **a post step**   | #103, #102       | 8.10; owner: backup choice      | local |
+| Ph. 9 | Students' calendars: one public Google calendar per group   | #136             | #102, trial, privacy page       | —     |
 
 - **Phase 10**, the redesign, is the batches 10.1 to 10.4. It is merged **before Phase 9**, the students' calendars. The number of a batch is its name, not its place: the table gives the order. (Added after the approval.)
+- **10.5 to 10.7 repair what the audit of 2027-01-02 found.** They have a [plan of their own](2027-01-02-ui-repairs.md). The owner: "1 and 2 before 8.8b (Recommended)", so 10.5 and 10.6 come before 8.8b and 10.7 after it.
 - A session may split its batch when it writes the batch page. It records the split, as 8.6 and 8.8 did.
 - The column **Needs** is short; each batch's section below has the full list. In the column **Where**, "—" means that the approved plan does not say. (Added after the approval.)
 - **How the steps of the design map to batches:** step 1 is 8.1; step 2 is Phase 7; step 3 is 8.2 to 8.4; step 4 is 8.5 and 8.6; step 5 is 8.7; step 6 is 8.8a, 8.8b, 8.8c, 8.9a and 8.9b; step 7 is 8.10. (Added after the approval, 2026-12-31: the letters of step 6.)

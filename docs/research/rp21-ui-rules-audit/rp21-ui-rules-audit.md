@@ -44,11 +44,11 @@ One row for each rule, for `main` at `9d2b141`. 11 hold, 23 are broken at least 
 | Rule | Result | What was measured |
 | --- | --- | --- |
 | UI-1 | broken | [F-3](dialogs.md), [F-7](dialogs.md). Holds: the payment message at all sizes; the questions at the three phone sizes. The close icon in the other dialogs is decided and not built |
-| UI-2 | broken | 1 way out beside each main button. "Changed on another device" with **Reload** alone: known, nothing new: the line in ui-design.md, "Found after the card: not asked" |
+| UI-2 | broken | 1 way out beside each main button. "Changed on another device" with **Reload** alone: known, nothing new: the line in ui-design.md, "Found after the card" |
 | UI-3 | broken | [F-6](dialogs.md). Holds: 8 forms ask in each way out that was tried. The start time in the week does not ask either; batch 10.4 replaces it, and there it asks |
 | UI-4 | holds | 2 open dialogs at most, and the second is a question |
 | UI-5 | broken | [F-8](dialogs.md). Holds: 3 answers at most, and each has a verb |
-| UI-6 | broken | the safe answer has the focus in each question. The order in two dialogs: known, nothing new: the line in ui-design.md, "Found after the card: not asked" |
+| UI-6 | broken | the safe answer has the focus in each question. The order in two dialogs: known, nothing new: the line in ui-design.md, "Found after the card" |
 | UI-7 | broken | [F-3](dialogs.md). Holds: no other question scrolls at 375 × 667 |
 | UI-8 | broken | [F-7](dialogs.md), [F-13](group-forms.md). Holds: the payment message. It needs a real phone |
 | UI-9 | holds | read in the styles: no `dvh` and no `interactive-widget`. The bar of the places is the only thing fixed at the foot; what an older iPhone does with it was not tried |
@@ -59,11 +59,11 @@ One row for each rule, for `main` at `9d2b141`. 11 hold, 23 are broken at least 
 | UI-14 | broken | [F-17](lesson-dates.md). Holds: 8 or more between the buttons of the other pages and dialogs |
 | UI-15 | holds | 0 pixels sideways in 318 pictures, and the same controls at each size |
 | UI-16 | holds | 3 places, 1 with `aria-current`. No control stays under the bar after a scroll |
-| UI-17 | broken | 1 main button or 0. Account and Groups with the start card: known, nothing new: the line in ui-design.md, "Found after the card: not asked" |
+| UI-17 | broken | 1 main button or 0. Account and Groups with the start card: known, nothing new: the line in ui-design.md, "Found after the card" |
 | UI-18 | broken | [F-19](lesson-dates.md), with the text at 200 %. Holds: zoom of 200 % at 1280 × 800: nothing cut. A name of 40 letters wraps. The smallest text is 14 |
-| UI-19 | broken | the questions are before a loss. "Sign out of this planner?": known, nothing new: the line in ui-design.md, "Found after the card: not asked" |
+| UI-19 | broken | the questions are before a loss. "Sign out of this planner?": known, nothing new: the line in ui-design.md, "Found after the card" |
 | UI-20 | does not apply | the bar with Undo comes with batch 10.4. There it holds: still there after 61 seconds |
-| UI-21 | broken | a refused copy is in view at 375 × 667. A refused save at the top of the page: known, nothing new: the line in ui-design.md, "Found after the card: not asked". New number for it: 604 pixels above the window after **Save text** at 375 × 667 |
+| UI-21 | broken | a refused copy is in view at 375 × 667. A refused save at the top of the page: known, nothing new: the line in ui-design.md, "Found after the card". New number for it: 604 pixels above the window after **Save text** at 375 × 667 |
 | UI-22 | broken | [F-23](account-messages.md), [F-24](account-messages.md). Holds: every save, **Try again**, and "Copied!" goes after 500 ms |
 | UI-23 | broken | [F-25](account-messages.md). Holds: each button has a verb or is a place; no "click" |
 | UI-24 | broken | [F-9](group-forms.md), [F-15](lesson-dates.md). Holds: people 0, 1000 and 2.5, and the default price |
