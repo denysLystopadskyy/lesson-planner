@@ -61,6 +61,19 @@ because it pairs with Vitest for unit tests.
   Everything else is scoped, so two components cannot collide and a rule nobody
   imports is visibly dead. That is the specific failure the legacy stylesheet
   had: rules nobody could attribute and therefore nobody could delete.
+- **The calendar is FullCalendar 7.2.0** (plan batch
+  [10.4](../../docs/plan/p10-04-calendar.md), 2027-01-02), with `temporal-polyfill` 1.0.9. The
+  research and the trial are [RP-18](../../docs/research/rp18-calendar-library.md).
+  - **Only `LessonGrid.tsx` knows the library.** The app keeps the view and one date;
+    the title, the money and the lists come from `periodOf`, never from the library.
+  - **It gets no time zone to work with.** It runs in UTC and gets the stored date and time
+    of each lesson, so no clock change can move one.
+  - **It loads no theme and sets no style element,** so the security policy of `vercel.json`
+    did not change. `calendar-groups.spec.ts` counts the violations.
+  - **On a phone it draws the day only.** The week is our list (`WeekList`), the month our
+    small grid (`MonthGrid`).
+  - **A new version** must pass `calendar-views.spec.ts`: the days, the "+1" and the keyboard
+    hang on things that the library does not promise.
 - **The app serves its two fonts itself** (plan batch
   [10.1](../../docs/plan/p10-01-new-look.md), 2027-01-01): EB Garamond, weight 500, for
   titles and money, and Source Sans 3, all weights in one file, for the rest. The owner
@@ -142,7 +155,8 @@ because it pairs with Vitest for unit tests.
   modal overlay and moves screenshot baselines for a state no keyboard user is
   in.
 - **Routes live in the hash** (plan batch 2b.9): `#/`, `#/group/<index>`,
-  `#/group/new`, `#/account/text` (the old `#/template` leads there since batch 10.2), `#/week/<date>`. Not the History API — this is a project Pages
+  `#/group/new`, `#/account/text` (the old `#/template` leads there since batch 10.2), `#/week/<date>`, and since batch 10.4 `#/day/<date>`, `#/month/<YYYY-MM>` and
+  `#/lesson/<id>`. Not the History API — this is a project Pages
   site with no server to rewrite paths, so a real path would 404 on refresh and
   a shared link would be dead. Opening a dialog pushes an entry so Back closes
   it; closing goes back, except when the dialog was the entry point, which is
@@ -150,9 +164,10 @@ because it pairs with Vitest for unit tests.
   someone out of the app. The review dialog is not a route: its content is
   generated, so a link could not restore what the sender saw. `#/week/<date>` (batch 8.1):
   any day of a week opens that week, shown by its Monday. A date that is not
-  real, or a year outside 2000–2100, shows the main screen. Previous week and
-  Next week push a history entry, and This week goes to `#/`. While a dialog is
-  open, the page behind it keeps the week she came from.
+  real, or a year outside 2000–2100, shows the main screen. The arrows push a history entry, and **Today** goes to `#/`.
+  **The period with today in it always has the address `#/`** (batch 10.4, DEF-036 and
+  DEF-038), in the view that she used last. Another view replaces the entry. A lesson
+  opens over the calendar that she came from; a link to a lesson opens its own week.
   The hook has no guard against a second `close()` while its Back is out
   (DEF-068, open); two designs were tried in batch 8.6b and rejected by the
   owner on 2026-12-22 ([the batch page](../../docs/plan/p8-06b-the-switch.md),

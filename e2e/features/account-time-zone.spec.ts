@@ -64,11 +64,11 @@ atMidnight.describe(
       "The main page shows the account's week, and its today",
       async ({ actor }) => {
         await expect(await actor.asks(weekTitle())).toHaveText(
-          "Week 22–28 Jun 2026",
+          "22–28 Jun 2026",
         );
-        await expect(await actor.asks(weekLessons())).toHaveText([
-          "Mon 22 Jun no time Alpha today",
-        ]);
+        await expect
+          .poll(() => actor.asks(weekLessons()))
+          .toEqual(["Mon 22 Jun no time Alpha today"]);
       },
     );
 
@@ -77,7 +77,7 @@ atMidnight.describe(
       async ({ actor }) => {
         // Given it is Monday in the account's zone,
         await expect(await actor.asks(weekTitle())).toHaveText(
-          "Week 22–28 Jun 2026",
+          "22–28 Jun 2026",
         );
 
         // When she changes the account to Los Angeles, where it is Sunday,
@@ -90,11 +90,11 @@ atMidnight.describe(
 
         // Then the planner shows the week that ends today.
         await expect(await actor.asks(weekTitle())).toHaveText(
-          "Week 15–21 Jun 2026",
+          "15–21 Jun 2026",
         );
-        await expect(await actor.asks(weekLessons())).toHaveText([
-          "Sun 21 Jun no time Alpha today",
-        ]);
+        await expect
+          .poll(() => actor.asks(weekLessons()))
+          .toEqual(["Sun 21 Jun no time Alpha today"]);
       },
     );
   },
@@ -278,7 +278,7 @@ atMidnight.describe(
 
         // Then the week is the one that ends today in Los Angeles,
         await expect(await actor.asks(weekTitle())).toHaveText(
-          "Week 15–21 Jun 2026",
+          "15–21 Jun 2026",
         );
 
         // and the account page names the zone and says what "today" is.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupRow } from "./group-row";
+import { groupRow as rowWith } from "./group-row";
 import type { GroupTimes } from "./lesson-times";
 import { generateMonthlyPaymentMessage } from "./message";
 import type { Group, Settings } from "./types";
@@ -24,6 +24,33 @@ const times: GroupTimes = {
   usualTimes: { "1": "17:00" },
   usualMinutes: 90,
 };
+
+/** The row of a group whose lessons are all charged in their own month. */
+const groupRow = (
+  ...[shown, details, settings, month]: [
+    Group,
+    GroupTimes | null,
+    Settings,
+    string,
+  ]
+) =>
+  rowWith(
+    shown,
+    details,
+    settings,
+    month,
+    shown.monthlyOverrides?.[month]?.dates.length ?? 0,
+  );
+
+describe("10.4 C24 the lessons of a row are the charged ones — equivalence partitioning", () => {
+  it("a lesson that moved into July is still in the row of June", () => {
+    expect(rowWith(group, times, SETTINGS, "2026-06", 5)).toMatchObject({
+      lessons: 5,
+      total: "UAH\u00a01,250.00",
+      about: "each person, 5 lessons",
+    });
+  });
+});
 
 describe("10.3 C10 what a row says — decision table testing", () => {
   it("All details, and lessons in the month", () => {

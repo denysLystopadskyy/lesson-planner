@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { cx } from "./cx";
 import styles from "./Dialog.module.css";
 import { useEarlyPressGuard } from "./use-early-press-guard";
 
@@ -55,6 +56,8 @@ type Props = {
    * first half second (`use-early-press-guard.ts`). Escape works at once.
    */
   ignoresEarlyPress?: boolean;
+  /** A sheet that stands on the foot of the window (batch 10.4). */
+  fromBelow?: boolean;
   children: ReactNode;
 };
 
@@ -87,6 +90,7 @@ export const Dialog = ({
   onClose,
   escapeCloses = true,
   ignoresEarlyPress = false,
+  fromBelow = false,
   children,
 }: Props) => {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -118,7 +122,7 @@ export const Dialog = ({
       id={id}
       ref={dialog}
       role={role}
-      className={styles.overlay}
+      className={cx(styles.overlay, fromBelow && styles.fromBelow)}
       aria-label={label}
       aria-describedby={describedBy}
       // For the tests: a press before this is gone is ignored on purpose.

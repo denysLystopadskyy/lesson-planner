@@ -37,8 +37,16 @@
   min-width: 0;
 }
 
-.infoForm .nameField {
+/* The letters stand beside the name, so the form is no longer (batch 10.4). */
+.infoForm .nameAndLetters {
+  display: flex;
   flex: 1 1 240px;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.infoForm .lettersField {
+  flex: 0 0 72px;
 }
 
 /* The refusal has a line of its own between the fields. */

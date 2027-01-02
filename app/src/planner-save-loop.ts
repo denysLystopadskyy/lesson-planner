@@ -20,6 +20,8 @@ import {
   resolve,
   startRevision,
   viewOf,
+  withoutNewSigns,
+  withStoredSigns,
   type RevisionEvent,
   type RevisionState,
   type SavedView,
@@ -324,8 +326,25 @@ export const createPlannerSync = ({
               result.answer.error ?? "the server refused the change",
             );
           }
-          conflict = { kind: "items", conflicts: result.answer.conflicts };
           step({ type: "conflicted", revision: result.answer.revision });
+          const left = withoutNewSigns(
+            view,
+            result.answer.conflicts,
+            state.items,
+          );
+          if (left.view !== view) {
+            // Over what is on the screen now: she can have gone on meanwhile.
+            dispatch({ type: "remote/signs", before: view, after: left.view });
+            state = {
+              ...state,
+              items: withStoredSigns(state.items, view, left.view),
+            };
+            view = left.view;
+          }
+          // Nothing for her to choose: the same changes go again, each on the
+          // version that the server holds now.
+          if (left.conflicts.length === 0) break;
+          conflict = { kind: "items", conflicts: left.conflicts };
           dispatch({ type: "remote/conflict", conflict });
           return false;
         }

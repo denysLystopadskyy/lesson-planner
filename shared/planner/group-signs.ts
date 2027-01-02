@@ -49,7 +49,7 @@ export const lettersOf = (name: string): string => {
 const CYRILLIC = "АВЕІКМНОРСТУХ";
 const LATIN = "ABEIKMHOPCTYX";
 /** The same text for two pairs of letters that look the same on a badge. */
-const lookOf = (letters: string): string =>
+export const lookOf = (letters: string): string =>
   letters.replace(/./gu, (letter) => {
     const at = CYRILLIC.indexOf(letter);
     return at === -1 ? letter : LATIN.charAt(at);
@@ -84,6 +84,30 @@ const byPlace = (a: GroupToSign, b: GroupToSign): number =>
 
 const hasSign = <T extends GroupToSign>(group: T): group is T & GroupSign =>
   group.color != null && group.letters != null;
+
+/**
+ * The groups after an edit, each with its sign (batch 10.4, C14). A group that
+ * was there before keeps the sign that the screen showed then, also when the
+ * edit takes away a group that it depended on. Only then do new groups get one.
+ */
+export const withSignsOfBefore = <T extends GroupToSign>(
+  before: readonly T[],
+  after: readonly T[],
+): (T & GroupSign)[] => {
+  const shown = new Map(withSigns(before).map((group) => [group.id, group]));
+  return withSigns(
+    after.map((group) => {
+      const was = shown.get(group.id);
+      return was === undefined || hasSign(group)
+        ? group
+        : {
+            ...group,
+            color: group.color ?? was.color,
+            letters: group.letters ?? was.letters,
+          };
+    }),
+  );
+};
 
 /**
  * The groups, in the order given, each with a colour and letters. What a group

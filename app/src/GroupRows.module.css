@@ -52,6 +52,20 @@
   margin: 0;
 }
 
+/* On Groups the sign of the group stands before its name (batch 10.4). */
+div.name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.name h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
 /* The name is the way to the page of the group, so it looks like a link. */
 .row .name button {
   width: 100%;
@@ -164,34 +178,64 @@
   }
 }
 
+/* The sign stands beside the name since batch 10.4. At the narrow end of each of
+ * the two layouts the name then needs more room, or it breaks inside a word. */
+@media (40rem <= width < 46rem) {
+  .columns,
+  .row {
+    grid-template-columns:
+      minmax(0, 1.6fr) minmax(0, 1.05fr) minmax(0, 1fr)
+      156px;
+  }
+}
+
+@media (54rem <= width < 60rem) {
+  .columns {
+    grid-template-columns:
+      minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr)
+      328px;
+  }
+
+  .row {
+    grid-template-columns:
+      minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr)
+      148px 156px;
+  }
+}
+
 @media (width < 40rem) {
   .columns {
     display: none;
   }
 
+  /* Lines and not columns: the name has all the room that **Enter details**
+   * leaves, also where the button of the line below is wider. */
   .row,
   .months .row {
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: flex;
+    flex-wrap: wrap;
     gap: 0 var(--space-4);
     padding: var(--space-2) var(--space-5) var(--space-4);
   }
 
   .row .name {
-    grid-column: 1 / -1;
+    flex: 1 1 100%;
   }
 
   .withDetails .name {
-    grid-column: 1;
+    flex: 1 1 0;
+  }
+
+  div.name {
+    gap: 10px;
   }
 
   .row .details {
-    grid-column: 2;
-    grid-row: 1;
+    flex: none;
   }
 
   .usual {
-    grid-column: 1 / -1;
-    grid-row: 2;
+    flex: 1 1 100%;
     margin-bottom: var(--space-3);
   }
 
@@ -205,12 +249,11 @@
   }
 
   .sum {
-    grid-column: 1;
-    grid-row: 3;
+    flex: 1 1 0;
+    min-width: 0;
   }
 
   .row .action {
-    grid-column: 2;
-    grid-row: 3;
+    flex: none;
   }
 }

@@ -15,6 +15,8 @@ import type { MonthKey, MonthOverride } from "./types";
  */
 type Props = {
   overrides: Record<MonthKey, MonthOverride>;
+  /** How many lessons the payment message of a month counts (batch 10.4). */
+  chargedIn: (month: MonthKey) => number;
   currentMonthKey: MonthKey;
   groupPrice: number;
   currency: string;
@@ -24,6 +26,7 @@ type Props = {
 
 export const MonthlyOverrides = ({
   overrides,
+  chargedIn,
   currentMonthKey,
   groupPrice,
   currency,
@@ -35,7 +38,7 @@ export const MonthlyOverrides = ({
       {monthsToRender(overrides, currentMonthKey)
         .reverse()
         .map((monthKey) => {
-          const lessons = overrides[monthKey]?.dates.length ?? 0;
+          const lessons = chargedIn(monthKey);
           const price = priceForMonth(overrides, monthKey, groupPrice);
           const label = monthLabel(monthKey);
           return (

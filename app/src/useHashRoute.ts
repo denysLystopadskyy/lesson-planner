@@ -29,9 +29,28 @@ type Navigation = {
   go: (next: Route) => void;
   replace: (next: Route) => void;
   close: () => void;
+  /** The same, with the page to show when nothing of ours is behind (10.4). */
+  closeTo: (above: Route) => void;
+  /**
+   * Like `replace`, but goes back when `next` is the entry before this one (batch
+   * 10.4). Two entries with one address would make a press of Back do nothing.
+   */
+  swap: (next: Route) => void;
 };
 
-const PUSHED = { pushedByApp: true };
+/** An entry that this app pushed, and the address that it came from. */
+const pushed = () => ({ pushedByApp: true, from: window.location.hash });
+
+/** The address before this entry, when the app pushed it. */
+const addressBefore = (): string | null => {
+  const state: unknown = window.history.state;
+  return typeof state === "object" &&
+    state !== null &&
+    "from" in state &&
+    typeof state.from === "string"
+    ? state.from
+    : null;
+};
 
 export const useHashRoute = (
   /**
@@ -60,7 +79,7 @@ export const useHashRoute = (
   }, []);
 
   const go = useCallback((next: Route) => {
-    window.history.pushState(PUSHED, "", formatRoute(next));
+    window.history.pushState(pushed(), "", formatRoute(next));
     setRoute(next);
   }, []);
 
@@ -71,7 +90,23 @@ export const useHashRoute = (
     setRoute(next);
   }, []);
 
-  const close = useCallback(() => {
+  const swap = useCallback(
+    (next: Route) => {
+      const before = addressBefore();
+      if (
+        before === null ||
+        formatRoute(parseRoute(before)) !== formatRoute(next)
+      ) {
+        replace(next);
+        return;
+      }
+      setRoute(next);
+      window.history.back();
+    },
+    [replace],
+  );
+
+  const closeTo = useCallback((above: Route) => {
     const state: unknown = window.history.state;
     const pushedByApp =
       typeof state === "object" &&
@@ -85,10 +120,13 @@ export const useHashRoute = (
     }
     // The page was the entry point, so there is nothing of ours to go back to.
     // Replace rather than push, or Back would open it again.
-    const above = parentOf(parseRoute(window.location.hash));
     window.history.replaceState(null, "", formatRoute(above));
     setRoute(above);
   }, []);
 
-  return { route, go, replace, close };
+  const close = useCallback(() => {
+    closeTo(parentOf(parseRoute(window.location.hash)));
+  }, [closeTo]);
+
+  return { route, go, replace, close, closeTo, swap };
 };

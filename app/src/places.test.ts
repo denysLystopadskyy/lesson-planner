@@ -189,6 +189,17 @@ describe("10.3 C9 the payment message under review — decision table testing", 
     expect(showsReview({ view: "group", id: OTHER }, fromGroup)).toBe(false);
   });
 
+  // Batch 10.4: **Payment messages** of a month.
+  it("Opened from the calendar, it shows on the calendar only, and not beside a lesson", () => {
+    const fromCalendar: Review = { ...fromRow, from: "calendar" };
+    const shows = ALL.filter((route) => showsReview(route, fromCalendar));
+    expect(shows).toContainEqual(WEEK);
+    expect(shows).not.toContainEqual(LESSON);
+    expect(shows.map((route) => placeOf(route))).toEqual(
+      shows.map(() => "calendar"),
+    );
+  });
+
   // "Edit the text" goes to Account, and the way back shows the message again.
   it("It is kept on Account too, and nowhere else", () => {
     expect(ALL.filter((route) => keepsReview(route, fromRow))).toEqual([

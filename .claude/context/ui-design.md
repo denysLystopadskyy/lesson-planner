@@ -281,6 +281,24 @@ approved the full system on a question card: "Approve it as shown".
   green line over the current place; in the header from 640 pixels on); a row with one main
   action at its end (`GroupRows.module.css`); a page with a title, its actions beside it and a
   quiet way back; "Nothing here yet" with the first step as its button (`NoGroups`).
+- **Parts that batch [10.4](../../docs/plan/p10-04-calendar.md) added,** from its approved
+  demo: the sign of a group (`GroupBadge`: its colour and its letters, 13 pixels, never read
+  aloud beside the name); a lesson (`LessonBlock`: a frame in the colour of its group, also in a
+  list); a switch of views (one of three, the chosen one in ink); the groups as filters with a tick;
+  what opens from the calendar (`Panel`: 324 pixels at the right from 1024 pixels on, beside the
+  toolbar, else a sheet from below; its title and its cross stay while it scrolls); and the bar with
+  **Undo** (`UndoBar`: an ink strip over the whole width at the bottom, on a phone on the three
+  places, with no timer).
+- **The bar with Undo can lie over lessons, but never over the one of the step** (owner, 2027-01-02,
+  "Keep, show the lesson (Recommended)"). The page scrolls that lesson into view.
+- **Compare a build with its approved demo, picture beside picture, before it is called built.** The
+  first build of 10.4 passed its own tests and looked different in eleven places. And measure with the
+  planner of the boards: with an easier one the first lesson stood at 336 and not at 376.
+- **A sheet takes no press in its first half second,** because a second tap on the same place
+  would hit what has just come up.
+- **On a phone of 375 × 667 the first lesson of the week is at 339 pixels or higher,** a row is
+  44 pixels, and **Payment messages** is above the bar (owner, 2027-01-01, "Approve as shown",
+  call 13). `calendar-phone.spec.ts` holds it. Do not raise it without the owner.
 - **The bar is for places and holds no action.** A new page gives it room
   (`--places-height`), and no control may end under it.
 - **The hover look of the bar is only for a mouse** (`@media (hover: hover)`). A phone keeps
@@ -322,6 +340,5 @@ approved the full system on a question card: "Approve it as shown".
 - **Safari's Adaptive Dark Mode** (since 27.3, December 2026) can make our light page dark, and our colours then are not the
   approved ones ([RP-20](../../docs/research/rp20-apple-guidelines/sites.md#dark-colours-that-the-app-does-not-choose)).
   Leave it to her, or say `light only`: `TBD`. Owner: owner. Raised 2027-01-02. No due date recorded.
-- **The look of three parts that the redesign needs:** the bar with Undo, the panel
-  of a lesson, and a lesson while she drags it. `TBD`. The batch that builds them
-  shows a demo first. Owner: owner. Raised 2026-12-31. No due date recorded.
+- **The look of a lesson while she drags it.** `TBD`. Batch 8.8c builds it. (The bar
+  with Undo and the panel of a lesson are decided: the demo of batch 10.4.) Owner: owner. Raised 2026-12-31. No due date recorded.

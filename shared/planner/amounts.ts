@@ -7,7 +7,7 @@ import type { DateKey, GroupItem, Id, LessonItem } from "./types.ts";
  * "The amounts" of the design of 2026-12-17; docs/plan/p8-09a-amounts.md names
  * the source of each one.
  *
- * **No screen uses them yet.** The first is batch 10.4 (issue #179).
+ * The calendar page uses them since batch 10.4.
  *
  * Amounts are calculated when they are shown and never stored (DM-4). They are
  * whole minor units in a plain `number`: one lesson is at most 50,000,000,000,

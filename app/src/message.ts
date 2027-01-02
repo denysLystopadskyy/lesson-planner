@@ -125,11 +125,10 @@ export const chargedLessons = (
  * The payment message of a group and month from the planner's own lessons
  * (batch 8.8a). Empty when nothing is charged in the month.
  *
- * **Not on a screen yet.** `App.tsx` still calls
- * `generateMonthlyPaymentMessage`, which counts the days of the month and so
- * knows no postponed, moved or late cancelled lesson. Batch 8.8b must call
- * this one before its first button writes such a state. For a planner with
- * only planned lessons both give the same text (`api/planner-message.test.ts`).
+ * Every message on a screen comes from here since batch 10.4. The function above
+ * counts the days of a month, and so knows no postponed, moved or late cancelled
+ * lesson. Only the tests use it now, as the golden text. For a planner with only
+ * planned lessons both give the same text (`api/planner-message.test.ts`).
  */
 export const paymentMessageOf = (
   template: string,
