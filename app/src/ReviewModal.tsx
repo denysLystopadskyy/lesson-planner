@@ -160,6 +160,7 @@ export const ReviewModal = ({
       >
         <div className="modal">
           <div className="review-head">
+            <h3>{TITLE}</h3>
             <button
               type="button"
               className="quiet"
@@ -170,7 +171,6 @@ export const ReviewModal = ({
             >
               <CrossIcon size="24px" />
             </button>
-            <h3>{TITLE}</h3>
           </div>
           <p className="review-about">{about}</p>
           <textarea

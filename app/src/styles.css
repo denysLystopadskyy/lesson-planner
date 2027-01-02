@@ -622,14 +622,16 @@ input[type="radio"]:checked::after {
   margin-top: var(--space-4);
 }
 
-/* The close icon beside the title. It takes a tap of 44 pixels, and its margins
- * keep the title and everything under it where they are without an icon. */
+/* The close icon at the top right, after the title. It takes a tap of 44 pixels.
+ * Its margins put the cross in line with the edge of the text, and keep everything
+ * under the title where it is without an icon. */
 .review-head {
   display: flex;
   margin-bottom: var(--space-5);
 }
 
 .review-head h3 {
+  flex: 1;
   margin: 0;
 }
 
@@ -639,7 +641,7 @@ input[type="radio"]:checked::after {
   place-items: center;
   width: var(--control-height);
   height: var(--control-height);
-  margin: -5px 0 -5px -14px;
+  margin: -5px -14px -5px 0;
   padding: 0;
   color: inherit;
 }
