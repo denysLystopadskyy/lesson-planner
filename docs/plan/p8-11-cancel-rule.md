@@ -79,7 +79,11 @@ review found. C18 is proven by the faults S1 and S2.
 - **The `Test:` commits.** `abbe397` holds characterization tests (C18), written before any code. `5116088` widens the random
   lives of C6, so that every kind of step is met, and repairs the test of 8.6c that stopped at migration `0002`. C6 fails there
   too, because the code comes after it.
-- **The seeded faults of C18** are S1 and S2 below.
+- **The seeded faults** that the log names are among 9 in `store.ts` and `save.ts`, caught by C16, C17 and C18: an empty field
+  is sent (two faults); the set check is not run; an update keeps an old column (three); a neutral row keeps a column (three).
+  S1 and S2 are the faults of C18; S6 and S9 survived at first. The table of all faults is in the full text.
+- **The first numbers of the new defects.** The commits before `98d1a58` use them: their DEF-092 is now DEF-093, and their
+  DEF-093 is now DEF-094.
 
 ## Results
 
