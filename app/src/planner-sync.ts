@@ -436,7 +436,29 @@ export const needsDialog = (answer: ConflictAnswer): boolean =>
 export const withoutNewSigns = (
   view: SavedView,
   conflicts: Conflict[],
-): { view: SavedView; conflicts: Conflict[] } => ({ view, conflicts });
+): { view: SavedView; conflicts: Conflict[] } => {
+  const known = byId(view.groups);
+  const isOnlySign = (conflict: Conflict): boolean => {
+    if (conflict.kind !== "group" || conflict.reason !== "newer") return false;
+    const was = known.get(conflict.id)?.value;
+    const now = conflict.current?.value as GroupItem | undefined;
+    if (was === undefined || now === undefined) return false;
+    const { color = now.color, letters = now.letters } = was;
+    return sameValue({ ...was, color, letters }, now);
+  };
+  return {
+    view: conflicts
+      .filter(isOnlySign)
+      .reduce(
+        (next, conflict) =>
+          conflict.current === null
+            ? next
+            : withItem(next, conflict.kind, conflict.current),
+        view,
+      ),
+    conflicts: conflicts.filter((conflict) => !isOnlySign(conflict)),
+  };
+};
 
 // --- Keep mine or use the saved one -----------------------------------------
 

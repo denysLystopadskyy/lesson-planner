@@ -5,6 +5,7 @@ import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { nextSaveAnswer } from "../ui/support/save-signal";
 import {
+  editServer,
   giveUsualTimes,
   openServer,
   readServer,
@@ -613,8 +614,19 @@ withTwoGroups.describe(
   () => {
     withTwoGroups(
       "A load waits until the setup is closed, also after Save and next",
-      async ({ actor, page, context, sessionToken }) => {
+      async ({ actor, page, context, request, sessionToken }) => {
         const token = tokenOf(sessionToken);
+        // The groups have their signs, or the first tab's save gives them: then
+        // the answer to the second tab is a 409 first, and nothing is asked.
+        await editServer(request, token, (items) => ({
+          ...items,
+          groups: items.groups.map((group, at) => ({
+            ...group,
+            color: at + 1,
+            letters: `G${String(at + 1)}`,
+          })),
+        }));
+        await page.reload();
         const other = await secondTab(context, page.url(), token, [
           "Monday Beginners",
           "Tuesday",
