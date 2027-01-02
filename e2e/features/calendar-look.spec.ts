@@ -352,6 +352,25 @@ signedIn.describe(
     );
 
     signedIn(
+      "320 and 360 pixels: the amounts stand beside their label, and the first lesson is at 339 or higher",
+      async ({ page, request, sessionToken }) => {
+        const calendar = await openWith(boardGroups(), {
+          page,
+          request,
+          sessionToken,
+          size: { width: 320, height: 568 },
+        });
+        for (const width of [320, 360]) {
+          await page.setViewportSize({ width, height: 568 });
+          expect(
+            Math.round((await boxOf(calendar.lessons.first())).top),
+            String(width),
+          ).toBeLessThanOrEqual(339);
+        }
+      },
+    );
+
+    signedIn(
       "With text at 200 % the amounts stay in the money card, and nothing goes sideways",
       async ({ page, request, sessionToken }) => {
         const calendar = await openWith(boardGroups(), {
