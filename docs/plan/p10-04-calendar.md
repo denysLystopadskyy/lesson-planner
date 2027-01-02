@@ -5,6 +5,11 @@ Phase 10 · [Plan home](README.md) · Prev: 10.3
 ([#173](https://github.com/denysLystopadskyy/lesson-planner/issues/173)) · Issue:
 [#179](https://github.com/denysLystopadskyy/lesson-planner/issues/179)
 
+**Status (2027-01-02): Part A is merged and live** (2027-01-01 at 17:31:08 UTC,
+[#192](https://github.com/denysLystopadskyy/lesson-planner/pull/192), squash commit `9bcabc1`), and its two columns are on
+production (migration `0003`, 2027-01-01, about 17:49 UTC). **Part B is not built.** Batch 10.3, which it waited for, is on
+`main` (`a52ba4c`).
+
 **This page has two parts, and each is a pull request of its own.** The owner wants as much work in parallel as possible.
 
 - **Part A, "Batch 10.4, rules",** has no screen: rules with tests, two database columns as a file, and the research. It is
@@ -297,7 +302,7 @@ so they count as medium. The numbers of the other rows are the builder's.
 - [x] The test basis above is written down.
 - [x] The owner approved the demo, and the teacher has seen it.
 - [x] Batch 10.2 (`fd944b4`, #189) is merged.
-- [ ] Batch 10.3 ([#178](https://github.com/denysLystopadskyy/lesson-planner/issues/178)) is merged. Part B needs it.
+- [x] Batch 10.3 ([#178](https://github.com/denysLystopadskyy/lesson-planner/issues/178)) is merged (#193, `a52ba4c`). Part B needs it.
 - [x] Part A can pass its own exit criteria with only what it ships: no code of it needs the columns on production.
 
 ## Test conditions
@@ -414,6 +419,9 @@ From issue #179.
 ## Release steps for the columns
 
 **The orchestrating session runs these steps, and only with the owner's yes.** The builder ran nothing on Neon.
+
+**Done on 2027-01-01,** about 17:49 UTC, with the owner's yes for each step. The results are on
+[#179](https://github.com/denysLystopadskyy/lesson-planner/issues/179).
 
 **When.** Before the merge of **Part B**, because its code will answer `500` without the columns. Any time after the merge of
 Part A is right. **Best before the push of Part B:** a

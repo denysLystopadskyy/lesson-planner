@@ -180,6 +180,61 @@ leaving.describe(
   },
 );
 
+/** Known defects of the way back to a message, found in the check of fix round 2. */
+leaving.describe("10.3 C17 leaving a payment message — error guessing", () => {
+  leaving(
+    "After “Keep editing” with the mouse the caret stays where it was",
+    async ({ actor, page }) => {
+      leaving.fixme(true, "DEF-096: the caret goes to the start of the text");
+      const { accountPage, reviewModal } = actor.abilityTo(BrowseTheWeb);
+      const caret = () =>
+        reviewModal.textarea.evaluate(
+          (field: HTMLTextAreaElement) => field.selectionStart,
+        );
+      await openMessage(actor);
+      await reviewModal.textarea.fill("For one parent only");
+      for (let step = 0; step < 4; step += 1) {
+        await page.keyboard.press("ArrowLeft");
+      }
+      expect(await caret()).toBe(15);
+
+      await page.keyboard.press("Escape");
+      // This answers with the mouse.
+      await actor.attemptsTo(answerQuestion("Keep editing"));
+
+      await expect(accountPage.question).toHaveCount(0);
+      await expect(reviewModal.textarea).toBeFocused();
+      expect(await caret()).toBe(15);
+    },
+  );
+
+  leaving(
+    "Back right after Copy & Close of a changed message asks nothing",
+    async ({ actor, page }) => {
+      leaving.fixme(true, "DEF-097: Back asks although the text is copied");
+      const { accountPage, groupsPage, reviewModal } =
+        actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openGroups());
+      // Time stands still, so Back comes within the second after the copy.
+      await page.clock.pauseAt(new Date(FIXED_NOW.getTime() + 60_000));
+      await groupsPage.copyButton("Copy Group").click();
+      await reviewModal.textarea.fill("For one parent only");
+      await reviewModal.copyAndClose();
+      await expect(reviewModal.copyButton).toHaveText("Copied!");
+
+      await page.goBack();
+      // The second ends. The message is gone, with or without a question.
+      await page.clock.runFor(1_100);
+
+      await expect(reviewModal.modal).toHaveCount(0);
+      await expect(accountPage.question).toHaveCount(0);
+      expect(await page.evaluate(() => window.__copiedText)).toBe(
+        "For one parent only",
+      );
+    },
+  );
+});
+
 /* ---------- Escape many times (batch 10.3, fix round 2) ---------- */
 
 /** The browser makes the page behind inert only for a dialog in this state. */

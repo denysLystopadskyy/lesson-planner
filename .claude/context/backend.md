@@ -94,11 +94,12 @@ Batch [8.11](../../docs/plan/p8-11-cancel-rule.md), DM-47 to DM-50.
   `lessons.free_for` and `lessons.free_written_off`, one link, one index and five
   checks. It replaces two checks by wider ones, for the status `written_off`. It
   changes no row. **It is on production since 2027-01-01,** about 23:51 UTC, and the
-  new columns are empty. The batch page has the release steps.
+  new columns are empty. The batch page has the release steps and their results.
 - **The server reads and writes the columns, so they must be on production before
   this code is deployed.** Without them every load of the planner answers `500`.
-  So the migration ran first, with the owner's yes, and then comes the merge. A
-  green `/api/health` does not prove the columns: it stays green without them.
+  So the migration ran first, with the owner's yes, and the merge came after it
+  (#197, `cebb25c`, 2027-01-02). A green `/api/health` does not prove the columns:
+  it stays green without them.
 - **A migration that must be atomic runs through `run_sql_transaction`** of Neon,
   with `set local lock_timeout` as its first statement. `prepare_database_migration`
   and `complete_database_migration` split the text at every semicolon and do not

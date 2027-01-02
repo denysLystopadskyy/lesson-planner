@@ -363,15 +363,15 @@ Every batch is one pull request, and can go to production alone. The [plan](../p
 
 ### What changes for the batches that are planned already
 
-| Batch                  | Change                                                                                                                                                                              |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 8.11 (merged)          | None                                                                                                                                                                                |
-| 10.3 (in review), 10.4 | None. **Add lesson** gets its start time and **Find a free time** in 8.15                                                                                                           |
-| 8.8b                   | No change of scope. One request to its builder: the move sheet starts with the question "who", and 8.13 puts "Which lessons?" before it                                             |
-| 8.8c                   | No change of scope. Until 8.13 a drop changes one lesson                                                                                                                            |
-| 8.9b                   | None. A schedule change is in no count                                                                                                                                              |
-| 8.10, 7.7              | None                                                                                                                                                                                |
-| Phase 9                | One more row in "What students see" of the redesign: after a schedule change the entry stands on its new day, with no "Moved to" on the old one. Holidays are not shown to students |
+| Batch               | Change                                                                                                                                                                              |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 8.11 (merged)       | None                                                                                                                                                                                |
+| 10.3 (merged), 10.4 | None. **Add lesson** gets its start time and **Find a free time** in 8.15                                                                                                           |
+| 8.8b                | No change of scope. One request to its builder: the move sheet starts with the question "who", and 8.13 puts "Which lessons?" before it                                             |
+| 8.8c                | No change of scope. Until 8.13 a drop changes one lesson                                                                                                                            |
+| 8.9b                | None. A schedule change is in no count                                                                                                                                              |
+| 8.10, 7.7           | None                                                                                                                                                                                |
+| Phase 9             | One more row in "What students see" of the redesign: after a schedule change the entry stands on its new day, with no "Moved to" on the old one. Holidays are not shown to students |
 
 ## Product risks
 

@@ -5,6 +5,13 @@ Phase 10 · [Plan home](README.md) · Prev: 10.2
 ([#179](https://github.com/denysLystopadskyy/lesson-planner/issues/179)) · Issue:
 [#178](https://github.com/denysLystopadskyy/lesson-planner/issues/178)
 
+**Status: merged and live, not closed.** Merged on 2027-01-02 at 09:24:21 UTC in
+[#193](https://github.com/denysLystopadskyy/lesson-planner/pull/193) as squash commit `a52ba4c`, at head `cc68291`; the
+live site showed it at 09:25:58 UTC. **Owed:** the owner's release steps R1 to R7 are not done. The merge closed
+[#178](https://github.com/denysLystopadskyy/lesson-planner/issues/178) itself (`Closes #178`), so the state of the issue
+does not show that they are owed. Found and not fixed by the last check: DEF-095 to DEF-098
+([below](#the-check-of-fix-round-2-and-the-merge)).
+
 **Part A** is a rule with no screen, and was written before batch 10.2 was on `main`. **Part B** is the screens.
 
 ## Goal
@@ -234,6 +241,21 @@ card; since batch 10.2 at 311 and 382. The groups leave that page, so it has no 
 | Red   | `8f333a5` | `npx playwright test e2e/features/template-review-dialogs.spec.ts --grep itself`        | fails with: `element(s) not found`                        |
 | Red   | `8f333a5` | `npx playwright test e2e/features/template-review-dialogs.spec.ts --grep enough`        | fails with: `Received: 2`                                 |
 | Green | `ceef2b6` | `npx playwright test e2e/features/template-review-dialogs.spec.ts --grep C19`           | passes (5)                                                |
+| Test  | `261b8d8` | `npx playwright test e2e/features/template-review-dialogs.spec.ts account-page.spec.ts` | four pins of DEF-095 to DEF-098, skipped; see below       |
+
+**The `Test:` commit `261b8d8`** came after the merge, with the records. It changes no code of the app and has no Red: it
+pins four known defects with `test.fixme` (testing.md §1.7 and §2.8). Each case states the right behaviour, and the defect is
+the fault that makes it fail. Without the flag, on 2027-01-02, each failed in 10 of 10 runs on this machine:
+
+| Pin     | Failure without `fixme`                                                                      |
+| ------- | -------------------------------------------------------------------------------------------- |
+| DEF-095 | `expect(fades).toBe(0)`: `Expected: 0`, `Received: 4`                                        |
+| DEF-096 | `expect(await caret()).toBe(15)`: `Expected: 15`, `Received: 0`                              |
+| DEF-097 | `toHaveCount(0)` on `getByRole('alertdialog')`: `Expected: 0`, `Received: 1`                 |
+| DEF-098 | `toHaveURL(/#\/account$/)`: `Expected pattern: /#\/account$/`, `Received string: …/#/groups` |
+
+The case of DEF-095 was also run with the transition of the backdrop taken out of `Dialog.module.css` for a trial: it passed
+5 of 5, so it fails for the fade and not for another reason. The style was put back.
 
 At `be3c5cc` 91 of the 92 cases failed. The log names two, because the CI job runs each Red again.
 
@@ -264,8 +286,8 @@ too. Now the space after the title gives way first; the button stands where it s
 
 ## Exit criteria
 
-- [ ] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`, `test:unit`, `test:e2e` exit 0
-      in CI.
+- [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`, `test:unit`, `test:e2e` exit 0
+      in CI (`checks` and `tdd-evidence` passed on `cc68291`).
 - [x] Coverage: every coverage item of C1 to C19 has a test. Every seeded fault with an effect that she can see fails at least
       one test; three faults have none (Fix round 2).
 - [x] The TDD log is complete.
@@ -589,6 +611,57 @@ the same as the approved ones, and in the pictures only the minutes of the saved
 passed, 12 skipped; `test:e2e` 702 passed, 11 skipped, and since then one more is skipped, for DEF-092. Then `main` with the
 design of the cancel rule came in (`978921f`, documents only). The fingerprint of the code is `724f631c…`, and the one of
 the pictures is still `e43330c9…`.
+
+## The check of fix round 2, and the merge
+
+**The merge card** (2027-01-01 23:09 UTC): **"Merge 193 (Recommended)"**, for the moment when the check of fix round 2 is back
+with no blocker and CI is green on `cc68291`. The card named the visible moves that no earlier card had named; they are on
+[issue 178](https://github.com/denysLystopadskyy/lesson-planner/issues/178#issuecomment-8293234197).
+
+**The check.** A second reader, on a screen, against a build of round 1 (`f818425`). **No blocker.** F1 (Escape pressed many
+times), F2 (two discard questions) and F5 (the copy timer) hold. Eight faults were seeded: six turned the right test red, and
+two passed.
+
+**What it found,** on 2027-01-01 (its report came at about 23:50 UTC). The owner got it on a card, asked on 2027-01-01 and answered on 2027-01-02: **"Merge, record them
+(Recommended)"**. The four are known, not fixed and of low priority, for a later batch that has no number yet. Each has a row
+in the [DEF registry](def-registry.md) and a case marked `test.fixme`:
+
+- **DEF-095:** when a dialog that refuses Escape is opened again, the dark background behind it blinks. The sentence of fix
+  round 2, that opening again at every Escape changes nothing that she can see, is therefore too wide.
+- **DEF-096:** after **Keep editing** chosen with the mouse, the caret is at the start of the text.
+- **DEF-097:** Back within about a second after **Copy & Close** on a changed message asks "Discard what you typed?".
+- **DEF-098:** Escape many times with no pause on the time zone dialog can go back too far. The trial below shows how far.
+
+**How far DEF-098 goes back.** Tried on 2027-01-02 in the test browser only (the Chromium 153 of Playwright), not on a
+phone and not in another browser. The way in each time: Groups, Account, the time zone dialog. The right end is Account.
+
+| Escape                                                  | Tries | Where the browser ended                        |
+| ------------------------------------------------------- | ----- | ---------------------------------------------- |
+| Held down: 10 repeats, about 30 ms apart, then released | 10    | Account 10                                     |
+| Held down: 40 repeats, about 30 ms apart, then released | 10    | Account 10                                     |
+| Eight presses at once                                   | 10    | Outside the app (`about:blank`) 10             |
+| Eight presses in turn, with no wait between them        | 10    | Groups 6, Calendar (further back) 3, Account 1 |
+| Two presses at once (the case of the pin)               | 10    | Groups 10                                      |
+
+So it was **not reproduced with a held key** (20 tries), and no second case was added. An earlier single try of eight presses
+at once also ended outside the app. The related defect is [DEF-068](def-registry.md): a second Back can take her out of the
+app, and its row names two Escapes before the first Back lands. Severity and priority of DEF-098 did not change with this
+trial.
+
+**A test gap, with no DEF number.** No case notices if `openAgain` ran at every `cancel`. A check that a refusable Escape sends
+no `close` event would catch it. The other fault that passed is `escapeCloses` without `!isAskedByPage`; no visible effect of
+it is known.
+
+**Seen while the pin of DEF-096 was written, and not analysed:** when a tap beside the dialog opened the question, **Keep
+editing** leaves the caret's place, but the focus is on the dialog and not in the text. No row: nobody has decided whether it
+is wrong.
+
+**After the merge,** on the live site: `db: ok`, `/` answers 200, and `/api/documents` answers 401 when signed out. On a
+signed-in account the app opens with Calendar, Groups and Account, Groups shows its rows and **Copy message**, and the console
+has no error. No payment text was read. The Neon copy of the pull request is deleted, on the owner's word ("Delete it after the
+merge"). This check is not the release steps above.
+
+**Not verified:** Safari, Firefox, a real phone, the Android back gesture, a screen reader.
 
 ## Merge order and dependencies
 

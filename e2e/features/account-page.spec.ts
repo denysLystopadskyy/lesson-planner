@@ -35,6 +35,7 @@ import {
 import { askToClearAllData } from "../ui/screenplay/tasks/data-reset-tasks";
 import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
+import { openGroups } from "../ui/screenplay/tasks/place-tasks";
 
 /**
  * The page Account — plan batch 10.2, part B, test conditions C15 to C20
@@ -1494,6 +1495,86 @@ teacher.describe("10.2 C15 a save and its answer — error guessing", () => {
       await expect(accountPage.defaults.getByRole("status")).toContainText(
         "Defaults saved",
       );
+    },
+  );
+});
+
+/* ---------------------------------------------------------------------------
+ * Escape many times (batch 10.3): what the check of fix round 2 found
+ * ------------------------------------------------------------------------- */
+
+teacher.describe("10.3 C18 Escape many times in a row — error guessing", () => {
+  teacher(
+    "The background stays dark when a press of Escape cannot be refused",
+    async ({ actor, page, request, sessionToken }) => {
+      teacher.fixme(true, "DEF-095: the dark background fades in again");
+      const token = tokenOf(sessionToken);
+      await actor.attemptsTo(openAccount(), typeMessageText("Typed by her"));
+      await comeBackAfterAMinute(page, () =>
+        editServer(request, token, (items) => ({
+          ...items,
+          template: "From elsewhere",
+        })),
+      );
+      await actor.abilityTo(BrowseTheWeb).accountPage.saveTextButton.click();
+      await expect(page.locator("#conflictModal:modal")).toHaveCount(1);
+      const conflict = page.locator("#conflictModal");
+      // The fade of the opening has ended.
+      await conflict.evaluate((dialog) =>
+        Promise.all(
+          dialog
+            .getAnimations({ subtree: true })
+            .map((animation) => animation.finished),
+        ),
+      );
+      const seen = await conflict.evaluateHandle((dialog: HTMLElement) => {
+        const counts = { refused: 0, fades: 0 };
+        dialog.addEventListener("cancel", (event) => {
+          if (!event.cancelable) counts.refused += 1;
+        });
+        dialog.addEventListener("transitionrun", (event) => {
+          if (event.pseudoElement === "::backdrop") counts.fades += 1;
+        });
+        return counts;
+      });
+
+      for (let press = 1; press <= 5; press += 1) {
+        await page.keyboard.press("Escape");
+      }
+      // The events of a transition come with a frame.
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      );
+
+      const { refused, fades } = await seen.jsonValue();
+      // Without such a press the case would prove nothing.
+      expect(refused).toBeGreaterThan(0);
+      expect(fades).toBe(0);
+    },
+  );
+
+  teacher(
+    "Two presses with no pause on the time zone dialog keep her on Account",
+    async ({ actor, page }) => {
+      teacher.fixme(true, "DEF-098: the second press goes back a page too far");
+      // Groups first, so that there is a page behind Account to fall back to.
+      await actor.attemptsTo(openGroups(), openAccount(), openTimeZoneDialog());
+      await expect(page.locator("#timeZoneModal:modal")).toHaveCount(1);
+
+      await Promise.all([
+        page.keyboard.press("Escape"),
+        page.keyboard.press("Escape"),
+      ]);
+
+      await expect(page.locator("#timeZoneModal")).toHaveCount(0);
+      // A second step back lands a moment after the first.
+      await page.evaluate(
+        () => new Promise((resolve) => setTimeout(resolve, 300)),
+      );
+      await expect(page).toHaveURL(/#\/account$/);
     },
   );
 });
