@@ -272,6 +272,64 @@ signedIn.describe(
         ).toBe("dashed");
       },
     );
+
+    signedIn(
+      "The month: Enter it and Payment messages have 8 pixels between them, and Payment messages still ends at 370 or higher",
+      async ({ page, request, sessionToken }) => {
+        const calendar = await openWith(boardGroups(), {
+          page,
+          request,
+          sessionToken,
+          size: PHONE,
+        });
+        await calendar.showView("Month");
+        const enter = calendar.money.getByRole("button", { name: "Enter it" });
+        const payments = calendar.money.getByRole("button", {
+          name: "Payment messages",
+        });
+        for (const width of [375, 320]) {
+          await page.setViewportSize({ width, height: 667 });
+          const between =
+            (await boxOf(payments)).top - (await boxOf(enter)).bottom;
+          expect(Math.round(between), String(width)).toBeGreaterThanOrEqual(8);
+          expect(Math.round((await boxOf(enter)).height)).toBe(44);
+        }
+        await page.setViewportSize(PHONE);
+        expect(Math.round((await boxOf(payments)).bottom)).toBeLessThanOrEqual(
+          370,
+        );
+      },
+    );
+
+    signedIn(
+      "In a low window a refused day stands under the title of the sheet, and not behind it",
+      async ({ page, request, sessionToken }) => {
+        const calendar = await openWith(boardGroups(), {
+          page,
+          request,
+          sessionToken,
+          // As low as with a keyboard on the screen.
+          size: { width: 375, height: 300 },
+        });
+        await calendar.addLessonButton.click();
+        await calendar.fillNewLesson({
+          group: "Beginners A",
+          day: "2026-06-15",
+        });
+        const sheet = calendar.panel("Add lesson");
+        await sheet.getByRole("button", { name: "Add lesson" }).click();
+        await expect(sheet.getByRole("alert")).toBeInViewport();
+        const day = sheet.getByLabel("Day");
+        await expect(day).toBeFocused();
+        const close = sheet.getByRole("button", { name: "Close" });
+        await expect(close).toBeInViewport({ ratio: 1 });
+        await expect
+          .poll(
+            async () => (await boxOf(day)).top - (await boxOf(close)).bottom,
+          )
+          .toBeGreaterThanOrEqual(0);
+      },
+    );
   },
 );
 
@@ -474,7 +532,7 @@ signedIn.describe(
 );
 
 signedIn(
-  "10.4 C36 a long sheet — checklist-based testing: its title and its cross stay in view",
+  "10.4 C36 a long sheet — checklist-based testing: its title and its way out stay in view",
   async ({ page, request, sessionToken }) => {
     const calendar = await openWith(boardGroups(), {
       page,
@@ -495,5 +553,49 @@ signedIn(
     await expect(sheet.getByRole("button", { name: "Close" })).toBeInViewport({
       ratio: 1,
     });
+  },
+);
+
+signedIn.describe(
+  "10.4 C36 the way out of a panel — checklist-based testing: the word Close, as in the demo",
+  () => {
+    for (const size of [PHONE, LAPTOP]) {
+      signedIn(
+        `${String(size.width)} × ${String(size.height)}: a lesson, Add lesson and Payment messages say "Close" at the top right`,
+        async ({ page, request, sessionToken }) => {
+          const calendar = await openWith(boardGroups(), {
+            page,
+            request,
+            sessionToken,
+            size,
+          });
+          const saysClose = async (name: string | RegExp) => {
+            const panel = calendar.panel(name);
+            const close = panel.getByRole("button", { name: "Close" });
+            await calendar.settled();
+            await expect(close).toHaveText("Close");
+            await expect(close.locator("svg")).toHaveCount(0);
+            const [title, out] = [
+              await boxOf(panel.getByRole("heading").first()),
+              await boxOf(close),
+            ];
+            expect(out.left).toBeGreaterThanOrEqual(title.right);
+            expect(out.top).toBeLessThan(title.bottom);
+            expect(out.height).toBeGreaterThanOrEqual(32);
+            await close.click();
+            await expect(panel).toBeHidden();
+          };
+          await calendar.lessonOn("Teens Club", "2026-06-16").click();
+          await saysClose(/^Teens Club/);
+          await calendar.addLessonButton.click();
+          await saysClose("Add lesson");
+          await calendar.showView("Month");
+          await calendar.money
+            .getByRole("button", { name: "Payment messages" })
+            .click();
+          await saysClose("Payment messages");
+        },
+      );
+    }
   },
 );
