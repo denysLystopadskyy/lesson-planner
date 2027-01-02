@@ -80,8 +80,10 @@ has the rules with their sources, and the rules that we do not follow.
 The owner could not see how to close the payment message on a phone
 ([DEF-102](../../docs/plan/def-102-copy-and-close.md)). The owner's answers on cards:
 
-- **Where the close icon should be: "Every dialog".** It stands at the top left
-  corner. Done for the payment message only. The others are a change of their own,
+- **Where the close icon should be: "Every dialog"**, and "Top right everywhere
+  (Recommended)". The first answer was the top left; the owner corrected it after a try
+  on an iPhone. Apple puts **Cancel** at the left, so the right is the owner's own
+  choice. Done for the payment message only. The others are a change of their own,
   with their own pictures and approval. The card said that "Changed on another
   device" cannot have one, because she must choose there.
 - **For the payment message only:** the buttons stay in view while the message
