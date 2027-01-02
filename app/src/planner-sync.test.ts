@@ -30,6 +30,7 @@ import {
   startRevision,
   STALE_AFTER_MS,
   viewOf,
+  withoutNewSigns,
   type PlannerItems,
   type RevisionEvent,
   type RevisionState,
@@ -768,6 +769,85 @@ describe("8.7 a new usual time meets another device — error guessing", () => {
 
     expect(next.items.timeZone).toBe("Europe/Lisbon");
     expect(changesOf(next.items, next.view)).toEqual([]);
+  });
+});
+
+/**
+ * The first edit on any device gives every group its colour and letters (batch
+ * 10.4), so each group gets a new version. That alone must not ask her anything
+ * on her other device.
+ */
+describe("10.4 C13 another device only gave a group its sign — decision table testing", () => {
+  const was = group({ name: "Beginners" });
+  const signed = { ...was, color: 1, letters: "BE" };
+  const view = viewWith([was]);
+  const newer = (value: GroupItem): Conflict => ({
+    kind: "group",
+    id: value.id,
+    reason: "newer",
+    current: at(value, V2),
+  });
+
+  it("only the sign is new: no conflict is left, and the next save goes on the new version", () => {
+    const left = withoutNewSigns(view, [newer(signed)]);
+    expect(left.conflicts).toEqual([]);
+    expect(left.view.groups).toEqual([at(signed, V2)]);
+    const items = itemsFrom(view, {
+      groups: [{ ...signed, priceMinor: 32000 }],
+    });
+    expect(changesOf(items, left.view)).toEqual([
+      {
+        kind: "group",
+        id: was.id,
+        base: V2,
+        value: { ...signed, priceMinor: 32000 },
+      },
+    ]);
+  });
+
+  it.each([
+    ["a new price too", was, { ...signed, priceMinor: 1 }],
+    ["a new name too", was, { ...signed, name: "Juniors" }],
+    [
+      "other letters for a group that had some",
+      signed,
+      { ...signed, letters: "B2" },
+    ],
+    [
+      "another colour for a group that had one",
+      signed,
+      { ...signed, color: 2 },
+    ],
+  ])("%s: the conflict stays", (_, mine, theirs) => {
+    const before = viewWith([mine]);
+    const conflicts = [newer(theirs)];
+    expect(withoutNewSigns(before, conflicts)).toEqual({
+      view: before,
+      conflicts,
+    });
+  });
+
+  it("a group that she does not know, a deleted one and another item: the conflict stays", () => {
+    const conflicts: Conflict[] = [
+      newer(group({ color: 1, letters: "XX" })),
+      { kind: "group", id: was.id, reason: "deleted", current: null },
+      {
+        kind: "settings",
+        id: "settings",
+        reason: "newer",
+        current: at({ defaultCurrency: "PLN" }, V2),
+      },
+    ];
+    expect(withoutNewSigns(view, conflicts)).toEqual({ view, conflicts });
+  });
+
+  it("one of each: only the real conflict is left", () => {
+    const other = group();
+    const both = viewWith([was, other]);
+    const real = newer({ ...other, name: "Renamed" });
+    const left = withoutNewSigns(both, [newer(signed), real]);
+    expect(left.conflicts).toEqual([real]);
+    expect(left.view.groups).toEqual([at(signed, V2), at(other)]);
   });
 });
 

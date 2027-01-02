@@ -382,6 +382,39 @@ describe("C21 a conflict — decision table of her choice", () => {
   });
 });
 
+describe("10.4 C13 another device only gave the group its sign — state transition testing", () => {
+  it("nothing is asked: her edit goes again on the new version, and then the planner is loaded", async () => {
+    const planner = plannerOf();
+    const { color, letters, ...unsigned } = groupOf(10000);
+    planner.groups = [{ value: unsigned, updatedAt: T0 }];
+    const h = startLoop(planner);
+    h.setPrice(11000);
+    await advance(1000);
+    request(0).answer(409, {
+      revision: 2,
+      conflicts: [
+        {
+          kind: "group",
+          id: G1,
+          reason: "newer",
+          current: { value: { ...unsigned, color, letters }, updatedAt: T2 },
+        },
+      ],
+    });
+    await settle();
+    h.render();
+
+    expect(h.screen.sync.conflict).toBeNull();
+    expect(changesOf(1)).toEqual([
+      { kind: "group", id: G1, base: T2, value: groupOf(11000) },
+    ]);
+    request(1).answer(200, savedAnswer(1, 3, T2));
+    await settle();
+    h.render();
+    expect(request(2).path).toBe("/api/planner/open");
+  });
+});
+
 describe("C21 the revision rule in the loop — state transition testing", () => {
   it("an answer that jumps (another device saved), nothing unsent: the planner is loaded and shown", async () => {
     const h = startLoop(plannerOf(1));

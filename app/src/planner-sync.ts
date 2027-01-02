@@ -429,6 +429,15 @@ const withoutItem = (
 export const needsDialog = (answer: ConflictAnswer): boolean =>
   answer.conflicts.length > 0;
 
+/**
+ * The conflicts without the ones that are only a sign: another device gave the
+ * group its first colour and letters (batch 10.4), and nothing else of it is new.
+ */
+export const withoutNewSigns = (
+  view: SavedView,
+  conflicts: Conflict[],
+): { view: SavedView; conflicts: Conflict[] } => ({ view, conflicts });
+
 // --- Keep mine or use the saved one -----------------------------------------
 
 type Pictures = { items: PlannerItems; view: SavedView };
