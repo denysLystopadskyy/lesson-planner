@@ -82,9 +82,10 @@ const leaving = configureTest({
   clipboard: "working",
 });
 
-/** Three ways out that lose what she typed. Copy & Close is the fourth. */
+/** Four ways out that lose what she typed. Copy & Close is the fifth. */
 const WAYS_OUT: Record<string, (page: Page) => Promise<void>> = {
   Cancel: (page) => new ReviewModal(page).cancel(),
+  "The close icon": (page) => new ReviewModal(page).closeButton.click(),
   Escape: (page) => page.keyboard.press("Escape"),
   "A tap beside the dialog": (page) => page.mouse.click(4, 4),
 };
@@ -164,8 +165,8 @@ leaving.describe(
         const { accountPage, reviewModal } = actor.abilityTo(BrowseTheWeb);
         await openMessage(actor);
         await reviewModal.textarea.fill("For one parent only");
-        // The message closes by itself a second after the copy, and would take
-        // a wrong question with it. So time stands still.
+        // The message closes by itself half a second after the copy, and would
+        // take a wrong question with it. So time stands still.
         await page.clock.pauseAt(new Date(FIXED_NOW.getTime() + 60_000));
         await reviewModal.copyAndClose();
         await expect(reviewModal.copyButton).toHaveText("Copied!");
@@ -215,7 +216,7 @@ leaving.describe("10.3 C17 leaving a payment message — error guessing", () => 
       const { accountPage, groupsPage, reviewModal } =
         actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(openGroups());
-      // Time stands still, so Back comes within the second after the copy.
+      // Time stands still, so Back comes within the half second after the copy.
       await page.clock.pauseAt(new Date(FIXED_NOW.getTime() + 60_000));
       await groupsPage.copyButton("Copy Group").click();
       await reviewModal.textarea.fill("For one parent only");
@@ -223,7 +224,7 @@ leaving.describe("10.3 C17 leaving a payment message — error guessing", () => 
       await expect(reviewModal.copyButton).toHaveText("Copied!");
 
       await page.goBack();
-      // The second ends. The message is gone, with or without a question.
+      // The pause ends. The message is gone, with or without a question.
       await page.clock.runFor(1_100);
 
       await expect(reviewModal.modal).toHaveCount(0);
@@ -252,8 +253,7 @@ leaving.describe(
   () => {
     const BEFORE: Record<string, (page: Page) => Promise<void>> = {
       "the focus in the text": () => Promise.resolve(),
-      "the focus on nothing": (page) =>
-        page.getByRole("heading", { name: "Review Payment Message" }).click(),
+      "the focus on nothing": (page) => new ReviewModal(page).title.click(),
     };
     for (const [where, prepare] of Object.entries(BEFORE)) {
       leaving(
@@ -386,7 +386,7 @@ series.describe(
     );
 
     series(
-      "Copied and left alone: “Copied!” for one second, and then the message closes",
+      "Copied and left alone: “Copied!” for half a second, and then the message closes",
       async ({ actor, page }) => {
         const { groupsPage, reviewModal } = actor.abilityTo(BrowseTheWeb);
         await actor.attemptsTo(openGroups());
@@ -394,9 +394,10 @@ series.describe(
         await groupsPage.copyButton("Alpha").click();
         await reviewModal.copyAndClose();
         await expect(reviewModal.copyButton).toHaveText("Copied!");
-        await page.clock.runFor(900);
+        // DEF-102: with a full second the message looked stuck.
+        await page.clock.runFor(499);
         await expect(reviewModal.copyButton).toHaveText("Copied!");
-        await page.clock.runFor(200);
+        await page.clock.runFor(1);
         await expect(reviewModal.modal).toHaveCount(0);
       },
     );
@@ -415,7 +416,7 @@ series.describe(
 
         await groupsPage.copyButton("Beta").click();
         await reviewModal.textarea.fill("For Beta only");
-        // The first message would have closed a second after its copy.
+        // The first message would have closed half a second after its copy.
         await page.clock.runFor(3_000);
 
         await expect(reviewModal.textarea).toHaveValue("For Beta only");

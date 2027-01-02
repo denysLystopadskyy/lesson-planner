@@ -9,6 +9,7 @@ import {
 import { DiscardQuestion } from "./AccountQuestions";
 import { Dialog } from "./Dialog";
 import type { EditorHandle } from "./editor-handle";
+import { CrossIcon } from "./icons";
 import { unfilledPlaceholders } from "./message";
 
 /**
@@ -44,6 +45,22 @@ type Props = {
 };
 
 const COPY_LABEL = "Copy & Close";
+const TITLE = "Payment message";
+
+/**
+ * How long "Copied!" stays before the message closes, in milliseconds. Long
+ * enough to read one word. With a full second the message looked stuck, and it
+ * was closed by hand before it closed itself (DEF-102).
+ */
+const COPIED_PAUSE = 500;
+
+/**
+ * The buttons are always in view, so she can press one while the end of the
+ * panel is not. The line that says why nothing was copied comes to her.
+ */
+const scrollToLine = (line: HTMLElement | null) => {
+  line?.scrollIntoView({ block: "nearest" });
+};
 
 export const ReviewModal = ({
   ref,
@@ -102,13 +119,13 @@ export const ReviewModal = ({
     setIsCopied(true);
   };
 
-  // The message closes a second after its copy. An effect, so that the timer
-  // goes with this message: when she has closed it herself, the next one that
-  // she opens within the second must stay.
+  // The message closes soon after its copy. An effect, so that the timer goes
+  // with this message: when she has closed it herself, the next one that she
+  // opens within the pause must stay.
   const closeCopied = useEffectEvent(onClose);
   useEffect(() => {
     if (!isCopied) return;
-    const timer = setTimeout(closeCopied, 1000);
+    const timer = setTimeout(closeCopied, COPIED_PAUSE);
     return () => {
       clearTimeout(timer);
     };
@@ -135,14 +152,26 @@ export const ReviewModal = ({
       )}
       <Dialog
         id="reviewModal"
-        label="Review Payment Message"
+        label={TITLE}
         onClose={() => {
           leave("planner");
         }}
         escapeCloses={leavingTo === null && !isAskedByPage}
       >
         <div className="modal">
-          <h3>Review Payment Message</h3>
+          <div className="review-head">
+            <button
+              type="button"
+              className="quiet"
+              aria-label="Close"
+              onClick={() => {
+                leave("planner");
+              }}
+            >
+              <CrossIcon size="24px" />
+            </button>
+            <h3>{TITLE}</h3>
+          </div>
           <p className="review-about">{about}</p>
           <textarea
             id="reviewTextarea"
@@ -179,7 +208,12 @@ export const ReviewModal = ({
             </button>
           </p>
           {copyError !== null && (
-            <p id="copyError" role="alert" className="field-error">
+            <p
+              id="copyError"
+              ref={scrollToLine}
+              role="alert"
+              className="field-error"
+            >
               {copyError}
             </p>
           )}
