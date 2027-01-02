@@ -517,8 +517,7 @@ describe("C5 a new weekday: the usual times — decision table testing", () => {
 });
 
 describe("C5 how far the picked lesson can go — boundary value analysis", () => {
-  const noUsual = group({ usualTimes: { "7": "10:00" } });
-  // Saturdays, so that each new weekday but Sunday is free.
+  // Saturdays, which are no usual day. No new weekday here is a Tuesday.
   const s19 = lesson(119, "2027-06-19");
   const s26 = lesson(126, "2027-06-26");
   it.each([
@@ -529,7 +528,7 @@ describe("C5 how far the picked lesson can go — boundary value analysis", () =
     ["6 days earlier", -6, null],
     ["7 days earlier", -7, "more-than-6-days"],
   ])("%s", (_title, days, reason) => {
-    const from = planner([s19, s26], [noUsual]);
+    const from = planner([s19, s26]);
     const to = addDays("2027-06-19", days);
     const result = changeSchedule(from, s19.id, change({ to }), NOW);
     if (reason === null) {

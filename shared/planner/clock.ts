@@ -40,6 +40,10 @@ const utcOf = (date: DateKey): number => {
 export const addDays = (date: DateKey, days: number): DateKey =>
   new Date(utcOf(date) + days * DAY_MS).toISOString().slice(0, 10);
 
+/** How many days `to` is after `from`; negative when it is before. */
+export const daysBetween = (from: DateKey, to: DateKey): number =>
+  (utcOf(to) - utcOf(from)) / DAY_MS;
+
 /** "1" is Monday, as in `GroupItem.usualTimes`. */
 export type Weekday = keyof GroupItem["usualTimes"];
 
