@@ -536,7 +536,8 @@ Groups on two sizes, and the pages that it may stand on.
 - **Red `9471c80` and `3b0f0cf`** came from the two reviews (fix round 1). In each, the tests that pass already are guards.
 - **Red `04fcbc4` and `e442f4f`** came from the second look and from the audit on issue #179 (fix round 2). Two of their
   faults were made by round 1: amounts that left the card with large text, and a hidden evening lesson in the day view.
-  Red `1e04580` came from the final measurement of round 2.
+  Red `1e04580` came from the final measurement of round 2. Its test was corrected later: it measured the line under the
+  amounts too, which is longer on Linux. The fault of the Red still makes it fail.
 - **`--max-failures`:** in CI each test that must fail runs three times, and two rows alone used 12 of the 16 minutes of
   `tdd-evidence`. A Red run may stop early: its first failures have the stated message. The run at the head stays whole,
   and it keeps its retries.
@@ -772,7 +773,7 @@ Part A, on 2027-01-01, on the branch with `main` at `5bf7c9d` merged in, after t
 
 On 2027-01-02, after the two fix rounds, on the branch with `main` at `de15c17` merged in:
 
-- `test:unit` 4,372 passed, 19 skipped. `test:e2e` in CI: see the pull request. Locally each test passed in Chromium.
+- `test:unit` 4,372 passed, 19 skipped. `test:e2e` in CI: 838 passed, 15 skipped.
 - **The size of the app, compressed with gzip:** the script grew from 145,476 to 236,766 bytes, so by 91 kB, and the styles
   from 6,985 to 10,951. The expectation was 81 to 88 kB.
 - **The positions, measured beside a build of `main`** with the planner of the approved boards: five groups, two of them with
@@ -791,6 +792,8 @@ On 2027-01-02, after the two fix rounds, on the branch with `main` at `de15c17` 
 | The first lesson under "Sign in to save"               | from 392 to 533                 | from 392 to 533 | from 468 to 557   | from 277 to 395                       |
 | The first and the last **Copy message** on Groups      | do not move                     | do not move     | do not move       | do not move                           |
 
+- **At 320 pixels on Linux** the letters are a little wider, and "2 groups have no number of people. Enter it" takes a second
+  line. There the first lesson stands at 355, and not at 335 as on a Mac.
 - **At 768 × 1024** the first lesson goes from 195 to 375 (with a mouse from 183 to 339), and all seven stay in view. At 360 and
   at 412 it stands at 335, as at 375.
 - **WebKit, the engine of Safari** (build 2359, by hand, not in CI): the six calendar specs ran there. 112 tests passed and 2
