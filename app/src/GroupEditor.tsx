@@ -6,7 +6,8 @@ import {
   type Ref,
 } from "react";
 import { cx } from "./cx";
-import styles from "./GroupModal.module.css";
+import type { EditorHandle } from "./editor-handle";
+import styles from "./GroupForm.module.css";
 import { currencyChoices } from "./format";
 import { currencyRefusal, priceRefusal } from "./limits";
 import {
@@ -22,9 +23,9 @@ import {
 } from "./times-draft";
 
 /**
- * The form of the group dialog — plan batch 8.7. **The only editor** of a
- * group's participants, usual times and usual length, for all three uses of
- * the dialog (docs/superpowers/specs/2026-12-31-group-editor-design.md):
+ * The form of a group — plan batch 8.7. **The only editor** of a group's
+ * participants, usual times and usual length, for all uses of the page that has
+ * it (`GroupFormPage`; docs/superpowers/specs/2026-12-31-group-editor-design.md):
  *
  * - one group later: name, price and currency above people and times;
  * - the first setup, and the last step of a new group: people and times only;
@@ -32,7 +33,7 @@ import {
  *
  * It holds a draft and nothing reaches the group until Save, so Cancel has
  * nothing to undo (DEF-008) and one field cannot wipe another (DEF-009). The
- * dialog gives it a `key`, so another group is another form with fresh values.
+ * page gives it a `key`, so another group is another form with fresh values.
  *
  * Since batch 8.2 it refuses a value that breaks a limit, but only one that
  * this edit would add: a stored one blocks nothing (`limits.ts`).
@@ -46,11 +47,8 @@ export type GroupDraft = {
   times: TimesDraft;
 };
 
-/** What the dialog asks the form before it closes. */
-export type GroupEditorHandle = { hasTyped: () => boolean };
-
 type Props = {
-  ref: Ref<GroupEditorHandle>;
+  ref: Ref<EditorHandle>;
   /** The values it opens with. */
   initial: GroupDraft;
   /** The stored group, or null for a new one. */
@@ -106,7 +104,13 @@ export const GroupEditor = ({
     JSON.stringify(draft) !== JSON.stringify(first) ||
     (priceInput.current?.validity.badInput ?? false) ||
     unreadableField(TIMES_ID) !== null;
-  useImperativeHandle(ref, () => ({ hasTyped }));
+  const gone = useRef(false);
+  useImperativeHandle(ref, () => ({
+    hasTyped: () => !gone.current && hasTyped(),
+    letGo: () => {
+      gone.current = true;
+    },
+  }));
 
   const settled = useRef(!takesOver);
   useEffect(() => {
@@ -117,7 +121,8 @@ export const GroupEditor = ({
       clearTimeout(timer);
     };
   }, []);
-  const isForThisForm = (): boolean => settled.current || hasTyped();
+  const isForThisForm = (): boolean =>
+    !gone.current && (settled.current || hasTyped());
 
   // Focus on open, and only on open. No timeout, so nothing can steal focus
   // out from under a user — or a test — that starts typing immediately.
@@ -145,6 +150,7 @@ export const GroupEditor = ({
     setTimesRefused(refusedTimes);
     if (refusedTimes !== null) focusField(TIMES_ID, refusedTimes.field);
     if (refused !== null || refusedTimes !== null) return;
+    gone.current = true;
     onSave(draft);
   };
 

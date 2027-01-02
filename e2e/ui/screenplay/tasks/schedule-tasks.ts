@@ -5,8 +5,8 @@ import { monthKey, monthName } from "../../support/formatters";
 
 export const openScheduleEditor = (): Task => async (actor) => {
   await step("Open schedule editor", async () => {
-    const { groupModal } = actor.abilityTo(BrowseTheWeb);
-    await groupModal.openScheduleEditor();
+    const { groupPage } = actor.abilityTo(BrowseTheWeb);
+    await groupPage.openScheduleEditor();
   });
 };
 

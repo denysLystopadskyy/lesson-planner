@@ -2,7 +2,7 @@ import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 import { openScheduleEditor } from "../ui/screenplay/tasks/schedule-tasks";
 import { serverGroups, tokenOf } from "../ui/support/server-state";
 
@@ -50,7 +50,7 @@ bulkScope.describe("Bulk price — scope", () => {
     "A bulk price applies only to the month on screen",
     async ({ actor, request, sessionToken }) => {
       const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+      await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
       // Given a date picked in June
       await calendarEditor.dayCell(2026, 5, 8).click();
@@ -90,7 +90,7 @@ singleMonthBulk.describe("Bulk price — scope", () => {
     "With one month selected the bulk price is unambiguous",
     async ({ actor, request, sessionToken }) => {
       const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+      await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
       await calendarEditor.dayCell(2026, 5, 8).click();
       await calendarEditor.dayCell(2026, 5, 15).click();
@@ -127,7 +127,7 @@ disabledUntilSelection.describe("Bulk price — boundary value analysis", () => 
     "The input is disabled until at least one date is selected",
     async ({ actor }) => {
       const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+      await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
       await expect(calendarEditor.selectedDatesPriceInput).toBeDisabled();
       await calendarEditor.dayCell(2026, 5, 8).click();
@@ -158,7 +158,7 @@ for (const bulkCase of BULK_CASES) {
       `A bulk price of ${bulkCase.label} is stored as ${String(bulkCase.stored)}`,
       async ({ actor, request, sessionToken }) => {
         const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-        await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+        await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
         await calendarEditor.dayCell(2026, 5, 8).click();
         await calendarEditor.selectedDatesPriceInput.fill(bulkCase.typed);
@@ -188,7 +188,7 @@ for (const typed of REFUSED_BULK) {
       `A bulk price of ${typed} is refused when she presses Done`,
       async ({ actor, request, sessionToken }) => {
         const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-        await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+        await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
         await calendarEditor.dayCell(2026, 5, 8).click();
         await calendarEditor.selectedDatesPriceInput.fill(typed);
@@ -213,7 +213,7 @@ unreadableBulk.describe("Bulk price — boundary value analysis", () => {
     "Text that is not a number is refused, not saved as 0",
     async ({ actor, request, sessionToken }) => {
       const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+      await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
       await calendarEditor.dayCell(2026, 5, 8).click();
       await calendarEditor.selectedDatesPriceInput.fill("");
@@ -233,7 +233,7 @@ emptyBulk.describe("Bulk price — boundary value analysis", () => {
     "An empty bulk price silently reprices the month to zero",
     async ({ actor, request, sessionToken }) => {
       const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+      await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
       await calendarEditor.dayCell(2026, 5, 8).click();
       await calendarEditor.selectedDatesPriceInput.fill("");

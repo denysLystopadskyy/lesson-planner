@@ -415,3 +415,17 @@ The owner approved the design with these calls in it:
 10. Two devices change the same day: no lesson is lost. Hers stays on its old day, and the app says so.
 
 The card also said what is not in it: an end or archive for a group that stopped. "Plan a month" keeps offering it until she deletes it.
+
+## Seven smaller calls, confirmed after the approval
+
+The card did not name these. The pull request listed them, and on 2027-01-02 the owner was asked in the chat "Are my seven smaller design choices, listed in pull request 198, fine with you?" The answer: "Go". This page reads it as a yes to all seven:
+
+1. "Only this lesson" is selected at first.
+2. When she changes only the day, every later lesson keeps its time.
+3. Extra lessons on a weekday that is not a usual day can move together, and the new weekday does not become a usual day.
+4. A lesson whose new day is in a holiday moves anyway, and the list says so.
+5. Loading an older backup brings back the first teaching hours and no holidays.
+6. At most 100 holidays.
+7. In Lesson dates, a tap on a weekday heading leaves the holidays out.
+
+The demo of each screen batch shows them again before any screen code.

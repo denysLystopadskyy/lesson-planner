@@ -501,6 +501,7 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 
 ### 10.3 — Three places and the Groups page (#178)
 
+- **Status (2027-01-01):** built, in review. The [batch page](../../plan/p10-03-three-places.md) has the approved demo, the owner's answers and the tests.
 - **Needs:** 10.2; the demo approved.
 - **What she sees after the merge:** main page: only the week she knows. Groups on their own page.
 - **Delivers:** the bar Calendar, Groups, Account; the Groups page with **Copy message** in each row; a group is a page. Parts 1 and 3 of the note, without the counts. The toolbar goes. The save status, the conflict dialog and the undo after an import stay on every page. Old links keep working.

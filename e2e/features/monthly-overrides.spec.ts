@@ -8,7 +8,7 @@ import {
   pickMonthContext,
   randomDatesInMonth,
 } from "../ui/support/test-data";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 import {
   openScheduleEditor,
   selectCalendarDays,
@@ -51,7 +51,7 @@ editMonthPriceTest.describe(
         const { year, monthIndex, key } = pickMonthContext();
 
         await actor.attemptsTo(
-          openGroupCard(editingGroup.name),
+          openGroup(editingGroup.name),
           openScheduleEditor(),
           setCalendarMonthYear(year, monthIndex),
         );
@@ -113,14 +113,18 @@ persistedOverrideTest.describe(
     persistedOverrideTest(
       "A saved override shows its own price in the monthly list",
       async ({ actor }) => {
-        await actor.attemptsTo(openGroupCard(overrideGroup.name));
+        await actor.attemptsTo(openGroup(overrideGroup.name));
         const web = actor.abilityTo(BrowseTheWeb);
         await expectAriaSnapshot(
           web.monthlyOverrides.rowByMonthKey(key),
           `
-- strong: /${monthName(key)} ${String(year)}/
-- text: /\\(\\d+ lessons\\) Total:\\s.* Per lesson:\\s.*/
-- button /Copy Payment Message/
+- heading "${monthName(key)} ${String(year)}" [level=4]:
+  - button "${monthName(key)} ${String(year)}"
+- paragraph: /Per lesson:\\s.*/
+- paragraph:
+  - strong
+  - text: /each person, \\d+ lessons/
+- 'button "Copy message: ${monthName(key)} ${String(year)}"'
 `,
         );
 
@@ -134,7 +138,7 @@ persistedOverrideTest.describe(
         );
 
         await expect(await actor.asks(monthRowLessonCount(key))).toHaveText(
-          `(${String(dates.length)} lessons)`,
+          `each person, ${String(dates.length)} lessons`,
         );
         await expect(
           await actor.asks(monthRowPerLessonText(key)),

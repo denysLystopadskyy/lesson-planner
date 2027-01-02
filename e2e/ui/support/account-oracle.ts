@@ -1,4 +1,5 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { PlacesBar } from "../pages/places-bar";
 import { serverGroupNames } from "./server-state";
 
 /**
@@ -11,9 +12,9 @@ import { serverGroupNames } from "./server-state";
  *
  * So the check has two halves, and the first is the one that counts:
  *
- * 1. **The screen.** The app saves what it holds, so a list of cards that
+ * 1. **The screen.** The app saves what it holds, so the page Groups that
  *    still shows the same groups means nothing different can be on its way to
- *    the server. The cards are sorted for display, so both sides are compared
+ *    the server. The rows are sorted for display, so both sides are compared
  *    sorted.
  * 2. **The server.** The account still holds the seeded groups, in stored
  *    (insertion) order.
@@ -24,6 +25,7 @@ export const expectAccountKeeps = async (
   token: string,
   names: string[],
 ): Promise<void> => {
+  await new PlacesBar(page).openGroups();
   await expect
     .poll(async () =>
       (await page.getByTestId("group-card-name").allTextContents()).sort(),

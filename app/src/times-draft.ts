@@ -93,15 +93,26 @@ export const timesOfDraft = (id: string, draft: TimesDraft): GroupTimes => ({
 export const dayName = (day: Weekday): string =>
   FULL_DAY_NAMES[Number(day) - 1] ?? "";
 
-/** "Mon 17:00, Thu 18:30", or "None", for the summary of a group. */
+/** "1 lesson", "4 lessons". */
+export const counted = (count: number, one: string, more: string): string =>
+  `${String(count)} ${count === 1 ? one : more}`;
+
+/**
+ * "Mon 17:00, Thu 18:30", or "None". Days with one time share it: "Mon, Thu
+ * 18:30" (batch 10.3).
+ */
 export const usualTimesText = (group: GroupTimes | null): string => {
   const times = WEEKDAYS.flatMap((day) => {
     const time = group?.usualTimes[day];
     return time === undefined
       ? []
-      : [`${DAY_NAMES[Number(day) - 1] ?? ""} ${time}`];
+      : [{ day: DAY_NAMES[Number(day) - 1] ?? "", time }];
   });
-  return times.length === 0 ? "None" : times.join(", ");
+  const [first] = times;
+  if (first === undefined) return "None";
+  return times.every(({ time }) => time === first.time)
+    ? `${times.map(({ day }) => day).join(", ")} ${first.time}`
+    : times.map(({ day, time }) => `${day} ${time}`).join(", ");
 };
 
 /**
@@ -177,7 +188,7 @@ export type SetupGroup = GroupItem & { dates: readonly DateKey[] };
  * owner, 2026-12-31: "Ignore old groups"). A group with no lesson at all is
  * not old but new, for example one that she left before she ticked a date.
  */
-const needsDetails = (group: SetupGroup, today: DateKey): boolean =>
+export const needsDetails = (group: SetupGroup, today: DateKey): boolean =>
   (group.participants === null ||
     WEEKDAYS.every((day) => group.usualTimes[day] === undefined)) &&
   (group.dates.length === 0 || recentOf(group.dates, today).length > 0);

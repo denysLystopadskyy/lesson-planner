@@ -3,7 +3,7 @@ import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { countWeekdayInMonth } from "../ui/support/formatters";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 import { openScheduleEditor } from "../ui/screenplay/tasks/schedule-tasks";
 import { expectAriaSnapshot } from "../ui/support/aria-snapshot";
 
@@ -36,7 +36,7 @@ noneSelected.describe("Weekday header — equivalence partitioning", () => {
     "With none selected, the header selects every one",
     async ({ actor }) => {
       const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+      await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
       await calendarEditor.weekdayHeader(MONDAY).click();
 
@@ -54,7 +54,7 @@ allSelected.describe("Weekday header — equivalence partitioning", () => {
     "With all selected, the header clears them",
     async ({ actor }) => {
       const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+      await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
       await calendarEditor.weekdayHeader(MONDAY).click();
       await calendarEditor.weekdayHeader(MONDAY).click();
@@ -71,7 +71,7 @@ someSelected.describe("Weekday header — equivalence partitioning", () => {
     "With some selected, the header fills the rest rather than toggling",
     async ({ actor }) => {
       const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+      await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
       const all = countWeekdayInMonth(YEAR, MONTH_INDEX, MONDAY);
 
@@ -96,7 +96,7 @@ const gridStructure = configureTest({ serverState: fixture() });
 gridStructure.describe("Weekday header — equivalence partitioning", () => {
   gridStructure("The calendar grid keeps its structure", async ({ actor }) => {
     const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-    await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+    await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
     // The seven headers in Monday-first order, as a row of named column
     // headers — the shape batch 2b.4 gave them so a screen reader announces

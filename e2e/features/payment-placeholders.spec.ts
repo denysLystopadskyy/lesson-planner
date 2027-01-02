@@ -2,7 +2,7 @@ import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
 import { openAccount } from "../ui/screenplay/tasks/account-tasks";
 
@@ -78,7 +78,7 @@ shipped.describe("Payment placeholders — state transition testing", () => {
       // This is the last screen before the text reaches a parent.
       const { reviewModal } = actor.abilityTo(BrowseTheWeb);
       await actor.attemptsTo(
-        openGroupCard("Payment Group"),
+        openGroup("Payment Group"),
         openPaymentMessageForMonth(MONTH),
       );
 
@@ -116,7 +116,7 @@ filledIn.describe("Payment placeholders — state transition testing", () => {
     const { reviewModal } = actor.abilityTo(BrowseTheWeb);
 
     await actor.attemptsTo(
-      openGroupCard("Payment Group"),
+      openGroup("Payment Group"),
       openPaymentMessageForMonth(MONTH),
     );
 

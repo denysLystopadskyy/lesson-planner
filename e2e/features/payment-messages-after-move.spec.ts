@@ -4,10 +4,8 @@ import { plannerState } from "../ui/support/planner-state";
 import { readStorageFixture } from "../ui/support/storage-fixtures";
 import type { Group } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
-import {
-  closeModalWithEscape,
-  openGroupCard,
-} from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
+import { openCalendar } from "../ui/screenplay/tasks/place-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
 import { reviewMessageText } from "../ui/screenplay/questions/review-questions";
 
@@ -92,7 +90,7 @@ moved.describe(
         for (const group of groups) {
           const months = monthsOf(group);
           if (months.length === 0) continue;
-          await actor.attemptsTo(openGroupCard(group.name));
+          await actor.attemptsTo(openGroup(group.name));
           for (const month of months) {
             await actor.attemptsTo(openPaymentMessageForMonth(month));
             const text = await (
@@ -102,7 +100,7 @@ moved.describe(
             await reviewModal.page.keyboard.press("Escape");
             await expect(reviewModal.textarea).toBeHidden();
           }
-          await actor.attemptsTo(closeModalWithEscape());
+          await actor.attemptsTo(openCalendar());
         }
 
         expect(after).toEqual(before);

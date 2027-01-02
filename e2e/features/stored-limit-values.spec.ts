@@ -75,7 +75,9 @@ failedMove.describe(
           await expect(page.getByRole("alert")).toContainText(
             "Your planner could not be opened in the new version. Nothing was changed.",
           );
-          await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+          await expect(
+            page.getByRole("navigation", { name: "Places" }),
+          ).toHaveCount(0);
 
           // and the account has not moved: the old documents are as they were.
           const documents = await request.get("/api/documents", {

@@ -1,5 +1,6 @@
 import { promises as fs } from "fs";
 import type { APIRequestContext, Page } from "@playwright/test";
+import { PlacesBar } from "../ui/pages/places-bar";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { plannerKeys } from "../ui/support/planner-keys";
@@ -27,11 +28,8 @@ import {
   importCsv,
   undoImport,
 } from "../ui/screenplay/tasks/csv-tasks";
-import {
-  addGroup,
-  closeModalWithEscape,
-  openGroupCard,
-} from "../ui/screenplay/tasks/group-tasks";
+import { addGroup, openGroup } from "../ui/screenplay/tasks/group-tasks";
+import { openCalendar } from "../ui/screenplay/tasks/place-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
 
 /**
@@ -179,6 +177,7 @@ nonEmpty.describe("C6 Import in remote mode — scenario-based", () => {
         backToPlanner(),
       );
 
+      await new PlacesBar(page).openGroups();
       await expect(page.getByTestId("group-card-name")).toHaveText([
         "Monday Beginners",
         "Thursday Advanced",
@@ -256,6 +255,7 @@ nonEmpty.describe(
         // from before the import over the newer data she has just been shown.
         await expect(page.locator("#undoImportBtn")).toHaveCount(0);
         await actor.attemptsTo(backToPlanner());
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toHaveText([
           "From Another Device",
         ]);
@@ -305,6 +305,7 @@ nonEmpty.describe(
         await dialog.getByRole("button", { name: "Reload" }).click();
         await expect(dialog).toHaveCount(0);
         await actor.attemptsTo(backToPlanner());
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toHaveText([
           "From Another Device",
         ]);
@@ -439,7 +440,7 @@ nonEmpty.describe(
         const message = page.locator("#reviewTextarea");
         await refusedImport({ actor, page, request, token, file }, async () => {
           await actor.attemptsTo(
-            openGroupCard("Alpha"),
+            openGroup("Alpha"),
             openPaymentMessageForMonth("2030-05"),
           );
           await expect(message).toHaveValue("From her file");
@@ -449,7 +450,7 @@ nonEmpty.describe(
 
         await expect(page.locator("#conflictModal")).toHaveCount(0);
         await expect(page.locator("#reviewModal")).toHaveCount(0);
-        await expect(page.locator("#groupModal")).toHaveCount(0);
+        await expect(page.locator("#groupPage")).toHaveCount(0);
       },
     );
 
@@ -458,19 +459,20 @@ nonEmpty.describe(
       async ({ actor, page, request, sessionToken }, testInfo) => {
         const token = tokenOf(sessionToken);
         const file = testInfo.outputPath("her-backup.json");
-        const { groupModal } = actor.abilityTo(BrowseTheWeb);
-        // Given the refused import, and a group of it that she left with Back,
-        await refusedImport({ actor, page, request, token, file }, () =>
-          actor.attemptsTo(openGroupCard("Alpha")),
-        );
+        const { groupPage } = actor.abilityTo(BrowseTheWeb);
+        // Given the refused import, and the form of its group that she left
+        // with Back,
+        await refusedImport({ actor, page, request, token, file }, async () => {
+          await actor.attemptsTo(openGroup("Alpha"));
+          await groupPage.enterEditMode();
+        });
         await page.goBack();
-        await expect(groupModal.modal).toHaveCount(0);
+        await expect(groupPage.groupNameInput).toHaveCount(0);
 
-        // when she clicks Reload, goes Forward to the group and edits it,
+        // when she clicks Reload, and goes Forward to the form,
         const { answer } = await reloadOnItsWay(page);
         await page.goForward();
-        await groupModal.enterEditMode();
-        await expect(groupModal.groupNameInput).toHaveValue("Alpha");
+        await expect(groupPage.groupNameInput).toHaveValue("Alpha");
         // and the load answers, and she presses Save if it is there,
         answer();
         await expect(page.locator("#conflictModal")).toHaveCount(0);
@@ -484,8 +486,9 @@ nonEmpty.describe(
           "Monday Beginners",
           "Thursday Advanced",
         ]);
-        await expect(groupModal.modal).toHaveCount(0);
-        await expect(page).not.toHaveURL(/#\/group/);
+        // The address is the one of a group that is gone, so Groups is shown.
+        await expect(groupPage.groupNameInput).toHaveCount(0);
+        await expect(page.locator("#groupsPage")).toBeVisible();
       },
     );
 
@@ -645,12 +648,12 @@ nonEmpty.describe(
         const token = tokenOf(sessionToken);
         const file = testInfo.outputPath("her-backup.json");
         await refusedImport({ actor, page, request, token, file }, () =>
-          actor.attemptsTo(openGroupCard("Alpha")),
+          actor.attemptsTo(openGroup("Alpha")),
         );
         await page.goBack();
         const { answer } = await reloadOnItsWay(page);
         await page.goForward();
-        await expect(page.locator("#groupModal")).toBeVisible();
+        await expect(page.locator("#groupPage")).toBeVisible();
         await page.evaluate(() => {
           const back = window.history.back.bind(window.history);
           window.history.back = () => {
@@ -666,6 +669,7 @@ nonEmpty.describe(
         // then she is still in the app, on the planner.
         await quietFor(page, 1000);
         expect(page.url()).toMatch(/^http:\/\/localhost:4173\//);
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toHaveCount(2);
       },
     );
@@ -760,8 +764,9 @@ nonEmpty.describe(
         // when her next save shows it and the tab loads it,
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toContainText([
           "From Another Device",
         ]);
@@ -813,6 +818,7 @@ nonEmpty.describe(
           (window as unknown as { shownState: string }).shownState = "visible";
           document.dispatchEvent(new Event("visibilitychange"));
         });
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toHaveText([
           "New Start",
         ]);
@@ -836,8 +842,9 @@ nonEmpty.describe(
         ]);
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toContainText([
           "From Another Device",
         ]);
@@ -850,7 +857,7 @@ nonEmpty.describe(
         await expect(indicator(page)).toHaveText(SAVED);
         await actor.attemptsTo(
           addGroup({ name: "Saturday Seniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         await expect(indicator(page)).toHaveText(SAVED);
 
@@ -870,7 +877,7 @@ nonEmpty.describe(
 
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         await expect(indicator(page)).toHaveText(SAVED);
 
@@ -918,7 +925,7 @@ nonEmpty.describe(
         const loading = page.waitForRequest("**/api/planner/open");
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         await loading;
 

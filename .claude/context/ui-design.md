@@ -95,22 +95,35 @@ approved the full system on a question card: "Approve it as shown".
 - **Three things that the system does not say, decided with the pictures of 10.1**
   (owner, 2027-01-01, "Approve as shown"): a main button on the green header has a light
   edge; a problem in the saved line stands on the ground of a warning message there;
-  the title of the page is 28 pixels on a phone and 34 from 640 pixels on.
+  the title of the page is 28 pixels on a phone and 34 from 640 pixels on. Since fix
+  round 1 of batch 10.3 the title in the header is 22 pixels from 640, 28 from 720 and 34
+  from 800, so that it stays on one line.
 - **Parts that batch [10.2](../../docs/plan/p10-02-account.md) added,** from its approved
   demo: a question of the app (`QuestionDialog`: its buttons say what they do, and the
   safe one has the focus; on a phone each has a line of its own, the main one on top);
   the reason of a refused value in the place of the help line (`.field-help`,
   `.field-error`); "saved" beside the button that saved (`.saved-line`); and a button
   that looks like a link inside a sentence (`button.link`, 44 pixels high to the touch).
+- **Parts that batch [10.3](../../docs/plan/p10-03-three-places.md) added,** from its approved
+  demo: the bar of the three places (58 pixels high at the foot of a phone, paper, with a
+  green line over the current place; in the header from 640 pixels on); a row with one main
+  action at its end (`GroupRows.module.css`); a page with a title, its actions beside it and a
+  quiet way back; "Nothing here yet" with the first step as its button (`NoGroups`).
+- **The bar is for places and holds no action.** A new page gives it room
+  (`--places-height`), and no control may end under it.
+- **The hover look of the bar is only for a mouse** (`@media (hover: hover)`). A phone keeps
+  `:hover` on what was tapped last, so the place she had left looked chosen (batch 10.3). The other
+  buttons still have the general `button:hover`, so one that stays on the screen, the arrows of a
+  month for example, keeps its darker ground until the next tap. That says nothing wrong.
+- **Look at 768 pixels too,** not only at a phone and a laptop (batch 10.3, fix round 1). Between
+  640 and 864 a row has one column of buttons. A name breaks only between words.
 - **New UI uses it.** A demo in Claude design starts from these tokens and parts.
 - **On a phone of 375 × 667 or larger the first group is in view without a scroll** (owner, 2027-01-01, "Fix the phone first",
-  then "3. The fix (Recommended)"). Under 640 pixels the words on the header and week buttons are 14
-  pixels, and every control after the title shares one wrapping row; all stay 44 pixels high.
-  `look-of-controls.spec.ts` holds the place of the first group at 375 × 667: 382 with the start card
-  and 311 without it, since batch 10.2 took a line out of the header (434 and 363 before). On a smaller
-  phone it can stand lower: at 320 × 568 it starts at 486, and its foot is at 576, so 8 pixels are
-  below the edge there. Do not raise its limit without
-  the owner.
+  then "3. The fix (Recommended)"). Since batch 10.3 the groups are on the page Groups, and its
+  **Copy message** is in view too. `look-of-controls.spec.ts` holds the first row at 206 pixels,
+  and at 280 with the start card, and **Copy message** above the bar after an import and after a
+  refused save (owner, 2027-01-01, "Approve as shown"; before, on the main page: 311 and 382).
+  Under 640 pixels every control is 44 pixels high. Do not raise a limit without the owner.
 - **An approval card names everything that moves, in words,** and the pictures of a phone are
   at full size. In batch 10.1 a small picture hid a move of 190 pixels from the owner.
 - **Four rules to know before you draw:**

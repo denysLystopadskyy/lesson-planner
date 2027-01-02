@@ -72,6 +72,20 @@ export const PencilIcon = ({ size }: IconProps) => (
   </svg>
 );
 
+/** Two people: the place Groups, in the bar of a phone. */
+export const GroupsIcon = ({ size }: IconProps) => (
+  <svg {...base(size)}>
+    <path d="M9 4a3.8 3.8 0 1 1 0 7.6A3.8 3.8 0 0 1 9 4ZM1.8 20v-1.8C1.8 15 5 13.2 9 13.2s7.2 1.8 7.2 5V20H1.8ZM16 4.4a3.5 3.5 0 0 1 .6 6.9 5.7 5.7 0 0 0-.6-6.9Zm2.2 15.6v-1.8c0-1.7-.7-3.2-1.9-4.3 3.3.2 5.9 1.7 5.9 4.3V20h-4Z" />
+  </svg>
+);
+
+/** One person: the place Account, in the bar of a phone. */
+export const PersonIcon = ({ size }: IconProps) => (
+  <svg {...base(size)}>
+    <path d="M12 3a4.4 4.4 0 1 1 0 8.8A4.4 4.4 0 0 1 12 3ZM3.5 21v-2c0-3.5 3.8-5.4 8.5-5.4s8.5 1.9 8.5 5.4v2h-17Z" />
+  </svg>
+);
+
 /** Month navigation, back a month. */
 export const ChevronLeftIcon = ({ size }: IconProps) => (
   <svg {...base(size)}>
