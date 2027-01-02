@@ -14,6 +14,7 @@ import type {
   Versioned,
 } from "../../shared/planner/types";
 import { withGroupTimes, withTimeZone } from "./lesson-times";
+import { chargedLessons } from "./message";
 import {
   afterSave,
   bytesOf,
@@ -1195,17 +1196,159 @@ describe("C7 keep mine or use the saved one, for each reason — decision table 
       expect(changesOf(next.items, next.view)).toEqual([]);
     });
 
-    it("keep mine: the saved lesson takes my values; my lesson's old row is deleted", () => {
+    // Changed on purpose by batch 8.12. Until then their lesson took my values
+    // and my stored lesson was deleted, so two paid lessons became one.
+    it("keep mine: no lesson is lost: mine goes back to its saved day, theirs keeps the day", () => {
       const next = resolve(items, withSaved, conflicts, "mine");
-      expect(changesOf(next.items, next.view)).toEqual([
-        {
-          kind: "lesson",
-          id: theirs.id,
-          base: V2,
-          value: { ...moved, id: theirs.id },
-        },
-        { kind: "lesson", id: saved.id, base: V1, deleted: true },
+      expect(next.items.lessons).toEqual([l, saved, theirs]);
+      expect(changesOf(next.items, next.view)).toEqual([]);
+    });
+  });
+
+  describe("8.12 C1 keep mine on a taken day, by what the server holds of my lesson — decision table testing", () => {
+    // Invented: Tuesdays that I moved to Thursdays. The phone added one.
+    const tuesday = lesson(g.id, {
+      localDate: "2027-06-22",
+      startTime: "17:00",
+      chargedMonth: "2027-06",
+    });
+    const nextTuesday = lesson(g.id, {
+      localDate: "2027-06-29",
+      startTime: "17:00",
+      chargedMonth: "2027-06",
+    });
+    const theirs = lesson(g.id, {
+      localDate: "2027-06-24",
+      startTime: "11:00",
+      chargedMonth: "2027-06",
+    });
+    const taken = (id: string): Conflict => ({
+      kind: "lesson",
+      id,
+      reason: "day-taken",
+      current: at(theirs, V2),
+    });
+    const thursday = { ...tuesday, localDate: "2027-06-24" };
+    const nextThursday = { ...nextTuesday, localDate: "2027-07-01" };
+    const base = viewWith([g], [tuesday, nextTuesday]);
+    const keep = (
+      mine: LessonItem[],
+      conflicts: Conflict[] = [taken(tuesday.id)],
+      from = base,
+    ) => {
+      const next = resolve(
+        itemsFrom(from, { lessons: mine }),
+        from,
+        conflicts,
+        "mine",
+      );
+      return {
+        lessons: next.items.lessons,
+        sent: changesOf(next.items, next.view),
+      };
+    };
+
+    it("saved on another day: it goes back alone, and the rest of the change stays and is sent", () => {
+      const { lessons, sent } = keep([thursday, nextThursday]);
+      expect(lessons).toEqual([tuesday, nextThursday, theirs]);
+      expect(sent).toEqual([
+        { kind: "lesson", id: nextTuesday.id, base: V1, value: nextThursday },
       ]);
+    });
+
+    it("saved on another day, with a new time: the old day and the old time are back", () => {
+      const { lessons } = keep([
+        { ...thursday, startTime: "18:30" },
+        nextThursday,
+      ]);
+      expect(lessons[0]).toEqual(tuesday);
+    });
+
+    it("its old day has a new lesson of mine: the saved one keeps the day, one lesson for each day", () => {
+      const added = lesson(g.id, { localDate: "2027-06-22" });
+      const { lessons, sent } = keep([thursday, nextThursday, added]);
+      expect(lessons).toEqual([tuesday, nextThursday, theirs]);
+      expect(sent.map((change) => change.id)).toEqual([nextTuesday.id]);
+    });
+
+    it("its old day has another saved lesson that I moved there: that one goes back too", () => {
+      const monday = lesson(g.id, { localDate: "2027-06-21" });
+      const from = viewWith([g], [monday, tuesday, nextTuesday]);
+      const { lessons, sent } = keep(
+        [{ ...monday, localDate: "2027-06-22" }, thursday, nextThursday],
+        [taken(tuesday.id)],
+        from,
+      );
+      expect(lessons).toEqual([monday, tuesday, nextThursday, theirs]);
+      expect(sent.map((change) => change.id)).toEqual([nextTuesday.id]);
+    });
+
+    it("the same, and that one was changed on the phone: it goes back to the phone's version, and overwrites nothing", () => {
+      const monday = lesson(g.id, { localDate: "2027-06-21" });
+      const changed = { ...monday, startTime: "12:00" };
+      const from = viewWith([g], [monday, tuesday, nextTuesday]);
+      const { lessons, sent } = keep(
+        [{ ...monday, localDate: "2027-06-22" }, thursday, nextThursday],
+        [
+          taken(tuesday.id),
+          {
+            kind: "lesson",
+            id: monday.id,
+            reason: "newer",
+            current: at(changed, V2),
+          },
+        ],
+        from,
+      );
+      expect(lessons).toEqual([changed, tuesday, nextThursday, theirs]);
+      expect(sent.map((change) => change.id)).toEqual([nextTuesday.id]);
+    });
+
+    it("saved as called off, and I undid that on its own day: it is called off again, and no lesson is lost", () => {
+      const waits: LessonItem = {
+        ...tuesday,
+        localDate: theirs.localDate,
+        status: "postponed",
+        calledOff: "teacher",
+      };
+      const undone: LessonItem = { ...waits, status: "planned" };
+      delete undone.calledOff;
+      const { lessons, sent } = keep(
+        [undone],
+        [taken(waits.id)],
+        viewWith([g], [waits]),
+      );
+      expect(lessons).toEqual([waits, theirs]);
+      expect(sent).toEqual([]);
+    });
+
+    it("never saved: theirs takes my values and keeps its id, as before", () => {
+      const added = { ...lesson(g.id), ...thursday, id: uuid() };
+      const { lessons, sent } = keep(
+        [tuesday, nextTuesday, added],
+        [taken(added.id)],
+      );
+      const kept = { ...added, id: theirs.id };
+      expect(lessons).toEqual([tuesday, nextTuesday, kept]);
+      expect(sent).toEqual([
+        { kind: "lesson", id: theirs.id, base: V2, value: kept },
+      ]);
+    });
+
+    /**
+     * The other way to a new day: a move makes a new lesson. The design of
+     * 2026-12-17 says that theirs takes its values, so one paid lesson is gone.
+     */
+    it.skip("DEF-099: the new lesson of a move, on a day that the phone took, makes no paid lesson disappear", () => {
+      const target = { ...thursday, id: uuid() };
+      const moved: LessonItem = {
+        ...tuesday,
+        status: "moved",
+        movedTo: target.id,
+        calledOff: "teacher-late",
+      };
+      const { lessons } = keep([moved, target], [taken(target.id)]);
+      expect(chargedLessons(lessons, g.id, "2027-06")).toHaveLength(2);
     });
   });
 

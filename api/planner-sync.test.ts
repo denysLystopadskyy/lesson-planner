@@ -720,4 +720,106 @@ describe("Defects of moves, fixed and pinned — error guessing", () => {
     };
     expect(await useSaved(token, items, laptop.view)).toEqual(["saved"]);
   });
+
+  /**
+   * Batch 8.12: a schedule change is the first action that gives a stored
+   * lesson another day. Invented: a group on Mondays and Tuesdays, and the
+   * laptop moves the Tuesdays to Thursdays.
+   */
+  describe("8.12 C3 a schedule change on two devices, against the real server — scenario-based testing", () => {
+    const TUESDAYS = ["2027-06-15", "2027-06-22", "2027-06-29"];
+    const THURSDAYS = ["2027-06-17", "2027-06-24", "2027-07-01"];
+    const shape = (lessons: LessonItem[]) =>
+      lessons
+        .map(({ id, localDate, chargedMonth }) => ({
+          id,
+          localDate,
+          chargedMonth,
+        }))
+        .sort((a, b) => a.localDate.localeCompare(b.localDate));
+
+    /** Both devices hold the Tuesdays; the laptop has changed them, unsaved. */
+    const aScheduleChange = async () => {
+      const setup = await twoDevices((groupId) =>
+        TUESDAYS.map((localDate) =>
+          lesson(groupId, { localDate, chargedMonth: "2027-06" }),
+        ),
+      );
+      const { laptop } = setup;
+      const withUsual = (
+        items: PlannerItems,
+        usualTimes: PlannerItems["groups"][number]["usualTimes"],
+      ) => items.groups.map((entry) => ({ ...entry, usualTimes }));
+      const before = await save(setup.token, {
+        ...laptop,
+        items: {
+          ...laptop.items,
+          groups: withUsual(laptop.items, { "2": "17:00" }),
+        },
+      });
+      const phone = await device(setup.token);
+      const mine: PlannerItems = {
+        ...before.items,
+        groups: withUsual(before.items, { "4": "17:00" }),
+        lessons: before.items.lessons.map((entry) => ({
+          ...entry,
+          localDate:
+            THURSDAYS[TUESDAYS.indexOf(entry.localDate)] ?? entry.localDate,
+        })),
+      };
+      return { ...setup, phone, before, mine };
+    };
+
+    it("the phone added a lesson on a new day, and I keep my screen: every paid lesson is still there", async () => {
+      const { token, g, phone, before, mine } = await aScheduleChange();
+      const theirs = lesson(g.id, {
+        localDate: "2027-06-24",
+        chargedMonth: "2027-06",
+      });
+      await addOn(token, phone, theirs);
+      const conflicts = await conflictsOf(token, mine, before.view);
+      expect(conflicts.map(({ reason }) => reason)).toEqual(["day-taken"]);
+      const next = resolve(mine, before.view, conflicts, "mine");
+      await save(token, { ...before, ...next });
+      const [first, second, third] = before.items.lessons;
+      const stored = (await device(token)).items;
+      expect(shape(stored.lessons)).toEqual(
+        shape([
+          { ...theirs, localDate: "2027-06-24" },
+          { ...(first as LessonItem), localDate: "2027-06-17" },
+          second as LessonItem,
+          { ...(third as LessonItem), localDate: "2027-07-01" },
+        ]),
+      );
+      expect(stored.groups[0]?.usualTimes).toEqual({ "4": "17:00" });
+    });
+
+    it.each([
+      ["renamed the group", "group"],
+      ["added a lesson on a new day", "lesson"],
+    ] as const)(
+      "the phone %s, and I use the saved version: the whole change is gone, and nothing is sent",
+      async (_title, kind) => {
+        const { token, g, phone, before, mine } = await aScheduleChange();
+        const theirs = lesson(g.id, { localDate: "2027-06-24" });
+        const onPhone: PlannerItems =
+          kind === "group"
+            ? {
+                ...phone.items,
+                groups: phone.items.groups.map((entry) => ({
+                  ...entry,
+                  name: "Renamed",
+                })),
+              }
+            : { ...phone.items, lessons: [...phone.items.lessons, theirs] };
+        await save(token, { ...phone, items: onPhone });
+        const conflicts = await conflictsOf(token, mine, before.view);
+        expect(conflicts.map((entry) => entry.kind)).toEqual([kind]);
+        const next = resolve(mine, before.view, conflicts, "saved");
+        expect(changesOf(next.items, next.view)).toEqual([]);
+        expect(shape(next.items.lessons)).toEqual(shape(onPhone.lessons));
+        expect(next.items.groups).toEqual(onPhone.groups);
+      },
+    );
+  });
 });
