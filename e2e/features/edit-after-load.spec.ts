@@ -126,7 +126,7 @@ signedIn.describe("C16 an edit around a load — random testing", () => {
       /** Closes the group's dialog, so the next click opens another one. */
       const closeGroup = async () => {
         await page.keyboard.press("Escape");
-        await expect(page.locator("#groupModal")).toHaveCount(0);
+        await expect(page.locator("#groupPage")).toHaveCount(0);
       };
       const groupA = async () => {
         const planner = await openServer(request, token);

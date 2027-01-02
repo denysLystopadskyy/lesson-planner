@@ -1,0 +1,48 @@
+/*
+ * The form of a group (`GroupEditor.tsx`): one to four fields on a line.
+ *
+ * `.field` and `.field label` stay in the global sheet: other forms use them
+ * too. The rules here that reach them do so through `:global`, which is the
+ * honest signal that the boundary is being crossed.
+ */
+
+.infoForm {
+  display: flex;
+  gap: 0 var(--space-5);
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.infoForm .formActions {
+  display: flex;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0 auto;
+  justify-content: flex-end;
+  flex-basis: 100%;
+}
+
+.infoForm :global(.field) {
+  flex: 1;
+}
+
+.infoForm .priceDetails {
+  display: flex;
+  gap: var(--space-4);
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.infoForm .timesFields {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.infoForm .nameField {
+  flex: 1 1 240px;
+}
+
+/* The refusal has a line of its own between the fields. */
+.infoForm .refusal {
+  flex-basis: 100%;
+  margin: 0 0 var(--space-5);
+}

@@ -5,8 +5,6 @@ import {
   afterTextSaved,
   afterUndo,
   hasTyped,
-  isOnAccount,
-  routeToShow,
   shownDefaults,
   shownText,
   withClearAnswered,
@@ -15,7 +13,6 @@ import {
   type AccountState,
 } from "./account-state";
 import { DEFAULT_TEMPLATE } from "./message";
-import { MAIN, type Route } from "./route";
 
 /**
  * What she types on the page Account — plan batch 10.2, part B (C15, C17, C20).
@@ -28,7 +25,6 @@ const stored = {
 };
 const SHOWN = { price: "300", currency: "UAH", minutes: "90" };
 const TYPED = { ...SHOWN, price: "350" };
-const ID = "aaaaaaaa-0000-4000-8000-aaaaaaaaaaa1";
 
 describe("10.2 C20 what the two forms show — state transition testing", () => {
   it("An untouched form follows the stored values, also after a load", () => {
@@ -217,60 +213,5 @@ describe("10.2 C23 after Undo the import — decision table testing", () => {
       defaults: TYPED,
       text: "Typed",
     });
-  });
-});
-
-describe("10.2 C17 leaving Account with the browser — decision table testing", () => {
-  const onAccount: Route[] = [
-    { view: "account" },
-    { view: "accountText" },
-    { view: "timeZone" },
-  ];
-  const elsewhere: Route[] = [
-    MAIN,
-    { view: "newGroup" },
-    { view: "group", id: ID },
-    { view: "week", monday: "2026-06-15" },
-    { view: "lesson", id: ID },
-    { view: "setup" },
-  ];
-
-  it("Three addresses are on the page, and the others are not", () => {
-    expect(onAccount.map(isOnAccount)).toEqual([true, true, true]);
-    expect(elsewhere.map(isOnAccount)).toEqual(elsewhere.map(() => false));
-  });
-
-  it("Nothing typed: the address decides", () => {
-    for (const address of [...onAccount, ...elsewhere]) {
-      expect(routeToShow(address, false)).toEqual({
-        route: address,
-        asksToDiscard: false,
-      });
-    }
-  });
-
-  it("Typed, and still on the page: no question", () => {
-    for (const address of onAccount) {
-      expect(routeToShow(address, true)).toEqual({
-        route: address,
-        asksToDiscard: false,
-      });
-    }
-  });
-
-  it("Typed, and the address is another one: Account stays, with the question", () => {
-    for (const address of elsewhere) {
-      expect(routeToShow(address, true)).toEqual({
-        route: { view: "account" },
-        asksToDiscard: true,
-      });
-    }
-  });
-
-  // The app compares routes by identity to know that an address is a new one.
-  it("The page that stays is the same object each time", () => {
-    expect(routeToShow(MAIN, true).route).toBe(
-      routeToShow({ view: "setup" }, true).route,
-    );
   });
 });

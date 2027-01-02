@@ -4,7 +4,7 @@ import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { formatCurrency } from "../ui/support/formatters";
 import { buildGroup } from "../ui/support/test-data";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
 import { reviewMessageText } from "../ui/screenplay/questions/review-questions";
 
@@ -59,7 +59,7 @@ golden.describe("Payment message — golden contract", () => {
   golden(
     "The generated message matches the golden file byte for byte",
     async ({ actor }) => {
-      await actor.attemptsTo(openGroupCard("Golden Group"));
+      await actor.attemptsTo(openGroup("Golden Group"));
       await actor.attemptsTo(openPaymentMessageForMonth(MONTH));
 
       const expected = readFixture("golden-payment-message.txt");
@@ -103,7 +103,7 @@ const allThree = configureTest({
 
 allThree.describe("Template placeholders — equivalence partitioning", () => {
   allThree("All three placeholders are substituted", async ({ actor }) => {
-    await actor.attemptsTo(openGroupCard("Placeholder Group"));
+    await actor.attemptsTo(openGroup("Placeholder Group"));
     await actor.attemptsTo(openPaymentMessageForMonth(MONTH));
 
     await expect(await actor.asks(reviewMessageText())).toHaveValue(
@@ -120,7 +120,7 @@ oneMissing.describe("Template placeholders — equivalence partitioning", () => 
   oneMissing(
     "A template that omits a placeholder simply lacks that value",
     async ({ actor }) => {
-      await actor.attemptsTo(openGroupCard("Placeholder Group"));
+      await actor.attemptsTo(openGroup("Placeholder Group"));
       await actor.attemptsTo(openPaymentMessageForMonth(MONTH));
 
       // No error, no empty marker — the other two are just absent.
@@ -141,7 +141,7 @@ unknownPlaceholder.describe(
     unknownPlaceholder(
       "An unknown placeholder is left in the message as literal text",
       async ({ actor }) => {
-        await actor.attemptsTo(openGroupCard("Placeholder Group"));
+        await actor.attemptsTo(openGroup("Placeholder Group"));
         await actor.attemptsTo(openPaymentMessageForMonth(MONTH));
 
         // `{{student}}` is not a thing, and `{{Total}}` differs in case from

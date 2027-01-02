@@ -1,3 +1,4 @@
+import { PlacesBar } from "../ui/pages/places-bar";
 import { configureTest } from "../ui/fixtures/test";
 import { expect } from "@playwright/test";
 import { plannerState } from "../ui/support/planner-state";
@@ -57,7 +58,7 @@ csp.describe(
     /**
      * A policy nobody has exercised is a guess. This walks the surfaces that
      * would break first — every dialog, and the one component that sets a style
-     * from JavaScript (`GroupModal`'s date section) — and fails on any violation
+     * from JavaScript (`GroupPage`'s date section) — and fails on any violation
      * the browser reports.
      *
      * The collector is proved before it is trusted: an inline script is injected
@@ -76,12 +77,13 @@ csp.describe(
           if (text.includes("Content Security Policy")) violations.push(text);
         });
 
-        // Open every dialog. `GroupModal` is the one that sets a style from
-        // JavaScript, which is what `style-src 'self'` would block if React wrote a
-        // style attribute rather than going through the CSSOM.
-        await page.getByRole("button", { name: "Policy Group" }).click();
-        await expect(page.getByRole("dialog")).toBeVisible();
-        await page.keyboard.press("Escape");
+        // Open every place. React goes through the CSSOM for a style, so
+        // `style-src 'self'` does not block one.
+        await new PlacesBar(page).openGroups();
+        await page
+          .getByRole("button", { name: "Policy Group", exact: true })
+          .click();
+        await expect(page.locator("#groupPage")).toBeVisible();
 
         // Account, and one of its questions (batch 10.2).
         await page.getByRole("button", { name: "Account" }).click();

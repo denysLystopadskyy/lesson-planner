@@ -1,7 +1,8 @@
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
+import { openGroups } from "../ui/screenplay/tasks/place-tasks";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 
 /**
@@ -72,18 +73,20 @@ const contractTest = configureTest({
 });
 
 contractTest(
-  "Group card exposes its two testids and two dataset hooks",
+  "The row of a group exposes its two testids and two dataset hooks",
   async ({ actor }) => {
     const { planner } = actor.abilityTo(BrowseTheWeb);
-    const card = planner.groupCard("Contract Group");
+    await actor.attemptsTo(openGroups());
+    const card = planner.groupRow("Contract Group");
 
-    await expect(card, "the card is located by data-group-name").toBeVisible();
+    await expect(card, "the row is located by data-group-name").toBeVisible();
     await expect(card).toHaveAttribute("data-group-index", "0");
     await expect(card.getByTestId("group-card-name")).toHaveText(
       "Contract Group",
     );
     await expect(card.getByTestId("group-card-lesson-count")).toHaveText(
-      "2 planned lessons",
+      // For the month of the page, since batch 10.3: June 2026 here.
+      "in June",
     );
   },
 );
@@ -92,12 +95,12 @@ contractTest(
   "Month row exposes its view-mode testids and dataset hook",
   async ({ actor }) => {
     const { monthlyOverrides } = actor.abilityTo(BrowseTheWeb);
-    await actor.attemptsTo(openGroupCard("Contract Group"));
+    await actor.attemptsTo(openGroup("Contract Group"));
 
     const row = monthlyOverrides.rowByMonthKey(SEEDED_MONTH);
     await expect(row, "the row is located by data-month-key").toBeVisible();
     await expect(monthlyOverrides.lessonCount(SEEDED_MONTH)).toHaveText(
-      "(2 lessons)",
+      "each person, 2 lessons",
     );
     await expect(row.getByTestId("month-name")).toContainText("March 2030");
     await expect(monthlyOverrides.totalText(SEEDED_MONTH)).toContainText("400");
@@ -111,9 +114,9 @@ contractTest(
 contractTest(
   "Calendar exposes the weekday, date and day hooks",
   async ({ actor }) => {
-    const { groupModal, calendarEditor } = actor.abilityTo(BrowseTheWeb);
-    await actor.attemptsTo(openGroupCard("Contract Group"));
-    await groupModal.editScheduleButton.click();
+    const { groupPage, calendarEditor } = actor.abilityTo(BrowseTheWeb);
+    await actor.attemptsTo(openGroup("Contract Group"));
+    await groupPage.editScheduleButton.click();
 
     await expect(calendarEditor.container).toBeVisible();
 
@@ -148,26 +151,22 @@ contractTest(
 contractTest(
   "The inline month price input is gone, and stays gone",
   async ({ actor }) => {
-    const { groupModal, page } = actor.abilityTo(BrowseTheWeb);
-    await actor.attemptsTo(openGroupCard("Contract Group"));
+    const { groupPage, page } = actor.abilityTo(BrowseTheWeb);
+    await actor.attemptsTo(openGroup("Contract Group"));
 
     // In view mode the row shows the price it always did. This is the control
     // the deleted input was a second, unreachable way of changing.
     await expect(page.getByTestId("price-per-lesson").first()).toBeVisible();
 
-    await groupModal.editScheduleButton.click();
+    await groupPage.editScheduleButton.click();
 
     await expect(
       page.getByTestId("month-price-input"),
       "DEF-017 deleted this control; the calendar's bulk price sets a month price now",
     ).toHaveCount(0);
 
-    // `price-per-lesson` is still rendered while the calendar is open — it is
-    // simply inside `#monthlySection`, which the editor hides. That hiding is
-    // the mechanism that made the deleted input unreachable, so asserting it
-    // here keeps the reason for the deletion in view.
-    await expect(page.getByTestId("price-per-lesson").first()).toBeAttached();
-    await expect(page.getByTestId("price-per-lesson").first()).toBeHidden();
+    // The list of months is on another page than the calendar since batch 10.3.
+    await expect(page.getByTestId("price-per-lesson")).toHaveCount(0);
   },
 );
 
@@ -179,7 +178,7 @@ contractTest(
 contractTest(
   "Every frozen hook is present across the states that render it",
   async ({ actor }) => {
-    const { planner, groupModal, page } = actor.abilityTo(BrowseTheWeb);
+    const { planner, groupPage, page } = actor.abilityTo(BrowseTheWeb);
     const seen = new Set<string>();
 
     const collect = async () => {
@@ -204,13 +203,14 @@ contractTest(
       ).forEach((attr) => seen.add(attr));
     };
 
-    await expect(planner.groupCard("Contract Group")).toBeVisible();
-    await collect(); // group list
-    await actor.attemptsTo(openGroupCard("Contract Group"));
-    await collect(); // group modal, view mode
-    await groupModal.editScheduleButton.click();
+    await actor.attemptsTo(openGroups());
+    await expect(planner.groupRow("Contract Group")).toBeVisible();
+    await collect(); // the rows of Groups
+    await actor.attemptsTo(openGroup("Contract Group"));
+    await collect(); // the page of a group
+    await groupPage.editScheduleButton.click();
     await expect(page.locator("[data-date]").first()).toBeVisible();
-    await collect(); // calendar, edit mode
+    await collect(); // its lesson dates
 
     const missing = [...FROZEN_TESTIDS, ...FROZEN_DATASET_HOOKS].filter(
       (name) => !seen.has(name),

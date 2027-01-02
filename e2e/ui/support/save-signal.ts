@@ -25,6 +25,12 @@ import type { Page, Response } from "@playwright/test";
  * wait starts before the edit, so the answer cannot arrive unseen. That is the
  * order Playwright documents for `waitForResponse`.
  *
+ * **No earlier edit may be on its way.** The app sends a save one second after
+ * the last edit. With an earlier edit unsent, or its answer out, the next answer
+ * is the one to that edit, and the spec reads the server too early (DEF-088,
+ * proven on 2027-01-01). After two edits in a row ask the server with
+ * `expect.poll` until it has the value.
+ *
  * A spec that only needs the server's copy can use `expect.poll` on the
  * server instead, as `remote-save.spec.ts` and `remote-import.spec.ts` do.
  */

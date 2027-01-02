@@ -32,7 +32,6 @@ type Props = {
    * at the top of the page then, and the button she pressed is far below it.
    */
   replacements: number;
-  onBackToPlanner: () => void;
   onChangeTimeZone: () => void;
   onSaveBackup: () => void;
   onLoadBackup: (file: File) => void;
@@ -52,7 +51,6 @@ export const AccountView = ({
   clear,
   olderBackup,
   replacements,
-  onBackToPlanner,
   onChangeTimeZone,
   onSaveBackup,
   onLoadBackup,
@@ -75,14 +73,9 @@ export const AccountView = ({
   const zoneNote = unknownZoneNote(timeZone);
   return (
     <section className={cx(styles.account)} aria-labelledby="account-heading">
-      <div className={cx(styles.head)}>
-        <h2 id="account-heading" ref={heading} tabIndex={-1}>
-          Account
-        </h2>
-        <button type="button" className="quiet" onClick={onBackToPlanner}>
-          Back to the planner
-        </button>
-      </div>
+      <h2 id="account-heading" ref={heading} tabIndex={-1}>
+        Account
+      </h2>
 
       {clear !== null && (
         <p role="status" className="info-notice">

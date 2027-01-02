@@ -7,10 +7,9 @@ import { expect, type Locator, type Page } from "@playwright/test";
  */
 export class AccountPage {
   readonly page: Page;
-  /** "Account" in the header. */
+  /** "Account", one of the three places. */
   readonly link: Locator;
   readonly section: Locator;
-  readonly backButton: Locator;
 
   readonly defaults: Locator;
   readonly priceInput: Locator;
@@ -45,9 +44,6 @@ export class AccountPage {
     this.page = page;
     this.link = page.getByTestId("account-link");
     this.section = page.getByRole("region", { name: "Account", exact: true });
-    this.backButton = this.section.getByRole("button", {
-      name: "Back to the planner",
-    });
 
     this.defaults = this.section.getByRole("region", {
       name: "Defaults for new groups",
@@ -100,8 +96,12 @@ export class AccountPage {
     await expect(this.section).toBeVisible();
   }
 
+  /** Away from Account, to Calendar. */
   async backToPlanner() {
-    await this.backButton.click();
+    await this.page
+      .getByRole("navigation", { name: "Places" })
+      .getByRole("button", { name: "Calendar", exact: true })
+      .click();
     await expect(this.section).toBeHidden();
   }
 

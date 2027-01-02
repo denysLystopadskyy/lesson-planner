@@ -5,6 +5,8 @@ import { plannerState } from "../ui/support/planner-state";
 import { serverGroupNames, tokenOf } from "../ui/support/server-state";
 import { buildGroup } from "../ui/support/test-data";
 import { AccountPage } from "../ui/pages/account-page";
+import { PlacesBar } from "../ui/pages/places-bar";
+import { PlannerPage } from "../ui/pages/planner-page";
 
 /**
  * A second press that she did not mean for the question — plan batch 10.2,
@@ -83,6 +85,13 @@ const boxOf = async (locator: Locator) => {
   return box;
 };
 
+/** Where the page ends for a finger: at the bar, or at the end of the screen. */
+const footOf = async (page: Page) => {
+  const height = page.viewportSize()?.height ?? 0;
+  const bar = await boxOf(new PlacesBar(page).calendarButton);
+  return bar.y > height / 2 ? bar.y : height;
+};
+
 /**
  * Scrolls until the button that asks lies under the dangerous answer, as far
  * as the page allows, and returns a point that is on both.
@@ -98,15 +107,25 @@ const pointOnBoth = async (page: Page, question: Question) => {
   await expect(dialog).toHaveCount(0);
 
   const before = await boxOf(opener);
-  await page.evaluate((by) => {
-    window.scrollBy({ top: by, behavior: "instant" });
-  }, before.y - answer.y);
+  // What lies under the bar of the three places cannot be pressed (10.3), so
+  // the button is brought to the answer, but not under the bar.
+  const foot = await footOf(page);
+  await page.evaluate(
+    (by) => {
+      window.scrollBy({ top: by, behavior: "instant" });
+    },
+    before.y - Math.min(answer.y, foot - before.height),
+  );
   const button = await boxOf(opener);
 
   const left = Math.max(button.x, answer.x);
   const right = Math.min(button.x + button.width, answer.x + answer.width);
   const top = Math.max(button.y, answer.y);
-  const bottom = Math.min(button.y + button.height, answer.y + answer.height);
+  const bottom = Math.min(
+    button.y + button.height,
+    answer.y + answer.height,
+    foot,
+  );
   // Without an overlap the second press would prove nothing.
   expect(right - left).toBeGreaterThan(4);
   expect(bottom - top).toBeGreaterThan(4);
@@ -506,5 +525,47 @@ teacher.describe(
       await page.keyboard.press("Escape");
       await expect(clear.dialog(page)).toHaveCount(0);
     });
+  },
+);
+
+/**
+ * Batch 10.3: until then the browser's own box asked this. **Delete Group** is
+ * the last control of its page, so on no screen does it lie under the answer,
+ * and the press is given on the answer itself.
+ */
+teacher.describe(
+  "10.3 C16 an early press on “Delete group” — boundary value analysis",
+  () => {
+    teacher(
+      `${String(WAIT_MS - 1)} ms after the question it answers nothing, and a later press does`,
+      async ({ page, request, sessionToken }) => {
+        const planner = new PlannerPage(page);
+        await page.setViewportSize({ width: 375, height: 667 });
+        await planner.openGroup("Monday Beginners");
+        await page.clock.pauseAt(new Date(FIXED_NOW.getTime() + 60_000));
+        await page.locator("#deleteGroupBtn").click();
+        const dialog = page.locator("#deleteGroupQuestion");
+        const yes = await boxOf(
+          dialog.getByRole("button", { name: "Delete group", exact: true }),
+        );
+        const press = () =>
+          page.mouse.click(yes.x + yes.width / 2, yes.y + yes.height / 2);
+
+        await page.clock.runFor(WAIT_MS - 1);
+        await press();
+        await page.clock.runFor(5_000);
+        await expect(dialog).toBeVisible();
+        expect(await serverGroupNames(request, tokenOf(sessionToken))).toEqual(
+          GROUPS,
+        );
+
+        await press();
+        await page.clock.resume();
+        await expect(dialog).toHaveCount(0);
+        await expect
+          .poll(() => serverGroupNames(request, tokenOf(sessionToken)))
+          .toEqual(["Wednesday Advanced"]);
+      },
+    );
   },
 );

@@ -14,7 +14,7 @@ import {
   exportCsv,
   importCsv,
 } from "../ui/screenplay/tasks/csv-tasks";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 import {
   monthRowLessonCount,
   monthRowPerLessonText,
@@ -131,7 +131,7 @@ importValidTest.describe("CSV import — decision table", () => {
       // The app asks before replacing (DEF-004), and `importCsv` says yes. The
       // question itself is `csv-import-safety.spec.ts`'s subject.
       await actor.attemptsTo(importCsv(csvPath));
-      await actor.attemptsTo(openGroupCard(importGroupName));
+      await actor.attemptsTo(openGroup(importGroupName));
 
       const expectedTotal = formatCurrency(
         importMonthPrice * importDates.length,
@@ -144,7 +144,7 @@ importValidTest.describe("CSV import — decision table", () => {
 
       await expect(
         await actor.asks(monthRowLessonCount(importContext.key)),
-      ).toHaveText(`(${String(importDates.length)} lessons)`);
+      ).toHaveText(`each person, ${String(importDates.length)} lessons`);
       await expect(
         await actor.asks(monthRowPerLessonText(importContext.key)),
       ).toContainText(expectedPerLesson);

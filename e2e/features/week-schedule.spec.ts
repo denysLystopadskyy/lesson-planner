@@ -1,10 +1,8 @@
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
-import {
-  closeModalWithEscape,
-  openGroupCard,
-} from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
+import { openCalendar } from "../ui/screenplay/tasks/place-tasks";
 import {
   openScheduleEditor,
   saveDateChanges,
@@ -179,11 +177,11 @@ withGroups.describe(
       async ({ actor }) => {
         await expect(await actor.asks(weekTitle())).toHaveText(THIS_WEEK);
         await actor.attemptsTo(
-          openGroupCard("Alpha"),
+          openGroup("Alpha"),
           openScheduleEditor(),
           selectCalendarDay(2026, 5, 16),
           saveDateChanges(),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         await expect(await actor.asks(weekLessons())).toHaveText([
           "Mon 15 Jun no time Alpha today",
@@ -244,11 +242,9 @@ withGroups.describe(
         await actor.attemptsTo(showNextWeek());
         await expect(await actor.asks(weekTitle())).toHaveText(NEXT_WEEK);
 
-        await actor.attemptsTo(openGroupCard("Alpha"));
-        // The page behind the dialog does not jump to this week.
-        await expect(await actor.asks(weekTitle())).toHaveText(NEXT_WEEK);
-
-        await actor.attemptsTo(closeModalWithEscape());
+        await actor.attemptsTo(openGroup("Alpha"));
+        // The week is not forgotten while she is on another page.
+        await actor.attemptsTo(openCalendar());
         await expect(await actor.asks(weekTitle())).toHaveText(NEXT_WEEK);
       },
     );

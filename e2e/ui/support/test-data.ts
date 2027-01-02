@@ -125,3 +125,28 @@ export const buildGroup = (options: Partial<Group> = {}): Group => {
     monthlyOverrides: normalizedOverrides,
   };
 };
+
+/**
+ * A group with lessons, as the app saves it: **Done** in the calendar writes a
+ * price for each month that has a day, and the payment message reads the months.
+ * `buildGroup({ dates })` alone has days and no month.
+ */
+export const buildTaughtGroup = ({
+  name,
+  price,
+  currency,
+  dates,
+}: Pick<Group, "name" | "price" | "currency" | "dates">): Group => {
+  const months = new Set(dates.map((date) => date.slice(0, 7)));
+  return buildGroup({
+    name,
+    price,
+    currency,
+    monthlyOverrides: Object.fromEntries(
+      [...months].map((month) => [
+        month,
+        { price, dates: dates.filter((date) => date.startsWith(month)) },
+      ]),
+    ),
+  });
+};

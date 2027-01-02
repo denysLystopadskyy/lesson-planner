@@ -344,3 +344,19 @@ export const giveUsualTimes = async (
     ),
   }));
 };
+
+/** Gives a group a number of participants and a usual time (batch 10.3). */
+export const giveDetails = async (
+  request: APIRequestContext,
+  token: string,
+  name: string,
+): Promise<void> => {
+  await editServer(request, token, (items) => ({
+    ...items,
+    groups: items.groups.map((group) =>
+      group.name === name
+        ? { ...group, participants: 4, usualTimes: { "1": "17:00" } }
+        : group,
+    ),
+  }));
+};

@@ -1,3 +1,4 @@
+import { answerQuestion } from "../ui/screenplay/tasks/account-tasks";
 import { faker } from "@faker-js/faker";
 import { configureTest, expect } from "../ui/fixtures/test";
 import {
@@ -13,7 +14,7 @@ import {
 } from "../ui/support/test-data";
 import { plannerState } from "../ui/support/planner-state";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 import {
   clearMonthSelection,
   openScheduleEditor,
@@ -64,7 +65,7 @@ scheduleTest.describe("Schedule editing — state transition testing", () => {
     const snapshotMonthIndex = 1;
 
     await actor.attemptsTo(
-      openGroupCard(scheduleGroup.name),
+      openGroup(scheduleGroup.name),
       openScheduleEditor(),
       setCalendarMonthYear(snapshotYear, snapshotMonthIndex),
     );
@@ -100,14 +101,14 @@ scheduleTest.describe("Schedule editing — state transition testing", () => {
 `,
     );
     await expect(web.calendarEditor.container).toBeVisible();
-    await expect(web.groupModal.monthlySection).toBeHidden();
+    await expect(web.groupPage.monthlySection).toBeHidden();
   });
 
   scheduleTest("Select individual dates", async ({ actor }) => {
     const { year, monthIndex, key } = pickMonthContext();
 
     await actor.attemptsTo(
-      openGroupCard(scheduleGroup.name),
+      openGroup(scheduleGroup.name),
       openScheduleEditor(),
       setCalendarMonthYear(year, monthIndex),
     );
@@ -132,7 +133,7 @@ scheduleTest.describe("Schedule editing — state transition testing", () => {
     const weekdayLabel = dayLabels[weekdayIndex];
 
     await actor.attemptsTo(
-      openGroupCard(scheduleGroup.name),
+      openGroup(scheduleGroup.name),
       openScheduleEditor(),
       setCalendarMonthYear(year, monthIndex),
       toggleWeekday(weekdayLabel),
@@ -158,7 +159,7 @@ scheduleTest.describe("Schedule editing — state transition testing", () => {
     const { year, monthIndex } = pickMonthContext();
 
     await actor.attemptsTo(
-      openGroupCard(scheduleGroup.name),
+      openGroup(scheduleGroup.name),
       openScheduleEditor(),
       setCalendarMonthYear(year, monthIndex),
     );
@@ -182,7 +183,7 @@ scheduleTest.describe("Schedule editing — state transition testing", () => {
     const monthKeyValue = monthKey(year, monthIndex);
 
     await actor.attemptsTo(
-      openGroupCard(scheduleGroup.name),
+      openGroup(scheduleGroup.name),
       openScheduleEditor(),
       setCalendarMonthYear(year, monthIndex),
     );
@@ -208,7 +209,7 @@ scheduleTest.describe("Schedule editing — state transition testing", () => {
 
     await expect(
       await actor.asks(monthRowLessonCount(monthKeyValue)),
-    ).toHaveText(`(${String(expectedCount)} lessons)`);
+    ).toHaveText(`each person, ${String(expectedCount)} lessons`);
     await expect(
       await actor.asks(monthRowTotalText(monthKeyValue)),
     ).toContainText(expectedTotal);
@@ -219,7 +220,7 @@ scheduleTest.describe("Schedule editing — state transition testing", () => {
     const monthKeyValue = monthKey(year, monthIndex);
 
     await actor.attemptsTo(
-      openGroupCard(scheduleGroup.name),
+      openGroup(scheduleGroup.name),
       openScheduleEditor(),
       setCalendarMonthYear(year, monthIndex),
     );
@@ -233,10 +234,11 @@ scheduleTest.describe("Schedule editing — state transition testing", () => {
     const days = selectedDates.map((date) => Number(date.split("-")[2]));
     await actor.attemptsTo(selectCalendarDays(year, monthIndex, days));
 
-    await actor.attemptsTo(cancelDateChanges());
+    // Since batch 10.3 Cancel asks before picked days are lost.
+    await actor.attemptsTo(cancelDateChanges(), answerQuestion("Discard them"));
 
     await expect(
       await actor.asks(monthRowLessonCount(monthKeyValue)),
-    ).toHaveText("(0 lessons)");
+    ).toHaveText("each person, 0 lessons");
   });
 });

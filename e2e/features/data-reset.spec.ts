@@ -1,4 +1,5 @@
 import { faker } from "@faker-js/faker";
+import { PlacesBar } from "../ui/pages/places-bar";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { expectAccountKeeps } from "../ui/support/account-oracle";
 import {
@@ -17,7 +18,7 @@ import {
   clearAllData,
 } from "../ui/screenplay/tasks/data-reset-tasks";
 import { emptyStateVisible } from "../ui/screenplay/assertions/planner-assertions";
-import { groupCardVisible } from "../ui/screenplay/assertions/group-assertions";
+import { groupRowVisible } from "../ui/screenplay/assertions/group-assertions";
 
 /**
  * ISTQB technique: decision table.
@@ -79,7 +80,8 @@ cancelResetTest.describe("Cancel clear all data — decision table", () => {
       // Then the group is still there: on screen, which is the oracle that
       // counts (the save is debounced, so a read of the server straight after
       // would pass whatever the app did), and in her account.
-      await actor.verifies(groupCardVisible(cancelGroup.name));
+      await new PlacesBar(page).openGroups();
+      await actor.verifies(groupRowVisible(cancelGroup.name));
       await expectAccountKeeps(page, request, tokenOf(sessionToken), [
         cancelGroup.name,
       ]);

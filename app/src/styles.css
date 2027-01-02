@@ -202,6 +202,12 @@
   --target-min: 24px;
   --badge-height: 18px;
   --dialog-width: 600px;
+  /* The free edge of the page. A phone held sideways can need more. */
+  --page-left: max(var(--space-5), env(safe-area-inset-left));
+  --page-right: max(var(--space-5), env(safe-area-inset-right));
+  /* The bar of places at the foot of a phone, with the part of the screen that
+   * the device keeps for itself. */
+  --places-height: calc(58px + env(safe-area-inset-bottom));
 
   /* Time */
   --duration-fast: 100ms;
@@ -220,11 +226,24 @@
 
 body {
   margin: 0;
-  padding: var(--space-5);
+  padding: var(--space-5) var(--page-right) var(--space-5) var(--page-left);
   background: var(--surface-page);
   color: var(--text-strong);
   font: var(--type-body);
   font-variant-numeric: var(--digits);
+}
+
+/* The bar covers the foot of the screen. The page ends above it, and a control
+ * that gets the focus is scrolled into the part that it leaves free (WCAG
+ * 2.4.11). */
+@media (width < 40rem) {
+  html {
+    scroll-padding-bottom: calc(var(--places-height) + var(--space-3));
+  }
+
+  body {
+    padding-bottom: calc(var(--places-height) + var(--space-5));
+  }
 }
 
 /* On a phone the title of the page has the smaller step, so that it stays on
@@ -591,11 +610,20 @@ input[type="radio"]:checked::after {
   min-height: 268px;
 }
 
+/* The smallest phone, 320 × 568: a lower field, so that Copy & Close is in full
+ * view. Narrower than 360 only: on the other phones nothing may move. */
+@media (width < 22.5rem) and (height < 37.5rem) {
+  #reviewTextarea {
+    min-height: 236px;
+  }
+}
+
 #reviewTextarea + * {
   margin-top: var(--space-4);
 }
 
-/* Where a change of the message goes (batch 10.2). */
+/* Whose message it is, and where a change of it goes (batches 10.3 and 10.2). */
+.review-about,
 .review-note {
   color: var(--text-muted);
 }
@@ -749,20 +777,21 @@ input[type="radio"]:checked::after {
 }
 
 /* ---------------------------------------------------------------------------
- * The header: the title, the saved line, one button, and Account at the right
- * edge (batch 10.2)
+ * The header: the title, the saved line, and on a laptop the three places
+ * (batch 10.3; `PlacesBar.module.css`)
  *
  * The green band reaches the edges of the page, so it takes back the padding of
- * the body. It wraps, or a phone scrolls sideways (WCAG 1.4.10 Reflow).
+ * the body.
  * ------------------------------------------------------------------------- */
 
 header {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3) var(--space-5);
-  margin: calc(-1 * var(--space-5)) calc(-1 * var(--space-5)) var(--space-5);
-  padding: var(--space-4) var(--space-5) calc(var(--space-4) + 7px);
+  margin: calc(-1 * var(--space-5)) calc(-1 * var(--page-right)) var(--space-5)
+    calc(-1 * var(--page-left));
+  padding: var(--space-4) var(--page-right) calc(var(--space-4) + 7px)
+    var(--page-left);
   background: var(--surface-cover);
   /* The brass line, 5 pixels above the foot. */
   box-shadow:
@@ -779,55 +808,48 @@ header h1 .icon {
   margin-right: var(--space-3);
 }
 
+/* From 640 pixels on the title, the saved line and the places share one line,
+ * and the title never breaks: the saved line gives way first. Its size follows
+ * the room that is left. */
+@media (width >= 40rem) {
+  header h1 {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
+@media (40rem <= width < 50rem) {
+  header {
+    column-gap: var(--space-3);
+    /* As high as with the title of a laptop. */
+    min-height: 72px;
+  }
+
+  header h1 {
+    font: var(--type-title-section);
+  }
+}
+
+@media (40rem <= width < 45rem) {
+  header h1 {
+    font: var(--type-title-card);
+  }
+}
+
 /* Ink does not show on green, so the outer ring is paper there. */
 header :focus-visible {
   outline-color: var(--focus-on-cover);
   box-shadow: 0 0 0 2px var(--surface-cover);
 }
 
-/* The main button has the colour of the header, so a light edge shows it. */
-header button.primary,
-header button.primary:hover,
-header button.primary:active {
-  border-color: var(--text-on-cover);
-}
-
-/* She is there now: one step darker, and `aria-current` says it in words. */
-header button[aria-current="page"] {
-  background: var(--surface-sunken-hover);
-}
-
-.account-button {
-  margin-left: auto;
-}
-
-/* 32 pixels in the toolbar of a laptop. A phone and a tablet keep 44. */
-@media (min-width: 48rem) and (pointer: fine) {
-  header button {
-    min-height: var(--control-height-compact);
-    padding: var(--space-2) var(--space-4);
-    font: var(--type-caption);
-    font-weight: 600;
-  }
-}
-
-/* On a phone the header gives its room to the groups below it: smaller words, a
- * narrower edge inside a button, and one line for everything after the title. */
+/* On a phone: the title, and the saved line under it. */
 @media (width < 40rem) {
   header {
-    gap: var(--space-3);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
     padding-top: var(--space-3);
     padding-bottom: calc(var(--space-3) + 7px);
-  }
-
-  header h1 {
-    width: 100%;
-  }
-
-  header button {
-    padding: 0 var(--space-3);
-    font: var(--type-caption);
-    font-weight: 600;
   }
 }
 
@@ -838,16 +860,10 @@ header button[aria-current="page"] {
 
 /* Panel paper, so that the weekend is one step darker than the other days. */
 #calendar-container {
+  padding: var(--space-5);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
   background: var(--surface-panel);
-}
-
-/* A phone has no width to give to a frame. */
-@media (min-width: 40rem) {
-  #calendar-container {
-    padding: var(--space-4);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-md);
-  }
 }
 
 #calendar-dow [role="columnheader"] {

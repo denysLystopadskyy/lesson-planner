@@ -1,19 +1,15 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-export class GroupModal {
+export class GroupPage {
   readonly page: Page;
-  readonly modal: Locator;
   /**
-   * The dialog panel inside the overlay.
-   *
-   * Structure assertions anchor here rather than on the overlay. The React port
-   * marks the overlay `role="dialog" aria-modal="true"`, which the legacy
-   * markup does not, so an accessibility snapshot taken at the overlay differs
-   * between the two apps by a wrapper node and nothing else. Taken at the panel
-   * it is the same tree for both — and the port keeps the role, which is the
-   * behaviour worth having.
+   * The page of a group, and each page that changes one: the form, the lesson
+   * dates, a new group and the round of the setup. Until batch 10.3 all of them
+   * were steps of one dialog.
    */
-  readonly panel: Locator;
+  readonly section: Locator;
+  /** "All groups", on the page of a group only. */
+  readonly allGroupsButton: Locator;
   readonly groupNameInput: Locator;
   readonly groupPriceInput: Locator;
   readonly groupCurrencySelect: Locator;
@@ -23,12 +19,10 @@ export class GroupModal {
   readonly deleteButton: Locator;
   readonly editScheduleButton: Locator;
   readonly monthlySection: Locator;
-  readonly nameDisplay: Locator;
   readonly priceDisplay: Locator;
-  readonly currencyDisplay: Locator;
   /** Why the form refused the price (batch 8.2). */
   readonly priceError: Locator;
-  /** The dialog's heading: the group's name in the setup and for a new group. */
+  /** The name of the group, or "Add Group". */
   readonly title: Locator;
   /** "1 of 12", only in the setup (batch 8.7). */
   readonly counter: Locator;
@@ -49,8 +43,10 @@ export class GroupModal {
 
   constructor(page: Page) {
     this.page = page;
-    this.modal = page.locator("#groupModal");
-    this.panel = page.locator("#groupModal .modal");
+    this.section = page.locator("#groupPage");
+    this.allGroupsButton = this.section.getByRole("button", {
+      name: "All groups",
+    });
     this.groupNameInput = page.locator("#groupNameInput");
     this.groupPriceInput = page.locator("#groupPriceInput");
     this.groupCurrencySelect = page.locator("#groupCurrencyInput");
@@ -60,21 +56,19 @@ export class GroupModal {
     this.deleteButton = page.locator("#deleteGroupBtn");
     this.editScheduleButton = page.locator("#editScheduleBtn");
     this.monthlySection = page.locator("#monthlySection");
-    this.nameDisplay = page.locator("#groupNameDisplay");
     this.priceDisplay = page.locator("#groupPriceDisplay");
-    this.currencyDisplay = page.locator("#groupCurrencyDisplay");
     this.priceError = page.locator("#groupPriceError");
-    this.title = page.locator("#groupModalTitle");
+    this.title = page.locator("#groupPageTitle");
     this.counter = page.locator("#groupSetupCounter");
-    this.skipButton = this.panel.getByRole("button", { name: "Skip" });
-    this.participantsInput = this.panel.getByLabel("How many people?");
-    this.dayInputs = this.panel.getByLabel(/ starts at$/);
-    this.addDayButton = this.panel.getByRole("button", { name: "Add a day" });
+    this.skipButton = this.section.getByRole("button", { name: "Skip" });
+    this.participantsInput = this.section.getByLabel("How many people?");
+    this.dayInputs = this.section.getByLabel(/ starts at$/);
+    this.addDayButton = this.section.getByRole("button", { name: "Add a day" });
     this.lengthLine = page.locator("#groupLengthLine");
-    this.changeLengthButton = this.panel.getByRole("button", {
+    this.changeLengthButton = this.section.getByRole("button", {
       name: "Change the usual length",
     });
-    this.lengthInput = this.panel.getByLabel("Usual length (minutes)");
+    this.lengthInput = this.section.getByLabel("Usual length (minutes)");
     this.timesError = page.locator("#groupTimesError");
     this.participantsDisplay = page.locator("#groupParticipantsDisplay");
     this.usualTimesDisplay = page.locator("#groupUsualTimesDisplay");
@@ -83,13 +77,13 @@ export class GroupModal {
 
   /** The start time of one weekday, by its full name. */
   dayInput(day: string): Locator {
-    return this.panel.getByLabel(`${day} starts at`);
+    return this.section.getByLabel(`${day} starts at`);
   }
 
   /** Shows a weekday that the editor does not show by itself. */
   async addDay(day: string) {
     await this.addDayButton.click();
-    await this.panel.getByRole("button", { name: day, exact: true }).click();
+    await this.section.getByRole("button", { name: day, exact: true }).click();
   }
 
   /**
@@ -103,7 +97,7 @@ export class GroupModal {
    * `updateDefaultPrice`, which is bound to that event, silently does not run.
    * It cost one failure in six full-suite repeats before this wait existed.
    *
-   * Same shape as `PlannerPage.openAddGroupModal`, and for the same reason.
+   * Same shape as `PlannerPage.openAddGroup`, and for the same reason.
    */
   async enterEditMode() {
     await this.editInfoButton.click();
@@ -145,17 +139,5 @@ export class GroupModal {
 
   async openScheduleEditor() {
     await this.editScheduleButton.click();
-  }
-
-  async displayedName() {
-    return this.nameDisplay.textContent();
-  }
-
-  async displayedPrice() {
-    return this.priceDisplay.textContent();
-  }
-
-  async displayedCurrency() {
-    return this.currencyDisplay.textContent();
   }
 }

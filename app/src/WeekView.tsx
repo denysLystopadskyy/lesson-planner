@@ -32,7 +32,7 @@ export const WeekView = ({
   const lessons = lessonsInWeek(items, monday);
   return (
     <section className={styles.week} aria-labelledby="week-heading">
-      <h2 id="week-heading" data-testid="week-title">
+      <h2 id="week-heading" data-testid="week-title" tabIndex={-1}>
         Week {weekTitle(monday)}
       </h2>
       <div className={styles.controls}>

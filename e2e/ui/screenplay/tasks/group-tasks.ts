@@ -2,19 +2,20 @@ import { BrowseTheWeb } from "../abilities/browse-the-web";
 import type { Task } from "../actor";
 import { step } from "../../support/steps";
 
-export const openAddGroupModal = (): Task => async (actor) => {
-  await step("Open add group modal", async () => {
+export const openAddGroup = (): Task => async (actor) => {
+  await step("Open Add Group", async () => {
     const { planner } = actor.abilityTo(BrowseTheWeb);
-    await planner.openAddGroupModal();
+    await planner.openAddGroup();
   });
 };
 
-export const openGroupCard =
+/** Through the page Groups, from any place. */
+export const openGroup =
   (name: string): Task =>
   async (actor) => {
-    await step(`Open group card: \"${name}\"`, async () => {
+    await step(`Open the group "${name}"`, async () => {
       const { planner } = actor.abilityTo(BrowseTheWeb);
-      await planner.openGroupCard(name);
+      await planner.openGroup(name);
     });
   };
 
@@ -32,10 +33,10 @@ export const addGroup =
     await step(
       `Add group: \"${name}\" (${String(price)} ${currency})`,
       async () => {
-        const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
-        await planner.openAddGroupModal();
-        await groupModal.fillGroupInfo({ name, price, currency });
-        await groupModal.saveGroup();
+        const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
+        await planner.openAddGroup();
+        await groupPage.fillGroupInfo({ name, price, currency });
+        await groupPage.saveGroup();
       },
     );
   };
@@ -54,24 +55,19 @@ export const editGroupInfo =
     await step(
       `Edit group info: \"${name}\" (${String(price)} ${currency})`,
       async () => {
-        const { groupModal } = actor.abilityTo(BrowseTheWeb);
-        await groupModal.enterEditMode();
-        await groupModal.fillGroupInfo({ name, price, currency });
-        await groupModal.saveGroup();
+        const { groupPage } = actor.abilityTo(BrowseTheWeb);
+        await groupPage.enterEditMode();
+        await groupPage.fillGroupInfo({ name, price, currency });
+        await groupPage.saveGroup();
       },
     );
   };
 
+/** Presses Delete Group, and says yes to the question. */
 export const deleteGroup = (): Task => async (actor) => {
   await step("Delete group", async () => {
-    const { groupModal } = actor.abilityTo(BrowseTheWeb);
-    await groupModal.deleteGroup();
-  });
-};
-
-export const closeModalWithEscape = (): Task => async (actor) => {
-  await step("Close modal (Escape)", async () => {
-    const { page } = actor.abilityTo(BrowseTheWeb);
-    await page.keyboard.press("Escape");
+    const { groupPage, accountPage } = actor.abilityTo(BrowseTheWeb);
+    await groupPage.deleteGroup();
+    await accountPage.answer("Delete group");
   });
 };

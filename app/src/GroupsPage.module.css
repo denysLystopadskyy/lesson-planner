@@ -1,0 +1,66 @@
+/* The head of the page Groups (batch 10.3): the title, the month, + Add Group. */
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+  margin-bottom: var(--space-4);
+}
+
+.head h2 {
+  margin: 0;
+}
+
+.head > button {
+  flex: none;
+  margin-left: auto;
+}
+
+.month {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.month button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  padding: 0;
+}
+
+.month [role="status"] {
+  min-width: 170px;
+  text-align: center;
+}
+
+.month strong {
+  display: block;
+  font: var(--type-title-card);
+  font-variant-numeric: var(--digits);
+}
+
+/* The line stays when it has no words, so that nothing moves. */
+.month span {
+  display: block;
+  min-height: 1rem;
+  color: var(--text-muted);
+  font: var(--type-caption);
+  line-height: 1rem;
+}
+
+/* On a phone the month has a line of its own, with an arrow at each edge. */
+@media (width < 40rem) {
+  .head {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .month {
+    order: 3;
+    justify-content: space-between;
+    width: 100%;
+  }
+}

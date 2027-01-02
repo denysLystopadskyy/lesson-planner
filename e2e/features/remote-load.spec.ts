@@ -1,3 +1,4 @@
+import { PlacesBar } from "../ui/pages/places-bar";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { openServer, replaceServer, tokenOf } from "../ui/support/server-state";
@@ -35,6 +36,7 @@ wipedProfile.describe(
       // Given her planner is saved in her account, and this browser holds
       // nothing. When she opens the app signed in,
       // Then her groups appear,
+      await new PlacesBar(page).openGroups();
       await expect(page.getByTestId("group-card-name")).toHaveText([
         "Monday Beginners",
         "Thursday Advanced",
@@ -74,10 +76,13 @@ slowServer.describe(
 
         // Then she sees that it is loading, and no planner to edit yet:
         await expect(page.getByText("Loading your planner…")).toBeVisible();
-        await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+        await expect(
+          page.getByRole("navigation", { name: "Places" }),
+        ).toHaveCount(0);
 
         // When the server answers, Then the planner appears with her groups.
         release();
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toHaveText([
           "Monday Beginners",
           "Thursday Advanced",
@@ -108,10 +113,13 @@ slowServer.describe(
         await expect(page.getByRole("alert")).toContainText(
           "Your planner could not be loaded",
         );
-        await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+        await expect(
+          page.getByRole("navigation", { name: "Places" }),
+        ).toHaveCount(0);
 
         // When she tries again, Then her groups appear.
         await page.getByRole("button", { name: "Try again" }).click();
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toHaveText([
           "Monday Beginners",
           "Thursday Advanced",
@@ -141,6 +149,7 @@ bothSides.describe(
         // Then her account's planner opens at once, and nothing of the copy
         // in this browser is shown or offered. Batch 6.3 asked her to choose
         // here (the move dialog); batch 7.5 removed the move.
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toHaveText([
           "From The Account",
         ]);
@@ -188,7 +197,9 @@ failedOpen.describe(
         await expect(page.getByRole("alert")).toContainText(
           "Your planner could not be opened in the new version. Nothing was changed.",
         );
-        await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+        await expect(
+          page.getByRole("navigation", { name: "Places" }),
+        ).toHaveCount(0);
 
         // and Download a backup saves her old planner, which she can load,
         const download = page.waitForEvent("download");
@@ -208,6 +219,7 @@ failedOpen.describe(
 
         // and Try again opens it once the move succeeds.
         await page.getByRole("button", { name: "Try again" }).click();
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toHaveText([
           "Monday Beginners",
           "Thursday Advanced",
@@ -237,8 +249,11 @@ failedOpen.describe(
         await expect(page.getByRole("alert")).toContainText(
           "Your planner is closed for a few minutes.",
         );
-        await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+        await expect(
+          page.getByRole("navigation", { name: "Places" }),
+        ).toHaveCount(0);
         await page.getByRole("button", { name: "Try again" }).click();
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toHaveText([
           "Monday Beginners",
           "Thursday Advanced",
@@ -275,6 +290,7 @@ warsaw.describe(
         expect((await sent).postDataJSON()).toEqual({
           timeZone: "Europe/Warsaw",
         });
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toHaveCount(2);
         const planner = await openServer(request, tokenOf(sessionToken));
         expect(planner.timeZone.value).toBe("Europe/Warsaw");

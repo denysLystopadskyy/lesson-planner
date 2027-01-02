@@ -36,16 +36,16 @@ for (const [typed, stored] of ACCEPTED) {
     priceTest(
       `A price of "${typed}" is stored as ${String(stored)}`,
       async ({ actor, request, sessionToken }) => {
-        const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+        const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
         // Brackets, because the app trims a name and the text may be empty.
         const name = `Price [${typed}]`;
 
         // Given an empty planner
         // When a group is saved with this price
-        await planner.openAddGroupModal();
-        await groupModal.groupNameInput.fill(name);
-        await groupModal.groupPriceInput.fill(typed);
-        await groupModal.saveButton.click();
+        await planner.openAddGroup();
+        await groupPage.groupNameInput.fill(name);
+        await groupPage.groupPriceInput.fill(typed);
+        await groupPage.saveButton.click();
 
         // Then the value the account holds is exactly this (saved after the
         // debounce, so the spec waits for the server and not for a clock).
@@ -66,20 +66,20 @@ for (const typed of REFUSED) {
       refusedTest(
         `A price of "${typed}" is refused`,
         async ({ actor, request, sessionToken }) => {
-          const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+          const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
           const name = `Price [${typed}]`;
 
           // Given an empty planner
           // When a group is saved with this price
-          await planner.openAddGroupModal();
-          await groupModal.groupNameInput.fill(name);
-          await groupModal.groupPriceInput.fill(typed);
-          await groupModal.saveButton.click();
+          await planner.openAddGroup();
+          await groupPage.groupNameInput.fill(name);
+          await groupPage.groupPriceInput.fill(typed);
+          await groupPage.saveButton.click();
 
           // Then the form stays open and names the group and the value
-          await expect(groupModal.priceError).toContainText(`“${name}”`);
-          await expect(groupModal.priceError).toContainText(typed);
-          await expect(groupModal.saveButton).toBeVisible();
+          await expect(groupPage.priceError).toContainText(`“${name}”`);
+          await expect(groupPage.priceError).toContainText(typed);
+          await expect(groupPage.saveButton).toBeVisible();
           expect(
             await serverGroupNames(request, tokenOf(sessionToken)),
           ).toEqual([]);
@@ -100,12 +100,12 @@ enterKey.describe("Default price — 3-value boundary value analysis", () => {
   enterKey(
     "A price of 19.99 is saved with the Enter key",
     async ({ actor, request, sessionToken }) => {
-      const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+      const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
 
-      await planner.openAddGroupModal();
-      await groupModal.groupNameInput.fill("Enter");
-      await groupModal.groupPriceInput.fill("19.99");
-      await groupModal.groupPriceInput.press("Enter");
+      await planner.openAddGroup();
+      await groupPage.groupNameInput.fill("Enter");
+      await groupPage.groupPriceInput.fill("19.99");
+      await groupPage.groupPriceInput.press("Enter");
 
       await expect
         .poll(() => serverPriceOf(request, tokenOf(sessionToken), "Enter"))
@@ -124,15 +124,15 @@ unreadable.describe("Default price — 3-value boundary value analysis", () => {
   unreadable(
     "Text that is not a number is refused, not saved as 0",
     async ({ actor, request, sessionToken }) => {
-      const { planner, groupModal } = actor.abilityTo(BrowseTheWeb);
+      const { planner, groupPage } = actor.abilityTo(BrowseTheWeb);
 
-      await planner.openAddGroupModal();
-      await groupModal.groupNameInput.fill("Unreadable");
-      await groupModal.groupPriceInput.fill("");
-      await groupModal.groupPriceInput.pressSequentially("-");
-      await groupModal.saveButton.click();
+      await planner.openAddGroup();
+      await groupPage.groupNameInput.fill("Unreadable");
+      await groupPage.groupPriceInput.fill("");
+      await groupPage.groupPriceInput.pressSequentially("-");
+      await groupPage.saveButton.click();
 
-      await expect(groupModal.priceError).toContainText("not a number");
+      await expect(groupPage.priceError).toContainText("not a number");
       expect(await serverGroupNames(request, tokenOf(sessionToken))).toEqual(
         [],
       );
