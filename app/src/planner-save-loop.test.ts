@@ -415,6 +415,55 @@ describe("10.4 C13 another device only gave the group its sign — state transit
   });
 });
 
+describe("10.4 C13 this tab worked out another sign than the one that is stored — decision table testing", () => {
+  const unsigned = groupOf(10000);
+  delete unsigned.color;
+  delete unsigned.letters;
+  /** Her edit goes out, and the server holds a first sign of another device. */
+  const meets = async (edit: GroupItem) => {
+    const planner = plannerOf();
+    planner.groups = [{ value: unsigned, updatedAt: T0 }];
+    const h = startLoop(planner);
+    h.edit({ ...h.screen.items, groups: [edit] });
+    await advance(1000);
+    request(0).answer(409, {
+      revision: 2,
+      conflicts: [
+        {
+          kind: "group",
+          id: G1,
+          reason: "newer",
+          current: {
+            value: { ...unsigned, color: 5, letters: "M2" },
+            updatedAt: T2,
+          },
+        },
+      ],
+    });
+    await settle();
+    h.render();
+    return h;
+  };
+
+  it("the stored sign stays, on the server and on her screen (DM-46)", async () => {
+    const h = await meets({ ...unsigned, priceMinor: 11000 });
+    const kept = { ...unsigned, priceMinor: 11000, color: 5, letters: "M2" };
+    expect(changesOf(1)).toEqual([
+      { kind: "group", id: G1, base: T2, value: kept },
+    ]);
+    expect(h.screen.items.groups).toEqual([kept]);
+  });
+
+  it("letters that she typed in this edit are hers, and the stored colour stays", async () => {
+    const h = await meets({ ...unsigned, letters: "MG" });
+    const kept = { ...unsigned, color: 5, letters: "MG" };
+    expect(changesOf(1)).toEqual([
+      { kind: "group", id: G1, base: T2, value: kept },
+    ]);
+    expect(h.screen.items.groups).toEqual([kept]);
+  });
+});
+
 describe("C21 the revision rule in the loop — state transition testing", () => {
   it("an answer that jumps (another device saved), nothing unsent: the planner is loaded and shown", async () => {
     const h = startLoop(plannerOf(1));
