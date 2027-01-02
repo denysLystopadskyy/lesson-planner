@@ -177,7 +177,9 @@
     margin-left: auto;
   }
 
+  /* It takes two lines before the amounts go under it. */
   .label {
+    flex: 1 1 6rem;
     padding-top: var(--space-2);
   }
 
