@@ -71,11 +71,11 @@ Cases the spec implies and a person will meet. Each has a test in the batch name
 | 8.8b  | The actions on a lesson                                     | #173             | 8.11, 8.9a, 10.4; demo OK  | local |
 | 8.9b  | Two figures and the counts                                  | #180             | 8.8b, 8.11; demo approved  | —     |
 | 8.8c  | Dragging a planned lesson on a wide screen                  | #181             | 8.8b; demo approved        | —     |
-| 8.12  | This and all later lessons: rules, no screen                | to be opened     | 8.11                       | local |
-| 8.13  | This and all later lessons: screens                         | to be opened     | 8.12, 8.8b, 8.8c; demo OK  | local |
-| 8.14  | Teaching hours and holidays                                 | to be opened     | 10.4; demo OK              | local |
-| 8.15  | Find a time, and a warning about an overlap                 | to be opened     | 8.14, 8.8b; demo OK        | local |
-| 8.16  | Plan a month for all groups                                 | to be opened     | 8.14, 10.3, 10.4; demo OK  | local |
+| 8.12  | This and all later lessons: rules, no screen                | #199             | 8.11                       | local |
+| 8.13  | This and all later lessons: screens                         | #200             | 8.12, 8.8b, 8.8c; demo OK  | local |
+| 8.14  | Teaching hours and holidays                                 | #201             | 10.4; demo OK              | local |
+| 8.15  | Find a time, and a warning about an overlap                 | #202             | 8.14, 8.8b; demo OK        | local |
+| 8.16  | Plan a month for all groups                                 | #203             | 8.14, 10.3, 10.4; demo OK  | local |
 | 8.10  | Neutral words for other activities                          | #128             | 8.9b                       | cloud |
 | 7.7   | Backups that reach back at least one day: **a post step**   | #103, #102       | 8.10; owner: backup choice | local |
 | Ph. 9 | Students' calendars: one public Google calendar per group   | #136             | #102, trial, privacy page  | —     |
@@ -532,7 +532,7 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 
 ### 10.3 — Three places and the Groups page (#178)
 
-- **Status (2027-01-01):** built, in review. The [batch page](../../plan/p10-03-three-places.md) has the approved demo, the owner's answers and the tests.
+- **Status (2027-01-02):** merged (#193, `a52ba4c`) and live. The owner's release steps R1 to R7 are not done yet. The [batch page](../../plan/p10-03-three-places.md) has the approved demo, the owner's answers and the tests.
 - **Needs:** 10.2; the demo approved.
 - **What she sees after the merge:** main page: only the week she knows. Groups on their own page.
 - **Delivers:** the bar Calendar, Groups, Account; the Groups page with **Copy message** in each row; a group is a page. Parts 1 and 3 of the note, without the counts. The toolbar goes. The save status, the conflict dialog and the undo after an import stay on every page. Old links keep working.
@@ -566,7 +566,7 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 Added on 2027-01-01, after the approval of this plan, because the owner gave a new rule. Rewritten the same evening to the rule that the owner confirmed at about 20:04 UTC. The design is [The cancel rule: owed lessons and the free lesson](../specs/2027-01-01-teacher-cancel-rule-design.md). **The owner approved the design on 2027-01-01 at about 22:00 UTC** ("Approve the design (Recommended)") and answered its two questions: a written-off lesson counts in "Earned", and a move always asks who wanted it.
 
 - **Why this number, and why here:** 8.11 is the first free number of Phase 8, and the number of a batch is its name, not its place. A letter of 8.8 would hide that it also changes the amounts, the counts and the database. It comes before the screens of 8.8b, because they are the first to write a cancelled or moved lesson.
-- **Status (2027-01-01):** built, in review. The [batch page](../../plan/p8-11-cancel-rule.md) has the tests and the release steps. Migration `0004` is on production since 2027-01-01, with the owner's yes; the merge is next.
+- **Status (2027-01-02):** merged and closed (#197, `cebb25c`) and live. Migration `0004` is on production since 2027-01-01, with the owner's yes. The [batch page](../../plan/p8-11-cancel-rule.md) has the tests and the release steps.
 - **Goal:** one step calls a lesson off, with who, late or in time, and the new day now or later. The tables hold it, the free lesson and the write-off. No payment message changes because of it. The app can say what a group is owed.
 - **What she sees after the merge:** nothing new.
 - **Needs, before the work starts:** nothing is open. The design is approved, and the rules of 8.8a, 8.9a, 8.8b, 8.9b and 10.4 are merged.
@@ -621,7 +621,7 @@ Added on 2027-01-02, after the approval of this plan. The [design](../specs/2027
 
 - **The order:** 8.12 can start now, because 8.11 is merged (#197, 2027-01-02). 8.13 comes after 8.8c. 8.14 comes before 8.15 and 8.16, and those two do not need each other. 8.10 and 7.7 can run beside all of them.
 - **No batch changes the production database.**
-- **The issues are not open yet.** The orchestrating session opens one for each batch.
+- **The issues are open** (2027-01-02): 8.12 is #199, 8.13 is #200, 8.14 is #201, 8.15 is #202 and 8.16 is #203.
 - **Six choices of the design were on no card of the owner.** The demo cards of 8.13, 8.15 and 8.16 must name them in words (**The demo card must name** in each entry), and the owner can still change them there.
 - **For every batch:** the payment message stays byte for byte in a planner in which nobody used the new step; **Copy message** stays at 3 taps; the draft rules DM-51 to DM-53 get their numbers at the merge.
 

@@ -6,6 +6,12 @@ Prev: [DEF-035a](def-035-skip-docs-previews.md) · Issues:
 [#106](https://github.com/denysLystopadskyy/lesson-planner/issues/106),
 [#144](https://github.com/denysLystopadskyy/lesson-planner/issues/144)
 
+**Status: merged and live.** Merged on 2027-01-01 at 18:47:52 UTC in
+[#195](https://github.com/denysLystopadskyy/lesson-planner/pull/195) as squash commit `05d94b9`; the live site showed it at
+18:49:30 UTC with `db: ok` (the record is on
+[#102](https://github.com/denysLystopadskyy/lesson-planner/issues/102)). **Owed:** the owner's console steps below. On
+2027-01-02 Neon held the production branch only, and the pull requests #194, #197 and #198 had made no Neon branch.
+
 ## Goal
 
 A push to a pull request branch makes no Vercel deployment. So Neon gets no
@@ -151,7 +157,7 @@ they can fail.
 
 - [x] **Given** a pull request branch `claude/…` **When** it is pushed **Then**
       Vercel makes no deployment and Neon makes no branch.
-- [ ] **Given** this batch is merged **When** Vercel handles the push to `main`
+- [x] **Given** this batch is merged **When** Vercel handles the push to `main`
       **Then** the live site serves the merge commit.
 - [ ] **Given** a branch with another name **When** it is pushed **Then** it gets
       a preview. _Not tried on Vercel, because it would copy her data._
@@ -161,7 +167,7 @@ they can fail.
 - [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`,
       `check:pii`, `test:unit`, `test:e2e` exit 0 in CI (the run below; the last
       head is read before the merge).
-- [x] Coverage: C1 4 / 4, C2 2 / 2, C3 2 / 2, C5 2 / 2. C4 is read after the merge.
+- [x] Coverage: C1 4 / 4, C2 2 / 2, C3 2 / 2, C5 2 / 2. C4 was read after the merge (the status above).
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page.
 - [x] Counts, CI run 53176589114 on `9218170`: `test:unit` 3,224 passed and 12
