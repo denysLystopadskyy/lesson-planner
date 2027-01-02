@@ -165,10 +165,16 @@
     font-weight: 600;
   }
 
+  /* With large text the amounts go under the label, still at the right. */
   .figure {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
-    gap: var(--space-3);
+    gap: 0 var(--space-3);
+  }
+
+  .figure > div {
+    margin-left: auto;
   }
 
   .label {

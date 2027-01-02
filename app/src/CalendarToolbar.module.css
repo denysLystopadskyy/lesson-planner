@@ -140,8 +140,9 @@
   }
 }
 
-/* The smallest phone: the three controls of the second line have 288 pixels. */
-@media (width < 22.5rem) {
+/* A small phone: at 320 the three controls of the second line have 288 pixels,
+ * and up to 361 they do not fit with their usual room. */
+@media (width < 23rem) {
   .view,
   .toolbar button {
     padding-inline: 6px;

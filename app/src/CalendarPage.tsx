@@ -439,7 +439,17 @@ export const CalendarPage = ({
         )}
       </div>
       {undoText !== null && (
-        <UndoBar text={undoText} onUndo={onUndo} onClose={onCloseUndo} />
+        <UndoBar
+          text={undoText}
+          onUndo={onUndo}
+          onClose={() => {
+            onCloseUndo();
+            // The button goes with the bar, and the focus must not go with it.
+            document
+              .getElementById("calendar-heading")
+              ?.focus({ preventScroll: true });
+          }}
+        />
       )}
     </section>
   );

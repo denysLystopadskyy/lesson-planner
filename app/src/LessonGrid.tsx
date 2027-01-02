@@ -55,7 +55,7 @@ const HOURS_WIDTH = 60;
  * phone a lesson of an hour is as high as any other control.
  */
 const HOUR_HEIGHT = 38;
-const HOUR_HEIGHT_PHONE = 48;
+const HOUR_HEIGHT_PHONE = 44;
 
 /** At most three (call 6 of the approved demo), and fewer in a narrow column. */
 const sideBySideIn = (width: number, kind: Shown["kind"]): number => {
