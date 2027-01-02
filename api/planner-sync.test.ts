@@ -821,5 +821,56 @@ describe("Defects of moves, fixed and pinned — error guessing", () => {
         expect(next.items.groups).toEqual(onPhone.groups);
       },
     );
+
+    it("a saved change is undone: the same lessons are on their old days", async () => {
+      const { token, before, mine } = await aScheduleChange();
+      const changed = await save(token, { ...before, items: mine });
+      expect(shape((await device(token)).items.lessons)).toEqual(
+        shape(mine.lessons),
+      );
+      await save(token, { ...changed, items: before.items });
+      const stored = (await device(token)).items;
+      expect(shape(stored.lessons)).toEqual(shape(before.items.lessons));
+      expect(stored.groups).toEqual(before.items.groups);
+    });
+
+    it("a saved removal is undone: the lessons come back with the same ids", async () => {
+      const { token, before } = await aScheduleChange();
+      const removed = await save(token, {
+        ...before,
+        items: {
+          ...before.items,
+          groups: before.items.groups.map((entry) => ({
+            ...entry,
+            usualTimes: {},
+          })),
+          lessons: before.items.lessons.slice(0, 1),
+        },
+      });
+      expect((await device(token)).items.lessons).toHaveLength(1);
+      await save(token, { ...removed, items: before.items });
+      const stored = (await device(token)).items;
+      expect(shape(stored.lessons)).toEqual(shape(before.items.lessons));
+      expect(stored.groups).toEqual(before.items.groups);
+    });
+
+    it("two changes in one save: the Tuesdays go to Thursdays, and the Mondays to those Tuesdays", async () => {
+      const { token, laptop } = await twoDevices((groupId) => [
+        lesson(groupId, { localDate: "2027-06-21", chargedMonth: "2027-06" }),
+        lesson(groupId, { localDate: "2027-06-22", chargedMonth: "2027-06" }),
+      ]);
+      const nextDay: Record<string, string> = {
+        "2027-06-21": "2027-06-22",
+        "2027-06-22": "2027-06-24",
+      };
+      const lessons = laptop.items.lessons.map((entry) => ({
+        ...entry,
+        localDate: nextDay[entry.localDate] ?? entry.localDate,
+      }));
+      await save(token, { ...laptop, items: { ...laptop.items, lessons } });
+      expect(shape((await device(token)).items.lessons)).toEqual(
+        shape(lessons),
+      );
+    });
   });
 });
