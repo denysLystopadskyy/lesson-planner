@@ -2,6 +2,9 @@ import type { Locator, Page } from "@playwright/test";
 import { configureTest, expect } from "../ui/fixtures/test";
 import type { CalendarPage } from "../ui/pages/calendar-page";
 import { brokenWords } from "../ui/support/broken-words";
+import { comeBackAfterAMinute } from "../ui/support/come-back";
+import { nextSaveAnswer } from "../ui/support/save-signal";
+import { editServer, tokenOf } from "../ui/support/server-state";
 import {
   boardGroups,
   LAPTOP,
@@ -378,5 +381,105 @@ signedIn.describe(
         },
       );
     }
+  },
+);
+
+signedIn.describe(
+  "10.4 C41 another device saves while a panel is open — state transition testing",
+  () => {
+    signedIn(
+      "No load comes in under an open Add lesson; it comes when the panel is closed",
+      async ({ page, request, sessionToken }) => {
+        const token = tokenOf(sessionToken);
+        const calendar = await openWith(boardGroups(), {
+          page,
+          request,
+          sessionToken,
+        });
+        await expect(calendar.lessons).toHaveCount(7);
+        await calendar.addLessonButton.click();
+        const panel = calendar.panel("Add lesson");
+        await panel.getByLabel("Group").selectOption("Teens Club");
+        await comeBackAfterAMinute(page, () =>
+          editServer(request, token, (items) => ({
+            ...items,
+            lessons: items.lessons.filter(
+              ({ localDate }) => localDate !== "2026-06-15",
+            ),
+          })),
+        );
+        await expect(panel.getByLabel("Group")).toHaveValue(/./);
+        await expect(calendar.lessons).toHaveCount(7);
+        await panel.getByRole("button", { name: "Cancel" }).click();
+        await expect(
+          page.getByRole("button", { name: "Discard it" }),
+        ).toBeVisible();
+        await calendar.settled();
+        await page.getByRole("button", { name: "Discard it" }).click();
+        await expect(calendar.lessons).toHaveCount(6);
+      },
+    );
+
+    signedIn(
+      "Use the saved version closes the panel and ends the offer of Undo",
+      async ({ page, request, sessionToken }) => {
+        const token = tokenOf(sessionToken);
+        const calendar = await openWith(boardGroups(), {
+          page,
+          request,
+          sessionToken,
+        });
+        // The signs are stored first, so that only the lesson is in question.
+        const first = nextSaveAnswer(page);
+        await addLesson(calendar, "Beginners A", "2026-06-19");
+        await first;
+        await editServer(request, token, (items) => ({
+          ...items,
+          lessons: items.lessons.map((lesson) =>
+            lesson.localDate === "2026-06-18"
+              ? { ...lesson, startTime: "20:00" }
+              : lesson,
+          ),
+        }));
+        await changeTime(
+          calendar,
+          calendar.lessonOn("Evening Talk", "2026-06-18"),
+        );
+        await calendar.addLessonButton.click();
+        await expect(calendar.panel("Add lesson")).toBeVisible();
+        await page
+          .getByRole("button", { name: "Use the saved version" })
+          .click();
+        await expect(calendar.panel("Add lesson")).toBeHidden();
+        await expect(calendar.undoBar).toHaveCount(0);
+        await expect(
+          calendar.lessonOn("Evening Talk", "2026-06-18"),
+        ).toContainText("20:00");
+      },
+    );
+  },
+);
+
+const inWarsaw = configureTest({
+  accountTimeZone: "Europe/Warsaw",
+  timezoneId: "America/New_York",
+});
+inWarsaw(
+  "10.4 C18 the line of now — equivalence partitioning: it stands at the time of the account, and not of the device",
+  async ({ page, request, sessionToken }) => {
+    // 12:00 UTC is 14:00 in Warsaw and 08:00 in New York.
+    const calendar = await openWith(boardGroups(), {
+      page,
+      request,
+      sessionToken,
+    });
+    const line = calendar.section.locator('[class*="nowLine"]');
+    await expect(line).toBeVisible();
+    const hour = calendar.section.getByText("14:00", { exact: true });
+    await expect
+      .poll(async () =>
+        Math.abs((await edge(line, "top")) - (await edge(hour, "top"))),
+      )
+      .toBeLessThan(12);
   },
 );

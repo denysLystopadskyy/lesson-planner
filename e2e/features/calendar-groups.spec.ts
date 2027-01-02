@@ -37,7 +37,9 @@ signedIn.describe(
             sessionToken,
             size,
           });
-          const message = page.getByLabel("Payment message", { exact: true });
+          const message = page.getByRole("textbox", {
+            name: "Payment message",
+          });
           // 1. Month, 2. Payment messages, 3. Copy message, 4. Copy & Close.
           await calendar.showView("Month");
           await calendar.section
@@ -104,7 +106,7 @@ signedIn.describe(
           .getByRole("button", { name: /^Copy message/ })
           .click();
         await expect(
-          page.getByLabel("Payment message", { exact: true }),
+          page.getByRole("textbox", { name: "Payment message" }),
         ).toHaveValue(/In June, we will have 2 lessons/);
         await page.getByRole("button", { name: "Cancel" }).click();
         await calendar
@@ -121,6 +123,67 @@ signedIn.describe(
         await expect(page.getByTestId("group-card-lesson-count")).toHaveText(
           "each person, 2 lessons",
         );
+      },
+    );
+  },
+);
+
+signedIn.describe(
+  "10.4 C24 what Payment messages lists — equivalence partitioning",
+  () => {
+    signedIn(
+      "A month with a price of its own: the list and the message have that price",
+      async ({ page, request, sessionToken }) => {
+        const calendar = await openWith(
+          [
+            {
+              name: "Alpha",
+              priceMinor: 25_000,
+              months: { "2026-06": 31_000 },
+              lessons: [
+                ["2026-06-15", "17:00"],
+                ["2026-06-17", "17:00"],
+              ],
+            },
+          ],
+          { page, request, sessionToken, hash: "#/month/2026-06" },
+        );
+        await calendar.section
+          .getByRole("button", { name: "Payment messages" })
+          .click();
+        const panel = calendar.panel("Payment messages");
+        await expect(panel).toContainText("UAH\u00a0620.00");
+        await panel.getByRole("button", { name: /^Copy message/ }).click();
+        await expect(
+          page.getByRole("textbox", { name: "Payment message" }),
+        ).toHaveValue(/UAH\u00a0620\.00/);
+      },
+    );
+
+    signedIn(
+      "A group that Show hides is in the list too",
+      async ({ page, request, sessionToken }) => {
+        const calendar = await openWith(demoGroups(), {
+          page,
+          request,
+          sessionToken,
+          hash: "#/month/2026-06",
+        });
+        await calendar.section
+          .getByRole("group", { name: "Show groups" })
+          .getByRole("button", { name: "Teens Club" })
+          .click();
+        await calendar.section
+          .getByRole("button", { name: "Payment messages" })
+          .click();
+        await expect(
+          calendar.panel("Payment messages").getByRole("listitem"),
+        ).toHaveText([
+          /Beginners A/,
+          /Conversation/,
+          /Exam Prep/,
+          /Teens Club/,
+        ]);
       },
     );
   },
