@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import type { Conflict } from "../../shared/planner/changes.ts";
+import {
+  changeSchedule,
+  type NewSchedule,
+} from "../../shared/planner/later-lessons.ts";
 import type {
   GroupItem,
   LessonItem,
@@ -813,6 +817,64 @@ describe("8.12 C2 use the saved version takes back a whole schedule change — d
         lessons: sorted(...saved, theirsThursday),
         sent: [other.id, theirsTuesday.id],
       });
+    });
+  });
+
+  describe("the edits that the rules make (changeSchedule), with both buttons", () => {
+    const LATE = new Date("2027-06-15T11:00:00.000Z");
+    const IN_TIME = new Date("2027-06-10T11:00:00.000Z");
+    const view = viewWith(saved, [was]);
+    const madeBy = (
+      overrides: Partial<NewSchedule>,
+      now: Date,
+    ): PlannerItems => {
+      const change: NewSchedule = {
+        to: "2027-06-17",
+        startTime: "17:00",
+        late: null,
+        newId: uuid(),
+        ...overrides,
+      };
+      const result = changeSchedule(itemsOf(view), t15.id, change, now);
+      if (!result.ok) throw new Error(`refused: ${result.reason}`);
+      const { groups, lessons } = result;
+      return { ...itemsOf(view), groups, lessons };
+    };
+
+    it.each<[string, Partial<NewSchedule>, Date]>([
+      ["a new day", {}, IN_TIME],
+      ["a new day and a new time", { startTime: "18:30" }, IN_TIME],
+      ["only a new time", { to: "2027-06-15", startTime: "18:30" }, IN_TIME],
+      ["late, and I did", { late: "teacher" }, LATE],
+      ["late, and moved anyway", { late: "move-anyway" }, LATE],
+      ["late, and agreed in time", { late: "agreed-in-time" }, LATE],
+    ])(
+      "%s, and the group was renamed: use the saved version leaves nothing of it",
+      (_title, overrides, now) => {
+        const next = resolve(
+          madeBy(overrides, now),
+          view,
+          [aboutGroup(renamed)],
+          "saved",
+        );
+        expect(next.items.groups).toEqual([renamed]);
+        expect(sorted(...next.items.lessons)).toEqual(saved);
+        expect(changesOf(next.items, next.view)).toEqual([]);
+      },
+    );
+
+    it("a new day that was taken: keep mine loses no lesson, and the usual day is the new one", () => {
+      const holder = inGroup("2027-06-24", { startTime: "11:00" });
+      const next = resolve(
+        madeBy({}, IN_TIME),
+        view,
+        [aboutLesson(t22.id, "day-taken", holder)],
+        "mine",
+      );
+      expect(next.items.groups).toEqual([onThursdays]);
+      expect(sorted(...next.items.lessons)).toEqual(
+        sorted(on(t15, "2027-06-17"), t22, holder, on(t29, "2027-07-01")),
+      );
     });
   });
 
