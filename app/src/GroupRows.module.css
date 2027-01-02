@@ -191,10 +191,9 @@ div.name {
 
 @media (54rem <= width < 60rem) {
   .columns {
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(
-        0,
-        1fr
-      ) 328px;
+    grid-template-columns:
+      minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr)
+      328px;
   }
 
   .row {
