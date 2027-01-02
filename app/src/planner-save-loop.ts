@@ -21,6 +21,7 @@ import {
   startRevision,
   viewOf,
   withoutNewSigns,
+  withStoredSigns,
   type RevisionEvent,
   type RevisionState,
   type SavedView,
@@ -327,7 +328,15 @@ export const createPlannerSync = ({
           }
           step({ type: "conflicted", revision: result.answer.revision });
           const left = withoutNewSigns(view, result.answer.conflicts);
-          view = left.view;
+          if (left.view !== view) {
+            // Over what is on the screen now: she can have gone on meanwhile.
+            dispatch({ type: "remote/signs", before: view, after: left.view });
+            state = {
+              ...state,
+              items: withStoredSigns(state.items, view, left.view),
+            };
+            view = left.view;
+          }
           // Nothing for her to choose: the same changes go again, each on the
           // version that the server holds now.
           if (left.conflicts.length === 0) break;

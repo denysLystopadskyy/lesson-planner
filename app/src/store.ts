@@ -6,6 +6,7 @@ import {
   hasUnsaved,
   itemsOf,
   viewOf,
+  withStoredSigns,
   type PlannerItems,
   type SavedView,
 } from "./planner-sync";
@@ -149,6 +150,8 @@ export type Action =
   | { type: "remote/idle" }
   | { type: "remote/failed"; problem: SyncProblem }
   | { type: "remote/conflict"; conflict: SyncConflict }
+  /** Another device gave groups their first sign: the stored ones stay. */
+  | { type: "remote/signs"; before: SavedView; after: SavedView }
   /** Her choice: what the screen shows and what the server holds. */
   | { type: "remote/resolved"; items: PlannerItems; view: SavedView };
 
@@ -230,6 +233,8 @@ const syncReducer = (sync: SyncState, action: Action): SyncState => {
       return sync.status === "saving"
         ? { ...sync, status: "conflict", conflict: action.conflict }
         : sync;
+    case "remote/signs":
+      return sync;
     case "remote/resolved":
       return sync.status === "conflict"
         ? { ...sync, status: "saved", conflict: null }
@@ -292,6 +297,14 @@ export const plannerReducer = (
       };
     case "remote/resolved":
       return { ...withItems(next, action.items), view: action.view };
+    case "remote/signs":
+      return {
+        ...withItems(
+          next,
+          withStoredSigns(state.items, action.before, action.after),
+        ),
+        view: action.after,
+      };
     case "remote/saving":
     case "remote/idle":
     case "remote/failed":

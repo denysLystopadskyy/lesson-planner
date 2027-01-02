@@ -1,3 +1,4 @@
+import { withSigns } from "../../shared/planner/group-signs.ts";
 import {
   CHANGES_MAX_BYTES,
   CHANGES_MAX_ITEMS,
@@ -458,6 +459,38 @@ export const withoutNewSigns = (
       ),
     conflicts: conflicts.filter((conflict) => !isOnlySign(conflict)),
   };
+};
+
+/**
+ * The screen after `withoutNewSigns`. A group keeps its sign for life (DM-46),
+ * so the one that is stored stays, and not the one that this tab worked out.
+ * Letters that she typed herself are her edit, and they stay.
+ */
+export const withStoredSigns = (
+  items: PlannerItems,
+  before: SavedView,
+  after: SavedView,
+): PlannerItems => {
+  const was = byId(before.groups);
+  const stored = byId(after.groups);
+  const workedOut = new Map(
+    withSigns(before.groups.map(({ value }) => value)).map((group) => [
+      group.id,
+      group.letters,
+    ]),
+  );
+  const groups = items.groups.map((group) => {
+    const now = stored.get(group.id)?.value;
+    if (now === undefined || now === was.get(group.id)?.value) return group;
+    const letters =
+      group.letters === workedOut.get(group.id) ? now.letters : group.letters;
+    return {
+      ...group,
+      ...(now.color === undefined ? {} : { color: now.color }),
+      ...(letters === undefined ? {} : { letters }),
+    };
+  });
+  return { ...items, groups };
 };
 
 // --- Keep mine or use the saved one -----------------------------------------
