@@ -56,6 +56,43 @@ reducers written now port into `createSlice` almost verbatim. The migration
 is mechanical, not a rewrite. Record the trigger and the date here when it
 happens.
 
+## Built in batch 8.12 (2027-01-02) — a schedule change and the answers to a conflict
+
+Batch [8.12](../../docs/plan/p8-12-later-lessons.md). A schedule change is the first
+action that gives a **saved** lesson another day (DM-51). No screen makes one yet.
+
+- **"Keep this screen" on a taken day deletes no saved lesson of hers.** Her lesson goes back
+  to its saved version, and the other device's lesson keeps the day (approved by the owner).
+  The rest of her change stays. This changes the rule of batches 8.5 and 8.8a, "Keep this
+  screen answers item by item", in this one case.
+- **A lesson of hers that was never saved has no old day.** It still gives its values to the
+  lesson on the day, as before. One exception: that lesson is on her screen on **another**
+  day, or called off there, because the other device moved it. Then her screen stays as it
+  is. The owner answered on 2027-01-02, for this case only: "Her screen stays
+  (Recommended)" (question 7 on the page). Only that one lesson goes back: the rest of the
+  other device's change stays, also its usual day.
+- **The new lesson of a move is never saved, so it still merges,** and a paid lesson is lost
+  (DEF-099, open). The same with the day of a free lesson, and when the **other** device
+  moved a lesson and she added one. The owner, 2027-01-02: "Repair it in 8.8b
+  (Recommended)", before the first button that moves a lesson.
+- **A live screen reaches this code.** A date that is unticked and ticked again while its save
+  is out puts both lessons on one day of her screen after the first answer. The next answer
+  must merge them, as before 8.12. The first version kept her screen there and asked for
+  ever. So **a rule for a conflict must be tried with two answers in a row,** and compared
+  with the code of `main` on the edits of today.
+- **"Use the saved version" takes back the whole schedule change:** the other lessons of it
+  and the usual times of its weekdays, also when the conflict names one lesson only.
+  `scheduleChangeOf` in `app/src/use-saved.ts` finds the parts from the state. Two parts
+  leave no trace (DEF-100).
+  Other unsaved changes of the same group can go with it: a second schedule change, or a new
+  usual time of the same weekdays.
+- **Known limits.** A save of more than 500 items is split, and what was saved before the
+  conflict stays. When the group is in conflict and the lessons moved on a weekday that is no
+  usual day, they stay moved: her change did not touch the group.
+- **A new action that gives a saved lesson another day is part of this rule.** If it is not
+  a schedule change, `scheduleChangeOf` must learn to tell the two apart.
+- **Trigger 4 did not fire.** A schedule change is groups and lessons, in one edit.
+
 ## Built in batch 10.3 (2027-01-01) — three places, and pages in place of a dialog
 
 Batch [10.3](../../docs/plan/p10-03-three-places.md).
@@ -198,7 +235,8 @@ Batch [8.8a](../../docs/plan/p8-08a-lesson-rules.md).
 - **An edit that changes two items together needs a rule there.** Whoever adds
   one says what else goes back, and tests it with two devices
   (`api/planner-life.test.ts`).
-- **"Keep this screen" is not changed.** It still answers item by item.
+- **"Keep this screen" is not changed.** It still answers item by item (one case
+  changed in batch 8.12, see above).
 
 ## Built in batch 8.6b (2026-12-19) — the switch: the store holds the planner's items
 

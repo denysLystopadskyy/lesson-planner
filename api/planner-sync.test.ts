@@ -11,6 +11,7 @@ import {
 
 import { createPgliteDb } from "@lesson-planner/db/testing";
 
+import { screenGroupsOf, withScreenGroups } from "../app/src/planner-screen.ts";
 import {
   openPlanner,
   replacePlanner,
@@ -167,6 +168,55 @@ describe("C11 the browser modules against the real server — scenario-based tes
     const reopened = viewOf(await openPlanner(token, "Europe/Warsaw"));
     expect(changesOf(phone.items, reopened)).toEqual([]);
     expect(phone.revision.phase).toBe("current");
+  });
+
+  /**
+   * Batch 8.12, fix round 1. Only steps that the screens of today can make, with
+   * their own edit functions. A review found that the first version of 8.12
+   * asked the same question for ever.
+   */
+  it("a date is unticked and ticked again while its save is out, and the other device has it too: two answers, and the day has one lesson", async () => {
+    const { token } = await user();
+    const day = "2027-01-18";
+    /** The dates of the group as "Lesson dates" saves them. */
+    const withDates = (items: PlannerItems, dates: string[]): PlannerItems =>
+      withScreenGroups(
+        items,
+        screenGroupsOf(items).map((entry) => ({ ...entry, dates })),
+        randomUUID,
+      );
+    const start = await device(token);
+    await save(token, {
+      ...start,
+      items: { ...start.items, groups: [group()] },
+    });
+    const phone = await device(token);
+    const laptop = await device(token);
+    const onPhone = withDates(phone.items, [day]);
+    await save(token, { ...phone, items: onPhone });
+
+    let { view } = laptop;
+    // Ticked, and its save goes out. Then unticked, and ticked again.
+    const sent = withDates(laptop.items, [day]);
+    let items = withDates(withDates(sent, []), [day]);
+    let outgoing = sent;
+    let answers = 0;
+    for (;;) {
+      const [request] = requestsOf(changesOf(outgoing, view), view);
+      if (!request) break;
+      const result = await sendChanges(token, request);
+      if (result.kind === "saved") break;
+      answers += 1;
+      if (answers > 4) break;
+      ({ items, view } = resolve(items, view, result.answer.conflicts, "mine"));
+      outgoing = items;
+    }
+
+    expect(answers).toBe(2);
+    const stored = (await device(token)).items.lessons;
+    expect(stored.map(({ id, localDate }) => ({ id, localDate }))).toEqual([
+      { id: onPhone.lessons[0]?.id, localDate: day },
+    ]);
   });
 
   it("another device's save is noticed: the answer jumps, the tab loads, and an old replacement is refused", async () => {
@@ -719,5 +769,183 @@ describe("Defects of moves, fixed and pinned — error guessing", () => {
       ],
     };
     expect(await useSaved(token, items, laptop.view)).toEqual(["saved"]);
+  });
+
+  /**
+   * Batch 8.12: a schedule change is the first action that gives a stored
+   * lesson another day. Invented: a group on Mondays and Tuesdays, and the
+   * laptop moves the Tuesdays to Thursdays.
+   */
+  describe("8.12 C3 a schedule change on two devices, against the real server — scenario-based testing", () => {
+    const TUESDAYS = ["2027-06-15", "2027-06-22", "2027-06-29"];
+    const THURSDAYS = ["2027-06-17", "2027-06-24", "2027-07-01"];
+    const shape = (lessons: LessonItem[]) =>
+      lessons
+        .map(({ id, localDate, chargedMonth }) => ({
+          id,
+          localDate,
+          chargedMonth,
+        }))
+        .sort((a, b) => a.localDate.localeCompare(b.localDate));
+
+    /** Both devices hold the Tuesdays; the laptop has changed them, unsaved. */
+    const aScheduleChange = async () => {
+      const setup = await twoDevices((groupId) =>
+        TUESDAYS.map((localDate) =>
+          lesson(groupId, { localDate, chargedMonth: "2027-06" }),
+        ),
+      );
+      const { laptop } = setup;
+      const withUsual = (
+        items: PlannerItems,
+        usualTimes: PlannerItems["groups"][number]["usualTimes"],
+      ) => items.groups.map((entry) => ({ ...entry, usualTimes }));
+      const before = await save(setup.token, {
+        ...laptop,
+        items: {
+          ...laptop.items,
+          groups: withUsual(laptop.items, { "2": "17:00" }),
+        },
+      });
+      const phone = await device(setup.token);
+      const mine: PlannerItems = {
+        ...before.items,
+        groups: withUsual(before.items, { "4": "17:00" }),
+        lessons: before.items.lessons.map((entry) => ({
+          ...entry,
+          localDate:
+            THURSDAYS[TUESDAYS.indexOf(entry.localDate)] ?? entry.localDate,
+        })),
+      };
+      return { ...setup, phone, before, mine };
+    };
+
+    it("the phone added a lesson on a new day, and I keep my screen: every paid lesson is still there", async () => {
+      const { token, g, phone, before, mine } = await aScheduleChange();
+      const theirs = lesson(g.id, {
+        localDate: "2027-06-24",
+        chargedMonth: "2027-06",
+      });
+      await addOn(token, phone, theirs);
+      const conflicts = await conflictsOf(token, mine, before.view);
+      expect(conflicts.map(({ reason }) => reason)).toEqual(["day-taken"]);
+      const next = resolve(mine, before.view, conflicts, "mine");
+      await save(token, { ...before, ...next });
+      const [first, second, third] = before.items.lessons;
+      const stored = (await device(token)).items;
+      expect(shape(stored.lessons)).toEqual(
+        shape([
+          { ...theirs, localDate: "2027-06-24" },
+          { ...(first as LessonItem), localDate: "2027-06-17" },
+          second as LessonItem,
+          { ...(third as LessonItem), localDate: "2027-07-01" },
+        ]),
+      );
+      expect(stored.groups[0]?.usualTimes).toEqual({ "4": "17:00" });
+    });
+
+    it("the phone saved the change first, I added a lesson on a new day, and I keep my screen: every paid lesson is still there", async () => {
+      const { token, g, phone, before, mine } = await aScheduleChange();
+      await save(token, { ...phone, items: mine });
+      // 1 July is the new day of the lesson of 29 June, which June pays.
+      const added = lesson(g.id, {
+        localDate: "2027-07-01",
+        chargedMonth: "2027-07",
+      });
+      const items = {
+        ...before.items,
+        lessons: [...before.items.lessons, added],
+      };
+      const conflicts = await conflictsOf(token, items, before.view);
+      expect(conflicts.map(({ reason }) => reason)).toEqual(["day-taken"]);
+      const next = resolve(items, before.view, conflicts, "mine");
+      await save(token, { ...before, ...next });
+      const stored = (await device(token)).items.lessons;
+      expect(stored.map(({ id }) => id).sort()).toEqual(
+        items.lessons.map(({ id }) => id).sort(),
+      );
+      expect(
+        stored.filter(({ chargedMonth }) => chargedMonth === "2027-06"),
+      ).toHaveLength(3);
+    });
+
+    it.each([
+      ["renamed the group", "group"],
+      ["added a lesson on a new day", "lesson"],
+    ] as const)(
+      "the phone %s, and I use the saved version: the whole change is gone, and nothing is sent",
+      async (_title, kind) => {
+        const { token, g, phone, before, mine } = await aScheduleChange();
+        const theirs = lesson(g.id, { localDate: "2027-06-24" });
+        const onPhone: PlannerItems =
+          kind === "group"
+            ? {
+                ...phone.items,
+                groups: phone.items.groups.map((entry) => ({
+                  ...entry,
+                  name: "Renamed",
+                })),
+              }
+            : { ...phone.items, lessons: [...phone.items.lessons, theirs] };
+        await save(token, { ...phone, items: onPhone });
+        const conflicts = await conflictsOf(token, mine, before.view);
+        expect(conflicts.map((entry) => entry.kind)).toEqual([kind]);
+        const next = resolve(mine, before.view, conflicts, "saved");
+        expect(changesOf(next.items, next.view)).toEqual([]);
+        expect(shape(next.items.lessons)).toEqual(shape(onPhone.lessons));
+        expect(next.items.groups).toEqual(onPhone.groups);
+      },
+    );
+
+    it("a saved change is undone: the same lessons are on their old days", async () => {
+      const { token, before, mine } = await aScheduleChange();
+      const changed = await save(token, { ...before, items: mine });
+      expect(shape((await device(token)).items.lessons)).toEqual(
+        shape(mine.lessons),
+      );
+      await save(token, { ...changed, items: before.items });
+      const stored = (await device(token)).items;
+      expect(shape(stored.lessons)).toEqual(shape(before.items.lessons));
+      expect(stored.groups).toEqual(before.items.groups);
+    });
+
+    it("a saved removal is undone: the lessons come back with the same ids", async () => {
+      const { token, before } = await aScheduleChange();
+      const removed = await save(token, {
+        ...before,
+        items: {
+          ...before.items,
+          groups: before.items.groups.map((entry) => ({
+            ...entry,
+            usualTimes: {},
+          })),
+          lessons: before.items.lessons.slice(0, 1),
+        },
+      });
+      expect((await device(token)).items.lessons).toHaveLength(1);
+      await save(token, { ...removed, items: before.items });
+      const stored = (await device(token)).items;
+      expect(shape(stored.lessons)).toEqual(shape(before.items.lessons));
+      expect(stored.groups).toEqual(before.items.groups);
+    });
+
+    it("two changes in one save: the Tuesdays go to Thursdays, and the Mondays to those Tuesdays", async () => {
+      const { token, laptop } = await twoDevices((groupId) => [
+        lesson(groupId, { localDate: "2027-06-21", chargedMonth: "2027-06" }),
+        lesson(groupId, { localDate: "2027-06-22", chargedMonth: "2027-06" }),
+      ]);
+      const nextDay: Record<string, string> = {
+        "2027-06-21": "2027-06-22",
+        "2027-06-22": "2027-06-24",
+      };
+      const lessons = laptop.items.lessons.map((entry) => ({
+        ...entry,
+        localDate: nextDay[entry.localDate] ?? entry.localDate,
+      }));
+      await save(token, { ...laptop, items: { ...laptop.items, lessons } });
+      expect(shape((await device(token)).items.lessons)).toEqual(
+        shape(lessons),
+      );
+    });
   });
 });

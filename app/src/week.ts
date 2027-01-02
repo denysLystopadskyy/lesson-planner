@@ -1,3 +1,4 @@
+import { addDays } from "../../shared/planner/clock.ts";
 import type {
   GroupItem,
   Id,
@@ -29,7 +30,6 @@ export type WeekLesson = {
   position: number;
 };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const MONTHS = [
   "Jan",
   "Feb",
@@ -63,8 +63,7 @@ const toUtc = (date: DateKey): Date => {
 const keyOfUtc = (utc: Date): DateKey =>
   `${String(utc.getUTCFullYear())}-${pad(utc.getUTCMonth() + 1)}-${pad(utc.getUTCDate())}`;
 
-export const addDays = (date: DateKey, days: number): DateKey =>
-  keyOfUtc(new Date(toUtc(date).getTime() + days * DAY_MS));
+export { addDays };
 
 export const mondayOf = (date: DateKey): DateKey => {
   const sinceMonday = (toUtc(date).getUTCDay() + 6) % 7;

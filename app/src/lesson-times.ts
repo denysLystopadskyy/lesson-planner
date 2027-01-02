@@ -1,5 +1,11 @@
 import { isTimeZone } from "../../shared/planner/changes.ts";
-import { todayIn } from "../../shared/planner/clock.ts";
+import {
+  todayIn,
+  type Weekday,
+  weekdayOn,
+  WEEKDAYS,
+} from "../../shared/planner/clock.ts";
+import { usualTimeOn } from "../../shared/planner/lesson-life.ts";
 import type {
   DateKey,
   GroupItem,
@@ -22,13 +28,8 @@ import type { PlannerItems } from "./planner-sync";
  * of batch 8.9.
  */
 
-/** "Today" for the screens: the rules of a lesson's life use it too. */
-export { todayIn };
-
-/** "1" is Monday, as in `GroupItem.usualTimes`. */
-export type Weekday = keyof GroupItem["usualTimes"];
-
-export const WEEKDAYS: readonly Weekday[] = ["1", "2", "3", "4", "5", "6", "7"];
+/** In `shared/` because the rules of a lesson's life use them too. */
+export { todayIn, type Weekday, weekdayOn, WEEKDAYS, usualTimeOn };
 
 /** What the group editor sets on one group. */
 export type GroupTimes = Pick<
@@ -41,20 +42,6 @@ export const unknownZoneNote = (timeZone: string): string | null =>
   isTimeZone(timeZone)
     ? null
     : "This browser does not know this time zone, so “today” is the date on this device.";
-
-/** The weekday of a date. `Date.UTC` has no clock changes. */
-export const weekdayOn = (date: DateKey): Weekday => {
-  const [year = 0, month = 0, day = 0] = date.split("-").map(Number);
-  const sinceMonday =
-    (new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7;
-  return WEEKDAYS[sinceMonday] ?? "1";
-};
-
-/** The start time a new lesson of the group gets on a date, or none. */
-export const usualTimeOn = (
-  group: Pick<GroupItem, "usualTimes">,
-  date: DateKey,
-): TimeKey | null => group.usualTimes[weekdayOn(date)] ?? null;
 
 const sameUsualTimes = (a: GroupTimes, b: GroupTimes): boolean =>
   WEEKDAYS.every((day) => a.usualTimes[day] === b.usualTimes[day]);

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import type { Conflict } from "../../shared/planner/changes.ts";
+import {
+  changeSchedule,
+  type NewSchedule,
+} from "../../shared/planner/later-lessons.ts";
 import type {
   GroupItem,
   LessonItem,
@@ -510,5 +514,508 @@ describe("C2 use the saved version on a group whose usual values I changed — d
       past,
       { ...added, timeZone: "Europe/Lisbon" },
     ]);
+  });
+});
+
+describe("8.12 C2 use the saved version takes back a whole schedule change — decision table testing", () => {
+  // Invented: Tuesdays at 17:00, and I moved them to Thursdays. Every lesson
+  // keeps its id. The usual time of the group went with the day.
+  const was = group({ usualTimes: { "1": "16:00", "2": "17:00" } });
+  const onThursdays: GroupItem = {
+    ...was,
+    usualTimes: { "1": "16:00", "4": "17:00" },
+  };
+  const renamed: GroupItem = { ...was, name: "Renamed" };
+  const inGroup = (localDate: string, overrides: Partial<LessonItem> = {}) =>
+    lesson({
+      groupId: was.id,
+      localDate,
+      startTime: "17:00",
+      chargedMonth: "2027-06",
+      ...overrides,
+    });
+  const t15 = inGroup("2027-06-15");
+  const t22 = inGroup("2027-06-22");
+  const t29 = inGroup("2027-06-29");
+  const saved = [t15, t22, t29];
+  const on = (from: LessonItem, localDate: string): LessonItem => ({
+    ...from,
+    localDate,
+  });
+  const moved = [
+    on(t15, "2027-06-17"),
+    on(t22, "2027-06-24"),
+    on(t29, "2027-07-01"),
+  ];
+  const aboutGroup = (current: GroupItem): Conflict => ({
+    kind: "group",
+    id: was.id,
+    reason: "newer",
+    current: at(current, V2),
+  });
+
+  /** What is left after "Use the saved version": the screen, and what is sent. */
+  const after = ({
+    stored = saved,
+    lessons = moved,
+    mine = [onThursdays],
+    groups = [was],
+    conflicts,
+  }: {
+    stored?: LessonItem[];
+    lessons?: LessonItem[];
+    mine?: GroupItem[];
+    groups?: GroupItem[];
+    conflicts: Conflict[];
+  }) => {
+    const view = viewWith(stored, groups);
+    const items = { ...itemsOf(view), groups: mine, lessons };
+    const next = resolve(items, view, conflicts, "saved");
+    return {
+      groups: next.items.groups,
+      lessons: sorted(...next.items.lessons),
+      sent: changesOf(next.items, next.view).map((change) => change.id),
+    };
+  };
+
+  describe("the group was changed on the other device", () => {
+    const conflicts = [aboutGroup(renamed)];
+
+    it("every lesson is on its old day again, with the usual times", () => {
+      expect(after({ conflicts })).toEqual({
+        groups: [renamed],
+        lessons: saved,
+        sent: [],
+      });
+    });
+
+    it("the same after a new day and a new time", () => {
+      expect(
+        after({
+          mine: [{ ...was, usualTimes: { "1": "16:00", "4": "18:30" } }],
+          lessons: moved.map((entry) => ({ ...entry, startTime: "18:30" })),
+          conflicts,
+        }),
+      ).toEqual({ groups: [renamed], lessons: saved, sent: [] });
+    });
+
+    it("the same after two changes before one save, to Thursday and then to Friday", () => {
+      expect(
+        after({
+          mine: [{ ...was, usualTimes: { "1": "16:00", "5": "17:00" } }],
+          lessons: [
+            on(t15, "2027-06-18"),
+            on(t22, "2027-06-25"),
+            on(t29, "2027-07-02"),
+          ],
+          conflicts,
+        }),
+      ).toEqual({ groups: [renamed], lessons: saved, sent: [] });
+    });
+
+    it("a lesson that stayed on its old day, and one with a time of its own, are as saved", () => {
+      const own = inGroup("2027-06-22", { startTime: "19:00" });
+      expect(
+        after({
+          stored: [t15, own, t29],
+          lessons: [t15, on(own, "2027-06-24"), on(t29, "2027-07-01")],
+          conflicts,
+        }).lessons,
+      ).toEqual(sorted(t15, own, t29));
+    });
+
+    it("a time that I set on the new day goes with the day", () => {
+      const [first, ...rest] = moved;
+      if (first === undefined) throw new Error("expected a lesson");
+      expect(
+        after({
+          lessons: [{ ...first, startTime: "19:30" }, ...rest],
+          conflicts,
+        }),
+      ).toEqual({ groups: [renamed], lessons: saved, sent: [] });
+    });
+
+    it("the late first lesson that I called off goes back with the others, and its new lesson goes", () => {
+      const n = inGroup("2027-06-17");
+      const late: LessonItem = {
+        ...movedTo(t15, n),
+        calledOff: "teacher-late",
+      };
+      expect(
+        after({ lessons: [late, ...moved.slice(1), n], conflicts }),
+      ).toEqual({ groups: [renamed], lessons: saved, sent: [] });
+    });
+
+    it("the same when the late lesson was the last one that was planned", () => {
+      const n = inGroup("2027-06-17");
+      const late: LessonItem = {
+        ...movedTo(t15, n),
+        calledOff: "teacher-late",
+      };
+      expect(after({ stored: [t15], lessons: [late, n], conflicts })).toEqual({
+        groups: [renamed],
+        lessons: [t15],
+        sent: [],
+      });
+    });
+
+    it("a lesson that I moved alone to another weekday is not part of it, and is sent", () => {
+      const t8 = inGroup("2027-06-08");
+      const n = inGroup("2027-06-09");
+      const alone: LessonItem = { ...movedTo(t8, n), calledOff: "teacher" };
+      expect(
+        after({
+          stored: [t8, ...saved],
+          lessons: [alone, n, ...moved],
+          conflicts,
+        }),
+      ).toEqual({
+        groups: [renamed],
+        lessons: sorted(alone, n, ...saved),
+        sent: [alone.id, n.id],
+      });
+    });
+
+    it("the old day has a new lesson of mine: the saved one keeps its day", () => {
+      const added = inGroup("2027-06-22", { startTime: null });
+      expect(after({ lessons: [...moved, added], conflicts })).toEqual({
+        groups: [renamed],
+        lessons: saved,
+        sent: [],
+      });
+    });
+
+    it("a weekday that is no usual day, and I only renamed the group: the new days are not part of it, and are sent", () => {
+      const w16 = inGroup("2027-06-16");
+      const friday = on(w16, "2027-06-18");
+      expect(
+        after({
+          stored: [w16],
+          lessons: [friday],
+          mine: [{ ...was, name: "My name" }],
+          conflicts,
+        }),
+      ).toEqual({ groups: [renamed], lessons: [friday], sent: [w16.id] });
+    });
+  });
+
+  describe("one lesson of the change was changed on the other device", () => {
+    it.each([
+      ["it got another time", "newer", { ...t22, startTime: "18:00" }],
+      ["it was called off", "newer", { ...t22, status: "postponed" }],
+    ] as const)(
+      "%s: the whole change goes, and theirs is shown",
+      (_title, reason, theirs) => {
+        expect(
+          after({ conflicts: [aboutLesson(t22.id, reason, theirs)] }),
+        ).toEqual({ groups: [was], lessons: [t15, theirs, t29], sent: [] });
+      },
+    );
+
+    it("it was deleted: the others are on their old days", () => {
+      expect(
+        after({ conflicts: [aboutLesson(t22.id, "deleted", null)] }),
+      ).toEqual({ groups: [was], lessons: [t15, t29], sent: [] });
+    });
+
+    it("its new day was taken: the whole change goes, and theirs is shown", () => {
+      const holder = inGroup("2027-06-24", { startTime: "11:00" });
+      expect(
+        after({ conflicts: [aboutLesson(t22.id, "day-taken", holder)] }),
+      ).toEqual({
+        groups: [was],
+        lessons: sorted(...saved, holder),
+        sent: [],
+      });
+    });
+
+    it("the new day of the late first lesson was taken: the whole change goes", () => {
+      const n = inGroup("2027-06-17");
+      const late: LessonItem = {
+        ...movedTo(t15, n),
+        calledOff: "teacher-late",
+      };
+      const holder = inGroup("2027-06-17", { startTime: "11:00" });
+      expect(
+        after({
+          lessons: [late, ...moved.slice(1), n],
+          conflicts: [aboutLesson(n.id, "day-taken", holder)],
+        }),
+      ).toEqual({
+        groups: [was],
+        lessons: sorted(...saved, holder),
+        sent: [],
+      });
+    });
+
+    it("a weekday that is no usual day: every moved lesson goes back", () => {
+      const w16 = inGroup("2027-06-16");
+      const w23 = inGroup("2027-06-23");
+      const theirs = { ...w16, startTime: "18:00" };
+      expect(
+        after({
+          stored: [w16, w23],
+          lessons: [on(w16, "2027-06-18"), on(w23, "2027-06-25")],
+          mine: [was],
+          conflicts: [aboutLesson(w16.id, "newer", theirs)],
+        }),
+      ).toEqual({ groups: [was], lessons: sorted(theirs, w23), sent: [] });
+    });
+
+    it("my new name of the group and my new usual time of another weekday stay, and are sent", () => {
+      const theirs = { ...t22, startTime: "18:00" };
+      const mine: GroupItem = {
+        ...onThursdays,
+        name: "My name",
+        usualTimes: { "1": "15:00", "4": "17:00" },
+      };
+      expect(
+        after({
+          mine: [mine],
+          conflicts: [aboutLesson(t22.id, "newer", theirs)],
+        }),
+      ).toEqual({
+        groups: [{ ...mine, usualTimes: { "1": "15:00", "2": "17:00" } }],
+        lessons: [t15, theirs, t29],
+        sent: [was.id],
+      });
+    });
+  });
+
+  describe("what a dropped change does not touch", () => {
+    it("a lesson in conflict that is not part of the schedule change: the change stays, and is sent", () => {
+      const m14 = inGroup("2027-06-14", { startTime: "16:00" });
+      const theirs = { ...m14, startTime: "18:00" };
+      expect(
+        after({
+          stored: [m14, ...saved],
+          lessons: [{ ...m14, startTime: "15:00" }, ...moved],
+          conflicts: [aboutLesson(m14.id, "newer", theirs)],
+        }),
+      ).toEqual({
+        groups: [onThursdays],
+        lessons: sorted(theirs, ...moved),
+        sent: [was.id, ...saved.map(({ id }) => id)],
+      });
+    });
+
+    it("the schedule change of another group", () => {
+      const other = group({ usualTimes: { "2": "17:00" } });
+      const otherMine = { ...other, usualTimes: { "4": "17:00" } };
+      const theirsTuesday = inGroup("2027-06-15", { groupId: other.id });
+      const theirsThursday = on(theirsTuesday, "2027-06-17");
+      expect(
+        after({
+          groups: [was, other],
+          mine: [onThursdays, otherMine],
+          stored: [...saved, theirsTuesday],
+          lessons: [...moved, theirsThursday],
+          conflicts: [aboutGroup(renamed)],
+        }),
+      ).toEqual({
+        groups: [renamed, otherMine],
+        lessons: sorted(...saved, theirsThursday),
+        sent: [other.id, theirsTuesday.id],
+      });
+    });
+  });
+
+  describe("several groups, and weekdays that are only partly usual ones", () => {
+    const first = group({ name: "First" });
+    const conflicts = [aboutGroup(renamed)];
+
+    it("the change is in the second group", () => {
+      expect(
+        after({
+          groups: [first, was],
+          mine: [first, onThursdays],
+          conflicts,
+        }),
+      ).toEqual({ groups: [first, renamed], lessons: saved, sent: [] });
+    });
+
+    it("I deleted the group before it: that deletion stays, and the change goes back", () => {
+      const gone = lesson({ groupId: first.id });
+      expect(
+        after({
+          groups: [first, was],
+          mine: [onThursdays],
+          stored: [gone, ...saved],
+          conflicts,
+        }),
+      ).toEqual({ groups: [renamed], lessons: saved, sent: [first.id] });
+    });
+
+    it("Tuesdays and extra Wednesdays moved: the usual times of the Wednesdays did not change, and all go back", () => {
+      const w16 = inGroup("2027-06-16");
+      expect(
+        after({
+          stored: [...saved, w16],
+          lessons: [...moved, on(w16, "2027-06-18")],
+          conflicts,
+        }),
+      ).toEqual({
+        groups: [renamed],
+        lessons: sorted(...saved, w16),
+        sent: [],
+      });
+    });
+  });
+
+  describe("which moved lesson is the late first one", () => {
+    it("on a weekday that is no usual day: it goes back with the others", () => {
+      const w16 = inGroup("2027-06-16");
+      const w23 = inGroup("2027-06-23");
+      const n = inGroup("2027-06-18");
+      const late: LessonItem = {
+        ...movedTo(w16, n),
+        calledOff: "teacher-late",
+      };
+      const theirs = { ...w23, startTime: "18:00" };
+      expect(
+        after({
+          stored: [w16, w23],
+          lessons: [late, on(w23, "2027-06-25"), n],
+          mine: [was],
+          conflicts: [aboutLesson(w23.id, "newer", theirs)],
+        }),
+      ).toEqual({ groups: [was], lessons: sorted(w16, theirs), sent: [] });
+    });
+
+    it("an owed lesson that I gave a day on the same weekdays is not part of it", () => {
+      const owed = inGroup("2027-06-08", {
+        status: "postponed",
+        calledOff: "teacher",
+      });
+      const n = inGroup("2027-06-10");
+      const dated: LessonItem = { ...movedTo(owed, n), calledOff: "teacher" };
+      expect(
+        after({
+          stored: [owed, ...saved],
+          lessons: [dated, ...moved, n],
+          conflicts: [aboutGroup(renamed)],
+        }).lessons,
+      ).toEqual(
+        // A new lesson with the usual time takes that of the saved group, as
+        // since 8.8a (DM-33): Thursdays have none there.
+        sorted(dated, { ...n, startTime: null }, ...saved),
+      );
+    });
+
+    it("a lesson that I moved to one that is saved already is not part of it", () => {
+      const t8 = inGroup("2027-06-08");
+      const there = inGroup("2027-06-10");
+      const alone: LessonItem = { ...movedTo(t8, there), calledOff: "teacher" };
+      expect(
+        after({
+          stored: [t8, there, ...saved],
+          lessons: [alone, there, ...moved],
+          conflicts: [aboutGroup(renamed)],
+        }).lessons,
+      ).toEqual(sorted(alone, there, ...saved));
+    });
+
+    it("a separate move to the same new weekday is in conflict: the schedule change stays", () => {
+      const m7 = inGroup("2027-06-07", { startTime: "16:00" });
+      const n = inGroup("2027-06-10");
+      const theirs = { ...m7, startTime: "15:00" };
+      expect(
+        after({
+          stored: [m7, ...saved],
+          lessons: [{ ...movedTo(m7, n), calledOff: "teacher" }, n, ...moved],
+          conflicts: [aboutLesson(m7.id, "newer", theirs)],
+        }),
+      ).toEqual({
+        groups: [onThursdays],
+        lessons: sorted(theirs, ...moved),
+        sent: [was.id, ...saved.map(({ id }) => id)],
+      });
+    });
+  });
+
+  describe("the edits that the rules make (changeSchedule), with both buttons", () => {
+    const LATE = new Date("2027-06-15T11:00:00.000Z");
+    const IN_TIME = new Date("2027-06-10T11:00:00.000Z");
+    const view = viewWith(saved, [was]);
+    const madeBy = (
+      overrides: Partial<NewSchedule>,
+      now: Date,
+    ): PlannerItems => {
+      const change: NewSchedule = {
+        to: "2027-06-17",
+        startTime: "17:00",
+        late: null,
+        newId: uuid(),
+        ...overrides,
+      };
+      const result = changeSchedule(itemsOf(view), t15.id, change, now);
+      if (!result.ok) throw new Error(`refused: ${result.reason}`);
+      const { groups, lessons } = result;
+      return { ...itemsOf(view), groups, lessons };
+    };
+
+    it.each<[string, Partial<NewSchedule>, Date]>([
+      ["a new day", {}, IN_TIME],
+      ["a new day and a new time", { startTime: "18:30" }, IN_TIME],
+      ["only a new time", { to: "2027-06-15", startTime: "18:30" }, IN_TIME],
+      ["late, and I did", { late: "teacher" }, LATE],
+      ["late, and moved anyway", { late: "move-anyway" }, LATE],
+      ["late, and agreed in time", { late: "agreed-in-time" }, LATE],
+    ])(
+      "%s, and the group was renamed: use the saved version leaves nothing of it",
+      (_title, overrides, now) => {
+        const next = resolve(
+          madeBy(overrides, now),
+          view,
+          [aboutGroup(renamed)],
+          "saved",
+        );
+        expect(next.items.groups).toEqual([renamed]);
+        expect(sorted(...next.items.lessons)).toEqual(saved);
+        expect(changesOf(next.items, next.view)).toEqual([]);
+      },
+    );
+
+    it("a new day that was taken: keep mine loses no lesson, and the usual day is the new one", () => {
+      const holder = inGroup("2027-06-24", { startTime: "11:00" });
+      const next = resolve(
+        madeBy({}, IN_TIME),
+        view,
+        [aboutLesson(t22.id, "day-taken", holder)],
+        "mine",
+      );
+      expect(next.items.groups).toEqual([onThursdays]);
+      expect(sorted(...next.items.lessons)).toEqual(
+        sorted(on(t15, "2027-06-17"), t22, holder, on(t29, "2027-07-01")),
+      );
+    });
+  });
+
+  describe("halves that leave no trace", () => {
+    it.skip("DEF-100: a lesson that was never saved goes back to its old day too", () => {
+      // Added on Tuesday 6 July, and moved with the others before the save.
+      const added = inGroup("2027-07-08", { chargedMonth: "2027-07" });
+      expect(
+        after({ lessons: [...moved, added], conflicts: [aboutGroup(renamed)] })
+          .lessons,
+      ).toEqual(sorted(...saved, on(added, "2027-07-06")));
+    });
+
+    it.skip("DEF-100: the late first lesson that I counted as completed is planned again", () => {
+      const counted: LessonItem = {
+        ...t15,
+        status: "cancelled",
+        stillPaid: true,
+        calledOff: "participants-late",
+        closedAt: V1,
+        earned: { priceMinor: 50000, participants: 4, currency: "UAH" },
+      };
+      expect(
+        after({
+          lessons: [counted, ...moved.slice(1)],
+          conflicts: [aboutGroup(renamed)],
+        }).lessons,
+      ).toEqual(saved);
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { momentIn, todayIn } from "./clock.ts";
+import { momentIn, todayIn, weekdayOn } from "./clock.ts";
 import { isRealDate } from "./convert.ts";
 import type {
   CalledOff,
@@ -167,16 +167,22 @@ export const monthPriceMinor = (
   month: MonthKey,
 ): number => group.months[month] ?? group.priceMinor;
 
+/** The start time a new lesson of the group gets on a date, or none. */
+export const usualTimeOn = (
+  group: Pick<GroupItem, "usualTimes">,
+  date: DateKey,
+): TimeKey | null => group.usualTimes[weekdayOn(date)] ?? null;
+
 const refuse = (reason: Refusal): LifeResult => ({ ok: false, reason });
 
-const isActive = (lesson: LessonItem): boolean =>
+export const isActive = (lesson: LessonItem): boolean =>
   lesson.status === "planned" || lesson.status === "completed";
 
-const hasUsualTime = (group: GroupItem): boolean =>
+export const hasUsualTime = (group: GroupItem): boolean =>
   Object.keys(group.usualTimes).length > 0;
 
 /** Does the group have an active lesson on this day, besides `except`? */
-const isDayTaken = (
+export const isDayTaken = (
   lessons: readonly LessonItem[],
   groupId: Id,
   date: DateKey,

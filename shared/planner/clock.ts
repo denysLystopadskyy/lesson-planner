@@ -1,10 +1,10 @@
 import { isTimeZone } from "./changes.ts";
-import type { DateKey, TimeKey } from "./types.ts";
+import type { DateKey, GroupItem, TimeKey } from "./types.ts";
 
 /**
- * Dates and moments in a time zone (batch 8.8a). `todayIn` is from batch 8.7
- * and moved here from `app/src/lesson-times.ts`, because the rules in
- * `lesson-life.ts` need it.
+ * Dates and moments in a time zone (batch 8.8a), and days and weekdays (batch
+ * 8.12). `todayIn` and the weekdays are from batch 8.7 and `addDays` is from 8.1:
+ * they moved here from `app/src/`, because the rules in `shared/` need them.
  *
  * The caller passes the moment, so nothing here reads the clock.
  */
@@ -29,6 +29,28 @@ export const todayIn = (now: Date, timeZone: string): DateKey => {
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A date as midnight in UTC, which has no clock changes. */
+const utcOf = (date: DateKey): number => {
+  const [year = 0, month = 0, day = 0] = date.split("-").map(Number);
+  return Date.UTC(year, month - 1, day);
+};
+
+/** A number of days later, or earlier when it is negative. */
+export const addDays = (date: DateKey, days: number): DateKey =>
+  new Date(utcOf(date) + days * DAY_MS).toISOString().slice(0, 10);
+
+/** How many days `to` is after `from`; negative when it is before. */
+export const daysBetween = (from: DateKey, to: DateKey): number =>
+  (utcOf(to) - utcOf(from)) / DAY_MS;
+
+/** "1" is Monday, as in `GroupItem.usualTimes`. */
+export type Weekday = keyof GroupItem["usualTimes"];
+
+export const WEEKDAYS: readonly Weekday[] = ["1", "2", "3", "4", "5", "6", "7"];
+
+export const weekdayOn = (date: DateKey): Weekday =>
+  WEEKDAYS[(new Date(utcOf(date)).getUTCDay() + 6) % 7] ?? "1";
 
 /** How far a zone is ahead of UTC at a moment, in milliseconds. */
 const offsetAt = (moment: number, timeZone: string): number => {
