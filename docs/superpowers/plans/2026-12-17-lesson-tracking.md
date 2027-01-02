@@ -71,6 +71,11 @@ Cases the spec implies and a person will meet. Each has a test in the batch name
 | 8.8b  | The actions on a lesson                                     | #173             | 8.11, 8.9a, 10.4; demo OK  | local |
 | 8.9b  | Two figures and the counts                                  | #180             | 8.8b, 8.11; demo approved  | —     |
 | 8.8c  | Dragging a planned lesson on a wide screen                  | #181             | 8.8b; demo approved        | —     |
+| 8.12  | This and all later lessons: rules, no screen                | to be opened     | 8.11                       | local |
+| 8.13  | This and all later lessons: screens                         | to be opened     | 8.12, 8.8b, 8.8c; demo OK  | local |
+| 8.14  | Teaching hours and holidays                                 | to be opened     | 10.4; demo OK              | local |
+| 8.15  | Find a time, and a warning about an overlap                 | to be opened     | 8.14, 8.8b; demo OK        | local |
+| 8.16  | Plan a month for all groups                                 | to be opened     | 8.14, 10.3, 10.4; demo OK  | local |
 | 8.10  | Neutral words for other activities                          | #128             | 8.9b                       | cloud |
 | 7.7   | Backups that reach back at least one day: **a post step**   | #103, #102       | 8.10; owner: backup choice | local |
 | Ph. 9 | Students' calendars: one public Google calendar per group   | #136             | #102, trial, privacy page  | —     |
@@ -610,6 +615,91 @@ Added on 2027-01-01, after the approval of this plan, because the owner gave a n
 - **Delivers:** the line on dragging in Part 2 of the note. Wide screens only. The panel can do the same without dragging.
 - **Test focus:** a drop is a move or a new time by the rules of 8.8a; a drop on a day that cannot take the lesson goes back; a given or cancelled lesson cannot be dragged.
 
+### 8.12 to 8.16 — Lessons like a calendar
+
+Added on 2027-01-02, after the approval of this plan. The [design](../specs/2027-01-02-calendar-like-lessons-design.md) is **approved by the owner** ("Approve the design (Recommended)"), and so is the place of the batches: **"Before Phase 9 (Recommended)"**. The research is [RP-19](../../research/rp19-calendar-like-lessons.md). The pictures are [in Claude design](https://claude.ai/artifact/ErVmwhzVdM3g4JVGcjsGfb) (private to the owner). They are a base and not the approval of a screen: 8.13 to 8.16 each show a clickable demo first.
+
+- **The order:** 8.12 can start now, because 8.11 is merged (#197, 2027-01-02). 8.13 comes after 8.8c. 8.14 comes before 8.15 and 8.16, and those two do not need each other. 8.10 and 7.7 can run beside all of them.
+- **No batch changes the production database.**
+- **The issues are not open yet.** The orchestrating session opens one for each batch.
+- **Six choices of the design were on no card of the owner.** The demo cards of 8.13, 8.15 and 8.16 must name them in words (**The demo card must name** in each entry), and the owner can still change them there.
+- **For every batch:** the payment message stays byte for byte in a planner in which nobody used the new step; **Copy message** stays at 3 taps; the draft rules DM-51 to DM-53 get their numbers at the merge.
+
+#### 8.12 — This and all later lessons: the rules (no screen)
+
+- **Goal:** one function for each of three steps gives the lessons and the usual times after it, and the list that the sheet shows.
+- **Needs:** 8.11, merged.
+- **Files:** new `shared/planner/later-lessons.ts` and `app/src/later-lessons.test.ts`; `app/src/use-saved.ts` and `app/src/planner-sync.ts` for two devices; `data-modeling.md` (DM-51, DM-52, the addition to DM-48).
+- **Produces,** for 8.13 (the builder may change a name, and then changes it here):
+  - `laterLessonsOf(planner, pickedId)`: the later lessons, by the four conditions of the design, or why the second choice is not there;
+  - `changeSchedule(planner, pickedId, { to, startTime, late, newId }, now)`: the new lessons and the new usual times, or a refusal. With `to` on the day of the picked lesson it is a new time only. `newId` is for the lesson that a late move makes. `late` is her answer about a picked lesson that is late, and `null` else. It calls `applyAction` with `callOff` or `countAsCompleted` for that one lesson;
+  - `removeLater(planner, pickedId, scope, now)`: `scope` is the lesson, the weekday or the group;
+  - each result has one line for every lesson: it moves, it stays and why, or it goes.
+- **Two devices, before the other code:** a test for "Keep this screen" on a taken day, where today a paid lesson is deleted; and a test for "Use the saved version" on the group, where today the lessons keep the new day.
+- **Test focus** (component testing):
+  - metamorphic testing: after any schedule change of planned lessons, the payment message of every month is the same, byte for byte. **For "count it as completed" and "I did" too;**
+  - decision table testing: has the usual time, no time or its own time × only the day or also the time × the new day is free or taken × placed by hand;
+  - decision table testing: the four answers about a late lesson × a number of people known or not, with "Owed", the free lesson and the counts as results;
+  - boundary value analysis: 23:59, 24:00 and 24:01 hours before; 6 and 7 days, both ways; the picked lesson yesterday, today and tomorrow; a change over the end of a month and of a year;
+  - equivalence partitioning: the lessons that **Remove** leaves: late, begun, with no time today and tomorrow, owed, given, called off;
+  - state transition testing: change and undo, change twice, remove and undo; the same ids come back;
+  - scenario-based testing: the worked example of the design, with every number.
+- **Exit criteria:** the tests pass; no screen calls the functions; both cases of two devices are repaired, and no lesson is lost (the owner approved this). Another case of two devices may get a DEF row with a skipped test and the reason.
+
+#### 8.13 — This and all later lessons: the screens
+
+- **Needs:** 8.12, 8.8b, 8.8c; the demo approved.
+- **What she sees after the merge:** a move, a drop and a new time ask "Only this lesson" or "This and all later Tuesday lessons". A planned lesson has **Remove…**.
+- **Delivers:** the question before "who"; the list of old and new days with its warnings; the question about a late lesson with four answers; the sheet for **Remove…** with the months before and after; the words in the bar with **Undo**.
+- **The warning about another group at the same time** comes in this list with 8.15, or here if 8.15 is merged first.
+- **For the demo to solve:** the height of the sheet on a phone of 375 × 667; a list of 12 or more lessons; "which", "who" and "which day" as one flow with **Back**.
+- **The demo card must name** (my calls in the design, on no card yet):
+  - the second choice is offered also when no later lesson is planned yet, if the weekday is a usual day of the group. It then changes this lesson and the usual day;
+  - "All later" always has a time, or keeps what is there. She can take the time away from one lesson only;
+  - the third choice of **Remove…**, all later lessons of the group, is there only when it removes more than the second.
+- **Test focus** (system testing): scenario-based testing of each way in (drag, panel, new time, remove); decision table testing of when the second choice is there, and its reason when it is not; a drop that she takes back with **Back** changes nothing; the keyboard can do all that a drag can; 44 pixels on a phone.
+- **Exit criteria:** every step of 8.12 can be reached from the screen; **Undo** brings back the lessons and the usual times.
+
+#### 8.14 — Teaching hours and holidays
+
+- **Needs:** 10.4; the demo approved.
+- **What she sees after the merge:** two parts on **Account**; shaded hours and the word "Holiday" in the calendar.
+- **Files:** `shared/planner/types.ts` (`Settings` gets `teachingHours` and `holidays`, both optional), `app/src/settings.ts` (`fullSettings` says what absence means), `settingsProblem` in `shared/planner/changes.ts`, `server/planner/save.ts`, the built entry `api/[...all].js`, `AccountView.tsx`, `storage-data-contract.md`.
+- **The rule for old tabs:** a save of changes that lacks a field keeps what is stored. A replacement of the whole planner takes the settings as they are sent.
+- **Test focus:** equivalence partitioning: a save, a backup file and a replacement with each field, without it, and with a wrong value; an old tab saves another setting and the holidays stay (component integration testing). Boundary value analysis: "to" one minute before, at and after "from"; a range of one day; a last day before the first; 99, 100 and 101 ranges. A holiday on lessons changes no lesson and no message.
+- **Exit criteria:** an account without the fields has Monday to Saturday, 09:00 to 21:00, and no unsaved change after it opens.
+
+#### 8.15 — Find a time, and the warning about an overlap
+
+- **Needs:** 8.14, 8.8b; the demo approved.
+- **What she sees after the merge:** **Find a free time** in **Add lesson**, **Move to another day** and when an owed lesson gets its day; a warning when two lessons are at the same time, and a line when a time is outside her teaching hours or in a holiday.
+- **Files:** new `shared/planner/free-times.ts` (two pure functions: the free gaps and the proposal of one day, and the lessons that overlap a time) with its tests; the sheets of 10.4 and 8.8b; **Add lesson** gets a start time.
+- **No library:** about 30 lines of our own (RP-19).
+- **The demo card must name** (my calls in the design, on no card yet):
+  - in the month view, **Find a free time** takes the week of the lesson, or the current week;
+  - a time outside the teaching hours or in a holiday gets a line, and it never stops a save.
+- **Test focus:** boundary value analysis, 3-value: a gap of 89, 90 and 91 minutes for a lesson of 90; lessons that touch, and that overlap by one minute; the first and the last minute of the teaching hours; now, for today. Decision table testing: the day is over, a holiday, without hours, or taken by the group. Equivalence partitioning: a lesson with no time, past midnight, of a hidden group, given, called off; a group with no usual time. Metamorphic testing: a proposed time never overlaps, and one more lesson never adds a free time. Both clock changes. A day given to an owed lesson from here changes no payment message (system testing).
+- **Exit criteria:** the worked example of the design gives 16:30; no warning stops a save.
+
+#### 8.16 — Plan a month
+
+- **Needs:** 8.14, 10.3, 10.4; the demo approved.
+- **What she sees after the merge:** **Plan July** on **Groups**, and a page with one row for each group.
+- **Files:** new `shared/planner/plan-month.ts` with its tests: the row of each group, and the lessons after her choice; a new page and its route; `toggleWeekday` in `app/src/schedule.ts` leaves holidays out; `data-modeling.md` (DM-53).
+- **The price of a month that has none** is stored, as **Lesson dates** does (`commitSelection` in `app/src/schedule.ts`).
+- **The demo card must name** (my call in the design, on no card yet): the app keeps no list of refused days. A day that she took out of a month is offered again when she plans that month again, and it is not chosen.
+- **Test focus:** decision table testing of a day: free, active, called off, in a holiday × the group has a lesson charged in the month or not. Scenario-based testing: July is planned, a schedule change gives a new weekday, and **Plan July** for the other groups charges this group nothing more; a lesson on 1 July that is paid in June. Boundary value analysis: months of 28 to 31 days; today in the middle of the month; 0 and 1 chosen days; more than 500 new lessons, which the app must split. Metamorphic testing: the number of the payment message rises by exactly the number of chosen days. A later change of the group's price leaves the month as it was.
+- **Exit criteria:** the numbers of the page are those of the payment message after the step; **Undo** takes out exactly the new lessons.
+
+#### What changes for the other batches
+
+| Batch                             | Change                                                                                                                   |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 8.11, 10.3, 10.4, 8.9b, 8.10, 7.7 | None                                                                                                                     |
+| 8.8b                              | No change of scope. Its move sheet starts with "who", and 8.13 puts a question before it                                 |
+| 8.8c                              | No change of scope. Until 8.13 a drop changes one lesson                                                                 |
+| Phase 9                           | After a schedule change the entry stands on its new day, with no "Moved to" on the old one. Students do not see holidays |
+
 ### 8.10 — Neutral words
 
 - **Needs:** 8.9b.
@@ -631,6 +721,7 @@ Google Calendar, payments, and Classroom with Miro each get their own design and
 
 **Direction chosen on 2026-12-31:** one public calendar for each group, for the students: [The planner around a calendar](../specs/2026-12-31-app-redesign-design.md), Part 5.
 
+- **Added on 2027-01-02:** it comes after the batches 8.12 to 8.16 (the owner: "Before Phase 9 (Recommended)"). A schedule change gives a lesson a new day and keeps its id, so its entry moves, with no "Moved to" on the old day.
 - **Needs:** the three gates: issue 102 (previews copy production data), the owner's small trial with a real Google account (it also answers issue 135), and a privacy page.
 - **What she sees after the merge:** **Share calendar** on a group.
 - **Delivers:** one public Google calendar for each group (Part 5 of the note). About three batches: the connection and its key; writing and repairing the copy, and **Share calendar**; stop sharing, disconnect, and the error states. **The orchestrating session plans it in detail after the trial**, because the trial can change the design of the permissions.

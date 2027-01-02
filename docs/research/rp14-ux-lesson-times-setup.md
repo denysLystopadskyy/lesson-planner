@@ -132,7 +132,7 @@ Four research agents each read one group of public pages on 2026-12-31: tutoring
 - **Who:** all three calendars and the lesson products [source].
 - **Why it helps:** past lessons and single changes are protected.
 - **When it fails:** it is asked often, the words are abstract, and Google warns that single changes can still be lost [source].
-- **For us:** we do not need the question. A new usual time changes only planned lessons from today on that she did not change by hand. Keep it so.
+- **For us:** we do not need the question. A new usual time changes only planned lessons from today on that she did not change by hand. Keep it so. **Changed on 2027-01-02:** a new weekday does need it, see [RP-19](rp19-calendar-like-lessons.md).
 
 ## What lesson products do
 

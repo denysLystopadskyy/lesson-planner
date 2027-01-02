@@ -4,6 +4,7 @@
 **This text replaces the version of commit `e0ba87e`.** That version followed a rule of the same afternoon: a lesson cancelled in time was "skipped and not paid", and a cancel was not the same as a move. The owner then wrote a new rule and confirmed it at about 20:04 UTC. The approach is judged again below.
 **The picture of the rule:** [Cancel and reschedule rules](https://claude.ai/artifact/T2iymnbXB4CMm6E9iMXsVN), with eight cases and the states of one lesson. The owner confirmed it.
 **Changes:** "Cancelling: who pays", "The life of a lesson" and "The payment message" of the [design of 2026-12-17](2026-12-17-lessons-and-week-view-design.md), and three places of the [redesign](2026-12-31-app-redesign-design.md): "Undo instead of questions" (a move happens at once), "Counts for statistics", and the table of what students see.
+**One exception, added on 2027-01-02 (owner):** a move of **this and all later lessons** is a schedule change. It asks "who?" only when the first lesson is late, and for that lesson only. The others keep their id and their charged month, and nothing is owed: [Managing lessons like a calendar](2027-01-02-calendar-like-lessons-design.md).
 **Batch:** 8.11 in the [plan](../plans/2026-12-17-lesson-tracking.md).
 
 **Words in this page**
