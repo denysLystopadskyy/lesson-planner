@@ -296,7 +296,7 @@ Then she plans July: the Thursdays are 1, 8, 15, 22 and 29 July. The 1st has a t
 
 ### Drafts of the data rules
 
-DM-47 to DM-50 belong to batch 8.11. **The numbers are checked again at the merge.**
+DM-47 to DM-50 belong to batch 8.11, which is merged. On 2027-01-02 these three are the next free numbers. **They are checked again when a batch makes them rules.**
 
 - **DM-51 (draft). A schedule change gives a lesson a new day; calling off gives the group a new lesson.** In the first the lesson keeps its id and its charged month, nothing is owed, and nobody is asked who. In the second the old lesson says who called it off. A late lesson is called off, unless she says that the change was agreed in time. Never use one for the other.
 - **DM-52 (draft). "Later lessons" are worked out, never stored:** the same group and weekday, planned, and not placed by hand.
@@ -359,13 +359,13 @@ Every batch is one pull request, and can go to production alone. The [plan](../p
 | 8.15  | Find a time, and the warning about an overlap                           | 8.14, 8.8b; demo       |
 | 8.16  | Plan a month                                                            | 8.14, 10.3, 10.4; demo |
 
-**Their place (owner: "Before Phase 9 (Recommended)"):** after 8.8c and before Phase 9. 8.10 and 7.7 can run beside them. The rules of 8.12 can start as soon as 8.11 is merged, because they have no screen.
+**Their place (owner: "Before Phase 9 (Recommended)"):** after 8.8c and before Phase 9. 8.10 and 7.7 can run beside them. The rules of 8.12 can start now: 8.11 is merged, and they have no screen.
 
 ### What changes for the batches that are planned already
 
 | Batch                  | Change                                                                                                                                                                              |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 8.11 (being built)     | None                                                                                                                                                                                |
+| 8.11 (merged)          | None                                                                                                                                                                                |
 | 10.3 (in review), 10.4 | None. **Add lesson** gets its start time and **Find a free time** in 8.15                                                                                                           |
 | 8.8b                   | No change of scope. One request to its builder: the move sheet starts with the question "who", and 8.13 puts "Which lessons?" before it                                             |
 | 8.8c                   | No change of scope. Until 8.13 a drop changes one lesson                                                                                                                            |
@@ -429,3 +429,11 @@ The card did not name these. The pull request listed them, and on 2027-01-02 the
 7. In Lesson dates, a tap on a weekday heading leaves the holidays out.
 
 The demo of each screen batch shows them again before any screen code.
+
+## Six calls that no card named
+
+They stay **(my call)** until the owner sees them. The demo card of the batch must name them:
+
+- **8.13:** the second choice is offered also when no later lesson is planned yet, if the weekday is a usual day; "all later" always has a time, or keeps what is there; the third choice of **Remove…** is there only when it removes more than the second.
+- **8.15:** in the month view, **Find a free time** takes the week of the lesson or the current week; a time outside the teaching hours or in a holiday gets a line.
+- **8.16:** the app keeps no list of refused days.

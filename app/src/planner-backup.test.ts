@@ -354,3 +354,62 @@ describe("10.2 C8 the defaults in a backup file — decision table testing", () 
     );
   });
 });
+
+/** Batch 8.11, C18: written before the fields of the cancel rule. */
+describe("8.11 C18 the backup file of a planner in which nothing was called off is as before — regression testing", () => {
+  it("the same bytes for the lesson, and the same checksum", () => {
+    const file = JSON.parse(fileOf()) as {
+      fingerprint: string;
+      data: PlannerItems;
+    };
+    expect(JSON.stringify(file.data.lessons)).toBe(
+      `[{"id":"00000000-0000-4000-8000-0000000000b1","groupId":"00000000-0000-4000-8000-0000000000a1","localDate":"2027-01-12","startTime":"17:00","minutes":60,"timeZone":"Europe/Warsaw","status":"completed","movedTo":null,"chargedMonth":"2027-01","stillPaid":false,"closedAt":"2027-01-12T18:00:00.000Z","earned":{"priceMinor":30000,"participants":4,"currency":"UAH"}}]`,
+    );
+    expect(file.fingerprint).toBe("fnv1a32:721bcce7");
+    expect(parsePlannerBackup(fileOf(), ACCOUNT)).toEqual(ITEMS);
+  });
+});
+
+describe("8.11 C20 the fields of the cancel rule in a backup file — equivalence partitioning: none, each one, a wrong value", () => {
+  const SOURCE: LessonItem = {
+    ...LESSON,
+    id: "00000000-0000-4000-8000-0000000000b2",
+    localDate: "2027-01-14",
+    status: "postponed",
+    closedAt: null,
+    earned: null,
+  };
+  const late = { ...SOURCE, calledOff: "teacher-late" } as const;
+  const FREE: LessonItem = {
+    ...SOURCE,
+    id: "00000000-0000-4000-8000-0000000000b3",
+    localDate: "2027-01-19",
+    status: "planned",
+    freeFor: SOURCE.id,
+  };
+  const read = (lessons: LessonItem[]): LessonItem[] =>
+    parsePlannerBackup(fileOf({ ...ITEMS, lessons }), ACCOUNT).lessons;
+
+  it.each<[string, LessonItem[]]>([
+    ["a lesson that was called off", [late]],
+    ["a free lesson and its lesson", [late, FREE]],
+    [
+      "a free lesson that is no longer owed",
+      [{ ...late, freeWrittenOff: true }],
+    ],
+    [
+      "a lesson that is no longer owed",
+      [{ ...LESSON, status: "written_off", calledOff: "participants" }],
+    ],
+  ])("%s comes back unchanged", (_title, lessons) => {
+    expect(read(lessons)).toStrictEqual(lessons);
+  });
+
+  it.each<[string, unknown[], RegExp]>([
+    ["nobody known", [{ ...late, calledOff: "student" }], /calledOff/],
+    ["an empty field", [{ ...FREE, freeFor: null }], /freeFor/],
+    ["a free lesson with no lesson", [FREE], /free lesson/],
+  ])("%s is refused, and says why", (_title, lessons, reason) => {
+    expect(() => read(lessons as LessonItem[])).toThrow(reason);
+  });
+});

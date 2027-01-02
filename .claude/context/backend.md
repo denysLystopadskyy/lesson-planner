@@ -86,19 +86,47 @@ research and the options that were rejected are on the batch page.
   until a Vitest project for `shared/` exists (none collects
   `shared/**/*.test.ts` yet).
 
-## Prepared in batch 10.4, rules (2027-01-01) — two columns for the sign of a group
+## Built in batch 8.11 (2027-01-01) — three columns for the cancel rule
+
+Batch [8.11](../../docs/plan/p8-11-cancel-rule.md), DM-47 to DM-50.
+
+- **`db/migrations/0004_cancel_rule.sql`** adds `lessons.called_off`,
+  `lessons.free_for` and `lessons.free_written_off`, one link, one index and five
+  checks. It replaces two checks by wider ones, for the status `written_off`. It
+  changes no row. **It is on production since 2027-01-01,** about 23:51 UTC, and the
+  new columns are empty. The batch page has the release steps.
+- **The server reads and writes the columns, so they must be on production before
+  this code is deployed.** Without them every load of the planner answers `500`.
+  So the migration ran first, with the owner's yes, and then comes the merge. A
+  green `/api/health` does not prove the columns: it stays green without them.
+- **A migration that must be atomic runs through `run_sql_transaction`** of Neon,
+  with `set local lock_timeout` as its first statement. `prepare_database_migration`
+  and `complete_database_migration` split the text at every semicolon and do not
+  promise one transaction. Use them only when each statement is safe alone.
+- **Before a revert or a rollback to the code of before, the four counts on the
+  batch page must be 0.** The server and the backup import accept the new fields
+  from the merge on, and the old code would charge a free lesson.
+- **The code of before works with the columns:** its whole unit suite passed on the
+  new tables, except two tests that count the migration files.
+- **A free lesson and its lesson are checked together** (`freeLessonsProblem`), in
+  `changes` and in `PUT`. A request that breaks the pair is a `400` and nothing is
+  saved. Two devices can meet this (DEF-093): open, for batch 8.8b.
+- **`db/runbooks/restore-planner.sql` needs the columns.** Its head says what to do
+  on a database without them.
+
+## Built in batch 10.4, rules (2027-01-01) — two columns for the sign of a group
 
 Batch [10.4](../../docs/plan/p10-04-calendar.md), DM-46.
 
 - **`db/migrations/0003_group_signs.sql`** adds `groups.color` (1 to 8) and
   `groups.letters` (one or two characters), both empty by default. It changes no
-  row. **It has not run on production.** The batch page has the statements, the
-  read-back and the order.
-- **The code of today works with the columns:** the whole unit suite passed with
+  row. **It is on production since 2027-01-01, about 17:49 UTC**, run with the
+  owner's yes ([#179](https://github.com/denysLystopadskyy/lesson-planner/issues/179)
+  has the record).
+- **The code of that day works with the columns:** the whole unit suite passed with
   them alone. A save leaves a stored sign as it is, and a replacement of the whole
   planner empties it.
-- **No shipped code reads or writes them yet.** The code that will do so must not
-  merge before the columns are on production, as in batch 8.6c.
+- **No shipped code reads or writes them yet.**
 - **`db/runbooks/restore-planner.sql` needs the columns.** Its head says what to
   do on a database without them.
 
@@ -559,6 +587,10 @@ updated_at)` with primary key `(user_id, key)`, and `document_versions`
      `prepare_database_migration`, over the direct connection.
   2. Check both tables with `describe_table_schema`.
   3. Apply it to `production` with `complete_database_migration`.
+
+  **A migration that must be atomic does not use these two tools.** They do not
+  promise one transaction. It runs through `run_sql_transaction`, on the
+  temporary branch and on `production` ("Built in batch 8.11" above).
 
   Preview branches inherit the tables. This resolves the TBD below on
   preview branches: **each preview gets its own Neon branch, made by the Vercel

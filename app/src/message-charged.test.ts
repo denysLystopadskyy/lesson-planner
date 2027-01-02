@@ -2,6 +2,10 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import {
+  lessonProblem,
+  lessonSetProblem,
+} from "../../shared/planner/changes.ts";
+import {
   applyAction,
   monthPriceMinor,
   type LessonAction,
@@ -11,9 +15,9 @@ import type { GroupItem, LessonItem } from "../../shared/planner/types";
 import { chargedLessons, isCharged, paymentMessageOf } from "./message";
 
 /**
- * The month a lesson is charged in (batch 8.8a, C7 and C8). The test basis is
- * "The payment message" and "Cancelling: who pays" of the design of
- * 2026-12-17. That the message of a planner with only planned lessons stays
+ * The month a lesson is charged in (batch 8.8a, C7 and C8; batch 8.11, C5 and
+ * C6). The test basis is "The payment message" of the design of 2026-12-17 and
+ * "No payment ever changes" of the design of 2027-01-01. That the message of a planner with only planned lessons stays
  * the text of today is C1, in `api/planner-message.test.ts`.
  */
 
@@ -71,20 +75,35 @@ const message = (planner: LifePlanner, month: string): string => {
   return paymentMessageOf(TEMPLATE, first, planner.lessons, month);
 };
 
-describe("C7 which lesson is charged — decision table testing", () => {
-  it.each([
+describe("8.11 C5 which lesson is charged: state × an ordinary or a free lesson — decision table testing", () => {
+  const states = [
     ["planned", { status: "planned" }, true],
     ["completed", { status: "completed" }, true],
-    ["postponed", { status: "postponed" }, true],
-    ["cancelled late", { status: "cancelled", stillPaid: true }, true],
-    ["cancelled in time", { status: "cancelled", stillPaid: false }, false],
+    ["postponed", { status: "postponed", calledOff: "teacher" }, true],
     [
-      "moved (its new lesson is charged)",
-      { status: "moved", movedTo: id(2) },
+      "counted as completed",
+      { status: "cancelled", stillPaid: true, calledOff: "participants-late" },
+      true,
+    ],
+    [
+      "cancelled, not paid, from before the rule",
+      { status: "cancelled", stillPaid: false },
       false,
     ],
-  ] as const)("%s", (_title, overrides, charged) => {
+    [
+      "moved (its new lesson is charged)",
+      { status: "moved", movedTo: id(2), calledOff: "teacher" },
+      false,
+    ],
+    ["written off", { status: "written_off", calledOff: "teacher" }, true],
+  ] as const;
+
+  it.each(states)("%s", (_title, overrides, charged) => {
     expect(isCharged(lesson(overrides))).toBe(charged);
+  });
+
+  it.each(states)("%s, a free lesson: never", (_title, overrides) => {
+    expect(isCharged(lesson({ ...overrides, freeFor: id(3) }))).toBe(false);
   });
 
   it("counts by the charged month and the group, not by the day", () => {
@@ -102,7 +121,7 @@ describe("C7 which lesson is charged — decision table testing", () => {
   });
 });
 
-describe("C7 the message of a month — equivalence partitioning", () => {
+describe("8.8a C7 the message of a month — equivalence partitioning", () => {
   it("uses the price of the month, or the price of the group for a month with none", () => {
     const lessons = [lesson()];
     const total = (months: GroupItem["months"]) =>
@@ -125,10 +144,10 @@ describe("C7 the message of a month — equivalence partitioning", () => {
       lessons: [lesson()],
     };
     planner = step(planner, id(100), {
-      type: "move",
-      to: "2027-02-01",
-      startTime: null,
-      newId: id(200),
+      type: "callOff",
+      who: "participants",
+      late: false,
+      newDay: { to: "2027-02-01", startTime: null, newId: id(200) },
     });
     expect(message(planner, "2027-01")).toBe(
       `January: 1 lessons, UAH${NBSP}500.00`,
@@ -137,7 +156,7 @@ describe("C7 the message of a month — equivalence partitioning", () => {
   });
 });
 
-describe("C8 the design's example: 8 lessons at 500 stay 4,000 — scenario-based testing", () => {
+describe("8.8a C8 the design's example: 8 lessons at 500 stay 4,000 — scenario-based testing", () => {
   const eight: LifePlanner = {
     timeZone: "Europe/Warsaw",
     groups: [group()],
@@ -149,18 +168,27 @@ describe("C8 the design's example: 8 lessons at 500 stay 4,000 — scenario-base
     ),
   };
   const PAID = `January: 8 lessons, UAH${NBSP}4,000.00`;
-  const toFebruary: LessonAction = {
-    type: "move",
+  const FEBRUARY = {
     to: "2027-02-01",
     startTime: "17:00",
     newId: id(200),
   };
+  const toFebruary: LessonAction = {
+    type: "callOff",
+    who: "teacher",
+    late: false,
+    newDay: FEBRUARY,
+  };
+  const later = (
+    who: "participants" | "teacher",
+    late: boolean,
+  ): LessonAction => ({ type: "callOff", who, late, newDay: null });
 
-  it("main scenario: the teacher postpones one, then gives it a day in February", () => {
+  it("main scenario: the teacher calls one off in time, then gives it a day in February", () => {
     expect(message(eight, "2027-01")).toBe(PAID);
-    const postponed = step(eight, id(107), { type: "postpone" });
-    expect(message(postponed, "2027-01")).toBe(PAID);
-    const dated = step(postponed, id(107), toFebruary);
+    const waits = step(eight, id(107), later("teacher", false));
+    expect(message(waits, "2027-01")).toBe(PAID);
+    const dated = step(waits, id(107), { type: "giveDay", ...FEBRUARY });
     expect(message(dated, "2027-01")).toBe(PAID);
     expect(message(dated, "2027-02")).toBe("");
   });
@@ -179,13 +207,44 @@ describe("C8 the design's example: 8 lessons at 500 stay 4,000 — scenario-base
     );
   });
 
-  it("extension: the participants cancel one late, and one in time", () => {
-    const late = step(eight, id(107), { type: "cancel", stillPaid: true });
+  it("extension: the participants call one off late, and one in time: both stay paid", () => {
+    const late = step(eight, id(107), { type: "countAsCompleted" });
     expect(message(late, "2027-01")).toBe(PAID);
-    const inTime = step(eight, id(107), { type: "cancel", stillPaid: false });
-    expect(message(inTime, "2027-01")).toBe(
+    const inTime = step(eight, id(107), later("participants", false));
+    expect(message(inTime, "2027-01")).toBe(PAID);
+  });
+
+  it("extension: a lesson that is no longer owed stays paid", () => {
+    const waits = step(eight, id(107), later("participants", false));
+    const off = step(waits, id(107), { type: "writeOff" });
+    expect(message(off, "2027-01")).toBe(PAID);
+  });
+
+  it("extension: the free lesson after a late call-off is in no message, in either month", () => {
+    const waits = step(eight, id(107), later("teacher", true));
+    const free = step(waits, id(107), {
+      type: "giveFreeLessonDay",
+      to: "2027-01-29",
+      startTime: null,
+      newId: id(201),
+    });
+    expect(message(free, "2027-01")).toBe(PAID);
+    const moved = step(free, id(201), toFebruary);
+    expect(message(moved, "2027-01")).toBe(PAID);
+    expect(message(moved, "2027-02")).toBe("");
+  });
+
+  it("exception: the undo of a 'cancelled, not paid' lesson from before the rule puts it back into its month", () => {
+    const old: LifePlanner = {
+      ...eight,
+      lessons: eight.lessons.map((entry) =>
+        entry.id === id(107) ? { ...entry, status: "cancelled" } : entry,
+      ),
+    };
+    expect(message(old, "2027-01")).toBe(
       `January: 7 lessons, UAH${NBSP}3,500.00`,
     );
+    expect(message(step(old, id(107), { type: "undo" }), "2027-01")).toBe(PAID);
   });
 
   it("extension: the moved lesson is given in February, and nothing is charged again", () => {
@@ -211,14 +270,14 @@ describe("C8 the design's example: 8 lessons at 500 stay 4,000 — scenario-base
   });
 });
 
-describe("C8 a postponed or moved lesson changes no month — metamorphic testing, on random planners", () => {
+describe("8.11 C6 only planning changes what a month costs — metamorphic testing, on random planners", () => {
   const months = ["2026-12", "2027-01", "2027-02", "2027-03"];
   const dayArb = fc
     .tuple(fc.constantFrom(...months), fc.integer({ min: 1, max: 28 }))
     .map(([month, day]) => `${month}-${String(day).padStart(2, "0")}`);
   const plannerArb = fc
     .record({
-      days: fc.uniqueArray(dayArb, { minLength: 1, maxLength: 20 }),
+      days: fc.uniqueArray(dayArb, { minLength: 1, maxLength: 12 }),
       prices: fc.array(fc.integer({ min: 0, max: 100_000_000 }), {
         minLength: 4,
         maxLength: 4,
@@ -249,46 +308,109 @@ describe("C8 a postponed or moved lesson changes no month — metamorphic testin
         monthPriceMinor(planner.groups[0] ?? group(), month),
     );
 
-  it("postponing, moving, moving on, giving and undoing keep the cost of every month", () => {
+  it("calling off, a new day, a free lesson, a write-off, giving and undoing keep the message of every month", () => {
     const seen = new Set<string>();
+    const messages = (planner: LifePlanner): string[] =>
+      months.map((month) => message(planner, month));
     fc.assert(
       fc.property(
         plannerArb,
-        fc.array(fc.tuple(fc.nat(), fc.nat({ max: 3 }), dayArb), {
-          minLength: 1,
-          maxLength: 12,
-        }),
-        (start, tries) => {
+        fc.array(
+          fc.tuple(
+            fc.constantFrom(0, 0, 0, 1, 1, 2, 3),
+            fc.nat({ max: 11 }),
+            fc.nat({ max: 3 }),
+            dayArb,
+          ),
+          { minLength: 8, maxLength: 24, size: "max" },
+        ),
+        fc.constantFrom(0, 2, 4),
+        (start, random, first) => {
           let planner = start;
-          tries.forEach(([at, which, to], index) => {
-            const target = planner.lessons[at % planner.lessons.length];
+          // Some lives begin with a free lesson on a day, and some with one
+          // that is no longer owed, because its own steps are rare otherwise.
+          const placed: typeof random = [
+            [0, 1, 0, "2027-01-29"],
+            [0, 7, 0, "2027-01-30"],
+            [0, 0, 0, "2027-01-30"],
+            [0, 6, 0, "2027-01-30"],
+          ];
+          const tries = [...placed.slice(0, first), ...random];
+          tries.forEach(([at, which, how, to], index) => {
+            // Mostly the newest lessons, so that one lesson takes many steps.
+            const back = Math.min(at, planner.lessons.length - 1);
+            const target = planner.lessons[planner.lessons.length - 1 - back];
+            if (target === undefined) return;
+            const newDay = { to, startTime: null, newId: id(5000 + index) };
+            const who = how % 2 === 0 ? "teacher" : "participants";
+            const late = how > 1;
             const actions: LessonAction[] = [
-              { type: "postpone" },
-              { type: "move", to, startTime: null, newId: id(5000 + index) },
+              { type: "callOff", who, late, newDay: null },
+              { type: "callOff", who: "teacher", late: true, newDay: null },
+              { type: "callOff", who, late, newDay },
+              { type: "countAsCompleted" },
               { type: "complete" },
+              { type: "giveDay", ...newDay },
+              { type: "writeOff" },
+              { type: "giveFreeLessonDay", ...newDay },
+              { type: "writeOffFreeLesson" },
+              { type: "undoWriteOffFreeLesson" },
+              { type: "undo" },
               { type: "undo" },
             ];
             const action = actions[which];
-            if (target === undefined || action === undefined) return;
+            if (action === undefined) return;
             const result = applyAction(planner, target.id, action, NOW);
             if (!result.ok) return;
-            seen.add(`${target.status} ${action.type}`);
+            const kind = target.freeFor === undefined ? "" : "free ";
+            seen.add(`${kind}${target.status} ${action.type}`);
             planner = { ...planner, lessons: result.lessons };
+            // The server takes the result of every step.
+            expect(planner.lessons.map(lessonProblem)).toEqual(
+              planner.lessons.map(() => null),
+            );
+            expect(lessonSetProblem(planner.lessons)).toBeNull();
             expect(costs(planner)).toEqual(costs(start));
+            expect(messages(planner)).toEqual(messages(start));
           });
         },
       ),
-      { seed: 88, numRuns: 300 },
+      { seed: 88, numRuns: 600 },
     );
     // The random steps reached every kind of step that this is about.
-    expect([...seen].sort()).toEqual([
+    const everyStep = [
+      "cancelled undo",
       "completed undo",
+      "moved giveFreeLessonDay",
       "moved undo",
+      "moved undoWriteOffFreeLesson",
+      "moved writeOffFreeLesson",
+      "planned callOff",
       "planned complete",
-      "planned move",
-      "planned postpone",
-      "postponed move",
+      "planned countAsCompleted",
+      "postponed giveDay",
+      "postponed giveFreeLessonDay",
       "postponed undo",
-    ]);
-  });
+      "postponed undoWriteOffFreeLesson",
+      "postponed writeOff",
+      "postponed writeOffFreeLesson",
+      "written_off giveFreeLessonDay",
+      "written_off undo",
+      "written_off undoWriteOffFreeLesson",
+      "written_off writeOffFreeLesson",
+    ];
+    const ofFree = [
+      "free cancelled undo",
+      "free completed undo",
+      "free planned callOff",
+      "free planned complete",
+      "free planned countAsCompleted",
+      "free postponed giveDay",
+      "free postponed writeOff",
+      "free written_off undo",
+    ];
+    expect([...seen]).toEqual(
+      expect.arrayContaining([...everyStep, ...ofFree]),
+    );
+  }, 60_000);
 });

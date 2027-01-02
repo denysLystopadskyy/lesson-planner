@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 
 import {
+  freeLessonsProblem,
   movesProblem,
   sameValue,
   type Change,
@@ -327,6 +328,9 @@ const writeLessons = async (
       earned_price_minor: lesson.earned?.priceMinor ?? null,
       earned_participants: lesson.earned?.participants ?? null,
       earned_currency: lesson.earned?.currency ?? null,
+      called_off: lesson.calledOff ?? null,
+      free_for: lesson.freeFor ?? null,
+      free_written_off: lesson.freeWrittenOff ?? false,
     })),
   );
   const written = rowsOf<{ id: string; updated_at: string }>(
@@ -334,16 +338,19 @@ const writeLessons = async (
       sql`insert into lessons as l (user_id, id, group_id, local_date,
             start_time, minutes, time_zone, status, moved_to, charged_month,
             still_paid, closed_at, earned_price_minor, earned_participants,
-            earned_currency, created_at, updated_at)
+            earned_currency, called_off, free_for, free_written_off,
+            created_at, updated_at)
           select ${userId}, r.id, r.group_id, r.local_date, r.start_time,
             r.minutes, r.time_zone, r.status, r.moved_to, r.charged_month,
             r.still_paid, r.closed_at, r.earned_price_minor,
-            r.earned_participants, r.earned_currency, ${NOW}, ${NOW}
+            r.earned_participants, r.earned_currency, r.called_off,
+            r.free_for, r.free_written_off, ${NOW}, ${NOW}
           from jsonb_to_recordset(${json}::jsonb) as r(id uuid, group_id uuid,
             local_date date, start_time text, minutes integer, time_zone text,
             status text, moved_to uuid, charged_month text, still_paid boolean,
             closed_at timestamptz, earned_price_minor integer,
-            earned_participants integer, earned_currency text)
+            earned_participants integer, earned_currency text,
+            called_off text, free_for uuid, free_written_off boolean)
           on conflict (user_id, id) do update set
             group_id = excluded.group_id, local_date = excluded.local_date,
             start_time = excluded.start_time, minutes = excluded.minutes,
@@ -354,6 +361,8 @@ const writeLessons = async (
             earned_price_minor = excluded.earned_price_minor,
             earned_participants = excluded.earned_participants,
             earned_currency = excluded.earned_currency,
+            called_off = excluded.called_off, free_for = excluded.free_for,
+            free_written_off = excluded.free_written_off,
             updated_at = greatest(${NOW}, l.updated_at + interval '1 millisecond')
           returning l.id, ${iso("l.updated_at")} as updated_at`,
     ),
@@ -380,7 +389,8 @@ const deleteLessons = async (
 };
 
 /**
- * Makes stored lessons neutral: cancelled, with no link and nothing closed.
+ * Makes stored lessons neutral: cancelled, with no link, nothing closed and
+ * nobody who called it off.
  * Each row stays valid for every `check`, and leaves the partial unique index.
  */
 const neutralLessons = async (
@@ -393,7 +403,8 @@ const neutralLessons = async (
     sql`update lessons
         set status = 'cancelled', moved_to = null, still_paid = false,
             closed_at = null, earned_price_minor = null,
-            earned_participants = null, earned_currency = null
+            earned_participants = null, earned_currency = null,
+            called_off = null, free_for = null, free_written_off = false
         where user_id = ${userId} and id in ${idsIn(ids)}`,
   );
 };
@@ -695,11 +706,10 @@ const decide = (stored: Stored, changes: readonly Change[]): Decision[] => {
   const groupExists = (id: string) =>
     stored.groups.has(id) || createdGroups.has(id);
   const lessons = finalLessons(stored, changes);
-  const problem = movesProblem(
-    [...lessons.values()]
-      .map((entry) => entry.lesson)
-      .filter((lesson) => groupExists(lesson.groupId)),
-  );
+  const known = [...lessons.values()]
+    .map((entry) => entry.lesson)
+    .filter((lesson) => groupExists(lesson.groupId));
+  const problem = movesProblem(known) ?? freeLessonsProblem(known);
   if (problem !== null) throw new Refused(problem);
   const taken = takenDays(stored, lessons, groupExists);
 

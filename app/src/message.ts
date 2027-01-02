@@ -83,19 +83,23 @@ export const generateMonthlyPaymentMessage = (
 };
 
 /**
- * Does this lesson count in the payment message of its charged month? Planned,
- * completed and postponed lessons do, and one that the participants cancelled
- * late. A moved lesson does not: its new lesson has the same charged month and
- * counts for it, so a move never changes what a month costs (the design of
- * 2026-12-17, "The payment message").
+ * Does this lesson count in the payment message of its charged month? A lesson
+ * that was planned for the month does, in every state: calling it off, giving it
+ * a day and "no longer owed" change no payment (DM-48). Three do not:
+ *
+ * - a free lesson, in any state (DM-49);
+ * - a moved lesson: its new lesson has the same charged month and counts for it;
+ * - "cancelled, not paid", from before batch 8.11. No step makes one any more.
  */
 export const isCharged = (
-  lesson: Pick<LessonItem, "status" | "stillPaid">,
+  lesson: Pick<LessonItem, "freeFor" | "status" | "stillPaid">,
 ): boolean => {
+  if (lesson.freeFor !== undefined) return false;
   switch (lesson.status) {
     case "planned":
     case "completed":
     case "postponed":
+    case "written_off":
       return true;
     case "cancelled":
       return lesson.stillPaid;

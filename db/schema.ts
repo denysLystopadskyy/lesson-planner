@@ -248,8 +248,16 @@ export const groupMonths = pgTable(
 /**
  * One row per lesson. The empty values: `start_time` — no time yet;
  * `moved_to` — not moved; `closed_at` and the three `earned_` columns — not
- * completed and not cancelled late. A cancelled or moved lesson is kept
- * (DM-18).
+ * completed, not cancelled late and not written off. A cancelled or moved
+ * lesson is kept (DM-18).
+ *
+ * The cancel rule (batch 8.11, DM-47 to DM-50). `called_off`: who called the
+ * lesson off its day, and whether it was late; empty — it was not called off,
+ * or, on a lesson that is off its day, nobody knows who it was. `free_for`: this
+ * is the free lesson for that lesson; empty — an ordinary lesson.
+ * `free_written_off`: the free lesson for this one never got a day and is no
+ * longer owed. The rules between two lessons are the server's
+ * (`freeLessonsProblem` in `shared/planner/changes.ts`).
  */
 export const lessons = pgTable(
   "lessons",
@@ -269,6 +277,9 @@ export const lessons = pgTable(
     earnedPriceMinor: integer("earned_price_minor"),
     earnedParticipants: integer("earned_participants"),
     earnedCurrency: text("earned_currency"),
+    calledOff: text("called_off"),
+    freeFor: uuid("free_for"),
+    freeWrittenOff: boolean("free_written_off").notNull().default(false),
     createdAt: moment("created_at").notNull(),
     updatedAt: moment("updated_at").notNull(),
   },
@@ -288,8 +299,16 @@ export const lessons = pgTable(
     })
       .onDelete("restrict")
       .onUpdate("restrict"),
+    foreignKey({
+      name: "lessons_free_for_fk",
+      columns: [table.userId, table.freeFor],
+      foreignColumns: [table.userId, table.id],
+    })
+      .onDelete("restrict")
+      .onUpdate("restrict"),
     index("lessons_user_group_idx").on(table.userId, table.groupId),
     index("lessons_user_moved_to_idx").on(table.userId, table.movedTo),
+    index("lessons_user_free_for_idx").on(table.userId, table.freeFor),
     index("lessons_user_date_idx").on(table.userId, table.localDate),
     // A group has at most one active lesson on a day (design, "The life of a
     // lesson"). Active means planned or completed.
@@ -304,7 +323,7 @@ export const lessons = pgTable(
     ),
     check(
       "lessons_status_check",
-      sql`${table.status} in ('planned', 'completed', 'cancelled', 'postponed', 'moved')`,
+      sql`${table.status} in ('planned', 'completed', 'cancelled', 'postponed', 'moved', 'written_off')`,
     ),
     check("lessons_charged_month_check", isMonth(table.chargedMonth)),
     check(
@@ -320,7 +339,7 @@ export const lessons = pgTable(
       "lessons_closed_check",
       sql`num_nonnulls(${table.closedAt}, ${table.earnedPriceMinor},
             ${table.earnedParticipants}, ${table.earnedCurrency})
-          = case when ${table.status} = 'completed'
+          = case when ${table.status} in ('completed', 'written_off')
                    or (${table.status} = 'cancelled' and ${table.stillPaid})
                  then 4 else 0 end`,
     ),
@@ -333,6 +352,32 @@ export const lessons = pgTable(
       sql`${table.earnedParticipants} between 1 and 500`,
     ),
     check("lessons_earned_currency_check", isCurrency(table.earnedCurrency)),
+    check(
+      "lessons_called_off_check",
+      sql`${table.calledOff} in ('participants', 'participants-late', 'teacher', 'teacher-late')`,
+    ),
+    check(
+      "lessons_called_off_status_check",
+      sql`${table.calledOff} is null
+        or ${table.status} in ('postponed', 'moved', 'written_off')
+        or (${table.status} = 'cancelled' and ${table.stillPaid}
+          and ${table.calledOff} = 'participants-late')`,
+    ),
+    // `is not distinct from`: a plain "=" gives "unknown" for an empty
+    // `called_off`, and a check lets that pass.
+    check(
+      "lessons_free_written_off_check",
+      sql`not ${table.freeWrittenOff}
+        or ${table.calledOff} is not distinct from 'teacher-late'`,
+    ),
+    check(
+      "lessons_free_for_check",
+      sql`${table.freeFor} is distinct from ${table.id}`,
+    ),
+    check(
+      "lessons_free_price_check",
+      sql`${table.freeFor} is null or coalesce(${table.earnedPriceMinor}, 0) = 0`,
+    ),
   ],
 );
 

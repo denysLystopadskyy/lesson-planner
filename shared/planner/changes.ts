@@ -1,6 +1,13 @@
 import { isCurrencyCode, isLessonMinutes, isParticipants } from "../limits.ts";
 import { isRealDate } from "./convert.ts";
-import type { GroupItem, LessonItem, Settings, Versioned } from "./types.ts";
+import type {
+  CalledOff,
+  GroupItem,
+  LessonItem,
+  LessonStatus,
+  Settings,
+  Versioned,
+} from "./types.ts";
 
 /**
  * The names and checks of saving (batch 8.4), used by the server and, from
@@ -111,7 +118,20 @@ const KINDS: readonly ItemKind[] = [
   "template",
   "timeZone",
 ];
-const STATUSES = ["planned", "completed", "cancelled", "postponed", "moved"];
+const STATUSES: readonly LessonStatus[] = [
+  "planned",
+  "completed",
+  "cancelled",
+  "postponed",
+  "moved",
+  "written_off",
+];
+const CALLED_OFF: readonly CalledOff[] = [
+  "participants",
+  "participants-late",
+  "teacher",
+  "teacher-late",
+];
 
 /** The largest value of a Postgres `integer`. */
 const INT_MAX = 2_147_483_647;
@@ -185,14 +205,20 @@ export const isTimeZone = (value: unknown): value is string => {
   }
 };
 
-/** The fields of a value are exactly these: none missing, none more. */
+/**
+ * The fields of a value are exactly these: none missing, none more. An
+ * `optional` one may be missing (DM-42).
+ */
 const fieldProblem = (
   value: Record<string, unknown>,
   fields: readonly string[],
+  optional: readonly string[] = [],
 ): string | null => {
   const missing = fields.filter((field) => !(field in value));
   if (missing.length > 0) return `${missing.join(", ")} is missing`;
-  const extra = Object.keys(value).filter((key) => !fields.includes(key));
+  const extra = Object.keys(value).filter(
+    (key) => !fields.includes(key) && !optional.includes(key),
+  );
   if (extra.length > 0) {
     return `${extra.join(", ")} is not a field the planner holds`;
   }
@@ -284,6 +310,12 @@ const LESSON_FIELDS = [
   "closedAt",
   "earned",
 ] as const;
+/** Batch 8.11: there only when they say something. */
+const OPTIONAL_LESSON_FIELDS = [
+  "calledOff",
+  "freeFor",
+  "freeWrittenOff",
+] as const;
 
 const earnedProblem = (value: unknown): string | null => {
   if (!isRecord(value)) return "earned must be empty or an object";
@@ -312,12 +344,14 @@ const lessonRuleProblem = (value: Record<string, unknown>): string | null => {
     return "only a cancelled lesson can still be paid";
   }
   const closes =
-    status === "completed" || (status === "cancelled" && stillPaid === true);
+    status === "completed" ||
+    status === "written_off" ||
+    (status === "cancelled" && stillPaid === true);
   if (closes && (closedAt === null || earned === null)) {
-    return "a completed or late cancelled lesson needs closedAt and earned";
+    return "a completed, late cancelled or written off lesson needs closedAt and earned";
   }
   if (!closes && (closedAt !== null || earned !== null)) {
-    return "only a completed or late cancelled lesson has closedAt and earned";
+    return "only a completed, late cancelled or written off lesson has closedAt and earned";
   }
   if ((movedTo !== null) !== (status === "moved")) {
     return "movedTo is set exactly when the lesson is moved";
@@ -328,13 +362,54 @@ const lessonRuleProblem = (value: Record<string, unknown>): string | null => {
   return null;
 };
 
+/**
+ * The fields of the cancel rule (batch 8.11), each alone and with the others.
+ * A field is there only when it says something, so `null` and `false` are
+ * refused. The rules between two lessons are `freeLessonsProblem`.
+ */
+const cancelRuleProblem = (value: Record<string, unknown>): string | null => {
+  const { id, status, stillPaid, earned, calledOff, freeFor } = value;
+  if ("calledOff" in value) {
+    if (!CALLED_OFF.includes(calledOff as CalledOff)) {
+      return `calledOff must be one of ${CALLED_OFF.join(", ")}`;
+    }
+    if (status === "planned" || status === "completed") {
+      return "a planned or completed lesson was not called off";
+    }
+    if (
+      status === "cancelled" &&
+      (calledOff !== "participants-late" || stillPaid !== true)
+    ) {
+      return "a cancelled lesson was called off by the participants, late, and is still paid";
+    }
+  }
+  if ("freeWrittenOff" in value) {
+    if (value["freeWrittenOff"] !== true) {
+      return "freeWrittenOff must be true, or not be there";
+    }
+    if (calledOff !== "teacher-late") {
+      return "only a lesson that the teacher called off late has a free lesson";
+    }
+  }
+  if ("freeFor" in value) {
+    if (typeof freeFor !== "string" || !UUID.test(freeFor)) {
+      return "freeFor must be a UUID in lower case";
+    }
+    if (freeFor === id) return "a lesson cannot be the free lesson for itself";
+    if (isRecord(earned) && earned["priceMinor"] !== 0) {
+      return "a free lesson costs 0";
+    }
+  }
+  return null;
+};
+
 /** Why this is not a lesson the tables can hold, or `null`. */
 export const lessonProblem = (value: unknown): string | null => {
   if (!isRecord(value)) return "a lesson must be an object";
   if (holdsUnstorableText(value)) {
     return "a lesson holds text the database cannot store, or is nested too deeply";
   }
-  const fields = fieldProblem(value, LESSON_FIELDS);
+  const fields = fieldProblem(value, LESSON_FIELDS, OPTIONAL_LESSON_FIELDS);
   if (fields !== null) return fields;
   const { id, groupId, localDate, startTime, movedTo, closedAt, earned } =
     value;
@@ -357,7 +432,7 @@ export const lessonProblem = (value: unknown): string | null => {
   if (!isTimeZone(value["timeZone"])) {
     return "timeZone must be a time zone name, such as Europe/Warsaw";
   }
-  if (!STATUSES.includes(value["status"] as string)) {
+  if (!STATUSES.includes(value["status"] as LessonStatus)) {
     return `status must be one of ${STATUSES.join(", ")}`;
   }
   if (
@@ -380,7 +455,7 @@ export const lessonProblem = (value: unknown): string | null => {
     const problem = earnedProblem(earned);
     if (problem !== null) return problem;
   }
-  return lessonRuleProblem(value);
+  return lessonRuleProblem(value) ?? cancelRuleProblem(value);
 };
 
 /**
@@ -571,8 +646,44 @@ export const movesProblem = (lessons: readonly LessonItem[]): string | null => {
 };
 
 /**
+ * The rules between a free lesson and its lesson (batch 8.11): it points to a
+ * lesson of its own group that the teacher called off late and whose free lesson
+ * is not written off; that lesson has no second free lesson; and a move keeps a
+ * lesson free, or keeps it paid. `lessons` must hold every lesson of the groups
+ * it touches, as for `movesProblem`.
+ *
+ * The database cannot check the second rule with a unique index: a save can
+ * hold both lessons of a move for a moment.
+ */
+export const freeLessonsProblem = (
+  lessons: readonly LessonItem[],
+): string | null => {
+  const byId = new Map(lessons.map((lesson) => [lesson.id, lesson]));
+  const served = new Set<string>();
+  for (const { groupId, status, movedTo, freeFor } of lessons) {
+    if (movedTo !== null && byId.get(movedTo)?.freeFor !== freeFor) {
+      return "a lesson and its new lesson are not free for the same lesson";
+    }
+    if (freeFor === undefined) continue;
+    const source = byId.get(freeFor);
+    if (
+      source?.groupId !== groupId ||
+      source.calledOff !== "teacher-late" ||
+      source.freeWrittenOff === true
+    ) {
+      return "a free lesson points to a lesson that has no free lesson due";
+    }
+    // A free lesson that moved on is the same free lesson as its new one.
+    if (status === "moved") continue;
+    if (served.has(freeFor)) return "a lesson has two free lessons";
+    served.add(freeFor);
+  }
+  return null;
+};
+
+/**
  * The rules of a whole set of lessons that need no version: one active lesson
- * per group and day, and `movesProblem`.
+ * per group and day, `movesProblem` and `freeLessonsProblem`.
  */
 export const lessonSetProblem = (
   lessons: readonly LessonItem[],
@@ -586,7 +697,7 @@ export const lessonSetProblem = (
     }
     days.add(day);
   }
-  return movesProblem(lessons);
+  return movesProblem(lessons) ?? freeLessonsProblem(lessons);
 };
 
 const REPLACE_FIELDS = [

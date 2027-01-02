@@ -67,7 +67,7 @@ Cases the spec implies and a person will meet. Each has a test in the batch name
 | 10.3  | Three places and the Groups page                            | #178             | 10.2; demo approved        | —     |
 | 8.9a  | Amounts for any period, rules                               | #127             | 8.8a                       | —     |
 | 10.4  | The calendar and the money                                  | #179             | 10.3, 8.9a; two demo gates | —     |
-| 8.11  | The cancel rule, owed lessons, free lesson: rules and data  | to be opened     | owner: DB change           | local |
+| 8.11  | The cancel rule, owed lessons, free lesson: rules and data  | #196             | owner: DB change           | local |
 | 8.8b  | The actions on a lesson                                     | #173             | 8.11, 8.9a, 10.4; demo OK  | local |
 | 8.9b  | Two figures and the counts                                  | #180             | 8.8b, 8.11; demo approved  | —     |
 | 8.8c  | Dragging a planned lesson on a wide screen                  | #181             | 8.8b; demo approved        | —     |
@@ -140,7 +140,10 @@ The exact names are fixed here, so that batches written at different times fit t
 type Id = string; // a UUID in lower case, made in the browser (DM-7)
 type TimeKey = string; // "17:00"
 type LessonStatus =
-  "planned" | "completed" | "cancelled" | "postponed" | "moved";
+  "planned" | "completed" | "cancelled" | "postponed" | "moved" | "written_off"; // batch 8.11: "no longer owed"
+// batch 8.11: who called the lesson off its day; the short ones mean "in time"
+type CalledOff =
+  "participants" | "participants-late" | "teacher" | "teacher-late";
 
 type GroupItem = {
   id: Id;
@@ -167,6 +170,10 @@ type LessonItem = {
   stillPaid: boolean;
   closedAt: string | null;
   earned: { priceMinor: number; participants: number; currency: string } | null;
+  // batch 8.11: there only when they say something, never null or false
+  calledOff?: CalledOff;
+  freeFor?: Id; // the free lesson for that lesson
+  freeWrittenOff?: true; // its free lesson never got a day, and is no longer owed
 };
 
 type Versioned<T> = { value: T; updatedAt: string };
@@ -245,13 +252,25 @@ type ConflictAnswer = {
 
 // shared/planner/lesson-life.ts — batch 8.8a (added after the approval, 2026-12-31: was 8.8).
 // Built. The length of one lesson went, by the owner's "Time only" of 2026-12-31.
+// Batch 8.11: `callOff` and the steps after it replace cancel, postpone and move.
+type NewDay = { to: DateKey; startTime: TimeKey | null; newId: Id };
 type LessonAction =
   | { type: "add"; groupId: Id; on: DateKey; startTime: TimeKey | null }
   | { type: "changeTime"; startTime: TimeKey | null }
   | { type: "complete" }
-  | { type: "cancel"; stillPaid: boolean }
-  | { type: "postpone" }
-  | { type: "move"; to: DateKey; startTime: TimeKey | null; newId: Id } // from planned or postponed
+  | {
+      type: "callOff";
+      who: "participants" | "teacher";
+      late: boolean; // her answer; `isLateCancel` proposes it
+      newDay: NewDay | null; // null: later
+    }
+  | { type: "countAsCompleted" } // the participants, late
+  | ({ type: "giveDay" } & NewDay) // from postponed
+  | { type: "writeOff" } // "No longer owed", from postponed
+  // on the lesson that she called off late
+  | ({ type: "giveFreeLessonDay" } & NewDay)
+  | { type: "writeOffFreeLesson" }
+  | { type: "undoWriteOffFreeLesson" }
   | { type: "remove" }
   | { type: "undo" };
 const applyAction: (
@@ -287,16 +306,21 @@ const amountsOf: (
   period: Period,
 ) => PeriodAmounts;
 
-// shared/planner/counts.ts — batch 8.9b, the rules. Built.
-// "Counts for statistics" of the redesign note
+// shared/planner/counts.ts — batch 8.9b, the rules; replaced in batch 8.11. Built.
 type MonthCounts = {
-  given: number; // completed only; a late cancellation is in cancelledLate
-  cancelledInTime: number; // in fact "not charged": stillPaid is false
-  cancelledLate: number;
-  rescheduled: number; // every lesson with the state moved
-  waiting: number; // postponed, with no new date yet
+  // where the paid lessons are: the sum is the number in the payment message
+  paid: {
+    planned: number;
+    given: number;
+    countedAsCompleted: number;
+    waiting: number;
+    writtenOff: number;
+  };
+  // what happened: each time that a lesson was called off, a free one too
+  calledOff: Record<CalledOff, number>;
+  free: number; // free lessons that were given or used up
 };
-// the lessons of the group that are CHARGED in the month; a planned one is in no count
+// the lessons of the group that are CHARGED in the month
 const countsOf: (
   lessons: readonly LessonItem[],
   groupId: Id,
@@ -321,7 +345,13 @@ const lessonLists: (
   toConfirm: LessonItem[];
   earlier: LessonItem[]; // the line "N earlier lessons"
   toReschedule: LessonItem[]; // postponed
+  freeWithoutDay: LessonItem[]; // batch 8.11: called off late by her, the free lesson has no day
 };
+// batch 8.11: what a group is owed; `lessons` is the sum of the other two
+const owedOf: (
+  lessons: readonly LessonItem[],
+  groupId: Id,
+) => { lessons: number; withDay: number; withoutDay: number };
 // for the question, and again on "yes" with the same ids
 const completeAll: (
   planner: LifePlanner,
@@ -333,7 +363,7 @@ const completeAll: (
   refused: { lessonId: Id; reason: Refusal }[];
   sums: Record<string, number>; // minor units, by currency
 };
-// null: allowed. "cancel" is not paid; "cancelStillPaid" is the late one
+// null: allowed. The steps are those of `LessonAction`, without "add"
 const stepsOf: (
   planner: LifePlanner,
   lessonId: Id,
@@ -352,6 +382,7 @@ const groupDeletionOf: (
   lessons: number; // every lesson item of the group
   given: number; // completed
   cancelledStillPaid: number;
+  owed: number; // batch 8.11
   lostByCurrency: Record<string, number>;
 };
 ```
@@ -530,15 +561,16 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 - **Gates:** the owner's approval of the demo. **The teacher has seen a clickable demo of the calendar, the actions on a lesson and the money before this batch is built.**
 - **Test focus:** the money always fits the period on screen (the main risk of the note); the view she used last; no violation of the security policy with the library; keyboard and screen reader in each view; the size of the app after the library (the note says about 88 kB more).
 
-### 8.11 — The cancel rule, owed lessons and the free lesson: rules and data (issue to be opened)
+### 8.11 — The cancel rule, owed lessons and the free lesson: rules and data (#196)
 
 Added on 2027-01-01, after the approval of this plan, because the owner gave a new rule. Rewritten the same evening to the rule that the owner confirmed at about 20:04 UTC. The design is [The cancel rule: owed lessons and the free lesson](../specs/2027-01-01-teacher-cancel-rule-design.md). **The owner approved the design on 2027-01-01 at about 22:00 UTC** ("Approve the design (Recommended)") and answered its two questions: a written-off lesson counts in "Earned", and a move always asks who wanted it.
 
 - **Why this number, and why here:** 8.11 is the first free number of Phase 8, and the number of a batch is its name, not its place. A letter of 8.8 would hide that it also changes the amounts, the counts and the database. It comes before the screens of 8.8b, because they are the first to write a cancelled or moved lesson.
+- **Status (2027-01-01):** built, in review. The [batch page](../../plan/p8-11-cancel-rule.md) has the tests and the release steps. Migration `0004` is on production since 2027-01-01, with the owner's yes; the merge is next.
 - **Goal:** one step calls a lesson off, with who, late or in time, and the new day now or later. The tables hold it, the free lesson and the write-off. No payment message changes because of it. The app can say what a group is owed.
 - **What she sees after the merge:** nothing new.
 - **Needs, before the work starts:** nothing is open. The design is approved, and the rules of 8.8a, 8.9a, 8.8b, 8.9b and 10.4 are merged.
-- **Needs, before the merge:** the owner's yes to the database change, migration `0004`. The approval of the design does not give it. The orchestrating session runs it: a trial on a temporary branch of Neon, then production.
+- **Needs, before the merge:** the owner's yes to the database change, migration `0004`. The approval of the design does not give it. The orchestrating session runs it: a trial on a temporary branch of Neon, then production. **Done on 2027-01-01,** with the owner's yes.
 - **Files:** `shared/planner/types.ts`, `lesson-life.ts`, `amounts.ts`, `lesson-lists.ts`, `counts.ts`, `changes.ts`; `app/src/message.ts`; `server/planner/store.ts`, `save.ts`; the built entry `api/[...all].js`; `db/schema.ts` with one migration (`0004`, the next free number on 2027-01-01); `db/runbooks/restore-planner.sql`; `data-modeling.md`, where the drafts DM-47 to DM-50 become rules, DM-35, DM-38 and DM-40 are changed, and the new rule numbers are checked; the block "Names that several batches share" above. The design lists the merged tests that become wrong.
 - **Test focus, with ISTQB techniques** (component testing; the server, the migration and the runbook on PGlite are component integration testing):
   - decision table testing: who × late or in time × the new day now or later × an ordinary or a free lesson, with the payment, "Earned", "Owed" and the counts as results;
@@ -562,7 +594,7 @@ Added on 2027-01-01, after the approval of this plan, because the owner gave a n
 - **The start of confirming.** Nearly all her saved lessons are in the past. So this batch also sets the start of confirming (`confirm_from`, the Monday of the week of the first start) and shows older lessons as one line, "N earlier lessons", with its own **Mark all as completed**. Without it the line would count every lesson she ever saved. The plan of 2026-12-17 had this in 8.9; it must come with the list.
 - **Gates:** the owner's approval of the demo.
 - **Test focus:** every row of the life table from the screen, and no button for a refused step; a double click on a slow connection counts once; 44 pixels on a phone. (Added after the approval: the redesign note asks for 44 pixels on touch screens; 24 pixels stay the lower limit elsewhere.)
-- **Changed on 2027-01-01:** every cancel and move, by anyone, follows the [new design](../specs/2027-01-01-teacher-cancel-rule-design.md). So the two lines above on the cancel sheet are older: when the participants are late, she chooses "Count it as completed" or "Move it anyway", and there is no "no charge" button. This batch also needs 8.11, and takes the words that 8.11 lists. **Before its first button writes a state,** it also repairs the pair of a free lesson and its lesson on two devices, together with DEF-050, DEF-051, DEF-080 and DEF-081, in `planner-sync.ts` and `use-saved.ts`, and `withScreenGroups` uses the step "remove". The demo must show how an owed lesson gets its day: a day that she ticks in "Lesson dates" makes an ordinary lesson that is charged.
+- **Changed on 2027-01-01:** every cancel and move, by anyone, follows the [new design](../specs/2027-01-01-teacher-cancel-rule-design.md). So the two lines above on the cancel sheet are older: when the participants are late, she chooses "Count it as completed" or "Move it anyway", and there is no "no charge" button. This batch also needs 8.11, and takes the words that 8.11 lists. **Before its first button writes a state,** it also repairs the pair of a free lesson and its lesson on two devices, together with DEF-050, DEF-051, DEF-080, DEF-081, DEF-093 (the pair) and DEF-094, in `planner-sync.ts` and `use-saved.ts`, and `withScreenGroups` uses the step "remove". The demo must show how an owed lesson gets its day: a day that she ticks in "Lesson dates" makes an ordinary lesson that is charged.
 
 ### 8.9b — Two figures and the counts (#180)
 
@@ -587,15 +619,16 @@ Added on 2027-01-01, after the approval of this plan, because the owner gave a n
 
 Added on 2027-01-02, after the approval of this plan. The [design](../specs/2027-01-02-calendar-like-lessons-design.md) is **approved by the owner** ("Approve the design (Recommended)"), and so is the place of the batches: **"Before Phase 9 (Recommended)"**. The research is [RP-19](../../research/rp19-calendar-like-lessons.md). The pictures are [in Claude design](https://claude.ai/artifact/ErVmwhzVdM3g4JVGcjsGfb) (private to the owner). They are a base and not the approval of a screen: 8.13 to 8.16 each show a clickable demo first.
 
-- **The order:** 8.12 can start as soon as 8.11 is merged. 8.13 comes after 8.8c. 8.14 comes before 8.15 and 8.16, and those two do not need each other. 8.10 and 7.7 can run beside all of them.
+- **The order:** 8.12 can start now, because 8.11 is merged (#197, 2027-01-02). 8.13 comes after 8.8c. 8.14 comes before 8.15 and 8.16, and those two do not need each other. 8.10 and 7.7 can run beside all of them.
 - **No batch changes the production database.**
 - **The issues are not open yet.** The orchestrating session opens one for each batch.
+- **Six choices of the design were on no card of the owner.** The demo cards of 8.13, 8.15 and 8.16 must name them in words (**The demo card must name** in each entry), and the owner can still change them there.
 - **For every batch:** the payment message stays byte for byte in a planner in which nobody used the new step; **Copy message** stays at 3 taps; the draft rules DM-51 to DM-53 get their numbers at the merge.
 
 #### 8.12 — This and all later lessons: the rules (no screen)
 
 - **Goal:** one function for each of three steps gives the lessons and the usual times after it, and the list that the sheet shows.
-- **Needs:** 8.11 merged.
+- **Needs:** 8.11, merged.
 - **Files:** new `shared/planner/later-lessons.ts` and `app/src/later-lessons.test.ts`; `app/src/use-saved.ts` and `app/src/planner-sync.ts` for two devices; `data-modeling.md` (DM-51, DM-52, the addition to DM-48).
 - **Produces,** for 8.13 (the builder may change a name, and then changes it here):
   - `laterLessonsOf(planner, pickedId)`: the later lessons, by the four conditions of the design, or why the second choice is not there;
@@ -620,6 +653,10 @@ Added on 2027-01-02, after the approval of this plan. The [design](../specs/2027
 - **Delivers:** the question before "who"; the list of old and new days with its warnings; the question about a late lesson with four answers; the sheet for **Remove…** with the months before and after; the words in the bar with **Undo**.
 - **The warning about another group at the same time** comes in this list with 8.15, or here if 8.15 is merged first.
 - **For the demo to solve:** the height of the sheet on a phone of 375 × 667; a list of 12 or more lessons; "which", "who" and "which day" as one flow with **Back**.
+- **The demo card must name** (my calls in the design, on no card yet):
+  - the second choice is offered also when no later lesson is planned yet, if the weekday is a usual day of the group. It then changes this lesson and the usual day;
+  - "All later" always has a time, or keeps what is there. She can take the time away from one lesson only;
+  - the third choice of **Remove…**, all later lessons of the group, is there only when it removes more than the second.
 - **Test focus** (system testing): scenario-based testing of each way in (drag, panel, new time, remove); decision table testing of when the second choice is there, and its reason when it is not; a drop that she takes back with **Back** changes nothing; the keyboard can do all that a drag can; 44 pixels on a phone.
 - **Exit criteria:** every step of 8.12 can be reached from the screen; **Undo** brings back the lessons and the usual times.
 
@@ -638,6 +675,9 @@ Added on 2027-01-02, after the approval of this plan. The [design](../specs/2027
 - **What she sees after the merge:** **Find a free time** in **Add lesson**, **Move to another day** and when an owed lesson gets its day; a warning when two lessons are at the same time, and a line when a time is outside her teaching hours or in a holiday.
 - **Files:** new `shared/planner/free-times.ts` (two pure functions: the free gaps and the proposal of one day, and the lessons that overlap a time) with its tests; the sheets of 10.4 and 8.8b; **Add lesson** gets a start time.
 - **No library:** about 30 lines of our own (RP-19).
+- **The demo card must name** (my calls in the design, on no card yet):
+  - in the month view, **Find a free time** takes the week of the lesson, or the current week;
+  - a time outside the teaching hours or in a holiday gets a line, and it never stops a save.
 - **Test focus:** boundary value analysis, 3-value: a gap of 89, 90 and 91 minutes for a lesson of 90; lessons that touch, and that overlap by one minute; the first and the last minute of the teaching hours; now, for today. Decision table testing: the day is over, a holiday, without hours, or taken by the group. Equivalence partitioning: a lesson with no time, past midnight, of a hidden group, given, called off; a group with no usual time. Metamorphic testing: a proposed time never overlaps, and one more lesson never adds a free time. Both clock changes. A day given to an owed lesson from here changes no payment message (system testing).
 - **Exit criteria:** the worked example of the design gives 16:30; no warning stops a save.
 
@@ -647,6 +687,7 @@ Added on 2027-01-02, after the approval of this plan. The [design](../specs/2027
 - **What she sees after the merge:** **Plan July** on **Groups**, and a page with one row for each group.
 - **Files:** new `shared/planner/plan-month.ts` with its tests: the row of each group, and the lessons after her choice; a new page and its route; `toggleWeekday` in `app/src/schedule.ts` leaves holidays out; `data-modeling.md` (DM-53).
 - **The price of a month that has none** is stored, as **Lesson dates** does (`commitSelection` in `app/src/schedule.ts`).
+- **The demo card must name** (my call in the design, on no card yet): the app keeps no list of refused days. A day that she took out of a month is offered again when she plans that month again, and it is not chosen.
 - **Test focus:** decision table testing of a day: free, active, called off, in a holiday × the group has a lesson charged in the month or not. Scenario-based testing: July is planned, a schedule change gives a new weekday, and **Plan July** for the other groups charges this group nothing more; a lesson on 1 July that is paid in June. Boundary value analysis: months of 28 to 31 days; today in the middle of the month; 0 and 1 chosen days; more than 500 new lessons, which the app must split. Metamorphic testing: the number of the payment message rises by exactly the number of chosen days. A later change of the group's price leaves the month as it was.
 - **Exit criteria:** the numbers of the page are those of the payment message after the step; **Undo** takes out exactly the new lessons.
 

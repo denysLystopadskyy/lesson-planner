@@ -19,10 +19,11 @@ import type {
 import { chargedLessons } from "./message";
 
 /**
- * The counts of a month for a group (batch 8.9b, rules; C1 to C7). The test
- * basis is "Counts for statistics" in the design of 2026-12-31, and "The life
- * of a lesson" in the design of 2026-12-17. The lessons are made by the steps
- * of that table. The page is docs/plan/p8-09b-counts.md.
+ * The counts of a month for a group (batch 8.9b, rules; C1 to C7), as batch
+ * 8.11 replaced them (its C7). The test basis is "The counts of a month" in the
+ * design of 2027-01-01: where the paid lessons are, what happened, and the free
+ * lessons. The lessons are made by the steps of that design. The pages are
+ * docs/plan/p8-09b-counts.md and docs/plan/p8-11-cancel-rule.md.
  */
 
 const id = (n: number): string =>
@@ -84,17 +85,35 @@ const add = (
   step(lessons, lessonId, { type: "add", groupId, on, startTime: "17:00" });
 
 const complete: LessonAction = { type: "complete" };
-const inTime: LessonAction = { type: "cancel", stillPaid: false };
-const late: LessonAction = { type: "cancel", stillPaid: true };
-const postpone: LessonAction = { type: "postpone" };
+const countIt: LessonAction = { type: "countAsCompleted" };
+const writeOff: LessonAction = { type: "writeOff" };
 const undo: LessonAction = { type: "undo" };
 const remove: LessonAction = { type: "remove" };
-const move = (to: string, newId: Id): LessonAction => ({
-  type: "move",
-  to,
-  startTime: "17:00",
-  newId,
+const day = (to: string, newId: Id) => ({ to, startTime: "17:00", newId });
+/** Called off with no new day yet. */
+const off = (who: "participants" | "teacher", late = false): LessonAction => ({
+  type: "callOff",
+  who,
+  late,
+  newDay: null,
 });
+/** The participants move a lesson in time. */
+const move = (to: string, newId: Id): LessonAction => ({
+  type: "callOff",
+  who: "participants",
+  late: false,
+  newDay: day(to, newId),
+});
+const giveDay = (to: string, newId: Id): LessonAction => ({
+  type: "giveDay",
+  ...day(to, newId),
+});
+const giveFree = (to: string, newId: Id): LessonAction => ({
+  type: "giveFreeLessonDay",
+  ...day(to, newId),
+});
+const inTime = off("participants");
+const lateByHer = off("teacher", true);
 
 const JANUARY: MonthKey = "2027-01";
 const FIRST = id(10);
@@ -128,85 +147,195 @@ const counted = (
   return countsOf(frozen(lessons), groupId, month);
 };
 
-const counts = (some: Partial<MonthCounts> = {}): MonthCounts => ({
-  given: 0,
-  cancelledInTime: 0,
-  cancelledLate: 0,
-  rescheduled: 0,
-  waiting: 0,
-  ...some,
+type Flat = MonthCounts["paid"] &
+  MonthCounts["calledOff"] & { free: MonthCounts["free"] };
+
+/** The counts that are not 0. Every other one must be 0. */
+const counts = (some: Partial<Flat> = {}): MonthCounts => ({
+  paid: {
+    planned: some.planned ?? 0,
+    given: some.given ?? 0,
+    countedAsCompleted: some.countedAsCompleted ?? 0,
+    waiting: some.waiting ?? 0,
+    writtenOff: some.writtenOff ?? 0,
+  },
+  calledOff: {
+    participants: some.participants ?? 0,
+    "participants-late": some["participants-late"] ?? 0,
+    teacher: some.teacher ?? 0,
+    "teacher-late": some["teacher-late"] ?? 0,
+  },
+  free: some.free ?? 0,
 });
+
+/** "Cancelled, not paid", as the rules before batch 8.11 stored it. */
+const notPaid = (lessons: LessonItem[], lessonId: Id): LessonItem[] =>
+  lessons.map((lesson) =>
+    lesson.id === lessonId ? { ...lesson, status: "cancelled" } : lesson,
+  );
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("C1 which count a lesson is in — decision table testing: state × of the month × of the group", () => {
+describe("C1 which counts a lesson is in — decision table testing: state × an ordinary or a free lesson × of the month × of the group", () => {
   const states: {
     state: string;
-    lessons: LessonItem[];
-    expected: MonthCounts;
+    steps: [Id, LessonAction][];
+    /** Where a paid lesson in this state is, and what happened to it. */
+    paid: Partial<Flat>;
+    /** What a free lesson in this state adds. */
+    free: Partial<Flat>;
   }[] = [
-    { state: "planned", lessons: life(), expected: counts() },
+    { state: "planned", steps: [], paid: { planned: 1 }, free: {} },
     {
-      state: "completed",
-      lessons: life([FIRST, complete]),
-      expected: counts({ given: 1 }),
+      state: "given",
+      steps: [[FIRST, complete]],
+      paid: { given: 1 },
+      free: { free: 1 },
     },
     {
-      state: "cancelled in time",
-      lessons: life([FIRST, inTime]),
-      expected: counts({ cancelledInTime: 1 }),
+      state: "counted as completed",
+      steps: [[FIRST, countIt]],
+      paid: { countedAsCompleted: 1, "participants-late": 1 },
+      free: { free: 1, "participants-late": 1 },
     },
     {
-      state: "cancelled late",
-      lessons: life([FIRST, late]),
-      expected: counts({ cancelledLate: 1 }),
+      state: "called off by the participants in time",
+      steps: [[FIRST, off("participants")]],
+      paid: { waiting: 1, participants: 1 },
+      free: { participants: 1 },
     },
     {
-      state: "postponed",
-      lessons: life([FIRST, postpone]),
-      expected: counts({ waiting: 1 }),
+      state: "called off by the participants late, and she moves it anyway",
+      steps: [[FIRST, off("participants", true)]],
+      paid: { waiting: 1, "participants-late": 1 },
+      free: { "participants-late": 1 },
     },
     {
-      state: "moved",
-      lessons: life([FIRST, move("2027-01-20", SECOND)]),
-      expected: counts({ rescheduled: 1 }),
+      state: "called off by the teacher in time",
+      steps: [[FIRST, off("teacher")]],
+      paid: { waiting: 1, teacher: 1 },
+      free: { teacher: 1 },
+    },
+    {
+      state: "called off by the teacher late",
+      steps: [[FIRST, lateByHer]],
+      paid: { waiting: 1, "teacher-late": 1 },
+      free: { "teacher-late": 1 },
+    },
+    {
+      state: "moved, and planned on its new day",
+      steps: [[FIRST, move("2027-01-20", SECOND)]],
+      paid: { planned: 1, participants: 1 },
+      free: { participants: 1 },
+    },
+    {
+      state: "written off",
+      steps: [
+        [FIRST, off("teacher")],
+        [FIRST, writeOff],
+      ],
+      paid: { writtenOff: 1, teacher: 1 },
+      free: { teacher: 1 },
     },
   ];
 
-  const rules = states.flatMap(({ state, lessons, expected }) =>
-    [true, false].flatMap((ofMonth) =>
-      [true, false].map((ofGroup) => ({
-        state,
-        lessons,
-        ofMonth,
-        ofGroup,
-        expected: ofMonth && ofGroup ? expected : counts(),
-      })),
+  /** A free lesson `FIRST`, for a lesson of March that is charged there. */
+  const freeLife = (steps: [Id, LessonAction][]): LessonItem[] => {
+    const source = id(90);
+    let lessons = add([], source, "2027-03-03");
+    lessons = step(lessons, source, lateByHer);
+    lessons = step(lessons, source, giveFree("2027-01-13", FIRST)).map(
+      (lesson) =>
+        // Of January, so that the source is in none of the counts here.
+        lesson.id === FIRST ? { ...lesson, chargedMonth: JANUARY } : lesson,
+    );
+    return steps.reduce(
+      (found, [lessonId, action]) => step(found, lessonId, action),
+      lessons,
+    );
+  };
+
+  const rules = states.flatMap(({ state, steps, paid, free }) =>
+    [false, true].flatMap((isFree) =>
+      [true, false].flatMap((ofMonth) =>
+        [true, false].map((ofGroup) => ({
+          state,
+          isFree,
+          ofMonth,
+          ofGroup,
+          steps,
+          expected:
+            ofMonth && ofGroup ? counts(isFree ? free : paid) : counts(),
+        })),
+      ),
     ),
   );
 
   it("covers every cell of the table", () => {
-    expect(rules).toHaveLength(6 * 2 * 2);
+    expect(rules).toHaveLength(9 * 2 * 2 * 2);
   });
 
   it.each(rules)(
-    "$state, of the month: $ofMonth, of the group: $ofGroup",
-    ({ lessons, ofMonth, ofGroup, expected }) => {
+    "$state, a free lesson: $isFree, of the month: $ofMonth, of the group: $ofGroup",
+    ({ steps, isFree, ofMonth, ofGroup, expected }) => {
+      const lessons = isFree ? freeLife(steps) : life(...steps);
       expect(
-        counted(lessons, ofMonth ? JANUARY : "2027-03", ofGroup ? A : B),
+        counted(lessons, ofMonth ? JANUARY : "2027-05", ofGroup ? A : B),
       ).toEqual(expected);
+    },
+  );
+
+  it("counts the free lesson in the month of the lesson she called off, beside 'late by me'", () => {
+    const lessons = life(
+      [FIRST, lateByHer],
+      [FIRST, giveFree("2027-02-03", SECOND)],
+      [SECOND, complete],
+    );
+    expect(counted(lessons)).toEqual(
+      counts({ waiting: 1, "teacher-late": 1, free: 1 }),
+    );
+    expect(counted(lessons, "2027-02")).toEqual(counts());
+  });
+
+  const withNobody = (lessons: LessonItem[]): LessonItem[] =>
+    lessons.map((lesson) => {
+      const old = { ...lesson };
+      delete old.calledOff;
+      return old;
+    });
+  it.each<[string, () => LessonItem[], MonthCounts]>([
+    ["cancelled, not paid", () => notPaid(life(), FIRST), counts()],
+    [
+      "waiting",
+      () => withNobody(life([FIRST, inTime])),
+      counts({ waiting: 1 }),
+    ],
+    [
+      "moved",
+      () => withNobody(life([FIRST, move("2027-01-20", SECOND)])),
+      counts({ planned: 1 }),
+    ],
+    [
+      "counted as completed",
+      () => withNobody(life([FIRST, countIt])),
+      counts({ countedAsCompleted: 1 }),
+    ],
+  ])(
+    "a lesson from before the rule names nobody: %s",
+    (_title, lessons, expected) => {
+      expect(counted(lessons())).toEqual(expected);
     },
   );
 
   it.each([
     { when: "a week before", at: "2027-01-06T12:00:00.000Z" },
     { when: "a week after", at: "2027-01-20T12:00:00.000Z" },
-  ])("counts a planned lesson in nothing $when its end", ({ at }) => {
+  ])("counts a planned lesson as planned $when its end", ({ at }) => {
     const lessons = life();
     vi.useFakeTimers({ now: new Date(at) });
-    expect(counted(lessons)).toEqual(counts());
+    expect(counted(lessons)).toEqual(counts({ planned: 1 }));
   });
 
   /**
@@ -220,8 +349,8 @@ describe("C1 which count a lesson is in — decision table testing: state × of 
       const steps = [
         complete,
         inTime,
-        late,
-        postpone,
+        countIt,
+        lateByHer,
         move(`${year}-01-20`, id(300)),
       ];
       const lessons = steps.reduce((found: LessonItem[], action, index) => {
@@ -229,160 +358,133 @@ describe("C1 which count a lesson is in — decision table testing: state × of 
         const added = add(found, lessonId, `${year}-01-0${String(index + 1)}`);
         return step(added, lessonId, action, undefined, later);
       }, []);
-      expect(counted(lessons, `${year}-01`)).toEqual({
-        given: 1,
-        cancelledInTime: 1,
-        cancelledLate: 1,
-        rescheduled: 1,
-        waiting: 1,
-      });
+      expect(counted(lessons, `${year}-01`)).toEqual(
+        counts({
+          planned: 1,
+          given: 1,
+          countedAsCompleted: 1,
+          waiting: 2,
+          participants: 2,
+          "participants-late": 1,
+          "teacher-late": 1,
+        }),
+      );
     },
   );
 
   it("adds up two lessons of each state", () => {
-    const day = (n: number): string => `2027-01-${String(n).padStart(2, "0")}`;
-    const steps = [complete, inTime, late, postpone, move(day(20), id(200))];
-    const again = [complete, inTime, late, postpone, move(day(21), id(201))];
+    const on = (n: number): string => `2027-01-${String(n).padStart(2, "0")}`;
+    const steps = [complete, inTime, countIt, lateByHer, move(on(20), id(200))];
+    const again = [complete, inTime, countIt, lateByHer, move(on(21), id(201))];
     const lessons = [...steps, ...again].reduce(
       (found: LessonItem[], action, index) => {
         const lessonId = id(100 + index);
-        return step(add(found, lessonId, day(index + 1)), lessonId, action);
+        return step(add(found, lessonId, on(index + 1)), lessonId, action);
       },
       [],
     );
-    expect(counted(lessons)).toEqual({
-      given: 2,
-      cancelledInTime: 2,
-      cancelledLate: 2,
-      rescheduled: 2,
-      waiting: 2,
-    });
+    expect(counted(lessons)).toEqual(
+      counts({
+        planned: 2,
+        given: 2,
+        countedAsCompleted: 2,
+        waiting: 4,
+        participants: 4,
+        "participants-late": 2,
+        "teacher-late": 2,
+      }),
+    );
   });
 });
 
-describe("C2 the counts after each step — state transition testing: every step of the life table", () => {
+describe("C2 the counts after each step — state transition testing: every step", () => {
   const toMoved: [Id, LessonAction] = [FIRST, move("2027-01-20", SECOND)];
+  const waits: [Id, LessonAction] = [FIRST, lateByHer];
 
-  it.each([
-    { name: "add", steps: [], expected: counts() },
-    {
-      name: "change the time",
-      steps: [[FIRST, { type: "changeTime", startTime: "09:30" }]],
-      expected: counts(),
-    },
-    {
-      name: "complete",
-      steps: [[FIRST, complete]],
-      expected: counts({ given: 1 }),
-    },
-    {
-      name: "cancel in time",
-      steps: [[FIRST, inTime]],
-      expected: counts({ cancelledInTime: 1 }),
-    },
-    {
-      name: "cancel late",
-      steps: [[FIRST, late]],
-      expected: counts({ cancelledLate: 1 }),
-    },
-    {
-      name: "postpone",
-      steps: [[FIRST, postpone]],
-      expected: counts({ waiting: 1 }),
-    },
-    {
-      name: "move a planned lesson",
-      steps: [toMoved],
-      expected: counts({ rescheduled: 1 }),
-    },
-    {
-      name: "postpone, then choose a date",
-      steps: [[FIRST, postpone], toMoved],
-      expected: counts({ rescheduled: 1 }),
-    },
-    {
-      name: "postpone, then choose the same day again",
-      steps: [
-        [FIRST, postpone],
-        [FIRST, move("2027-01-13", SECOND)],
-      ],
-      expected: counts({ rescheduled: 1 }),
-    },
-    { name: "remove", steps: [[FIRST, remove]], expected: counts() },
-    {
-      name: "undo completed",
-      steps: [
-        [FIRST, complete],
-        [FIRST, undo],
-      ],
-      expected: counts(),
-    },
-    {
-      name: "undo cancelled in time",
-      steps: [
-        [FIRST, inTime],
-        [FIRST, undo],
-      ],
-      expected: counts(),
-    },
-    {
-      name: "undo cancelled late",
-      steps: [
-        [FIRST, late],
-        [FIRST, undo],
-      ],
-      expected: counts(),
-    },
-    {
-      name: "undo postponed",
-      steps: [
-        [FIRST, postpone],
-        [FIRST, undo],
-      ],
-      expected: counts(),
-    },
-    { name: "undo moved", steps: [toMoved, [FIRST, undo]], expected: counts() },
-    {
-      name: "move, then remove the new lesson",
-      steps: [toMoved, [SECOND, remove]],
-      expected: counts({ waiting: 1 }),
-    },
-    {
-      name: "move, then complete the new lesson",
-      steps: [toMoved, [SECOND, complete]],
-      expected: counts({ rescheduled: 1, given: 1 }),
-    },
-    {
-      name: "move, then cancel the new lesson in time",
-      steps: [toMoved, [SECOND, inTime]],
-      expected: counts({ rescheduled: 1, cancelledInTime: 1 }),
-    },
-    {
-      name: "move, then cancel the new lesson late",
-      steps: [toMoved, [SECOND, late]],
-      expected: counts({ rescheduled: 1, cancelledLate: 1 }),
-    },
-    {
-      name: "move, then postpone the new lesson",
-      steps: [toMoved, [SECOND, postpone]],
-      expected: counts({ rescheduled: 1, waiting: 1 }),
-    },
-    {
-      name: "move twice: both moved lessons are counted",
-      steps: [toMoved, [SECOND, move("2027-01-27", THIRD)]],
-      expected: counts({ rescheduled: 2 }),
-    },
-    {
-      name: "move twice, then remove the last lesson",
-      steps: [toMoved, [SECOND, move("2027-01-27", THIRD)], [THIRD, remove]],
-      expected: counts({ rescheduled: 1, waiting: 1 }),
-    },
-  ] as { name: string; steps: [Id, LessonAction][]; expected: MonthCounts }[])(
-    "$name",
-    ({ steps, expected }) => {
-      expect(counted(life(...steps))).toEqual(expected);
-    },
-  );
+  it.each<{ name: string; steps: [Id, LessonAction][]; expected: MonthCounts }>(
+    [
+      { name: "add", steps: [], expected: counts({ planned: 1 }) },
+      {
+        name: "change the time",
+        steps: [[FIRST, { type: "changeTime", startTime: "09:30" }]],
+        expected: counts({ planned: 1 }),
+      },
+      {
+        name: "call off, then give it a day: it still counts as called off",
+        steps: [
+          [FIRST, inTime],
+          [FIRST, giveDay("2027-01-20", SECOND)],
+        ],
+        expected: counts({ planned: 1, participants: 1 }),
+      },
+      {
+        name: "call off, give it a day, and it is given",
+        steps: [
+          waits,
+          [FIRST, giveDay("2027-01-20", SECOND)],
+          [SECOND, complete],
+        ],
+        expected: counts({ given: 1, "teacher-late": 1 }),
+      },
+      { name: "remove", steps: [[FIRST, remove]], expected: counts() },
+      ...(
+        [
+          ["given", [complete]],
+          ["counted as completed", [countIt]],
+          ["called off", [lateByHer]],
+          ["moved", [move("2027-01-20", SECOND)]],
+        ] as const
+      ).map(([name, actions]) => ({
+        name: `undo ${name}`,
+        steps: [...actions, undo].map((action): [Id, LessonAction] => [
+          FIRST,
+          action,
+        ]),
+        expected: counts({ planned: 1 }),
+      })),
+      {
+        name: "undo no longer owed",
+        steps: [waits, [FIRST, writeOff], [FIRST, undo]],
+        expected: counts({ waiting: 1, "teacher-late": 1 }),
+      },
+      {
+        name: "the free lesson is no longer owed: no count changes",
+        steps: [waits, [FIRST, { type: "writeOffFreeLesson" }]],
+        expected: counts({ waiting: 1, "teacher-late": 1 }),
+      },
+      {
+        name: "the free lesson gets a day: no count changes",
+        steps: [waits, [FIRST, giveFree("2027-01-21", THIRD)]],
+        expected: counts({ waiting: 1, "teacher-late": 1 }),
+      },
+      {
+        name: "move, then remove the new lesson",
+        steps: [toMoved, [SECOND, remove]],
+        expected: counts({ waiting: 1, participants: 1 }),
+      },
+      {
+        name: "called off twice by different people: both count",
+        steps: [toMoved, [SECOND, lateByHer]],
+        expected: counts({ waiting: 1, participants: 1, "teacher-late": 1 }),
+      },
+      {
+        name: "called off twice in the same way: counts twice",
+        steps: [toMoved, [SECOND, move("2027-01-27", THIRD)]],
+        expected: counts({ planned: 1, participants: 2 }),
+      },
+      {
+        name: "moved, and then counted as completed",
+        steps: [toMoved, [SECOND, countIt]],
+        expected: counts({
+          countedAsCompleted: 1,
+          participants: 1,
+          "participants-late": 1,
+        }),
+      },
+    ],
+  )("$name", ({ steps, expected }) => {
+    expect(counted(life(...steps))).toEqual(expected);
+  });
 });
 
 describe("C3 the month is the charged month — boundary value analysis: 3 values at each end of months of 28, 29, 30 and 31 days", () => {
@@ -413,7 +515,7 @@ describe("C3 the month is the charged month — boundary value analysis: 3 value
     },
   ])("$month, $days days", ({ month, inside, outside }) => {
     const given = (on: string): number =>
-      counted(step(add([], FIRST, on), FIRST, complete), month).given;
+      counted(step(add([], FIRST, on), FIRST, complete), month).paid.given;
     expect(inside.map(given)).toEqual(inside.map(() => 1));
     expect(outside.map(given)).toEqual(outside.map(() => 0));
   });
@@ -424,33 +526,37 @@ describe("C3 the month is the charged month — boundary value analysis: 3 value
       from: "2027-01-31",
       to: "2027-02-01",
       charged: "2027-01",
-      then: "completed",
+      then: "given",
       step: complete,
-      expected: counts({ rescheduled: 1, given: 1 }),
+      expected: counts({ participants: 1, given: 1 }),
     },
     {
       from: "2027-02-01",
       to: "2027-01-31",
       charged: "2027-02",
-      then: "cancelled in time",
-      step: inTime,
-      expected: counts({ rescheduled: 1, cancelledInTime: 1 }),
+      then: "called off by her in time",
+      step: off("teacher"),
+      expected: counts({ participants: 1, teacher: 1, waiting: 1 }),
     },
     {
       from: "2027-02-28",
       to: "2027-03-01",
       charged: "2027-02",
-      then: "cancelled late",
-      step: late,
-      expected: counts({ rescheduled: 1, cancelledLate: 1 }),
+      then: "counted as completed",
+      step: countIt,
+      expected: counts({
+        participants: 1,
+        "participants-late": 1,
+        countedAsCompleted: 1,
+      }),
     },
     {
       from: "2028-02-29",
       to: "2028-03-01",
       charged: "2028-02",
-      then: "postponed",
-      step: postpone,
-      expected: counts({ rescheduled: 1, waiting: 1 }),
+      then: "called off by her late",
+      step: lateByHer,
+      expected: counts({ participants: 1, "teacher-late": 1, waiting: 1 }),
     },
     {
       from: "2027-05-01",
@@ -458,7 +564,7 @@ describe("C3 the month is the charged month — boundary value analysis: 3 value
       charged: "2027-05",
       then: "moved again",
       step: move("2027-04-29", THIRD),
-      expected: counts({ rescheduled: 2 }),
+      expected: counts({ participants: 2, planned: 1 }),
     },
     {
       from: "2026-12-31",
@@ -466,7 +572,7 @@ describe("C3 the month is the charged month — boundary value analysis: 3 value
       charged: "2026-12",
       then: "planned",
       step: null,
-      expected: counts({ rescheduled: 1 }),
+      expected: counts({ participants: 1, planned: 1 }),
     },
   ])(
     "counts the move from $from to $to, then $then, in $charged",
@@ -483,21 +589,25 @@ describe("C3 the month is the charged month — boundary value analysis: 3 value
    * The steps keep the charged month of a move. A stored planner need not:
    * `movesProblem` asks only for the same group.
    */
-  it("counts a move on the old lesson, not on the new one", () => {
+  it("counts a call-off on the old lesson, and the paid lesson on the new one", () => {
     const stored = life([FIRST, move("2027-02-10", SECOND)]).map((lesson) =>
       lesson.id === SECOND ? { ...lesson, chargedMonth: "2027-02" } : lesson,
     );
-    expect(counted(stored)).toEqual(counts({ rescheduled: 1 }));
-    expect(counted(stored, "2027-02")).toEqual(counts());
+    expect(counted(stored)).toEqual(counts({ participants: 1 }));
+    expect(counted(stored, "2027-02")).toEqual(counts({ planned: 1 }));
   });
 
   it("keeps the first charged month over two moves", () => {
     let lessons = add([], FIRST, "2027-01-13");
     lessons = step(lessons, FIRST, move("2027-02-10", SECOND));
     lessons = step(lessons, SECOND, move("2027-03-10", THIRD));
-    lessons = step(lessons, THIRD, late);
+    lessons = step(lessons, THIRD, countIt);
     expect(counted(lessons)).toEqual(
-      counts({ rescheduled: 2, cancelledLate: 1 }),
+      counts({
+        participants: 2,
+        "participants-late": 1,
+        countedAsCompleted: 1,
+      }),
     );
     expect(counted(lessons, "2027-02")).toEqual(counts());
     expect(counted(lessons, "2027-03")).toEqual(counts());
@@ -528,17 +638,19 @@ describe("C4 nothing to count — equivalence partitioning: no lessons, none of 
 });
 
 describe("C7 every lesson counts, whatever its other fields are — equivalence partitioning: a second lesson on a day, no start time, another zone and length", () => {
-  /** The day of a cancelled lesson is free for a new one. */
+  /** The day of a lesson that waits is free for a new one. */
   it("counts two lessons of a group on one day", () => {
     let lessons = life([FIRST, inTime]);
     lessons = step(add(lessons, SECOND, "2027-01-13"), SECOND, complete);
-    expect(counted(lessons)).toEqual(counts({ cancelledInTime: 1, given: 1 }));
+    expect(counted(lessons)).toEqual(
+      counts({ participants: 1, waiting: 1, given: 1 }),
+    );
   });
 
   it("counts two lessons of the same state on one day", () => {
     let lessons = life([FIRST, inTime]);
     lessons = step(add(lessons, SECOND, "2027-01-13"), SECOND, inTime);
-    expect(counted(lessons)).toEqual(counts({ cancelledInTime: 2 }));
+    expect(counted(lessons)).toEqual(counts({ participants: 2, waiting: 2 }));
   });
 
   /** The lessons of the move from the old document have no start time. */
@@ -565,15 +677,16 @@ describe("C7 every lesson counts, whatever its other fields are — equivalence 
       NOW,
     );
     if (!made.ok) throw new Error(made.reason);
-    const lessons = step(made.lessons, FIRST, late);
-    expect(counted(lessons)).toEqual(counts({ cancelledLate: 1 }));
+    const lessons = step(made.lessons, FIRST, countIt);
+    expect(counted(lessons)).toEqual(
+      counts({ countedAsCompleted: 1, "participants-late": 1 }),
+    );
   });
 });
 
 /**
- * Two groups with every state, moves into other months included. Group A has in
- * January: 2 given, 1 cancelled in time, 1 late, 3 moved, 1 waiting, and 3
- * planned lessons that are charged in it (one of them on a day of February).
+ * Two groups with every state, moves into other months, free lessons and old
+ * lessons included.
  */
 const mixed = (): LessonItem[] => {
   let lessons: LessonItem[] = [];
@@ -587,79 +700,99 @@ const mixed = (): LessonItem[] => {
     let current = id(n);
     for (const action of steps) {
       lessons = step(lessons, current, action);
-      if (action.type === "move") current = action.newId;
+      if (action.type === "callOff" && action.newDay !== null) {
+        current = action.newDay.newId;
+      }
+      if (action.type === "giveFreeLessonDay") current = action.newId;
     }
   };
   one(20, "2027-01-04", A, complete);
   one(21, "2027-01-05", A, move("2027-02-02", id(40)), complete);
   one(22, "2027-01-06", A, inTime);
-  one(23, "2027-01-07", A, late);
-  one(24, "2027-01-08", A, postpone);
+  one(23, "2027-01-07", A, countIt);
+  // Waits, and its free lesson is given in February.
+  one(24, "2027-01-08", A, lateByHer, giveFree("2027-02-04", id(45)), complete);
   one(25, "2027-01-11", A, move("2027-02-03", id(41)));
   one(26, "2027-01-12", A, move("2027-01-18", id(42)));
   one(27, "2027-01-13", A);
-  one(28, "2027-02-08", A, late);
-  one(29, "2027-02-09", A, move("2027-01-25", id(43)), inTime);
-  one(30, "2027-01-04", B, postpone);
+  one(28, "2027-02-08", A, countIt);
+  one(29, "2027-02-09", A, move("2027-01-25", id(43)), off("teacher"));
+  one(30, "2027-01-04", B, off("teacher"), writeOff);
   one(31, "2027-01-05", B, complete);
   one(32, "2027-01-06", B, complete);
-  one(33, "2027-02-01", B, move("2027-03-01", id(44)), late);
-  return lessons;
+  one(33, "2027-02-01", B, move("2027-03-01", id(44)), countIt);
+  // The free lesson is used up: the participants called it off late.
+  one(34, "2027-01-07", B, lateByHer, giveFree("2027-01-28", id(46)), countIt);
+  one(35, "2027-01-14", A);
+  return notPaid(lessons, id(35));
 };
 
 describe("C5 the counts fit the payment message — metamorphic testing: the counts and chargedLessons of the same group and month", () => {
   const months = ["2026-12", "2027-01", "2027-02", "2027-03"];
 
   it("gives the counts of the mixed planner", () => {
-    expect(counted(mixed())).toEqual({
-      given: 2,
-      cancelledInTime: 1,
-      cancelledLate: 1,
-      rescheduled: 3,
-      waiting: 1,
-    });
-    expect(counted(mixed(), "2027-02")).toEqual(
-      counts({ cancelledLate: 1, cancelledInTime: 1, rescheduled: 1 }),
+    expect(counted(mixed())).toEqual(
+      counts({
+        planned: 3,
+        given: 2,
+        countedAsCompleted: 1,
+        waiting: 2,
+        participants: 4,
+        "participants-late": 1,
+        "teacher-late": 1,
+        free: 1,
+      }),
     );
-    expect(counted(mixed(), "2027-02", B)).toEqual(
-      counts({ rescheduled: 1, cancelledLate: 1 }),
+    expect(counted(mixed(), "2027-02")).toEqual(
+      counts({
+        countedAsCompleted: 1,
+        waiting: 1,
+        participants: 1,
+        "participants-late": 1,
+        teacher: 1,
+      }),
+    );
+    expect(counted(mixed(), JANUARY, B)).toEqual(
+      counts({
+        given: 2,
+        waiting: 1,
+        writtenOff: 1,
+        teacher: 1,
+        "teacher-late": 1,
+        "participants-late": 1,
+        free: 1,
+      }),
     );
   });
 
   it.each(
     [A, B].flatMap((groupId) => months.map((month) => ({ groupId, month }))),
-  )("group $groupId, month $month", ({ groupId, month }) => {
-    const lessons = mixed();
-    const found = counted(lessons, month, groupId);
-    const ofMonth = lessons.filter(
-      (lesson) => lesson.groupId === groupId && lesson.chargedMonth === month,
-    );
-    const planned = ofMonth.filter((lesson) => lesson.status === "planned");
-    const charged = chargedLessons(lessons, groupId, month);
-
-    expect(
-      found.given + found.cancelledLate + found.waiting + planned.length,
-    ).toBe(charged.length);
-    expect(found.cancelledInTime + found.rescheduled).toBe(
-      ofMonth.length - charged.length,
-    );
-  });
+  )(
+    "group $groupId, month $month: the paid lessons add up to the number in the message",
+    ({ groupId, month }) => {
+      const lessons = mixed();
+      const { paid } = counted(lessons, month, groupId);
+      expect(Object.values(paid).reduce((sum, count) => sum + count, 0)).toBe(
+        chargedLessons(lessons, groupId, month).length,
+      );
+    },
+  );
 
   /** The golden example of the design of 2026-12-17, "Free". */
   it("keeps 8 lessons in the message when one is moved to the next month", () => {
     let lessons: LessonItem[] = [];
-    for (let day = 4; day <= 11; day += 1) {
+    for (let n = 4; n <= 11; n += 1) {
       lessons = add(
         lessons,
-        id(50 + day),
-        `2027-01-${String(day).padStart(2, "0")}`,
+        id(50 + n),
+        `2027-01-${String(n).padStart(2, "0")}`,
       );
     }
-    lessons = step(lessons, id(54), postpone);
-    lessons = step(lessons, id(54), move("2027-02-01", id(70)));
+    lessons = step(lessons, id(54), off("teacher"));
+    lessons = step(lessons, id(54), giveDay("2027-02-01", id(70)));
     expect(chargedLessons(lessons, A, JANUARY)).toHaveLength(8);
     expect(chargedLessons(lessons, A, "2027-02")).toHaveLength(0);
-    expect(counted(lessons)).toEqual(counts({ rescheduled: 1 }));
+    expect(counted(lessons)).toEqual(counts({ planned: 8, teacher: 1 }));
     expect(counted(lessons, "2027-02")).toEqual(counts());
   });
 });
@@ -677,28 +810,33 @@ describe("C6 the counts agree with the money of batch 8.9a — metamorphic testi
   const OTHER: GroupItem = { ...groupA, priceMinor: 12_345, participants: 3 };
   const VALUE = 37_035;
 
-  it.each([
-    { name: "planned", action: null },
-    { name: "completed", action: complete },
-    { name: "cancelled in time", action: inTime },
-    { name: "cancelled late", action: late },
-    { name: "postponed", action: postpone },
-    { name: "moved", action: move("2027-01-29", id(91)) },
+  it.each<{ name: string; actions: LessonAction[] }>([
+    { name: "planned", actions: [] },
+    { name: "given", actions: [complete] },
+    { name: "counted as completed", actions: [countIt] },
+    { name: "waiting", actions: [inTime] },
+    { name: "written off", actions: [inTime, writeOff] },
+    { name: "moved", actions: [move("2027-01-29", id(91))] },
   ])(
     "adds to the money what it adds to the counts: one more $name lesson",
-    ({ action }) => {
+    ({ actions }) => {
       const before = mixed();
-      let after = add(before, id(90), "2027-01-28");
-      if (action !== null) after = step(after, id(90), action, [OTHER, groupB]);
+      const after = actions.reduce(
+        (found, action) => step(found, id(90), action, [OTHER, groupB]),
+        add(before, id(90), "2027-01-28"),
+      );
       // The new lesson has its date and its charged month in January.
-      const given = counted(after).given - counted(before).given;
+      const was = counted(before).paid;
+      const is = counted(after).paid;
       const notHeld =
-        counted(after).cancelledLate - counted(before).cancelledLate;
+        is.countedAsCompleted -
+        was.countedAsCompleted +
+        (is.writtenOff - was.writtenOff);
       const moneyBefore = moneyOf(before, JANUARY);
       const moneyAfter = moneyOf(after, JANUARY);
 
       expect(moneyAfter.givenMinor - moneyBefore.givenMinor).toBe(
-        (given + notHeld) * VALUE,
+        (is.given - was.given + notHeld) * VALUE,
       );
       expect(moneyAfter.givenNotHeldMinor - moneyBefore.givenNotHeldMinor).toBe(
         notHeld * VALUE,
@@ -706,20 +844,21 @@ describe("C6 the counts agree with the money of batch 8.9a — metamorphic testi
     },
   );
 
-  it("is the given and the late cancelled lessons behind the money of a month, when none left its month", () => {
+  it("is the lessons behind the money of a month, when none left its month", () => {
     let lessons = add([], FIRST, "2027-01-13");
     lessons = step(lessons, FIRST, complete);
     lessons = add(lessons, SECOND, "2027-01-14");
-    lessons = step(lessons, SECOND, late);
+    lessons = step(lessons, SECOND, countIt);
     lessons = add(lessons, THIRD, "2027-01-15");
-    lessons = step(lessons, THIRD, complete);
+    lessons = step(lessons, THIRD, inTime);
+    lessons = step(lessons, THIRD, writeOff);
 
-    const found = counted(lessons);
+    const { paid } = counted(lessons);
     expect(moneyOf(lessons, JANUARY).givenMinor).toBe(
-      (found.given + found.cancelledLate) * 200_000,
+      (paid.given + paid.countedAsCompleted + paid.writtenOff) * 200_000,
     );
     expect(moneyOf(lessons, JANUARY).givenNotHeldMinor).toBe(
-      found.cancelledLate * 200_000,
+      (paid.countedAsCompleted + paid.writtenOff) * 200_000,
     );
   });
 
@@ -729,9 +868,9 @@ describe("C6 the counts agree with the money of batch 8.9a — metamorphic testi
     lessons = step(lessons, SECOND, complete);
 
     // Counted where it is charged, January; paid out where it was held.
-    expect(counted(lessons).given).toBe(1);
+    expect(counted(lessons).paid.given).toBe(1);
     expect(moneyOf(lessons, JANUARY).givenMinor).toBe(0);
-    expect(counted(lessons, "2027-02").given).toBe(0);
+    expect(counted(lessons, "2027-02").paid.given).toBe(0);
     expect(moneyOf(lessons, "2027-02").givenMinor).toBe(200_000);
   });
 });

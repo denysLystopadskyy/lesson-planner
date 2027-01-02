@@ -429,7 +429,14 @@ var STATUSES = [
 	"completed",
 	"cancelled",
 	"postponed",
-	"moved"
+	"moved",
+	"written_off"
+];
+var CALLED_OFF = [
+	"participants",
+	"participants-late",
+	"teacher",
+	"teacher-late"
 ];
 var INT_MAX = 0x7fffffff;
 var PRICE_MINOR_MAX = 1e8;
@@ -461,10 +468,10 @@ var isTimeZone = (value) => {
 		return false;
 	}
 };
-var fieldProblem = (value, fields) => {
+var fieldProblem = (value, fields, optional = []) => {
 	const missing = fields.filter((field) => !(field in value));
 	if (missing.length > 0) return `${missing.join(", ")} is missing`;
-	const extra = Object.keys(value).filter((key) => !fields.includes(key));
+	const extra = Object.keys(value).filter((key) => !fields.includes(key) && !optional.includes(key));
 	if (extra.length > 0) return `${extra.join(", ")} is not a field the planner holds`;
 	return null;
 };
@@ -524,6 +531,11 @@ var LESSON_FIELDS = [
 	"closedAt",
 	"earned"
 ];
+var OPTIONAL_LESSON_FIELDS = [
+	"calledOff",
+	"freeFor",
+	"freeWrittenOff"
+];
 var earnedProblem = (value) => {
 	if (!isRecord$1(value)) return "earned must be empty or an object";
 	const fields = fieldProblem(value, [
@@ -540,17 +552,35 @@ var earnedProblem = (value) => {
 var lessonRuleProblem = (value) => {
 	const { id, status, stillPaid, closedAt, earned, movedTo } = value;
 	if (stillPaid === true && status !== "cancelled") return "only a cancelled lesson can still be paid";
-	const closes = status === "completed" || status === "cancelled" && stillPaid === true;
-	if (closes && (closedAt === null || earned === null)) return "a completed or late cancelled lesson needs closedAt and earned";
-	if (!closes && (closedAt !== null || earned !== null)) return "only a completed or late cancelled lesson has closedAt and earned";
+	const closes = status === "completed" || status === "written_off" || status === "cancelled" && stillPaid === true;
+	if (closes && (closedAt === null || earned === null)) return "a completed, late cancelled or written off lesson needs closedAt and earned";
+	if (!closes && (closedAt !== null || earned !== null)) return "only a completed, late cancelled or written off lesson has closedAt and earned";
 	if (movedTo !== null !== (status === "moved")) return "movedTo is set exactly when the lesson is moved";
 	if (movedTo !== null && movedTo === id) return "a lesson cannot move to itself";
+	return null;
+};
+var cancelRuleProblem = (value) => {
+	const { id, status, stillPaid, earned, calledOff, freeFor } = value;
+	if ("calledOff" in value) {
+		if (!CALLED_OFF.includes(calledOff)) return `calledOff must be one of ${CALLED_OFF.join(", ")}`;
+		if (status === "planned" || status === "completed") return "a planned or completed lesson was not called off";
+		if (status === "cancelled" && (calledOff !== "participants-late" || stillPaid !== true)) return "a cancelled lesson was called off by the participants, late, and is still paid";
+	}
+	if ("freeWrittenOff" in value) {
+		if (value["freeWrittenOff"] !== true) return "freeWrittenOff must be true, or not be there";
+		if (calledOff !== "teacher-late") return "only a lesson that the teacher called off late has a free lesson";
+	}
+	if ("freeFor" in value) {
+		if (typeof freeFor !== "string" || !UUID.test(freeFor)) return "freeFor must be a UUID in lower case";
+		if (freeFor === id) return "a lesson cannot be the free lesson for itself";
+		if (isRecord$1(earned) && earned["priceMinor"] !== 0) return "a free lesson costs 0";
+	}
 	return null;
 };
 var lessonProblem = (value) => {
 	if (!isRecord$1(value)) return "a lesson must be an object";
 	if (holdsUnstorableText$1(value)) return "a lesson holds text the database cannot store, or is nested too deeply";
-	const fields = fieldProblem(value, LESSON_FIELDS);
+	const fields = fieldProblem(value, LESSON_FIELDS, OPTIONAL_LESSON_FIELDS);
 	if (fields !== null) return fields;
 	const { id, groupId, localDate, startTime, movedTo, closedAt, earned } = value;
 	if (typeof id !== "string" || !UUID.test(id)) return "a lesson id must be a UUID in lower case";
@@ -569,7 +599,7 @@ var lessonProblem = (value) => {
 		const problem = earnedProblem(earned);
 		if (problem !== null) return problem;
 	}
-	return lessonRuleProblem(value);
+	return lessonRuleProblem(value) ?? cancelRuleProblem(value);
 };
 var settingsProblem = (value) => {
 	if (!isRecord$1(value) || typeof value["defaultCurrency"] !== "string" || value["defaultCurrency"] === "" || holdsUnstorableText$1(value)) return "the settings need a defaultCurrency";
@@ -702,6 +732,20 @@ var movesProblem = (lessons) => {
 	}
 	return null;
 };
+var freeLessonsProblem = (lessons) => {
+	const byId = new Map(lessons.map((lesson) => [lesson.id, lesson]));
+	const served = new Set();
+	for (const { groupId, status, movedTo, freeFor } of lessons) {
+		if (movedTo !== null && byId.get(movedTo)?.freeFor !== freeFor) return "a lesson and its new lesson are not free for the same lesson";
+		if (freeFor === void 0) continue;
+		const source = byId.get(freeFor);
+		if (source?.groupId !== groupId || source.calledOff !== "teacher-late" || source.freeWrittenOff === true) return "a free lesson points to a lesson that has no free lesson due";
+		if (status === "moved") continue;
+		if (served.has(freeFor)) return "a lesson has two free lessons";
+		served.add(freeFor);
+	}
+	return null;
+};
 var lessonSetProblem = (lessons) => {
 	const days = new Set();
 	for (const lesson of lessons) {
@@ -710,7 +754,7 @@ var lessonSetProblem = (lessons) => {
 		if (days.has(day)) return `two active lessons of one group on ${lesson.localDate}`;
 		days.add(day);
 	}
-	return movesProblem(lessons);
+	return movesProblem(lessons) ?? freeLessonsProblem(lessons);
 };
 var REPLACE_FIELDS = [
 	"revision",
@@ -998,7 +1042,8 @@ var GROUP_COLUMNS = sql.raw(`id, name, price_minor, currency, participants,
 var LESSON_COLUMNS = sql.raw(`id, group_id, local_date::text as local_date, start_time,
    minutes, time_zone, status, moved_to, charged_month, still_paid,
    ${isoText("closed_at")} as closed_at, earned_price_minor,
-   earned_participants, earned_currency,
+   earned_participants, earned_currency, called_off, free_for,
+   free_written_off,
    ${isoText("updated_at")} as updated_at`);
 var plannerReads = (userId) => ({
 	planner: sql`select time_zone, confirm_from::text as confirm_from, revision,
@@ -1055,7 +1100,10 @@ var lessonOf = (row) => ({
 			priceMinor: row.earned_price_minor,
 			participants: row.earned_participants,
 			currency: row.earned_currency
-		}
+		},
+		...row.called_off === null ? {} : { calledOff: row.called_off },
+		...row.free_for === null ? {} : { freeFor: row.free_for },
+		...row.free_written_off ? { freeWrittenOff: true } : {}
 	},
 	updatedAt: row.updated_at
 });
@@ -1350,21 +1398,27 @@ var writeLessons = async (tx, userId, lessons, versions) => {
 		closed_at: lesson.closedAt,
 		earned_price_minor: lesson.earned?.priceMinor ?? null,
 		earned_participants: lesson.earned?.participants ?? null,
-		earned_currency: lesson.earned?.currency ?? null
+		earned_currency: lesson.earned?.currency ?? null,
+		called_off: lesson.calledOff ?? null,
+		free_for: lesson.freeFor ?? null,
+		free_written_off: lesson.freeWrittenOff ?? false
 	})));
 	const written = rowsOf(await tx.execute(sql`insert into lessons as l (user_id, id, group_id, local_date,
             start_time, minutes, time_zone, status, moved_to, charged_month,
             still_paid, closed_at, earned_price_minor, earned_participants,
-            earned_currency, created_at, updated_at)
+            earned_currency, called_off, free_for, free_written_off,
+            created_at, updated_at)
           select ${userId}, r.id, r.group_id, r.local_date, r.start_time,
             r.minutes, r.time_zone, r.status, r.moved_to, r.charged_month,
             r.still_paid, r.closed_at, r.earned_price_minor,
-            r.earned_participants, r.earned_currency, ${NOW}, ${NOW}
+            r.earned_participants, r.earned_currency, r.called_off,
+            r.free_for, r.free_written_off, ${NOW}, ${NOW}
           from jsonb_to_recordset(${json}::jsonb) as r(id uuid, group_id uuid,
             local_date date, start_time text, minutes integer, time_zone text,
             status text, moved_to uuid, charged_month text, still_paid boolean,
             closed_at timestamptz, earned_price_minor integer,
-            earned_participants integer, earned_currency text)
+            earned_participants integer, earned_currency text,
+            called_off text, free_for uuid, free_written_off boolean)
           on conflict (user_id, id) do update set
             group_id = excluded.group_id, local_date = excluded.local_date,
             start_time = excluded.start_time, minutes = excluded.minutes,
@@ -1375,6 +1429,8 @@ var writeLessons = async (tx, userId, lessons, versions) => {
             earned_price_minor = excluded.earned_price_minor,
             earned_participants = excluded.earned_participants,
             earned_currency = excluded.earned_currency,
+            called_off = excluded.called_off, free_for = excluded.free_for,
+            free_written_off = excluded.free_written_off,
             updated_at = greatest(${NOW}, l.updated_at + interval '1 millisecond')
           returning l.id, ${iso("l.updated_at")} as updated_at`));
 	for (const row of written) versions.set(row.id, row.updated_at);
@@ -1391,7 +1447,8 @@ var neutralLessons = async (tx, userId, ids) => {
 	await tx.execute(sql`update lessons
         set status = 'cancelled', moved_to = null, still_paid = false,
             closed_at = null, earned_price_minor = null,
-            earned_participants = null, earned_currency = null
+            earned_participants = null, earned_currency = null,
+            called_off = null, free_for = null, free_written_off = false
         where user_id = ${userId} and id in ${idsIn(ids)}`);
 };
 var deleteGroups = async (tx, userId, ids) => {
@@ -1548,7 +1605,8 @@ var decide = (stored, changes) => {
 	const createdGroups = new Set(changes.filter((change) => change.kind === "group" && "value" in change).map((change) => change.id));
 	const groupExists = (id) => stored.groups.has(id) || createdGroups.has(id);
 	const lessons = finalLessons(stored, changes);
-	const problem = movesProblem([...lessons.values()].map((entry) => entry.lesson).filter((lesson) => groupExists(lesson.groupId)));
+	const known = [...lessons.values()].map((entry) => entry.lesson).filter((lesson) => groupExists(lesson.groupId));
+	const problem = movesProblem(known) ?? freeLessonsProblem(known);
 	if (problem !== null) throw new Refused(problem);
 	const taken = takenDays(stored, lessons, groupExists);
 	return changes.map((change) => {
