@@ -794,6 +794,31 @@ describe("Defects of moves, fixed and pinned — error guessing", () => {
       expect(stored.groups[0]?.usualTimes).toEqual({ "4": "17:00" });
     });
 
+    it("the phone saved the change first, I added a lesson on a new day, and I keep my screen: every paid lesson is still there", async () => {
+      const { token, g, phone, before, mine } = await aScheduleChange();
+      await save(token, { ...phone, items: mine });
+      // 1 July is the new day of the lesson of 29 June, which June pays.
+      const added = lesson(g.id, {
+        localDate: "2027-07-01",
+        chargedMonth: "2027-07",
+      });
+      const items = {
+        ...before.items,
+        lessons: [...before.items.lessons, added],
+      };
+      const conflicts = await conflictsOf(token, items, before.view);
+      expect(conflicts.map(({ reason }) => reason)).toEqual(["day-taken"]);
+      const next = resolve(items, before.view, conflicts, "mine");
+      await save(token, { ...before, ...next });
+      const stored = (await device(token)).items.lessons;
+      expect(stored.map(({ id }) => id).sort()).toEqual(
+        items.lessons.map(({ id }) => id).sort(),
+      );
+      expect(
+        stored.filter(({ chargedMonth }) => chargedMonth === "2027-06"),
+      ).toHaveLength(3);
+    });
+
     it.each([
       ["renamed the group", "group"],
       ["added a lesson on a new day", "lesson"],

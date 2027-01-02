@@ -1335,6 +1335,52 @@ describe("C7 keep mine or use the saved one, for each reason — decision table 
       ]);
     });
 
+    describe("the lesson on the taken day is one that I know: the phone moved it there", () => {
+      const wednesday = lesson(g.id, {
+        localDate: "2027-06-30",
+        startTime: "16:00",
+        chargedMonth: "2027-06",
+      });
+      const movedThere = { ...wednesday, localDate: "2027-07-01" };
+      const conflict = (id: string): Conflict => ({
+        kind: "lesson",
+        id,
+        reason: "day-taken",
+        current: at(movedThere, V2),
+      });
+      const from = viewWith([g], [nextTuesday, wednesday]);
+
+      it("mine was never saved: my screen stays, so June and July keep their paid lessons", () => {
+        const added = lesson(g.id, {
+          localDate: "2027-07-01",
+          chargedMonth: "2027-07",
+        });
+        const { lessons, sent } = keep(
+          [nextTuesday, wednesday, added],
+          [conflict(added.id)],
+          from,
+        );
+        expect(lessons).toEqual([nextTuesday, wednesday, added]);
+        expect(sent).toEqual([
+          { kind: "lesson", id: wednesday.id, base: V2, value: wednesday },
+          { kind: "lesson", id: added.id, base: null, value: added },
+        ]);
+      });
+
+      it("mine is saved and got that day too: my screen stays, each lesson on my day", () => {
+        const { lessons, sent } = keep(
+          [nextThursday, wednesday],
+          [conflict(nextTuesday.id)],
+          from,
+        );
+        expect(lessons).toEqual([nextThursday, wednesday]);
+        expect(sent).toEqual([
+          { kind: "lesson", id: nextTuesday.id, base: V1, value: nextThursday },
+          { kind: "lesson", id: wednesday.id, base: V2, value: wednesday },
+        ]);
+      });
+    });
+
     /**
      * The other way to a new day: a move makes a new lesson. The design of
      * 2026-12-17 says that theirs takes its values, so one paid lesson is gone.
