@@ -21,7 +21,7 @@ A page has two heights. The **layout** is what the page is built for. The **visi
 | `window.visualViewport` | Gives the height and the place of the visible part, with the events `resize` and `scroll` ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/VisualViewport)) | Since 13 ([MDN data](https://raw.githubusercontent.com/mdn/browser-compat-data/main/api/VisualViewport.json)). One open report: 50 pixels too short after the keyboard closes, in a Home Screen app ([329518](https://bugs.webkit.org/show_bug.cgi?id=329518)) |
 | `navigator.virtualKeyboard`, `env(keyboard-inset-*)` | The same idea in Chromium | No ([MDN data](https://raw.githubusercontent.com/mdn/browser-compat-data/main/api/VirtualKeyboard.json)) |
 
-**So no single tool reaches every iPhone.** The safe plan does not need one: keep the way out at the **top** of the dialog, outside of the part that scrolls.
+**So no single tool reaches every iPhone.** The plan that needs none of them: a way out at the **top** of the dialog, outside of the part that scrolls. The payment message of today keeps its buttons in view at the **foot**, and its icon scrolls with the title. So on an iPhone with the keyboard open it still needs a test by hand.
 
 ## Focus and zoom
 
