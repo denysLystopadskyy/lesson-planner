@@ -63,7 +63,8 @@ about 22:00 UTC ("Approve the design (Recommended)"). Batch
 
 Decided by the owner on question cards, with the approval of the
 [design](../../docs/superpowers/specs/2027-01-02-calendar-like-lessons-design.md)
-("Approve the design (Recommended)"). Nothing is built yet; the batches 8.12 to 8.16 build it.
+("Approve the design (Recommended)"). Batch [8.12](../../docs/plan/p8-12-later-lessons.md) built
+the rules of a schedule change, with no screen; the batches 8.13 to 8.16 build the rest.
 
 - **The app stores no repeating rule.** She plans each month on purpose, for all groups in one step
   ("A month for all groups (Recommended)").
@@ -75,8 +76,8 @@ Decided by the owner on question cards, with the approval of the
 - **Teaching hours and holidays are two optional fields of the settings** (DM-2, DM-42). No table
   changes.
 - **No student data is stored** ("1 and 2, students later (Recommended)").
-- **DM-51 to DM-53 are drafts in the design.** The batches make them rules here, and check the
-  numbers at their merge.
+- **DM-51 and DM-52 are rules since batch 8.12** (below). **DM-53 is still a draft in the design.**
+  Batch 8.16 makes it a rule here, and checks the number at its merge.
 
 ## Choosing the shape
 
@@ -342,7 +343,9 @@ Decided by the owner on question cards, with the approval of the
     "Lesson dates", and the price. Calling a lesson off, giving it a day, a
     write-off and their undo never change a payment message. One exception: the
     undo of a "cancelled, not paid" lesson from before this rule puts it back into
-    its month. **(the owner, 2027-01-01)**
+    its month. **(the owner, 2027-01-01)** A schedule change does not change it
+    either: the lesson keeps its charged month (DM-51). "Remove" is planning.
+    **(the owner, 2027-01-02)**
   - **DM-49. A free lesson says so itself.** `free_for` points to the lesson that
     the teacher called off late. It is worth 0 and is in no payment message, in any
     state. A move copies the link. **(the owner, 2027-01-01; the link is ours)**
@@ -352,6 +355,24 @@ Decided by the owner on question cards, with the approval of the
   - **The rules between two lessons are the server's**, as for DEF-046:
     `freeLessonsProblem` in `shared/planner/changes.ts`. The database checks each
     row alone.
+
+- **Built in batch 8.12 (2027-01-02).** This lesson, or this and all later ones
+  ([page](../../docs/plan/p8-12-later-lessons.md),
+  [design](../../docs/superpowers/specs/2027-01-02-calendar-like-lessons-design.md),
+  `shared/planner/later-lessons.ts`). No table changed, and no screen uses it yet.
+  - **DM-51. A schedule change gives a lesson a new day; calling off gives the
+    group a new lesson.** In the first the lesson keeps its id and its charged
+    month, nothing is owed, and nobody is asked who. In the second the old lesson
+    says who called it off. A late lesson is called off, unless she says that the
+    change was agreed in time. Never use one for the other. **(the owner,
+    2027-01-02)** So a saved lesson that has another day on the screen is part of
+    a schedule change, and the answers to a conflict rest on that
+    ([state-management.md](state-management.md)).
+  - **DM-52. "Later lessons" are worked out, never stored:** the same group and
+    weekday, a later day, planned, and not placed by hand. "Placed by hand" means
+    that a called-off lesson points to it (`moved_to`), or that it is a free lesson
+    (`free_for`). One function says it, `laterLessonsOf`. **(the owner,
+    2027-01-02)**
 
 ## Changes and history
 

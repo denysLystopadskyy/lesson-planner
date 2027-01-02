@@ -71,7 +71,7 @@ Cases the spec implies and a person will meet. Each has a test in the batch name
 | 8.8b  | The actions on a lesson                                     | #173             | 8.11, 8.9a, 10.4; demo OK  | local |
 | 8.9b  | Two figures and the counts                                  | #180             | 8.8b, 8.11; demo approved  | —     |
 | 8.8c  | Dragging a planned lesson on a wide screen                  | #181             | 8.8b; demo approved        | —     |
-| 8.12  | This and all later lessons: rules, no screen                | to be opened     | 8.11                       | local |
+| 8.12  | This and all later lessons: rules, no screen                | #199             | 8.11                       | local |
 | 8.13  | This and all later lessons: screens                         | to be opened     | 8.12, 8.8b, 8.8c; demo OK  | local |
 | 8.14  | Teaching hours and holidays                                 | to be opened     | 10.4; demo OK              | local |
 | 8.15  | Find a time, and a warning about an overlap                 | to be opened     | 8.14, 8.8b; demo OK        | local |
@@ -630,11 +630,11 @@ Added on 2027-01-02, after the approval of this plan. The [design](../specs/2027
 - **Goal:** one function for each of three steps gives the lessons and the usual times after it, and the list that the sheet shows.
 - **Needs:** 8.11, merged.
 - **Files:** new `shared/planner/later-lessons.ts` and `app/src/later-lessons.test.ts`; `app/src/use-saved.ts` and `app/src/planner-sync.ts` for two devices; `data-modeling.md` (DM-51, DM-52, the addition to DM-48).
-- **Produces,** for 8.13 (the builder may change a name, and then changes it here):
-  - `laterLessonsOf(planner, pickedId)`: the later lessons, by the four conditions of the design, or why the second choice is not there;
-  - `changeSchedule(planner, pickedId, { to, startTime, late, newId }, now)`: the new lessons and the new usual times, or a refusal. With `to` on the day of the picked lesson it is a new time only. `newId` is for the lesson that a late move makes. `late` is her answer about a picked lesson that is late, and `null` else. It calls `applyAction` with `callOff` or `countAsCompleted` for that one lesson;
-  - `removeLater(planner, pickedId, scope, now)`: `scope` is the lesson, the weekday or the group;
-  - each result has one line for every lesson: it moves, it stays and why, or it goes.
+- **Produces,** for 8.13, as built ([page](../../plan/p8-12-later-lessons.md)):
+  - `laterLessonsOf(planner, pickedId, now)`: the later lessons, by the four conditions of the design, or why the second choice is not there;
+  - `changeSchedule(planner, pickedId, { to, startTime, late, newId }, now)`: all groups (with the new usual times) and all lessons after it, or a refusal. With `to` on the day of the picked lesson it is a new time only. `newId` is for the lesson that a late move makes. `late` is her answer about a picked lesson that is late: `teacher`, `count-as-completed`, `move-anyway` or `agreed-in-time`. It is `null` else. It calls `applyAction` with `callOff` or `countAsCompleted` for that one lesson. Without an answer it refuses (`late-answer-missing`);
+  - `removeLater(planner, pickedId, scope, now)`: `scope` is `lesson`, `weekday` or `group`;
+  - each result has `lines`, one for every lesson: it moves, it stays and why, or it goes.
 - **Two devices, before the other code:** a test for "Keep this screen" on a taken day, where today a paid lesson is deleted; and a test for "Use the saved version" on the group, where today the lessons keep the new day.
 - **Test focus** (component testing):
   - metamorphic testing: after any schedule change of planned lessons, the payment message of every month is the same, byte for byte. **For "count it as completed" and "I did" too;**
@@ -650,6 +650,7 @@ Added on 2027-01-02, after the approval of this plan. The [design](../specs/2027
 
 - **Needs:** 8.12, 8.8b, 8.8c; the demo approved.
 - **What she sees after the merge:** a move, a drop and a new time ask "Only this lesson" or "This and all later Tuesday lessons". A planned lesson has **Remove…**.
+- **Owed from 8.12:** the conflict dialog says that with "Keep this screen" her lesson stays on its old day when the new day was taken. DEF-099 (a **move** onto a taken day loses a paid lesson) must be decided before a button writes a move, in 8.8b or here.
 - **Delivers:** the question before "who"; the list of old and new days with its warnings; the question about a late lesson with four answers; the sheet for **Remove…** with the months before and after; the words in the bar with **Undo**.
 - **The warning about another group at the same time** comes in this list with 8.15, or here if 8.15 is merged first.
 - **For the demo to solve:** the height of the sheet on a phone of 375 × 667; a list of 12 or more lessons; "which", "who" and "which day" as one flow with **Back**.

@@ -56,6 +56,25 @@ reducers written now port into `createSlice` almost verbatim. The migration
 is mechanical, not a rewrite. Record the trigger and the date here when it
 happens.
 
+## Built in batch 8.12 (2027-01-02) — a schedule change and the answers to a conflict
+
+Batch [8.12](../../docs/plan/p8-12-later-lessons.md). A schedule change is the first
+action that gives a **saved** lesson another day (DM-51). No screen makes one yet.
+
+- **"Keep this screen" on a taken day deletes no saved lesson.** Her lesson goes back to
+  its saved version, and the other device's lesson keeps the day. The rest of her change
+  stays. Only a lesson that was **never saved** still gives its values to the other one.
+  This changes the rule of batches 8.5 and 8.8a, "Keep this screen answers item by item",
+  in this one case. The new lesson of a **move** is never saved, so it still merges
+  (DEF-099, open).
+- **"Use the saved version" takes back the whole schedule change:** the other lessons of it
+  and the usual times of its weekdays, also when the conflict names one lesson only.
+  `scheduleChangeOf` in `app/src/use-saved.ts` finds the parts from the state. Two parts
+  leave no trace (DEF-100).
+- **A new action that gives a saved lesson another day is part of this rule.** If it is not
+  a schedule change, `scheduleChangeOf` must learn to tell the two apart.
+- **Trigger 4 did not fire.** A schedule change is groups and lessons, in one edit.
+
 ## Built in batch 10.3 (2027-01-01) — three places, and pages in place of a dialog
 
 Batch [10.3](../../docs/plan/p10-03-three-places.md).
@@ -198,7 +217,8 @@ Batch [8.8a](../../docs/plan/p8-08a-lesson-rules.md).
 - **An edit that changes two items together needs a rule there.** Whoever adds
   one says what else goes back, and tests it with two devices
   (`api/planner-life.test.ts`).
-- **"Keep this screen" is not changed.** It still answers item by item.
+- **"Keep this screen" is not changed.** It still answers item by item (one case
+  changed in batch 8.12, see above).
 
 ## Built in batch 8.6b (2026-12-19) — the switch: the store holds the planner's items
 
