@@ -424,14 +424,14 @@ so they count as medium. The numbers of the other rows are the builder's.
 | C32 | Only the view is in `localStorage`                            | System testing                                   | Non-functional: security               | Checklist-based testing          | 2: before and after a change of view                                                                                                                                                                                                                                                  | `calendar-groups.spec.ts`                                                                        |
 | C33 | The columns on Neon                                           | System integration testing                       | Functional, black-box                  | Checklist-based testing          | Done by the orchestrating session on 2027-01-01: see the release steps                                                                                                                                                                                                                | —                                                                                                |
 | C35 | Only a sign is new here, and another device changed the group | Component testing                                | Functional, black-box                  | Decision table testing           | 8: their new price with and without a sign; they deleted it; she added a lesson to it; she changed it too; she goes on while the answer is out; a deletion that meets a new lesson; letters that she typed, and a deletion there                                                      | `app/src/planner-save-loop.test.ts`                                                              |
-| C36 | The approved look                                             | System testing                                   | Non-functional: usability              | Checklist-based testing          | 21: twelve on a phone, six on a laptop, one long sheet, two for the word **Close**; the planner of the boards, where two groups have no number of people                                                                                                                              | `calendar-look.spec.ts`                                                                          |
+| C36 | The approved look                                             | System testing                                   | Non-functional: usability              | Checklist-based testing          | 22: thirteen on a phone, six on a laptop, one long sheet, two for the word **Close**; the planner of the boards, where two groups have no number of people                                                                                                                            | `calendar-look.spec.ts`                                                                          |
 | C37 | The lesson of the last step is in view                        | System testing                                   | Functional, black-box                  | State transition testing         | 7: a new time on two sizes; a lesson added from the month in this month and the next; the chosen day in **Add lesson** and behind an address; back from Groups; **Today** in the month of a phone                                                                                     | `calendar-after-step.spec.ts`                                                                    |
 | C38 | The focus on a laptop after a step                            | System testing                                   | Non-functional: accessibility          | State transition testing         | 5: a new lesson in the week and the month; a lesson behind "2 more"; a lesson of the next month; the bar closed by the keyboard                                                                                                                                                       | `calendar-after-step.spec.ts`                                                                    |
 | C39 | Each press of Back does something                             | System testing                                   | Functional, black-box                  | State transition testing         | 3: a change of view; a panel beside a lesson; Undo of an open lesson. Back with an open sheet is DEF-106, two tests `test.fixme`; an old address after Forward is DEF-107, one                                                                                                        | `calendar-after-step.spec.ts`                                                                    |
 | C40 | Groups that need details                                      | System testing                                   | Functional, black-box                  | Scenario-based testing           | 4: **Enter it** with two groups; **Enter details** from a lesson; the names on Groups at 320 and 375                                                                                                                                                                                  | `calendar-after-step.spec.ts`                                                                    |
 | C41 | Another device saves while a panel is open                    | System testing                                   | Functional, black-box                  | State transition testing         | 2: no load comes in under the panel; **Use the saved version** closes it and ends Undo                                                                                                                                                                                                | `calendar-after-step.spec.ts`                                                                    |
 
-**365 coverage items, all covered.** C35 to C41 came with the reviews. C18 and C24 got six more: the line of "now" in
+**366 coverage items, all covered.** C35 to C41 came with the reviews. C18 and C24 got six more: the line of "now" in
 another zone, a month with a price of its own, a hidden group in **Payment messages**, the same look of the message as on
 Groups on two sizes, and the pages that it may stand on.
 
@@ -498,6 +498,8 @@ Groups on two sizes, and the pages that it may stand on.
 | Red   | `e442f4f` | `npx playwright test --max-failures=4 calendar-look calendar-after-step`                                                                                      | fails with: `Expected: <= 609` (4 failed)                                                                      |
 | Green | `85b95f0` | `npx playwright test calendar-look calendar-after-step`                                                                                                       | passes                                                                                                         |
 | Test  | `790e6df` | `npx vitest run app/src/planner-save-loop.test.ts app/src/places.test.ts`                                                                                     | Characterization from the second look (C24, C35, C37). Passes at once; the faults N1, N13 and U22 make it fail |
+| Red   | `1e04580` | `npx playwright test calendar-look -g label`                                                                                                                  | fails with: `Expected: <= 339` (1 failed)                                                                      |
+| Green | `29124f5` | `npx playwright test calendar-look -g label`                                                                                                                  | passes                                                                                                         |
 | Test  | `65c4c64` | `npx playwright test calendar-lesson`                                                                                                                         | Characterization (C23): the bar with Undo has its own room at the end of the page. Passes at once (2)          |
 
 - **Red `8e26e83` and `8ede8f7`** fail in every test on the first thing that only the new page has. While the page was
@@ -507,6 +509,7 @@ Groups on two sizes, and the pages that it may stand on.
 - **Red `9471c80` and `3b0f0cf`** came from the two reviews (fix round 1). In each, the tests that pass already are guards.
 - **Red `04fcbc4` and `e442f4f`** came from the second look and from the audit on issue #179 (fix round 2). Two of their
   faults were made by round 1: amounts that left the card with large text, and a hidden evening lesson in the day view.
+  Red `1e04580` came from the final measurement of round 2.
 - **`--max-failures`:** in CI each test that must fail runs three times, and two rows alone used 12 of the 16 minutes of
   `tdd-evidence`. A Red run may stop early: its first failures have the stated message. The run at the head stays whole,
   and it keeps its retries.
@@ -614,6 +617,18 @@ a migration only adds (DM-22), and her letters would be lost.
 **`db/runbooks/restore-planner.sql` needs the columns from this commit on.** On a database without them it stops with an
 error and changes nothing.
 
+## Release steps for the screens (Part B)
+
+The columns are on production, and there is no other step on the database.
+
+1. **Before the merge:** `checks` and `tdd-evidence` are green on the head, and the owner has approved the real screens.
+2. **After the merge:** the live site answers, and the Calendar opens with the owner's account.
+3. **She reloads every tab that was open before the release.** An old tab beside a new one can ask "Changed on another device"
+   once, for a group that she edits there. **Use the saved version** would drop that one edit. The code of an old tab cannot be
+   changed any more.
+
+**The way back** is the one of the columns above: `git revert`, the columns stay, and she reloads every open tab.
+
 ## Texts for the context files
 
 Part A records its own decisions: DM-45 and DM-46 in `data-modeling.md`, the columns in `backend.md`, and the key of the last
@@ -643,10 +658,10 @@ with Part B, because nothing of them is true before. **They are in, with more:**
 
 - [x] `format:check`, `lint`, `typecheck`, `typecheck:app`, `typecheck:api`, `check:pii`, `test:unit`, `test:e2e` exit 0
       locally. CI runs them again on the pull request.
-- [x] Coverage: 312 / 312 coverage items (C13 to C32), and C33 by the release steps.
+- [x] Coverage: 366 / 366 coverage items (C13 to C32 and C35 to C41), and C33 by the release steps.
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page: see "Results, Part B".
-- [x] Counts: `test:unit` 4,363 passed, 19 skipped. `test:e2e` 782 passed, 12 skipped.
+- [x] Counts: `test:unit` 4,372 passed, 19 skipped. `test:e2e`: in "Results, Part B".
 - [ ] **The owner's card that compares the real screens with the demo,** before the merge.
 
 ## Confirmation and regression testing
@@ -704,6 +719,10 @@ stronger.
 | **P, 4 in the look:** a row of 40; 12 pixels more above the lessons; a filter 20 high; radios of 22                                                                                             | C28, C30, and the sizes of batch 10.1 |
 | **W, 7 in the page:** the library in the zone of the device; a week from Sunday; no new day on focus; no announcement; no focus back; the library opens its own list; the view is not kept      | C16 to C19, C28, DEF-037, DEF-039     |
 
+**The reviews of Part B** seeded 47 more faults: 34 in the first look, of which 13 survived, and 13 in the second look, of which 3
+survived. The tests of C18, C24, C35, C37 and C41 catch them now. What still survives changes nothing (U14), changes nearly
+nothing (U9, E7), or needs a moment that only a test can make (N6).
+
 ## Results
 
 Part A, on 2027-01-01, on the branch with `main` at `5bf7c9d` merged in, after the fix round:
@@ -724,32 +743,39 @@ Part A, on 2027-01-01, on the branch with `main` at `5bf7c9d` merged in, after t
 
 ### Results, Part B
 
-On 2027-01-02, on the branch from `main` at `8e9362d`:
+On 2027-01-02, after the two fix rounds, on the branch with `main` at `de15c17` merged in:
 
-- `test:unit` 4,363 passed, 19 skipped. `test:e2e` 782 passed, 12 skipped. On `main` it was 4,173 passed and 19 skipped, and 702 passed and 16 skipped.
-- **The size of the app, compressed with gzip:** the script grew from 145,370 to 235,704 bytes, so by 90 kB, and the styles
-  from 6,882 to about 10,200. The expectation was 81 to 88 kB.
-- **The positions, measured beside a build of `main`** with the same invented planner of seven lessons and two currencies:
+- `test:unit` 4,372 passed, 19 skipped. `test:e2e` in CI: see the pull request. Locally each test passed in Chromium.
+- **The size of the app, compressed with gzip:** the script grew from 145,476 to 236,766 bytes, so by 91 kB, and the styles
+  from 6,985 to 10,951. The expectation was 81 to 88 kB.
+- **The positions, measured beside a build of `main`** with the planner of the approved boards: five groups, two of them with
+  no number of people, seven lessons and two currencies. With an easier planner the first build looked right and was not.
 
-| What                                         | 375 × 667                       | 375 × 812       | 1280 × 720                            |
-| -------------------------------------------- | ------------------------------- | --------------- | ------------------------------------- |
-| The first lesson of the week                 | from 194 to 336 (the card: 339) | from 194 to 336 | from 183 to 287, in the row "No time" |
-| Whole lessons in view                        | from 7 to 6 of 7 (the card: 5)  | 7 of 7          | 7 of 7                                |
-| The money                                    | 205 to 315                      | 205 to 315      | 132 to 246                            |
-| The end of **Payment messages** in the month | 367 (the card: 370)             | 367             | 213                                   |
-| The first lesson after an import             | from 284 to 426                 | from 284 to 426 | not measured                          |
-| The first lesson after a refused save        | from 368 to 510                 | from 368 to 510 | not measured                          |
-| The first lesson under "Sign in to save"     | from 392 to 534                 | from 392 to 534 | not measured                          |
-| The first **Copy message** on Groups         | does not move                   | does not move   | does not move                         |
+| What                                                   | 375 × 667                       | 375 × 812       | 320 × 568         | 1280 × 720                            |
+| ------------------------------------------------------ | ------------------------------- | --------------- | ----------------- | ------------------------------------- |
+| The first lesson of the week                           | from 194 to 335 (the card: 339) | from 194 to 335 | from 246 to 335   | from 183 to 301, in the row "No time" |
+| Whole lessons in view                                  | from 7 to 5 of 7 (the card: 5)  | 7 of 7          | 3 of 7, as before | 7 of 7                                |
+| The money                                              | 193 to 323                      | 193 to 323      | 193 to 323        | 128 to 220                            |
+| The end of **Payment messages** in the month           | 370 (the card: 370)             | 370             | 370               | 169                                   |
+| Whole **Copy message** buttons of **Payment messages** | 5 of 5                          | 5 of 5          | 4 of 5            | 5 of 5 (the demo: 5)                  |
+| The bar with **Undo**                                  | 557 to 609 (the demo: the same) | 702 to 754      | 458 to 510        | 672 to 720 (the demo: the same)       |
+| The first lesson after an import                       | from 284 to 425                 | from 284 to 425 | from 360 to 449   | from 249 to 367                       |
+| The first lesson after a refused save                  | from 368 to 509                 | from 368 to 509 | from 444 to 533   | from 277 to 395                       |
+| The first lesson under "Sign in to save"               | from 392 to 533                 | from 392 to 533 | from 468 to 557   | from 277 to 395                       |
+| The first and the last **Copy message** on Groups      | do not move                     | do not move     | do not move       | do not move                           |
 
-- **Between a phone and a laptop** the first lesson of the week goes from 195 to 391 at 640 pixels, from 195 to 339 at 736,
-  and from 183 to 327 at 768 and 863. Nothing goes sideways. At 320 × 568 it goes from 246 to 340.
-- **The Linux pictures** come from the runs 53315005909 and 53316610702 of `baselines.yml`. The builder looked at them.
+- **At 768 × 1024** the first lesson goes from 195 to 375 (with a mouse from 183 to 339), and all seven stay in view. At 360 and
+  at 412 it stands at 335, as at 375.
+- **WebKit, the engine of Safari** (build 2359, by hand, not in CI): the six calendar specs ran there. 112 tests passed and 2
+  failed, and neither is a defect of the app. Tab does not stop at every control, which is a setting of the Mac. And the test
+  tool cannot empty a half typed time there; with real keys it works.
+- **The Linux pictures** come from the run 53331643645 of `baselines.yml`, and all 12 changed ones were looked at.
 - **One report of the security policy is older than this batch:** `zod`, inside the sign-in client, asks once for each load
   whether `Function("")` is allowed, and goes on without it. A build of `main`
   gives the same report. The test of C27 expects exactly that one.
 - `vercel.json` is unchanged, no database change was needed, and nothing ran on Neon or Vercel.
-- **Not verified:** Safari and Firefox; a real phone; a real screen reader; a laptop with a touch screen; text at 200 %.
+- **Not verified:** Safari itself and Firefox; a real phone and its keyboard; a real screen reader; a laptop with a touch
+  screen; two real devices.
 
 ### The two reviews of Part B (#208, 2027-01-02)
 
@@ -775,11 +801,29 @@ the approved demo (S). **No blocker.** What each finding became:
 | F6: an old tab beside a new one asks once                                                                                                  | detail | a release step: reload the open tabs                                                                                                 |
 | F7: **Undo** leaves the price of a month that had lessons and no price of its own                                                          | detail | refused: no amount changes, and only a backup can hold such a month                                                                  |
 | F8: two wrong sentences; `4a3ac86` is named `Test:` and also formats a style file; two invisible letters are accepted                      | detail | the sentences are corrected. The commit keeps its name, because nothing is rebased. Invisible letters: refused, she would paste them |
-| S-15: copper, lavender and teal have 2.74 to 2.75 to 1 as a mark on the chosen day                                                         | detail | see the second look                                                                                                                  |
+| S-15: copper, lavender and teal have 2.74 to 2.75 to 1 as a mark on the chosen day                                                         | detail | fixed, `9c264cc`: a sign with letters on paper                                                                                       |
 | S-16: at a text size of 200 % the letters of a sign were cut                                                                               | detail | fixed, `9c264cc`                                                                                                                     |
-| S-19, S-20, S-21: a laptop page that scrolls by some pixels; a period on two lines on a phone                                              | detail | see the second look                                                                                                                  |
+| S-19, S-20, S-21: a laptop page that scrolls by some pixels; a period on two lines on a phone                                              | detail | fixed, `9c264cc`; with the bar a laptop page still scrolls by 10 pixels (it was 46)                                                  |
 | S-23: `#/month/2026-07-15` shows the week of today                                                                                         | detail | refused: no link of the app has this form, and a wrong link shows the calendar                                                       |
 | S-27: small words that differ from the demo                                                                                                | detail | "Planned", **Enter details** and "No time" are in. The rest is in the list of Design, Part B, and on the owner's card                |
+
+**The second look,** at exactly what round 1 changed (`8cca449`): no blocker and no major finding. F1, F2, F4, F5 and 21 of the 27
+findings of the screens are gone. In 390 random histories of two tabs on the new version no change was lost. New:
+
+| Finding                                                                                                                                                                                                                    | Weight | What happened                                                                                            |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------- |
+| N-01: at a width of 360 the toolbar took three lines                                                                                                                                                                       | minor  | fixed, `85b95f0` (C36)                                                                                   |
+| N-02: with text at 200 % the amounts left the money card (made by round 1)                                                                                                                                                 | minor  | fixed, `85b95f0`; the smallest phone in `29124f5` (C36)                                                  |
+| N-03: in Day on a small phone the second evening lesson was hidden (made by round 1)                                                                                                                                       | minor  | fixed, `85b95f0`: an hour is 44 pixels high (C36)                                                        |
+| N-07: closing the bar by the keyboard lost the focus                                                                                                                                                                       | detail | fixed, `85b95f0` (C38)                                                                                   |
+| S1: **Month** can show another period after Back, **Week** and Forward                                                                                                                                                     | detail | recorded, DEF-107                                                                                        |
+| S2: in a moment made by hand, her change goes over theirs with no question                                                                                                                                                 | detail | refused: a real press cannot reach it                                                                    |
+| S3: both devices delete one group, one needless question; both type first letters, the second wins                                                                                                                         | detail | refused: both answers give the same, and only letters are lost                                           |
+| S4: three faults survived                                                                                                                                                                                                  | detail | tests in `790e6df`                                                                                       |
+| N-04, N-05, N-06, N-08, N-09: a cut third line in a narrow column; **Add lesson** on a second line at 640 to 712; the last button with 12 groups; "No lessons" eight times; three pale edges at 2.7 to 1 in the next month | detail | they stay, and the owner's card names them                                                               |
+| The audit on issue #179, point 2: **Enter it** and **Payment messages** too close                                                                                                                                          | low    | fixed, `cfc00eb` (C36)                                                                                   |
+| The audit, points 1 and 5                                                                                                                                                                                                  |        | gone: the title and **Close** stay in view since round 1, and the rule for the mouse went with the cross |
+| The audit, points 3 and 4: two main buttons in one view on a laptop; a long name cut in **Show**                                                                                                                           | low    | they stay: the demo has both, and a longer name would push the filters to a second line                  |
 
 ## Merge order and dependencies
 
