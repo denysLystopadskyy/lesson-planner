@@ -20,7 +20,10 @@ export type PeriodKind = "day" | "week" | "month";
 export type Period = { first: DateKey; last: DateKey };
 
 export type Amounts = {
-  /** "Given": completed lessons, and those cancelled late. */
+  /**
+   * "Earned": lessons that were given, that count as completed, and that are no
+   * longer owed (the owner, 2027-01-01: "Yes, it counts").
+   */
   givenMinor: number;
   /** The part of `givenMinor` from lessons that did not take place. */
   givenNotHeldMinor: number;
@@ -79,13 +82,17 @@ export type LessonValue = {
   currency: string;
   /** `null`: the number of people of the group is not known. */
   participants: number | null;
-  /** The price × the people; `null` when the number is not known. */
+  /**
+   * The price × the people; `null` when the number is not known. A free lesson
+   * is 0 in both cases.
+   */
   valueMinor: number | null;
 };
 
 /**
  * The value of one lesson (DM-38), or `null` when it is in no amount: cancelled
- * and not paid, postponed or moved. `amountsOf` adds these values, so the panel
+ * and not paid, postponed or moved. A free lesson is worth 0 (DM-49), also when
+ * the number of people is not known. `amountsOf` adds these values, so the panel
  * of a lesson and the money of the period cannot differ (batch 10.4).
  *
  * A given lesson is worth what was saved on it. A planned one is worth what its
@@ -93,15 +100,16 @@ export type LessonValue = {
  */
 export const lessonValueOf = (
   group: Pick<GroupItem, "currency" | "months" | "participants" | "priceMinor">,
-  lesson: Pick<LessonItem, "chargedMonth" | "earned" | "status">,
+  lesson: Pick<LessonItem, "chargedMonth" | "earned" | "freeFor" | "status">,
 ): LessonValue | null => {
-  // Exactly the completed and the late cancelled lessons have `earned`
-  // (`lessonProblem`). It holds the values of that moment (DM-5).
+  const isFree = lesson.freeFor !== undefined;
+  // Exactly the completed, the late cancelled and the written off lessons have
+  // `earned` (`lessonProblem`). It holds the values of that moment (DM-5).
   const from =
     lesson.earned ??
     (lesson.status === "planned"
       ? {
-          priceMinor: monthPriceMinor(group, lesson.chargedMonth),
+          priceMinor: isFree ? 0 : monthPriceMinor(group, lesson.chargedMonth),
           currency: group.currency,
           participants: group.participants,
         }
@@ -112,7 +120,11 @@ export const lessonValueOf = (
     priceMinor,
     currency,
     participants,
-    valueMinor: participants === null ? null : priceMinor * participants,
+    valueMinor: isFree
+      ? 0
+      : participants === null
+        ? null
+        : priceMinor * participants,
   };
 };
 
@@ -157,7 +169,7 @@ export const amountsOf = (
     total.ifAllGivenMinor += value.valueMinor;
     if (lesson.status === "planned") continue;
     total.givenMinor += value.valueMinor;
-    if (lesson.status === "cancelled") {
+    if (lesson.status !== "completed") {
       total.givenNotHeldMinor += value.valueMinor;
     }
   }

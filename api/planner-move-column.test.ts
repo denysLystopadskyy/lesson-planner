@@ -24,12 +24,27 @@ import { call, mint, stubSignIn } from "./planner-harness.ts";
  * Component integration tests on PGlite with the real migration files.
  */
 
+type Row = Record<string, unknown>;
+
 const MIGRATIONS = path.join(import.meta.dirname, "..", "db", "migrations");
 const files = readdirSync(MIGRATIONS)
   .filter((name) => name.endsWith(".sql"))
   .sort();
 const COLUMN = "0002_replaced_revision.sql";
 const BEFORE_COLUMN = files.filter((name) => name < COLUMN);
+/**
+ * The column, and every migration after it: the code of today reads the columns
+ * of batch 8.11 too, so it cannot open a planner without them.
+ */
+const FROM_COLUMN = files.filter((name) => name >= COLUMN);
+/** What the later migrations add, and the value that they leave in a row. */
+const ADDED_LATER: Row = {
+  color: null,
+  letters: null,
+  called_off: null,
+  free_for: null,
+  free_written_off: false,
+};
 
 const SUB = "5b0c8f6e-3a51-4c52-9d0f-6d1f8a7e2c10";
 const STORED = "2026-12-09T10:00:00.000Z";
@@ -54,8 +69,6 @@ const DOCUMENT = {
   settings: { defaultCurrency: "PLN" },
   template: "Lessons: {{lessons}}",
 };
-
-type Row = Record<string, unknown>;
 
 const groupRow = (
   id: string,
@@ -171,6 +184,16 @@ const moveWithOldCode = async (pg: PGlite) => {
   }
 };
 
+/** The row as batch 8.6c knew it: a later column must be empty. */
+const withoutLater = (row: Row): Row =>
+  Object.fromEntries(
+    Object.entries(row).filter(([key, value]) => {
+      if (!(key in ADDED_LATER)) return true;
+      expect([key, value]).toEqual([key, ADDED_LATER[key]]);
+      return false;
+    }),
+  );
+
 /** Every row of every table, as Postgres writes it, with moments in UTC. */
 const tablesOf = async (pg: PGlite): Promise<Tables> => {
   await pg.exec("set time zone 'UTC'");
@@ -180,7 +203,7 @@ const tablesOf = async (pg: PGlite): Promise<Tables> => {
       await pg.query<{ row: Row }>(
         `select to_jsonb(t) as row from ${table} t order by ${ORDER[table]}`,
       )
-    ).rows.map(({ row }) => row),
+    ).rows.map(({ row }) => withoutLater(row)),
   ];
   const all: [Table, Row[]][] = [];
   for (const table of Object.keys(ORDER) as Table[])
@@ -242,7 +265,7 @@ describe("C19 the move and the column, in every order — state transition testi
     await moveWithOldCode(pg);
     const before = await tablesOf(pg);
 
-    await apply(pg, [COLUMN]);
+    await apply(pg, FROM_COLUMN);
 
     const [planner] = before.planners;
     const migrated = {
@@ -264,7 +287,7 @@ describe("C19 the move and the column, in every order — state transition testi
     const pg = new PGlite();
     await apply(pg, BEFORE_COLUMN);
     await storeDocuments(pg);
-    await apply(pg, [COLUMN]);
+    await apply(pg, FROM_COLUMN);
     await moveWithOldCode(pg);
     const before = await tablesOf(pg);
     expect(numberIn(before)).toBe(0);
@@ -279,7 +302,7 @@ describe("C19 the move and the column, in every order — state transition testi
     const pg = new PGlite();
     await apply(pg, BEFORE_COLUMN);
     await storeDocuments(pg);
-    await apply(pg, [COLUMN]);
+    await apply(pg, FROM_COLUMN);
     const { documents } = await tablesOf(pg);
 
     setDb(drizzle(pg));
@@ -322,7 +345,7 @@ describe("C19 the move by this code without its column — error guessing", () =
 
     expect(refused.status).toBe(500);
     expect(await tablesOf(pg)).toEqual(before);
-    await apply(pg, [COLUMN]);
+    await apply(pg, FROM_COLUMN);
     const opened = await call("POST", "/api/planner/open", token, body);
     expect(opened.status).toBe(200);
     const after = await tablesOf(pg);

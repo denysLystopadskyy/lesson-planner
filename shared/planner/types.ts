@@ -60,8 +60,20 @@ export type Id = string;
 /** "17:00" */
 export type TimeKey = string;
 
+/**
+ * `postponed`: owed, and waits for a new day. `written_off` (batch 8.11): "no
+ * longer owed". `cancelled` with `stillPaid` counts as completed; without it,
+ * it is a lesson from before batch 8.11, and no step makes one any more.
+ */
 export type LessonStatus =
-  "planned" | "completed" | "cancelled" | "postponed" | "moved";
+  "planned" | "completed" | "cancelled" | "postponed" | "moved" | "written_off";
+
+/**
+ * Who called a lesson off its day, and when (batch 8.11, DM-47). The short ones
+ * mean "in time": 24 hours before the lesson, or earlier.
+ */
+export type CalledOff =
+  "participants" | "participants-late" | "teacher" | "teacher-late";
 
 export type GroupItem = {
   id: Id;
@@ -90,6 +102,20 @@ export type LessonItem = {
   stillPaid: boolean;
   closedAt: string | null;
   earned: { priceMinor: number; participants: number; currency: string } | null;
+  /*
+   * Batch 8.11, the cancel rule. Each field is there only when it says
+   * something, never as `null`, `false` or `undefined` (DM-42). So a lesson that
+   * was never called off looks as it did before, also in a backup file.
+   */
+  /**
+   * Missing on a lesson that is off its day: nobody knows who it was. Such a
+   * lesson is from before batch 8.11.
+   */
+  calledOff?: CalledOff;
+  /** This is the free lesson for that lesson, which she called off late. */
+  freeFor?: Id;
+  /** The free lesson for this one never got a day, and is no longer owed. */
+  freeWrittenOff?: true;
 };
 
 export type Versioned<T> = { value: T; updatedAt: string };

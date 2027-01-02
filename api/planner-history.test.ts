@@ -121,6 +121,26 @@ const ageHistory = (sub: string) =>
         where user_id = ${sub} returning id`,
   );
 
+/** The same for the columns of the cancel rule (batch 8.11). */
+const ageLessons = (sub: string) =>
+  rows(
+    sql`update row_history
+        set body = body - 'called_off' - 'free_for' - 'free_written_off'
+        where user_id = ${sub} and table_name = 'lessons' returning id`,
+  );
+/** A lesson that she called off late, and its free lesson. */
+const freePair = (groupId: string) => {
+  const source = lesson(groupId, {
+    localDate: "2027-01-05",
+    status: "postponed",
+    calledOff: "teacher-late",
+  });
+  return {
+    source,
+    free: lesson(groupId, { localDate: "2027-01-19", freeFor: source.id }),
+  };
+};
+
 /** What a planner holds, without the versions. */
 const valuesOf = (planner: Planner) => ({
   timeZone: planner.timeZone.value,
@@ -489,6 +509,63 @@ describe("C23 the runbook restores one row — state transition testing", () => 
     expect(await signsOf(sub)).toEqual({ Before: [5, "AF"] });
   });
 
+  // Batch 8.11, C19.
+  it("a lesson that was called off comes back with who and late, and a free lesson with its link", async () => {
+    const { token, sub } = await newUser();
+    const item = group();
+    const { source, free } = freePair(item.id);
+    const writtenOff = { ...source, freeWrittenOff: true as const };
+    const other = lesson(item.id, { localDate: "2027-01-06" });
+    const first = await saved(token, [
+      put("group", item),
+      put("lesson", writtenOff),
+      put("lesson", other),
+    ]);
+    const second = await saved(token, [
+      put(
+        "lesson",
+        lesson(item.id, { id: source.id, localDate: source.localDate }),
+        versionOf(first, source.id),
+      ),
+    ]);
+
+    await restoreRow(sub, await historyId(sub, source.id));
+
+    const after = await readOpen(token);
+    expect(after.lessons[0]?.value).toStrictEqual(writtenOff);
+    expect(
+      (after.lessons[0]?.updatedAt ?? "") > versionOf(second, source.id),
+    ).toBe(true);
+
+    // The free lesson: deleted, and put back.
+    const due = await saved(token, [
+      put("lesson", source, after.lessons[0]?.updatedAt ?? null),
+      put("lesson", free),
+    ]);
+    await saved(token, [drop("lesson", free.id, versionOf(due, free.id))]);
+    await restoreRow(sub, await historyId(sub, free.id));
+    expect((await readOpen(token)).lessons.at(-1)?.value).toStrictEqual(free);
+  });
+
+  it("a version from before the columns of the cancel rule comes back: nobody is named", async () => {
+    const { token, sub } = await newUser();
+    const item = group();
+    const old = lesson(item.id, { status: "postponed" });
+    const first = await saved(token, [put("group", item), put("lesson", old)]);
+    await saved(token, [
+      put(
+        "lesson",
+        { ...old, calledOff: "teacher-late", freeWrittenOff: true },
+        versionOf(first, old.id),
+      ),
+    ]);
+    await ageLessons(sub);
+
+    await restoreRow(sub, await historyId(sub, old.id));
+
+    expect((await readOpen(token)).lessons[0]?.value).toStrictEqual(old);
+  });
+
   it("a history id of another user restores nothing and changes nothing", async () => {
     const a = await newUser();
     const b = await newUser();
@@ -652,6 +729,63 @@ describe("C24 the runbook restores everything at a moment — state transition t
         Changed: changedSign,
         Gone: goneSign,
       });
+    },
+  );
+
+  // Batch 8.11, C19. The free lesson was deleted after the moment, its lesson
+  // was changed, and a third lesson has no version from after it.
+  it.each([
+    ["a history that holds the columns", false],
+    ["a history from before the columns", true],
+  ])(
+    "lessons that were called off and a free lesson are as they were: %s",
+    async (_what, isOld) => {
+      const { token, sub } = await newUser();
+      const item = group();
+      const pair = freePair(item.id);
+      const { source } = pair;
+      // No version from before the columns can hold a free lesson.
+      const free = isOld
+        ? lesson(item.id, { localDate: pair.free.localDate })
+        : pair.free;
+      const kept = lesson(item.id, {
+        localDate: "2027-01-07",
+        status: "postponed",
+        calledOff: "participants",
+      });
+      const first = await saved(token, [
+        put("group", item),
+        ...[source, free, kept].map((l) => put("lesson", l)),
+      ]);
+      const then = await readOpen(token);
+      const at = await moment();
+      await saved(token, [
+        put(
+          "lesson",
+          lesson(item.id, { id: source.id, localDate: source.localDate }),
+          versionOf(first, source.id),
+        ),
+        drop("lesson", free.id, versionOf(first, free.id)),
+      ]);
+      if (isOld) await ageLessons(sub);
+
+      await restoreAt(sub, at);
+
+      const lessons = (await readOpen(token)).lessons.map(({ value }) => value);
+      if (!isOld) {
+        expect(lessons).toStrictEqual(then.lessons.map(({ value }) => value));
+        return;
+      }
+      // Such a body does not say who called the lesson off.
+      expect(lessons).toStrictEqual([
+        lesson(item.id, {
+          id: source.id,
+          localDate: source.localDate,
+          status: "postponed",
+        }),
+        kept,
+        free,
+      ]);
     },
   );
 

@@ -72,6 +72,34 @@ const THEN: LessonValue = {
 
 describe("C1 the value of one lesson — decision table testing: state × number of people known", () => {
   const unknown: GroupItem = { ...group, participants: null };
+  /** Batch 8.11, C9: the same with and without a number of people. */
+  const freeClosed = {
+    ...closed,
+    earned: { ...closed.earned, priceMinor: 0 },
+  };
+  const nothing: LessonValue = { ...THEN, priceMinor: 0, valueMinor: 0 };
+  const sinceTheCancelRule: [
+    string,
+    Partial<LessonItem>,
+    LessonValue | null,
+  ][] = [
+    ["written off", { status: "written_off", ...closed }, THEN],
+    [
+      "a free lesson, given",
+      { status: "completed", freeFor: id(12), ...freeClosed },
+      nothing,
+    ],
+    [
+      "a free lesson, written off",
+      { status: "written_off", freeFor: id(12), ...freeClosed },
+      nothing,
+    ],
+    [
+      "a free lesson, postponed",
+      { status: "postponed", freeFor: id(12) },
+      null,
+    ],
+  ];
 
   it.each<[string, Partial<LessonItem>, LessonValue | null]>([
     ["planned", {}, NOW],
@@ -84,6 +112,7 @@ describe("C1 the value of one lesson — decision table testing: state × number
     ["cancelled, not paid", { status: "cancelled" }, null],
     ["postponed", { status: "postponed" }, null],
     ["moved", { status: "moved", movedTo: id(11) }, null],
+    ...sinceTheCancelRule,
   ])("%s, the number is known", (_state, overrides, expected) => {
     expect(lessonValueOf(group, lesson(overrides))).toEqual(expected);
   });
@@ -100,8 +129,22 @@ describe("C1 the value of one lesson — decision table testing: state × number
     ["cancelled, not paid", { status: "cancelled" }, null],
     ["postponed", { status: "postponed" }, null],
     ["moved", { status: "moved", movedTo: id(11) }, null],
+    ...sinceTheCancelRule,
+    [
+      "a free lesson, planned",
+      { freeFor: id(12) },
+      { ...NOW, priceMinor: 0, participants: null, valueMinor: 0 },
+    ],
   ])("%s, the number is not known", (_state, overrides, expected) => {
     expect(lessonValueOf(unknown, lesson(overrides))).toEqual(expected);
+  });
+
+  it("a planned free lesson is worth 0, with the people of its group", () => {
+    expect(lessonValueOf(group, lesson({ freeFor: id(12) }))).toEqual({
+      ...NOW,
+      priceMinor: 0,
+      valueMinor: 0,
+    });
   });
 
   it("takes the price of the month that the lesson is charged in", () => {
@@ -139,6 +182,13 @@ describe("C2 the value of one lesson is its part of the period — metamorphic t
       "cancelled, still paid",
       group,
       lesson({ status: "cancelled", stillPaid: true, ...closed }),
+    ],
+    ["written off", group, lesson({ status: "written_off", ...closed })],
+    ["a free lesson, planned", group, lesson({ freeFor: id(12) })],
+    [
+      "a free lesson, planned, the number is not known",
+      { ...group, participants: null },
+      lesson({ freeFor: id(12) }),
     ],
   ])("%s: the same amount in the same currency", (_state, of, one) => {
     const value = lessonValueOf(of, one);

@@ -1752,3 +1752,84 @@ describe("10.2 C12 the defaults for new groups on the server — equivalence par
     expect((await readOpen(token)).settings?.value).toEqual(defaults);
   });
 });
+
+/**
+ * Batch 8.11, C18. Written before the fields of the cancel rule, as a
+ * characterization test: a planner in which nothing was called off must look
+ * the same in every answer, or an open tab and a backup file of before would
+ * see a field that they do not know.
+ */
+describe("8.11 C18 a planner in which nothing was called off looks as before — regression testing, equivalence partitioning on the states of before", () => {
+  const G = "00000000-0000-4000-8000-0000000000a1";
+  const id = (n: number): string =>
+    `00000000-0000-4000-8000-0000000000b${String(n)}`;
+  const closed = {
+    closedAt: "2027-01-12T18:00:00.000Z",
+    earned: { priceMinor: 25000, participants: 4, currency: "UAH" },
+  };
+  const day = (n: number) => `2027-01-0${String(n)}`;
+  const LESSONS = [
+    lesson(G, { id: id(1), localDate: day(1) }),
+    completed(G, { id: id(2), localDate: day(2), startTime: "17:00" }),
+    lesson(G, { id: id(3), localDate: day(3), status: "cancelled" }),
+    lesson(G, {
+      id: id(4),
+      localDate: day(4),
+      status: "cancelled",
+      stillPaid: true,
+      ...closed,
+    }),
+    lesson(G, { id: id(5), localDate: day(5), status: "postponed" }),
+    lesson(G, {
+      id: id(6),
+      localDate: day(6),
+      status: "moved",
+      movedTo: id(1),
+    }),
+  ];
+  /** The lessons of an answer as the server of batch 10.4 wrote them. */
+  const text = (n: number, rest: string): string =>
+    `{"id":"${id(n)}","groupId":"${G}","localDate":"${day(n)}",${rest}}`;
+  const COMMON = '"minutes":60,"timeZone":"Europe/Warsaw"';
+  const CLOSED =
+    '"closedAt":"2027-01-12T18:00:00.000Z","earned":{"priceMinor":25000,"participants":4,"currency":"UAH"}';
+  const open = (status: string, movedTo = "null") =>
+    `"startTime":null,${COMMON},"status":"${status}","movedTo":${movedTo},"chargedMonth":"2027-01","stillPaid":false,"closedAt":null,"earned":null`;
+  const AS_BEFORE = [
+    text(1, open("planned")),
+    text(
+      2,
+      `"startTime":"17:00",${COMMON},"status":"completed","movedTo":null,"chargedMonth":"2027-01","stillPaid":false,${CLOSED}`,
+    ),
+    text(3, open("cancelled")),
+    text(
+      4,
+      `"startTime":null,${COMMON},"status":"cancelled","movedTo":null,"chargedMonth":"2027-01","stillPaid":true,${CLOSED}`,
+    ),
+    text(5, open("postponed")),
+    text(6, open("moved", `"${id(1)}"`)),
+  ];
+  const textOf = (planner: Planner): string[] =>
+    planner.lessons.map((item) => JSON.stringify(item.value));
+
+  it("the answer of `open` and of a replacement: the same text for each lesson", async () => {
+    const { token } = await newUser();
+    await saved(token, [
+      put("group", group({ id: G })),
+      ...LESSONS.map((item) => put("lesson", item)),
+    ]);
+    const opened = await readOpen(token);
+    expect(textOf(opened)).toEqual(AS_BEFORE);
+
+    const response = await replace(token, {
+      revision: opened.revision,
+      timeZone: "Europe/Warsaw",
+      groups: [group({ id: G })],
+      lessons: LESSONS,
+      settings: { defaultCurrency: "UAH" },
+      template: null,
+    });
+    expect(response.status).toBe(200);
+    expect(textOf((await response.json()) as Planner)).toEqual(AS_BEFORE);
+  });
+});

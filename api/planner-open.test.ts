@@ -474,6 +474,18 @@ describe("C14 every column reads the same through pg and through PGlite (DM-17) 
             earned_participants = 1, earned_currency = 'PLN'
           where user_id = ${sub} and local_date = '2026-08-03'`,
     );
+    // Batch 8.11: the columns of the cancel rule. The moved lesson is called
+    // off late by her, and the cancelled one is the free lesson for it.
+    await db.execute(
+      sql`update lessons set called_off = 'teacher-late', free_written_off = true
+          where user_id = ${sub} and local_date = '2026-07-13'`,
+    );
+    await db.execute(
+      sql`update lessons set earned_price_minor = 0,
+            free_for = (select id from lessons where user_id = ${sub}
+                        and local_date = '2026-07-13')
+          where user_id = ${sub} and local_date = '2026-08-03'`,
+    );
 
     const client = db.$client;
     const types = await client.query<{ oid: number }>(
@@ -530,6 +542,14 @@ describe("C14 every column reads the same through pg and through PGlite (DM-17) 
     expect(completed?.value.closedAt).toMatch(
       /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/,
     );
+    const moved = answer.lessons.find(({ value }) => value.status === "moved");
+    expect(moved?.value).toMatchObject({
+      calledOff: "teacher-late",
+      freeWrittenOff: true,
+    });
+    expect(
+      answer.lessons.find(({ value }) => value.status === "cancelled")?.value,
+    ).toMatchObject({ freeFor: moved?.value.id });
     expect(answer.confirmFrom).toBe("2026-12-14");
     expect(answer.groups[0]?.value.usualTimes).toEqual({ "1": "17:00" });
   });

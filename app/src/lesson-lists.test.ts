@@ -18,15 +18,17 @@ import {
   lessonLists,
   type LessonStep,
   lockedDays,
+  owedOf,
   startOfConfirming,
   stepsOf,
 } from "../../shared/planner/lesson-lists.ts";
 import type { GroupItem, LessonItem } from "../../shared/planner/types";
 
 /**
- * The lists to confirm (batch 8.8b, rules). The expected values are written by
- * hand from the specs and the approved demo; the page is
- * docs/plan/p8-08b-lists.md, which names the source of each rule.
+ * The lists to confirm (batch 8.8b, rules), and what a group is owed (batch
+ * 8.11, C8). The expected values are written by hand from the specs and the
+ * approved demo; the pages are docs/plan/p8-08b-lists.md and
+ * docs/plan/p8-11-cancel-rule.md, which name the source of each rule.
  */
 
 const id = (n: number): string =>
@@ -98,18 +100,24 @@ const closed = (
   earned: { priceMinor, participants, currency },
 });
 
-/** The six kinds of state that a lesson can be in. */
+/** The states that a lesson can be in. */
 const STATES = {
   planned: {},
   completed: { status: "completed", ...closed() },
   cancelled: { status: "cancelled" },
-  "cancelled, still paid": {
+  "counted as completed": {
     status: "cancelled",
     stillPaid: true,
+    calledOff: "participants-late",
     ...closed(),
   },
-  postponed: { status: "postponed" },
-  moved: { status: "moved", movedTo: id(999) },
+  postponed: { status: "postponed", calledOff: "participants" },
+  moved: { status: "moved", movedTo: id(999), calledOff: "teacher" },
+  "written off": {
+    status: "written_off",
+    calledOff: "teacher",
+    ...closed(),
+  },
 } satisfies Record<string, Partial<LessonItem>>;
 type State = keyof typeof STATES;
 const STATE_NAMES = Object.keys(STATES) as State[];
@@ -153,7 +161,7 @@ describe("C1 which list a lesson is in — decision table testing", () => {
     },
     completed: { earlier: null, listed: null, "still to come": null },
     cancelled: { earlier: null, listed: null, "still to come": null },
-    "cancelled, still paid": {
+    "counted as completed": {
       earlier: null,
       listed: null,
       "still to come": null,
@@ -164,6 +172,7 @@ describe("C1 which list a lesson is in — decision table testing", () => {
       "still to come": "toReschedule",
     },
     moved: { earlier: null, listed: null, "still to come": null },
+    "written off": { earlier: null, listed: null, "still to come": null },
   };
 
   const cells = STATE_NAMES.flatMap((state) =>
@@ -181,11 +190,12 @@ describe("C1 which list a lesson is in — decision table testing", () => {
       toConfirm: list === "toConfirm" ? [entry] : [],
       earlier: list === "earlier" ? [entry] : [],
       toReschedule: list === "toReschedule" ? [entry] : [],
+      freeWithoutDay: [],
     });
   });
 
-  it("has 18 cells", () => {
-    expect(cells).toHaveLength(18);
+  it("has 21 cells", () => {
+    expect(cells).toHaveLength(21);
   });
 
   it("keeps a lesson of a group with no number of people in its list", () => {
@@ -208,6 +218,7 @@ describe("C1 which list a lesson is in — decision table testing", () => {
       toConfirm: [],
       earlier: [],
       toReschedule: [],
+      freeWithoutDay: [],
     });
   });
 
@@ -234,6 +245,7 @@ describe("C1 which list a lesson is in — decision table testing", () => {
       toConfirm: [],
       earlier: [],
       toReschedule: [],
+      freeWithoutDay: [],
     });
     expect(lessonLists(planner([entry]), FROM, after).earlier).toEqual([entry]);
   });
@@ -354,6 +366,7 @@ describe("C2 whether a lesson has ended — boundary value analysis, 3-value", (
       toConfirm: [],
       earlier: [],
       toReschedule: [],
+      freeWithoutDay: [],
     });
   });
 
@@ -463,6 +476,7 @@ describe("C3 the start of confirming — boundary value analysis, 3-value", () =
       toConfirm: [],
       earlier: [],
       toReschedule: [],
+      freeWithoutDay: [],
     });
   });
 
@@ -679,10 +693,13 @@ describe("C5 mark all as completed — state transition testing", () => {
 describe("C6 the steps of one lesson — decision table testing", () => {
   const STEPS: LessonStep[] = [
     "complete",
-    "cancel",
-    "cancelStillPaid",
-    "postpone",
-    "move",
+    "callOff",
+    "countAsCompleted",
+    "giveDay",
+    "writeOff",
+    "giveFreeLessonDay",
+    "writeOffFreeLesson",
+    "undoWriteOffFreeLesson",
     "changeTime",
     "remove",
     "undo",
@@ -690,11 +707,23 @@ describe("C6 the steps of one lesson — decision table testing", () => {
   type Steps = Record<LessonStep, Refusal | null>;
   const every = (reason: Refusal | null): Steps =>
     Object.fromEntries(STEPS.map((step) => [step, reason])) as Steps;
-  const only = (allowed: LessonStep[]): Steps => ({
+  const NONE: Steps = {
     ...every("not-from-here"),
+    giveFreeLessonDay: "no-free-lesson-due",
+    writeOffFreeLesson: "no-free-lesson-due",
+  };
+  const only = (allowed: LessonStep[]): Steps => ({
+    ...NONE,
     ...Object.fromEntries(allowed.map((step) => [step, null])),
   });
-  const PLANNED: Steps = { ...every(null), undo: "not-from-here" };
+  const PLANNED = only([
+    "complete",
+    "callOff",
+    "countAsCompleted",
+    "changeTime",
+    "remove",
+  ]);
+  const WAITS = only(["giveDay", "writeOff", "undo"]);
 
   const L = id(10);
   const DAY = "2027-01-11";
@@ -706,6 +735,7 @@ describe("C6 the steps of one lesson — decision table testing", () => {
   /** Another active lesson of the group on the day of `mine`. */
   const other = lesson(11, DAY);
   const noTimes: GroupItem = { ...group, usualTimes: {} };
+  const lateByHer = { status: "postponed", calledOff: "teacher-late" } as const;
 
   type Case = {
     name: string;
@@ -722,19 +752,57 @@ describe("C6 the steps of one lesson — decision table testing", () => {
       steps: only(["undo"]),
     },
     {
-      name: "cancelled",
+      name: "cancelled, from before the rule",
       lessons: [mine(STATES.cancelled)],
       steps: only(["undo"]),
     },
     {
-      name: "cancelled, still paid",
-      lessons: [mine(STATES["cancelled, still paid"])],
+      name: "counted as completed",
+      lessons: [mine(STATES["counted as completed"])],
+      steps: only(["undo"]),
+    },
+    { name: "postponed", lessons: [mine(STATES.postponed)], steps: WAITS },
+    {
+      name: "written off",
+      lessons: [mine(STATES["written off"])],
       steps: only(["undo"]),
     },
     {
-      name: "postponed",
-      lessons: [mine(STATES.postponed)],
-      steps: only(["move", "undo"]),
+      name: "called off by her late",
+      lessons: [mine(lateByHer)],
+      steps: only([
+        "giveDay",
+        "writeOff",
+        "undo",
+        "giveFreeLessonDay",
+        "writeOffFreeLesson",
+      ]),
+    },
+    {
+      name: "called off by her late, and the free lesson is on 1 January 2000",
+      lessons: [mine(lateByHer), lesson(12, "2000-01-01", { freeFor: L })],
+      steps: {
+        ...WAITS,
+        giveFreeLessonDay: "free-lesson-exists",
+        writeOffFreeLesson: "free-lesson-exists",
+        undo: "free-lesson-exists",
+      },
+    },
+    {
+      name: "called off by her late, with another lesson on 1 January 2000",
+      lessons: [mine(lateByHer), lesson(12, "2000-01-01")],
+      steps: only([
+        "giveDay",
+        "writeOff",
+        "undo",
+        "giveFreeLessonDay",
+        "writeOffFreeLesson",
+      ]),
+    },
+    {
+      name: "called off by her late, and the free lesson is written off",
+      lessons: [mine({ ...lateByHer, freeWrittenOff: true })],
+      steps: only(["giveDay", "writeOff", "undo", "undoWriteOffFreeLesson"]),
     },
     {
       name: "moved, the new lesson planned",
@@ -744,22 +812,22 @@ describe("C6 the steps of one lesson — decision table testing", () => {
     {
       name: "moved, the new lesson given",
       lessons: [mine(STATES.moved), target(STATES.completed)],
-      steps: { ...every("not-from-here"), undo: "new-lesson-not-planned" },
+      steps: { ...NONE, undo: "new-lesson-not-planned" },
     },
     {
       name: "moved, the old day taken",
       lessons: [mine(STATES.moved), target(), other],
-      steps: { ...every("not-from-here"), undo: "day-taken" },
+      steps: { ...NONE, undo: "day-taken" },
     },
     {
-      name: "cancelled, the day taken",
-      lessons: [mine(STATES.cancelled), other],
-      steps: { ...every("not-from-here"), undo: "day-taken" },
+      name: "counted as completed, the day taken",
+      lessons: [mine(STATES["counted as completed"]), other],
+      steps: { ...NONE, undo: "day-taken" },
     },
     {
       name: "postponed, the day taken: another day can still be chosen",
       lessons: [mine(STATES.postponed), other],
-      steps: { ...only(["move"]), undo: "day-taken" },
+      steps: { ...WAITS, undo: "day-taken" },
     },
     {
       name: "planned, no number of people",
@@ -768,8 +836,14 @@ describe("C6 the steps of one lesson — decision table testing", () => {
       steps: {
         ...PLANNED,
         complete: "no-participants",
-        cancelStillPaid: "no-participants",
+        countAsCompleted: "no-participants",
       },
+    },
+    {
+      name: "postponed, no number of people",
+      lessons: [mine(STATES.postponed)],
+      groups: [{ ...group, participants: null }],
+      steps: { ...WAITS, writeOff: "no-participants" },
     },
     {
       name: "planned, no usual times",
@@ -794,19 +868,14 @@ describe("C6 the steps of one lesson — decision table testing", () => {
       steps: { ...PLANNED, complete: "after-today" },
     },
     {
-      name: "planned on 1 January 2000",
-      lessons: [lesson(10, "2000-01-01")],
-      steps: PLANNED,
+      name: "postponed on 1 January 2000",
+      lessons: [lesson(10, "2000-01-01", STATES.postponed)],
+      steps: WAITS,
     },
     {
-      name: "planned on 2 January 2000",
-      lessons: [lesson(10, "2000-01-02")],
-      steps: PLANNED,
-    },
-    {
-      name: "planned, with a lesson on 1 January 2000",
-      lessons: [mine(), lesson(11, "2000-01-01")],
-      steps: PLANNED,
+      name: "postponed, with a lesson on 1 January 2000",
+      lessons: [mine(STATES.postponed), lesson(11, "2000-01-01")],
+      steps: WAITS,
     },
     {
       name: "planned in 2098, asked in 2099",
@@ -835,24 +904,28 @@ describe("C6 the steps of one lesson — decision table testing", () => {
     expect(stepsOf(planner(lessons, groups), L, now)).toEqual(steps);
   });
 
-  /** A real step of each kind, as a screen would send it. */
-  const real = (step: LessonStep): LessonAction => {
+  const newDay = { to: "2027-02-01", startTime: null, newId: id(500) };
+  /** The real steps of each kind, as a screen would send them. */
+  const real = (step: LessonStep): LessonAction[] => {
     switch (step) {
-      case "cancel":
-        return { type: "cancel", stillPaid: false };
-      case "cancelStillPaid":
-        return { type: "cancel", stillPaid: true };
-      case "move":
-        return {
-          type: "move",
-          to: "2027-02-01",
-          startTime: null,
-          newId: id(500),
-        };
+      case "callOff":
+        return (["participants", "teacher"] as const).flatMap((who) =>
+          [false, true].flatMap((late) =>
+            [null, newDay].map((chosen) => ({
+              type: "callOff" as const,
+              who,
+              late,
+              newDay: chosen,
+            })),
+          ),
+        );
+      case "giveDay":
+      case "giveFreeLessonDay":
+        return [{ type: step, ...newDay }];
       case "changeTime":
-        return { type: "changeTime", startTime: "19:00" };
+        return [{ type: "changeTime", startTime: "19:00" }];
       default:
-        return { type: step };
+        return [{ type: step }];
     }
   };
 
@@ -862,11 +935,13 @@ describe("C6 the steps of one lesson — decision table testing", () => {
       const given = planner(lessons, groups);
       const steps = stepsOf(given, L, now);
       for (const step of STEPS) {
-        const result = applyAction(given, L, real(step), now);
-        expect([step, result.ok ? null : result.reason]).toEqual([
-          step,
-          steps[step],
-        ]);
+        for (const action of real(step)) {
+          const result = applyAction(given, L, action, now);
+          expect([step, result.ok ? null : result.reason]).toEqual([
+            step,
+            steps[step],
+          ]);
+        }
       }
     },
   );
@@ -948,12 +1023,13 @@ describe("C8 the question before a group is deleted — equivalence partitioning
       status: "completed",
       ...closed(1000, 3, "EUR"),
     }),
-    lesson(12, "2027-01-04", STATES["cancelled, still paid"]),
+    lesson(12, "2027-01-04", STATES["counted as completed"]),
     lesson(13, "2027-01-05"),
     lesson(14, "2027-01-06", STATES.cancelled),
     lesson(15, "2027-01-07", STATES.postponed),
     lesson(16, "2027-01-08", STATES.moved),
     lesson(999, "2027-01-15"),
+    lesson(17, "2027-01-11", STATES["written off"]),
     lesson(20, "2027-01-04", {
       groupId: H,
       status: "completed",
@@ -962,12 +1038,15 @@ describe("C8 the question before a group is deleted — equivalence partitioning
   ];
 
   it("names every lesson item, and what 'Given' loses", () => {
-    // PLN: 45,000 × 4 twice. EUR: 1,000 × 3.
+    // EUR: 1,000 × 3.
     expect(of(entries)).toEqual({
-      lessons: 8,
+      lessons: 9,
       given: 2,
       cancelledStillPaid: 1,
-      lostByCurrency: { PLN: 360000, EUR: 3000 },
+      // One waits, and one is on its new day.
+      owed: 2,
+      // PLN: 45,000 × 4 three times, one of them written off.
+      lostByCurrency: { PLN: 540000, EUR: 3000 },
     });
   });
 
@@ -976,6 +1055,7 @@ describe("C8 the question before a group is deleted — equivalence partitioning
       lessons: 1,
       given: 1,
       cancelledStillPaid: 0,
+      owed: 0,
       lostByCurrency: { EUR: 3998 },
     });
   });
@@ -990,17 +1070,19 @@ describe("C8 the question before a group is deleted — equivalence partitioning
       lessons: 2,
       given: 0,
       cancelledStillPaid: 0,
+      owed: 0,
       lostByCurrency: {},
     });
   });
 
   it("loses the money of a lesson cancelled late, with nothing given", () => {
     expect(
-      of([lesson(12, "2027-01-04", STATES["cancelled, still paid"])]),
+      of([lesson(12, "2027-01-04", STATES["counted as completed"])]),
     ).toEqual({
       lessons: 1,
       given: 0,
       cancelledStillPaid: 1,
+      owed: 0,
       lostByCurrency: { PLN: 180000 },
     });
   });
@@ -1019,12 +1101,13 @@ describe("C8 the question before a group is deleted — equivalence partitioning
   it("counts two lessons of one day", () => {
     const sameDay = [
       lesson(10, "2027-01-04", { status: "completed", ...closed() }),
-      lesson(12, "2027-01-04", STATES["cancelled, still paid"]),
+      lesson(12, "2027-01-04", STATES["counted as completed"]),
     ];
     expect(of(sameDay)).toEqual({
       lessons: 2,
       given: 1,
       cancelledStillPaid: 1,
+      owed: 0,
       lostByCurrency: { PLN: 360000 },
     });
   });
@@ -1034,8 +1117,149 @@ describe("C8 the question before a group is deleted — equivalence partitioning
       lessons: 0,
       given: 0,
       cancelledStillPaid: 0,
+      owed: 0,
       lostByCurrency: {},
     });
+  });
+});
+
+describe("8.11 C8 what a group is owed — decision table testing", () => {
+  const X = id(10);
+  const waits = lesson(10, "2027-01-08", STATES.postponed);
+  const lateByHer = lesson(10, "2027-01-08", {
+    status: "postponed",
+    calledOff: "teacher-late",
+  });
+  const movedLate = {
+    ...lateByHer,
+    status: "moved",
+    movedTo: id(999),
+  } as const;
+  const free = (overrides: Partial<LessonItem> = {}): LessonItem =>
+    lesson(12, "2027-01-20", { freeFor: X, ...overrides });
+  const newLesson = lesson(999, "2027-01-15");
+  const owed = (withDay: number, withoutDay: number) => ({
+    lessons: withDay + withoutDay,
+    withDay,
+    withoutDay,
+  });
+  const nothing = owed(0, 0);
+
+  /** The lessons, what is owed, and how many lines each list shows. */
+  const cases: [string, LessonItem[], ReturnType<typeof owed>][] = [
+    ["no lessons", [], nothing],
+    ["a planned lesson", [lesson(10, "2027-01-08")], nothing],
+    ["a given lesson", [lesson(10, "2027-01-08", STATES.completed)], nothing],
+    [
+      "counted as completed",
+      [lesson(10, "2027-01-08", STATES["counted as completed"])],
+      nothing,
+    ],
+    [
+      "cancelled and not paid, from before the rule",
+      [lesson(10, "2027-01-08", STATES.cancelled)],
+      nothing,
+    ],
+    ["a lesson that waits", [waits], owed(0, 1)],
+    [
+      "a lesson that waits from before the rule",
+      [lesson(10, "2027-01-08", { status: "postponed" })],
+      owed(0, 1),
+    ],
+    ["written off", [lesson(10, "2027-01-08", STATES["written off"])], nothing],
+    [
+      "on a new day",
+      [lesson(10, "2027-01-08", STATES.moved), newLesson],
+      owed(1, 0),
+    ],
+    [
+      "given on the new day",
+      [
+        lesson(10, "2027-01-08", STATES.moved),
+        { ...newLesson, ...STATES.completed },
+      ],
+      nothing,
+    ],
+    ["called off by her late", [lateByHer], owed(0, 2)],
+    [
+      "called off by her late, with the new day now",
+      [movedLate, newLesson],
+      owed(1, 1),
+    ],
+    ["both have a day", [movedLate, newLesson, free()], owed(2, 0)],
+    [
+      "the free lesson moved: it counts once",
+      [
+        movedLate,
+        newLesson,
+        free({ status: "moved", movedTo: id(13), calledOff: "teacher" }),
+        lesson(13, "2027-01-21", { freeFor: X }),
+      ],
+      owed(2, 0),
+    ],
+    [
+      "the free lesson waits",
+      [
+        movedLate,
+        newLesson,
+        free({ status: "postponed", calledOff: "teacher" }),
+      ],
+      owed(1, 1),
+    ],
+    [
+      "the free lesson was called off by her late again: one more",
+      [
+        movedLate,
+        newLesson,
+        free({ status: "postponed", calledOff: "teacher-late" }),
+      ],
+      owed(1, 2),
+    ],
+    [
+      "the free lesson is given",
+      [lateByHer, free({ ...STATES.completed, ...closed(0) })],
+      owed(0, 1),
+    ],
+    [
+      "the free lesson with no day is no longer owed",
+      [{ ...lateByHer, freeWrittenOff: true }],
+      owed(0, 1),
+    ],
+    [
+      "the lesson is no longer owed, its free lesson is",
+      [{ ...lateByHer, status: "written_off", ...closed() }],
+      owed(0, 1),
+    ],
+  ];
+
+  it.each(cases)("%s", (_title, lessons, expected) => {
+    expect(owedOf(frozen(lessons), G)).toEqual(expected);
+  });
+
+  it.each(cases)(
+    "the two lists show what has no day — %s",
+    (_title, lessons, expected) => {
+      const lists = lessonLists(planner(lessons), "2027-01-01", NOW);
+      expect(lists.toReschedule.length + lists.freeWithoutDay.length).toBe(
+        expected.withoutDay,
+      );
+    },
+  );
+
+  it("counts the lessons of that group only", () => {
+    const others = { ...lateByHer, id: id(30), groupId: H };
+    expect(owedOf([waits, others], G)).toEqual(owed(0, 1));
+    expect(owedOf([waits, others], H)).toEqual(owed(0, 2));
+  });
+
+  it("lists the lesson that a free lesson is due for, oldest first, and not of a group that is not there", () => {
+    const entries = [
+      lateByHer,
+      { ...lateByHer, id: id(31), localDate: "2026-12-07" },
+      { ...lateByHer, id: id(32), groupId: id(77) },
+    ];
+    const lists = lessonLists(planner(entries), null, NOW);
+    expect(ids(lists.freeWithoutDay)).toEqual([id(31), id(10)]);
   });
 });
 

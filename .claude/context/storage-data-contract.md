@@ -219,6 +219,13 @@ planner.**
 - **Backup files are version 2** (the items, with ids, statuses and the time
   zone); the app still reads version 1, converted as the move converts.
 - **The browser keeps no planner key**, as since batch 6.2.
+- **A lesson can hold three more fields and one more status** (batch
+  [8.11](../../docs/plan/p8-11-cancel-rule.md)): `calledOff`, `freeFor`,
+  `freeWrittenOff` and `written_off`. Each field is there only when it says
+  something, never as `null` or `false`, in an answer, a save and a backup file. So
+  version 2 stays, an older file loads, and a planner in which nothing was called
+  off has the same text and the same checksum as before. A tab from before that
+  batch refuses a file with such a field; a reload helps.
 
 ## Built in batch 8.6a (2026-12-19) — the old documents close for a moved account
 

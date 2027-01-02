@@ -9,6 +9,9 @@ Issue: [#180](https://github.com/denysLystopadskyy/lesson-planner/issues/180) (s
 for the owner, because no screen uses the module. Shortened on 2027-01-01. Full text:
 `fae0510:docs/plan/p8-09b-counts.md`.
 
+**Replaced on 2027-01-01 by batch [8.11](p8-11-cancel-rule.md):** the counts below are those of the first version. The
+counts of today are DM-40 in [data-modeling.md](../../.claude/context/data-modeling.md).
+
 ## Goal
 
 Pure rules give, for one group and one month, how many lessons were given, cancelled in time, cancelled late and
