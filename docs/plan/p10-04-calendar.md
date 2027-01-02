@@ -7,8 +7,8 @@ Phase 10 · [Plan home](README.md) · Prev: 10.3
 
 **Status (2027-01-02): Part A is merged and live** (2027-01-01 at 17:31:08 UTC,
 [#192](https://github.com/denysLystopadskyy/lesson-planner/pull/192), squash commit `9bcabc1`), and its two columns are on
-production (migration `0003`, 2027-01-01, about 17:49 UTC). **Part B is built and reviewed, and it waits for the owner's
-card with the real screens.** It is
+production (migration `0003`, 2027-01-01, about 17:49 UTC). **Part B is built and reviewed, and the owner approved
+its real screens** (2027-01-02). It waits for its merge. It is
 [#208](https://github.com/denysLystopadskyy/lesson-planner/pull/208), a pull request of its own.
 
 **This page has two parts, and each is a pull request of its own.** The owner wants as much work in parallel as possible.
@@ -191,6 +191,33 @@ word for word:**
 The option "Keep, show the lesson" says: "The bar stays at the bottom and can lie over other lessons. The page scrolls so
 that the lesson she changed is always in view above the bar."
 
+## The approval of the real screens (2027-01-02)
+
+The owner saw eight pictures with invented data: the Calendar of `main` and the new screens at 320 × 568, 375 × 667, 375 × 812,
+768 × 1024, 1280 × 720 and 1280 × 800, and the demo beside the build on a phone and on a laptop. **The owner, word for word:**
+
+| The question on the card                                                                              | The answer                       |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------- |
+| On a phone: "You chose \"Like the demo\", and the build now has that look. Do you approve it?"        | "Approve (Recommended)"          |
+| On a laptop and a tablet: "Do you approve the look?"                                                  | "Approve (Recommended)"          |
+| How it behaves: "The demo left these points open, and the builder decided them. Do you approve them?" | "Approve (Recommended)"          |
+| What stays open: "Is it all right to merge with these points?"                                        | "Merge with these (Recommended)" |
+
+**What the card named,** each with its number:
+
+- **Phone, 375 × 667:** the first lesson from 194 to 335, 5 of 7 lessons in view, the money at 193 to 323, the end of **Payment
+  messages** at 370, and the days of the month from 387. After an import from 284 to 425, after a refused save from 368 to
+  509, under "Sign in to save" from 392 to 533. At 375 × 812 all seven are in view; at 320 × 568 from 246 to 335.
+- **Groups, Edit and Account:** the names 36 pixels to the right, the name field 84 narrower, nothing up or down.
+- **Laptop, 1280 × 720:** the first lesson from 183 to 301, the money at 128 to 220, the panel at 88 to 445. After an import
+  from 249 to 367, after a refused save from 277 to 395, and then 3 or 4 of 7 lessons whole in view.
+- **Tablet, 768 × 1024:** the first lesson from 195 to 375, and a lesson as a sheet from below.
+- **Every difference from the demo** and the points of the list "What the page and the card left open" below, except two: the
+  wider column of the name on Groups between a phone and a laptop, and that two groups keep the same letters after a restore.
+- **What stays open:** DEF-106 (for batch 8.8b), DEF-107, the larger script (145 to 237 kB, compressed), the one question of
+  an old tab, the small targets, and what nobody checked: a real phone with its keyboard, a screen reader, Firefox, two real
+  devices, and Safari on an iPhone.
+
 ## Design, Part A
 
 ### The value of one lesson
@@ -284,7 +311,7 @@ keys, so the checks of batch 7.5 stay true. It holds nothing of the planner.
 
 ### What the page and the card left open, and what the builder chose
 
-Each line says what she sees. **The owner has approved none of them yet:** they go on the card with the real screens.
+Each line says what she sees. **The owner approved them on the card with the real screens** (2027-01-02, above).
 
 - **A lesson that is not on its day** stands on the day that it has in the planner, with a word: "Cancelled", "Cancelled,
   still paid", "Needs a new date", "Moved" or "Did not take place". No button makes one yet; a backup can hold one.
@@ -662,7 +689,7 @@ with Part B, because nothing of them is true before. **They are in, with more:**
 - [x] The TDD log is complete.
 - [x] Every new anomaly has a DEF row or an explanation on this page: see "Results, Part B".
 - [x] Counts: `test:unit` 4,372 passed, 19 skipped. `test:e2e`: in "Results, Part B".
-- [ ] **The owner's card that compares the real screens with the demo,** before the merge.
+- [x] **The owner's card that compares the real screens with the demo,** before the merge (2027-01-02).
 
 ## Confirmation and regression testing
 

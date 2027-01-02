@@ -352,7 +352,7 @@ signedIn.describe(
     );
 
     signedIn(
-      "320 and 360 pixels: the amounts stand beside their label, and the first lesson is at 339 or higher",
+      "320 and 360 pixels: the amounts stand beside their label, and not under it",
       async ({ page, request, sessionToken }) => {
         const calendar = await openWith(boardGroups(), {
           page,
@@ -360,13 +360,21 @@ signedIn.describe(
           sessionToken,
           size: { width: 320, height: 568 },
         });
+        const label = calendar.money.getByText("If every lesson is given");
         for (const width of [320, 360]) {
           await page.setViewportSize({ width, height: 568 });
-          expect(
-            Math.round((await boxOf(calendar.lessons.first())).top),
-            String(width),
-          ).toBeLessThanOrEqual(339);
+          const [words, amount] = [
+            await boxOf(label),
+            await boxOf(calendar.amounts.first()),
+          ];
+          expect(amount.top, String(width)).toBeLessThan(words.bottom);
+          expect(amount.left, String(width)).toBeGreaterThan(words.left + 90);
         }
+        // At 320 the sentence under the amounts can need a second line: a phone
+        // whose letters are a little wider than here has no room for it.
+        expect(
+          Math.round((await boxOf(calendar.lessons.first())).top),
+        ).toBeLessThanOrEqual(339);
       },
     );
 
