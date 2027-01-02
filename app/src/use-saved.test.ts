@@ -820,6 +820,119 @@ describe("8.12 C2 use the saved version takes back a whole schedule change — d
     });
   });
 
+  describe("several groups, and weekdays that are only partly usual ones", () => {
+    const first = group({ name: "First" });
+    const conflicts = [aboutGroup(renamed)];
+
+    it("the change is in the second group", () => {
+      expect(
+        after({
+          groups: [first, was],
+          mine: [first, onThursdays],
+          conflicts,
+        }),
+      ).toEqual({ groups: [first, renamed], lessons: saved, sent: [] });
+    });
+
+    it("I deleted the group before it: that deletion stays, and the change goes back", () => {
+      const gone = lesson({ groupId: first.id });
+      expect(
+        after({
+          groups: [first, was],
+          mine: [onThursdays],
+          stored: [gone, ...saved],
+          conflicts,
+        }),
+      ).toEqual({ groups: [renamed], lessons: saved, sent: [first.id] });
+    });
+
+    it("Tuesdays and extra Wednesdays moved: the usual times of the Wednesdays did not change, and all go back", () => {
+      const w16 = inGroup("2027-06-16");
+      expect(
+        after({
+          stored: [...saved, w16],
+          lessons: [...moved, on(w16, "2027-06-18")],
+          conflicts,
+        }),
+      ).toEqual({
+        groups: [renamed],
+        lessons: sorted(...saved, w16),
+        sent: [],
+      });
+    });
+  });
+
+  describe("which moved lesson is the late first one", () => {
+    it("on a weekday that is no usual day: it goes back with the others", () => {
+      const w16 = inGroup("2027-06-16");
+      const w23 = inGroup("2027-06-23");
+      const n = inGroup("2027-06-18");
+      const late: LessonItem = {
+        ...movedTo(w16, n),
+        calledOff: "teacher-late",
+      };
+      const theirs = { ...w23, startTime: "18:00" };
+      expect(
+        after({
+          stored: [w16, w23],
+          lessons: [late, on(w23, "2027-06-25"), n],
+          mine: [was],
+          conflicts: [aboutLesson(w23.id, "newer", theirs)],
+        }),
+      ).toEqual({ groups: [was], lessons: sorted(w16, theirs), sent: [] });
+    });
+
+    it("an owed lesson that I gave a day on the same weekdays is not part of it", () => {
+      const owed = inGroup("2027-06-08", {
+        status: "postponed",
+        calledOff: "teacher",
+      });
+      const n = inGroup("2027-06-10");
+      const dated: LessonItem = { ...movedTo(owed, n), calledOff: "teacher" };
+      expect(
+        after({
+          stored: [owed, ...saved],
+          lessons: [dated, ...moved, n],
+          conflicts: [aboutGroup(renamed)],
+        }).lessons,
+      ).toEqual(
+        // A new lesson with the usual time takes that of the saved group, as
+        // since 8.8a (DM-33): Thursdays have none there.
+        sorted(dated, { ...n, startTime: null }, ...saved),
+      );
+    });
+
+    it("a lesson that I moved to one that is saved already is not part of it", () => {
+      const t8 = inGroup("2027-06-08");
+      const there = inGroup("2027-06-10");
+      const alone: LessonItem = { ...movedTo(t8, there), calledOff: "teacher" };
+      expect(
+        after({
+          stored: [t8, there, ...saved],
+          lessons: [alone, there, ...moved],
+          conflicts: [aboutGroup(renamed)],
+        }).lessons,
+      ).toEqual(sorted(alone, there, ...saved));
+    });
+
+    it("a separate move to the same new weekday is in conflict: the schedule change stays", () => {
+      const m7 = inGroup("2027-06-07", { startTime: "16:00" });
+      const n = inGroup("2027-06-10");
+      const theirs = { ...m7, startTime: "15:00" };
+      expect(
+        after({
+          stored: [m7, ...saved],
+          lessons: [{ ...movedTo(m7, n), calledOff: "teacher" }, n, ...moved],
+          conflicts: [aboutLesson(m7.id, "newer", theirs)],
+        }),
+      ).toEqual({
+        groups: [onThursdays],
+        lessons: sorted(theirs, ...moved),
+        sent: [was.id, ...saved.map(({ id }) => id)],
+      });
+    });
+  });
+
   describe("the edits that the rules make (changeSchedule), with both buttons", () => {
     const LATE = new Date("2027-06-15T11:00:00.000Z");
     const IN_TIME = new Date("2027-06-10T11:00:00.000Z");

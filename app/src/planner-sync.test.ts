@@ -1322,6 +1322,18 @@ describe("C7 keep mine or use the saved one, for each reason — decision table 
       expect(sent).toEqual([]);
     });
 
+    it("I took my moved lesson off while the save was out: another change of mine stays", () => {
+      const monday = lesson(g.id, { localDate: "2027-06-21" });
+      const onTuesday = { ...monday, localDate: "2027-06-22" };
+      const { lessons } = keep(
+        [onTuesday, nextThursday],
+        [taken(tuesday.id)],
+        viewWith([g], [monday, tuesday, nextTuesday]),
+      );
+      expect(lessons).toContainEqual(onTuesday);
+      expect(lessons).toContainEqual(nextThursday);
+    });
+
     it("never saved: theirs takes my values and keeps its id, as before", () => {
       const added = { ...lesson(g.id), ...thursday, id: uuid() };
       const { lessons, sent } = keep(

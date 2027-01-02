@@ -433,6 +433,28 @@ describe("C5 a new weekday: one later lesson — decision table testing", () => 
   });
 });
 
+describe("C5 the list — equivalence partitioning of the order and of the picked day", () => {
+  // Stored out of order. Another lesson of Tue 15 June waits for a day.
+  const waits = lesson(415, "2027-06-15", CALLED_OFF);
+  const from = planner([T29, waits, T8, T22, T15]);
+  const ORDER = [T15.id, waits.id, T22.id, T29.id];
+
+  it("a schedule change: the picked lesson first, then by day", () => {
+    const { lines } = changed(from, T15.id);
+    expect(lines.map(({ lessonId }) => lessonId)).toEqual(ORDER);
+    expect(lineOf(lines, waits.id)).toMatchObject({
+      what: "stays",
+      why: "called-off",
+    });
+  });
+
+  it.each(["weekday", "group"] as const)("Remove, %s: the same", (scope) => {
+    const { lines, lessons } = removed(from, T15.id, scope);
+    expect(lines.map(({ lessonId }) => lessonId)).toEqual(ORDER);
+    expect(lessons).toEqual([waits, T8]);
+  });
+});
+
 describe("C5 a new weekday: the usual times — decision table testing", () => {
   const usual = { "1": "16:00", "2": "17:00" } as const;
   it.each<[string, TimeKey | null, TimeKey | null, GroupItem["usualTimes"]]>([
@@ -546,6 +568,38 @@ describe("C5 how far the picked lesson can go — boundary value analysis", () =
   ])("the first new day is %s", (_title, to, reason) => {
     const result = changeSchedule(planner(JUNE), T15.id, change({ to }), NOW);
     expect(result.ok ? null : result.reason).toBe(reason);
+  });
+
+  // Half an hour after midnight in Warsaw it is still the day before in UTC.
+  it.each([
+    ["yesterday", "2027-06-10", "before-today"],
+    ["today", "2027-06-11", null],
+  ])(
+    "just after midnight in the zone of the account, the first new day is %s",
+    (_title, to, reason) => {
+      const now = new Date("2027-06-10T22:30:00.000Z");
+      const result = changeSchedule(planner(JUNE), T15.id, change({ to }), now);
+      expect(result.ok ? null : result.reason).toBe(reason);
+    },
+  );
+
+  // The clocks go back on Sunday 7 November there, and west of Greenwich the
+  // start of a day in UTC is still the day before.
+  it("a change over the end of summer time, on a machine in Los Angeles", () => {
+    const original = process.env.TZ;
+    process.env.TZ = "America/Los_Angeles";
+    try {
+      expect(new Date("2027-11-07T00:00:00.000Z").getDate()).toBe(6);
+      const november = ["2027-11-02", "2027-11-09"].map((day, index) =>
+        lesson(1000 + index, day),
+      );
+      const result = changed(planner(november), id(1000), { to: "2027-11-08" });
+      expect(daysOf(result.lessons)).toEqual(["2027-11-08", "2027-11-15"]);
+      expect(result.groups[0]?.usualTimes).toEqual({ "1": "17:00" });
+    } finally {
+      if (original === undefined) delete process.env.TZ;
+      else process.env.TZ = original;
+    }
   });
 
   it.each([
@@ -758,6 +812,28 @@ describe("C7 is she asked who? — boundary value analysis at 24 hours", () => {
   ])("%s", (_title, now, expected) => {
     expect(asked(now)).toEqual(expected);
   });
+
+  // 17:00 in New York is 21:00 UTC. The account is in Warsaw.
+  it.each([
+    [
+      "24:00 hours before",
+      "2027-06-14T21:00:00.000Z",
+      "late-answer-not-needed",
+    ],
+    ["23:59 hours before", "2027-06-14T21:01:00.000Z", null],
+  ])(
+    "a lesson in another time zone than the account, %s: its own zone counts",
+    (_title, now, reason) => {
+      const abroad = { ...T15, timeZone: "America/New_York" };
+      const result = changeSchedule(
+        planner([abroad, T22]),
+        T15.id,
+        change({ late: "teacher" }),
+        new Date(now),
+      );
+      expect(result.ok ? null : result.reason).toBe(reason);
+    },
+  );
 
   it.each([
     ["the day after tomorrow", "2027-06-13T21:59:00.000Z", NOT_ASKED],
@@ -1127,7 +1203,7 @@ describe("C9 Remove: what goes — decision table testing of the three choices",
   });
 });
 
-describe("C9 Remove: what stays, and why — equivalence partitioning", () => {
+describe("C9 Remove: what stays, and why — equivalence partitioning, 3-value boundary value analysis at 24 hours", () => {
   // Now is Tue 15 June, 08:00 in Warsaw. The picked lesson is Mon 21 June or
   // the lesson of today; the third choice reaches every weekday.
   const MORNING = new Date("2027-06-15T06:00:00.000Z");
@@ -1264,6 +1340,31 @@ describe("C9 Remove: what stays, and why — equivalence partitioning", () => {
       expect(result.groups[0]?.usualTimes).toEqual({});
     },
   );
+});
+
+describe("C9 Remove: the one lesson that is left is late — decision table testing", () => {
+  const from = planner([T8, T15]);
+  const late = new Date("2027-06-15T06:00:00.000Z");
+
+  it("this and all later Tuesday lessons: no lesson goes, and the usual day goes", () => {
+    const result = removed(from, T15.id, "weekday", late);
+    expect(result.lessons).toEqual([T8, T15]);
+    expect(result.groups[0]?.usualTimes).toEqual({});
+    expect(result.lines).toEqual([
+      {
+        lessonId: T15.id,
+        from: slot("2027-06-15"),
+        what: "stays",
+        why: "late",
+      },
+    ]);
+  });
+
+  it("all later lessons of the group: nothing to remove", () => {
+    expect(removeLater(from, T15.id, "group", late)).toEqual(
+      refused("nothing-to-remove"),
+    );
+  });
 });
 
 describe("C9 Remove: when it is refused — decision table testing", () => {
