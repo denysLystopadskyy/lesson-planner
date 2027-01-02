@@ -10,7 +10,8 @@ whole app around a calendar), and three on 2027-01-01 (RP-16, the Account page, 
 three places, and RP-18, the calendar library).
 
 Two more on 2027-01-02: RP-19, managing lessons the way a calendar does, and RP-20,
-Apple's guidelines for apps and sites. RP-21 is the number of the audit of the app.
+Apple's guidelines for apps and sites. RP-21, of the same day, is the audit of the app
+against the numbered rules that came out of RP-20.
 
 **Only the Markdown is committed, and it is the source of record.** Each report can also be
 built as a standalone offline HTML file and an A4 PDF with page numbers, identical in
@@ -53,6 +54,7 @@ RP-09, and the three pages under it hold the vendor figures with access dates.
 | RP-18 | [The calendar library under our security policy](rp18-calendar-library.md) | Whether FullCalendar 7 works under the security policy, its size, its keyboard use, and seven limits with what the app does about each | — (markdown, one page) |
 | RP-19 | [Managing lessons the way a calendar does](rp19-calendar-like-lessons.md) | How calendars and lesson products change one event or also the later ones, find a free time, warn about two events at once and handle participants, and why we need no repeating rule | — (markdown, one page) |
 | RP-20 | [Apple's guidelines for apps and sites](rp20-apple-guidelines/rp20-apple-guidelines.md) | How a dialog is left, what the keyboard of an iPhone covers, Apple's sizes beside those of WCAG, Apple's Calendar, the limits of Safari, and the App Store in short. Its result is the numbered rules `UI-1` to `UI-38` | — (markdown, a hub and nine pages) |
+| RP-21 | [The app against the numbered UI rules](rp21-ui-rules-audit/rp21-ui-rules-audit.md) | Every screen and workflow against `UI-1` to `UI-38`, at five sizes and in two engines: a table with each rule, 25 findings with numbers, their tickets, and what needs a real phone | — (markdown, a hub and four pages) |
 
 Totals for RP-01 to RP-09: about 136,000 words, 142 tables, 246 cited sources each with an
 access date, and 34 deduplicated implementation prompts. RP-10 adds about 15,000 words

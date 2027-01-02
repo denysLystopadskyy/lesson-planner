@@ -90,6 +90,12 @@ record that holds the detail.
 - **From DEF-102** ([page](def-102-copy-and-close.md)): a close icon in every dialog (owner, 2027-01-02:
   "Every dialog"). Only the payment message has it. It needs pictures and the owner's approval, and it
   starts after the screens of 10.4, which change the shared dialog. No issue yet.
+- **From the audit of 2027-01-02** ([RP-21](../research/rp21-ui-rules-audit/rp21-ui-rules-audit.md)):
+  [#212](https://github.com/denysLystopadskyy/lesson-planner/issues/212),
+  [#213](https://github.com/denysLystopadskyy/lesson-planner/issues/213),
+  [#214](https://github.com/denysLystopadskyy/lesson-planner/issues/214),
+  [#215](https://github.com/denysLystopadskyy/lesson-planner/issues/215), with DEF-110 to DEF-118. The owner
+  has not decided their order yet.
 - **From batch 7.3:** [#147](https://github.com/denysLystopadskyy/lesson-planner/issues/147) (does a browser stay signed in after 7.3; the
   owner tests it). Why an older browser of the owner was signed out is not
   proven; see "Open" on the [7.3 page](p7-03-vite-and-neon-auth.md).
