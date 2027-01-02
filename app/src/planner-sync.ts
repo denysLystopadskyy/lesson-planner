@@ -517,14 +517,15 @@ const withoutOnScreen = (
   }
 };
 
+const isOnScreen = (items: PlannerItems, id: string): boolean =>
+  items.lessons.some((lesson) => lesson.id === id);
+
 /** Is this lesson on the screen, and does the server hold it already? */
 const isSavedLesson = (
   items: PlannerItems,
   view: SavedView,
   id: string,
-): boolean =>
-  items.lessons.some((lesson) => lesson.id === id) &&
-  savedLessons(view).has(id);
+): boolean => isOnScreen(items, id) && savedLessons(view).has(id);
 
 /**
  * One conflict answered; the decision table on the batch page. For "use the
@@ -571,8 +572,14 @@ const resolveOne = (
       const holder = conflict.current as Versioned<LessonItem> | null;
       if (holder === null) return { items, view };
       const nextView = withItem(view, "lesson", holder);
-      if (!mine || isSavedLesson(items, view, conflict.id)) {
-        // `resolve` puts back the lessons of the whole answer at once.
+      if (
+        !mine ||
+        isOnScreen(items, holder.value.id) ||
+        isSavedLesson(items, view, conflict.id)
+      ) {
+        // "Use the saved one", or `goingBack`: `resolve` puts back the lessons
+        // of the whole answer at once. A lesson on my screen that the other
+        // device moved to this day: my version replaces it, so both stay.
         return { items, view: nextView };
       }
       const myLesson = items.lessons.find((l) => l.id === conflict.id);
@@ -651,14 +658,19 @@ const droppedBy = (conflict: Conflict): string[] => {
 
 /**
  * The lessons that go back although she keeps her screen (batch 8.12): her
- * lesson is saved, and the day she gave it was taken. If the other device's
- * lesson took its values, as it does for a new lesson, two paid lessons would
- * become one. So hers goes back to what is saved, and both stay.
+ * lesson is saved, and a lesson that she does not know took the day she gave it.
+ * If that one took her values, as it does for a new lesson of hers, two paid
+ * lessons would become one. So hers goes back to what is saved, and both stay.
  */
-const goingBack = ({ items, view }: Pictures, conflict: Conflict): string[] =>
-  conflict.reason === "day-taken" && isSavedLesson(items, view, conflict.id)
+const goingBack = ({ items, view }: Pictures, conflict: Conflict): string[] => {
+  if (conflict.reason !== "day-taken") return [];
+  const holder = conflict.current?.value as LessonItem | undefined;
+  return holder !== undefined &&
+    !isOnScreen(items, holder.id) &&
+    isSavedLesson(items, view, conflict.id)
     ? droppedBy(conflict)
     : [];
+};
 
 /**
  * The rest of each schedule change that "use the saved one" drops (batch 8.12):
