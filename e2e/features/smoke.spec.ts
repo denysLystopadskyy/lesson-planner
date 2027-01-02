@@ -1,64 +1,46 @@
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
-import {
-  addGroup,
-  closeModalWithEscape,
-  openGroupCard,
-} from "../ui/screenplay/tasks/group-tasks";
-import { groupCardLessonCount } from "../ui/screenplay/questions/group-questions";
+import { addGroup, openGroup } from "../ui/screenplay/tasks/group-tasks";
+import { openCalendar, openGroups } from "../ui/screenplay/tasks/place-tasks";
+import { groupRowLessonCount } from "../ui/screenplay/questions/group-questions";
 import { emptyStateVisible } from "../ui/screenplay/assertions/planner-assertions";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 
 /**
  * Smoke suite. ISTQB technique: state transition testing.
  *
- * The states are: empty planner -> planner with one group, and modal closed ->
- * open -> closed. Each test drives one transition and asserts the state that
+ * The states are: empty planner -> planner with one group, and the pages that
+ * she goes through. Each test drives one transition and asserts the state that
  * results from it.
  */
 
-/**
- * The controls a user can reach when no dialog is open.
- *
- * Batch 10.2 moved the text, the files and Clear All Data to the page Account,
- * so one button is left. The list is exhaustive on purpose, so
- * a control appearing that nobody meant to add fails here with a readable diff
- * — which is what happened when the backup buttons landed, and is the check
- * working rather than the check being in the way.
- */
-const TOOLBAR_BUTTONS = ["+ Add Group"];
+/** The three places, on every page (batch 10.3). */
+const PLACES = ["Calendar", "Groups", "Account"];
 
 /**
- * Everything reachable on the main screen with one group on it.
- *
- * The group name is a button since batch 2b.2 — that is how a keyboard reaches
- * a card at all. The list stays exhaustive rather than becoming a
- * "no dialog controls" check, because an exhaustive list is what catches a
- * control appearing that nobody meant to add.
+ * Everything reachable on Calendar. The list is exhaustive on purpose, so a
+ * control appearing that nobody meant to add fails here with a readable diff.
+ * **+ Add Group** and the groups left this page in batch 10.3.
  */
-/**
- * The banner's other control, added in batch 5.3a. It is not a toolbar button —
- * the toolbar is about the planner's data and this is about who is using it —
- * so it is listed separately and sits after the toolbar in the tab order.
- *
- * Since batch 10.2 it says where it leads. It was her address from batch 7.5
- * on, and "Sign in with Google" while the planner also worked signed out.
- */
-const ACCOUNT_BUTTON = "Account";
-
-const WEEK_BUTTONS = ["Previous week", "This week", "Next week"];
-
-/** Batch 8.7: the card above the week, while a group needs details. */
-const SETUP_BUTTON = "Start";
-
-const REACHABLE_WITH_ONE_GROUP = [
-  ...TOOLBAR_BUTTONS,
-  ACCOUNT_BUTTON,
+const REACHABLE_ON_CALENDAR = [
+  ...PLACES,
   // The week section (batch 8.1) shows for any group, even one without dates.
-  SETUP_BUTTON,
-  ...WEEK_BUTTONS,
+  "Previous week",
+  "This week",
+  "Next week",
+];
+
+/** The same for Groups, with one group that needs details and has no lesson. */
+const REACHABLE_ON_GROUPS = [
+  ...PLACES,
+  "", // Previous month
+  "", // Next month
+  "+ Add Group",
+  "Start",
   "Reachability Group",
+  "Enter details",
+  "Edit Schedule",
 ];
 
 const emptyPlanner = configureTest();
@@ -78,19 +60,19 @@ emptyPlanner("A group can be added from the empty state", async ({ actor }) => {
     addGroup({ name: "Smoke Group", price: 250, currency: "UAH" }),
   );
 
-  // Then its card appears, counting no lessons yet.
-  await expect(
-    await actor.asks(groupCardLessonCount("Smoke Group")),
-  ).toHaveText("0 planned lessons");
+  // Then its row appears, with no lessons yet.
+  await actor.attemptsTo(openGroups());
+  await expect(await actor.asks(groupRowLessonCount("Smoke Group"))).toHaveText(
+    "in June",
+  );
 });
 
 /**
- * Covers the behavior change landed in plan batch 1.2: closed modals carry
- * `hidden`, so they leave the tab order and the accessibility tree. Before that
- * change all three dialogs stayed reachable while invisible.
+ * Covers the behavior change landed in plan batch 1.2: what is not open is not
+ * reachable either. Before that change all three dialogs stayed in the tab order
+ * while invisible.
  *
- * The assertion is deliberately made through roles rather than through the
- * `hidden` attribute. `hidden` is the mechanism; what matters to a keyboard or
+ * The assertion is deliberately made through roles. What matters to a keyboard or
  * screen-reader user is that the controls are simply not there.
  */
 const oneGroup = configureTest({
@@ -99,38 +81,26 @@ const oneGroup = configureTest({
   }),
 });
 
-oneGroup(
-  "Closed modals stay out of the tab order and the accessibility tree",
-  async ({ actor }) => {
-    const { page, planner, groupModal, reviewModal } =
-      actor.abilityTo(BrowseTheWeb);
+oneGroup("Each page has its own controls and no others", async ({ actor }) => {
+  const { page, reviewModal } = actor.abilityTo(BrowseTheWeb);
 
-    // Given the planner with every dialog closed
-    // Then only the toolbar is reachable.
-    await expect(planner.addGroupButton).toBeVisible();
-    await expect(
-      page.getByRole("button"),
-      "no dialog control should be reachable while every dialog is closed",
-    ).toHaveText(REACHABLE_WITH_ONE_GROUP);
+  await expect(page.getByRole("button")).toHaveText(REACHABLE_ON_CALENDAR);
+  await expect(reviewModal.modal).toBeHidden();
 
-    for (const modal of [groupModal.modal, reviewModal.modal]) {
-      await expect(modal).toBeHidden();
-    }
+  await actor.attemptsTo(openGroups());
+  await expect(page.getByRole("button")).toHaveText(REACHABLE_ON_GROUPS);
 
-    // When a dialog is opened, its controls join the accessibility tree.
-    await actor.attemptsTo(openGroupCard("Reachability Group"));
-    await expect(groupModal.modal).toBeVisible();
-    await expect(
-      page.getByRole("button"),
-      "the open dialog should add controls beyond the toolbar",
-    ).not.toHaveText(REACHABLE_WITH_ONE_GROUP);
+  await actor.attemptsTo(openGroup("Reachability Group"));
+  await expect(page.getByRole("button")).toHaveText([
+    ...PLACES,
+    "All groups",
+    "Edit",
+    "Edit Schedule",
+    // The current month has a row, and no message without a lesson.
+    "June 2026",
+    "Delete Group",
+  ]);
 
-    // When it is closed again, Then they leave it.
-    await actor.attemptsTo(closeModalWithEscape());
-    await expect(groupModal.modal).toBeHidden();
-    await expect(
-      page.getByRole("button"),
-      "closing the dialog should return the page to the toolbar and the cards",
-    ).toHaveText(REACHABLE_WITH_ONE_GROUP);
-  },
-);
+  await actor.attemptsTo(openCalendar());
+  await expect(page.getByRole("button")).toHaveText(REACHABLE_ON_CALENDAR);
+});

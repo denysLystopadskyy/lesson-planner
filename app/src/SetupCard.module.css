@@ -1,12 +1,12 @@
-/* The start card above the week (batch 8.7). */
+/* The start card, above the rows of Groups (batch 8.7; there since 10.3). */
 
 .card {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-5);
-  margin-bottom: var(--space-5);
-  padding: var(--space-4) var(--space-5);
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-5);
   background: var(--surface-panel);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
@@ -22,9 +22,20 @@
   color: var(--text-muted);
 }
 
+/* On a phone the line is nearly full, and a font is a little wider on some
+ * devices. So the space after the title gives way first, and the count and the
+ * button stand at the right. In two lines the first group would be 32 pixels
+ * lower. */
 @media (width < 40rem) {
   .card {
-    column-gap: var(--space-3);
-    padding-block: var(--space-2);
+    column-gap: var(--space-1);
+  }
+
+  .card h2 {
+    margin-right: auto;
+  }
+
+  .card p {
+    margin-right: var(--space-4);
   }
 }

@@ -1,6 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+} from "react";
 import { DiscardQuestion } from "./AccountQuestions";
 import { Dialog } from "./Dialog";
+import type { EditorHandle } from "./editor-handle";
 import { unfilledPlaceholders } from "./message";
 
 /**
@@ -20,8 +28,16 @@ import { unfilledPlaceholders } from "./message";
  */
 
 type Props = {
+  ref: Ref<EditorHandle>;
+  /** "Beginners A, June 2026": in a series of messages the steps look alike. */
+  about: string;
   /** The message as the app made it. A later value does not replace hers. */
   message: string;
+  /**
+   * The browser's Back has led away from the page, so `App` asks the question.
+   * One question is enough: the message takes its own back.
+   */
+  isAskedByPage: boolean;
   /** To the text for all groups, on Account (batch 10.2). */
   onEditText: () => void;
   onClose: () => void;
@@ -29,12 +45,20 @@ type Props = {
 
 const COPY_LABEL = "Copy & Close";
 
-export const ReviewModal = ({ message, onEditText, onClose }: Props) => {
+export const ReviewModal = ({
+  ref,
+  about,
+  message,
+  isAskedByPage,
+  onEditText,
+  onClose,
+}: Props) => {
   const [first] = useState(message);
   const [draft, setDraft] = useState(message);
-  /** "Discard what you typed?" is open. */
-  const [asking, setAsking] = useState(false);
-  const [label, setLabel] = useState(COPY_LABEL);
+  /** "Discard what you typed?" is open, and this is where she was going. */
+  const [leavingTo, setLeavingTo] = useState<"planner" | "text" | null>(null);
+  if (isAskedByPage && leavingTo !== null) setLeavingTo(null);
+  const [isCopied, setIsCopied] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
   // The page Account asks her to fill these in; this is the last place that
   // can notice she has not — plan batch 3.5. A message still carrying
@@ -42,6 +66,23 @@ export const ReviewModal = ({ message, onEditText, onClose }: Props) => {
   // pay it.
   const unfilled = unfilledPlaceholders(draft);
   const textarea = useRef<HTMLTextAreaElement>(null);
+  const gone = useRef(false);
+  useImperativeHandle(ref, () => ({
+    hasTyped: () => !gone.current && draft !== first,
+    letGo: () => {
+      gone.current = true;
+    },
+  }));
+
+  /** Every way out but Copy & Close: a change that is not copied asks first. */
+  const leave = (to: "planner" | "text") => {
+    if (draft !== first && !isCopied) setLeavingTo(to);
+    else go(to);
+  };
+  const go = (to: "planner" | "text") => {
+    if (to === "text") onEditText();
+    else onClose();
+  };
 
   const copyAndClose = async () => {
     setCopyError(null);
@@ -58,12 +99,20 @@ export const ReviewModal = ({ message, onEditText, onClose }: Props) => {
       );
       return;
     }
-    setLabel("Copied!");
-    setTimeout(() => {
-      setLabel(COPY_LABEL);
-      onClose();
-    }, 1000);
+    setIsCopied(true);
   };
+
+  // The message closes a second after its copy. An effect, so that the timer
+  // goes with this message: when she has closed it herself, the next one that
+  // she opens within the second must stay.
+  const closeCopied = useEffectEvent(onClose);
+  useEffect(() => {
+    if (!isCopied) return;
+    const timer = setTimeout(closeCopied, 1000);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isCopied]);
 
   useEffect(() => {
     textarea.current?.focus();
@@ -71,14 +120,30 @@ export const ReviewModal = ({ message, onEditText, onClose }: Props) => {
 
   return (
     <>
+      {/* Before the message, not after it: on "Discard it" both close in this
+          order, and the message can give the focus back only when the question
+          no longer makes the page inert. */}
+      {leavingTo !== null && (
+        <DiscardQuestion
+          onDiscard={() => {
+            go(leavingTo);
+          }}
+          onKeep={() => {
+            setLeavingTo(null);
+          }}
+        />
+      )}
       <Dialog
         id="reviewModal"
         label="Review Payment Message"
-        onClose={onClose}
-        escapeCloses={!asking}
+        onClose={() => {
+          leave("planner");
+        }}
+        escapeCloses={leavingTo === null && !isAskedByPage}
       >
         <div className="modal">
           <h3>Review Payment Message</h3>
+          <p className="review-about">{about}</p>
           <textarea
             id="reviewTextarea"
             // Same as the template editor: a heading above a control is not that control's name.
@@ -107,8 +172,7 @@ export const ReviewModal = ({ message, onEditText, onClose }: Props) => {
               type="button"
               className="link"
               onClick={() => {
-                if (draft === first) onEditText();
-                else setAsking(true);
+                leave("text");
               }}
             >
               Edit the text
@@ -124,7 +188,9 @@ export const ReviewModal = ({ message, onEditText, onClose }: Props) => {
               id="cancelReviewBtn"
               type="button"
               className="quiet"
-              onClick={onClose}
+              onClick={() => {
+                leave("planner");
+              }}
             >
               Cancel
             </button>
@@ -136,19 +202,11 @@ export const ReviewModal = ({ message, onEditText, onClose }: Props) => {
                 void copyAndClose();
               }}
             >
-              {label}
+              {isCopied ? "Copied!" : COPY_LABEL}
             </button>
           </div>
         </div>
       </Dialog>
-      {asking && (
-        <DiscardQuestion
-          onDiscard={onEditText}
-          onKeep={() => {
-            setAsking(false);
-          }}
-        />
-      )}
     </>
   );
 };

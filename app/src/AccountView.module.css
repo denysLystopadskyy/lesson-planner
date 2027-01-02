@@ -9,19 +9,6 @@
   margin: 0 auto var(--space-7);
 }
 
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-/* The words of a quiet button start and end at the edge of the cards. */
-.head button {
-  margin-right: calc(-1 * var(--space-5));
-}
-
 .account h2,
 .account h3 {
   margin: 0;

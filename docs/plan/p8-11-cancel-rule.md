@@ -4,8 +4,8 @@ Phase 8 · [Plan home](README.md) · Prev: [10.4, rules](p10-04-calendar.md) · 
 ([#173](https://github.com/denysLystopadskyy/lesson-planner/issues/173)), after 10.4 · Issue:
 [#196](https://github.com/denysLystopadskyy/lesson-planner/issues/196)
 
-**Status: in review.** The trial of the migration on a temporary branch was clean ([the trial](#the-trial)). It is **not run on
-production yet**, and it must run there **before** the merge: see [Release steps](#release-steps).
+**Status: in review.** Migration `0004` is **on production since 2027-01-01**, and the new columns are empty. Release steps 1 to
+5 are done ([the runs](#the-trial-and-production)). Next: step 6, which is the merge and the check with a real account.
 
 ## Goal
 
@@ -181,7 +181,7 @@ For the rules, by component tests:
 **The orchestrating session runs these steps, and only with the owner's yes.** The builder ran nothing on Neon. The form is a
 short test case for each step.
 
-**The order is fixed: review, steps 1 to 5, the merge, step 6.** The new code reads the columns on every load. Without them
+**Steps 1 to 5 are done. Step 6 is next.** The order is fixed: review, steps 1 to 5, the merge, step 6. The new code reads the columns on every load. Without them
 `open`, `changes` and `PUT` answer `500`, and the teacher cannot use the app.
 
 **Step 1. Read the fingerprint and the shape of today** (first on a temporary branch of production, then on production). Keep the
@@ -307,9 +307,9 @@ delete the group again.
 
 `db/runbooks/restore-planner.sql` needs the columns from this commit on; its head says what to do on a database without them.
 
-### The trial
+### The trial and production
 
-Run by the orchestrating session with the owner's yes, on 2027-01-01 at about 23:27 UTC, on a temporary branch of production. The
+**The trial.** Run by the orchestrating session with the owner's yes, on 2027-01-01 at about 23:27 UTC, on a temporary branch of production. The
 branch is deleted. Counts of real data are not written here.
 
 | Step | Expected                                                                                  | Result         |
@@ -320,7 +320,18 @@ branch is deleted. Counts of real data are not written here.
 | 3    | The four counts are 0                                                                     | Pass           |
 | 4    | The three values of the fingerprint query are the same before and after                   | Pass           |
 
-**Production is not done yet.**
+**Production.** Run by the orchestrating session with the owner's yes, on 2027-01-01 at about 23:51 UTC. The record is on
+[#196](https://github.com/denysLystopadskyy/lesson-planner/issues/196).
+
+| Step | Expected                                                                                   | Result                                                                                                             |
+| ---- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| 2    | The statements run in one transaction                                                      | Pass, no error                                                                                                     |
+| 3    | The shape goes from 14, 0, 5, 17 to 20, 0, 6, 20, and the other constraints are unchanged  | Pass                                                                                                               |
+| 3    | The three columns, the eight constraints and the index have the definitions above          | Pass                                                                                                               |
+| 3    | The four counts are 0: the new columns are empty                                           | Pass                                                                                                               |
+| 4    | The three values of the fingerprint query are the same before and after                    | Pass                                                                                                               |
+| 5    | The live app of before (`978921f`) opens, saves a test group with a lesson, and deletes it | Pass: no error, the new columns of that lesson were empty, and the fingerprint was the same again after the delete |
+| 6    | The merge and the check with a real account                                                | **Not done yet**                                                                                                   |
 
 ## Exit criteria
 
@@ -331,7 +342,7 @@ branch is deleted. Counts of real data are not written here.
 - [x] Every new anomaly has a DEF row: DEF-093 and DEF-094.
 - [x] The migration runs on PGlite and changes no row (C15). The runbook restores a called off lesson and a free one (C19).
 - [x] No screen offers a new step. `git diff` has no `.tsx` file.
-- [x] Counts: `test:unit` 3,833 passed, 16 skipped (605 passed and 4 skipped more than before); `test:e2e` 545 passed, 11 skipped, as before. No spec changed.
+- [x] Counts: `test:unit` 3,833 passed, 16 skipped (605 passed and 4 skipped more than before); `test:e2e` 545 passed, 11 skipped, as before. No spec changed. These are the numbers before `main` with batch 10.3 was merged in.
 
 ## Confirmation and regression testing
 
@@ -376,12 +387,16 @@ were added on 2027-01-02, and both are caught now. C18 is proven by S1 and S2.
   test, 2,000 runs on four seeds passed.
 - **CI run 53212283614, 2027-01-01, on `d744acb`:** `checks` and `tdd-evidence` passed. `checks` took 9 minutes, in the range of
   the other runs of that evening (7 to 12); the unit suite took 88 seconds of it.
-- **The CI run of the fixes of the review** is in the checks of pull request #197.
+- **CI run 53218622649, 2027-01-01, on `460a6e1`** (the fixes of the review): `checks` and `tdd-evidence` passed. `test:unit`
+  3,833 passed, 16 skipped; `test:e2e` 545 passed, 11 skipped.
+- **After the merge of `main` with batch 10.3 (`a52ba4c`), 2027-01-02, locally:** the three typechecks, `lint`, `format:check` and `check:pii`
+  exit 0, `test:unit` 3,956 passed, 16 skipped. The CI run of that head is in the
+  checks of pull request #197: a commit cannot name its own run.
 - **Not run locally:** the browser suite. Port 4173 was held by a server of another session, so only CI ran it.
 - **The release queries ran on PGlite on 2027-01-02,** with one invented lesson: the same fingerprint in UTC and in
   Europe/Warsaw, before and after; the shape from 14, 0, 5, 17 to 20, 0, 6, 20; the four counts 0.
-- **Not verified by the builder:** nothing on Neon. Release step 1 reads on production whether a lesson is off its day. No
-  browser has used the new steps.
+- **Not verified by the builder:** the builder ran nothing on Neon; the orchestrating session did. No browser has used the new
+  steps.
 
 ## What later batches must know
 
@@ -411,7 +426,8 @@ Only a backup file that somebody edited, or a request made by hand, could hold t
 
 ## Merge order and dependencies
 
-Depends on #194. **Deployable: only after release steps 1 to 5.** Then the live site serves as before: no screen writes a new
-value. Pull request #193 (batch 10.3) also edits the hub, the plan and the DEF registry, so the second one to merge has small
-conflicts there. It has DEF-089 to DEF-092, so this batch starts at DEF-093. The commits before
+Depends on #194. **Deployable: release steps 1 to 5 are done.** The live site serves as before: no screen writes a new value.
+Pull request #193 (batch 10.3) was merged first. Its `main` is merged in here, with conflicts only in the hub and the DEF
+registry, and both sides are kept. It has DEF-089 to DEF-092, so this batch starts at DEF-093. DEF-095 to DEF-098 are reserved
+for four findings of batch 10.3. The commits before
 `98d1a58` use the first numbers of this batch: their DEF-092 is now DEF-093, and their DEF-093 is now DEF-094.

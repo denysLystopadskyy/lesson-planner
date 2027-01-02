@@ -1,3 +1,4 @@
+import { openCalendar } from "../ui/screenplay/tasks/place-tasks";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { nextSaveAnswer } from "../ui/support/save-signal";
@@ -9,10 +10,7 @@ import {
   openAccount,
   openTimeZoneDialog,
 } from "../ui/screenplay/tasks/account-tasks";
-import {
-  editGroupInfo,
-  openGroupCard,
-} from "../ui/screenplay/tasks/group-tasks";
+import { editGroupInfo, openGroup } from "../ui/screenplay/tasks/group-tasks";
 import { openScheduleEditor } from "../ui/screenplay/tasks/schedule-tasks";
 import {
   weekLessons,
@@ -76,7 +74,7 @@ atMidnight.describe(
 
     atMidnight(
       "Another zone, chosen on the account page, moves today at once",
-      async ({ actor, page }) => {
+      async ({ actor }) => {
         // Given it is Monday in the account's zone,
         await expect(await actor.asks(weekTitle())).toHaveText(
           "Week 22–28 Jun 2026",
@@ -88,7 +86,7 @@ atMidnight.describe(
           openTimeZoneDialog(),
           chooseTimeZone(LOS_ANGELES),
         );
-        await page.getByRole("button", { name: "Back to the planner" }).click();
+        await actor.attemptsTo(openCalendar());
 
         // Then the planner shows the week that ends today.
         await expect(await actor.asks(weekTitle())).toHaveText(
@@ -111,7 +109,7 @@ atTheTurnOfTheMonth.describe(
       "The calendar opens on the account's month, marks its today, and Today returns to it",
       async ({ actor, page }) => {
         const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-        await actor.attemptsTo(openGroupCard("Alpha"), openScheduleEditor());
+        await actor.attemptsTo(openGroup("Alpha"), openScheduleEditor());
 
         const marked = page.locator('#calendar [aria-current="date"]');
         await expect(marked).toHaveAttribute("data-date", "2026-07-01");
@@ -129,7 +127,7 @@ atTheTurnOfTheMonth.describe(
         // When the price goes from 250 to 300 on 1 July in Warsaw,
         const answer = nextSaveAnswer(page);
         await actor.attemptsTo(
-          openGroupCard("Alpha"),
+          openGroup("Alpha"),
           editGroupInfo({ name: "Alpha", price: 300, currency: "UAH" }),
         );
         expect((await answer).status()).toBe(200);
@@ -304,19 +302,23 @@ atMidnight.describe(
     atMidnight(
       "The group editor, which names the zone beside “from today on”, says so too",
       async ({ actor, page }) => {
-        const { groupModal } = actor.abilityTo(BrowseTheWeb);
-        await actor.attemptsTo(openGroupCard("Alpha"));
-        await groupModal.enterEditMode();
-        await expect(groupModal.modal).toContainText(`Times are in ${WARSAW}.`);
-        await expect(groupModal.modal).not.toContainText(
+        const { groupPage } = actor.abilityTo(BrowseTheWeb);
+        await actor.attemptsTo(openGroup("Alpha"));
+        await groupPage.enterEditMode();
+        await expect(groupPage.section).toContainText(
+          `Times are in ${WARSAW}.`,
+        );
+        await expect(groupPage.section).not.toContainText(
           "This browser does not know",
         );
 
         await page.addInitScript(refuseZone, WARSAW);
+        // The address is the form's own, so the reload opens the form again.
         await page.reload();
-        await groupModal.enterEditMode();
-        await expect(groupModal.modal).toContainText(`Times are in ${WARSAW}.`);
-        await expect(groupModal.modal).toContainText(
+        await expect(groupPage.section).toContainText(
+          `Times are in ${WARSAW}.`,
+        );
+        await expect(groupPage.section).toContainText(
           "This browser does not know this time zone, so “today” is the date on this device.",
         );
       },

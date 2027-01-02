@@ -1,5 +1,6 @@
 import { promises as fs } from "fs";
 import type { Page } from "@playwright/test";
+import { PlacesBar } from "../ui/pages/places-bar";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { comeBackAfterAMinute } from "../ui/support/come-back";
@@ -32,10 +33,7 @@ import {
   undoImport,
 } from "../ui/screenplay/tasks/csv-tasks";
 import { askToClearAllData } from "../ui/screenplay/tasks/data-reset-tasks";
-import {
-  closeModalWithEscape,
-  openGroupCard,
-} from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 import { openPaymentMessageForMonth } from "../ui/screenplay/tasks/payment-tasks";
 
 /**
@@ -392,7 +390,7 @@ teacher.describe(
         const token = tokenOf(sessionToken);
         const {
           planner: screen,
-          groupModal,
+          groupPage,
           calendarEditor,
           accountPage,
         } = actor.abilityTo(BrowseTheWeb);
@@ -409,17 +407,17 @@ teacher.describe(
         );
 
         // when she adds a group from there,
-        await screen.openAddGroupModal();
+        await screen.openAddGroup();
 
         // then the form has the price and the currency,
-        await expect(groupModal.groupPriceInput).toHaveValue("450");
-        await expect(groupModal.groupCurrencySelect).toHaveValue("PLN");
-        await groupModal.groupNameInput.fill("Friday Juniors");
-        await groupModal.saveGroup();
+        await expect(groupPage.groupPriceInput).toHaveValue("450");
+        await expect(groupPage.groupCurrencySelect).toHaveValue("PLN");
+        await groupPage.groupNameInput.fill("Friday Juniors");
+        await groupPage.saveGroup();
         // and after the lesson dates the last step has the length.
         await calendarEditor.saveButton.click();
-        await expect(groupModal.lengthLine).toContainText("120 minutes");
-        await groupModal.saveGroup();
+        await expect(groupPage.lengthLine).toContainText("120 minutes");
+        await groupPage.saveGroup();
         await expect(indicator(page)).toHaveText(SAVED);
 
         const after = (await openServer(request, token)).groups.map(
@@ -440,16 +438,17 @@ teacher.describe(
       async ({ actor }) => {
         const {
           planner: screen,
-          groupModal,
+          groupPage,
           accountPage,
         } = actor.abilityTo(BrowseTheWeb);
         await actor.attemptsTo(openAccount());
-        await screen.openAddGroupModal();
-        await groupModal.cancelButton.click();
+        await screen.openAddGroup();
+        await groupPage.cancelButton.click();
 
-        await expect(groupModal.modal).toBeHidden();
+        await expect(groupPage.section).toBeHidden();
         await expect(accountPage.section).toBeHidden();
-        await expect(screen.groupCard("Monday Beginners")).toBeVisible();
+        await actor.abilityTo(BrowseTheWeb).places.openGroups();
+        await expect(screen.groupRow("Monday Beginners")).toBeVisible();
       },
     );
   },
@@ -521,7 +520,12 @@ teacher.describe("10.2 C17 Clear All Data — state transition testing", () => {
 
   for (const [way, leave] of [
     ["Keep my data", answerQuestion("Keep my data")],
-    ["Escape", closeModalWithEscape()],
+    [
+      "Escape",
+      async (actor: Actor) => {
+        await actor.abilityTo(BrowseTheWeb).page.keyboard.press("Escape");
+      },
+    ],
     [
       "A click beside the question",
       async (actor: Actor) => {
@@ -747,21 +751,20 @@ teacher.describe("10.2 C17 loading a file — state transition testing", () => {
 /** The ways off the page that the app itself offers, and where each leads. */
 const WAYS = [
   [
-    "Back to the planner",
+    "Calendar",
     (actor: Actor) =>
-      actor.abilityTo(BrowseTheWeb).accountPage.backButton.click(),
-    (page: Page) => page.getByTestId("group-card-name").first(),
+      actor.abilityTo(BrowseTheWeb).places.calendarButton.click(),
+    (page: Page) => page.getByRole("region", { name: /^Week / }),
   ],
   [
-    "+ Add Group",
-    (actor: Actor) =>
-      actor.abilityTo(BrowseTheWeb).planner.addGroupButton.click(),
-    (page: Page) => page.getByRole("dialog", { name: "Add Group" }),
+    "Groups",
+    (actor: Actor) => actor.abilityTo(BrowseTheWeb).places.groupsButton.click(),
+    (page: Page) => page.locator("#groupsPage"),
   ],
   [
     "the browser's Back",
     (actor: Actor) => actor.abilityTo(BrowseTheWeb).page.goBack(),
-    (page: Page) => page.getByTestId("group-card-name").first(),
+    (page: Page) => page.getByRole("region", { name: /^Week / }),
   ],
   [
     "a yes to Sign out",
@@ -847,7 +850,7 @@ teacher.describe(
       async ({ actor }) => {
         const { accountPage } = actor.abilityTo(BrowseTheWeb);
         await actor.attemptsTo(openAccount(), typeMessageText("Typed by her"));
-        await accountPage.backButton.click();
+        await actor.abilityTo(BrowseTheWeb).places.calendarButton.click();
         await actor.attemptsTo(answerQuestion("Discard it"), openAccount());
         await expect(accountPage.textInput).toHaveValue(TEXT);
       },
@@ -875,7 +878,7 @@ teacher.describe(
  * ------------------------------------------------------------------------- */
 
 const openMessage = [
-  openGroupCard("Monday Beginners"),
+  openGroup("Monday Beginners"),
   openPaymentMessageForMonth(MONTH),
 ];
 const firstLine = /^For June: 2 lessons/;
@@ -886,7 +889,7 @@ teacher.describe(
     teacher(
       "She is at the text, and one button brings back the same message with the new text",
       async ({ actor, page }) => {
-        const { reviewModal, accountPage, groupModal } =
+        const { reviewModal, accountPage, groupPage } =
           actor.abilityTo(BrowseTheWeb);
         await actor.attemptsTo(...openMessage);
         await expect(reviewModal.textarea).toHaveValue(firstLine);
@@ -905,11 +908,10 @@ teacher.describe(
         await accountPage.backToMessageButton.click();
         await expect(reviewModal.textarea).toHaveValue("June is June.");
 
-        // Cancel leads to the group, and Escape from there to the planner.
+        // Cancel leads to the page of the group, and the bar to all groups.
         await reviewModal.cancel();
-        await expect(groupModal.modal).toBeVisible();
-        await page.keyboard.press("Escape");
-        await expect(groupModal.modal).toBeHidden();
+        await expect(groupPage.section).toBeVisible();
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toHaveCount(2);
       },
     );
@@ -967,21 +969,18 @@ teacher.describe(
     teacher(
       "Back to the planner forgets the message, and Account from the header has no way to it",
       async ({ actor }) => {
-        const { reviewModal, accountPage, groupModal } =
+        const { reviewModal, accountPage, groupPage } =
           actor.abilityTo(BrowseTheWeb);
         await actor.attemptsTo(...openMessage);
         await reviewModal.editTextButton.click();
         await actor.attemptsTo(backToPlanner());
-        await expect(groupModal.modal).toHaveCount(0);
+        await expect(groupPage.section).toHaveCount(0);
 
         await actor.attemptsTo(openAccount());
         await expect(accountPage.backToMessageButton).toHaveCount(0);
 
-        await actor.attemptsTo(
-          backToPlanner(),
-          openGroupCard("Monday Beginners"),
-        );
-        await expect(groupModal.modal).toBeVisible();
+        await actor.attemptsTo(backToPlanner(), openGroup("Monday Beginners"));
+        await expect(groupPage.section).toBeVisible();
         await expect(reviewModal.modal).toHaveCount(0);
       },
     );
@@ -996,13 +995,10 @@ teacher.describe(
   "10.2 C19 three taps to the first message — scenario-based testing",
   () => {
     teacher(
-      "On a phone: the group, the month, Copy — and no scroll",
+      "On a phone: Groups, Copy message, Copy — and no scroll",
       async ({ actor, page }) => {
-        const {
-          planner: screen,
-          monthlyOverrides,
-          reviewModal,
-        } = actor.abilityTo(BrowseTheWeb);
+        const { places, groupsPage, reviewModal } =
+          actor.abilityTo(BrowseTheWeb);
         await page.setViewportSize({ width: 375, height: 667 });
         await page.evaluate(() => {
           const counted = window as unknown as { taps: number };
@@ -1019,8 +1015,8 @@ teacher.describe(
         // Each control is on the screen before she taps it. (A click of
         // Playwright would scroll to it without a word.)
         for (const control of [
-          screen.groupCard("Monday Beginners"),
-          monthlyOverrides.copyButton(MONTH),
+          places.groupsButton,
+          groupsPage.copyButton("Monday Beginners"),
           reviewModal.copyButton,
         ]) {
           await expect(control).toBeInViewport({ ratio: 1 });
@@ -1093,10 +1089,11 @@ teacher.describe(
         await expect(accountPage.priceInput).toHaveValue("999");
         await expect(accountPage.minutesInput).toHaveValue("90");
 
-        await accountPage.backButton.click();
+        await actor.abilityTo(BrowseTheWeb).places.calendarButton.click();
         await actor.attemptsTo(answerQuestion("Discard it"));
+        await new PlacesBar(page).openGroups();
         await expect(
-          screen.groupCard("Monday Beginners elsewhere"),
+          screen.groupRow("Monday Beginners elsewhere"),
         ).toBeVisible();
       },
     );
@@ -1121,6 +1118,31 @@ teacher.describe(
         expect((await readServer(request, token)).template?.body).toBe(
           "From elsewhere",
         );
+      },
+    );
+
+    // A dialog without a way out but its buttons. Chromium lets a page refuse
+    // Escape only for a while, and then closes the dialog itself (10.3, C18).
+    teacher(
+      "Escape many times: the conflict dialog stays modal",
+      async ({ actor, page, request, sessionToken }) => {
+        const token = tokenOf(sessionToken);
+        await actor.attemptsTo(openAccount(), typeMessageText("Typed by her"));
+        await comeBackAfterAMinute(page, () =>
+          editServer(request, token, (items) => ({
+            ...items,
+            template: "From elsewhere",
+          })),
+        );
+        await actor.abilityTo(BrowseTheWeb).accountPage.saveTextButton.click();
+        const conflict = page.locator("#conflictModal:modal");
+        await expect(conflict).toHaveCount(1);
+
+        for (let press = 1; press <= 8; press += 1) {
+          await page.keyboard.press("Escape");
+          // The page behind it stays out of reach for the whole time.
+          await expect(conflict, `press ${String(press)}`).toHaveCount(1);
+        }
       },
     );
 
@@ -1234,7 +1256,7 @@ teacher.describe(
       teacher(
         `${what} from Edit the text: the message is over, and no way leads to its group`,
         async ({ actor, page }, testInfo) => {
-          const { reviewModal, accountPage, groupModal } =
+          const { reviewModal, accountPage, groupPage } =
             actor.abilityTo(BrowseTheWeb);
           await actor.attemptsTo(...openMessage);
           await reviewModal.editTextButton.click();
@@ -1245,11 +1267,11 @@ teacher.describe(
           await expect(accountPage.backToMessageButton).toHaveCount(0);
 
           // The browser's Back goes to the address of the old group. It shows
-          // the planner, not an empty form that would save "Untitled Group".
+          // Groups, not an empty form that would save "Untitled Group".
           await page.goBack();
           await expect(accountPage.section).toBeHidden();
-          await expect(page.locator("#addGroupBtn")).toBeVisible();
-          await expect(groupModal.modal).toHaveCount(0);
+          await expect(page.locator("#groupsPage")).toBeVisible();
+          await expect(groupPage.section).toHaveCount(0);
         },
       );
     }
@@ -1262,7 +1284,7 @@ teacher.describe(
         await writeCsv(file);
         await actor.attemptsTo(
           importCsv(file),
-          openGroupCard("From Csv"),
+          openGroup("From Csv"),
           openPaymentMessageForMonth("2030-06"),
         );
         await reviewModal.editTextButton.click();
@@ -1280,7 +1302,7 @@ teacher.describe(
     teacher(
       "Load Backup from Edit the text, then Back to the planner: the planner, no dialog",
       async ({ actor, page }, testInfo) => {
-        const { reviewModal, accountPage, groupModal } =
+        const { reviewModal, accountPage, groupPage } =
           actor.abilityTo(BrowseTheWeb);
         const file = testInfo.outputPath("mine.json");
         await actor.attemptsTo(openAccount());
@@ -1296,8 +1318,9 @@ teacher.describe(
           answerQuestion("Replace my planner"),
           backToPlanner(),
         );
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toHaveCount(2);
-        await expect(groupModal.modal).toHaveCount(0);
+        await expect(groupPage.section).toHaveCount(0);
       },
     );
 

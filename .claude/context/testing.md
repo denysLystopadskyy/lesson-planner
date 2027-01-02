@@ -574,7 +574,9 @@ How the tests are built and run. Each rule names the batch that decided it.
   one.
 - **Frozen testids:** `copy-payment-message`, `group-card-lesson-count`,
   `group-card-name`, `month-lesson-count`, `month-name`, `month-total`,
-  `price-per-lesson`. **Frozen dataset hooks:** `groupName`, `groupIndex`,
+  `price-per-lesson`. Since batch [10.3](../../docs/plan/p10-03-three-places.md)
+  `group-card-name` and `group-card-lesson-count` are in a row of the page Groups,
+  and the count is the one of the month on show. **Frozen dataset hooks:** `groupName`, `groupIndex`,
   `monthKey`, `weekday`, `date`, `day`.
 - **Added since the freeze:** `sign-in-screen` (batch 6.3), the sign-in screen
   shown when she is signed out, sign-in is available and this browser holds no
@@ -717,10 +719,9 @@ by accident.
 - **Accessibility snapshots** (`toMatchAriaSnapshot`) are the standard assertion
   for components with complex structure: the calendar grid, month-override
   rows, and dialogs.
-- **Structure snapshots anchor on the dialog panel, not the overlay.** The React
-  port gives the overlay `role="dialog"`, which the legacy markup did not have.
-  At the panel (`#groupModal .modal`) the accessibility tree was the same for
-  both. The page objects expose `panel` for this.
+- **Structure snapshots anchor on the page section, or on the dialog panel and
+  not its overlay.** The page objects expose `section` and `panel` for this. A
+  group is a page (`#groupPage`) since batch 10.3, and no dialog.
 - **Layout is checked in three kinds of check** (owner decision, 2026-09-06,
   batch [2a.3f](../../docs/plan/p2a-03f-layout-fix-visual-checks.md)). The port
   had shipped a broken header that a fully green behavioural suite could not
@@ -771,6 +772,19 @@ is not coverage. GitHub Actions is the container runtime.
   update changes font rendering, regenerate them rather than trust them. Batch
   [5.10](../../docs/plan/p5-10-dead-test-door.md) recorded this anomaly on
   macOS 27.0.1.
+- **"The planner is shown" is the bar of the three places** (batch 10.3):
+  `getByRole("navigation", { name: "Places" })`. Calendar shows no group rows and
+  no **+ Add Group**, so a check that one of these is absent passes with nothing
+  tested. Go to Groups first (`openGroups`).
+- **Before a picture the mouse leaves the page** (batch 10.3), or the button of
+  the last click has its hover look in the baseline.
+- **A small difference keeps the old picture.** `--update-snapshots` writes a file
+  only when the comparison fails, and a few pixels do not fail it. To make the
+  macOS set again use `--update-snapshots=all`, and look at every picture (batch
+  10.3: two kept an old hover look).
+- **Compare the macOS and the Linux picture of a screen by eye.** A line that just
+  fits on one of them breaks on the other, and then on a real phone too (batch
+  10.3: the start card had 0.4 pixels to spare).
 - **A picture waits for the fonts** (batch 10.1). The `page` fixture waits once
   after the first layout, and the visual spec waits again before each picture.
 - Emoji icons were a source of pixel changes. Batch

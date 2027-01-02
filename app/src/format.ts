@@ -23,13 +23,21 @@ export const currencyChoices = (stored: string): readonly string[] =>
     : [stored, ...SUPPORTED_CURRENCIES];
 
 /**
- * `formatCurrency` for the screen (DEF-045). A stored code that `Intl` refuses
- * is shown as text, so the page still opens. The payment message keeps
- * `formatCurrency`, which refuses to write a message with such a code.
+ * An amount for the screen. It always starts with the three-letter code (the
+ * owner, batch 10.1, call 8), also for an imported currency that has a sign:
+ * "EUR 20.00". For UAH and PLN that is what `formatCurrency` gives.
+ *
+ * A stored code that `Intl` refuses is shown as text, so the page still opens
+ * (DEF-045). The payment message keeps `formatCurrency`, which refuses to write
+ * a message with such a code.
  */
 export const showCurrency = (amount: number, currency: string): string => {
   try {
-    return formatCurrency(amount, currency);
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+      currencyDisplay: "code",
+    }).format(amount);
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
     return `${currency}\u00a0${amount.toFixed(2)}`;

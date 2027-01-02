@@ -106,23 +106,41 @@ export const SignOutQuestion = ({
   </QuestionDialog>
 );
 
-/** Also asked in the review step, before **Edit the text** leaves it. */
+/**
+ * Asked before something typed is lost: on Account, in the review step, and on
+ * each page that changes a group (batch 10.3).
+ */
 export const DiscardQuestion = ({
+  about = "text",
   onDiscard,
   onKeep,
 }: {
+  /** What would be lost: the words say "dates" for the lesson dates. */
+  about?: "text" | "dates";
   onDiscard: () => void;
   onKeep: () => void;
 }) => (
   <QuestionDialog
     id="discardQuestion"
-    title="Discard what you typed?"
+    title={
+      about === "dates"
+        ? "Discard the dates you have picked?"
+        : "Discard what you typed?"
+    }
     answers={[
-      { label: "Discard it", look: "quiet", onClick: onDiscard },
+      {
+        label: about === "dates" ? "Discard them" : "Discard it",
+        look: "quiet",
+        onClick: onDiscard,
+      },
       { label: "Keep editing", look: "primary", safe: true, onClick: onKeep },
     ]}
     onClose={onKeep}
   >
-    <p>It has not been saved yet.</p>
+    <p>
+      {about === "dates"
+        ? "They have not been saved yet."
+        : "It has not been saved yet."}
+    </p>
   </QuestionDialog>
 );

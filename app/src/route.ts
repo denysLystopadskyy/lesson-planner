@@ -17,11 +17,20 @@
  */
 
 import { isRealDate, mondayOf } from "./week";
-import type { DateKey } from "./types";
+import type { DateKey, MonthKey } from "./types";
 
 export type Route =
   | { view: "main" }
+  /** The list of groups, with a payment message in each row (batch 10.3). */
+  | { view: "groups" }
   | { view: "group"; id: string }
+  /** The pages that change a group (batch 10.3). Each has an address, so that
+   * the browser's Back leads to the page before it. */
+  | { view: "groupEdit"; id: string }
+  /** People and times alone: **Enter details** on Groups. */
+  | { view: "groupDetails"; id: string }
+  /** The lesson dates, at a month or at the current one. */
+  | { view: "groupDates"; id: string; month: MonthKey | null }
   | { view: "newGroup" }
   | { view: "account" }
   /** Account, at the text of the payment message (batch 10.2). */
@@ -52,6 +61,7 @@ export const parseRoute = (hash: string): Route => {
     return { view: "accountText" };
   }
   if (path === "/account/time-zone") return { view: "timeZone" };
+  if (path === "/groups") return { view: "groups" };
   if (path === "/setup") return { view: "setup" };
   if (path === "/group/new") return { view: "newGroup" };
 
@@ -66,12 +76,23 @@ export const parseRoute = (hash: string): Route => {
   // old link with a number falls through to the main screen (the design,
   // "Links").
   const item =
-    /^\/(group|lesson)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.exec(
+    /^\/(group|lesson)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/(.+))?$/.exec(
       path,
     );
   const id = item?.[2];
-  if (id !== undefined) {
-    return { view: item?.[1] === "lesson" ? "lesson" : "group", id };
+  if (id === undefined) return MAIN;
+  const page = item?.[3];
+  if (item?.[1] === "lesson") {
+    return page === undefined ? { view: "lesson", id } : MAIN;
+  }
+  if (page === undefined) return { view: "group", id };
+  if (page === "edit") return { view: "groupEdit", id };
+  if (page === "details") return { view: "groupDetails", id };
+  if (page === "dates") return { view: "groupDates", id, month: null };
+  const month = /^dates\/(\d{4}-\d{2})$/.exec(page)?.[1];
+  // Any day of the month will do: a month is real when its first day is.
+  if (month !== undefined && isRealDate(`${month}-01`)) {
+    return { view: "groupDates", id, month };
   }
 
   return MAIN;
@@ -82,6 +103,14 @@ export const formatRoute = (route: Route): string => {
   switch (route.view) {
     case "group":
       return `#/group/${route.id}`;
+    case "groups":
+      return "#/groups";
+    case "groupEdit":
+      return `#/group/${route.id}/edit`;
+    case "groupDetails":
+      return `#/group/${route.id}/details`;
+    case "groupDates":
+      return `#/group/${route.id}/dates${route.month === null ? "" : `/${route.month}`}`;
     case "lesson":
       return `#/lesson/${route.id}`;
     case "newGroup":

@@ -527,6 +527,7 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 
 ### 10.3 — Three places and the Groups page (#178)
 
+- **Status (2027-01-01):** built, in review. The [batch page](../../plan/p10-03-three-places.md) has the approved demo, the owner's answers and the tests.
 - **Needs:** 10.2; the demo approved.
 - **What she sees after the merge:** main page: only the week she knows. Groups on their own page.
 - **Delivers:** the bar Calendar, Groups, Account; the Groups page with **Copy message** in each row; a group is a page. Parts 1 and 3 of the note, without the counts. The toolbar goes. The save status, the conflict dialog and the undo after an import stay on every page. Old links keep working.
@@ -560,11 +561,11 @@ The file names of these batches are the builder's: the older lists for 8.8b and 
 Added on 2027-01-01, after the approval of this plan, because the owner gave a new rule. Rewritten the same evening to the rule that the owner confirmed at about 20:04 UTC. The design is [The cancel rule: owed lessons and the free lesson](../specs/2027-01-01-teacher-cancel-rule-design.md). **The owner approved the design on 2027-01-01 at about 22:00 UTC** ("Approve the design (Recommended)") and answered its two questions: a written-off lesson counts in "Earned", and a move always asks who wanted it.
 
 - **Why this number, and why here:** 8.11 is the first free number of Phase 8, and the number of a batch is its name, not its place. A letter of 8.8 would hide that it also changes the amounts, the counts and the database. It comes before the screens of 8.8b, because they are the first to write a cancelled or moved lesson.
-- **Status (2027-01-01):** built, in review. The [batch page](../../plan/p8-11-cancel-rule.md) has the tests and the release steps. Migration `0004` runs before the merge.
+- **Status (2027-01-01):** built, in review. The [batch page](../../plan/p8-11-cancel-rule.md) has the tests and the release steps. Migration `0004` is on production since 2027-01-01, with the owner's yes; the merge is next.
 - **Goal:** one step calls a lesson off, with who, late or in time, and the new day now or later. The tables hold it, the free lesson and the write-off. No payment message changes because of it. The app can say what a group is owed.
 - **What she sees after the merge:** nothing new.
 - **Needs, before the work starts:** nothing is open. The design is approved, and the rules of 8.8a, 8.9a, 8.8b, 8.9b and 10.4 are merged.
-- **Needs, before the merge:** the owner's yes to the database change, migration `0004`. The approval of the design does not give it. The orchestrating session runs it: a trial on a temporary branch of Neon, then production.
+- **Needs, before the merge:** the owner's yes to the database change, migration `0004`. The approval of the design does not give it. The orchestrating session runs it: a trial on a temporary branch of Neon, then production. **Done on 2027-01-01,** with the owner's yes.
 - **Files:** `shared/planner/types.ts`, `lesson-life.ts`, `amounts.ts`, `lesson-lists.ts`, `counts.ts`, `changes.ts`; `app/src/message.ts`; `server/planner/store.ts`, `save.ts`; the built entry `api/[...all].js`; `db/schema.ts` with one migration (`0004`, the next free number on 2027-01-01); `db/runbooks/restore-planner.sql`; `data-modeling.md`, where the drafts DM-47 to DM-50 become rules, DM-35, DM-38 and DM-40 are changed, and the new rule numbers are checked; the block "Names that several batches share" above. The design lists the merged tests that become wrong.
 - **Test focus, with ISTQB techniques** (component testing; the server, the migration and the runbook on PGlite are component integration testing):
   - decision table testing: who × late or in time × the new day now or later × an ordinary or a free lesson, with the payment, "Earned", "Owed" and the counts as results;

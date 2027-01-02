@@ -2,7 +2,7 @@ import { configureTest, expect } from "../ui/fixtures/test";
 import { plannerState } from "../ui/support/planner-state";
 import { buildGroup } from "../ui/support/test-data";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 import { openScheduleEditor } from "../ui/screenplay/tasks/schedule-tasks";
 import { serverGroups, tokenOf } from "../ui/support/server-state";
 
@@ -32,7 +32,7 @@ forwardRollover.describe(
       "December steps forward into January of the next year",
       async ({ actor }) => {
         const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-        await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+        await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
         await calendarEditor.monthSelect.selectOption("11");
         await calendarEditor.nextMonthButton.click();
@@ -55,7 +55,7 @@ backwardRollover.describe(
       "January steps back into December of the previous year",
       async ({ actor }) => {
         const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-        await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+        await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
         await calendarEditor.monthSelect.selectOption("0");
         await calendarEditor.prevMonthButton.click();
@@ -74,7 +74,7 @@ todayReturns.describe("Calendar navigation — boundary value analysis", () => {
     "Today returns to the pinned month from anywhere",
     async ({ actor }) => {
       const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+      await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
       await calendarEditor.setMonthYear(2031, 0);
       await expect(calendarEditor.yearInput).toHaveValue("2031");
@@ -95,7 +95,7 @@ malformedYear.describe("Calendar navigation — boundary value analysis", () => 
     "A one-digit year cannot produce a corrupt month key",
     async ({ actor, request, sessionToken }) => {
       const { calendarEditor } = actor.abilityTo(BrowseTheWeb);
-      await actor.attemptsTo(openGroupCard(GROUP), openScheduleEditor());
+      await actor.attemptsTo(openGroup(GROUP), openScheduleEditor());
 
       // When a single digit is typed into the year
       await calendarEditor.yearInput.fill("5");

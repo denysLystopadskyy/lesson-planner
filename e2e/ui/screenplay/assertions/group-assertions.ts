@@ -3,13 +3,13 @@ import { formatCurrency } from "../../support/formatters";
 import { BrowseTheWeb } from "../abilities/browse-the-web";
 import type { Assertion } from "../actor";
 
-export const groupCardVisible =
+export const groupRowVisible =
   (name: string): Assertion =>
   async (actor) => {
     const web = actor.abilityTo(BrowseTheWeb);
     await expect(
-      web.planner.groupCard(name),
-      "updated group card should be visible",
+      web.planner.groupRow(name),
+      "the row of the group should be visible",
     ).toBeVisible();
   };
 
@@ -26,15 +26,11 @@ export const groupInfoUpdated =
   async (actor) => {
     const web = actor.abilityTo(BrowseTheWeb);
     await expect(
-      web.groupModal.nameDisplay,
+      web.groupPage.title,
       "updated group name should be visible",
     ).toHaveText(name);
     await expect(
-      web.groupModal.currencyDisplay,
-      "updated group currency should be visible",
-    ).toHaveText(currency);
-    await expect(
-      web.groupModal.priceDisplay,
-      "updated group price should be visible",
+      web.groupPage.priceDisplay,
+      "updated group price and currency should be visible",
     ).toHaveText(formatCurrency(price, currency));
   };

@@ -8,7 +8,7 @@ import {
   pickMonthContext,
   randomDatesInMonth,
 } from "../ui/support/test-data";
-import { openGroupCard } from "../ui/screenplay/tasks/group-tasks";
+import { openGroup } from "../ui/screenplay/tasks/group-tasks";
 import {
   copyAndClosePaymentMessage,
   openPaymentMessageForMonth,
@@ -16,7 +16,7 @@ import {
 import { reviewMessageText } from "../ui/screenplay/questions/review-questions";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import { expectAriaSnapshot } from "../ui/support/aria-snapshot";
-import { copyPaymentMessageDisabled } from "../ui/screenplay/assertions/monthly-assertions";
+import { noPaymentMessageToCopy } from "../ui/screenplay/assertions/monthly-assertions";
 import { FIXED_NOW } from "../ui/support/clock";
 
 /**
@@ -69,7 +69,7 @@ generateMessageTest.describe(
       async ({ actor }) => {
         // Given a group with lessons in one month and a saved template
         // When the payment message for that month is opened
-        await actor.attemptsTo(openGroupCard(messageGroup.name));
+        await actor.attemptsTo(openGroup(messageGroup.name));
         await actor.attemptsTo(openPaymentMessageForMonth(messageContext.key));
 
         // The dialog's shape is an accessibility smoke check; the value
@@ -140,7 +140,7 @@ copyMessageTest.describe(
       "Copy and close puts the message on the clipboard and shuts the dialog",
       async ({ actor }) => {
         // Given the review dialog open on a month with lessons
-        await actor.attemptsTo(openGroupCard(copyGroup.name));
+        await actor.attemptsTo(openGroup(copyGroup.name));
         await actor.attemptsTo(openPaymentMessageForMonth(copyContext.key));
         const expectedMessage = await actor.asks(reviewMessageText());
 
@@ -188,10 +188,10 @@ emptyMonthTest.describe("Payment messages — equivalence partitioning", () => {
     async ({ actor }) => {
       // Given a group with no lessons at all
       // When its card is opened
-      await actor.attemptsTo(openGroupCard(emptyGroup.name));
+      await actor.attemptsTo(openGroup(emptyGroup.name));
 
-      // Then the current month's row has its copy control disabled.
-      await actor.verifies(copyPaymentMessageDisabled(emptyMonthKey));
+      // Then the current month's row has no copy control.
+      await actor.verifies(noPaymentMessageToCopy(emptyMonthKey));
     },
   );
 });

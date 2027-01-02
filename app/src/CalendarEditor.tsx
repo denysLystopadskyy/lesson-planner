@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type Ref,
+} from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "./icons";
 import { cx } from "./cx";
 import styles from "./CalendarEditor.module.css";
@@ -30,7 +37,14 @@ import type { DateKey, MonthKey, MonthOverride } from "./types";
  * discard cleanly.
  */
 
+/** What the page asks it before **Done**, and before she leaves. */
+export type CalendarEditorHandle = {
+  /** The price field holds text that is not a number. */
+  hasUnreadablePrice: () => boolean;
+};
+
 type Props = {
+  ref: Ref<CalendarEditorHandle>;
   year: number;
   monthIndex: number;
   onMonthChange: (year: number, monthIndex: number) => void;
@@ -44,12 +58,12 @@ type Props = {
   getToday: () => DateKey;
   /** Why the last Done was refused, or null. */
   refusal: string | null;
-  /** `priceUnreadable`: the price field holds text that is not a number. */
-  onDone: (priceUnreadable: boolean) => void;
+  onDone: () => void;
   onCancel: () => void;
 };
 
 export const CalendarEditor = ({
+  ref,
   year,
   monthIndex,
   onMonthChange,
@@ -119,6 +133,9 @@ export const CalendarEditor = ({
   const movedByKey = useRef(false);
   const grid = useRef<HTMLDivElement>(null);
   const priceInput = useRef<HTMLInputElement>(null);
+  useImperativeHandle(ref, () => ({
+    hasUnreadablePrice: () => priceInput.current?.validity.badInput ?? false,
+  }));
 
   // Focus the entry cell when the editor opens. Without this focus falls to
   // <body>: the pencil that had it unmounts and `#monthlySection` is hidden, so
@@ -593,7 +610,7 @@ export const CalendarEditor = ({
         </p>
       )}
 
-      <div className="dialog-actions">
+      <div className="dialog-actions no-rule">
         <button
           id="cancelDateChangesBtn"
           type="button"
@@ -606,9 +623,7 @@ export const CalendarEditor = ({
           id="saveDateChangesBtn"
           type="button"
           className="primary"
-          onClick={() => {
-            onDone(priceInput.current?.validity.badInput ?? false);
-          }}
+          onClick={onDone}
         >
           Done
         </button>

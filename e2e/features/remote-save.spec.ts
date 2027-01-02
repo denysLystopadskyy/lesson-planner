@@ -1,5 +1,6 @@
 import type { Dialog, Page, Request } from "@playwright/test";
 import { CLOSED } from "../../shared/planner/messages.ts";
+import { PlacesBar } from "../ui/pages/places-bar";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { BrowseTheWeb } from "../ui/screenplay/abilities/browse-the-web";
 import { plannerState } from "../ui/support/planner-state";
@@ -12,11 +13,11 @@ import { nextSaveAnswer } from "../ui/support/save-signal";
 import { buildGroup } from "../ui/support/test-data";
 import {
   addGroup,
-  closeModalWithEscape,
   deleteGroup,
   editGroupInfo,
-  openGroupCard,
+  openGroup,
 } from "../ui/screenplay/tasks/group-tasks";
+import { openCalendar } from "../ui/screenplay/tasks/place-tasks";
 import {
   backToPlanner,
   openAccount,
@@ -74,23 +75,24 @@ const indicator = (page: Page) => page.locator("#syncIndicator");
 const SAVED = /^Saved \d\d:\d\d$/;
 const RETRYING = "Not saved — retrying";
 
-type RenderedState = { cards: number; indicator: string };
+type RenderedState = { shown: boolean; indicator: string };
 
 /**
- * Records every state the page renders from now on: how many group cards are
- * on screen, and what the indicator says. A `MutationObserver` runs after each
+ * Records every state the page renders from now on: whether the new
+ * group is on screen, and what the indicator says. A `MutationObserver` runs after each
  * change of the page, so a state that lasts for one render is recorded too. A
  * check from the spec would see only the states its own timing happens to hit.
  */
-const recordRenderedStates = (page: Page): Promise<void> =>
-  page.evaluate(() => {
+const recordRenderedStates = (page: Page, group: string): Promise<void> =>
+  page.evaluate((name) => {
     const states: RenderedState[] = [];
     (window as unknown as { renderedStates: RenderedState[] }).renderedStates =
       states;
     const record = () => {
       states.push({
-        cards: document.querySelectorAll('[data-testid="group-card-name"]')
-          .length,
+        // On its own page or in the list. The form holds it as a value, which
+        // is not text, so what she only types does not count.
+        shown: document.body.textContent.includes(name),
         indicator: document.getElementById("syncIndicator")?.textContent ?? "",
       });
     };
@@ -100,7 +102,7 @@ const recordRenderedStates = (page: Page): Promise<void> =>
       characterData: true,
     });
     record();
-  });
+  }, group);
 
 const renderedStates = (page: Page): Promise<RenderedState[]> =>
   page.evaluate(
@@ -133,7 +135,7 @@ signedIn.describe(
         // Checklist item 1 — when she adds a group,
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         // then the server holds it, and this browser holds no planner key.
         await expect
@@ -148,13 +150,13 @@ signedIn.describe(
 
         // Checklist item 2 — when she edits a price,
         await actor.attemptsTo(
-          openGroupCard("Monday Beginners"),
+          openGroup("Monday Beginners"),
           editGroupInfo({
             name: "Monday Beginners",
             price: 320,
             currency: "UAH",
           }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         await expect
           .poll(
@@ -210,7 +212,7 @@ signedIn.describe(
         // When she adds a group,
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
 
         // Then the indicator says it is saving, not saved — during the
@@ -235,22 +237,20 @@ signedIn.describe(
         // once her edit is on screen,
         await page.route(SAVE_ROUTES, () => undefined);
         // and every state the page renders from now on is recorded,
-        await recordRenderedStates(page);
+        await recordRenderedStates(page, "Friday Juniors");
 
         // When she adds a group,
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         await expect(indicator(page)).toHaveText("Saving…");
 
         // Then no state of the page showed the new group beside "Saved".
         const states = await renderedStates(page);
-        expect(states.some((state) => state.cards === 2)).toBe(true);
+        expect(states.some((state) => state.shown)).toBe(true);
         expect(
-          states.filter(
-            (state) => state.cards === 2 && SAVED.test(state.indicator),
-          ),
+          states.filter((state) => state.shown && SAVED.test(state.indicator)),
         ).toEqual([]);
       },
     );
@@ -276,7 +276,7 @@ signedIn.describe(
         // When she adds a group,
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
 
         // Then the indicator says the change is not saved,
@@ -285,6 +285,7 @@ signedIn.describe(
         await expect.poll(() => failedPuts).toBeGreaterThanOrEqual(2);
         await expect(indicator(page)).toHaveText(RETRYING);
         // and the edit is still on screen.
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toHaveText([
           "Friday Juniors",
           "Monday Beginners",
@@ -341,7 +342,7 @@ signedIn.describe(
         // When she adds a group,
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
 
         // Then the app asks the auth server for a fresh token, retries once,
@@ -384,7 +385,7 @@ signedIn.describe(
         // When she adds a group,
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
 
         // Then she is asked to sign in, the change is marked not saved, and the
@@ -393,6 +394,7 @@ signedIn.describe(
         await expect(page.getByText("Sign in to save")).toBeVisible();
         await expect(indicator(page)).toHaveText(RETRYING);
         expect(refusedPuts).toBeGreaterThanOrEqual(2);
+        await new PlacesBar(page).openGroups();
         await expect(page.getByTestId("group-card-name")).toHaveText([
           "Friday Juniors",
           "Monday Beginners",
@@ -448,11 +450,12 @@ signedIn.describe("C7 Review focus 2 — two devices — error guessing", () => 
       // When she adds a group here,
       await actor.attemptsTo(
         addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-        closeModalWithEscape(),
+        openCalendar(),
       );
 
       // Then both are saved, no dialog asks her anything, and the screen
       // loads the planner again (the revision rose by more than her save).
+      await new PlacesBar(page).openGroups();
       await expect(page.getByTestId("group-card-name")).toHaveText([
         "Added Elsewhere",
         "Friday Juniors",
@@ -490,13 +493,13 @@ signedIn.describe("C7 Review focus 2 — two devices — error guessing", () => 
 
       // When she changes the same group here,
       await actor.attemptsTo(
-        openGroupCard("Monday Beginners"),
+        openGroup("Monday Beginners"),
         editGroupInfo({
           name: "Monday Beginners",
           price: 320,
           currency: "UAH",
         }),
-        closeModalWithEscape(),
+        openCalendar(),
       );
 
       // Then a dialog names the group, and nothing is overwritten yet.
@@ -536,13 +539,16 @@ signedIn.describe("C7 Review focus 2 — two devices — error guessing", () => 
   // after more than 60 s, hidden and shown here by hand, with the page's clock
   // moved on.
   signedIn(
-    "A dialog opened before another device's save asks before its Save writes over it",
+    "A form opened before another device's save asks before its Save writes over it",
     async ({ actor, page, request, sessionToken }) => {
       if (sessionToken === null) throw new Error("signed in without a token");
       await expect(indicator(page)).toHaveText(SAVED);
 
-      // Given she opened her group and left the tab,
-      await actor.attemptsTo(openGroupCard("Monday Beginners"));
+      // Given she opened the form of her group and left the tab, (The page of
+      // the group holds no copy: a load is drawn there, `places.spec.ts` C12.)
+      const { groupPage } = actor.abilityTo(BrowseTheWeb);
+      await actor.attemptsTo(openGroup("Monday Beginners"));
+      await groupPage.enterEditMode();
       await page.evaluate(() => {
         const state = window as unknown as { shownState: string };
         state.shownState = "hidden";
@@ -563,11 +569,9 @@ signedIn.describe("C7 Review focus 2 — two devices — error guessing", () => 
         (window as unknown as { shownState: string }).shownState = "visible";
         document.dispatchEvent(new Event("visibilitychange"));
       });
-      // and renames the group in the same dialog,
-      const { groupModal } = actor.abilityTo(BrowseTheWeb);
-      await groupModal.enterEditMode();
-      await groupModal.groupNameInput.fill("Renamed Here");
-      await groupModal.saveGroup();
+      // and renames the group in the same form,
+      await groupPage.groupNameInput.fill("Renamed Here");
+      await groupPage.saveGroup();
 
       // then a dialog asks her, and the other device's price is still saved.
       await expect(
@@ -588,9 +592,9 @@ signedIn.describe("C7 Review focus 2 — two devices — error guessing", () => 
       );
 
       await actor.attemptsTo(
-        openGroupCard("Monday Beginners"),
+        openGroup("Monday Beginners"),
         editGroupInfo({ name: "Renamed Here", price: 300, currency: "UAH" }),
-        closeModalWithEscape(),
+        openCalendar(),
       );
       const dialog = page.getByRole("dialog", {
         name: "Changed on another device",
@@ -602,6 +606,7 @@ signedIn.describe("C7 Review focus 2 — two devices — error guessing", () => 
         .click();
 
       // Then the screen shows the account's group,
+      await new PlacesBar(page).openGroups();
       await expect(page.getByTestId("group-card-name")).toHaveText([
         "Renamed Elsewhere",
       ]);
@@ -643,7 +648,7 @@ signedIn.describe("C7 Review focus 2 — two devices — error guessing", () => 
       page.once("dialog", (confirm) => {
         void confirm.accept();
       });
-      await actor.attemptsTo(openGroupCard("Monday Beginners"), deleteGroup());
+      await actor.attemptsTo(openGroup("Monday Beginners"), deleteGroup());
 
       // Then the dialog says that its lessons changed elsewhere,
       const dialog = page.getByRole("dialog", {
@@ -657,6 +662,7 @@ signedIn.describe("C7 Review focus 2 — two devices — error guessing", () => 
       await dialog
         .getByRole("button", { name: "Use the saved version" })
         .click();
+      await new PlacesBar(page).openGroups();
       await expect(page.getByTestId("group-card-name")).toHaveText([
         "Monday Beginners",
       ]);
@@ -695,7 +701,7 @@ signedIn.describe(
         // When she adds a group and closes the tab,
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         const dialog = await closeTab(page);
 
@@ -712,7 +718,7 @@ signedIn.describe(
 
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         await expect(indicator(page)).toHaveText(RETRYING);
         const dialog = await closeTab(page);
@@ -730,7 +736,7 @@ signedIn.describe(
         const answer = nextSaveAnswer(page);
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         expect((await answer).status()).toBe(200);
         await expect(indicator(page)).toHaveText(SAVED);
@@ -777,13 +783,13 @@ datedGroupOnServer.describe(
         expect(before).toHaveLength(3);
 
         await actor.attemptsTo(
-          openGroupCard("Monday Beginners"),
+          openGroup("Monday Beginners"),
           editGroupInfo({
             name: "Monday Beginners",
             price: 320,
             currency: "UAH",
           }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
         await expect
           .poll(
@@ -819,7 +825,7 @@ signedIn.describe(
 
         await actor.attemptsTo(
           addGroup({ name: "Friday Juniors", price: 250, currency: "UAH" }),
-          closeModalWithEscape(),
+          openCalendar(),
         );
 
         const alert = page.getByRole("alert");

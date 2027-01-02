@@ -1,8 +1,8 @@
 import styles from "./SetupCard.module.css";
 
 /**
- * The one start for participants and usual times (batch 8.7): a card above the
- * week, while a group needs details. **Start** opens the group editor for one
+ * The one start for participants and usual times (batch 8.7): a card on
+ * Groups, while a group needs details. **Start** opens the form for one
  * group after another.
  */
 type Props = {

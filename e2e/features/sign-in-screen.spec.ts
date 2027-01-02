@@ -1,4 +1,5 @@
 import type { APIRequestContext, Page } from "@playwright/test";
+import { PlacesBar } from "../ui/pages/places-bar";
 import { configureTest, expect } from "../ui/fixtures/test";
 import { AccountPage } from "../ui/pages/account-page";
 import {
@@ -7,10 +8,8 @@ import {
   profileWith,
 } from "../ui/support/planner-keys";
 import { nextSaveAnswer } from "../ui/support/save-signal";
-import {
-  addGroup,
-  closeModalWithEscape,
-} from "../ui/screenplay/tasks/group-tasks";
+import { addGroup } from "../ui/screenplay/tasks/group-tasks";
+import { openCalendar } from "../ui/screenplay/tasks/place-tasks";
 import { clearAllData } from "../ui/screenplay/tasks/data-reset-tasks";
 import { plannerState } from "../ui/support/planner-state";
 import { mintToken } from "../ui/support/session-token";
@@ -51,7 +50,9 @@ emptyBrowser.describe("C9 Sign-in screen — state transition testing", () => {
         screen.getByRole("button", { name: "Sign in with Google" }),
       ).toBeVisible();
       // and none of the planner: no toolbar, no list, no header button.
-      await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+      await expect(
+        page.getByRole("navigation", { name: "Places" }),
+      ).toHaveCount(0);
       await expect(page.getByText("No groups yet")).toHaveCount(0);
       await expect(page.getByTestId("account-link")).toHaveCount(0);
     },
@@ -93,7 +94,9 @@ emptyBrowser.describe("C9 Sign-in screen — state transition testing", () => {
       // Then the screen is gone and her planner is there, saved to her
       // account.
       await expect(page.getByTestId(SCREEN)).toHaveCount(0);
-      await expect(page.locator("#addGroupBtn")).toBeVisible();
+      await expect(
+        page.getByRole("navigation", { name: "Places" }),
+      ).toBeVisible();
       await expect(page.locator("#syncIndicator")).toHaveText("");
     },
   );
@@ -108,7 +111,9 @@ signedInEmpty.describe(
       "Sign out: the sign-in screen, because this browser holds nothing",
       async ({ page }) => {
         // Given she is signed in, with her planner on screen,
-        await expect(page.locator("#addGroupBtn")).toBeVisible();
+        await expect(
+          page.getByRole("navigation", { name: "Places" }),
+        ).toBeVisible();
         await expect(page.getByTestId(SCREEN)).toHaveCount(0);
 
         // When she signs out (and confirms),
@@ -117,7 +122,9 @@ signedInEmpty.describe(
 
         // Then the page loads again and shows the sign-in screen.
         await expect(page.getByTestId(SCREEN)).toBeVisible();
-        await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+        await expect(
+          page.getByRole("navigation", { name: "Places" }),
+        ).toHaveCount(0);
       },
     );
   },
@@ -143,7 +150,9 @@ withLocalData.describe(
         // (batch 7.5, C4: no editable planner without a session).
         await expect(page.getByTestId(SCREEN)).toBeVisible();
         await expect(page.getByText("Monday Beginners")).toHaveCount(0);
-        await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+        await expect(
+          page.getByRole("navigation", { name: "Places" }),
+        ).toHaveCount(0);
       },
     );
   },
@@ -240,7 +249,9 @@ emptyBrowser.describe(
         await expect(page.getByText("Loading your planner…")).toHaveCount(0);
 
         // Then no planner is offered: no toolbar and no empty list.
-        await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+        await expect(
+          page.getByRole("navigation", { name: "Places" }),
+        ).toHaveCount(0);
         await expect(page.getByText("No groups yet")).toHaveCount(0);
       },
     );
@@ -361,7 +372,7 @@ emptyBrowser.describe(
           await page.reload();
 
           // Then it shows exactly one of the three results.
-          const planner = page.locator("#addGroupBtn");
+          const planner = page.getByRole("navigation", { name: "Places" });
           const screen = page.getByTestId(SCREEN);
           switch (partition.shows) {
             case "planner":
@@ -427,7 +438,9 @@ emptyBrowser.describe(
         await page.getByRole("button", { name: "Try again" }).click();
 
         // Then her planner opens.
-        await expect(page.locator("#addGroupBtn")).toBeVisible();
+        await expect(
+          page.getByRole("navigation", { name: "Places" }),
+        ).toBeVisible();
         await expect(cannotReach(page)).toHaveCount(0);
       },
     );
@@ -466,7 +479,9 @@ emptyBrowser.describe(
         // The request went out again, and the answer is the same screen.
         await expect.poll(() => session.count()).toBeGreaterThan(before);
         await expect(cannotReach(page)).toBeVisible();
-        await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+        await expect(
+          page.getByRole("navigation", { name: "Places" }),
+        ).toHaveCount(0);
       },
     );
   },
@@ -490,7 +505,9 @@ withLocalData.describe(
 
         await expect(cannotReach(page)).toBeVisible();
         await expect(page.getByText("Monday Beginners")).toHaveCount(0);
-        await expect(page.locator("#addGroupBtn")).toHaveCount(0);
+        await expect(
+          page.getByRole("navigation", { name: "Places" }),
+        ).toHaveCount(0);
       },
     );
   },
@@ -527,7 +544,10 @@ oldBrowserSignedIn.describe(
       "Signed in, an edit, Clear All and sign out leave every old key as it was",
       async ({ page, actor }) => {
         // Given an old browser, and her planner in her account, open,
-        await expect(page.getByText("Account Group")).toBeVisible();
+        await new PlacesBar(page).openGroups();
+        await expect(page.getByTestId("group-card-name")).toHaveText([
+          "Account Group",
+        ]);
         await expect(page.getByText("Old Copy Group")).toHaveCount(0);
 
         // When she adds a group and it is saved,
@@ -536,7 +556,7 @@ oldBrowserSignedIn.describe(
           addGroup({ name: "New Group", price: 10, currency: "PLN" }),
         );
         expect((await saved).status()).toBe(200);
-        await actor.attemptsTo(closeModalWithEscape());
+        await actor.attemptsTo(openCalendar());
 
         // clears all data, and it is saved,
         saved = nextSaveAnswer(page);
@@ -577,7 +597,9 @@ signedInEmpty.describe(
       "A later check says nobody is signed in: the planner stays",
       async ({ page }) => {
         // Given her planner is open,
-        await expect(page.locator("#addGroupBtn")).toBeVisible();
+        await expect(
+          page.getByRole("navigation", { name: "Places" }),
+        ).toBeVisible();
 
         // When the session is checked again, and the answer is "nobody",
         await answerSession(page, { current: { kind: "nobody" } });
@@ -596,7 +618,9 @@ signedInEmpty.describe(
         // (Until batch 10.2 the account button went with the session. It stays
         // now, because the backup is behind it: `account-page.spec.ts`.)
         await expect(page.getByTestId("account-link")).toBeVisible();
-        await expect(page.locator("#addGroupBtn")).toBeVisible();
+        await expect(
+          page.getByRole("navigation", { name: "Places" }),
+        ).toBeVisible();
         await expect(page.getByTestId(SCREEN)).toHaveCount(0);
         await expect(cannotReach(page)).toHaveCount(0);
 

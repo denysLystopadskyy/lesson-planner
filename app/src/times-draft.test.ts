@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GroupTimes } from "./lesson-times";
 import {
+  counted,
   daysToShow,
   draftOfTimes,
   groupsToSetUp,
@@ -261,5 +262,15 @@ describe("8.7 C26 the next group of the round — equivalence partitioning", () 
     ["after a group that is not there: none", "x", null],
   ])("%s", (_title, after, next) => {
     expect(nextToSetUp(groups, after, "2026-06-15")?.id ?? null).toBe(next);
+  });
+});
+
+describe("10.3 C10 a number with its word — boundary value analysis", () => {
+  it.each([
+    [0, "0 lessons"],
+    [1, "1 lesson"],
+    [2, "2 lessons"],
+  ])("%i is %s", (count, words) => {
+    expect(counted(count, "lesson", "lessons")).toBe(words);
   });
 });
