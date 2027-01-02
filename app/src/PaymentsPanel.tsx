@@ -9,7 +9,7 @@ import { chargedLessons } from "./message";
 import type { ShownGroup } from "./MoneyCard";
 import styles from "./Panel.module.css";
 import type { PlannerItems } from "./planner-sync";
-import { MONTH_NAMES, monthOf } from "./schedule";
+import { monthLabel } from "./schedule";
 import { counted } from "./times-draft";
 import type { MonthKey } from "./types";
 
@@ -25,9 +25,6 @@ type Props = {
   onCopyMessage: (groupId: Id) => void;
 };
 
-export const monthNameOf = (month: MonthKey): string =>
-  MONTH_NAMES[monthOf(`${month}-01`).monthIndex] ?? "";
-
 export const PaymentsPanel = ({
   items,
   groups,
@@ -42,40 +39,45 @@ export const PaymentsPanel = ({
   if (rows.length === 0) {
     return (
       <p className={cx(styles.note)}>
-        No lessons to pay for in {monthNameOf(month)}.
+        No lessons to pay for in {monthLabel(month)}.
       </p>
     );
   }
   return (
-    <ul className={cx(styles.list)}>
-      {rows.map(({ group, sign, count }) => (
-        <li key={group.id} className={cx(styles.message)}>
-          <span className={cx(styles.group)}>
-            <GroupBadge color={sign.color} letters={sign.letters} />
-            <span>{group.name}</span>
-          </span>
-          <p>
-            <strong>
-              {showCurrency(
-                (count * monthPriceMinor(group, month)) / 100,
-                group.currency,
-              )}
-            </strong>{" "}
-            <span className={cx(styles.about)}>
-              each person, {counted(count, "lesson", "lessons")}
+    <>
+      <p className={cx(styles.about)}>
+        {monthLabel(month)}: what each person pays
+      </p>
+      <ul className={cx(styles.list)}>
+        {rows.map(({ group, sign, count }) => (
+          <li key={group.id} className={cx(styles.message)}>
+            <span className={cx(styles.group)}>
+              <GroupBadge color={sign.color} letters={sign.letters} />
+              <span>{group.name}</span>
             </span>
-          </p>
-          <button
-            type="button"
-            aria-label={`Copy message: ${group.name}`}
-            onClick={() => {
-              onCopyMessage(group.id);
-            }}
-          >
-            <ClipboardIcon /> Copy message
-          </button>
-        </li>
-      ))}
-    </ul>
+            <p>
+              <span className={cx(styles.sum)}>
+                {showCurrency(
+                  (count * monthPriceMinor(group, month)) / 100,
+                  group.currency,
+                )}
+              </span>{" "}
+              <span className={cx(styles.about)}>
+                each person, {counted(count, "lesson", "lessons")}
+              </span>
+            </p>
+            <button
+              type="button"
+              aria-label={`Copy message: ${group.name}`}
+              onClick={() => {
+                onCopyMessage(group.id);
+              }}
+            >
+              <ClipboardIcon /> Copy message
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 };

@@ -17,7 +17,7 @@ export const UndoBar = ({
 }) => (
   <div id="undoBar" className={cx(styles.bar)}>
     <p role="status">{text}</p>
-    <button type="button" onClick={onUndo}>
+    <button type="button" className={cx(styles.undo)} onClick={onUndo}>
       Undo
     </button>
     <button

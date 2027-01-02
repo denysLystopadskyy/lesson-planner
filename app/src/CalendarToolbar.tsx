@@ -7,6 +7,8 @@ import { beside, periodTitle, type Shown } from "./period";
 /** The period on screen and the ways to another one (batch 10.4). */
 type Props = {
   shown: Shown;
+  /** Two lines, with the title between the arrows. */
+  isPhone: boolean;
   onShow: (next: Shown) => void;
   onToday: () => void;
   onView: (kind: PeriodKind) => void;
@@ -21,13 +23,25 @@ const VIEWS = [
 
 export const CalendarToolbar = ({
   shown,
+  isPhone,
   onShow,
   onToday,
   onView,
   onAddLesson,
-}: Props) => (
-  <div className={cx(styles.toolbar)}>
-    <div className={cx(styles.period)}>
+}: Props) => {
+  const today = (
+    <button type="button" onClick={onToday}>
+      Today
+    </button>
+  );
+  const title = (
+    <h2 id="calendar-heading" data-testid="period-title" tabIndex={-1}>
+      {periodTitle(shown)}
+    </h2>
+  );
+  // The order of the page is the order on the screen, also for the keyboard.
+  return (
+    <div className={cx(styles.toolbar)}>
       <button
         type="button"
         className={cx(styles.arrow)}
@@ -38,9 +52,7 @@ export const CalendarToolbar = ({
       >
         <ChevronLeftIcon size="18px" />
       </button>
-      <h2 id="calendar-heading" data-testid="period-title" tabIndex={-1}>
-        {periodTitle(shown)}
-      </h2>
+      {isPhone ? title : today}
       <button
         type="button"
         className={cx(styles.arrow)}
@@ -51,37 +63,36 @@ export const CalendarToolbar = ({
       >
         <ChevronRightIcon size="18px" />
       </button>
-      <button type="button" onClick={onToday}>
-        Today
+      {!isPhone && title}
+      {/* The focus stays on the arrow, so the new period is said (DEF-039). */}
+      <p className="sr-only" role="status">
+        {periodTitle(shown)}
+      </p>
+      <div className={cx(styles.views)} role="radiogroup" aria-label="View">
+        {VIEWS.map(([kind, name]) => (
+          <label key={kind} className={cx(styles.view)}>
+            <input
+              type="radio"
+              name="calendar-view"
+              value={kind}
+              checked={kind === shown.kind}
+              onChange={() => {
+                onView(kind);
+              }}
+            />
+            {name}
+          </label>
+        ))}
+      </div>
+      {isPhone && today}
+      <button
+        id="addLessonBtn"
+        type="button"
+        className={cx("primary", styles.add)}
+        onClick={onAddLesson}
+      >
+        <span aria-hidden="true">+ </span>Add lesson
       </button>
     </div>
-    {/* The focus stays on the arrow, so the new period is said (DEF-039). */}
-    <p className="sr-only" role="status">
-      {periodTitle(shown)}
-    </p>
-    <div className={cx(styles.views)} role="radiogroup" aria-label="View">
-      {VIEWS.map(([kind, name]) => (
-        <label key={kind} className={cx(styles.view)}>
-          <input
-            type="radio"
-            name="calendar-view"
-            value={kind}
-            checked={kind === shown.kind}
-            onChange={() => {
-              onView(kind);
-            }}
-          />
-          {name}
-        </label>
-      ))}
-    </div>
-    <button
-      id="addLessonBtn"
-      type="button"
-      className={cx("primary", styles.add)}
-      onClick={onAddLesson}
-    >
-      <span aria-hidden="true">+ </span>Add lesson
-    </button>
-  </div>
-);
+  );
+};

@@ -4,19 +4,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3) var(--space-4);
-  margin-bottom: var(--space-4);
-}
-
-.period {
-  display: flex;
-  align-items: center;
   gap: var(--space-3);
-  min-width: 0;
 }
 
-.period h2 {
-  margin: 0;
+.toolbar h2 {
+  min-width: 0;
+  margin: 0 auto 0 var(--space-3);
   font: var(--type-title-card);
   font-variant-numeric: var(--digits);
 }
@@ -31,7 +24,6 @@
 }
 
 .toolbar .add {
-  margin-left: auto;
   white-space: nowrap;
 }
 
@@ -93,11 +85,11 @@
   }
 }
 
-/* The title keeps its width, so the arrows stand still from week to week. */
-@media (width >= 40rem) {
-  .period h2 {
-    min-width: 168px;
-    text-align: center;
+@media (width >= 80rem) {
+  .toolbar h2 {
+    font: var(--type-title-section);
+    font-variant-numeric: var(--digits);
+    line-height: 2rem;
   }
 }
 
@@ -106,13 +98,14 @@
   .toolbar button,
   .arrow.arrow {
     min-height: var(--control-height-compact);
-    padding-block: var(--space-2);
+    padding: var(--space-2) var(--space-4);
     font: var(--type-caption);
     font-weight: 600;
   }
 
   .arrow.arrow {
-    width: var(--control-height-compact);
+    width: 36px;
+    padding: 0;
   }
 
   .view {
@@ -123,25 +116,38 @@
 }
 
 @media (width < 40rem) {
-  .period {
-    justify-content: space-between;
-    width: 100%;
-  }
-
-  .period h2 {
-    flex: 1;
-    line-height: 1.5rem;
+  /* The arrows have 44 pixels each, with a gap of 8, and the title the rest. */
+  .toolbar h2 {
+    flex: 1 0 calc(100% - 104px);
+    margin: 0;
+    line-height: 1.375rem;
     text-align: center;
   }
 
   .view,
   .toolbar button {
-    padding-inline: var(--space-4);
+    padding-inline: 10px;
     font: var(--type-caption);
     font-weight: 600;
   }
 
   .arrow.arrow {
     padding: 0;
+  }
+
+  .toolbar .add {
+    flex: 1;
+  }
+}
+
+/* The smallest phone: the three controls of the second line have 288 pixels. */
+@media (width < 22.5rem) {
+  .view,
+  .toolbar button {
+    padding-inline: 6px;
+  }
+
+  .add > span {
+    display: none;
   }
 }

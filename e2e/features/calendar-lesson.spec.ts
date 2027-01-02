@@ -243,7 +243,7 @@ signedIn.describe(
         await expect(
           panel.getByRole("button", { name: "Change the start time" }),
         ).toHaveCount(0);
-        await expect(panel).toContainText("usual times");
+        await expect(panel).toContainText("no usual time yet");
         // The word comes with batch 8.8b (call 2 of the approved demo).
         await expect(calendar.section).not.toContainText("To confirm");
         await panel.getByRole("button", { name: "Open the group" }).click();

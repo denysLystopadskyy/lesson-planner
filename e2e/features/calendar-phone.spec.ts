@@ -103,7 +103,7 @@ signedIn.describe("10.4 C30 the first screen — checklist-based testing", () =>
           calendar.nextButton,
           calendar.todayButton,
           calendar.addLessonButton,
-          page.getByRole("button", { name: "Show", exact: true }),
+          page.getByRole("button", { name: "Show: all" }),
         ]) {
           expect((await boxOf(button)).bottom).toBeLessThanOrEqual(bar);
         }

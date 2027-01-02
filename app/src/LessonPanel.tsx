@@ -34,6 +34,8 @@ type Props = {
   drawn: CalendarLesson;
   group: GroupItem;
   onOpenGroup: () => void;
+  /** The number of people and the usual times of the group. */
+  onEnterDetails: () => void;
   onSaveTime: (to: TimeKey | null) => void;
   /** Runs at once, or after her yes when she has typed something. */
   leave: (then: () => void) => void;
@@ -56,12 +58,15 @@ export const LessonPanel = ({
   drawn,
   group,
   onOpenGroup,
+  onEnterDetails,
   onSaveTime,
   leave,
 }: Props) => {
   const [isChanging, setIsChanging] = useState(false);
   const change = useRef<HTMLButtonElement>(null);
   const price = priceText(group, lesson);
+  const hasTime = canChangeTime(lesson, group);
+  const needsTimes = lesson.status === "planned" && !hasTime;
   if (isChanging) {
     return (
       <TimeForm
@@ -90,12 +95,10 @@ export const LessonPanel = ({
             {lesson.startTime ?? "No time"}, {lesson.minutes} minutes
           </dd>
         </div>
-        {drawn.state !== null && (
-          <div>
-            <dt>State</dt>
-            <dd>{drawn.state}</dd>
-          </div>
-        )}
+        <div>
+          <dt>State</dt>
+          <dd>{drawn.state ?? "Planned"}</dd>
+        </div>
         {price !== null && (
           <div>
             <dt>Price</dt>
@@ -103,13 +106,19 @@ export const LessonPanel = ({
           </div>
         )}
       </dl>
-      {lesson.status === "planned" && !canChangeTime(lesson, group) && (
+      {needsTimes && (
         <p className={cx(styles.note)}>
-          To give this lesson a time, open the group and enter its usual times.
+          This group has no usual time yet. Set it first, then one lesson can
+          have its own time.
         </p>
       )}
       <div className={cx(styles.actions)}>
-        {canChangeTime(lesson, group) && (
+        {needsTimes && (
+          <button type="button" onClick={onEnterDetails}>
+            Enter details
+          </button>
+        )}
+        {hasTime && (
           <button
             ref={change}
             type="button"

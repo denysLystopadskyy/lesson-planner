@@ -233,6 +233,7 @@ export const App = () => {
     replace,
     close,
     closeTo,
+    swap,
   } = useHashRoute(() => {
     setHeld(editor.current?.hasTyped() === true ? route : null);
   });
@@ -284,10 +285,13 @@ export const App = () => {
   /** What is open beside the calendar, for the address that it was opened on. */
   const [openPanel, setOpenPanel] = useState<{
     panel: CalendarPanel;
-    on: Route;
+    on: string;
   } | null>(null);
-  if (openPanel !== null && openPanel.on !== route) setOpenPanel(null);
-  const panel = openPanel?.on === route ? openPanel.panel : null;
+  const isPanelHere = openPanel?.on === formatRoute(route);
+  if (openPanel !== null && !isPanelHere) setOpenPanel(null);
+  const panel = isPanelHere ? openPanel.panel : null;
+  /** The day that she chose in the month on a phone, or that her step was about. */
+  const [chosenDay, setChosenDay] = useState<DateKey | null>(null);
   /**
    * The step that the bar takes back. It ends with the next edit, and with a
    * load from another device, as the undo of an import does (DEF-062).
@@ -297,8 +301,11 @@ export const App = () => {
     elsewhere: number;
   } | null>(null);
   const [focusAfterStep, setFocusAfterStep] = useState<FocusPoint | null>(null);
-  /** The groups after this one whose number of people is not known. */
-  const [numbersToEnter, setNumbersToEnter] = useState<readonly Id[]>([]);
+  /** **Enter it**: the groups after this one, and how many there are in all. */
+  const [numbersToEnter, setNumbersToEnter] = useState<{
+    rest: readonly Id[];
+    total: number;
+  } | null>(null);
   // Sign-in is not in the store. The session is a cookie read through the auth
   // client's own hook, and the store only learns whether to run in remote
   // mode, from `RemoteGate`. The rule is in
@@ -749,6 +756,7 @@ export const App = () => {
    */
   const showPeriod = (next: Shown, how: typeof go) => {
     setOpenPanel(null);
+    setChosenDay(null);
     setView(next.kind);
     const target = routeOfShown(next, today);
     if (formatRoute(target) !== formatRoute(route)) how(target);
@@ -765,7 +773,10 @@ export const App = () => {
 
   const closeCalendarPanel = () => {
     if (openLesson === null) setOpenPanel(null);
-    else closeTo(routeOfShown(shownPeriod, today));
+    else {
+      setChosenDay(openLesson.localDate);
+      closeTo(routeOfShown(shownPeriod, today));
+    }
   };
 
   /** Adds a lesson, or says why not. */
@@ -779,6 +790,7 @@ export const App = () => {
       setHidden(new Set([...hidden].filter((other) => other !== groupId)));
     }
     showPeriod({ kind: shownPeriod.kind, date }, go);
+    setChosenDay(date);
     setFocusAfterStep({ kind: "lesson", id });
     return null;
   };
@@ -806,8 +818,10 @@ export const App = () => {
       holds(periodOf(shownPeriod.kind, shownPeriod.date), date)
         ? shownPeriod
         : { kind: shownPeriod.kind, date },
-      go,
+      // The address of its lesson goes: the lesson can be gone.
+      openLesson === null ? go : swap,
     );
+    setChosenDay(date);
     setFocusAfterStep(
       step.kind === "time"
         ? { kind: "lesson", id: lesson.id }
@@ -816,13 +830,14 @@ export const App = () => {
   };
 
   /** **Enter it**: one group after another, and then back to the calendar. */
-  const enterNumbers = ([first, ...rest]: readonly Id[]) => {
+  const enterNumbers = (ids: readonly Id[]) => {
+    const [first, ...rest] = ids;
     if (first === undefined) return;
-    setNumbersToEnter(rest);
+    setNumbersToEnter({ rest, total: ids.length });
     go({ view: "groupDetails", id: first });
   };
-  if (numbersToEnter.length > 0 && shown.view !== "groupDetails") {
-    setNumbersToEnter([]);
+  if (numbersToEnter !== null && shown.view !== "groupDetails") {
+    setNumbersToEnter(null);
   }
 
   /** From the head of a page: the way back leads to its top. */
@@ -1023,6 +1038,11 @@ export const App = () => {
               isUnderQuestion={question !== null || asksToDiscard}
               undoText={undoText}
               focusAfterStep={focusAfterStep}
+              onFocused={() => {
+                setFocusAfterStep(null);
+              }}
+              chosenDay={chosenDay}
+              onChooseDay={setChosenDay}
               onShow={(next) => {
                 guarded(() => {
                   showPeriod(next, go);
@@ -1036,7 +1056,7 @@ export const App = () => {
               onView={(kind) => {
                 guarded(() => {
                   keepView(() => window.localStorage, kind);
-                  showPeriod(inView(kind, shownPeriod, today), replace);
+                  showPeriod(inView(kind, shownPeriod, today), swap);
                 });
               }}
               onHidden={setHidden}
@@ -1044,14 +1064,14 @@ export const App = () => {
               onOpenPanel={(next) => {
                 guarded(() => {
                   if (openLesson === null) {
-                    setOpenPanel({ panel: next, on: route });
+                    setOpenPanel({ panel: next, on: formatRoute(route) });
                     return;
                   }
                   // A lesson has an address of its own, and the panel belongs
                   // to the one of the period.
                   const on = routeOfShown(shownPeriod, today);
-                  replace(on);
-                  setOpenPanel({ panel: next, on });
+                  swap(on);
+                  setOpenPanel({ panel: next, on: formatRoute(on) });
                 });
               }}
               onClose={() => {
@@ -1186,13 +1206,23 @@ export const App = () => {
               timeZone={items.timeZone}
               today={today}
               signs={signs}
+              {...(numbersToEnter !== null &&
+                numbersToEnter.total > 1 && {
+                  progress: {
+                    position: numbersToEnter.total - numbersToEnter.rest.length,
+                    total: numbersToEnter.total,
+                  },
+                })}
               onSave={(draft) => {
                 if (shown.view === "groupEdit") saveDraft(openGroup.id, draft);
                 else saveTimes(openGroup.id, draft.times);
-                const [next, ...rest] = numbersToEnter;
+                const [next, ...rest] = numbersToEnter?.rest ?? [];
                 if (next === undefined) close();
                 else {
-                  setNumbersToEnter(rest);
+                  setNumbersToEnter({
+                    rest,
+                    total: numbersToEnter?.total ?? 1,
+                  });
                   replace({ view: "groupDetails", id: next });
                 }
               }}

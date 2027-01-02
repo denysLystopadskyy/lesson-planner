@@ -905,8 +905,8 @@ states.describe("States of a control — state transition testing", () => {
         await colourOf(page, "focus-on-cover"),
       );
 
-      // Five more: Groups, Account, the two arrows, Today.
-      for (let press = 0; press < 5; press += 1) {
+      // Four more: Groups, Account, the first arrow, Today.
+      for (let press = 0; press < 4; press += 1) {
         await page.keyboard.press("Tab");
       }
       await expect(start).toBeFocused();

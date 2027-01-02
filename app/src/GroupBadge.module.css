@@ -1,17 +1,19 @@
-/* The letters are 13 pixels (call 3 of the approved demo). */
+/* The letters are 13 pixels (call 3 of the approved demo). On a given lesson the
+ * sign is paper, and on a hidden group it is only an edge (`--badge-…`). */
 .badge {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
   min-width: 24px;
-  height: var(--badge-height);
+  min-height: var(--badge-height);
   padding: 0 3px;
   border-radius: var(--radius-sm);
-  background: var(--group);
-  color: var(--on-group);
+  background: var(--badge-ground, var(--group));
+  box-shadow: inset 0 0 0 1px var(--badge-edge, transparent);
+  color: var(--badge-text, var(--on-group));
   font: var(--type-small);
   font-weight: 700;
-  line-height: var(--badge-height);
+  line-height: 1.125rem;
   white-space: nowrap;
 }

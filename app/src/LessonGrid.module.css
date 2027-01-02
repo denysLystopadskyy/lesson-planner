@@ -103,9 +103,9 @@
 
 .cellTop {
   padding: var(--space-1) var(--space-2);
-  font: var(--type-small);
+  font: var(--type-caption);
+  font-weight: 600;
   font-variant-numeric: var(--digits);
-  text-align: right;
 }
 
 .cellDate {
@@ -116,9 +116,21 @@
   text-align: center;
 }
 
+/* A day of another month, and a lesson on it: the money does not count it. */
 .otherMonth {
+  background: var(--surface-sunken);
   color: var(--text-muted);
   font-weight: 400;
+}
+
+.lesson.elsewhere {
+  --badge-ground: transparent;
+  --badge-text: var(--text-muted);
+  --badge-edge: var(--group);
+
+  border-width: 1px;
+  background: none;
+  color: var(--text-muted);
 }
 
 .cellFoot {

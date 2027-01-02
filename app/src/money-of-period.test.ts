@@ -96,7 +96,8 @@ describe("C15 a number of people that is not known — equivalence partitioning"
     expect(money([a, c], onMonday("a", "c"))).toMatchObject({
       amounts: ["UAH\u00a01,000.00"],
       withoutNumber: {
-        text: "Exam Prep has no number of people.",
+        text: "Exam Prep has no number of people",
+        why: ", so it is not in this amount",
         groups: ["c"],
       },
     });
@@ -108,7 +109,8 @@ describe("C15 a number of people that is not known — equivalence partitioning"
 
   it("two groups are counted, in the order of the list of groups", () => {
     expect(money([c, d], onMonday("c", "d")).withoutNumber).toEqual({
-      text: "2 groups have no number of people.",
+      text: "2 groups have no number of people",
+      why: ", so they are not in this amount",
       groups: ["d", "c"],
     });
   });

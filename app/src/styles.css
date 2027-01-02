@@ -246,14 +246,23 @@ body {
 }
 
 /* The bar with Undo (batch 10.4) stays at the foot of the window while the page
- * scrolls. A control that gets the focus is scrolled above it. */
+ * scrolls. The page ends above it, and a control that gets the focus is scrolled
+ * above it too. */
 html:has(#undoBar) {
   scroll-padding-bottom: 80px;
+
+  & body {
+    padding-bottom: calc(48px + var(--space-5));
+  }
 }
 
 @media (width < 40rem) {
   html:has(#undoBar) {
     scroll-padding-bottom: calc(var(--places-height) + 80px);
+
+    & body {
+      padding-bottom: calc(var(--places-height) + 72px + var(--space-5));
+    }
   }
 }
 
@@ -908,6 +917,16 @@ header :focus-visible {
  * system, and the text that can be read on it. A badge and a lesson use the two
  * names, and nothing else has a group colour.
  * ------------------------------------------------------------------------- */
+
+/* What a state of a lesson, or a hidden group, changes of the two. `initial` is
+ * "not set": then the fallback of `var()` counts. */
+:root {
+  --lesson-ground: initial;
+  --lesson-text: initial;
+  --badge-ground: initial;
+  --badge-text: initial;
+  --badge-edge: initial;
+}
 
 .group-color-1 {
   --group: var(--group-sea);

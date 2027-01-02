@@ -35,9 +35,12 @@ const State = ({ lesson }: { lesson: CalendarLesson }) =>
 export const LessonBlock = ({
   lesson,
   size,
+  saysNoTime = false,
 }: {
   lesson: CalendarLesson;
   size: "narrow" | "small" | "tall";
+  /** In the month, where no row says it. */
+  saysNoTime?: boolean;
 }) => (
   <span
     className={cx(styles.block, styles[size])}
@@ -47,8 +50,10 @@ export const LessonBlock = ({
     <Spoken lesson={lesson} />
     <span className={cx(styles.visual)} aria-hidden="true">
       <GroupBadge {...lesson.group} />
-      {lesson.time !== null && (
-        <span className={cx(styles.time, styles.struck)}>{lesson.time}</span>
+      {(lesson.time !== null || saysNoTime) && (
+        <span className={cx(styles.time, styles.struck)}>
+          {lesson.time ?? "No time"}
+        </span>
       )}
       <span className={cx(styles.name, styles.struck)}>
         {lesson.group.name}
@@ -66,21 +71,22 @@ export const LessonRow = ({
   lesson: CalendarLesson;
   onOpen: () => void;
 }) => (
-  <button type="button" className={cx(styles.row)} onClick={onOpen}>
+  <button
+    type="button"
+    className={cx(styles.row, lessonLook(lesson))}
+    onClick={onOpen}
+  >
     <span
       className={cx(styles.visual)}
       data-testid="calendar-lesson"
       data-lesson-id={lesson.id}
     >
       <Spoken lesson={lesson} />
-      <span
-        className={cx(styles.visual, styles[lesson.status])}
-        aria-hidden="true"
-      >
-        <span className={cx(styles.time, styles.struck)}>
-          {lesson.time ?? "no time"}
-        </span>
+      <span className={cx(styles.visual)} aria-hidden="true">
         <GroupBadge {...lesson.group} />
+        <span className={cx(styles.time, styles.struck)}>
+          {lesson.time ?? "No time"}
+        </span>
         <span className={cx(styles.name, styles.struck)}>
           {lesson.group.name}
         </span>

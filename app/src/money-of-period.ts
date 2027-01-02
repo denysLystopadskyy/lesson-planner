@@ -16,7 +16,7 @@ export type MoneyOfPeriod = {
   /** One line for each currency, hers first. */
   amounts: string[];
   /** The groups whose lessons are in no amount, or `null`. */
-  withoutNumber: { text: string; groups: Id[] } | null;
+  withoutNumber: { text: string; why: string; groups: Id[] } | null;
 };
 
 export const moneyOfPeriod = (
@@ -62,8 +62,12 @@ export const moneyOfPeriod = (
         : {
             text:
               unknown.length === 1
-                ? `${first.name} has no number of people.`
-                : `${String(unknown.length)} groups have no number of people.`,
+                ? `${first.name} has no number of people`
+                : `${String(unknown.length)} groups have no number of people`,
+            why:
+              unknown.length === 1
+                ? ", so it is not in this amount"
+                : ", so they are not in this amount",
             groups: unknown.map((group) => group.id),
           },
   };

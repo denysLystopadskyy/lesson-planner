@@ -33,6 +33,7 @@ type Props = {
   getNow: () => string;
   /** The width of the grid, in pixels. */
   width: number;
+  isPhone: boolean;
   onOpenLesson: (lesson: CalendarLesson) => void;
   onOpenDay: (date: DateKey) => void;
   onAddOn: (date: DateKey) => void;
@@ -49,8 +50,12 @@ const MONTH_ROW = 80;
 /** What a lesson needs for its time, and the column of the hours. */
 const LESSON_WIDTH = 44;
 const HOURS_WIDTH = 60;
-/** Ten hours fit a laptop of 1280 × 720 with two currencies in the money. */
+/**
+ * Ten hours fit a laptop of 1280 × 720 with two currencies in the money. On a
+ * phone a lesson of an hour is as high as any other control.
+ */
 const HOUR_HEIGHT = 38;
+const HOUR_HEIGHT_PHONE = 48;
 
 /** At most three (call 6 of the approved demo), and fewer in a narrow column. */
 const sideBySideIn = (width: number, kind: Shown["kind"]): number => {
@@ -104,6 +109,7 @@ export const LessonGrid = ({
   lessons,
   getNow,
   width,
+  isPhone,
   onOpenLesson,
   onOpenDay,
   onAddOn,
@@ -154,7 +160,7 @@ export const LessonGrid = ({
       slotMinTime={`${pad(hours.from)}:00`}
       slotMaxTime={`${pad(hours.to)}:00`}
       slotDuration="01:00"
-      slotMinHeight={HOUR_HEIGHT}
+      slotMinHeight={isPhone ? HOUR_HEIGHT_PHONE : HOUR_HEIGHT}
       slotEventOverlap={false}
       eventMaxStack={sideBySideIn(width, shown.kind)}
       eventMinHeight={24}
@@ -197,12 +203,20 @@ export const LessonGrid = ({
       slotLaneClass={cx(styles.line)}
       nowIndicatorLineClass={cx(styles.nowLine)}
       nowIndicatorDotClass={cx(styles.nowDot)}
-      eventClass={({ event }) => cx(styles.lesson, lessonLook(lessonIn(event)))}
+      eventClass={({ event }) =>
+        cx(
+          styles.lesson,
+          lessonLook(lessonIn(event)),
+          // The money of the month does not count it.
+          !holds(period, lessonIn(event).date) && styles.elsewhere,
+        )
+      }
       columnEventClass={cx(styles.timed)}
       rowEventClass={cx(styles.inRow)}
       eventContent={({ event, isNarrow }) => (
         <LessonBlock
           lesson={lessonIn(event)}
+          saysNoTime={isMonth}
           size={
             isMonth || event.allDay ? "small" : isNarrow ? "narrow" : "tall"
           }

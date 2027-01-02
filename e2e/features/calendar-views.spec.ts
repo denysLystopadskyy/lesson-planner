@@ -112,7 +112,7 @@ signedIn.describe(
           pln("360.00"),
         ]);
         await expect(calendar.money).toContainText(
-          "Exam Prep has no number of people.",
+          "Exam Prep has no number of people, so it is not in this amount.",
         );
       },
     );

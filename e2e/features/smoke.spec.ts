@@ -27,8 +27,8 @@ const REACHABLE_ON_CALENDAR = [
   ...PLACES,
   // The calendar (batch 10.4) shows for any group, even one without dates.
   "", // Previous week
-  "", // Next week
   "Today",
+  "", // Next week
   "+ Add lesson",
   "RGReachability Group", // The filter: its letters, then its name
 ];

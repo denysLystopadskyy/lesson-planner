@@ -1,14 +1,15 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { periodOf } from "../../shared/planner/amounts.ts";
-import { addDays, weekdayOn } from "../../shared/planner/clock.ts";
+import { addDays } from "../../shared/planner/clock.ts";
 import type { CalendarLesson } from "./calendar-lessons";
 import { cx } from "./cx";
-import { LessonRow } from "./LessonBlock";
+import { lessonLook, LessonRow } from "./LessonBlock";
 import styles from "./MonthGrid.module.css";
 import { daysOf, holds } from "./period";
 import { DAY_NAMES, FULL_DAY_NAMES, MONTH_NAMES, monthOf } from "./schedule";
 import { counted } from "./times-draft";
 import type { DateKey } from "./types";
+import { useMedia } from "./use-media";
 import { dayLabel } from "./week";
 
 /**
@@ -21,11 +22,14 @@ type Props = {
   date: DateKey;
   today: DateKey;
   lessons: readonly CalendarLesson[];
+  /** The day whose lessons stand under the month. */
+  chosen: DateKey;
+  onChoose: (day: DateKey) => void;
   onOpenLesson: (lesson: CalendarLesson) => void;
 };
 
-/** More marks than this do not fit: then it is two marks and a plus. */
-const MARKS = 3;
+/** Two signs of 22 pixels fill a day at 375 pixels, and one does at 320. */
+const NARROW = "(width < 22.5rem)";
 
 /** "Wed 17 June, 2 lessons" */
 const nameOf = (day: DateKey, count: number): string => {
@@ -34,11 +38,16 @@ const nameOf = (day: DateKey, count: number): string => {
   return `${weekday} ${String(Number(day.slice(8)))} ${month}, ${count === 0 ? "no lessons" : counted(count, "lesson", "lessons")}`;
 };
 
-export const MonthGrid = ({ date, today, lessons, onOpenLesson }: Props) => {
+export const MonthGrid = ({
+  date,
+  today,
+  lessons,
+  chosen,
+  onChoose,
+  onOpenLesson,
+}: Props) => {
   const month = periodOf("month", date);
-  const [chosen, setChosen] = useState<DateKey>(
-    holds(month, today) ? today : month.first,
-  );
+  const room = useMedia(NARROW) ? 1 : 2;
   const list = useRef<HTMLElement>(null);
   const days = daysOf(month);
   const weeks = [...new Set(days.map((day) => periodOf("week", day).first))];
@@ -65,12 +74,10 @@ export const MonthGrid = ({ date, today, lessons, onOpenLesson }: Props) => {
                 const day = addDays(monday, at);
                 if (!holds(month, day)) return <td key={name} />;
                 const held = lessonsOn(day);
-                const marks = held.length > MARKS ? MARKS - 1 : held.length;
+                // With a number there is room for one sign only.
+                const signs = held.length > room ? 1 : held.length;
                 return (
-                  <td
-                    key={name}
-                    className={cx(Number(weekdayOn(day)) > 5 && styles.weekend)}
-                  >
+                  <td key={name}>
                     <button
                       type="button"
                       className={cx(styles.day)}
@@ -78,7 +85,7 @@ export const MonthGrid = ({ date, today, lessons, onOpenLesson }: Props) => {
                       aria-pressed={day === chosen}
                       aria-current={day === today ? "date" : undefined}
                       onClick={() => {
-                        setChosen(day);
+                        onChoose(day);
                         // After the list has its new lessons.
                         requestAnimationFrame(() => {
                           list.current?.scrollIntoView({ block: "nearest" });
@@ -94,16 +101,16 @@ export const MonthGrid = ({ date, today, lessons, onOpenLesson }: Props) => {
                         {Number(day.slice(8))}
                       </span>
                       <span className={cx(styles.marks)}>
-                        {held.slice(0, marks).map(({ id, group }) => (
+                        {held.slice(0, signs).map((lesson) => (
                           <span
-                            key={id}
-                            className={cx(
-                              styles.mark,
-                              `group-color-${String(group.color)}`,
-                            )}
-                          />
+                            key={lesson.id}
+                            className={cx(lessonLook(lesson), styles.mark)}
+                          >
+                            {lesson.group.letters}
+                          </span>
                         ))}
-                        {held.length > MARKS && "+"}
+                        {held.length > signs &&
+                          `+${String(held.length - signs)}`}
                       </span>
                     </button>
                   </td>

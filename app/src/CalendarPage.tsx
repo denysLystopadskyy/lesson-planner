@@ -13,15 +13,15 @@ import { inListOrder } from "./group-order";
 import { LessonRow } from "./LessonBlock";
 import { LessonGrid } from "./LessonGrid";
 import { LessonPanel, LessonTitle } from "./LessonPanel";
-import { MoneyCard, PaymentsButton, type ShownGroup } from "./MoneyCard";
+import { GroupFilters, MoneyCard, type ShownGroup } from "./MoneyCard";
 import { moneyOfPeriod } from "./money-of-period";
 import { MonthGrid } from "./MonthGrid";
 import { Panel } from "./Panel";
 import panelStyles from "./Panel.module.css";
-import { monthNameOf, PaymentsPanel } from "./PaymentsPanel";
+import { PaymentsPanel } from "./PaymentsPanel";
 import { daysOf, holds, type Shown } from "./period";
 import type { PlannerItems } from "./planner-sync";
-import { monthKeyOf } from "./schedule";
+import { monthKeyOf, monthLabel } from "./schedule";
 import type { DateKey, MonthKey } from "./types";
 import { UndoBar } from "./UndoBar";
 import { PHONE, useMedia, useWindowWidth, WITH_PANEL } from "./use-media";
@@ -64,6 +64,11 @@ type Props = {
   undoText: string | null;
   /** After a step: the lesson that it was about, or the button that began it. */
   focusAfterStep: FocusPoint | null;
+  /** The focus went there: a later visit of the page starts at its top. */
+  onFocused: () => void;
+  /** The day that she chose in the month on a phone. */
+  chosenDay: DateKey | null;
+  onChooseDay: (day: DateKey) => void;
   onShow: (next: Shown) => void;
   onToday: () => void;
   onView: (kind: PeriodKind) => void;
@@ -100,9 +105,17 @@ const give = (page: HTMLElement | null, point: FocusPoint): boolean => {
             )
             ?.closest<HTMLElement>('[role="button"]')
         : page?.querySelector<HTMLElement>(BUTTONS[point.kind]);
-  target?.focus();
-  return target != null;
+  // First the focus and then the scroll: on an element that has the focus
+  // already, `focus()` scrolls nothing, and it could stand under the bar.
+  target?.focus({ preventScroll: true });
+  // The library puts a lesson on the page before it can take the focus.
+  if (target == null || document.activeElement !== target) return false;
+  target.scrollIntoView({ block: "nearest" });
+  return true;
 };
+
+/** How many frames the library gets to draw a lesson that is new. */
+const FRAMES = 10;
 
 export const CalendarPage = ({
   ref,
@@ -116,6 +129,9 @@ export const CalendarPage = ({
   isUnderQuestion,
   undoText,
   focusAfterStep,
+  onFocused,
+  chosenDay,
+  onChooseDay,
   onShow,
   onToday,
   onView,
@@ -160,6 +176,13 @@ export const CalendarPage = ({
     onOpenLesson(id);
   };
   const month = monthKeyOf(period.first);
+  const visible = groups.filter(({ isHidden }) => !isHidden).length;
+  const isPhoneMonth = isPhone && shown.kind === "month";
+  /** The day whose lessons stand under the month on a phone. */
+  const chosen =
+    [openLesson?.localDate, chosenDay, today].find(
+      (day) => day != null && holds(period, day),
+    ) ?? period.first;
 
   // The focus. A dialog gives it back to what opened it; the panel at the side
   // does not, and a lesson with another time is another element.
@@ -169,24 +192,39 @@ export const CalendarPage = ({
     return panel.kind === "day" ? panel : { kind: panel.kind };
   })();
   const lastPoint = useRef<FocusPoint | null>(null);
-  const given = useRef<FocusPoint | null>(null);
+  const isOpenNow = useRef(isOpen);
   useEffect(() => {
+    isOpenNow.current = isOpen;
     if (openPoint !== null) {
       lastPoint.current = openPoint;
       return;
     }
-    if (focusAfterStep !== null && given.current !== focusAfterStep) {
-      given.current = focusAfterStep;
-      lastPoint.current = null;
-      give(page.current, focusAfterStep);
-      return;
-    }
-    const point = lastPoint.current;
+    const isStep = focusAfterStep !== null;
+    const point = focusAfterStep ?? lastPoint.current;
     lastPoint.current = null;
-    // Only when the focus went with the panel. She may be somewhere else.
-    if (point !== null && document.activeElement === document.body) {
-      give(page.current, point);
-    }
+    if (point === null) return;
+    if (isStep) onFocused();
+    // Behind "+2" a lesson is not on the page: then its day has the button.
+    const day = items.lessons.find(
+      ({ id }) => point.kind === "lesson" && id === point.id,
+    )?.localDate;
+    const next = (frames: number) => {
+      if (page.current === null || isOpenNow.current) return;
+      // Only when the focus went with the panel. She may be somewhere else.
+      if (!isStep && document.activeElement !== document.body) return;
+      if (give(page.current, point)) return;
+      if (frames > 0) {
+        requestAnimationFrame(() => {
+          next(frames - 1);
+        });
+      } else if (
+        day === undefined ||
+        !give(page.current, { kind: "day", date: day })
+      ) {
+        give(page.current, { kind: "add" });
+      }
+    };
+    next(FRAMES);
   });
 
   const openDrawnLesson =
@@ -205,6 +243,7 @@ export const CalendarPage = ({
       getNow={getNow}
       // The page has 16 pixels on each side, and the panel takes 324 and a gap.
       width={width - 32 - (hasRoom && isOpen ? 340 : 0)}
+      isPhone={isPhone}
       onOpenLesson={openDrawn}
       onOpenDay={(date) => {
         onOpenPanel({ kind: "day", date });
@@ -216,48 +255,56 @@ export const CalendarPage = ({
   );
 
   return (
-    <section ref={page} id="calendarPage" aria-labelledby="calendar-heading">
-      <CalendarToolbar
-        shown={shown}
-        onShow={onShow}
-        onToday={onToday}
-        onView={onView}
-        onAddLesson={() => {
-          onOpenPanel({
-            kind: "add",
-            date: holds(period, today) ? today : period.first,
-          });
-        }}
-      />
-      <MoneyCard
-        money={moneyOfPeriod(items, hidden, shown)}
-        groups={groups}
-        isPhone={isPhone}
-        onToggle={toggle}
-        onOpenShow={() => {
-          onOpenPanel({ kind: "show" });
-        }}
-        onEnterNumbers={onEnterNumbers}
-        onPayments={
-          shown.kind === "month"
-            ? () => {
-                onOpenPanel({ kind: "payments" });
-              }
-            : null
-        }
-      />
-      {isPhone && shown.kind === "month" && (
-        <div className={cx(styles.payments)}>
-          <PaymentsButton
-            onClick={() => {
-              onOpenPanel({ kind: "payments" });
-            }}
-          />
-        </div>
-      )}
-
+    <section
+      ref={page}
+      id="calendarPage"
+      className={cx(styles.page)}
+      aria-labelledby="calendar-heading"
+    >
       <div className={cx(styles.body)}>
         <div className={cx(styles.calendar)}>
+          <CalendarToolbar
+            shown={shown}
+            isPhone={isPhone}
+            onShow={onShow}
+            onToday={onToday}
+            onView={onView}
+            onAddLesson={() => {
+              onOpenPanel({
+                kind: "add",
+                date: isPhoneMonth
+                  ? chosen
+                  : holds(period, today)
+                    ? today
+                    : period.first,
+              });
+            }}
+          />
+          <MoneyCard
+            money={moneyOfPeriod(items, hidden, shown)}
+            isPhone={isPhone}
+            show={{
+              text:
+                visible === groups.length
+                  ? "Show: all"
+                  : `Show: ${String(visible)} of ${String(groups.length)}`,
+              onOpen: () => {
+                onOpenPanel({ kind: "show" });
+              },
+            }}
+            onEnterNumbers={onEnterNumbers}
+            onPayments={
+              shown.kind === "month"
+                ? () => {
+                    onOpenPanel({ kind: "payments" });
+                  }
+                : null
+            }
+          />
+          {!isPhone && <GroupFilters groups={groups} onToggle={toggle} />}
+          {!drawn.some(({ date }) => holds(period, date)) && (
+            <p className={cx(styles.empty)}>No lessons this {shown.kind}.</p>
+          )}
           {isPhone && shown.kind === "week" ? (
             <WeekList
               days={daysOf(period)}
@@ -265,12 +312,13 @@ export const CalendarPage = ({
               lessons={drawn}
               onOpenLesson={openDrawn}
             />
-          ) : isPhone && shown.kind === "month" ? (
+          ) : isPhoneMonth ? (
             <MonthGrid
-              key={month}
               date={period.first}
               today={today}
               lessons={drawn}
+              chosen={chosen}
+              onChoose={onChooseDay}
               onOpenLesson={openDrawn}
             />
           ) : (
@@ -294,6 +342,9 @@ export const CalendarPage = ({
                 group={openGroup}
                 onOpenGroup={() => {
                   onOpenGroup(openGroup.id);
+                }}
+                onEnterDetails={() => {
+                  onEnterNumbers([openGroup.id]);
                 }}
                 onSaveTime={(to) => {
                   onSaveTime(openLesson.id, to);
@@ -343,8 +394,8 @@ export const CalendarPage = ({
           <Panel
             key="payments"
             {...panelShell}
-            title={`Payment messages, ${monthNameOf(month)}`}
-            label={`Payment messages, ${monthNameOf(month)}`}
+            title="Payment messages"
+            label={`Payment messages, ${monthLabel(month)}`}
           >
             <PaymentsPanel
               items={items}

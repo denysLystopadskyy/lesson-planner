@@ -114,7 +114,7 @@ signedIn.describe(
         await calendar.nextButton.click();
         await open.click();
         await expect(calendar.panel("Payment messages, July")).toContainText(
-          "No lessons to pay for in July.",
+          "No lessons to pay for in July 2026.",
         );
         // The row on Groups says the same as the message.
         await page.getByRole("button", { name: "Groups", exact: true }).click();

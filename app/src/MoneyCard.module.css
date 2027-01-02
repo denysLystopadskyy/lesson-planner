@@ -4,26 +4,21 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-6);
-  margin-bottom: var(--space-3);
-  padding: var(--space-3) var(--space-5);
+  gap: var(--space-3) var(--space-7);
+  padding: var(--space-3) var(--space-5) 10px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--surface-panel);
 }
 
-/* A long name with no space must wrap, or the page scrolls sideways. */
-.figure {
-  flex: 1 1 260px;
-  min-width: 0;
-  overflow-wrap: anywhere;
+.head {
+  flex: none;
+  max-width: 200px;
 }
 
 .card h3 {
   margin: 0;
-  font: var(--type-caption);
-  font-weight: 600;
+  font: var(--type-body-strong);
   font-variant-numeric: var(--digits);
 }
 
@@ -38,72 +33,97 @@
   margin: 0;
   font: var(--type-title-card);
   font-variant-numeric: var(--digits);
+  line-height: 1.625rem;
 }
 
+/* A long name with no space must wrap, or the page scrolls sideways. */
 .missing {
+  flex: 1 1 200px;
+  min-width: 0;
   margin: 0;
+  color: var(--text-muted);
   font: var(--type-caption);
+  overflow-wrap: anywhere;
 }
 
-.side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-3);
-  min-width: 0;
+.payments {
+  margin-left: auto;
+  white-space: nowrap;
 }
+
+.payments svg {
+  margin-right: var(--space-2);
+}
+
+/* ---- **Show** on a wide screen: a button for each group. */
 
 .show {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
+  gap: 6px var(--space-3);
 }
 
 .show > span {
+  margin-right: var(--space-2);
   color: var(--text-muted);
   font: var(--type-caption);
-  font-weight: 600;
 }
 
-/* A group as a filter. A hidden one is a dashed edge, struck through. */
+/* A group as a filter. A hidden one has no tick, and its name is struck through. */
 .chip.chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   max-width: 220px;
   min-height: var(--control-height-compact);
-  padding: 2px var(--space-3);
+  padding: 3px 10px 3px var(--space-3);
   font: var(--type-caption);
 }
 
-.chip > span:last-child {
+.chipName {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.box {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+
+/* The sign has no ground of its own, so that its letters can be read. */
 .chip[aria-pressed="false"] {
-  border-style: dashed;
+  --badge-ground: transparent;
+  --badge-text: var(--text-muted);
+  --badge-edge: var(--border-control);
+
   background: none;
   color: var(--text-muted);
+}
+
+.chip[aria-pressed="false"] .chipName {
   text-decoration: line-through;
 }
 
-.chip[aria-pressed="false"] > span:first-child {
-  opacity: 0.45;
+.chip[aria-pressed="false"] .box {
+  border-color: var(--border-control);
+  background: var(--surface-panel);
 }
 
 /* A toolbar of a calendar: 32 pixels on a laptop, 44 on a phone. */
 @media (min-width: 48rem) and (pointer: fine) {
-  .side > button {
+  .card .payments {
     min-height: var(--control-height-compact);
-    padding-block: var(--space-2);
+    padding: var(--space-2) var(--space-4);
     font: var(--type-caption);
     font-weight: 600;
   }
@@ -115,32 +135,56 @@
   }
 }
 
-/* Too narrow for two columns: what stood at the right is a line of its own. */
-@media (40rem <= width < 64rem) {
-  .side {
-    flex: 1 1 100%;
-    align-items: flex-start;
-  }
-
-  .show {
-    justify-content: flex-start;
-  }
-}
-
 @media (width < 40rem) {
   .card {
-    flex-wrap: nowrap;
-    gap: var(--space-4);
-    padding: 6px var(--space-4);
+    display: block;
+    padding: 0 var(--space-4) var(--space-3);
   }
 
-  .side {
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    max-width: none;
+    min-height: var(--control-height);
+  }
+
+  .card h3 {
+    font: var(--type-caption);
+    font-weight: 600;
+    font-variant-numeric: var(--digits);
+  }
+
+  /* The words end at the edge of the card, and the press area goes beyond it. */
+  .head .showLink {
     flex: none;
-  }
-
-  .side button {
+    margin-right: calc(-1 * var(--space-4));
     padding-inline: var(--space-4);
     font: var(--type-caption);
     font-weight: 600;
+  }
+
+  .figure {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .label {
+    padding-top: var(--space-2);
+  }
+
+  .amount {
+    text-align: right;
+  }
+
+  .missing {
+    margin-top: var(--space-2);
+  }
+
+  .card .payments {
+    width: 100%;
+    margin: var(--space-3) 0 0;
   }
 }

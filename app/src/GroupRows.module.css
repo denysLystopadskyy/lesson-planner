@@ -208,29 +208,34 @@ div.name {
     display: none;
   }
 
+  /* Lines and not columns: the name has all the room that **Enter details**
+   * leaves, also where the button of the line below is wider. */
   .row,
   .months .row {
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: flex;
+    flex-wrap: wrap;
     gap: 0 var(--space-4);
     padding: var(--space-2) var(--space-5) var(--space-4);
   }
 
   .row .name {
-    grid-column: 1 / -1;
+    flex: 1 1 100%;
   }
 
   .withDetails .name {
-    grid-column: 1;
+    flex: 1 1 0;
+  }
+
+  div.name {
+    gap: 10px;
   }
 
   .row .details {
-    grid-column: 2;
-    grid-row: 1;
+    flex: none;
   }
 
   .usual {
-    grid-column: 1 / -1;
-    grid-row: 2;
+    flex: 1 1 100%;
     margin-bottom: var(--space-3);
   }
 
@@ -244,12 +249,11 @@ div.name {
   }
 
   .sum {
-    grid-column: 1;
-    grid-row: 3;
+    flex: 1 1 0;
+    min-width: 0;
   }
 
   .row .action {
-    grid-column: 2;
-    grid-row: 3;
+    flex: none;
   }
 }
