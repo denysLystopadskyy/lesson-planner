@@ -1,0 +1,124 @@
+import type { APIRequestContext } from "@playwright/test";
+import type { GroupItem, LessonItem } from "../../../shared/planner/types";
+import { editServer } from "./server-state";
+
+/**
+ * A planner for the calendar page (batch 10.4): groups with people, usual times
+ * and lessons at a time. The old documents that `serverState` seeds hold none
+ * of these. All names, prices and dates are invented.
+ */
+
+export type SeedLesson = [
+  date: string,
+  time: string | null,
+  over?: Partial<LessonItem>,
+];
+export type SeedGroup = Partial<Omit<GroupItem, "id" | "position">> & {
+  name: string;
+  lessons: SeedLesson[];
+};
+
+/** Puts the groups at the end of the account's planner. Reload the page after. */
+export const seedCalendar = async (
+  request: APIRequestContext,
+  token: string,
+  groups: readonly SeedGroup[],
+  timeZone = "UTC",
+): Promise<void> => {
+  await editServer(request, token, (items) => {
+    const added = groups.map(({ lessons, ...group }, at) => {
+      const item: GroupItem = {
+        id: crypto.randomUUID(),
+        priceMinor: 25_000,
+        currency: "UAH",
+        participants: 4,
+        usualTimes: { "1": "17:00" },
+        usualMinutes: 90,
+        position: items.groups.length + at,
+        months: {},
+        ...group,
+      };
+      // As the app saves them: a month with a lesson has its price.
+      const months = Object.fromEntries(
+        lessons.map(([date]) => [date.slice(0, 7), item.priceMinor]),
+      );
+      return {
+        item: { ...item, months: group.months ?? months },
+        lessons: lessons.map(
+          ([localDate, startTime, over = {}]): LessonItem => ({
+            id: crypto.randomUUID(),
+            groupId: item.id,
+            localDate,
+            startTime,
+            minutes: item.usualMinutes,
+            timeZone,
+            status: "planned",
+            movedTo: null,
+            chargedMonth: localDate.slice(0, 7),
+            stillPaid: false,
+            closedAt: null,
+            earned: null,
+            ...over,
+          }),
+        ),
+      };
+    });
+    return {
+      ...items,
+      groups: [...items.groups, ...added.map(({ item }) => item)],
+      lessons: [...items.lessons, ...added.flatMap(({ lessons }) => lessons)],
+    };
+  });
+};
+
+/**
+ * The week of the approved demo in shape: 15 to 21 June 2026 with seven lessons
+ * of four groups, two of them at the same time, one with no time, a free
+ * Sunday, and two currencies. `FIXED_NOW` is its Monday.
+ */
+export const demoGroups = (
+  over: { participants?: number | null } = {},
+): SeedGroup[] => [
+  {
+    name: "Beginners A",
+    usualTimes: { "1": "17:00", "3": "17:00" },
+    lessons: ([1, 3, 8, 10, 15, 17, 22, 24, 29] as const).map((day) => [
+      `2026-06-${String(day).padStart(2, "0")}`,
+      "17:00",
+    ]),
+  },
+  {
+    name: "Teens Club",
+    priceMinor: 30_000,
+    participants: 5,
+    usualTimes: { "2": "18:00", "4": "18:00" },
+    lessons: ([2, 4, 9, 11, 16, 18, 23, 25, 30] as const).map((day) => [
+      `2026-06-${String(day).padStart(2, "0")}`,
+      "18:00",
+    ]),
+  },
+  {
+    name: "Conversation",
+    priceMinor: 6_000,
+    currency: "PLN",
+    participants: 3,
+    usualTimes: { "3": "17:30", "6": "10:00" },
+    lessons: [
+      ["2026-06-03", "17:30"],
+      ["2026-06-06", "10:00"],
+      ["2026-06-17", "17:30"],
+      ["2026-06-20", "10:00"],
+      ["2026-06-27", "10:00"],
+    ],
+  },
+  {
+    name: "Exam Prep",
+    priceMinor: 40_000,
+    participants: over.participants === undefined ? 2 : over.participants,
+    usualTimes: {},
+    lessons: [
+      ["2026-06-05", null],
+      ["2026-06-19", null],
+    ],
+  },
+];

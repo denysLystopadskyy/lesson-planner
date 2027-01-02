@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GroupItem, LessonItem } from "../../shared/planner/types";
 import { moneyOfPeriod } from "./money-of-period";
+import type { Shown } from "./period";
 
 /**
  * The money of the period in words — plan batch 10.4, test conditions C15 and
@@ -43,10 +44,10 @@ const money = (
   groups: GroupItem[],
   lessons: LessonItem[],
   {
-    hidden = [] as string[],
+    hidden = [],
     currency = "UAH",
     shown = WEEK,
-  } = {},
+  }: { hidden?: string[]; currency?: string; shown?: Shown } = {},
 ) =>
   moneyOfPeriod(
     { groups, lessons, settings: { defaultCurrency: currency } },
