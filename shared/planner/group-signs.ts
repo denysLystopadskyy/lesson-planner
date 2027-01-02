@@ -49,7 +49,7 @@ export const lettersOf = (name: string): string => {
 const CYRILLIC = "АВЕІКМНОРСТУХ";
 const LATIN = "ABEIKMHOPCTYX";
 /** The same text for two pairs of letters that look the same on a badge. */
-const lookOf = (letters: string): string =>
+export const lookOf = (letters: string): string =>
   letters.replace(/./gu, (letter) => {
     const at = CYRILLIC.indexOf(letter);
     return at === -1 ? letter : LATIN.charAt(at);

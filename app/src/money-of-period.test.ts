@@ -45,7 +45,7 @@ const money = (
   {
     hidden = [] as string[],
     currency = "UAH",
-    shown = WEEK as Parameters<typeof moneyOfPeriod>[2],
+    shown = WEEK,
   } = {},
 ) =>
   moneyOfPeriod(
