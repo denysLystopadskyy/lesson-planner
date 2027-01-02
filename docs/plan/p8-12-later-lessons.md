@@ -4,7 +4,8 @@ Phase 8 · [Plan home](README.md) · Prev: [8.11](p8-11-cancel-rule.md) · Next:
 ([#200](https://github.com/denysLystopadskyy/lesson-planner/issues/200)) · Issue:
 [#199](https://github.com/denysLystopadskyy/lesson-planner/issues/199)
 
-**Status: in review.** Fix round 1 of 2 is done (2027-01-02), after two independent reviews of `08bbb7c`.
+**Status: in review.** Both fix rounds are done (2027-01-02). Round 1 followed two independent reviews of `08bbb7c`. Round 2 followed a
+re-check of `f1b2d08` with no blocker, and changed documents only.
 
 ## Goal
 
@@ -33,16 +34,18 @@ No UI change. The screens are batch 8.13, with a demo first.
 
 ## Questions that the design left open
 
-Questions 2 to 6 have the safest reading: no payment changes, and no lesson is lost. **Two need an answer of the owner:**
+Questions 2 to 6 have the safest reading: no payment changes, and no lesson is lost. **The owner answered questions 1 and 7 on a question
+card on 2027-01-02:**
 
-- **Question 1** is not repaired, only pinned. It needs an answer before 8.8b or 8.13 writes a move.
-- **Question 7** is the builder's reading, and **the owner is being asked about it.** Nobody has agreed to it yet.
+- **Question 1 (DEF-099): "Repair it in 8.8b (Recommended)".** The option said: "The rule of your newer card wins: a conflict never removes a paid lesson. The repair is built and tested in batch 8.8b, before its first button that moves a lesson, together with three related defects (DEF-051, DEF-081, DEF-094)."
+- **Question 7: "Her screen stays (Recommended)".** The option said: "As built: her new lesson stays on 1 July, and the phone's lesson goes back to Tuesday 29 June. June has 5 lessons and UAH 1,250, July 1 lesson and UAH 250. No lesson is lost. The usual day stays Thursday, and the dialog of batch 8.13 must tell her that one lesson went back." This is an answer for that case only.
 
 1. **"Keep this screen" when the new day of a move is taken (DEF-099).** A move makes a new lesson. The approved design of 2026-12-17
    says that the other device's lesson takes the values of a new lesson. That is right when both devices added the same lesson. After a
    move it makes two paid lessons one. The design of 2027-01-02 says "no lesson is lost", but speaks only of a lesson that keeps its
    id. A late first lesson of a schedule change that she moves ("I did", "move it anyway") is such a move. **Not changed here:** the
    rule belongs to the moves of 8.8b, with DEF-051 and DEF-081. It is pinned. No screen can reach it today.
+   **Answered: batch 8.8b repairs it.**
 2. **A late lesson and no answer.** The step is refused. It is never taken as "in time", because then a free lesson would be missing
    without a word.
 3. **An answer "who" for a lesson that is not late.** The step is refused, so a free lesson cannot come by mistake.
@@ -53,13 +56,15 @@ Questions 2 to 6 have the safest reading: no payment changes, and no lesson is l
 5. **A new time on a weekday that is no usual day.** The weekday stays none, as for a new weekday. The design says it only there.
 6. **"Use the saved version" when the conflict names one lesson of the change.** The design says "must take back the whole edit" and
    gives the example of the group. So the whole change goes here too, with the usual times.
-7. **"Keep this screen", and the other device moved a lesson that I know to the day of my new lesson.** See the next section.
+7. **"Keep this screen", and the other device moved a lesson that I know to the day of my new lesson.** **Answered:** her screen stays.
+   See the next section.
 
 ### Question 7, with an example
 
 The approved card says: "Two devices change the same day: no lesson is lost. Hers stays on its old day, and the app says so."
 
-**When her lesson is saved, this is built.** (Only the words in the dialog are missing: batch 8.13 owes them.) Hers goes back to its old day, the other device's move stands, and both stay.
+**When her lesson is saved, this is built.** (Only the words in the dialog are missing: batch 8.13 owes them.) Hers goes back to its old
+day, the other device's move stands, and both stay.
 It does not matter if the other device added its lesson or moved it there. (The first version of this batch kept her screen when it knew
 the other lesson. That was a choice and not a need. Fix round 1 took it back.)
 
@@ -69,19 +74,29 @@ the other lesson. That was a choice and not a need. Fix round 1 took it back.)
 - The phone moves the lesson of 29 June to Thu 1 July, with a schedule change. June still pays it.
 - The laptop, which does not know this, adds a lesson on 1 July. She sees 29 June and 1 July, and presses "Keep this screen".
 
-| What could happen                                           | The lessons after it                     | June, for each person | July, for each person | What is lost                     |
-| ----------------------------------------------------------- | ---------------------------------------- | --------------------- | --------------------- | -------------------------------- |
-| Theirs takes the values of mine (the code of `main`)        | 1, 8, 15, 22 June, 1 July                | 4 lessons, 1,000      | 1 lesson, 250         | The paid lesson of 29 June       |
-| Hers goes, the move of the phone stands                     | 1, 8, 15, 22 June, 1 July (paid in June) | 5 lessons, 1,250      | 0                     | The lesson that she just added   |
-| **My screen stays, the move goes back (built, my reading)** | 1, 8, 15, 22, 29 June, 1 July            | 5 lessons, 1,250      | 1 lesson, 250         | No lesson. The move of the phone |
+| What could happen                                                   | The lessons after it                     | June, for each person | July, for each person | What is lost                     |
+| ------------------------------------------------------------------- | ---------------------------------------- | --------------------- | --------------------- | -------------------------------- |
+| Theirs takes the values of mine (the code of `main`)                | 1, 8, 15, 22 June, 1 July                | 4 lessons, 1,000      | 1 lesson, 250         | The paid lesson of 29 June       |
+| Hers goes, the move of the phone stands                             | 1, 8, 15, 22 June, 1 July (paid in June) | 5 lessons, 1,250      | 0                     | The lesson that she just added   |
+| **My screen stays, the move goes back (built; the owner's answer)** | 1, 8, 15, 22, 29 June, 1 July            | 5 lessons, 1,250      | 1 lesson, 250         | No lesson. The move of the phone |
 
 - **Why the random test lost a paid lesson.** The first version built the approved result for saved lessons only. A new lesson still took
   the older way, the first row. So that loss came from how I built it, and not from the approved result.
 - **But the approved result does not fit a new lesson.** A group has one active lesson a day, and a new lesson has no other day to go
   back to. If the move stands, hers must go. That is the limit.
-- **Why my reading.** It loses no lesson and no payment, and the screen that she chose to keep is what she gets. The design of 2026-12-17
+- **Why it was built so.** It loses no lesson and no payment, and the screen that she chose to keep is what she gets. The design of 2026-12-17
   says the same for one item that both devices changed: "My version replaces it".
-- **Its price:** only the lesson on that day goes back. The other lessons and the usual times of the phone's change stay.
+- **What stays of the phone's change.** Only the lesson on that day goes back. The usual day stays Thursday 17:00.
+- **With more lessons, one of them stands alone.** The phone moves all Tuesdays from 22 June, and 6 and 13 July are planned too. After "Keep
+  this screen" only 29 June is on its Tuesday again. Her new lesson is on 1 July. The other lessons of the phone stay on Thursdays: 24 June,
+  8 July and 15 July. June has 5 lessons and 1,250, and July 3 lessons and 750. **Nothing tells her yet** that one lesson stands on a
+  Tuesday: batch 8.13 owes the words.
+
+**The table is true only when the phone used a schedule change,** which keeps the lesson and gives it a new day. After an ordinary move of
+one lesson on the phone, in time, 29 June is marked as moved, and a **new** lesson stands on 1 July. The laptop does not know that lesson.
+So the older rule applies, and the result is the first row: June 4 lessons and 1,000, July 1 lesson and 250. **The paid lesson is lost,** as
+on `main`. This is the reverse case of DEF-099. The re-check ran it for moves in time, by the participants and by the teacher. A late move on
+the phone was not tried.
 
 ## Product risks
 
@@ -198,8 +213,19 @@ Seed 812.
 - **Some cases end with a `400`** (397 in the second mode, 20 in the last two). Both versions had given the same result until then. Most of
   the 397 come from unticking the new day of a moved lesson, which 8.8b must solve ("What later batches must know" of
   [8.8b](p8-08b-lists.md)).
-- **The script is not in the repository,** because it needs the old code beside the new one. The edit functions, the modes and the seed are
-  named here, so that it can be written again.
+- **The re-check of `f1b2d08` compared again, with a script of its own:** 30,000 runs, about 18,900 conflict answers, 0 differences. A fault that
+  was put in on purpose was seen.
+
+  | Mode of the re-check                                                | Runs   |
+  | ------------------------------------------------------------------- | ------ |
+  | Live edits, with edits during the save                              | 10,000 |
+  | Stored completed, moved and owed lessons                            | 5,000  |
+  | Her lesson taken off during the save                                | 5,000  |
+  | The day unticked and ticked again during the save                   | 5,000  |
+  | The day unticked and ticked again, with other edits during the save | 5,000  |
+
+- **Neither script is in the repository.** Mine needs the old code beside the new one. The edit functions, the modes and the seed are named
+  here, so that it can be written again.
 
 ## Test conditions
 
@@ -320,6 +346,16 @@ caught. Fix round 1 added tests, and all are caught now, with 5 faults of its ow
 - **Not run locally:** the browser suite. Another agent may use port 4173, so only CI runs it. No spec changed.
 - **Not verified:** no browser has used the new rules, and nobody tried two real devices.
 
+## Notes for a later batch
+
+Both are from the re-check. No code was changed for them.
+
+- **Her new lesson can still go after "Keep this screen".** The phone moves Wed 23 June to Thu 24 June and adds another lesson on Wed 23. The
+  laptop adds a lesson on Thu 24 and keeps its screen. The question comes twice, and then her new lesson is gone. No stored lesson is lost,
+  and it does not go on for ever.
+- **An old and very rare refusal, the same on `main`.** In the state of the day that was unticked and ticked again, she also edits both lessons
+  of that day. Then the server can answer `400`, "two active lessons of one group on one day". It came once in 5,000 forced runs.
+
 ## What 8.13 must know
 
 - **The demo card must name** (also in the plan entry of 8.13):
@@ -341,8 +377,12 @@ caught. Fix round 1 added tests, and all are caught now, with 5 faults of its ow
 - **Months before and after:** `paymentMessageOf` or `chargedLessons` on the lessons of before and of the result.
 - **Holidays and overlaps are not in `lines`.** They come with 8.14 and 8.15.
 - **Undo** must put `groups` and `lessons` back in one edit.
-- **The conflict dialog** must say that her lesson stays on its old day.
-- **DEF-099 and question 7 must be decided first,** in 8.8b or here.
+- **The conflict dialog owes her these words for "Keep this screen":**
+  - her lesson stays on its old day, when it was saved and its new day was taken;
+  - one lesson of the other device went back to its old day, when her lesson is new (question 7);
+  - the usual day of the other device's change stays, for example Thursday 17:00;
+  - the other lessons of that change stay on their new days, so one lesson stands alone on the old weekday.
+- **DEF-099 is repaired in 8.8b,** before its first button that moves a lesson (the owner, 2027-01-02).
 
 ## Merge order and dependencies
 

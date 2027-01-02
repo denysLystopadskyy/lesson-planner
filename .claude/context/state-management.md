@@ -68,11 +68,13 @@ action that gives a **saved** lesson another day (DM-51). No screen makes one ye
 - **A lesson of hers that was never saved has no old day.** It still gives its values to the
   lesson on the day, as before. One exception: that lesson is on her screen on **another**
   day, or called off there, because the other device moved it. Then her screen stays as it
-  is. **This exception is the builder's reading, and the owner is being asked about it**
-  (question 7 on the page). Only that one lesson goes back: the rest of the other device's
-  change stays.
+  is. The owner answered on 2027-01-02, for this case only: "Her screen stays
+  (Recommended)" (question 7 on the page). Only that one lesson goes back: the rest of the
+  other device's change stays, also its usual day.
 - **The new lesson of a move is never saved, so it still merges,** and a paid lesson is lost
-  (DEF-099, open). The same with the day of a free lesson.
+  (DEF-099, open). The same with the day of a free lesson, and when the **other** device
+  moved a lesson and she added one. The owner, 2027-01-02: "Repair it in 8.8b
+  (Recommended)", before the first button that moves a lesson.
 - **A live screen reaches this code.** A date that is unticked and ticked again while its save
   is out puts both lessons on one day of her screen after the first answer. The next answer
   must merge them, as before 8.12. The first version kept her screen there and asked for

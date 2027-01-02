@@ -329,11 +329,14 @@ The third row is true for a lesson that was never saved. Batch
 - **A saved lesson that got a new day, and the day is taken:** mine goes back to its old
   day, and both stay. Approved by the owner with
   [Managing lessons like a calendar](2027-01-02-calendar-like-lessons-design.md).
-- **A new lesson, and the other device moved a lesson of my screen to its day:** my screen
-  stays, and that move goes back. **This is the builder's reading, and the owner is being
-  asked about it.**
-- **The new lesson of a move:** the row holds as it is written, and a paid lesson is lost
-  by it. This is open (DEF-099).
+- **A new lesson, and the other device moved a lesson of my screen to its day** with a
+  schedule change: my screen stays, and that move goes back. The owner answered on
+  2027-01-02, for this case only: "Her screen stays (Recommended)".
+- **The new lesson of a move by the cancel rule:** the row asks that the saved lesson takes
+  its values, and a paid lesson is lost by that (DEF-099). **This result is replaced by the
+  owner's answer of 2027-01-02: "Repair it in 8.8b (Recommended)".** The option said: "The
+  rule of your newer card wins: a conflict never removes a paid lesson." Until batch 8.8b
+  the code still does what the row says.
 
 The sixth row: **Decided by the owner on 2026-12-21, in chat: "Add the column"** (batch
 8.6c, DEF-059): the planner remembers its last replacement
