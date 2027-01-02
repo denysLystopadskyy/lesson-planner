@@ -63,7 +63,9 @@ action that gives a **saved** lesson another day (DM-51). No screen makes one ye
 
 - **"Keep this screen" on a taken day deletes no saved lesson.** Her lesson goes back to
   its saved version, and the other device's lesson keeps the day. The rest of her change
-  stays. Only a lesson that was **never saved** still gives its values to the other one.
+  stays. If the other device **moved** a lesson there that is on her screen too, her
+  screen stays as it is: one item changed on both, and hers replaces it. Only a lesson
+  that was **never saved** still gives its values to a lesson that she does not know.
   This changes the rule of batches 8.5 and 8.8a, "Keep this screen answers item by item",
   in this one case. The new lesson of a **move** is never saved, so it still merges
   (DEF-099, open).
