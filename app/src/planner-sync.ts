@@ -18,7 +18,13 @@ import {
   type Settings,
   type Versioned,
 } from "../../shared/planner/types";
-import { withoutDropped, withoutFollowed, withoutZone } from "./use-saved";
+import {
+  scheduleChangeOf,
+  withoutDropped,
+  withoutFollowed,
+  withoutZone,
+  withUsualTimesOf,
+} from "./use-saved";
 
 /**
  * The pure half of saving the planner (batch 8.5): what to send, how to split
@@ -511,6 +517,15 @@ const withoutOnScreen = (
   }
 };
 
+/** Is this lesson on the screen, and does the server hold it already? */
+const isSavedLesson = (
+  items: PlannerItems,
+  view: SavedView,
+  id: string,
+): boolean =>
+  items.lessons.some((lesson) => lesson.id === id) &&
+  savedLessons(view).has(id);
+
 /**
  * One conflict answered; the decision table on the batch page. For "use the
  * saved one" on a lesson only the view changes here: `resolve` puts back the
@@ -556,12 +571,15 @@ const resolveOne = (
       const holder = conflict.current as Versioned<LessonItem> | null;
       if (holder === null) return { items, view };
       const nextView = withItem(view, "lesson", holder);
-      if (!mine) return { items, view: nextView };
+      if (!mine || isSavedLesson(items, view, conflict.id)) {
+        // `resolve` puts back the lessons of the whole answer at once.
+        return { items, view: nextView };
+      }
       const myLesson = items.lessons.find((l) => l.id === conflict.id);
       const others = items.lessons.filter((l) => l.id !== conflict.id);
       if (myLesson) {
-        // The saved lesson takes my values and keeps its id; a move to
-        // my lesson now points to it.
+        // My lesson was never saved: the saved one takes its values and keeps
+        // its own id; a move to my lesson now points to it.
         const taken = { ...myLesson, id: holder.value.id };
         return {
           items: {
@@ -632,6 +650,54 @@ const droppedBy = (conflict: Conflict): string[] => {
 };
 
 /**
+ * The lessons that go back although she keeps her screen (batch 8.12): her
+ * lesson is saved, and the day she gave it was taken. If the other device's
+ * lesson took its values, as it does for a new lesson, two paid lessons would
+ * become one. So hers goes back to what is saved, and both stay.
+ */
+const goingBack = ({ items, view }: Pictures, conflict: Conflict): string[] =>
+  conflict.reason === "day-taken" && isSavedLesson(items, view, conflict.id)
+    ? droppedBy(conflict)
+    : [];
+
+/**
+ * The rest of each schedule change that "use the saved one" drops (batch 8.12):
+ * its other lessons, and the groups with the usual times of before. It is
+ * dropped when one of its lessons is in conflict, or when the group is and the
+ * change reached its usual times. The saved version of a group in conflict is
+ * put on the screen by `resolveOne`.
+ */
+const wholeScheduleChanges = (
+  { items, view }: Pictures,
+  conflicts: readonly Conflict[],
+  dropped: readonly string[],
+): { lessons: string[]; groups: Map<string, GroupItem> } => {
+  const saved = savedLessons(view);
+  const lessons: string[] = [];
+  const groups = new Map<string, GroupItem>();
+  for (const { value: was } of view.groups) {
+    const mine = items.groups.find((group) => group.id === was.id);
+    if (mine === undefined) continue;
+    const change = scheduleChangeOf(items.lessons, saved, was, mine);
+    const usualChanged = change.weekdays.some(
+      (day) => was.usualTimes[day] !== mine.usualTimes[day],
+    );
+    const groupInConflict = conflicts.some(
+      ({ kind, id }) => kind === "group" && id === was.id,
+    );
+    const isDropped =
+      (groupInConflict && usualChanged) ||
+      [...change.lessons, ...change.targets].some((id) => dropped.includes(id));
+    if (!isDropped) continue;
+    lessons.push(...change.lessons);
+    if (!groupInConflict && usualChanged) {
+      groups.set(was.id, withUsualTimesOf(mine, was, change.weekdays));
+    }
+  }
+  return { lessons, groups };
+};
+
+/**
  * Her answer to a `409`, the same choice for every conflict of the answer
  * (the design). The result is what to show and what the server holds; the
  * next `changesOf` is what to send: for "keep mine" her version on the
@@ -640,6 +706,7 @@ const droppedBy = (conflict: Conflict): string[] => {
  * "Use the saved one" drops the whole edit that a lesson in conflict was part
  * of, not only that lesson (batch 8.8a, `use-saved.ts`). That is done after
  * every conflict of the answer, when the view holds all that the server said.
+ * "Keep mine" puts a saved lesson back only when its new day is taken.
  */
 export const resolve = (
   items: PlannerItems,
@@ -647,18 +714,37 @@ export const resolve = (
   conflicts: Conflict[],
   choice: Choice,
 ): Pictures => {
+  const before: Pictures = { items, view };
   const answered = conflicts.reduce<Pictures>(
     (pictures, conflict) => resolveOne(pictures, conflict, choice),
-    { items, view },
+    before,
   );
-  const dropped = choice === "saved" ? conflicts.flatMap(droppedBy) : [];
+  const named = conflicts.flatMap((conflict) =>
+    choice === "saved" ? droppedBy(conflict) : goingBack(before, conflict),
+  );
+  const whole =
+    choice === "saved"
+      ? wholeScheduleChanges(before, conflicts, named)
+      : { lessons: [], groups: new Map<string, GroupItem>() };
+  const dropped = [...named, ...whole.lessons];
   if (dropped.length === 0) return answered;
-  const lessons = withoutDropped(
-    answered.items.lessons,
-    savedLessons(answered.view),
-    dropped,
-  );
-  return { ...answered, items: { ...answered.items, lessons } };
+  return {
+    ...answered,
+    items: {
+      ...answered.items,
+      groups:
+        whole.groups.size === 0
+          ? answered.items.groups
+          : answered.items.groups.map(
+              (group) => whole.groups.get(group.id) ?? group,
+            ),
+      lessons: withoutDropped(
+        answered.items.lessons,
+        savedLessons(answered.view),
+        dropped,
+      ),
+    },
+  };
 };
 
 // --- The revision rule ------------------------------------------------------

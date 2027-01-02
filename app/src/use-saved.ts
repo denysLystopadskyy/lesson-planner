@@ -1,6 +1,6 @@
 import { sameValue } from "../../shared/planner/changes.ts";
 import type { GroupItem, LessonItem } from "../../shared/planner/types";
-import { usualTimeOn } from "./lesson-times";
+import { usualTimeOn, type Weekday, weekdayOn, WEEKDAYS } from "./lesson-times";
 
 /**
  * What else goes back when she chooses "Use the saved version" (batch 8.8a:
@@ -8,8 +8,10 @@ import { usualTimeOn } from "./lesson-times";
  * docs/plan/p8-08a-lesson-rules.md, 'Use the saved version on a whole unit'.
  *
  * A conflict names one item, but one edit of hers can change several: a move
- * and its undo change two lessons, and a new usual time changes the group and
- * the lessons that follow it. These functions find the rest of such an edit.
+ * and its undo change two lessons, a new usual time changes the group and the
+ * lessons that follow it, and a schedule change (batch 8.12) gives the lessons
+ * and the usual times of a group another weekday. These functions find the rest
+ * of such an edit.
  * An unsaved change that is not part of it stays on the screen.
  */
 
@@ -166,6 +168,89 @@ export const withoutFollowed = (
       minutes: hasMyLength && lengthChanged ? stored.minutes : lesson.minutes,
     };
   });
+
+/** What her unsaved schedule changes of one group did (batch 8.12). */
+export type ScheduleChange = {
+  /** The saved lessons that leave their day by it. */
+  lessons: string[];
+  /** The new lesson that a late first lesson was moved to. */
+  targets: string[];
+  /** The old and the new weekdays. */
+  weekdays: Weekday[];
+};
+
+/**
+ * Her unsaved schedule changes of a group: `was` is the group as she had loaded
+ * it, and `mine` as she changed it.
+ *
+ * **Only a schedule change gives a saved lesson another day** (DM-51), so a
+ * lesson that has one is part of it. A late first lesson is moved instead: it is
+ * part of it when its new lesson was never saved and it goes from and to the
+ * same weekdays as the others, or as the usual time. Any other move is an edit
+ * of its own.
+ *
+ * Two halves leave no trace and are not found (DEF-100): a lesson that was never
+ * saved, and a late first lesson that she counted as completed.
+ */
+export const scheduleChangeOf = (
+  lessons: readonly LessonItem[],
+  saved: ReadonlyMap<string, LessonItem>,
+  was: GroupItem,
+  mine: GroupItem,
+): ScheduleChange => {
+  const screen = byId(lessons);
+  const kept: string[] = [];
+  const late: { id: string; target: string; pair: [Weekday, Weekday] }[] = [];
+  const pairs: [Weekday, Weekday][] = WEEKDAYS.filter(
+    (day) => was.usualTimes[day] !== undefined && !mine.usualTimes[day],
+  ).flatMap((from) =>
+    WEEKDAYS.filter(
+      (day) => was.usualTimes[day] === undefined && mine.usualTimes[day],
+    ).map((to): [Weekday, Weekday] => [from, to]),
+  );
+  for (const lesson of lessons) {
+    const stored = saved.get(lesson.id);
+    if (stored === undefined || lesson.groupId !== mine.id) continue;
+    const from = weekdayOn(stored.localDate);
+    if (lesson.localDate !== stored.localDate) {
+      kept.push(lesson.id);
+      pairs.push([from, weekdayOn(lesson.localDate)]);
+      continue;
+    }
+    const target = screen.get(lesson.movedTo ?? "");
+    if (
+      stored.status === "planned" &&
+      target !== undefined &&
+      !saved.has(target.id)
+    ) {
+      const pair: [Weekday, Weekday] = [from, weekdayOn(target.localDate)];
+      late.push({ id: lesson.id, target: target.id, pair });
+    }
+  }
+  const found = late.filter(({ pair }) =>
+    pairs.some(([from, to]) => from === pair[0] && to === pair[1]),
+  );
+  return {
+    lessons: [...kept, ...found.map(({ id }) => id)],
+    targets: found.map(({ target }) => target),
+    weekdays: [...new Set(pairs.flat())],
+  };
+};
+
+/** Her group with the usual times of these weekdays as they were loaded. */
+export const withUsualTimesOf = (
+  mine: GroupItem,
+  was: GroupItem,
+  weekdays: readonly Weekday[],
+): GroupItem => ({
+  ...mine,
+  usualTimes: Object.fromEntries(
+    WEEKDAYS.flatMap((day) => {
+      const time = (weekdays.includes(day) ? was : mine).usualTimes[day];
+      return time === undefined ? [] : [[day, time]];
+    }),
+  ),
+});
 
 /**
  * The lessons after her change of the account's time zone went (DEF-071). A
