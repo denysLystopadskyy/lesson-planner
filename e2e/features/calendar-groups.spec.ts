@@ -74,6 +74,60 @@ signedIn.describe(
       );
     }
 
+    for (const [name, size] of SIZES) {
+      signedIn(
+        `${name}: the payment message has the same title and the same buttons in the same places as on Groups`,
+        async ({ page, request, sessionToken }) => {
+          const calendar = await openWith(demoGroups(), {
+            page,
+            request,
+            sessionToken,
+            size,
+          });
+          const dialog = page.getByRole("dialog", {
+            name: "Payment message",
+            exact: true,
+          });
+          const partsOf = async () => {
+            await expect(dialog).toBeVisible();
+            await calendar.settled();
+            const parts = dialog
+              .getByRole("heading")
+              .or(dialog.getByRole("button"));
+            return Promise.all(
+              (await parts.all()).map(async (part) => ({
+                name:
+                  (await part.getAttribute("aria-label")) ??
+                  (await part.textContent()),
+                box: await part.boundingBox(),
+              })),
+            );
+          };
+          await calendar.showView("Month");
+          await calendar.section
+            .getByRole("button", { name: "Payment messages" })
+            .click();
+          const panel = calendar.panel("Payment messages, June");
+          await calendar.settled();
+          await panel
+            .getByRole("button", { name: "Copy message: Beginners A" })
+            .click();
+          const fromCalendar = await partsOf();
+          expect(fromCalendar.length).toBeGreaterThanOrEqual(4);
+          await page.keyboard.press("Escape");
+          await expect(dialog).toBeHidden();
+          await panel.getByRole("button", { name: "Close" }).click();
+          await page
+            .getByRole("button", { name: "Groups", exact: true })
+            .click();
+          await page
+            .getByRole("button", { name: "Copy message: Beginners A" })
+            .click();
+          expect(await partsOf()).toEqual(fromCalendar);
+        },
+      );
+    }
+
     signedIn(
       "A month with a lesson and no price of its own, a moved lesson, and a month with none",
       async ({ page, request, sessionToken }) => {
