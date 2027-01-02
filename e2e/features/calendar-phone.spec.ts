@@ -74,115 +74,128 @@ const boxOf = async (part: Locator) => {
 const barTop = async (page: Page): Promise<number> =>
   (await boxOf(page.getByRole("navigation", { name: "Places" }))).top;
 
-signedIn.describe(
-  "10.4 C30 the first screen of a phone — checklist-based testing",
-  () => {
-    for (const [state, before, limit] of [
-      ["as it is most of the time", null, 339],
-      ["after an import", importAFile, 427],
-      ["after a refused save", saveIsAnswered(400, "could not be saved"), 511],
-      ["“Sign in to save”", saveIsAnswered(401, "Sign in to save."), 535],
-    ] as const) {
-      signedIn(
-        `375 × 667, ${state}: the first lesson at ${String(limit)} or higher, and every button of the page above the bar`,
-        async ({ actor, page, request, sessionToken }) => {
-          const calendar = await openWith(demoGroups(), {
-            page,
-            request,
-            sessionToken,
-            size: PHONE,
-          });
-          if (before !== null) await before(page, actor);
-          await page.evaluate(() => document.fonts.ready.then(() => null));
-          expect(await page.evaluate(() => window.scrollY)).toBe(0);
-          const bar = await barTop(page);
-          const first = await boxOf(calendar.lessons.first());
-          expect(Math.round(first.top)).toBeLessThanOrEqual(limit);
-          expect(first.bottom).toBeLessThanOrEqual(bar);
-          for (const button of [
-            calendar.previousButton,
-            calendar.nextButton,
-            calendar.todayButton,
-            calendar.addLessonButton,
-            page.getByRole("button", { name: "Show", exact: true }),
-          ]) {
-            expect((await boxOf(button)).bottom).toBeLessThanOrEqual(bar);
-          }
-
-          await calendar.showView("Month");
-          const payments = page.getByRole("button", {
-            name: "Payment messages",
-          });
-          expect((await boxOf(payments)).bottom).toBeLessThanOrEqual(bar);
-        },
-      );
-    }
-
+signedIn.describe("10.4 C30 the first screen — checklist-based testing", () => {
+  for (const [state, before, limit] of [
+    ["as it is most of the time", null, 339],
+    ["after an import", importAFile, 427],
+    ["after a refused save", saveIsAnswered(400, "could not be saved"), 511],
+    ["“Sign in to save”", saveIsAnswered(401, "Sign in to save."), 535],
+  ] as const) {
     signedIn(
-      "375 × 667: a row is 44 pixels high, and six whole lessons are in view",
-      async ({ page, request, sessionToken }) => {
+      `375 × 667, ${state}: the first lesson at ${String(limit)} or higher, and every button of the page above the bar`,
+      async ({ actor, page, request, sessionToken }) => {
         const calendar = await openWith(demoGroups(), {
           page,
           request,
           sessionToken,
           size: PHONE,
         });
+        if (before !== null) await before(page, actor);
+        await page.evaluate(() => document.fonts.ready.then(() => null));
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
         const bar = await barTop(page);
-        const rows = await Promise.all(
-          (await calendar.lessons.all()).map((row) => boxOf(row)),
-        );
-        expect(rows.map(({ height }) => height)).toEqual(rows.map(() => 44));
-        // The card said 5 of 7. The built page shows 6.
-        expect(rows.filter(({ bottom }) => bottom <= bar)).toHaveLength(6);
-      },
-    );
-
-    signedIn(
-      "375 × 812: the whole week is in view with no scroll",
-      async ({ page, request, sessionToken }) => {
-        const calendar = await openWith(demoGroups(), {
-          page,
-          request,
-          sessionToken,
-          size: { width: 375, height: 812 },
-        });
-        const { bottom } = await boxOf(calendar.weekList);
-        expect(bottom).toBeLessThanOrEqual(await barTop(page));
-      },
-    );
-
-    signedIn(
-      "320 × 568: nothing goes sideways in any view, and a lesson opens as a sheet inside the screen",
-      async ({ page, request, sessionToken }) => {
-        const calendar = await openWith(demoGroups(), {
-          page,
-          request,
-          sessionToken,
-          size: { width: 320, height: 568 },
-        });
-        for (const view of ["Day", "Month", "Week"] as const) {
-          await calendar.showView(view);
-          await expect(calendar.view(view)).toBeChecked();
-          expect(
-            await page.evaluate(() => document.documentElement.scrollWidth),
-            view,
-          ).toBe(320);
-        }
-        await calendar.lessons.first().click();
-        const sheet = page.getByRole("dialog", { name: /^Beginners A/ });
-        await expect(sheet).toBeVisible();
-        await calendar.settled();
-        for (const part of [
-          sheet.getByRole("heading"),
-          sheet.getByRole("button", { name: "Close" }),
-          sheet.getByRole("button", { name: "Open the group" }),
+        const first = await boxOf(calendar.lessons.first());
+        expect(Math.round(first.top)).toBeLessThanOrEqual(limit);
+        expect(first.bottom).toBeLessThanOrEqual(bar);
+        for (const button of [
+          calendar.previousButton,
+          calendar.nextButton,
+          calendar.todayButton,
+          calendar.addLessonButton,
+          page.getByRole("button", { name: "Show", exact: true }),
         ]) {
-          await expect(part).toBeInViewport({ ratio: 1 });
+          expect((await boxOf(button)).bottom).toBeLessThanOrEqual(bar);
         }
+
+        await calendar.showView("Month");
+        const payments = page.getByRole("button", {
+          name: "Payment messages",
+        });
+        expect((await boxOf(payments)).bottom).toBeLessThanOrEqual(bar);
       },
     );
-  },
-);
+  }
+
+  signedIn(
+    "375 × 667: a row is 44 pixels high, and six whole lessons are in view",
+    async ({ page, request, sessionToken }) => {
+      const calendar = await openWith(demoGroups(), {
+        page,
+        request,
+        sessionToken,
+        size: PHONE,
+      });
+      const bar = await barTop(page);
+      const rows = await Promise.all(
+        (await calendar.lessons.all()).map((row) => boxOf(row)),
+      );
+      expect(rows.map(({ height }) => height)).toEqual(rows.map(() => 44));
+      // The card said 5 of 7. The built page shows 6.
+      expect(rows.filter(({ bottom }) => bottom <= bar)).toHaveLength(6);
+    },
+  );
+
+  signedIn(
+    "375 × 812: the whole week is in view with no scroll",
+    async ({ page, request, sessionToken }) => {
+      const calendar = await openWith(demoGroups(), {
+        page,
+        request,
+        sessionToken,
+        size: { width: 375, height: 812 },
+      });
+      const { bottom } = await boxOf(calendar.weekList);
+      expect(bottom).toBeLessThanOrEqual(await barTop(page));
+    },
+  );
+
+  signedIn(
+    "A laptop of 1280 × 720: a week of ten hours is in view with no scroll",
+    async ({ page, request, sessionToken }) => {
+      const calendar = await openWith(demoGroups(), {
+        page,
+        request,
+        sessionToken,
+        size: LAPTOP,
+      });
+      await expect(calendar.lessons).toHaveCount(7);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollHeight),
+      ).toBe(720);
+    },
+  );
+
+  signedIn(
+    "320 × 568: nothing goes sideways in any view, and a lesson opens as a sheet inside the screen",
+    async ({ page, request, sessionToken }) => {
+      const calendar = await openWith(demoGroups(), {
+        page,
+        request,
+        sessionToken,
+        size: { width: 320, height: 568 },
+      });
+      for (const view of ["Day", "Month", "Week"] as const) {
+        await calendar.showView(view);
+        await expect(calendar.view(view)).toBeChecked();
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+          view,
+        ).toBe(320);
+      }
+      await calendar.lessons.first().click();
+      const sheet = page.getByRole("dialog", { name: /^Beginners A/ });
+      await expect(sheet).toBeVisible();
+      await calendar.settled();
+      for (const part of [
+        sheet.getByRole("heading"),
+        sheet.getByRole("button", { name: "Close" }),
+        sheet.getByRole("button", { name: "Open the group" }),
+      ]) {
+        await expect(part).toBeInViewport({ ratio: 1 });
+      }
+    },
+  );
+});
 
 /** Whatever takes a press inside the calendar, and is lower or narrower. */
 const tooSmall = (calendar: CalendarPage, limit: number): Promise<string[]> =>
