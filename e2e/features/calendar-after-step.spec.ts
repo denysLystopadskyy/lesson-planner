@@ -299,6 +299,34 @@ signedIn.describe(
         await expect(page.locator("#groupsPage")).toBeVisible();
       },
     );
+
+    for (const [button, title] of [
+      ["Payment messages", "Payment messages"],
+      ["Add lesson", "Add lesson"],
+    ] as const) {
+      signedIn(
+        `${title} on a phone: Back closes the sheet, and the month stays`,
+        async ({ page, request, sessionToken }) => {
+          signedIn.fixme(true, "DEF-106: a sheet has no entry in the history");
+          const calendar = await openWith(boardGroups(), {
+            page,
+            request,
+            sessionToken,
+            size: PHONE,
+          });
+          await openPlace(page, "Groups");
+          await openPlace(page, "Calendar");
+          await calendar.showView("Month");
+          await page.getByRole("button", { name: button, exact: true }).click();
+          await expect(calendar.panel(title)).toBeVisible();
+
+          await page.goBack();
+
+          await expect(calendar.panel(title)).toBeHidden();
+          await expect(calendar.title).toHaveText("June 2026");
+        },
+      );
+    }
   },
 );
 

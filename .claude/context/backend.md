@@ -132,11 +132,12 @@ Batch [10.4](../../docs/plan/p10-04-calendar.md), DM-46.
   also in a replacement: there the group is found by its id. `alreadySaved` compares
   with the stored sign filled in, so a repeated save of an old tab is no conflict.
 - **The first edit gives every group its sign, so every group gets a new version.** An
-  open tab on another device then meets a `409` at its next change of a group. When
-  only the first sign is new, the app takes the new version and sends the change again,
-  and asks nothing (`withoutNewSigns` in `app/src/planner-sync.ts`). The stored sign
-  stays, also when the two devices worked out different ones (`withStoredSigns`, DM-46);
-  only letters that she typed herself go over it.
+  open tab on another device then meets a `409` at its next change of anything, because
+  that change carries the signs of all groups too. The app asks nothing when only the sign
+  is new, there or here (`withoutNewSigns` in `app/src/planner-sync.ts`): a real change of
+  one device stays, field by field (`withStoredSigns`), and a group that the other device
+  deleted goes. The stored sign stays, also when the two devices worked out different ones
+  (DM-46); only letters that she typed herself go over it.
 - **Three limits with tabs of another version:** a tab from before this batch does not
   know that rule, so it can ask once "Changed on another device"; a group that such a tab
   adds gets its sign at the next edit in the new version; and after a revert of the code, the

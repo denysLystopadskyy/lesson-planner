@@ -66,6 +66,13 @@ Batch [10.4](../../docs/plan/p10-04-calendar.md).
 - **The state of the calendar is in `App`, not in the page:** the view and the date (from the
   address), the hidden groups, the open panel and the step that Undo can take back. The page
   itself has no state, because Calendar leaves the screen when she goes to another place.
+- **The day that she chose in the month on a phone is in `App` too.** The list under the
+  month, **Add lesson** and Undo all read it, so a new lesson is always in the list.
+- **An entry of the history knows the address before it** (`from` in `history.state`,
+  `useHashRoute.ts`). `swap` goes back when the next address is that one. Two entries with
+  one address would make a press of Back do nothing (DEF-038).
+- **The focus after a step is asked for once.** The library draws a new lesson some frames
+  later, so the page tries until the lesson has the focus, and then scrolls it into view.
 - **An open panel counts as editing,** so no load replaces the planner under it, and
   `dropOldCopies` closes it.
 - **The offer of Undo ends** with any other edit, with a replacement, and with a load that

@@ -283,10 +283,17 @@ approved the full system on a question card: "Approve it as shown".
   quiet way back; "Nothing here yet" with the first step as its button (`NoGroups`).
 - **Parts that batch [10.4](../../docs/plan/p10-04-calendar.md) added,** from its approved
   demo: the sign of a group (`GroupBadge`: its colour and its letters, 13 pixels, never read
-  aloud beside the name); a lesson (`LessonBlock`); a switch of views (one of three, the chosen
-  one in ink); what opens from the calendar (`Panel`: 324 pixels at the right from 1024 pixels on,
-  else a sheet from below); and the bar with **Undo** (`UndoBar`: at the bottom, on a phone above
-  the three places, with no timer).
+  aloud beside the name); a lesson (`LessonBlock`: a frame in the colour of its group, also in a
+  list); a switch of views (one of three, the chosen one in ink); the groups as filters with a tick;
+  what opens from the calendar (`Panel`: 324 pixels at the right from 1024 pixels on, beside the
+  toolbar, else a sheet from below; its title and its cross stay while it scrolls); and the bar with
+  **Undo** (`UndoBar`: an ink strip over the whole width at the bottom, on a phone on the three
+  places, with no timer).
+- **The bar with Undo can lie over lessons, but never over the one of the step** (owner, 2027-01-02,
+  "Keep, show the lesson (Recommended)"). The page scrolls that lesson into view.
+- **Compare a build with its approved demo, picture beside picture, before it is called built.** The
+  first build of 10.4 passed its own tests and looked different in eleven places. And measure with the
+  planner of the boards: with an easier one the first lesson stood at 336 and not at 376.
 - **A sheet takes no press in its first half second,** because a second tap on the same place
   would hit what has just come up.
 - **On a phone of 375 × 667 the first lesson of the week is at 339 pixels or higher,** a row is
