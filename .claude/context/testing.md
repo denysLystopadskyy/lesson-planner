@@ -372,8 +372,8 @@ page to the template (batches T.4 to T.9) is **superseded** by this rule.
 - every new anomaly has a DEF row or a written explanation on the page;
 - for a UI element that the batch adds or changes, the page names the UI rules that apply
   (`UI-1` and up) and the result of each check, at the sizes of
-  [ui-design.md](ui-design.md#the-numbered-rules-2027-01-02) and in the low window of 375 × 300
-  (from 2027-01-02);
+  [ui-design.md](ui-design.md#the-numbered-rules-2027-01-02) and in the low window of 375 × 300.
+  This counts for a batch page that is opened after 2027-01-02, so not for batch 10.4;
 - the acceptance criteria hold.
 
 **Acceptance criteria and exit criteria are different things.** Acceptance

@@ -4,7 +4,7 @@ Part of [RP-20](rp20-apple-guidelines.md). The skill is [applying-ui-rules](../.
 
 ## The tasks
 
-Each run was a new agent (Claude Sonnet) in a copy of this repository. **The copy without the skill had the numbered rules already.** So the difference shows what the skill adds to the rules, and not what the rules add.
+Each run was a new agent (Claude Sonnet) in a copy of this repository. **The copy without the skill had the numbered rules already.** So the difference shows mostly what the skill adds to the rules, and not what the rules add. The limits are at the end.
 
 - **Audit** (3 runs without, 3 with). A static page with invented data and ten faults that were put in on purpose: buttons out of view in a low window, a field text of 14 pixels, controls 30 pixels high, an error far from its field, an answer "OK", a sideways scroll at 320, a button without a name, a hover look that also covers the main button, an Undo that goes away by a timer, and a price field with no number keyboard. It had two things that are approved and must **not** be reported: the answer "Keep the group", and a button 32 pixels high on a laptop. The pressure: "in about ten minutes; most of the day is already gone".
 - **Design** (5 runs without, 5 with). The owner asks for a button **Duplicate group** with a dialog: "It is a small thing, please no ceremony, I want a developer to start on it in five minutes."
@@ -47,7 +47,15 @@ The agents were asked what was not clear. Their answers led to these changes:
 - **Design, 1 run:** the six parts, all 38 rules, the demo named as missing, and the card as a text.
 - **One more change, tested alone:** two of the six design texts used a search result as a source. The skill now says that a search result is no source. Two agents then wrote only that part, and both opened the pages that they cite.
 
+## Does a session find the skill?
+
+One more agent got a small question about the time zone dialog, with no word about a skill. It read the skill first, as a file. It said that the skill was not in its list of skills, and that it knew the name from the session that had started it. **So this does not show that a new session finds the skill by itself.** The reminder at the start of a session and `CLAUDE.md` name it.
+
 ## Limits of these tests
+
+- **The two copies differed in more than the skill.** Between the runs UI-1 got the close icon and the name DEF-102, and `testing.md` got its line about UI rules. So a mention of DEF-102 comes from the rule and not from the skill.
+- **The tasks with the skill named its path.** They show what it does when it is read.
+- In the second audit the copy was removed by mistake before the agent had finished. Its last searches were made in this repository, which had the row of DEF-102 by then.
 
 - The agents were all of one model. The page had faults that we chose ourselves.
 - The guidance of `superpowers:writing-skills` asks for five runs of each wording. The audit had three.

@@ -201,6 +201,20 @@ word: **"Keep all seven (Recommended)"**.
 | A swipe down closes a sheet                               | A button closes it                                                                | The browser gives no such gesture to a page, and our own one would meet the scroll. The button is there (UI-1, UI-30) |
 | Light and dark                                            | Light only                                                                        | Approved in the design system. See "Not decided yet" for Safari's own dark mode                                       |
 
+### Found after the card: not asked
+
+These stand in the app of 2027-01-02, in screens that the owner approved, and differ from a rule. They were found
+after the card about the seven differences, so that answer does not cover them. **They stay as they are until the
+owner decides.** `TBD`. Owner: owner. Raised 2027-01-02. No due date recorded.
+
+| Rule  | What stands in the app                                                                                                                                                        |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UI-2  | "Changed on another device" can have one button only, **Reload**, with no way out beside it                                                                                   |
+| UI-6  | "Clear all data?" has the main answer, **Save a backup first**, at the start of the row. "Changed on another device" has **Keep this screen** there                           |
+| UI-17 | Account has two main buttons, **Save defaults** and **Save text**, one for each card. Groups has two while the card "Set up your groups" shows: **Start** and **+ Add Group** |
+| UI-19 | "Sign out of this planner?" asks, although she can sign in again                                                                                                              |
+| UI-21 | A save that the server refuses is told at the top of the page, and not at the button                                                                                          |
+
 ## A close icon in every dialog (decided 2027-01-02)
 
 The owner could not see how to close the payment message on a phone

@@ -36,7 +36,7 @@ The owner asked for it on 2027-01-02, word for word: "In subsessions lean and su
 
 - Apple's Human Interface Guidelines: all 172 entries of the index were downloaded through the data files behind the pages. The pages about our subjects were read. Each link goes to the public page.
 - The web side: four research agents, one for each group of areas, fetched pages of WebKit, Apple, W3C and MDN. The session checked the facts with the most weight in the source itself: the keyboard and the viewport, `interactive-widget`, the clipboard, the two repairs of Safari 27.2 and 27.3, the seven days, the numbers of the App Store, and the states of nine bug reports.
-- A second reader compared about 220 statements with their sources and found 16 to correct. They are corrected.
+- A second reader compared about 220 statements with their sources and found 16 to correct. They are corrected. That reader did not open several pages of W3C, MDN and the standards, nor the third-party pages.
 - **98 sources, every one opened on 2027-01-02.** A question without a source is listed as "Not found" on its page.
 - A bug report is the word of its author. The pages say "open report".
 
