@@ -11,6 +11,7 @@ import {
 
 import { createPgliteDb } from "@lesson-planner/db/testing";
 
+import { screenGroupsOf, withScreenGroups } from "../app/src/planner-screen.ts";
 import {
   openPlanner,
   replacePlanner,
@@ -167,6 +168,55 @@ describe("C11 the browser modules against the real server — scenario-based tes
     const reopened = viewOf(await openPlanner(token, "Europe/Warsaw"));
     expect(changesOf(phone.items, reopened)).toEqual([]);
     expect(phone.revision.phase).toBe("current");
+  });
+
+  /**
+   * Batch 8.12, fix round 1. Only steps that the screens of today can make, with
+   * their own edit functions. A review found that the first version of 8.12
+   * asked the same question for ever.
+   */
+  it("a date is unticked and ticked again while its save is out, and the other device has it too: two answers, and the day has one lesson", async () => {
+    const { token } = await user();
+    const day = "2027-01-18";
+    /** The dates of the group as "Lesson dates" saves them. */
+    const withDates = (items: PlannerItems, dates: string[]): PlannerItems =>
+      withScreenGroups(
+        items,
+        screenGroupsOf(items).map((entry) => ({ ...entry, dates })),
+        randomUUID,
+      );
+    const start = await device(token);
+    await save(token, {
+      ...start,
+      items: { ...start.items, groups: [group()] },
+    });
+    const phone = await device(token);
+    const laptop = await device(token);
+    const onPhone = withDates(phone.items, [day]);
+    await save(token, { ...phone, items: onPhone });
+
+    let { view } = laptop;
+    // Ticked, and its save goes out. Then unticked, and ticked again.
+    const sent = withDates(laptop.items, [day]);
+    let items = withDates(withDates(sent, []), [day]);
+    let outgoing = sent;
+    let answers = 0;
+    for (;;) {
+      const [request] = requestsOf(changesOf(outgoing, view), view);
+      if (!request) break;
+      const result = await sendChanges(token, request);
+      if (result.kind === "saved") break;
+      answers += 1;
+      if (answers > 4) break;
+      ({ items, view } = resolve(items, view, result.answer.conflicts, "mine"));
+      outgoing = items;
+    }
+
+    expect(answers).toBe(2);
+    const stored = (await device(token)).items.lessons;
+    expect(stored.map(({ id, localDate }) => ({ id, localDate }))).toEqual([
+      { id: onPhone.lessons[0]?.id, localDate: day },
+    ]);
   });
 
   it("another device's save is noticed: the answer jumps, the tab loads, and an old replacement is refused", async () => {

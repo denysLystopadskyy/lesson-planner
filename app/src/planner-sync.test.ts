@@ -1367,18 +1367,24 @@ describe("C7 keep mine or use the saved one, for each reason — decision table 
         ]);
       });
 
-      it("mine is saved and got that day too: my screen stays, each lesson on my day", () => {
+      // The owner approved this result: "Hers stays on its old day".
+      it("mine is saved and got that day too: mine is on its old day, and the phone's move stands", () => {
         const { lessons, sent } = keep(
           [nextThursday, wednesday],
           [conflict(nextTuesday.id)],
           from,
         );
-        expect(lessons).toEqual([nextThursday, wednesday]);
-        expect(sent).toEqual([
-          { kind: "lesson", id: nextTuesday.id, base: V1, value: nextThursday },
-          { kind: "lesson", id: wednesday.id, base: V2, value: wednesday },
-        ]);
+        expect(lessons).toEqual([nextTuesday, movedThere]);
+        expect(sent).toEqual([]);
       });
+    });
+
+    it("never saved, and theirs is on my screen on that day already: theirs takes my values, as before", () => {
+      // An answer before this one put their lesson on my screen.
+      const added = { ...lesson(g.id), ...thursday, id: uuid() };
+      const { lessons, sent } = keep([theirs, added], [taken(added.id)]);
+      expect(lessons).toEqual([{ ...added, id: theirs.id }]);
+      expect(sent.map((change) => change.id)).toContain(theirs.id);
     });
 
     /**
